@@ -1,0 +1,241 @@
+.container {
+  background-color: #f9f9f9;
+  border-radius: 8px;
+  min-height: 90vh;
+}
+.updateFormsContainer{
+  padding: 0;
+}
+
+/* FILTER ROW */
+.filterRow {
+  display: flex;
+  gap: 12px;
+  background: #fff;
+  padding: 10px 12px;
+  border-radius: 6px;
+  align-items: flex-end;
+  margin-bottom: 10px;
+}
+
+/* CONTROL ROW */
+.controlRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #fff;
+  padding: 8px 12px;
+  border-radius: 6px;
+  margin-bottom: 12px;
+}
+
+/* Filter blocks */
+.filterOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 180px;
+  font-size: 13px;
+}
+
+.filterOptions label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #444;
+}
+
+/* Show entries */
+.showEntriesCount {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.showEntriesCount select {
+  padding: 4px 6px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  font-size: 13px;
+}
+
+/* Search */
+.searchRow input {
+  width: 220px;
+  font-size: 13px;
+  padding: 6px 8px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .filterRow,
+  .controlRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .searchRow input {
+    width: 100%;
+  }
+}
+
+
+
+
+/* Pagination layout */
+.paginationBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 1rem;
+  width: 100%;
+}
+
+.paginationInfo {
+  font-size: 14px;
+  color: #444;
+}
+
+.paginationButtons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.paginationButtons button {
+  min-width: 38px;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.totalPageText {
+  font-size: 13px;
+  color: #666;
+}
+.btn-sm svg {
+  vertical-align: middle;
+}
+.rightBtns {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.btn-outline-secondary {
+  margin-left: 0.5rem;
+}
+
+
+@media (max-width: 768px) {
+  .filterRow {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .rightFilters {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .paginationBar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+}
+
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #3f4a7f;
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 6px;
+}
+
+.actions button {
+  margin-left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.filterRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  background: #fff;
+  padding: 10px;
+  margin-top: 15px;
+  border-radius: 6px;
+}
+
+.filterRow select {
+  padding: 6px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  min-width: 120px;
+}
+
+.tableWrapper {
+  margin-top: 20px;
+  background: #fff;
+  overflow-x: auto;
+}
+
+.projectTable {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.projectTable th {
+  background: #3f4a7f;
+  color: white;
+  padding: 10px;
+  text-align: left;
+}
+
+.projectTable td {
+  padding: 8px;
+  border-bottom: 1px solid #ddd;
+}
+
+.projectTable tr:nth-child(even) {
+  background: #f4f7ff;
+}
+.actionCol {
+  width: 120px;
+  text-align: center;
+}
+
+.actionButtons {
+  display: flex;
+  justify-content: center;
+}
+
+.actionButtons button:not(:last-child) {
+  margin-right: 8px;
+}
+.editBtn {
+  background: var(--primary-color);
+  color: white;
+  border: none;
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.deleteBtn {
+  background: #f44336;
+  color: white;
+  border: none;
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+

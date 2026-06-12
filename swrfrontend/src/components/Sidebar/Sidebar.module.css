@@ -1,0 +1,148 @@
+.sidebar {
+  width: 70px;
+  background-color: var(--navbar-color);
+  color: #000;
+  transition: all 0.3s ease;
+  overflow: hidden;
+  white-space: nowrap;
+  position: relative;
+  z-index: 1000;
+  border-right: 1px solid rgb(209, 213, 219);
+}
+
+.sidebar.open {
+  width: 240px;
+  /* box-shadow: 2px 0 10px rgba(0, 0, 0, 0.15); */
+  border-right: 1px solid rgb(209, 213, 219);
+}
+.sidebar .navName{
+  display: none;
+}
+
+/* .navIcon{
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+} */
+
+/* Dropdown Header (Modules row) */
+.dropdownHeader {
+  display: flex;
+  align-items: center;
+  padding: 10px 5px;
+  color: #000;
+  cursor: pointer;
+  gap: 8px;
+  border: 2px solid rgb(209, 213, 219);
+  margin: 10px;
+  transition: background-color 0.2s ease;
+}
+
+.sidebar.open .dropdownHeader{
+  padding: 20px 5px;
+}
+
+.sidebar:not(.open) .submenu {
+  display: none !important;
+}
+
+.dropdownHeader:hover {
+  background-color: var(--primary-color);
+  color: #fff;
+}
+
+.dropdownHeader:has(.submenu){
+  background-color: var(--primary-color);
+}
+
+/* Arrow icon */
+.arrow {
+  margin-left: auto;
+  font-size: 11px;
+}
+
+/* When sidebar is collapsed, hide submenu labels */
+.sidebar:not(.open) .submenu li a {
+  padding: 12px 20px; /* keep icon alignment when closed */
+}
+
+.sidebar.open .navName{
+  display: flex;
+      font-weight: 600;
+    font-size: 18px;
+}
+.sidebar ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.sidebar li a{
+  padding: 10px;
+  margin: 10px;
+  cursor: pointer;
+  display: flex;
+  color: #000;
+  text-decoration: none;
+  align-items: center;
+  gap: 8px;
+  transition: 0.2s ease-in-out;
+  border: 2px solid rgb(209, 213, 219);
+}
+
+.sidebar.open li a{
+  padding: 20px 10px;
+  transition: 0.2s ease-in-out;
+}
+
+.sidebar li a:hover {
+  background-color: var(--primary-color);
+  color: #fff;
+}
+/* SUBMENU CONTAINER */
+.submenu {
+  display: none;
+  flex-direction: column;
+  background-color: var(--navbar-color);
+  margin-left: 20px !important;
+}
+
+/* Show submenu only when sidebar is open */
+.sidebar.open .submenu {
+  display: flex;
+  /* background-color: var(--secondary-blue); */
+}
+
+/* Each submenu link */
+.submenu li{
+  white-space: break-spaces;
+}
+.submenu li a {
+  padding: 20px; /* indent */
+  font-size: 18px;
+  color: #e4e6fa;
+  padding-left: 30px;
+}
+
+.submenu li a:hover {
+  background-color: var(--primary-color);
+  color: #fff;
+}
+@media(max-width: 767px){
+  .sidebar{
+    position: fixed;
+    top: 84px;
+    left: -240px; /* hidden by default */
+    width: 240px;
+    height: 100vh;
+    background-color: var(--primary-fade-color);
+    transition: left 0.3s ease;
+    z-index: 9999;
+    /* box-shadow: 2px 0 8px rgba(0, 0, 0, 0.2); */
+  }
+  .sidebar.open {
+    left: 0;
+  }
+  .sidebar ul {
+    max-height: 100vh;
+    overflow-y: auto;
+  }
+}

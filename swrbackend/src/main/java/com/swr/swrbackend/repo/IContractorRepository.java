@@ -1,0 +1,28 @@
+package com.swr.swrbackend.repo;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import com.swr.swrbackend.entity.Contractor;
+
+public interface IContractorRepository {
+	
+    List<Contractor> getAll();
+    
+    Contractor getById(String id);
+    
+    Contractor create(Contractor c) throws Exception;
+    
+    Contractor update(String id, Contractor c) throws Exception;
+    
+    List<Contractor> getContractorsList(Contractor obj) throws Exception;
+    
+    Optional<String> findContractorShortCodeByUserId(String userId);
+    
+}
+	
+

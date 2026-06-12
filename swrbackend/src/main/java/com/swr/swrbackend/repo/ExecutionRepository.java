@@ -1,0 +1,118 @@
+package com.swr.swrbackend.repo;
+
+import com.swr.swrbackend.DTO.Contract;
+import com.swr.swrbackend.DTO.ExecutionProgress;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.BeanPropertyRowMapper;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+public class ExecutionRepository implements IExecutionRepository {
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Override
+    public List<ExecutionProgress> getExecutionProgress(String projectId) {
+
+        String sql = 
+            "SELECT " +
+            "project_id, project, projectFromKm, projectToKm, projectSection, " +
+            "contract_id, contract_short_name, contract_status, contract, contractor, " +
+            "structureType, subStructure, fromKm, toKm, progress, barColor, barLabel, progress_date, status " +
+            "FROM vw_project_overview_logic_new WHERE 1=1 ";
+
+        Object[] params = new Object[]{};
+        if (projectId != null && !projectId.isEmpty()) {
+            sql += " AND project_id = ? ";
+            params = new Object[]{projectId};
+        }
+
+        sql += 
+            " ORDER BY CASE " +
+            " WHEN structureType = 'Land Acquisition' THEN 0 " +
+            " WHEN structureType = 'Formation' THEN 1 " +
+            " WHEN structureType = 'Important Bridge' THEN 2 " +
+            " WHEN structureType = 'Major Bridge' THEN 3 " +
+            " WHEN structureType = 'Minor Bridge' THEN 4 " +
+            " WHEN structureType = 'ROB' THEN 5 " +
+            " WHEN structureType = 'RUB' THEN 6 " +
+            " WHEN structureType = 'Station Works' THEN 7 " +
+            " WHEN structureType = 'Track Work' THEN 8 " +
+            " ELSE 9 END";
+
+        return jdbcTemplate.query(sql, params, (rs, rowNum) -> new ExecutionProgress(
+            rs.getString("project"),
+            rs.getDouble("projectFromKm"),
+            rs.getDouble("projectToKm"),
+            rs.getString("contract"),                
+            rs.getString("contract_id"),
+            rs.getString("contract_short_name"),     
+            rs.getString("contractor"),
+            rs.getString("subStructure"),
+            rs.getDouble("fromKm"),
+            rs.getDouble("toKm"),
+            rs.getString("status"),
+            rs.getObject("progress") != null ? rs.getDouble("progress") * 100 : 0, 
+            rs.getString("barColor"),
+            rs.getString("barLabel"),
+            rs.getString("structureType"),
+            rs.getString("progress_date"),
+            rs.getString("contract_short_name"),
+            rs.getString("projectSection")
+        ));
+    }
+
+
+    @Override
+    public String getProjectName(String projectId) {
+        String sql = "SELECT project_name FROM project WHERE project_id = ?";
+        try {
+            return jdbcTemplate.queryForObject(sql, new Object[]{projectId}, String.class);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+    @Override
+    public String getContractName(String contractId) {
+        String sql = "SELECT contract_short_name as contract_name FROM contract WHERE contract_id = ?";
+        try {
+            return jdbcTemplate.queryForObject(sql, new Object[]{contractId}, String.class);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+
+	@Override
+	public List<ExecutionProgress> getContractsList(String projectId) throws Exception {
+		List<ExecutionProgress> objsList = null;
+		String sql = "SELECT contract_short_name as contract_name,contract_id FROM contract WHERE project_id_fk = ?";
+        try {
+			objsList = jdbcTemplate.query( sql,new Object[]{projectId}, new BeanPropertyRowMapper<ExecutionProgress>(ExecutionProgress.class));
+			
+		}catch(Exception e){ 
+			throw new Exception(e);
+		}
+		return objsList;
+	}
+
+
+	@Override
+	public String getContractorName(String contractId) {
+        String sql = "select contractor_name from contract c left join contractor c1 on c1.contractor_id=c.contractor_id_fk WHERE c.contract_id = ?";
+        try {
+            return jdbcTemplate.queryForObject(sql, new Object[]{contractId}, String.class);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return null;
+        }
+	}
+
+}

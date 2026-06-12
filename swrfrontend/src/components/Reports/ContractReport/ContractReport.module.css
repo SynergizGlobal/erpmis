@@ -1,0 +1,283 @@
+.pageWrapper {
+  width: 100%;
+  min-height: 100vh;
+  padding: 20px;
+  background-color: #f5f5f5;
+}
+
+.reportHeader h6 {
+  color: #000;
+}
+
+.reportCard {
+  width: 100%;
+  max-width: 2100px;
+  background: white;
+  border-radius: 3px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  margin: 0 auto;
+}
+
+.reportHeader {
+  background-color: #A6CAEC;
+  text-align: center;
+  padding: 14px;
+  font-size: 26px;
+  font-weight: 500;
+  color: #000;
+}
+
+.reportBody {
+  padding: 40px 60px 50px;
+  position: relative;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  column-gap: 140px;
+  row-gap: 30px;
+  margin-bottom: 20px;
+}
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.formGroup label {
+  font-size: 16px;
+  color: #000000;
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+.formGroup input,
+.dateInput {
+  border: none;
+  border-bottom: 1px solid #9a9a9a;
+  padding: 6px 2px;
+  font-size: 14px;
+  outline: none;
+  background: transparent;
+  width: 100%;
+}
+
+/* React Select Styling */
+.select :global(.react-select__control) {
+  border: none;
+  border-bottom: 1px solid #9a9a9a;
+  border-radius: 0;
+  box-shadow: none;
+  min-height: 34px;
+  background: transparent;
+}
+
+.select :global(.react-select__control:hover) {
+  border-bottom: 1px solid #9a9a9a;
+}
+
+.select :global(.react-select__control--is-focused) {
+  border-bottom: 1px solid #3f4a7f;
+}
+
+.select :global(.react-select__value-container) {
+  padding: 2px 2px;
+}
+
+.select :global(.react-select__input) {
+  font-size: 14px;
+}
+
+.select :global(.react-select__placeholder) {
+  color: #9a9a9a;
+  font-size: 14px;
+}
+
+.select :global(.react-select__single-value) {
+  font-size: 14px;
+  color: #000;
+}
+
+.select :global(.react-select__menu) {
+  border-radius: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  margin-top: 2px;
+}
+
+.select :global(.react-select__option) {
+  font-size: 14px;
+  padding: 8px 12px;
+}
+
+.select :global(.react-select__option--is-focused) {
+  background-color: #A6CAEC;
+}
+
+.select :global(.react-select__option--is-selected) {
+  background-color: #3f4a7f;
+}
+
+.select :global(.react-select__multi-value) {
+  background-color: #e0e7ff;
+  border-radius: 2px;
+}
+
+.select :global(.react-select__multi-value__label) {
+  font-size: 12px;
+  color: #1f3c88;
+}
+
+.select :global(.react-select__multi-value__remove) {
+  color: #1f3c88;
+}
+
+.select :global(.react-select__multi-value__remove:hover) {
+  background-color: #1f3c88;
+  color: white;
+}
+
+/* DatePicker Styling */
+.dateInput {
+  width: 100%;
+  padding: 6px 2px;
+  font-size: 14px;
+  border: none;
+  border-bottom: 1px solid #9a9a9a;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+}
+
+.dateInput:focus {
+  border-bottom: 1px solid #3f4a7f;
+}
+
+/* Action Buttons */
+.actionButtons {
+  margin-top: 50px;
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+}
+
+.generateBtn,
+.resetBtn {
+  border-radius: 20px;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  transition: all 0.3s ease;
+  min-width: 160px;
+}
+
+.generateBtn {
+  background-color: #3f4a7f;
+  color: white;
+  border: none;
+  padding: 10px 26px;
+}
+
+.generateBtn:hover:not(:disabled) {
+  background-color: #2c3560;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+.generateBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.resetBtn {
+  background-color: #ffffff;
+  color: #000;
+  border: 1px solid #ddd;
+  padding: 10px 34px;
+}
+
+.resetBtn:hover:not(:disabled) {
+  background-color: #f5f5f5;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+.resetBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Error Styling */
+.error {
+  color: #dc3545;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.required {
+  color: #dc3545;
+  margin-left: 2px;
+}
+
+/* Loader */
+.loader {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.8);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  border-radius: 3px;
+}
+
+.spinner {
+  border: 3px solid #f3f3f3;
+  border-top: 3px solid #3f4a7f;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  animation: spin 1s linear infinite;
+  margin-bottom: 10px;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Responsive Design */
+@media (max-width: 1200px) {
+  .formGrid {
+    column-gap: 80px;
+  }
+}
+
+@media (max-width: 992px) {
+  .formGrid {
+    grid-template-columns: 1fr;
+    column-gap: 0;
+  }
+  
+  .reportBody {
+    padding: 30px 40px;
+  }
+}
+
+@media (max-width: 768px) {
+  .actionButtons {
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+  
+  .reportHeader {
+    font-size: 22px;
+  }
+  
+  .reportBody {
+    padding: 20px;
+  }
+}

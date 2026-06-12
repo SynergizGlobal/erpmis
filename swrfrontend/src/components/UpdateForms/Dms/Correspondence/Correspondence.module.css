@@ -1,0 +1,349 @@
+.container {
+  padding: 20px;
+  background-color: #f9f9f9;
+  border-radius: 8px;
+   position: relative;
+}
+.actionBar {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+.modal {
+  background: #eaf2fb;
+  width: 80%;
+  max-height: 85vh;
+  overflow-y: auto;
+  border-radius: 6px;
+}
+
+.header {
+  background: var(--primary-color);
+  color: white;
+  padding: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.header h3{
+  color: #fff;
+}
+
+.header span{
+  font-size: 30px;
+}
+
+.body {
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.body input,
+.body select,
+.body textarea {
+  width: 100%;
+  padding: 6px;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px;
+}
+
+.link{
+  color:#0d6efd;
+  cursor:pointer;
+  text-decoration:underline;
+}
+
+.send { background: #2c6; }
+.draft { background: #f90; }
+.cancel { background: #999; }
+
+/* Target all td and th inside the table */
+.tableWrapper th,
+.tableWrapper td {
+  white-space: nowrap;
+  min-width: 90px;
+  padding: 8px 12px;
+}
+
+/* Give specific columns more space */
+.tableWrapper th:nth-child(9),  /* Subject */
+.tableWrapper td:nth-child(9) {
+  min-width: 140px;
+  white-space: normal;  /* Allow subject to wrap */
+}
+
+.tableWrapper th:nth-child(10),  /* Reference Number */
+.tableWrapper td:nth-child(10) {
+  min-width: 140px;
+}
+
+.tableWrapper th:nth-child(7),  /* Subject */
+.tableWrapper td:nth-child(7) {
+  min-width: 50px;
+  white-space: normal;  /* Allow subject to wrap */
+}
+.tableWrapper th:nth-child(12),  /* Reference Number */
+.tableWrapper td:nth-child(12) {
+  min-width: 50px;
+}
+
+
+.container12 {
+  position: relative;
+}
+
+.chipWrapper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 5px 8px;
+  min-height: 38px;
+  cursor: text;
+  background-color: #fff;
+  align-items: center;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background-color: #e8f0fe;
+  color: #1a56db;
+  border: 1px solid #a4c2fb;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.chipRemove {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: #1a56db;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0;
+  margin-left: 2px;
+  display: flex;
+  align-items: center;
+}
+
+.chipRemove:hover {
+  color: #dc3545;
+}
+
+.input {
+  border: none;
+  outline: none;
+  font-size: 13px;
+  min-width: 180px;
+  flex: 1;
+  background-color: transparent;
+  color: inherit;
+  padding: 2px 0;
+}
+
+.input::placeholder {
+  color: #999;
+}
+
+.dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 9999;
+  background: #fff;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.suggestionItem {
+  padding: 8px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  border-bottom: 1px solid #f0f0f0;
+  color: #333;
+  background-color: #fff;
+}
+
+.suggestionItem:hover {
+  background-color: #f5f7ff;
+}
+
+.addNewOption {
+  padding: 8px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  color: #1a56db;
+  font-style: italic;
+  background-color: #fff;
+}
+
+.addNewOption:hover {
+  background-color: #f5f7ff;
+}
+
+.emptyState {
+  padding: 8px 12px;
+  font-size: 13px;
+  color: #999;
+}
+
+/* Optional: Add a border-top for add new option when suggestions exist */
+.addNewOptionWithBorder {
+  border-top: 1px solid #e8f0fe;
+}
+
+/* ============================= */
+/* Reference Letters */
+/* ============================= */
+
+.referenceList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.referenceChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #eef4ff;
+  border: 1px solid #c7d7fe;
+  color: #1a56db;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.referenceChip:hover {
+  background: #dbe7ff;
+  border-color: #9bb8ff;
+}
+
+
+/* ============================= */
+/* Attachments */
+/* ============================= */
+
+.attachmentsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.attachmentCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #ffffff;
+  border: 1px solid #dfe6f1;
+  border-radius: 8px;
+  padding: 10px;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.attachmentCard:hover {
+  background: #f5f8ff;
+  border-color: #bcd0ff;
+  transform: translateY(-1px);
+}
+
+.attachmentIcon {
+  font-size: 18px;
+  background: #eef4ff;
+  border-radius: 6px;
+  padding: 6px;
+}
+
+.attachmentInfo {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.attachmentName {
+  font-size: 13px;
+  font-weight: 500;
+  color: #333;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.attachmentAction {
+  font-size: 11px;
+  color: #1a56db;
+}
+.emptyText {
+  font-size: 13px;
+  color: #888;
+}
+
+.errorInput {
+  border-color: #dc3545 !important;
+  box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25) !important;
+}
+
+/* For react-select - targets the control container */
+.errorInput :global(.react-select__control) {
+  border-color: #dc3545 !important;
+  box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25) !important;
+}
+
+.errorMessage {
+  color: #dc3545;
+  font-size: 0.8rem;
+  margin-top: 4px;
+  display: block;
+}
+
+.sendSpinner {
+  width: 14px;
+  height: 14px;
+  border: 3px solid rgba(255,255,255,0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  display: inline-block;
+  animation: spin 0.6s linear infinite;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

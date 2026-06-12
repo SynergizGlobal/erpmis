@@ -1,0 +1,220 @@
+.pageWrapper {
+  min-height: 100vh;
+  background: #f2f2f2;
+}
+
+.card {
+  background: #ffffff;
+  min-height: calc(100vh - 24px);
+  display: flex;
+  flex-direction: column;
+}
+
+
+/* Header */
+.header {
+  background-color: #A6CAEC;
+  color: #000;
+  text-align: center;
+  padding: 12px;
+  font-size: 22px;
+  font-weight: bold;
+}
+
+
+/* Top Bar */
+.topBar {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  padding: 16px;
+}
+
+.searchWrapper {
+  position: relative;
+  width: 620px;
+}
+
+.searchInput {
+  width: 100%;
+  padding: 8px 40px 8px 15px;
+  border-radius: 20px;
+  border: 1px solid #ccc;
+}
+
+.searchIcon {
+  position: absolute;
+  right: 12px;
+  top: 7px;
+  font-size: 18px;
+  color: #2E3A71;
+}
+
+.uploadBtn {
+  background: #3f4a7f;
+  color: #fff;
+  border: none;
+  border-radius: 20px;
+  padding: 10px 30px;
+  cursor: pointer;
+}
+
+.emptyState {
+  margin-top: 26px;
+  text-align: center;
+}
+
+
+/* MODAL */
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.55);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.modal {
+  width: 700px;
+  background: #fff;
+}
+
+
+.modalHeader {
+  background: #3f4a7f;
+  color: white;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+}
+
+
+.closeBtn {
+  cursor: pointer;
+}
+
+
+.modalBody {
+  padding: 30px 40px 40px;
+}
+
+
+/* FORM */
+.formRow {
+  display: flex;
+  gap: 40px;
+  margin-top: 25px;
+}
+
+.formGroup {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.formGroup label {
+  font-size: 16px;
+  color: black;
+  margin-bottom: 6px;
+}
+
+
+/* INPUT */
+.formGroup input {
+  border: none;
+  border-bottom: 1px solid #9a9a9a;
+  padding: 6px 4px;
+  outline: none;
+  background: transparent;
+}
+
+
+/* SELECT DROPDOWN */
+.selectWrapper {
+  position: relative;
+}
+
+.selectWrapper select {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid #9a9a9a;
+  padding: 6px 4px;
+  outline: none;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+
+/* arrow */
+.selectWrapper::after {
+  content: "▾";
+  position: absolute;
+  right: 0;
+  bottom: 6px;
+  font-size: 12px;
+  color: #3f4a7f;
+}
+
+
+/* Upload */
+.fileRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 30px;
+}
+
+.uploadFileBtn {
+  background: #3f4a7f;
+  color: white;
+  border: none;
+  border-radius: 20px;
+  padding: 8px 22px;
+}
+
+.fileLine {
+  flex: 1;
+  height: 1px;
+  background: #9a9a9a;
+}
+
+.fileName {
+  margin-top: 10px;
+}
+
+
+.hiddenFileInput {
+  display: none;
+}
+
+
+/* Buttons */
+.modalActions {
+  margin-top: 45px;
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+}
+
+.submitBtn {
+  background: #3f4a7f;
+  color: white;
+  border: none;
+  border-radius: 20px;
+  padding: 10px 40px;
+}
+
+.cancelBtn {
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 20px;
+  padding: 10px 40px;
+}
+
+
+/* Error */
+.requiredText {
+  color: red;
+  font-size: 12px;
+  margin-top: 4px;
+}

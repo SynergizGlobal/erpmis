@@ -1,0 +1,239 @@
+package com.swr.swrbackend.controller;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.RequestMapping;
+
+
+@Controller
+public class ReactForwardController {
+
+    @RequestMapping(value = {
+
+        /* ===================== Common & Dashboards ===================== */
+        "/",
+        "/login",
+        "/home",
+        "/admin",
+        "/work-overview-dashboard",
+        "/project-overview-dashboard",
+        "/execution-overview",
+        "/execution-overview/**",
+        "/execution-strip-chart-dashboard",
+        "/execution-overview-dashboard-contractlevel",
+        "/contract-overview-dashboard",
+        "/progress-table",
+        "/timeline-schedule-dashboard",
+        "/issues-overview-dashboard",
+        "/monthwise-progress-dashboard",
+        "/monthwise-plan-dashboard",
+        "/daily-progress-dashboard",
+        "/gis-map-dashboard",
+        "/site-photos-dashboard",
+        "/Works",
+        "/execution-strip-chart",
+        "/execution-strip-chart/**",
+        "/daily-progress-by-project-level",
+        "/daily-progress-by-project-level/**",
+        "/land-acquisition",
+        "/land-acquisition/**",
+        "/land-strip-chart",
+        "/land-strip-chart/**",
+        "/land-details",
+        "/land-details/**",
+        "/utility-shifting",
+        "/utility-shifting/**",
+        "/utility-strip-chart",
+        "/utility-strip-chart/**",
+        "/utility-shifting-details",
+        "/utility-shifting-details/**",
+        "/utility-shifting-map",
+        "/utility-shifting-map/**",
+        "/contracts-overview",
+        "/contracts-overview/**",
+        "/design",
+        "/design/**",
+        "/in-progress",
+        "/in-progress/**",
+        "/completed",
+        "/completed/**",
+        "/issues",
+        "/issues/**",
+        "/issue-pending",
+        "/issue-pending/**",
+        "/timeline-schedule",
+        "/timeline-schedule/**",
+        "/progress-table",
+        "/progress-table/**",
+
+        /* ===================== Reference Forms : Contract ===================== */
+        "/bank-guarantee-type",
+        "/contractFileType",
+        "/contractorSpecialization",
+        "/contractType",
+
+        /* ===================== Reference Forms : Design ===================== */
+        "/asBuiltStatus",
+        "/as-built-status",
+        "/drawingType",
+        "/approvalAuthority",
+        "/stage",
+        "/submittedBy",
+        "/designFileType",
+        "/purposeOfSubmission",
+        "/designExecutives",
+
+        /* ===================== Reference Forms : Execution & Monitoring ===================== */
+        "/structureType",
+
+        /* ===================== Reference Forms : Issues ===================== */
+        "/issueCategory",
+        "/issueCategoryTitle",
+        "/issueContractCategory",
+        "/issueFileType",
+        "/issuePriority",
+        "/issueOtherOrganisation",
+        "/issueStatus",
+        
+
+        /* ===================== Reference Forms : Land Acquisition ===================== */
+        "/laCategory",
+        "/laSubCategory",
+        "/laStatus",
+        "/laFileType",
+        "/laLandStatus",
+        "/laExecutives",
+
+        /* ===================== Reference Forms : Others ===================== */
+        "/dashboard-type",
+        "/user-type",
+        "/general-status",
+        "/executionStatus",
+        "/yesOrNoStatus",
+        /* ===================== Reference Forms : Utility Shifting ===================== */
+        "/utility-category",
+        "/utility-execution-agency",
+        "/utility-requirement-stage",
+        "/utility-status",
+        "/utility-types",
+        "/utility-shifting-filetyp",
+        "/utility-shifting-executives",
+
+        /* ===================== Reference Forms : Quality Inspections ===================== */
+        "/inspectionitems",
+        "/testCategory",
+        "/testSubCategory",
+        "/inspectionType",
+        "/testParameters",
+
+        /* ===================== Reference Forms : Safety ===================== */
+        "/safetycategory",
+        "/safetyimpact",
+        "/safetyrootcause",
+        "/safetystatus",
+
+        /* ===================== Update Forms ===================== */
+        "/updateforms",
+        "/updateforms/project",
+        "/updateforms/project/projectform",
+
+        "/updateforms/structure",
+        "/updateforms/structure/addstructureform",
+        "/updateforms/structure-form",
+
+        "/updateforms/contract",
+        "/updateforms/contract/add-contract-form",
+
+        "/updateforms/contractor",
+        "/updateforms/contractor/add-contractor-form",
+
+        "/updateforms/p6-new-data",
+        "/updateforms/new-activities-update",
+
+        "/updateforms/design",
+        "/updateforms/design/add-design-form",
+        "/swrpmis/design/export-design",
+
+        "/updateforms/issues",
+        "/updateforms/issues/issuesform",
+
+        "/updateforms/dms/correspondence",
+        "/updateforms/dms/dms-documents",
+        "/updateforms/dms/folders",
+        "/updateforms/dms/filterform",
+        "/UpdateForms/QualityInspections",
+        "/UpdateForms/QualityInspections/qualityinspectionsform",
+        "/updateforms/safety",
+        "/updateforms/safety/safetyform",
+
+
+
+
+        "/admin/reference-forms",
+        "/admin/dashboards-menu-submenu",
+        "/admin/custom-report",
+        "/admin/left-menu",
+        "/admin/users",
+        "/admin/users/userform",
+        "/admin/access-forms",
+        "/admin/access-reports",
+        "/admin/web-links",
+        "/admin/template-upload",
+        "/admin/delete-activities",
+
+        "/updateforms/land-acquisition",
+        "/updateforms/land-acquisition/landacquisitionform",
+
+        "/updateforms/landacquisitionprocess",
+        "/updateforms/landacquisitionprocess/landacquisitionprocessform",
+
+        "/updateforms/utilityshifting",
+        "/updateforms/utilityshifting/add-utility-shifting",
+        "/insuranceType" ,
+        "/revisionStatus" ,
+        "/bankName" ,
+        "/contractExecutives" ,
+        "/designStage" ,
+        "/railway",
+        "/documentType",
+        "/department" ,
+        "/projectType",
+        "/utilityShiftingfiletyp",
+        "/utilityExecutionagency",
+        "/utilityTypes",
+        "/utilityRequirementstage",
+        "/utilityCategory",
+        "/utilityStatus",
+        "/utilityShiftingexecutives",
+        
+        
+        /* =====================Reports ===================== */        
+        "/reports/contracts",
+        "/reports/contracts/**",
+        "/reports/bg-contractual-letters",
+        "/reports/insurance-contractual-letters",
+        "/reports/doc-contractual-letters",
+        "/issuesdetailsreport",
+        "/pendingissuesreport",
+        "/landacquisitionreport",
+        "/activitiesexportreport",
+        "/utility-report",
+        "/admin/custom-report",
+        
+        /* =====================Documents ===================== */
+        "/documents",
+        "/documents/codes-and-manuals",
+        "/documents/faq",
+        "/documents/policiesandcirculars",
+        
+        /* =====================Quick Links ===================== */
+        
+        "/quicklinks"
+    })
+    public String forwardReact() {
+        return "forward:/index.html";
+    }
+}
+
+
+
+
+

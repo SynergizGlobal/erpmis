@@ -1,0 +1,37 @@
+.footer {
+  background-color: var(--navbar-color);
+  display: flex;
+  justify-content: space-between;
+  justify-content: center;
+  align-items: center;
+  font-size: 14px;
+  border: 1px solid rgb(209, 213, 219);
+  padding: 18px 24px;
+  font-size: 13px;
+  color: rgb(107, 114, 128);
+}
+
+.dropdown {
+  background: white;
+  border: none;
+  border-radius: 4px;
+  padding: 4px 8px;
+  border: 1px solid rgb(209, 213, 219);
+}
+.innerFooter{
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.innerFooter p{
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+}
+@media(max-width: 767px){
+  .innerFooter{
+    flex-direction: column;
+  }
+}

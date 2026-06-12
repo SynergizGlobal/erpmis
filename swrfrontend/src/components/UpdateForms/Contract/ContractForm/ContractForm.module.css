@@ -1,0 +1,72 @@
+.container {
+  padding: 20px;
+  background-color: #f9f9f9;
+  border-radius: 8px;
+  overflow-y: visible;
+}
+.stickyNav {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 10px;
+  z-index: 1000;
+  display: flex;
+  gap: 10px;
+  border-bottom: 2px solid #eee;
+}
+
+.navBtn {
+  padding: 8px 14px;
+  border: none;
+  background: #f1f1f1;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.navBtn.activeTab {
+  background: var(--primary-fade-color);
+  color: white;
+  border-radius: 4px;
+}
+
+.formSection {
+  padding: 20px;
+}
+
+.file-upload-label-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #0284c7;
+  color: white;
+  padding: 8px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+  opacity: 1;
+}
+
+.file-upload-label-icon:hover {
+  background-color: #0369a1;
+  transform: scale(1.03);
+}
+
+.file-upload-input {
+  display: none;
+}
+.saveEditButton {
+  background-color: #28a745 !important; /* Green color */
+  border-color: #28a745 !important;
+  color: white !important;
+  border-radius: 25px !important; /* This makes it oval/round */
+  padding: 8px 20px !important; /* Adjust padding for better shape */
+}
+
+.saveEditButton:hover:not(:disabled) {
+  background-color: #218838 !important;
+  border-color: #1e7e34 !important;
+}
+
+.saveEditButton:disabled {
+  opacity: 0.65;
+}

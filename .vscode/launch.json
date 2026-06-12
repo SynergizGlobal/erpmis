@@ -1,0 +1,36 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug Spring Boot",
+      "type": "java",
+      "request": "launch",
+      "mainClass": "com.swr.swrbackend.SwrbackendApplication",
+      "projectName": "swrbackend",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Debug React (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:3000",
+      "webRoot": "${workspaceFolder}/swrfrontend/src",
+      "sourceMaps": true
+    },
+    {
+      "name": "Start React Only",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["start"],
+      "cwd": "${workspaceFolder}/swrfrontend",
+      "console": "integratedTerminal"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Debug Full Stack (React + Spring Boot)",
+      "configurations": ["Debug Spring Boot", "Start React Only"]
+    }
+  ]
+}

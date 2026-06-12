@@ -1,0 +1,104 @@
+.container {
+  background-color: #f9f9f9;
+  border-radius: 8px;
+}
+.filterRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  background: #fff;
+  padding: 10px;
+  margin-top: 15px;
+  border-radius: 6px;
+}
+
+.filterRow select {
+  padding: 6px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  min-width: 120px;
+}
+
+.templateDownloadSection {
+  position: relative;
+  display: inline-block;
+}
+
+.templateDownloadBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: #fff;              /* white text like other buttons */
+  cursor: pointer;
+  position: relative;
+  white-space: nowrap;
+}
+
+.templateDownloadSectionPopup{
+	display: none;
+	position: absolute;
+	top: calc(100% + 0px);
+	right: 0;
+	padding-top: 4px;
+	z-index: 200;
+}
+/* Hide list by default */
+.templateDownloadList {
+  
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  min-width: 220px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  
+}
+
+/* Show list on hover of the parent button */
+.templateDownloadBtn:hover .templateDownloadSectionPopup {
+  display: block;
+}
+
+.templateDownloadList li a {
+  display: block;
+  padding: 10px 16px;
+  font-size: 13px;
+  color: #444;
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: 0;
+}
+
+.templateDownloadList li a:hover {
+  background-color: #f5f5f5;
+  color: #000;
+  border-radius: 0;
+}
+
+/* Divider between items */
+.templateDownloadList li + li {
+  border-top: 1px solid #eee;
+}
+
+@media(max-width: 992px) {
+  .filterRow{
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 20px;
+  }
+  .projectTable thead tr th{
+    min-width: 100px;
+  }
+  .filterOptions{
+    flex: 0 0 46%;
+  }
+  input{
+    min-width: auto !important;
+  }
+}

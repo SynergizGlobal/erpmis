@@ -1,0 +1,43 @@
+.container {
+  background-color: #f9f9f9;
+  border-radius: 8px;
+}
+.loginSection{
+  background: url("../../assets/images/login_background.jpg");
+  /* background: url("../../assets/images/swr-bg.png"); */
+  background-size: cover;
+  background-position: center;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.loginSectionOverlay{
+  background-color: rgba(0, 0, 0, 0.4);
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+}
+.loginBox{
+  background-color: var(--transparent-blue);
+}
+.loginboxInner{
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+}
+.logo{
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+@media(max-width: 767px){
+  .loginBox{
+    width: 80%;
+    margin: 0 auto;
+  }
+}

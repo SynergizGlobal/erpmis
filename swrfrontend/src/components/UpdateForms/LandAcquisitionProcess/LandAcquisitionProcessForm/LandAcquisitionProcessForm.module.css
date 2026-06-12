@@ -1,0 +1,139 @@
+.container {
+  background-color: #fff;
+  border-radius: 8px;
+}
+.page-header {
+  width: 96%;
+  margin: 10px auto;
+  background: #fff;
+  padding: 15px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.title {
+  text-align: center;
+  font-weight: bold;
+  font-size: 16px;
+  margin-bottom: 12px;
+  color: #0d5a78;
+}
+
+.section-title {
+  text-align: center;
+  font-weight: 600;
+  font-size: 14px;
+  margin: 18px 0 10px;
+  color: #0d5a78;
+  border-bottom: 1px solid #ddd;
+  padding-bottom: 4px;
+}
+
+/* GRID */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+  margin-bottom: 15px;
+}
+
+.grid > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.grid label {
+  font-size: 12px;
+  margin-bottom: 4px;
+  color: #555;
+}
+
+.grid input {
+  padding: 6px;
+  font-size: 12px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.grid input:focus {
+  border-color: #0d5a78;
+  box-shadow: 0 0 3px rgba(13, 90, 120, 0.3);
+}
+
+/* TABLE */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-size: 11px;
+}
+
+.table th {
+  background: #0d5a78;
+  color: white;
+  padding: 6px;
+  text-align: center;
+  min-width: 120px;
+}
+
+.table td {
+  border: 1px solid #ccc;
+  text-align: center;
+}
+
+.table td input {
+  width: 100%;
+  border: none;
+  padding: 5px;
+  font-size: 11px;
+}
+
+/* BUTTONS */
+.add-btn {
+  margin: 10px auto;
+  display: block;
+  background: #0d5a78;
+  color: white;
+  padding: 5px 12px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.delete-btn {
+  background: red;
+  color: white;
+  border: none;
+  padding: 4px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+/* ACTION */
+.actions {
+  text-align: center;
+  margin-top: 20px;
+}
+
+.actions button {
+  margin: 0 10px;
+  padding: 6px 18px;
+  background: #0d5a78;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* RESPONSIVE */
+@media (max-width: 992px) {
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 576px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}

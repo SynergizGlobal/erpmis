@@ -1,0 +1,36 @@
+.container {
+  background-color: #fff;
+  border-radius: 8px;
+}
+.dataTable {
+  overflow: visible !important;
+}
+
+.rs__menu, 
+.rs__menu-list, 
+.react-select__menu {
+  z-index: 9999 !important;
+  position: absolute !important;
+}
+
+.file-upload-label-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #0284c7;
+  color: white;
+  padding: 8px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+  opacity: 1;
+}
+
+.file-upload-label-icon:hover {
+  background-color: #0369a1;
+  transform: scale(1.03);
+}
+
+.file-upload-input {
+  display: none;
+}

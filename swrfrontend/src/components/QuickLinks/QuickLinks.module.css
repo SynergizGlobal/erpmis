@@ -1,0 +1,50 @@
+/* Main Background */
+.menuPage {
+  min-height: calc(100vh - 110px);
+  background-color: #e9edf3;   /* as requested */
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Container */
+.menuContainer {
+  display: flex;
+  gap: 60px;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* Card wrapper */
+.card {
+  width: 260px;
+}
+
+/* Default button style (WHITE) */
+.cardButton {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  height: 60px;
+  width: 100%;
+
+  background-color: #ffffff;   /* ✅ white */
+  border-radius: 8px;
+
+  font-weight: 600;
+  font-size: 15px;
+  color: #000;
+  text-decoration: none;
+
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+  transition: all 0.3s ease;
+}
+
+.cardButton:hover {
+  background-color: #3f4a7f;   
+  color: #ffffff;
+  transform: translateY(-3px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+}

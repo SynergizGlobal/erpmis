@@ -1,0 +1,290 @@
+import React, { useState, useEffect } from "react";
+import { NavLink } from "react-router-dom";
+import styles from "./Sidebar.module.css";
+
+// import homeIcon from "../../assets/images/icons/home.svg";
+// import modulesIcon from "../../assets/images/icons/modules.svg";
+// import worksIcon from "../../assets/images/icons/works.svg";
+// import updateFormsIcon from "../../assets/images/icons/updateForms.svg";
+// import reportsIcon from "../../assets/images/icons/reports.svg";
+// import documentsIcon from "../../assets/images/icons/documents.svg";
+// import quickLinksIcon from "../../assets/images/icons/quickLinks.svg";
+// import adminIcon from "../../assets/images/icons/admin.svg";
+// import rfiIcon from "../../assets/images/icons/rfiIcon.svg";
+import { API_BASE_URL } from "../../config";
+
+export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
+
+  const [modulesOpen, setModulesOpen] = useState(false);
+  const [worksOpen, setWorksOpen] = useState(false);
+
+  const [projectTypes, setProjectTypes] = useState([]);
+  const [projects, setProjects] = useState([]);
+  const [openType, setOpenType] = useState(null);
+  
+  const userRole = localStorage.getItem("userRoleNameFk")?.toLowerCase();
+
+
+  const handleLinkClick = () => {
+    if (window.innerWidth <= 767) {
+      setSidebarOpen(false);
+    }
+  };
+
+  /* -----------------------------
+     Load Data
+  ------------------------------*/
+  useEffect(() => {
+
+    console.log("Calling projectTypes API");
+
+    fetch(`${API_BASE_URL}/projects/api/projectTypes`)
+      .then(res => res.json())
+      .then(data => {
+        console.log("Project Types:", data);
+        setProjectTypes(Array.isArray(data) ? data : []);
+      })
+      .catch(err => console.error("Error projectTypes:", err));
+
+    console.log("Calling project list API");
+
+    fetch(`${API_BASE_URL}/projects/api/getProjectList`)
+      .then(res => res.json())
+      .then(data => {
+        console.log("Projects:", data);
+        setProjects(Array.isArray(data) ? data : []);
+      })
+      .catch(err => console.error("Error projects:", err));
+
+  }, []);
+
+
+  /* -----------------------------
+     Toggle Project Type
+  ------------------------------*/
+  const loadProjects = (typeId) => {
+
+    console.log("Clicked Project Type:", typeId);
+
+    if (openType === typeId) {
+      setOpenType(null);
+    } else {
+      setOpenType(typeId);
+    }
+
+  };
+  const handleRFIClick = async (e) => {
+    e.preventDefault();
+
+    try {
+      // Step 1: Get the redirect URL from your backend
+      const response = await fetch(`${API_BASE_URL}/rfi/redirect`, {
+        method: 'GET',
+        credentials: 'include',
+        headers: { 'Accept': 'application/json' }
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        alert(`SWR Error: ${response.status} - ${errorText}`);
+        return;
+      }
+
+      const data = await response.json();
+      console.log('Received redirect URL:', data.redirectUrl);
+
+      if (!data.redirectUrl) {
+        alert('Error: Empty redirect URL received');
+        return;
+      }
+
+      // Step 2: Just open the URL directly — no fetch needed!
+      window.open(data.redirectUrl, '_blank');
+
+    } catch (error) {
+      //console.error('RFI redirect error:', error);
+      alert('Error redirecting to RFI: ' + error.message);
+    }
+  };
+  return (
+    <aside
+      ref={sidebarRef}
+      className={`sidebar ${styles.sidebar} ${sidebarOpen ? styles.open : ""}`}
+    >
+
+      <ul onClick={handleLinkClick}>
+
+        {/* Home */}
+        <li>
+          <NavLink
+            to="/home"
+            className={({ isActive }) =>
+              isActive ? styles.activeLink : undefined
+            }
+          >
+            {/* <img src={homeIcon} width="25" height="25" /> */}
+            <span className={styles.navIcon}>🏠</span>
+            <div className={styles.navName}>Home</div>
+          </NavLink>
+        </li>
+
+        {/* Modules */}
+
+
+        {/* Works Dynamic */}
+        <li>
+
+          <div
+            className={styles.dropdownHeader}
+            onClick={() => setWorksOpen(!worksOpen)}
+          >
+            {/* <img src={worksIcon} width="25" height="25" /> */}
+            <span className={styles.navIcon}>🏗️</span>
+            <div className={styles.navName}>Works</div>
+            <span className={styles.arrow}>{worksOpen ? "▲" : "▼"}</span>
+          </div>
+
+          {worksOpen && (
+
+            <ul className={styles.submenu}>
+
+              {projectTypes.length === 0 && (
+                <li>Loading Project Types...</li>
+              )}
+
+              {projectTypes.map(type => {
+
+                const filteredProjects = projects.filter(
+                  p => p.project_type_id_fk === type.project_type_id
+                );
+
+                return (
+                  <li key={type.project_type_id}>
+
+                    <div
+                      className={styles.dropdownHeader}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        loadProjects(type.project_type_id);
+                      }}
+                    >
+                      {type.project_type_name}
+
+                      <span className={styles.arrow}>
+                        {openType === type.project_type_id ? "▲" : "▼"}
+                      </span>
+                    </div>
+
+                    {openType === type.project_type_id && (
+
+                      <ul className={styles.submenu}>
+
+                        {filteredProjects.length === 0 && (
+                          <li>No Projects Found</li>
+                        )}
+
+						{filteredProjects.map(project => (
+						  <li key={project.project_id}>
+						    <NavLink
+						      to={`/Works?project_id=${project.project_id}`}
+						      onClick={() => {
+						        sessionStorage.setItem("projectName", project.project_name);
+						        sessionStorage.setItem("projectId", project.project_id);
+						      }}
+						    >
+						      {project.project_name}
+						    </NavLink>
+						  </li>
+						))}
+
+                      </ul>
+
+                    )}
+
+                  </li>
+                );
+              })}
+
+            </ul>
+
+          )}
+
+        </li>
+
+        {/* Update Forms */}
+        <li>
+          <NavLink to="/updateforms" className={({ isActive }) => isActive ? styles.activeLink : undefined}>
+            {/* <img src={updateFormsIcon} width="25" height="25" /> */}
+            <span className={styles.navIcon}>📋</span>
+            <div className={styles.navName}>Update Forms</div>
+          </NavLink>
+        </li>
+
+        {/* Reports */}
+        <li>
+          <NavLink to="/reports" className={({ isActive }) => isActive ? styles.activeLink : undefined}>
+            {/* <img src={reportsIcon} width="25" height="25" /> */}
+            <span className={styles.navIcon}>📊</span>
+            <div className={styles.navName}>Reports</div>
+          </NavLink>
+        </li>
+
+        {/* Documents */}
+        <li>
+          <NavLink to="/documents" className={({ isActive }) => isActive ? styles.activeLink : undefined}>
+            {/* <img src={documentsIcon} width="25" height="25" /> */}
+            <span className={styles.navIcon}>📁</span>
+            <div className={styles.navName}>Documents</div>
+          </NavLink>
+        </li>
+
+        {/* Quick Links */}
+        <li>
+          <NavLink to="/quicklinks" className={({ isActive }) => isActive ? styles.activeLink : undefined}>
+            {/* <img src={quickLinksIcon} width="25" height="25" /> */}
+            <span className={styles.navIcon}>🔗</span>
+            <div className={styles.navName}>Quick Links</div>
+          </NavLink>
+        </li>
+		
+		{userRole?.includes("it admin") && (
+			<li>
+				<NavLink
+					to="/admin"
+					className={({ isActive }) =>
+						isActive ? styles.activeLink : undefined
+					}
+				>
+					{/* <img
+						src={adminIcon}
+						width="25"
+						height="25"
+						alt="Admin"
+					/> */}
+					<span className={styles.navIcon}>⚙️</span>
+					<div className={styles.navName}>Admin</div>
+				</NavLink>
+			</li>
+		)}
+
+        
+
+        {/* RFI */}
+        <li>
+         
+           <a
+		   href="#"
+		        onClick={handleRFIClick}
+              className={styles.navLink}
+            >
+              {/* <img src={rfiIcon} width="25" height="25" /> */}
+              <span className={styles.navIcon}>📋</span>
+              <div className={styles.navName}>RFI</div>
+            </a>
+        </li>
+
+      </ul>
+
+    </aside>
+  );
+}

@@ -1,0 +1,345 @@
+/* UpdateStructure.module.css */
+.container {
+  background-color: #fff;
+  border-radius: 8px;
+}
+
+/* Filter Section */
+.filterSection {
+  margin-bottom: 20px;
+}
+
+.filterRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  background: #fff;
+  padding: 15px;
+  margin-top: 15px;
+  border-radius: 6px;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+
+.filterOptions {
+  flex: 1;
+  min-width: 180px;
+}
+
+.filterOptions :global(.react-select__control) {
+  min-height: 38px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+}
+
+.filterOptions :global(.react-select__control:hover) {
+  border-color: #86b7fe;
+}
+
+.filterOptions :global(.react-select__control--is-focused) {
+  border-color: #86b7fe;
+  box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+}
+
+.clearButton {
+  white-space: nowrap;
+  min-width: 120px;
+  background-color: #3f4a7f;
+  border-color: #3f4a7f;
+  color: white;
+  padding: 8px 16px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.clearButton:hover {
+  background-color: #2c345c;
+  border-color: #2c345c;
+}
+
+/* Table Header with Search Bar */
+.tableHeader {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 15px;
+  background-color: #ffffff;
+  border-bottom: 1px solid #dee2e6;
+}
+
+.tableSearchBar {
+  width: 250px;
+}
+
+.tableSearchBar input {
+  padding: 8px 12px;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  width: 100%;
+  font-size: 14px;
+}
+
+.tableSearchBar input:focus {
+  outline: none;
+  border-color: #86b7fe;
+  box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+}
+
+/* Table Styles */
+.tableWrapper {
+  margin-top: 20px;
+  background: #fff;
+  overflow-x: auto;
+  border-radius: 6px;
+}
+
+.projectTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.projectTable th {
+  background: #3f4a7f;
+  color: white;
+  padding: 12px 15px;
+  text-align: left;
+  font-weight: 600;
+  border-bottom: 2px solid #dee2e6;
+}
+
+.projectTable td {
+  padding: 12px 15px;
+  border-bottom: 1px solid #ddd;
+}
+
+.projectTable tr:nth-child(even) {
+  background: #f4f7ff;
+}
+
+.projectTable tbody tr:hover {
+  background-color: #f0f4ff;
+}
+
+.projectTable tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Actions column specific styling */
+.projectTable th:last-child,
+.projectTable td:last-child {
+  text-align: center;
+  width: 100px;
+}
+
+.projectTable td:last-child button {
+  padding: 4px 8px;
+  font-size: 13px;
+  border-radius: 4px;
+}
+
+/* Pagination Styles */
+.paginationWrapper {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.pageSizeSelector {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: #475569;
+}
+
+.pageSizeSelector select {
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid #cbd5f5;
+  background-color: #ffffff;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.pageSizeSelector select:focus {
+  outline: none;
+  border-color: #86b7fe;
+  box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.25);
+}
+
+/* Pagination control (ul) */
+.pagination {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  padding: 4px;
+  margin: 0;
+  gap: 4px;
+  border-radius: 999px;
+  background-color: #e5e7eb;
+}
+
+/* li */
+.pageItem {
+  list-style: none;
+}
+
+/* a */
+.pageLink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: #374151;
+  font-size: 0.85rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+/* hover */
+.pageLink:hover {
+  background-color: #ffffff;
+  border-color: #cbd5f5;
+}
+
+/* active li */
+.active .pageLink {
+  background-color: #3f4a7f;
+  border-color: #3f4a7f;
+  color: #ffffff;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.15);
+}
+
+/* disabled li */
+.disabled .pageLink {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* info text */
+.paginationInfo {
+  color: #475569;
+  font-size: 0.85rem;
+  text-align: right;
+}
+
+/* ======= RESPONSIVE ======= */
+@media (max-width: 992px) {
+  .filterRow {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 15px;
+  }
+
+  .filterOptions {
+    flex: 0 0 46%;
+    min-width: 200px;
+  }
+
+  .projectTable {
+    display: block;
+    overflow-x: auto;
+  }
+
+  .projectTable th {
+    min-width: 120px;
+  }
+
+  .paginationWrapper {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 15px;
+  }
+
+  .pagination {
+    justify-content: center;
+    order: 2;
+  }
+
+  .pageSizeSelector {
+    order: 1;
+    justify-content: center;
+  }
+
+  .paginationInfo {
+    order: 3;
+    text-align: center;
+  }
+}
+
+@media (max-width: 768px) {
+  .tableHeader {
+    justify-content: center;
+    padding: 10px;
+  }
+
+  .tableSearchBar {
+    width: 100%;
+    max-width: 300px;
+  }
+
+  .filterOptions {
+    flex: 0 0 100%;
+    min-width: 100%;
+  }
+
+  .clearButton {
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  .pagination {
+    gap: 2px;
+  }
+
+  .pageLink {
+    min-width: 28px;
+    height: 28px;
+    padding: 0 8px;
+    font-size: 0.8rem;
+  }
+
+  .projectTable th:last-child,
+  .projectTable td:last-child {
+    width: auto;
+    min-width: 80px;
+  }
+}
+
+@media (max-width: 576px) {
+  .container {
+    padding: 15px;
+  }
+
+  .projectTable th,
+  .projectTable td {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+
+  .pageSizeSelector {
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .pagination {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
