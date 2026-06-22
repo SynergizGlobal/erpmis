@@ -1,7 +1,7 @@
 package com.swr.swrbackend.repo;
 
 import java.io.File;
-
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -117,6 +117,21 @@ public class ProjectRepository implements IProjectRepository {
 	// 	}
 	// 	return objsList;
 	// }
+	
+	private List<Map<String, Object>> getBlockSections(String projectId) {
+	    String sql = "SELECT id, section, from_chainage, to_chainage, commissioning_date " +
+	                 "FROM block_section WHERE project_id_fk = ?";
+
+	    return jdbcTemplate.query(sql, new Object[]{projectId}, (rs, rowNum) -> {
+	        Map<String, Object> row = new HashMap<>();
+	        row.put("id", rs.getString("id"));
+	        row.put("section", rs.getString("section"));
+	        row.put("from_chainage", rs.getString("from_chainage"));
+	        row.put("to_chainage", rs.getString("to_chainage"));
+	        row.put("commissioning_date", rs.getString("commissioning_date"));
+	        return row;
+	    });
+	}
 
 	@Override
 	public List<Project> getProjectList(Project project) throws Exception {
@@ -249,6 +264,7 @@ public class ProjectRepository implements IProjectRepository {
                for (Project p : objsList) {
                   List<Map<String, String>> costs = getCompletionCosts(p.getProject_id());
                     p.setCompletionCosts(costs);
+                    p.setBlockSections(getBlockSections(p.getProject_id()));
                 }
             }
  
@@ -800,14 +816,6 @@ public class ProjectRepository implements IProjectRepository {
 					}
 				}
 
-				if (arraySize > 0) {
-					String pinkbookDeleteQry = "delete from project_pinkbook where project_id_fk = :project_id ";
-					Project obj = new Project();
-					obj.setProject_id(project.getProject_id());
-					paramSource = new BeanPropertySqlParameterSource(obj);
-					template.update(pinkbookDeleteQry, paramSource);
-				}
-
 				String pinkbookQry = "INSERT into project_pinkbook (project_id_fk,financial_year_fk,pb_item_no) VALUES (:project_id, :financial_year_fk, :pb_item_no)";
 				if (arraySize > 0) {
 					String[] financialYears = project.getFinancial_years();
@@ -841,6 +849,35 @@ public class ProjectRepository implements IProjectRepository {
 					}
 				}
 
+				// Block Sections - Delete and Re-insert
+				String deleteBsQry = "DELETE FROM block_section WHERE project_id_fk = :project_id";
+				Project bsDelObj = new Project();
+				bsDelObj.setProject_id(project.getProject_id());
+				template.update(deleteBsQry, new BeanPropertySqlParameterSource(bsDelObj));
+
+				String[] bsSectionNames = project.getBlock_section_names();
+				String[] bsFromChainages = project.getBlock_from_chainages();
+				String[] bsToChainages = project.getBlock_to_chainages();
+				String[] bsCommDates = project.getBlock_commissioning_dates();
+
+				int bsSize = bsSectionNames != null ? bsSectionNames.length : 0;
+
+				String bsInsertQry = "INSERT INTO block_section (project_id_fk, section, from_chainage, to_chainage, commissioning_date) "
+				    + "VALUES (:project_id_fk, :section, :from_chainage, :to_chainage, :commissioning_date)";
+
+				for (int i = 0; i < bsSize; i++) {
+				    MapSqlParameterSource params = new MapSqlParameterSource();
+				    params.addValue("project_id_fk", project.getProject_id());
+				    params.addValue("section", bsSectionNames[i]);
+				    params.addValue("from_chainage", bsFromChainages != null && i < bsFromChainages.length && bsFromChainages[i] != null
+				        ? new BigDecimal(bsFromChainages[i]) : null);
+				    params.addValue("to_chainage", bsToChainages != null && i < bsToChainages.length && bsToChainages[i] != null
+				        ? new BigDecimal(bsToChainages[i]) : null);
+				    params.addValue("commissioning_date", bsCommDates != null && i < bsCommDates.length
+				        ? (StringUtils.isEmpty(bsCommDates[i]) ? null : DateParser.parse(bsCommDates[i]))
+				        : null);
+				    template.update(bsInsertQry, params);
+				}
 				arraySize = 0;
 
 				if (!StringUtils.isEmpty(project.getCompletion_dates()) && project.getCompletion_dates().length > 0) {
@@ -965,7 +1002,31 @@ public class ProjectRepository implements IProjectRepository {
 					+ ":project_type_id, :railway_zone, :sanctioned_year, :sanctioned_amount, "
 					+ ":sanctioned_commissioning_date, :date_of_sanction, :division_id, :section_id, "
 					+ ":actual_completion_cost, :actual_completion_date, "
-					+ ":structure_details, :from_chainage, :to_chainage, :proposed_length,:pb_item_number " + ")";
+					+ ":structure_details, :from_chainage, :to_chainage, :proposed_length,:pb_item_number " + ")";		
+			// Block Sections
+			String[] sectionNames = project.getBlock_section_names();
+			String[] fromChainages = project.getBlock_from_chainages();
+			String[] toChainages = project.getBlock_to_chainages();
+			String[] commDates = project.getBlock_commissioning_dates();
+
+			int bsSize = sectionNames != null ? sectionNames.length : 0;
+
+			String bsInsertQry = "INSERT INTO block_section (project_id_fk, section, from_chainage, to_chainage, commissioning_date) "
+			    + "VALUES (:project_id_fk, :section, :from_chainage, :to_chainage, :commissioning_date)";
+
+			for (int i = 0; i < bsSize; i++) {
+			    MapSqlParameterSource params = new MapSqlParameterSource();
+			    params.addValue("project_id_fk", projectId);
+			    params.addValue("section", sectionNames[i]);
+			    params.addValue("from_chainage", fromChainages != null && i < fromChainages.length && fromChainages[i] != null 
+			    	    ? new BigDecimal(fromChainages[i]).intValue() : null);
+			    	params.addValue("to_chainage", toChainages != null && i < toChainages.length && toChainages[i] != null 
+			    	    ? new BigDecimal(toChainages[i]).intValue() : null);
+			    params.addValue("commissioning_date", commDates != null && i < commDates.length
+			        ? (StringUtils.isEmpty(commDates[i]) ? null : DateParser.parse(commDates[i]))
+			        : null);
+			    template.update(bsInsertQry, params);
+			}
 
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(project);
 
@@ -1164,6 +1225,13 @@ public class ProjectRepository implements IProjectRepository {
 
 		try {
 			con = dataSource.getConnection();
+			
+			   String deleteBlockSectionQry = "DELETE FROM block_section WHERE project_id_fk = ?";
+		        stmt = con.prepareStatement(deleteBlockSectionQry);
+		        stmt.setString(1, projectId);
+		        stmt.executeUpdate();
+		        stmt.close();
+		        
 			String qry = "delete from project where project_id = ?";
 			stmt = con.prepareStatement(qry);
 			stmt.setString(1, projectId);

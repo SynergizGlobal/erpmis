@@ -61,4 +61,12 @@ public class Project {
 	private MultipartFile ProjectChainagesFile;
 	
 	private List<Map<String, String>> completionCosts;
+	
+	private List<Map<String, Object>> blockSections;
+
+	private String[] block_section_names;
+	private String[] block_from_chainages;
+	private String[] block_to_chainages;
+	private String[] block_commissioning_dates;
+
 }

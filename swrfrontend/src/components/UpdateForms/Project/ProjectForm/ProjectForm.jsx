@@ -184,7 +184,11 @@ export default function ProjectForm() {
 
 			pinkBooks: [
 				{ financial_year: "", railway: "", pb_item_no: "" }
-			]
+			],
+			
+			blockSections: [
+	            { section: "", from_chainage: "", to_chainage: "", commissioning_date: "" }
+	        ]
 
 		},
 	});
@@ -215,6 +219,13 @@ export default function ProjectForm() {
 			control,
 			name: "completionCosts",
 		});
+		
+		const { 
+		  fields: blockSectionFields, 
+		  append: appendBlockSection, 
+		  remove: removeBlockSection,
+		  replace: replaceBlockSections 
+		} = useFieldArray({ control, name: "blockSections" });
 
 	// Fetch dropdown data from API
 	useEffect(() => {
@@ -252,6 +263,7 @@ export default function ProjectForm() {
 useEffect(() => {
   if (isEdit && state?.project) {
     const project = state.project;
+	console.log("project.blockSections:", project.blockSections);
 
     setValue("project_name", project.project_name ?? "");
     setValue("plan_head_number", project.plan_head_number ?? "");
@@ -284,7 +296,20 @@ useEffect(() => {
         }))
       );
     }
-  }
+	
+	const sections = project.blockSections;
+	   if (Array.isArray(sections) && sections.length > 0) {
+	     replaceBlockSections(sections.map(b => ({
+	       section: b.section || "",
+	       from_chainage: b.from_chainage || "",
+	       to_chainage: b.to_chainage || "",
+	       commissioning_date: b.commissioning_date ? b.commissioning_date.split("T")[0] : ""
+	     })));
+	   } else {
+	     // fallback: at least one empty row in edit mode too
+	     replaceBlockSections([{ section: "", from_chainage: "", to_chainage: "", commissioning_date: "" }]);
+	   }
+	 }
 }, [isEdit, state, setValue, replace]);
 
 
@@ -352,17 +377,14 @@ useEffect(() => {
 
 				division_id: formData.division_id || null,
 				section_id: formData.section_id || null,
+				from_chainage: formData.from_chainage ? Number(formData.from_chainage) : null,
+				to_chainage: formData.to_chainage ? Number(formData.to_chainage) : null,
 				proposed_length: formData.proposed_length || null,
 
-				structure_details: formData.structure_details || null,
-
-				from_chainage: formData.from_chainage
-					? Number(formData.from_chainage)
-					: null,
-
-				to_chainage: formData.to_chainage
-					? Number(formData.to_chainage)
-					: null,
+				block_section_names: (formData.blockSections || []).map(b => b.section || null),
+				block_from_chainages: (formData.blockSections || []).map(b => b.from_chainage?.toString() || null),
+				block_to_chainages: (formData.blockSections || []).map(b => b.to_chainage?.toString() || null),
+				block_commissioning_dates: (formData.blockSections || []).map(b => b.commissioning_date || null),
 
 				completion_dates: (formData.completionCosts || []).map(
 					c => c.date || null
@@ -634,75 +656,23 @@ useEffect(() => {
 
 
 							<div className="form-field">
-								<label>Division <span className="red">*</span></label>
-
-								<Controller
-									name="division_id"
-									control={control}
-									rules={{ required: "Division is required" }}
-									render={({ field }) => (
-										<Select
-											{...field}
-											inputRef={field.ref}
-											classNamePrefix="react-select"
-											placeholder="Select Division"
-											options={divisions.map(div => ({
-												value: div.division_id,
-												label: div.division_name
-											}))}
-											isSearchable
-											value={
-												divisions
-													.map(div => ({
-														value: div.division_id,
-														label: div.division_name
-													}))
-													.find(o => o.value === field.value) || null
-											}
-											onChange={option => field.onChange(option?.value)}
-										/>
-									)}
-								/>
-
-								{errors.division_id && (
-									<span className="red">{errors.division_id.message}</span>
-								)}
+							    <label>From Chainage</label>
+							    <input
+							        {...register("from_chainage")}
+							        type="number"
+							        step="0.01"
+							        placeholder="Enter From Chainage"
+							    />
 							</div>
 
 							<div className="form-field">
-								<label>Section <span className="red">*</span></label>
-
-								<Controller
-									name="section_id"
-									control={control}
-									rules={{ required: "Section is required" }}
-									render={({ field }) => (
-										<Select
-											{...field}
-											inputRef={field.ref}
-											classNamePrefix="react-select"
-											placeholder="Select Section"
-											options={sections.map(sec => ({
-												value: sec.section_id,
-												label: sec.section_name
-											}))}
-											isSearchable
-											value={
-												sections
-													.map(sec => ({
-														value: sec.section_id,
-														label: sec.section_name
-													}))
-													.find(o => o.value === field.value) || null
-											}
-											onChange={option => field.onChange(option?.value)}
-										/>
-									)}
-								/>
-
-								{errors.section_id && (
-									<span className="red">{errors.section_id.message}</span>
-								)}
+							    <label>To Chainage</label>
+							    <input
+							        {...register("to_chainage")}
+							        type="number"
+							        step="0.01"
+							        placeholder="Enter To Chainage"
+							    />
 							</div>
 
 							{/* PB Item No */}
@@ -769,69 +739,102 @@ useEffect(() => {
 						{/* Commissioned Length */}
 
 						<div className="row mt-1 mb-2">
+						  <h3 className="mb-1 d-flex align-center justify-content-center">Block Section Details</h3>
+						  <div className="table-responsive dataTable">
+						    <table className="table table-bordered align-middle">
+						      <thead className="table-light">
+						        <tr>
+						          <th style={{ width: "40%" }}>Block Section Name</th>
+						          <th style={{ width: "25%" }}>From Chainage (m)</th>
+						          <th style={{ width: "25%" }}>To Chainage (m)</th>
+						          <th style={{ width: "10%" }}>Action</th>
+						        </tr>
+						      </thead>
+						      <tbody>
+						        {blockSectionFields.length > 0 ? (
+						          blockSectionFields.map((item, index) => (
+						            <tr key={item.id}>
+						              <td>
+									  <Controller
+									    name={`blockSections.${index}.section`}
+									    control={control}
+									    render={({ field }) => (
+									      <Select
+									        {...field}
+									        classNamePrefix="react-select"
+									        options={sections.map(s => ({ value: s.section_name, label: s.section_name }))}
+									        placeholder="Select Section"
+									        value={sections.map(s => ({ value: s.section_name, label: s.section_name }))
+									          .find(o => o.value === field.value) || null}
+									        onChange={o => field.onChange(o?.value)}
+									        styles={{
+									          container: base => ({ ...base, width: "100%" }),
+									          control: base => ({
+									            ...base,
+									            background: "transparent",
+									            border: "none",
+									            borderBottom: "1px solid #ccc",
+									            borderRadius: 0,
+									            boxShadow: "none",
+									            minHeight: "32px",
+									          }),
+									          valueContainer: base => ({ ...base, padding: "0" }),
+									          indicatorSeparator: () => ({ display: "none" }),
+									          menu: base => ({ ...base, zIndex: 9999 }),
+									        }}
+									      />
+									    )}
+									  />
+						              </td>
+									  <td>
+									    <input
+									      type="number"
+									      step="0.01"
+									      {...register(`blockSections.${index}.from_chainage`)}
+									      placeholder="From"
+									      style={{ width: "100%", border: "none", borderBottom: "1px solid #ccc", outline: "none", padding: "4px 0", background: "transparent" }}
+									    />
+									  </td>
+									  <td>
+									    <input
+									      type="number"
+									      step="0.01"
+									      {...register(`blockSections.${index}.to_chainage`)}
+									      placeholder="To"
+									      style={{ width: "100%", border: "none", borderBottom: "1px solid #ccc", outline: "none", padding: "4px 0", background: "transparent" }}
+									    />
+									  </td>
+						              <td className="text-center d-flex align-center justify-content-center">
+						                <button
+						                  type="button"
+						                  className="btn btn-outline-danger"
+						                  onClick={() => removeBlockSection(index)}
+						                >
+						                  <MdOutlineDeleteSweep size="26" />
+						                </button>
+						              </td>
+						            </tr>
+						          ))
+						        ) : (
+						          <tr>
+						            <td colSpan="4" className="text-center text-muted">
+						              No block section rows added yet.
+						            </td>
+						          </tr>
+						        )}
+						      </tbody>
+						    </table>
+						  </div>
 
-
-							<div className={`dataTable ${styles.tableWrapper}`}>
-								<h3 className="mb-1 d-flex align-center justify-content-center">Structure Details</h3>
-
-								<table className="table user-table">
-									<thead>
-										<tr>
-											<th>Structure Details</th>
-											<th>From Chainage (m)</th>
-											<th>To Chainage (m)</th>
-											{/*<th>Action</th>*/}
-										</tr>
-									</thead>
-									<tbody>
-										<td>
-											<input
-												type="text"
-												{...register("structure_details")}
-												placeholder="Enter Structure Details"
-											/>
-										</td>
-										<td>
-											<input
-												type="number"
-												step="0.01"
-												{...register("from_chainage")}
-												placeholder="From"
-												className="form-control"
-											/>
-										</td>
-
-										<td>
-											<input
-												type="number"
-												step="0.01"
-												{...register("to_chainage", {
-													required: "To Chainage is required",
-													validate: (value) => {
-														const from = parseFloat(fromValue);
-														const to = parseFloat(value);
-
-														if (isNaN(from) || isNaN(to)) return true;
-
-														return to > from || `Must be greater than ${from}`;
-													}
-												})}
-												placeholder="To"
-											/>
-											{errors.to_chainage && (
-												<p className="red">{errors.to_chainage.message}</p>
-											)}
-										</td>
-									</tbody>
-								</table>
-							</div>
-
-							{/*<div className="d-flex align-center justify-content-center mt-1">
-								<button type="button" className="btn-2 btn-green" onClick={() => appendCommissionedLength({ fromChainage: "", toChainage: "", commissionedLength: "" })}>
-									<BiListPlus size="24" />
-								</button>
-							</div>*/}
-
+						  <div className="d-flex align-center justify-content-center mt-1">
+						    <button
+						      type="button"
+						      className="btn-2 btn-green"
+						      onClick={() => appendBlockSection({ section: "", from_chainage: "", to_chainage: "", commissioning_date: "" })}
+						    >
+						      <BiListPlus size="24" />
+						    </button>
+						  </div>
 						</div>
 
 						{/* Completion Costs Table */}
