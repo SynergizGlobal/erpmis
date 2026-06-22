@@ -7,16 +7,31 @@ import sygLogo from "../../assets/images/syg-logo.png";
 export default function Footer() {
   return (
     <footer className={styles.footer}>
-      <div className={styles.innerFooter}>
-        <p>
-          © 2025 @ SWR <img src={logo} width="20" height="20" /> | Designed & Developed by <img src={sygLogo} width="110" height="26" />
-        </p>
+
+      <div className={styles.left}>
+        <img src={logo} className={styles.logo} alt="SWR Logo" />
+        <span>© 2025 SWR PMIS</span>
+      </div>
+
+      <div className={styles.center}>
+        <span className={styles.tagline}>
+          Designed & Developed by
+        </span>
+        <img src={sygLogo} className={styles.sygLogo} alt="SYG" />
+      </div>
+
+      <div className={styles.right}>
         <select className={styles.dropdown}>
           <option>Production</option>
           <option>Testing</option>
           <option>Development</option>
         </select>
+
+        <span className={styles.status}>
+          ● System Active
+        </span>
       </div>
+
     </footer>
   );
 }

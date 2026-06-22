@@ -133,61 +133,69 @@ export default function Dashboard({ title, data, children }) {
     <>
 	<div className={styles.containerFluid}>
       <div className={styles.topBar}>
-        <nav className={styles.dashboardMenu} ref={menuRef}>
-		<ul className={styles.menuList}>
-		  {loadingMenus ? (
-		    <li className={styles.menuItem}>Loading menu...</li>
-		  ) : (
-		    menuItems.map((item, index) => {
-		      const hasSubmenu = item.subItems?.length > 0;
-		      const isOpen = openMenu === item.label;
+	  <nav className={styles.dashboardMenu} ref={menuRef}>
+	    <ul className={styles.menuList}>
 
-		      return (
-		        <li key={item.label} className={`${styles.menuItem} ${getActiveClass(item)}`}>
-				<div
-				  className={styles.menuLabel}
-				  onClick={(e) => {
-				    e.stopPropagation();
-				    handleMainMenuClick(item, index); // 🔥 ALWAYS navigate
-				  }}
-				>
+	      {loadingMenus ? (
+	        <li className={styles.menuLoading}>Loading menu...</li>
+	      ) : (
+	        menuItems.map((item, index) => {
+	          const hasSubmenu = item.subItems?.length > 0;
+	          const isOpen = openMenu === item.label;
 
-                    <span>{item.label}</span>
-					{hasSubmenu && (
-					  <ChevronDown
-					    size={16}
-					    className={`${styles.arrowIcon} ${isOpen ? styles.arrowOpen : ""}`}
-					    onClick={(e) => {
-					      e.stopPropagation();
-					      toggleSubMenu(item.label); // 👈 ONLY toggle
-					    }}
-					  />
-					)}
+	          return (
+	            <li
+	              key={item.label}
+	              className={styles.menuItem}
+	            >
 
-                  </div>
+	              {/* MAIN BUTTON (PILL STYLE) */}
+	              <div
+	                className={`${styles.menuPill} ${
+	                  getActiveClass(item) ? styles.activePill : ""
+	                }`}
+	                onClick={() => handleMainMenuClick(item, index)}
+	              >
+	                <span className={styles.menuText}>{item.label}</span>
 
-                  {hasSubmenu && isOpen && (
-                    <ul className={styles.subMenuList}>
-					{item.subItems.map((sub) => (
-					  <li
-					    key={sub.label}
-					    className={styles.subMenuItem}
-					    onClick={(e) => {
-					      e.stopPropagation();
-					      navigateToMenu(sub.url);
-					    }}
-					  >
-					    {sub.label}
-					  </li>
-					))}
+	                {hasSubmenu && (
+	                  <span
+	                    className={`${styles.arrow} ${isOpen ? styles.rotate : ""}`}
+	                    onClick={(e) => {
+	                      e.stopPropagation();
+	                      toggleSubMenu(item.label);
+	                    }}
+	                  >
+	                    ▼
+	                  </span>
+	                )}
+	              </div>
 
-                    </ul>
-                  )}
-                </li>
-              );
-            }))}
-          </ul>
-        </nav>
+	              {/* SUB MENU (FLOATING CARD STYLE) */}
+	              {hasSubmenu && isOpen && (
+	                <div className={styles.subMenuCard}>
+	                  {item.subItems.map((sub) => (
+	                    <div
+	                      key={sub.label}
+	                      className={styles.subMenuItem}
+	                      onClick={(e) => {
+	                        e.stopPropagation();
+	                        navigateToMenu(sub.url);
+	                      }}
+	                    >
+	                      {sub.label}
+	                    </div>
+	                  ))}
+	                </div>
+	              )}
+
+	            </li>
+	          );
+	        })
+	      )}
+
+	    </ul>
+	  </nav>
       </div>
 
       <div className={styles.container}>

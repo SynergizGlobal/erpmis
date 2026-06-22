@@ -20,7 +20,7 @@ export default function Layout() {
   // 🧠 Automatically set the correct header title even for nested routes
   useEffect(() => {
     const routeTitles = {
-      "/home": "Western Central Railways",
+      "/home": "South Western Railway",
       "/dashboard": "Dashboard",
       "/updateforms": "Update Forms",
       "/reports": "Reports",

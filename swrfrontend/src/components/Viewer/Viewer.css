@@ -1,0 +1,541 @@
+/* ===========================
+   GLOBAL
+=========================== */
+
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:"Segoe UI",sans-serif;
+}
+
+.viewerPage{
+  background:#0f172a;
+  color:#fff;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+}
+
+/* ===========================
+HEADER
+=========================== */
+
+.viewerHeader{
+  height:72px;
+  background:#111827;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 20px;
+  border-bottom:1px solid #273449;
+}
+
+.headerLeft{
+  display:flex;
+  align-items:center;
+  gap:15px;
+}
+
+.logoBox{
+  width:48px;
+  height:48px;
+  border-radius:12px;
+  background:#2563eb;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:24px;
+}
+
+.headerLeft h2{
+  font-size:22px;
+}
+
+.headerLeft p{
+  color:#94a3b8;
+  font-size:12px;
+}
+
+.headerCenter{
+  flex:1;
+  display:flex;
+  justify-content:center;
+}
+
+.searchBox{
+  width:500px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  background:#1e293b;
+  padding:10px 15px;
+  border-radius:30px;
+}
+
+.searchBox input{
+  width:100%;
+  background:transparent;
+  border:none;
+  outline:none;
+  color:white;
+}
+
+.headerRight{
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+
+.iconBtn{
+  width:42px;
+  height:42px;
+  border:none;
+  border-radius:50%;
+  cursor:pointer;
+  background:#1e293b;
+  color:white;
+}
+
+.userBox{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-weight:600;
+}
+
+/* ===========================
+BUTTONS
+=========================== */
+
+.primaryBtn{
+  background:#2563eb;
+  color:white;
+  border:none;
+  padding:10px 16px;
+  border-radius:8px;
+  cursor:pointer;
+  font-weight:600;
+  transition:.3s;
+}
+
+.primaryBtn:hover{
+  background:#1d4ed8;
+}
+
+.secondaryBtn{
+  background:#374151;
+  color:white;
+  border:none;
+  padding:10px;
+  border-radius:8px;
+  cursor:pointer;
+  margin-top:8px;
+}
+
+/* ===========================
+KPI
+=========================== */
+
+.kpiContainer{
+  display:grid;
+  grid-template-columns:repeat(6,1fr);
+  gap:15px;
+  padding:15px;
+}
+
+.kpiCard{
+  background:#1e293b;
+  border-radius:12px;
+  padding:18px;
+  transition:.3s;
+  border:1px solid #334155;
+}
+
+.kpiCard:hover{
+  transform:translateY(-4px);
+}
+
+.kpiCard span{
+  color:#94a3b8;
+  font-size:13px;
+}
+
+.kpiCard h2{
+  margin-top:10px;
+  font-size:28px;
+}
+
+.success h2{
+  color:#22c55e;
+}
+
+/* ===========================
+RIBBON
+=========================== */
+
+.ribbon{
+  background:#111827;
+  padding:12px 15px;
+  border-top:1px solid #273449;
+  border-bottom:1px solid #273449;
+}
+
+.uploadGroup{
+  display:flex;
+  gap:10px;
+  align-items:center;
+  flex-wrap:wrap;
+}
+
+.uploadGroup label{
+  background:#1e293b;
+  padding:8px 12px;
+  border-radius:8px;
+  cursor:pointer;
+  font-size:13px;
+  color:#fff;   /* White text */
+  font-weight:600;
+}
+
+.uploadGroup input{
+  display:block;
+  margin-top:5px;
+  color:#fff;
+}
+.uploadBtn{
+  background:#22c55e;
+  border:none;
+  color:white;
+  padding:10px 16px;
+  border-radius:8px;
+  cursor:pointer;
+}
+
+/* ===========================
+MAIN
+=========================== */
+
+.viewerMain{
+  flex:1;
+  display:grid;
+  grid-template-columns:280px 1fr 320px;
+  gap:15px;
+  padding:15px;
+}
+
+/* ===========================
+LEFT PANEL
+=========================== */
+
+.leftPanel{
+  background:#1e293b;
+  border-radius:12px;
+  overflow:auto;
+}
+
+.panelTitle{
+  padding:15px;
+  font-size:18px;
+  font-weight:bold;
+  border-bottom:1px solid #334155;
+}
+
+.treeSection{
+  padding:10px;
+}
+
+.treeHeader{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  cursor:pointer;
+  padding:10px;
+  border-radius:8px;
+}
+
+.treeHeader:hover{
+  background:#334155;
+}
+
+.treeItem{
+  margin-left:30px;
+  padding:8px;
+  border-radius:6px;
+  cursor:pointer;
+}
+
+.treeItem:hover{
+  background:#334155;
+}
+
+.treeItem.active{
+  background:#2563eb;
+}
+
+/* ===========================
+CENTER
+=========================== */
+
+.viewerCenter{
+  position:relative;
+  background:#111827;
+  border-radius:12px;
+  overflow:hidden;
+}
+
+.viewerCanvas{
+  width:100%;
+  height:100%;
+  background:#0b1220;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+}
+
+.viewerOverlay{
+  text-align:center;
+}
+
+.viewerOverlay h2{
+  font-size:36px;
+  margin-bottom:10px;
+}
+
+.viewerOverlay p{
+  color:#94a3b8;
+  margin-bottom:20px;
+}
+
+/* ===========================
+FLOATING TOOLBAR
+=========================== */
+
+.viewerToolbar{
+  position:absolute;
+  top:15px;
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  gap:8px;
+  z-index:100;
+  background:rgba(30,41,59,.9);
+  padding:10px;
+  border-radius:12px;
+  backdrop-filter:blur(8px);
+}
+
+.viewerToolbar button{
+  width:42px;
+  height:42px;
+  border:none;
+  border-radius:8px;
+  cursor:pointer;
+  background:#334155;
+  color:white;
+  font-size:18px;
+}
+
+.viewerToolbar button:hover{
+  background:#2563eb;
+}
+
+/* ===========================
+RIGHT PANEL
+=========================== */
+
+.rightPanel{
+  background:#1e293b;
+  border-radius:12px;
+  padding-bottom:15px;
+  overflow:auto;
+}
+
+.propertyCard{
+  margin:12px;
+  background:#111827;
+  border-radius:10px;
+  padding:12px;
+}
+
+.propertyLabel{
+  color:#94a3b8;
+  font-size:12px;
+}
+
+.propertyValue{
+  margin-top:5px;
+  font-weight:600;
+}
+
+.statusGreen{
+  color:#22c55e;
+  font-weight:bold;
+}
+
+.aiPanel{
+  margin:12px;
+  background:#111827;
+  border-radius:10px;
+  padding:15px;
+}
+
+.aiPanel h3{
+  margin-bottom:10px;
+}
+
+.aiPanel ul{
+  padding-left:18px;
+}
+
+.aiPanel li{
+  margin-bottom:8px;
+}
+
+/* ===========================
+BOTTOM
+=========================== */
+
+.bottomTabs{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:15px;
+  padding:15px;
+}
+
+.tabCard{
+  background:#1e293b;
+  border-radius:12px;
+  padding:15px;
+}
+
+.tabCard textarea{
+  width:100%;
+  height:130px;
+  margin-top:10px;
+  background:#111827;
+  border:1px solid #334155;
+  color:white;
+  border-radius:8px;
+  padding:10px;
+}
+
+.tabCard input{
+  width:100%;
+  margin-top:10px;
+}
+
+.issueList{
+  padding-left:20px;
+}
+
+.issueList li{
+  margin-bottom:10px;
+}
+
+/* ===========================
+FOOTER
+=========================== */
+
+.viewerFooter{
+  height:48px;
+  background:#111827;
+  border-top:1px solid #334155;
+  display:flex;
+  align-items:center;
+  justify-content:space-around;
+  color:#cbd5e1;
+  font-size:13px;
+}
+
+/* ===========================
+SCROLLBAR
+=========================== */
+
+::-webkit-scrollbar{
+  width:8px;
+  height:8px;
+}
+
+::-webkit-scrollbar-track{
+  background:#0f172a;
+}
+
+::-webkit-scrollbar-thumb{
+  background:#475569;
+  border-radius:10px;
+}
+
+::-webkit-scrollbar-thumb:hover{
+  background:#64748b;
+}
+
+/* ===========================
+RESPONSIVE
+=========================== */
+
+@media(max-width:1200px){
+
+.viewerMain{
+grid-template-columns:240px 1fr;
+}
+
+.rightPanel{
+display:none;
+}
+
+}
+
+@media(max-width:900px){
+
+.kpiContainer{
+grid-template-columns:repeat(2,1fr);
+}
+
+.bottomTabs{
+grid-template-columns:1fr;
+}
+
+.viewerMain{
+grid-template-columns:1fr;
+}
+
+.leftPanel{
+display:none;
+}
+
+.searchBox{
+width:100%;
+}
+
+.headerCenter{
+display:none;
+}
+
+.headerRight{
+gap:6px;
+}
+
+}
+
+@media(max-width:600px){
+
+.viewerHeader{
+flex-wrap:wrap;
+height:auto;
+padding:10px;
+gap:10px;
+}
+
+.kpiContainer{
+grid-template-columns:1fr;
+}
+
+.viewerToolbar{
+flex-wrap:wrap;
+width:95%;
+justify-content:center;
+}
+
+}

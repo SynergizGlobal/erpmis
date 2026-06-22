@@ -1,148 +1,185 @@
+/* ================= SIDEBAR BASE ================= */
+
 .sidebar {
-  width: 70px;
-  background-color: var(--navbar-color);
-  color: #000;
-  transition: all 0.3s ease;
+  width: 72px;
+  height: 100vh;
+  background: linear-gradient(180deg, #0f172a, #1e293b);
+  color: #e5e7eb;
+  transition: all 0.35s ease;
   overflow: hidden;
-  white-space: nowrap;
   position: relative;
   z-index: 1000;
-  border-right: 1px solid rgb(209, 213, 219);
+
+  border-right: 1px solid rgba(255,255,255,0.06);
 }
 
+/* Expanded */
 .sidebar.open {
-  width: 240px;
-  /* box-shadow: 2px 0 10px rgba(0, 0, 0, 0.15); */
-  border-right: 1px solid rgb(209, 213, 219);
-}
-.sidebar .navName{
-  display: none;
+  width: 260px;
 }
 
-/* .navIcon{
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
-} */
+/* ================= BRAND FEEL ================= */
 
-/* Dropdown Header (Modules row) */
+.sidebar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -40px;
+  width: 80px;
+  height: 100%;
+  background: radial-gradient(circle at right, rgba(59,130,246,0.15), transparent 70%);
+  pointer-events: none;
+}
+
+/* ================= LINKS ================= */
+
+.sidebar ul {
+  list-style: none;
+  padding: 14px;
+  margin: 0;
+}
+
+.sidebar li {
+  margin: 6px 0;
+}
+
+/* ================= NAV ITEM ================= */
+
+.sidebar li a,
 .dropdownHeader {
   display: flex;
   align-items: center;
-  padding: 10px 5px;
-  color: #000;
+  gap: 12px;
+
+  padding: 12px 14px;
+  border-radius: 14px;
+
+  color: #e5e7eb;
+  text-decoration: none;
+
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.06);
+
+  transition: all 0.25s ease;
   cursor: pointer;
-  gap: 8px;
-  border: 2px solid rgb(209, 213, 219);
-  margin: 10px;
-  transition: background-color 0.2s ease;
+  backdrop-filter: blur(8px);
 }
 
-.sidebar.open .dropdownHeader{
-  padding: 20px 5px;
+/* hover glow */
+.sidebar li a:hover,
+.dropdownHeader:hover {
+  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+  color: #fff;
+  transform: translateX(4px);
+  box-shadow: 0 8px 20px rgba(59,130,246,0.25);
 }
 
+/* ================= ICON ================= */
+
+.navIcon {
+  font-size: 18px;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 10px;
+  background: rgba(255,255,255,0.08);
+}
+
+/* ================= TEXT ================= */
+
+.navName {
+  display: none;
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.3px;
+}
+
+.sidebar.open .navName {
+  display: block;
+}
+
+/* ================= ACTIVE LINK ================= */
+
+.activeLink {
+  background: linear-gradient(135deg, #2563eb, #1e40af) !important;
+  color: #fff !important;
+  box-shadow: 0 6px 18px rgba(37,99,235,0.35);
+}
+
+/* ================= DROPDOWN ================= */
+
+.dropdownHeader {
+  justify-content: space-between;
+}
+
+.arrow {
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+/* ================= SUBMENU ================= */
+
+.submenu {
+  margin-left: 14px;
+  padding-left: 10px;
+  border-left: 2px solid rgba(59,130,246,0.4);
+
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sidebar.open .submenu {
+  display: flex;
+}
+
+/* submenu items */
+.submenu li a {
+  font-size: 13px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.03);
+}
+
+.submenu li a:hover {
+  background: rgba(59,130,246,0.25);
+}
+
+/* ================= COLLAPSED STATE ================= */
+
+.sidebar:not(.open) li a {
+  justify-content: center;
+  padding: 12px;
+}
+
+.sidebar:not(.open) .dropdownHeader {
+  justify-content: center;
+}
+
+/* hide text when collapsed */
+.sidebar:not(.open) .navName {
+  display: none;
+}
+
+/* submenu hidden when collapsed */
 .sidebar:not(.open) .submenu {
   display: none !important;
 }
 
-.dropdownHeader:hover {
-  background-color: var(--primary-color);
-  color: #fff;
-}
+/* ================= MOBILE ================= */
 
-.dropdownHeader:has(.submenu){
-  background-color: var(--primary-color);
-}
-
-/* Arrow icon */
-.arrow {
-  margin-left: auto;
-  font-size: 11px;
-}
-
-/* When sidebar is collapsed, hide submenu labels */
-.sidebar:not(.open) .submenu li a {
-  padding: 12px 20px; /* keep icon alignment when closed */
-}
-
-.sidebar.open .navName{
-  display: flex;
-      font-weight: 600;
-    font-size: 18px;
-}
-.sidebar ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.sidebar li a{
-  padding: 10px;
-  margin: 10px;
-  cursor: pointer;
-  display: flex;
-  color: #000;
-  text-decoration: none;
-  align-items: center;
-  gap: 8px;
-  transition: 0.2s ease-in-out;
-  border: 2px solid rgb(209, 213, 219);
-}
-
-.sidebar.open li a{
-  padding: 20px 10px;
-  transition: 0.2s ease-in-out;
-}
-
-.sidebar li a:hover {
-  background-color: var(--primary-color);
-  color: #fff;
-}
-/* SUBMENU CONTAINER */
-.submenu {
-  display: none;
-  flex-direction: column;
-  background-color: var(--navbar-color);
-  margin-left: 20px !important;
-}
-
-/* Show submenu only when sidebar is open */
-.sidebar.open .submenu {
-  display: flex;
-  /* background-color: var(--secondary-blue); */
-}
-
-/* Each submenu link */
-.submenu li{
-  white-space: break-spaces;
-}
-.submenu li a {
-  padding: 20px; /* indent */
-  font-size: 18px;
-  color: #e4e6fa;
-  padding-left: 30px;
-}
-
-.submenu li a:hover {
-  background-color: var(--primary-color);
-  color: #fff;
-}
-@media(max-width: 767px){
-  .sidebar{
+@media (max-width: 768px) {
+  .sidebar {
     position: fixed;
-    top: 84px;
-    left: -240px; /* hidden by default */
-    width: 240px;
+    left: -260px;
+    top: 0;
     height: 100vh;
-    background-color: var(--primary-fade-color);
-    transition: left 0.3s ease;
-    z-index: 9999;
-    /* box-shadow: 2px 0 8px rgba(0, 0, 0, 0.2); */
   }
+
   .sidebar.open {
     left: 0;
-  }
-  .sidebar ul {
-    max-height: 100vh;
-    overflow-y: auto;
   }
 }

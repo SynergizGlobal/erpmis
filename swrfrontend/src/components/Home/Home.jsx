@@ -2,522 +2,513 @@ import React, { useEffect, useMemo, useState } from "react";
 import styles from "./Home.module.css";
 import { API_BASE_URL } from "../../config";
 import { useNavigate } from "react-router-dom";
-import { useLocation } from "react-router-dom";
 
 export default function Home() {
   const navigate = useNavigate();
-  const location = useLocation();
 
   const [projects, setProjects] = useState([]);
   const [projectTypes, setProjectTypes] = useState([]);
   const [selectedType, setSelectedType] = useState(null);
   const [selectedProject, setSelectedProject] = useState(null);
-  const [projectListByType, setProjectListByType] = useState(null);
+  const [projectListByType, setProjectListByType] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true);
-
     Promise.all([
-      fetch(`${API_BASE_URL}/projects/api/projectTypes`).then(res => res.json()),
-      fetch(`${API_BASE_URL}/projects/api/getProjectList`).then(res => res.json()),
-      fetch(`${API_BASE_URL}/projects/api/getProjectListByType`).then(res => res.json())
+      fetch(`${API_BASE_URL}/projects/api/projectTypes`).then(r => r.json()),
+      fetch(`${API_BASE_URL}/projects/api/getProjectList`).then(r => r.json()),
+      fetch(`${API_BASE_URL}/projects/api/getProjectListByType`).then(r => r.json()),
     ])
-    .then(([types, projects, byType]) => {
-      setProjectTypes(Array.isArray(types) ? types : []);
-      setProjects(Array.isArray(projects) ? projects : []);
-      setProjectListByType(Array.isArray(byType) ? byType : []);
-    })
-    .finally(() => setLoading(false));
-
+      .then(([types, projs, byType]) => {
+        setProjectTypes(Array.isArray(types) ? types : []);
+        setProjects(Array.isArray(projs) ? projs : []);
+        setProjectListByType(Array.isArray(byType) ? byType : []);
+      })
+      .finally(() => setLoading(false));
   }, []);
-  
-  
 
-  /* ================= FILTER PROJECTS ================= */
+  /* ─── derived data ─── */
 
-  const filteredProjects = useMemo(() => {
-    if (!selectedType) return [];
-
-    return projects.filter(
-      p => String(p.project_type_id) === String(selectedType.id)
-    );
-  }, [projects, selectedType]);
-
-  const showProjectsByType = (typeId, typeName) => {
-    setSelectedType({
-      id: typeId,
-      name: typeName
-    });
-    setSelectedProject(null);
-  };
-  
-  const columns = [
-    { header: "Item", key: "item" },
-	{ header: "Unit", key: "unit" },
-    { header: "Scope", key: "scope" },
-    { header: "Completed", key: "completed" },
-    { header: "Progress %", key: "financial_progress" },
-    { header: "TDC", key: "revised_target_date" }
-  ]
-  
-  
   const projectCountMap = useMemo(() => {
     const map = {};
-
     projects.forEach(p => {
-      const typeId = p.project_type_id_fk; 
-      if (typeId) {
-        map[typeId] = (map[typeId] || 0) + 1;
-      }
+      const id = p.project_type_id_fk;
+      if (id) map[id] = (map[id] || 0) + 1;
     });
-
     return map;
   }, [projects]);
 
+  const filteredProjects = useMemo(() => {
+    if (!selectedType) return [];
+    return projects.filter(
+      p => String(p.project_type_id_fk) === String(selectedType.id)
+    );
+  }, [projects, selectedType]);
 
-  /* ================= STATS ================= */
-
-  const stats = useMemo(() => {
-    const list = selectedProject ? [selectedProject] : filteredProjects;
-
-    const sum = key =>
-      list.reduce((a, p) => a + Number(p[key] || 0), 0);
-
-    return {
-      totalProjects: list.length,
-      totalLength: sum("proposed_length"),
-      commissionedLength: sum("commissioned_length"),
-      totalEarthwork: sum("total_earthwork"),
-      completedTrack: sum("completed_track"),
-      majorBridges: `${sum("completed_major_bridges")}/${sum("total_major_bridges")}`,
-      minorBridges: `${sum("completed_minor_bridges")}/${sum("total_minor_bridges")}`,
-      rob: `${sum("completed_rob")}/${sum("total_rob")}`,
-      rub: `${sum("completed_rub")}/${sum("total_rub")}`
-    };
-  }, [filteredProjects, selectedProject]);
-
-  /* ================= ROW DATA ================= */
+  const columns = [
+    { header: "Item", key: "item" },
+    { header: "Unit", key: "unit" },
+    { header: "Scope", key: "scope" },
+    { header: "Completed", key: "completed" },
+    { header: "Progress %", key: "financial_progress" },
+    { header: "TDC", key: "revised_target_date" },
+  ];
 
   const rowsData = useMemo(() => {
     if (!selectedType) return [];
-
-    let list = (projectListByType || []).filter(
+    let list = projectListByType.filter(
       p => String(p.project_type_id) === String(selectedType.id)
     );
-
     if (selectedProject) {
       list = list.filter(p => p.project_id === selectedProject.project_id);
     }
-
     const grouped = {};
-
     list.forEach(p => {
       const key = p.structure_type || "Others";
-
       if (!grouped[key]) {
         grouped[key] = {
           item: key,
           scope: 0,
           completed: 0,
           unit: p.unit || "",
-          revised_target_date: p.revised_target_date || ""
+          revised_target_date: p.revised_target_date || "",
         };
       }
-
       grouped[key].scope += parseFloat(p.scope) || 0;
       grouped[key].completed += parseFloat(p.completed) || 0;
-
-      if (p.revised_target_date) {
-        grouped[key].revised_target_date = p.revised_target_date;
-      }
+      if (p.revised_target_date) grouped[key].revised_target_date = p.revised_target_date;
     });
-
     return Object.values(grouped).map(row => ({
       ...row,
       financial_progress:
-        row.scope > 0
-          ? ((row.completed / row.scope) * 100).toFixed(2)
-          : "0.00"
+        row.scope > 0 ? ((row.completed / row.scope) * 100).toFixed(2) : "0.00",
     }));
-
   }, [projectListByType, selectedType, selectedProject]);
 
-  /* ================= UI ================= */
+  const globalStats = useMemo(() => ({
+    total: projects.length,
+    totalLength: projects.reduce((a, p) => a + Number(p.length || 0), 0).toFixed(2),
+    commissioned: projects.reduce((a, p) => a + Number(p.commissioned_length || 0), 0).toFixed(2),
+  }), [projects]);
 
-  return (
-  <div className={styles.homeContainer}>
-    <div className={styles.home}>
+  /* ─── helpers ─── */
 
-      {/* ================= HOME ================= */}
+  const progressColor = pct => {
+    const n = parseFloat(pct);
+    if (n >= 80) return "#3B6D11";
+    if (n >= 50) return "#185FA5";
+    return "#A32D2D";
+  };
 
-      {!selectedType && (
-        <>
-          <div className={styles.stats}>
+  const statusClass = s => {
+    switch (s) {
+      case "ACTIVE":   return styles.sActive;
+      case "ONGOING":  return styles.sOngoing;
+      case "APPROVED": return styles.sApproved;
+      default:         return styles.sPending;
+    }
+  };
 
-            <div className={styles.homeTitle}>
+  /* ─── static demo data (replace with real API fields) ─── */
+  const demoProjects = [
+    ["Doubling Work",          "Bangalore", "84", "ACTIVE"],
+    ["Gauge Conversion",       "Hubli",     "68", "ONGOING"],
+    ["New Line",               "Mysore",    "91", "APPROVED"],
+    ["Station Redevelopment",  "Tumkur",    "44", "PENDING"],
+    ["Bridge Package",         "Yelahanka", "73", "ACTIVE"],
+  ];
 
-                <div style={{
-                fontSize:12,
-                letterSpacing:".16em",
-                color:"#64748B",
-                marginBottom:10,
-                fontWeight:700
-                }}>
-                OFFICIAL COMMAND CENTER
-                </div>
+  const demoApprovals = [
+    { icon: "ti-map",         label: "Land Acquisition Approval" },
+    { icon: "ti-pencil-bolt", label: "Drawing Verification" },
+    { icon: "ti-file-check",  label: "RFI Closure Review" },
+    { icon: "ti-package",     label: "Package Clearance" },
+  ];
 
-                <h1 style={{
-                margin:"0 0 10px",
-                fontSize:42,
-                color:"#111827"
-                }}>
-                Project Management Dashboard
-                </h1>
+  const demoActivity = [
+    { color: "#185FA5", text: "RFI-204 approved by HQ",          time: "2 hours ago" },
+    { color: "#3B6D11", text: "Bridge progress updated to 73%",   time: "4 hours ago" },
+    { color: "#BA7517", text: "Land package uploaded",            time: "Yesterday" },
+    { color: "#533AB7", text: "Executive report generated",        time: "Yesterday" },
+  ];
 
-                <div style={{
-                fontSize:15,
-                color:"#64748B"
-                }}>
-                Integrated Railway Project Tracking & Executive Management System
-                </div>
+  /* ─── type icon map ─── */
+  const typeIcon = name => {
+    const n = (name || "").toLowerCase();
+    if (n.includes("doubling"))     return "ti-arrows-left-right";
+    if (n.includes("new line"))     return "ti-road";
+    if (n.includes("gauge"))        return "ti-switch-horizontal";
+    if (n.includes("electr"))       return "ti-bolt";
+    if (n.includes("station"))      return "ti-building";
+    if (n.includes("bridge"))       return "ti-arch";
+    return "ti-train";
+  };
 
-                </div>
+  /* ══════════════════════════════════════════
+     RENDER — HOME VIEW
+  ══════════════════════════════════════════ */
+  if (!selectedType) {
+    return (
+      <div className={styles.db}>
 
-          <div className={styles.homeStatsCardsSection}>
+        {/* ── top bar ── */}
+        <div className={styles.topbar}>
+          <div>
+            <div className={styles.topbarSub}>SOUTH WESTERN RAILWAY — PMIS</div>
+            <div className={styles.topbarTitle}>Project Management Dashboard</div>
+          </div>
+          <div className={styles.topbarRight}>
+            <span className={`${styles.badge} ${styles.badgeGreen}`}>
+              <i className="ti ti-wifi" aria-hidden="true" /> Live
+            </span>
+            <button className={styles.btnGhost}>
+              <i className="ti ti-download" aria-hidden="true" /> Export
+            </button>
+            <button className={styles.btnPrimary}>
+              <i className="ti ti-file-description" aria-hidden="true" /> Generate Report
+            </button>
+          </div>
+        </div>
 
-            <div className={styles.homeStatsCard}>
-              <p>Projects</p>
-              <h3>{projects.length}</h3>
+        {/* ── stat cards ── */}
+        <div className={styles.statsRow}>
+          <div className={styles.statCard}>
+            <div className={styles.statAccent} style={{ background: "#1E3A5F" }} />
+            <div className={styles.statLabel}>
+              <i className="ti ti-briefcase" aria-hidden="true" /> TOTAL PROJECTS
             </div>
-            <div className={styles.homeStatsCard}>
-              <p>Length</p>
-              <h3>
-                {projects
-                  .reduce((a, p) => a + Number(p.length || 0), 0)
-                  .toFixed(2)}
-                <span> km</span>
-              </h3>
+            <div className={styles.statValue}>
+              {loading ? "—" : globalStats.total}{" "}
+              <span className={styles.statUnit}>projects</span>
             </div>
-
-            <div className={styles.homeStatsCard}>
-              <p>Commissioned Length</p>
-              <h3>
-                {projects.reduce((a, p) => a + Number(p.commissioned_length || 0), 0).toFixed(2)}
-                <span> km</span>
-              </h3>
-            </div>
-
-            </div>
-
           </div>
 
-          {/* DASHBOARD GRID */}
-
-          <div className={styles.dashboardGrid}>
-
-            {/* PROJECT STATUS TABLE */}
-
-            <div className={styles.dashboardGridBox}>
-
-              <div className={styles.dashboardGridHeader}>
-
-                <h2>
-                  Project Status Overview
-                </h2>
-
-                <button className={`btn btn-primary ${styles.generateReportBtn}`}>
-                  Generate Report
-                </button>
-
-              </div>
-
-              <table className={styles.homeTable}>
-                <thead>
-                  <tr>
-                    <th>Project</th>
-                    <th>Zone</th>
-                    <th>Progress</th>
-                    <th>Status</th>
-                   </tr>
-                </thead>
-                <tbody>
-                  {
-                    [
-                    ["Doubling Work","Bangalore","84%","ACTIVE"],
-                    ["Gauge Conversion","Hubli","68%","ONGOING"],
-                    ["New Line","Mysore","91%","APPROVED"],
-                    ["Station Redevelopment","Tumkur","44%","PENDING"],
-                    ["Bridge Package","Yelahanka","73%","ACTIVE"]
-                    ]
-
-                    .map((row,index)=>(
-                      <tr key={index}>
-                        <td>{row[0]}</td>
-                        <td>{row[1]}</td>
-                        <td>{row[2]}</td>
-                        <td>
-                          <span style={{
-                          padding:"7px 12px",
-                          fontSize:12,
-                          fontWeight:800,
-                          background:
-                          row[3]==="ACTIVE"
-                          ?"#DCFCE7"
-                          :
-                          row[3]==="ONGOING"
-                          ?"#FEF3C7"
-                          :
-                          row[3]==="APPROVED"
-                          ?"#DBEAFE"
-                          :"#FEE2E2",
-
-                          color:
-                          row[3]==="ACTIVE"
-                          ?"#166534"
-                          :
-                          row[3]==="ONGOING"
-                          ?"#92400E"
-                          :
-                          row[3]==="APPROVED"
-                          ?"#1D4ED8"
-                          :"#991B1B"
-                          }}>
-                          {row[3]}
-                          </span>
-                        </td>
-                      </tr>
-                    ))
-                  }
-                </tbody>
-              </table>
+          <div className={styles.statCard}>
+            <div className={styles.statAccent} style={{ background: "#EC1F24" }} />
+            <div className={styles.statLabel}>
+              <i className="ti ti-ruler" aria-hidden="true" /> TOTAL LENGTH
             </div>
+            <div className={styles.statValue}>
+              {loading ? "—" : globalStats.totalLength}{" "}
+              <span className={styles.statUnit}>km</span>
+            </div>
+          </div>
 
-            {/* RIGHT PANEL */}
+          <div className={styles.statCard}>
+            <div className={styles.statAccent} style={{ background: "#3B6D11" }} />
+            <div className={styles.statLabel}>
+              <i className="ti ti-check-circle" aria-hidden="true" /> COMMISSIONED
+            </div>
+            <div className={styles.statValue}>
+              {loading ? "—" : globalStats.commissioned}{" "}
+              <span className={styles.statUnit}>km</span>
+            </div>
+          </div>
 
-          <div className={styles.dashboardGridRight}>
+          <div className={styles.statCard}>
+            <div className={styles.statAccent} style={{ background: "#BA7517" }} />
+            <div className={styles.statLabel}>
+              <i className="ti ti-alert-triangle" aria-hidden="true" /> PENDING APPROVALS
+            </div>
+            <div className={styles.statValue}>
+              {demoApprovals.length}{" "}
+              <span className={styles.statUnit}>items</span>
+            </div>
+          </div>
+        </div>
 
-            {/* APPROVALS */}
+        {/* ── main grid ── */}
+        <div className={styles.mainGrid}>
 
-            <div className={styles.dashboardGridRightApprovals}>
-              <div className={styles.dashboardGridRightHeader}>
-                <h3>Pending Approvals</h3>
+          {/* project status table */}
+          <div className={styles.panel}>
+            <div className={styles.panelHeader}>
+              <div className={styles.panelTitle}>
+                <i className="ti ti-table" aria-hidden="true" /> Project status overview
               </div>
-              <div className={styles.dashboardGridRightBox}>
-                {
-                  [
-                  "Land Acquisition Approval",
-                  "Drawing Verification",
-                  "RFI Closure Review",
-                  "Package Clearance"
-                  ]
-                  .map(item=>(
-                    <div 
-                      className={styles.dashboardGridRightBoxInner}
-                      key={item}
-                    >
-
-                        <div className={styles.dashboardGridRightBoxItem}>
-                          {item}
+              <button className={styles.btnGhost} style={{ fontSize: 12 }}>
+                <i className="ti ti-filter" aria-hidden="true" /> Filter
+              </button>
+            </div>
+            <table className={styles.htable}>
+              <thead>
+                <tr>
+                  <th>Project</th>
+                  <th>Zone</th>
+                  <th>Progress</th>
+                  <th>Status</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {demoProjects.map(([name, zone, pct, status], i) => (
+                  <tr key={i}>
+                    <td className={styles.tdBold}>{name}</td>
+                    <td className={styles.tdMuted}>{zone}</td>
+                    <td>
+                      <div className={styles.progWrap}>
+                        <div className={styles.progBar}>
+                          <div
+                            className={styles.progFill}
+                            style={{
+                              width: `${pct}%`,
+                              background: progressColor(pct),
+                            }}
+                          />
                         </div>
-                        <button className="btn btn-primary">
-                          Review
-                        </button>
+                        <span style={{ fontSize: 12, color: progressColor(pct), fontWeight: 500 }}>
+                          {pct}%
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      <span className={`${styles.statusPill} ${statusClass(status)}`}>
+                        {status}
+                      </span>
+                    </td>
+                    <td>
+                      <button className={styles.btnReview}>View</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
+          {/* right panels */}
+          <div className={styles.rightPanels}>
+
+            {/* approvals */}
+            <div className={styles.panel}>
+              <div className={styles.panelHeader}>
+                <div className={styles.panelTitle}>
+                  <i className="ti ti-clock-exclamation" aria-hidden="true" /> Pending approvals
+                </div>
+                <span className={`${styles.badge} ${styles.badgeBlue}`}>
+                  {demoApprovals.length} new
+                </span>
+              </div>
+              <div className={styles.panelBody}>
+                {demoApprovals.map(a => (
+                  <div key={a.label} className={styles.approvalItem}>
+                    <div className={styles.approvalName}>
+                      <i className={`ti ${a.icon}`} aria-hidden="true" />
+                      {a.label}
                     </div>
-                  ))
-                }
+                    <button className={styles.btnReview}>Review</button>
+                  </div>
+                ))}
               </div>
             </div>
 
-            {/* ACTIVITY FEED */}
-
-            <div className={styles.dashboardGridRightBoxActivity}>
-
-              <div className={styles.dashboardGridRightBoxActivityInner}>
-                <h3>Activity Feed</h3>
+            {/* activity */}
+            <div className={styles.panel}>
+              <div className={styles.panelHeader}>
+                <div className={styles.panelTitle}>
+                  <i className="ti ti-activity" aria-hidden="true" /> Activity feed
+                </div>
               </div>
-
-              <div  className={styles.dashboardGridRightBoxActivityItem}>
-                {
-                  [
-                  "RFI-204 approved by HQ.",
-                  "Bridge progress updated.",
-                  "Land package uploaded.",
-                  "Executive report generated."
-                  ]
-
-                  .map(item=>(
-
-                    <div
-                      className={styles.dashboardGridRightBoxActivityItem}
-                      key={item}
-                    >
-                    • {item}
+              <div className={styles.panelBody}>
+                {demoActivity.map((a, i) => (
+                  <div key={i} className={styles.activityItem}>
+                    <div className={styles.activityDot} style={{ background: a.color }} />
+                    <div>
+                      <div className={styles.activityText}>{a.text}</div>
+                      <div className={styles.activityTime}>{a.time}</div>
                     </div>
-                  ))
-                }
+                  </div>
+                ))}
               </div>
             </div>
           </div>
         </div>
 
-		  <div className={styles.buttons}>
-		    {projectTypes.map(t => {
-		      const count = projectCountMap[t.project_type_id] || 0;
-
-		      return (
-		        <button
-		          key={t.project_type_id}
-		          onClick={() =>
-		            showProjectsByType(
-		              t.project_type_id,
-		              t.project_type_name
-		            )
-		          }
-		        >
-		          {t.project_type_name} ({count})
-		        </button>
-		      );
-		    })}
-		  </div>
-        </>
-      )}
-
-      {/* ================= PROJECT TYPE VIEW ================= */}
-
-      {selectedType && (
-        <>
-          <div className={styles.topHeadingInner}>
-
-            <button
-              className={styles.homeBackBtn}
-              onClick={() => {
-                setSelectedType(null);
-                setSelectedProject(null);
-              }}
-            >
-              Back
-            </button>
-
-			<h2 className={styles.centerInnerHeading}>
-			  {selectedProject ? (
-			    <>
-			      Status of Major Items in{" "}
-			      <span className="tb-color-part">
-			        {selectedProject.project_name}
-			      </span>
-			    </>
-			  ) : (
-			    <>
-			      Overall Status of Major Items in{" "}
-			      <span className="tb-color-part">
-			        {selectedType?.name}
-			      </span>{" "}
-			      Projects
-			    </>
-			  )}
-			</h2>
-
-            <div>&nbsp;</div>
-          </div>
-
-          <div className={styles.projectSection}>
-
-            {/* LEFT SIDE */}
-
-            <div className={styles.projectCards}>
-              {[...new Map(
-                projects
-                  .filter(
-                    p => String(p.project_type_id_fk) === String(selectedType.id)
-                  )
-                  .map(p => [p.project_id, p])
-              ).values()]
-                .map((p) => (
-                  <div
-                    key={p.project_id}
-                    className={`${styles.projectCard} ${
-                      selectedProject?.project_id === p.project_id
-                        ? styles.active
-                        : ""
-                    }`}
-					  onClick={() => {
-					    const isSame = selectedProject?.project_id === p.project_id;
-
-					    setSelectedProject(isSame ? null : p);
-
-					    if (!isSame) {
-					      sessionStorage.setItem("projectName", p.project_name);
-					    }
-					  }}
-					>
-                    {p.project_name}
-                  </div>
-                ))}
-            </div>
-
-            {/* RIGHT SIDE */}
-
-            <div className={styles.statsBox}>
-
-			<table className={styles.projectInnerTable}>
-			<thead>
-			  <tr>
-			    {columns.map((col, i) => (
-			      <th key={i}>{col.header}</th>
-			    ))}
-			  </tr>
-			</thead>
-
-			<tbody>
-			  {rowsData.length > 0 ? (
-			    rowsData.map((row, index) => (
-			      <tr key={index}>
-			        <td>{row.item}</td>
-					<td>{row.unit}</td>
-			        <td>
-			          {Number(row.scope).toLocaleString("en-IN")}
-			        </td>
-
-			        <td>
-			          {Number(row.completed).toLocaleString("en-IN")}
-			        </td>
-
-			        <td>{row.financial_progress} %</td>
-
-			        <td>{row.revised_target_date || "-"}</td>
-			      </tr>
-			    ))
-			  ) : (
-			    <tr>
-			      <td colSpan="5" style={{ textAlign: "center" }}>
-			        No Data
-			      </td>
-			    </tr>
-			  )}
-			</tbody>
-			</table>
-
-              {selectedProject && (
-                <div className={styles.viewDashboard}>
-                  <button
-                    onClick={() =>
-                      navigate(
-                        `/Works?project_id=${selectedProject.project_id}`
-                      )
-                    }
-                  >
-                    View Dashboard
-                  </button>
+        {/* ── project type buttons ── */}
+        <div className={styles.sectionLabel}>BROWSE BY PROJECT TYPE</div>
+        <div className={styles.typeGrid}>
+          {loading ? (
+            <p style={{ color: "var(--color-text-secondary)", fontSize: 13 }}>Loading…</p>
+          ) : (
+            projectTypes.map(t => (
+              <div
+                key={t.project_type_id}
+                className={styles.typeBtn}
+                onClick={() => {
+                  setSelectedType({ id: t.project_type_id, name: t.project_type_name });
+                  setSelectedProject(null);
+                }}
+              >
+                <i className={`ti ${typeIcon(t.project_type_name)}`} aria-hidden="true" style={{ fontSize: 20, color: "#185FA5" }} />
+                <div className={styles.typeBtnCount}>
+                  {projectCountMap[t.project_type_id] || 0}
                 </div>
-              )}
+                <div className={styles.typeBtnName}>{t.project_type_name}</div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  }
 
+  /* ══════════════════════════════════════════
+     RENDER — TYPE / PROJECT DRILLDOWN VIEW
+  ══════════════════════════════════════════ */
+  return (
+    <div className={styles.db}>
+
+      {/* breadcrumb */}
+      <div className={styles.breadcrumb}>
+        <span
+          className={styles.breadcrumbLink}
+          onClick={() => { setSelectedType(null); setSelectedProject(null); }}
+        >
+          <i className="ti ti-home" aria-hidden="true" /> Dashboard
+        </span>
+        <i className="ti ti-chevron-right" aria-hidden="true" />
+        <span>{selectedType.name}</span>
+        {selectedProject && (
+          <>
+            <i className="ti ti-chevron-right" aria-hidden="true" />
+            <span>{selectedProject.project_name}</span>
+          </>
+        )}
+      </div>
+
+      {/* top bar */}
+      <div className={styles.topbar}>
+        <div>
+          <div className={styles.topbarSub}>PROJECT TYPE</div>
+          <div className={styles.topbarTitle}>{selectedType.name} Projects</div>
+        </div>
+        <div className={styles.topbarRight}>
+          <button
+            className={styles.btnGhost}
+            onClick={() => { setSelectedType(null); setSelectedProject(null); }}
+          >
+            <i className="ti ti-arrow-left" aria-hidden="true" /> Back
+          </button>
+          <button className={styles.btnPrimary}>
+            <i className="ti ti-download" aria-hidden="true" /> Export
+          </button>
+        </div>
+      </div>
+
+      {/* mini stats */}
+      <div className={styles.statsRowThree}>
+        <div className={styles.statCard}>
+          <div className={styles.statAccent} style={{ background: "#1E3A5F" }} />
+          <div className={styles.statLabel}>PROJECTS IN TYPE</div>
+          <div className={styles.statValue}>{filteredProjects.length}</div>
+        </div>
+        <div className={styles.statCard}>
+          <div className={styles.statAccent} style={{ background: "#EC1F24" }} />
+          <div className={styles.statLabel}>SELECTED PROJECT</div>
+          <div className={styles.statValue} style={{ fontSize: 16 }}>
+            {selectedProject ? selectedProject.project_name : "All"}
+          </div>
+        </div>
+        <div className={styles.statCard}>
+          <div className={styles.statAccent} style={{ background: "#3B6D11" }} />
+          <div className={styles.statLabel}>ITEMS TRACKED</div>
+          <div className={styles.statValue}>{rowsData.length}</div>
+        </div>
+      </div>
+
+      {/* inner layout */}
+      <div className={styles.innerLayout}>
+
+        {/* left — project list */}
+        <div>
+          <div className={styles.sectionLabel}>SELECT PROJECT</div>
+          <div className={styles.projList}>
+            {[...new Map(
+              filteredProjects.map(p => [p.project_id, p])
+            ).values()].map(p => (
+              <div
+                key={p.project_id}
+                className={`${styles.projCard} ${selectedProject?.project_id === p.project_id ? styles.projCardActive : ""}`}
+                onClick={() => {
+                  const isSame = selectedProject?.project_id === p.project_id;
+                  setSelectedProject(isSame ? null : p);
+                  if (!isSame) sessionStorage.setItem("projectName", p.project_name);
+                }}
+              >
+                <div>{p.project_name}</div>
+                <div className={styles.projCardSub}>{p.division || selectedType.name}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* right — items table */}
+        <div className={styles.panel} style={{ overflow: "hidden" }}>
+          <div className={styles.panelHeader}>
+            <div className={styles.panelTitle}>
+              <i className="ti ti-list-details" aria-hidden="true" />
+              {selectedProject
+                ? `Major items — ${selectedProject.project_name}`
+                : `Overall status — ${selectedType.name}`}
             </div>
           </div>
-        </>
-      )}
+
+          <table className={styles.innerTable}>
+            <thead>
+              <tr>
+                {columns.map((c, i) => <th key={i}>{c.header}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {rowsData.length > 0 ? (
+                rowsData.map((row, i) => {
+                  const pct = parseFloat(row.financial_progress);
+                  const color = progressColor(pct);
+                  return (
+                    <tr key={i}>
+                      <td className={styles.tdBold} style={{ textAlign: "left" }}>{row.item}</td>
+                      <td>{row.unit}</td>
+                      <td>{Number(row.scope).toLocaleString("en-IN")}</td>
+                      <td>{Number(row.completed).toLocaleString("en-IN")}</td>
+                      <td>
+                        <div className={styles.miniProg}>
+                          <div className={styles.miniBar}>
+                            <div
+                              className={styles.miniFill}
+                              style={{ width: `${Math.min(pct, 100)}%`, background: color }}
+                            />
+                          </div>
+                          <span style={{ fontSize: 12, color, fontWeight: 500, minWidth: 40 }}>
+                            {pct}%
+                          </span>
+                        </div>
+                      </td>
+                      <td className={styles.tdMuted}>{row.revised_target_date || "—"}</td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan={6} className={styles.emptyCell}>
+                    {selectedProject ? "No data for this project" : "Select a project type item"}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+
+          {selectedProject && (
+            <div className={styles.viewDash}>
+              <button
+                className={styles.btnDash}
+                onClick={() => navigate(`/Works?project_id=${selectedProject.project_id}`)}
+              >
+                <i className="ti ti-layout-dashboard" aria-hidden="true" /> View full dashboard
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
-  </div>
   );
 }

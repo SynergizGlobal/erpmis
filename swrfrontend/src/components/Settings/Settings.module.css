@@ -1,0 +1,106 @@
+.page {
+  padding: 20px;
+}
+
+.title {
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 20px;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  padding: 16px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  margin: 10px 0;
+  font-size: 14px;
+}
+
+/* 🔴 MAIN BUTTON FIX */
+.dangerBtn {
+  margin-top: 12px;
+  background: #ef4444;
+  color: #fff;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.dangerBtn:hover {
+  background: #dc2626;
+}
+
+/* PASSWORD BOX */
+.passwordBox {
+  margin-top: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+body.dark {
+  background-color: #0f172a;
+  color: #e5e7eb;
+}
+
+body.dark .card {
+  background-color: #1e293b;
+  border-color: #334155;
+}
+
+body.dark .header {
+  background-color: #111827;
+}
+
+body.dark .ministryStrip {
+  background-color: #991b1b;
+}
+
+.passwordBox input {
+  padding: 10px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
+
+/* BUTTON ROW */
+.btnRow {
+  display: flex;
+  gap: 10px;
+}
+
+/* SAVE BUTTON */
+.saveBtn {
+  background: #16a34a;
+  color: white;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* CANCEL BUTTON */
+.cancelBtn {
+  background: #6b7280;
+  color: white;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+:root {
+  --primary-color: #2563eb;
+}
+
+button {
+  background-color: var(--primary-color);
+}

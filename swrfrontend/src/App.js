@@ -175,6 +175,10 @@ import Design from "./components/Works/Design";
 import FortnightMeeting from "./components/Modules/FortnightMeeting";
 import DrawingStatus from "./components/Modules/DrawingStatus";
 import ForgotPassword from './components/Login/ForgotPassword';
+import MyProfile from "./components/MyProfile/MyProfile";
+import Settings from "./components/Settings/Settings";
+import Viewer from "./components/Viewer/Viewer";
+
 /*import ProjectPerformance from "./components/Modules/ProjectPerformance";
 import TimelineSchedule from "./components/Modules/TimelineSchedule";
 import BGInsuranceDashboard from "./components/Modules/BGInsuranceDashboard";
@@ -211,6 +215,11 @@ function App() {
 						<Route path="header" element={<Header />} />
 						<Route path="about" element={<About />} />
 						<Route path="dashboard" element={<Dashboard />} />
+						<Route path="my-profile" element={<MyProfile />} />
+						<Route path="settings" element={<Settings />} />
+						
+						<Route path="/3dviewer" element={<Viewer />} />
+
 						<Route path="work-overview-dashboard" element={<WorkOverviewDashboard />} />
 						<Route path="project-overview-dashboard" element={<ProjectOverviewDashboard />} />
 						<Route path="execution-overview-dashboard" element={<ExecutionOverviewDashboard />} />
