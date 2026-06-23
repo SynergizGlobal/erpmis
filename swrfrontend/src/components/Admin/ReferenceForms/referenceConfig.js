@@ -210,21 +210,35 @@ export const referencePages = {
 		"Works": [
 		
 		{
-		  name: "Department",
-	    	url: "/swrpmis/department",
-				},
+			name: "Department",
+			url: "/swrpmis/department",
+		},
 		{
-		  name: "Project Type",
-		  url: "/swrpmis/projectType",
-						},
-					{
+			name: "Project Type",
+			url: "/swrpmis/projectType",
+		},
+		{
 			name: "Railway",
 			url: "/swrpmis/railway",
 		},
-	
+
 		{
 			name: "Document Type",
 			url: "/swrpmis/documentType",
+		},
+		{
+			name: "FormationActivity",
+			url: "/swrpmis/formationActivity",
+		},
+
+		{
+			name: "Building Type",
+			url: "/swrpmis/buildingType",
+		},
+
+		{
+			name: "Components",
+			url: "/swrpmis/stationComponents",
 		},
 	],
 

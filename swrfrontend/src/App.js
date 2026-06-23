@@ -38,6 +38,9 @@ import FormsForm from "./components/Admin/Forms/FormsForm/FormsForm";
 import Forms from "./components/Admin/Forms/Forms";
 import OverviewDashboard from "./components/Admin/OverviewDashboard/OverviewDashboard";
 import ProjectType from "./components/Admin/ReferenceForms/ReferenceFormsList/ProjectType/ProjectType";
+import BuildingType from "./components/Admin/ReferenceForms/ReferenceFormsList/BuildingType/ElectricalBuildingType";
+import Components from "./components/Admin/ReferenceForms/ReferenceFormsList/Components/StationComponent";
+import FormationActivity from "./components/Admin/ReferenceForms/ReferenceFormsList/FormationActivity/FormationActivity";
 import Department from "./components/Admin/ReferenceForms/ReferenceFormsList/Department/Department";
 import DocumentType from "./components/Admin/ReferenceForms/ReferenceFormsList/DocumentType/DocumentType";
 import Railway from "./components/Admin/ReferenceForms/ReferenceFormsList/Railway/Railway";
@@ -443,8 +446,11 @@ function App() {
 						<Route path="/reports/doc-contractual-letters" element={<DateofCompletionLetters />} />
 						<Route path="department" element={<Department />} />
 						<Route path="projectType" element={<ProjectType />} />
-			  <Route path="railway" element={<Railway />} />
+		            	  <Route path="railway" element={<Railway />} />
 						<Route path="documentType" element={<DocumentType />} />
+						<Route path="buildingType" element={<BuildingType />} />
+						<Route path="stationComponents" element={<Components />} />
+						<Route path="formationActivity" element={<FormationActivity />} />
 						<Route path="utility-report" element={<UtilityReport />} />
 						<Route path="quicklinks" element={<QuickLinks />} />
 					</Route>
