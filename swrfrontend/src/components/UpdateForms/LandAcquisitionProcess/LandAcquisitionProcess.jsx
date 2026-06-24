@@ -44,24 +44,21 @@ export default function LandAcquisitionProcess() {
   const fetchData = async () => {
     try {
       setLoading(true);
-
-      const res = await api.post(
+      const res = await api.get(
         `${API_BASE_URL}/land-acquisition/ajax/get-land-acquisition-process`,
         {
-          draw: page,
-          start: (page - 1) * perPage,
-          length: perPage,
-          project_id: projectId || "",
-          la_file_type: "",
-          searchValue: searchTrigger || "",
+          params: {
+            draw: page,
+            start: (page - 1) * perPage,
+            length: perPage,
+            project_id: projectId || "",
+            la_file_type: "",
+            searchValue: searchTrigger || "",
+          }
         }
       );
-
-      const rows = res.data?.data || [];
-
-        setData(res.data?.data || []);
+      setData(res.data?.data || []);
       setTotalRecords(res.data?.recordsTotal || 0);
-
     } catch (err) {
       console.error(err);
     } finally {
@@ -153,8 +150,8 @@ export default function LandAcquisitionProcess() {
     if (!rows.length) return alert("No data");
 
     const ws = XLSX.utils.aoa_to_sheet([
-      ["LA ID", "Project ID", "Project Name"],
-      ...rows.map((r) => [r.laId, r.projectId, r.projectName]),
+      ["LAP ID", "Project ID", "Project Name"],
+      ...rows.map((r) => [r.lapId, r.projectId, r.projectName]),
     ]);
 
     const wb = XLSX.utils.book_new();
@@ -276,78 +273,59 @@ export default function LandAcquisitionProcess() {
 		>          <table className={styles.projectTable}>
 		<thead>
 		  <tr>
-		    <th style={{ minWidth: "120px" }}>LA ID</th>
+		    <th style={{ minWidth: "130px" }}>LAP ID</th>
 		    <th style={{ minWidth: "120px" }}>Project ID</th>
 		    <th style={{ minWidth: "200px" }}>Project Name</th>
-
-		    <th style={{ minWidth: "140px" }}>Submission to GM</th>
-		    <th style={{ minWidth: "140px" }}>Approval of GM</th>
-
-		    <th style={{ minWidth: "150px" }}>Draft Letter RP</th>
-		    <th style={{ minWidth: "150px" }}>Date Approval RP</th>
-		    <th style={{ minWidth: "160px" }}>Upload Gazette RP</th>
-		    <th style={{ minWidth: "150px" }}>Publication RP</th>
-
-		    <th style={{ minWidth: "150px" }}>Proposal to DC</th>
-		    <th style={{ minWidth: "150px" }}>Nomination CA</th>
-
-		    <th style={{ minWidth: "150px" }}>Draft Letter CA</th>
-		    <th style={{ minWidth: "150px" }}>Approval CA</th>
-		    <th style={{ minWidth: "160px" }}>Upload Gazette CA</th>
-		    <th style={{ minWidth: "150px" }}>Publication CA</th>
-
-		    <th style={{ minWidth: "150px" }}>Last Updated</th>
+		    <th style={{ minWidth: "150px" }}>Types of Lands</th>
+		    <th style={{ minWidth: "150px" }}>Area Required (ha)</th>
+		    <th style={{ minWidth: "150px" }}>Area Acquired (ha)</th>
+		    <th style={{ minWidth: "160px" }}>Length Required (km)</th>
+		    <th style={{ minWidth: "160px" }}>Length Acquired (km)</th>
+		    <th style={{ minWidth: "130px" }}>Status</th>
+		    <th style={{ minWidth: "130px" }}>Last Updated</th>
 		    <th style={{ minWidth: "80px" }}>Action</th>
 		  </tr>
 		</thead>
 
-        <tbody>
-      {loading ? (
-        <tr>
-          <td colSpan="17" style={{ textAlign: "center" }}>
-            Loading...
-          </td>
-        </tr>
-      ) : data.length > 0 ? (
-        data.map((r, i) => (
-          <tr key={i}>
-            <td>{r.laId}</td>
-            <td>{r.projectId}</td>
-            <td>{r.projectName}</td>
-
-            <td>{formatDate(r.submissionOfProposalToGM)}</td>
-            <td>{formatDate(r.approvalOfGM)}</td>
-
-            <td>{formatDate(r.draftLetterToConForApprovalRP)}</td>
-            <td>{formatDate(r.dateOfApprovalOfConstructionRP)}</td>
-            <td>{formatDate(r.dateOfUploadingOfGazetteNotificationRP)}</td>
-            <td>{formatDate(r.publicationInGazetteRP)}</td>
-
-            <td>{formatDate(r.dateOfProposalToDCForNomination)}</td>
-            <td>{formatDate(r.dateOfNominationOfCompetentAuthority)}</td>
-
-            <td>{formatDate(r.draftLetterToConForApprovalCA)}</td>
-            <td>{formatDate(r.dateOfApprovalOfConstructionCA)}</td>
-            <td>{formatDate(r.dateOfUploadingOfGazetteNotificationCA)}</td>
-            <td>{formatDate(r.publicationInGazetteCA)}</td>
-
-            <td>{formatDate(r.modifiedDate)}</td>
-
-            <td>
-              <button onClick={() => handleEdit(r.id)}>
-                <MdEditNote size={18} />
-              </button>
-            </td>
-          </tr>
-        ))
-      ) : (
-        <tr>
-          <td colSpan="17" style={{ textAlign: "center" }}>
-            No data found
-          </td>
-        </tr>
-      )}
-    </tbody>
+		<tbody>
+		  {loading ? (
+		    <tr>
+		      <td colSpan="11" style={{ textAlign: "center" }}>Loading...</td>
+		    </tr>
+		  ) : data.length > 0 ? (
+		    data.map((r, i) => (
+		      <tr key={i}>
+		        <td>{r.lapId || "-"}</td>
+		        <td>{r.projectId || "-"}</td>
+		        <td>{r.projectName || "-"}</td>
+		        <td>
+		          {[
+		            r.hasPrivate ? "Private" : null,
+		            r.hasGovt ? "Government" : null,
+		            r.hasForest ? "Forest" : null,
+		          ]
+		            .filter(Boolean)
+		            .join(", ") || "-"}
+		        </td>
+		        <td>{r.totalAreaRequired ? parseFloat(r.totalAreaRequired).toFixed(2) : "-"}</td>
+		        <td>{r.totalAreaAcquired ? parseFloat(r.totalAreaAcquired).toFixed(2) : "-"}</td>
+		        <td>{r.totalLengthRequired ? parseFloat(r.totalLengthRequired).toFixed(2) : "-"}</td>
+		        <td>{r.totalLengthAcquired ? parseFloat(r.totalLengthAcquired).toFixed(2) : "-"}</td>
+		        <td>{r.acquisitionStatus || "-"}</td>
+		        <td>{formatDate(r.modifiedDate)}</td>
+		        <td>
+		          <button onClick={() => handleEdit(r.id)}>
+		            <MdEditNote size={18} />
+		          </button>
+		        </td>
+		      </tr>
+		    ))
+		  ) : (
+		    <tr>
+		      <td colSpan="11" style={{ textAlign: "center" }}>No data found</td>
+		    </tr>
+		  )}
+		</tbody>
           </table>
         </div>
 

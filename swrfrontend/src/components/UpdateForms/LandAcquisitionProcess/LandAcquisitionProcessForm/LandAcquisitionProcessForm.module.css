@@ -137,3 +137,323 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ===== POPUP OVERLAY ===== */
+.popupOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.popupBox {
+  width: 95%;
+  max-width: 1500px;
+  height: 90vh;
+  background: #fff;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+}
+
+/* ===== POPUP HEADER ===== */
+.popupHeader {
+  background: var(--primary-color, #1a3c6e);
+  color: #fff;
+  padding: 12px 20px;
+  font-weight: bold;
+  font-size: 15px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.popupCloseBtn {
+  cursor: pointer;
+  font-size: 22px;
+  line-height: 1;
+  background: none;
+  border: none;
+  color: #fff;
+  padding: 0 4px;
+}
+
+.popupCloseBtn:hover {
+  opacity: 0.8;
+}
+
+/* ===== SECTION INFO BAR ===== */
+.popupSectionBar {
+  background: #f5f7fa;
+  border-bottom: 1px solid #e0e0e0;
+  padding: 16px 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.popupSectionBar span {
+  display: flex;
+  flex-direction: row;   /* changed from column to row */
+  align-items: center;
+  gap: 6px;              /* space between label and value */
+  font-size: 13px;
+  color: #666;
+}
+
+.popupSectionBar span b {
+  font-size: 13px;
+  color: #1a3c6e;
+  font-weight: 600;
+}
+/* ===== POPUP BODY ===== */
+.popupBody {
+  overflow-y: auto;
+  padding: 20px;
+  flex: 1;
+}
+
+/* ===== POPUP TABLE ===== */
+.popupTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.popupTable th {
+  background: var(--primary-color, #1a3c6e);
+  color: #fff;
+  padding: 10px 8px;
+  text-align: center;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.popupTable td {
+  padding: 6px 4px;
+  border: 1px solid #ddd;
+  vertical-align: middle;
+  background: #fff;
+}
+
+.popupTable tr:nth-child(even) td {
+  background: #f0f4f8;
+}
+
+.popupTable td input,
+.popupTable td select {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid #bbb;
+  background: transparent;
+  padding: 4px 2px;
+  font-size: 12px;
+  outline: none;
+  min-width: 100px;
+}
+
+.popupTable td input:focus,
+.popupTable td select:focus {
+  border-bottom-color: #1a3c6e;
+}
+
+/* ===== DETAILS ROW ===== */
+.detailsRow td {
+  background: #fff !important;
+  padding: 15px !important;
+}
+
+.detailsBlock {
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.detailsBlockTitle {
+  background: #e8eef5;
+  padding: 8px 12px;
+  font-weight: 600;
+  font-size: 13px;
+  color: #1a3c6e;
+  border-bottom: 1px solid #d0d9e6;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.detailsGrid5 {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 15px;
+  padding: 12px;
+}
+
+.detailsGrid3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 15px;
+  padding: 12px;
+}
+
+.detailsField {
+  display: flex;
+  flex-direction: column;
+}
+
+.detailsField label {
+  font-size: 11px;
+  color: #888;
+  margin-bottom: 4px;
+}
+
+.detailsField input,
+.detailsField select {
+  border: none;
+  border-bottom: 1px solid #bbb;
+  background: transparent;
+  padding: 4px 0;
+  font-size: 12px;
+  outline: none;
+  width: 100%;
+}
+
+.detailsField input:focus,
+.detailsField select:focus {
+  border-bottom-color: #1a3c6e;
+}
+
+/* ===== STAGES TABLE ===== */
+.stagesTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.stagesTable th {
+  background: var(--primary-color, #1a3c6e);
+  color: #fff;
+  padding: 8px 10px;
+  text-align: left;
+  font-weight: 600;
+}
+
+.stagesTable td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #eee;
+}
+
+.stagesTable tr:nth-child(even) td {
+  background: #f5f8fc;
+}
+
+.stagesTable td input,
+.stagesTable td select {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid #ccc;
+  background: transparent;
+  padding: 3px 0;
+  font-size: 12px;
+  outline: none;
+}
+
+.stagesTable td input:focus,
+.stagesTable td select:focus {
+  border-bottom-color: #1a3c6e;
+}
+
+/* ===== SHOW/HIDE DETAILS BUTTON ===== */
+.showDetailsBtn {
+  background: var(--primary-color, #1a3c6e);
+  color: #fff;
+  border: none;
+  padding: 5px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 11px;
+  white-space: nowrap;
+  transition: background 0.2s;
+}
+
+.showDetailsBtn:hover {
+  background: #0f2a50;
+}
+
+.showDetailsBtn.active {
+  background: #444;
+}
+
+/* ===== REMOVE ROW BUTTON ===== */
+.removeRowBtn {
+  background: #e53935;
+  color: #fff;
+  border: none;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.removeRowBtn:hover {
+  background: #c62828;
+}
+
+/* ===== POPUP FOOTER ===== */
+.popupFooter {
+  text-align: center;
+  padding: 14px 20px;
+  border-top: 1px solid #e0e0e0;
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  background: #fafafa;
+}
+
+.popupAddBtn {
+  background: var(--primary-color, #1a3c6e);
+  color: #fff;
+  border: none;
+  padding: 8px 30px;
+  border-radius: 20px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.popupAddBtn:hover {
+  background: #0f2a50;
+}
+
+.popupCancelBtn {
+  background: #666;
+  color: #fff;
+  border: none;
+  padding: 8px 25px;
+  border-radius: 20px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.popupCancelBtn:hover {
+  background: #444;
+}
+
+/* ===== TABLE SCROLL WRAPPER ===== */
+.tableScrollWrapper {
+  overflow-x: auto;
+  margin-bottom: 10px;
+}
+
+/* ===== LAND TYPE BUTTONS in section row ===== */
+.landTypeBtns {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
