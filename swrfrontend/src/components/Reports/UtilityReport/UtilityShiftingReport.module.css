@@ -82,7 +82,7 @@
 }
 
 .generateBtn {
-  background-color: #3f4a7f;
+  background-color: var(--primary-color);
   color: white;
   border: none;
   padding: 10px 26px;

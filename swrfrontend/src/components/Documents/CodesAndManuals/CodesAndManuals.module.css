@@ -52,7 +52,7 @@
 }
 
 .uploadBtn {
-  background: #3f4a7f;
+  background: var(--primary-color);
   color: #fff;
   border: none;
   border-radius: 20px;
@@ -87,7 +87,7 @@
 }
 
 .modalHeader {
-  background: #3f4a7f;
+  background: var(--primary-color);
   color: #fff;
   padding: 12px 16px;
   display: flex;
@@ -154,14 +154,14 @@
   right: 0;
   bottom: 8px;
   font-size: 14px;
-  color: #3f4a7f;
+  color: var(--primary-color);
   pointer-events: none;
 }
 
 /* focus effect like material */
 .formGroup input:focus,
 .formGroup select:focus {
-  border-bottom: 2px solid #3f4a7f;
+  border-bottom: 2px solid var(--primary-color);
 }
 
 /* FILE ROW */
@@ -173,7 +173,7 @@
 }
 
 .uploadFileBtn {
-  background: #3f4a7f;
+  background: var(--primary-color);
   color: #fff;
   border: none;
   border-radius: 20px;
@@ -207,7 +207,7 @@
 }
 
 .submitBtn {
-  background: #3f4a7f;
+  background: var(--primary-color);
   color: #fff;
   border: none;
   border-radius: 20px;

@@ -50,7 +50,7 @@
 }
 
 .uploadBtn {
-  background: #3f4a7f;
+  background: var(--primary-color);
   color: white;
   border: none;
   border-radius: 20px;
@@ -82,7 +82,7 @@
 
 /* MODAL HEADER */
 .modalHeader {
-  background: #3f4a7f;
+  background: var(--primary-color);
   color: white;
   padding: 12px 16px;
   display: flex;
@@ -152,7 +152,7 @@
   right: 0;
   bottom: 6px;
   font-size: 12px;
-  color: #3f4a7f;
+  color: var(--primary-color);
 }
 
 
@@ -165,7 +165,7 @@
 }
 
 .uploadFileBtn {
-  background: #3f4a7f;
+  background: var(--primary-color);
   color: white;
   border: none;
   border-radius: 20px;
@@ -192,7 +192,7 @@
 }
 
 .submitBtn {
-  background: #3f4a7f;
+  background: var(--primary-color);
   color: white;
   border: none;
   border-radius: 20px;

@@ -78,7 +78,7 @@
 }
 
 .select :global(.react-select__control--is-focused) {
-  border-bottom: 1px solid #3f4a7f;
+  border-bottom: 1px solid var(--primary-color);
 }
 
 .select :global(.react-select__value-container) {
@@ -115,7 +115,7 @@
 }
 
 .select :global(.react-select__option--is-selected) {
-  background-color: #3f4a7f;
+  background-color: var(--primary-color);
 }
 
 .select :global(.react-select__multi-value) {
@@ -150,7 +150,7 @@
 }
 
 .dateInput:focus {
-  border-bottom: 1px solid #3f4a7f;
+  border-bottom: 1px solid var(--primary-color);
 }
 
 /* Action Buttons */
@@ -172,7 +172,7 @@
 }
 
 .generateBtn {
-  background-color: #3f4a7f;
+  background-color: var(--primary-color);
   color: white;
   border: none;
   padding: 10px 26px;
@@ -235,7 +235,7 @@
 
 .spinner {
   border: 3px solid #f3f3f3;
-  border-top: 3px solid #3f4a7f;
+  border-top: 3px solid var(--primary-color);
   border-radius: 50%;
   width: 40px;
   height: 40px;

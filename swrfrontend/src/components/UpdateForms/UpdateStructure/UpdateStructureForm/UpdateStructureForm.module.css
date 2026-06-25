@@ -6,7 +6,7 @@ input, select{
   width: 100%;
 }
 
-label input, label select{
+label input, label select, input[type="checkbox"]{
   width: auto;
 }
 .file-upload-label-icon {

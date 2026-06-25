@@ -38,7 +38,7 @@
 }
 
 .table th {
-  background: #3f4a7f;              /* deep contractor blue */
+  background: var(--primary-color);              /* deep contractor blue */
   color: white;
   padding: 10px;
   font-weight: 600;
@@ -88,7 +88,7 @@
 /* Blue ADD (+) button */
 .addBtn,
 .addTypeBtn {
-  background: #3f4a7f;            /* contractor blue */
+  background: var(--primary-color);            /* contractor blue */
   color: white;
   border: none;
   border-radius: 50%;
@@ -100,7 +100,7 @@
 
 .addBtn:hover,
 .addTypeBtn:hover {
-  background: #3f4a7f;            /* darker blue */
+  background: var(--primary-color);            /* darker blue */
 }
 
 /* Position for Add Structure Type button */

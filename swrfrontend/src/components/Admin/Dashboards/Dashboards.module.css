@@ -11,7 +11,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #3f4a7f;
+  background: var(--primary-color);
   color: #fff;
   padding: 10px 20px;
   border-radius: 6px;
@@ -61,7 +61,7 @@
 }
 
 .projectTable th {
-  background: #3f4a7f;
+  background: var(--primary-color);
   color: white;
   padding: 10px;
   text-align: left;
@@ -164,7 +164,7 @@
 
 .formGroup input:focus {
   outline: none;
-  border-color: #3f4a7f;
+  border-color: var(--primary-color);
 }
 
 /* Buttons */

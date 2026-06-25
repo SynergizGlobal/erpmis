@@ -44,8 +44,8 @@
 .clearButton {
   white-space: nowrap;
   min-width: 120px;
-  background-color: #3f4a7f;
-  border-color: #3f4a7f;
+  background-color: var(--primary-color);
+  border-color: var(--primary-color);
   color: white;
   padding: 8px 16px;
   border-radius: 4px;
@@ -102,7 +102,7 @@
 }
 
 .projectTable th {
-  background: #3f4a7f;
+  background: var(--primary-color);
   color: white;
   padding: 12px 15px;
   text-align: left;
@@ -219,8 +219,8 @@
 
 /* active li */
 .active .pageLink {
-  background-color: #3f4a7f;
-  border-color: #3f4a7f;
+  background-color: var(--primary-color);
+  border-color: var(--primary-color);
   color: #ffffff;
   box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.15);
 }

@@ -403,7 +403,7 @@ export default function TempalteUpload() {
 	        {/* HEADER */}
 			<div
 			  style={{
-			    background: "#3f4a7f",
+			    background: "var(--primary-color)",
 			    color: "white",
 			    padding: "12px 16px",
 			    display: "flex",
