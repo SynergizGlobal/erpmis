@@ -59,37 +59,58 @@ export default function LandAcquisitionProcessForm() {
         `${API_BASE_URL}/land-acquisition/get-land-acquisition-process/${id}`
       );
       const data = res.data.LADetails;
-      setLaId(data?.laId || "");
+      setLaId(data?.lapId || "");
 
-      // rebuild sectionLandData from loaded data
-      if (data.sectionRows) {
-        const landMap = {};
-        data.sectionRows.forEach((sr, i) => {
-          landMap[`${i}_PRIVATE`] = sr.privateLands || [];
-          landMap[`${i}_GOVT`]    = sr.governmentLands || [];
-          landMap[`${i}_FOREST`]  = sr.forestLands || [];
-        });
-        setSectionLandData(landMap);
-      }
+      // Rebuild unique sections from all land types
+      const allLands = [
+        ...(data.privateLands || []).map(l => ({ ...l, _type: "PRIVATE" })),
+        ...(data.governmentLands || []).map(l => ({ ...l, _type: "GOVT" })),
+        ...(data.forestLands || []).map(l => ({ ...l, _type: "FOREST" })),
+      ];
 
-      reset({
-        ...data,
-        project: projects.find((p) => p.value === data.projectId),
-        sections: data.sectionRows?.length
-          ? data.sectionRows.map(sr => ({
-              section: sr.section || "",
-              tdc: sr.sectionTdc || "",
-              length: sr.sectionLength || "",
-              stationStart: sr.stationStart || "",
-              stationEnd: sr.stationEnd || "",
-            }))
-          : [{ section: "", tdc: "", length: "", stationStart: "", stationEnd: "" }],
+      const sectionMap = {};
+      allLands.forEach(l => {
+        const key = l.section || "";
+        if (!sectionMap[key]) {
+          sectionMap[key] = {
+            section: l.section || "",
+            tdc: l.sectionTdc || "",
+            length: l.sectionLengthKm || "",
+            stationStart: l.stationStart || "",
+            stationEnd: l.stationEnd || "",
+          };
+        }
       });
+
+      const builtSections = Object.values(sectionMap);
+
+      // Rebuild sectionLandData keyed by section index + type
+      const landMap = {};
+      builtSections.forEach((sec, i) => {
+        landMap[`${i}_PRIVATE`] = (data.privateLands || [])
+          .filter(l => (l.section || "") === (sec.section || ""));
+        landMap[`${i}_GOVT`] = (data.governmentLands || [])
+          .filter(l => (l.section || "") === (sec.section || ""));
+        landMap[`${i}_FOREST`] = (data.forestLands || [])
+          .filter(l => (l.section || "") === (sec.section || ""));
+      });
+
+      setSectionLandData(landMap);
+
+	  reset({
+	    ...data,
+	    project: projects.find(p => p.value === data.projectId),
+	    sections: builtSections.length > 0
+	      ? builtSections
+	      : [{ section: "", tdc: "", length: "", stationStart: "", stationEnd: "" }],
+	  });
+	  console.log("builtSections:", builtSections);
+	  console.log("sectionMap:", sectionMap);
+
     } catch (err) {
       console.error("API Error:", err);
     }
   };
-
   useEffect(() => {
     if (projects.length && id) loadEdit();
   }, [projects, id]);
@@ -149,9 +170,24 @@ export default function LandAcquisitionProcessForm() {
         stationStart: sec.stationStart,
         stationEnd: sec.stationEnd,
       };
-      getLandRows(i, "PRIVATE").forEach(r => allPrivate.push({ ...sectionInfo, ...r }));
-      getLandRows(i, "GOVT").forEach(r => allGovt.push({ ...sectionInfo, ...r }));
-      getLandRows(i, "FOREST").forEach(r => allForest.push({ ...sectionInfo, ...r }));
+	  getLandRows(i, "PRIVATE").forEach(r => {
+	    const { _showDetails, ...cleanRow } = r;
+	    // only push if at least one field has data
+	    const hasData = Object.values(cleanRow).some(v => v !== null && v !== "" && v !== undefined);
+	    if (hasData) allPrivate.push({ ...sectionInfo, ...cleanRow });
+	  });
+
+	  getLandRows(i, "GOVT").forEach(r => {
+	    const { _showDetails, ...cleanRow } = r;
+	    const hasData = Object.values(cleanRow).some(v => v !== null && v !== "" && v !== undefined);
+	    if (hasData) allGovt.push({ ...sectionInfo, ...cleanRow });
+	  });
+
+	  getLandRows(i, "FOREST").forEach(r => {
+	    const { _showDetails, ...cleanRow } = r;
+	    const hasData = Object.values(cleanRow).some(v => v !== null && v !== "" && v !== undefined);
+	    if (hasData) allForest.push({ ...sectionInfo, ...cleanRow });
+	  });
     });
 
     if (!allPrivate.length && !allGovt.length && !allForest.length) {
@@ -196,6 +232,7 @@ export default function LandAcquisitionProcessForm() {
     : [];
 
   const currentSections = watch("sections") || [];
+  
 
   return (
     <div className={`${styles.container} container-padding`}>
@@ -270,43 +307,60 @@ export default function LandAcquisitionProcessForm() {
                         <td><input className="form-control" {...register(`sections.${i}.length`)} placeholder="Length" /></td>
                         <td><input className="form-control" {...register(`sections.${i}.stationStart`)} placeholder="Start" /></td>
                         <td><input className="form-control" {...register(`sections.${i}.stationEnd`)} placeholder="End" /></td>
-                        <td>
-                           <div className={styles.landTypeBtns} style={{ alignItems: "center" }}>
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-sm"
-							  style={{ width: "100px" }}
-                              onClick={() => {
-                                if (!getLandRows(i, "PRIVATE").length) addLandRow(i, "PRIVATE");
-                                setActiveLandPopup({ sectionIndex: i, type: "PRIVATE" });
-                              }}
-                            >
-                              Private
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-sm"
-							 style={{ width: "100px" }}
-                              onClick={() => {
-                                if (!getLandRows(i, "GOVT").length) addLandRow(i, "GOVT");
-                                setActiveLandPopup({ sectionIndex: i, type: "GOVT" });
-                              }}
-                            >
-                              Government
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-primary btn-sm"
-							  style={{ width: "100px" }}
-                              onClick={() => {
-                                if (!getLandRows(i, "FOREST").length) addLandRow(i, "FOREST");
-                                setActiveLandPopup({ sectionIndex: i, type: "FOREST" });
-                              }}
-                            >
-                              Forest
-                            </button>
-                          </div>
-                        </td>
+						<td>
+						  {(() => {
+						    const hasAnyLandData =
+						      getLandRows(i, "PRIVATE").length > 0 ||
+						      getLandRows(i, "GOVT").length > 0 ||
+						      getLandRows(i, "FOREST").length > 0;
+						    return (
+						      <div className={styles.landTypeBtns} style={{ alignItems: "center" }}>
+						        <button
+						          type="button"
+						          className="btn btn-primary"
+						          style={{
+						            width: "100px",
+						            opacity: hasAnyLandData && getLandRows(i, "PRIVATE").length === 0 ? 0.4 : 1,
+						          }}
+						          onClick={() => {
+						            if (getLandRows(i, "PRIVATE").length === 0) addLandRow(i, "PRIVATE");
+						            setActiveLandPopup({ sectionIndex: i, type: "PRIVATE" });
+						          }}
+						        >
+						          Private
+						        </button>
+						        <button
+						          type="button"
+						          className="btn btn-primary"
+						          style={{
+						            width: "100px",
+						            opacity: hasAnyLandData && getLandRows(i, "GOVT").length === 0 ? 0.4 : 1,
+						          }}
+						          onClick={() => {
+						            if (getLandRows(i, "GOVT").length === 0) addLandRow(i, "GOVT");
+						            setActiveLandPopup({ sectionIndex: i, type: "GOVT" });
+						          }}
+						        >
+						          Government
+						        </button>
+						        <button
+						          type="button"
+						          className="btn btn-primary"
+						          style={{
+						            width: "100px",
+						            opacity: hasAnyLandData && getLandRows(i, "FOREST").length === 0 ? 0.4 : 1,
+						          }}
+						          onClick={() => {
+						            if (getLandRows(i, "FOREST").length === 0) addLandRow(i, "FOREST");
+						            setActiveLandPopup({ sectionIndex: i, type: "FOREST" });
+						          }}
+						        >
+						          Forest
+						        </button>
+						      </div>
+						    );
+						  })()}
+						</td>
                         <td className="text-center">
                           <button
                             type="button"

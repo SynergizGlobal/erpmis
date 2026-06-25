@@ -6,11 +6,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.swr.swrbackend.DTO.LandAcquisition;
-import com.swr.swrbackend.reference.model.LandAcquisitionProcess;
+import com.swr.swrbackend.DTO.LandAcquisitionProcess;
 import com.swr.swrbackend.repo.LandAcquisitionProcessDAO;
 
 @Service
 public class LandAcquisitionProcessServiceImpl implements LandAcquisitionProcessService {
+
 
     @Autowired
     private LandAcquisitionProcessDAO dao;
@@ -41,30 +42,8 @@ public class LandAcquisitionProcessServiceImpl implements LandAcquisitionProcess
 	}
 	
 	@Override
-	public List<LandAcquisition> getLandProcessProjectsList(LandAcquisition dObj) throws Exception {
-		return dao.getLandProcessProjectsList(dObj);
+	public LandAcquisitionProcess getLandAcquisitionById(Long id) throws Exception {
+	    return dao.getLandAcquisitionById(id);
 	}
-	
-	@Override
-	public LandAcquisitionProcess getLandAcquisitionProcessForm(LandAcquisitionProcess obj) {
-		return dao.getLandAcquisitionProcessForm(obj);
-	}
-	
-	@Override
-	public List<LandAcquisitionProcess> getLandProcessProjectsList(LandAcquisitionProcess obj) throws Exception 
-	{
-		return dao.getLandProcessProjectsList(obj);
-	}
-	
-	@Override
-	public int getTotalLARecords(LandAcquisition obj, String searchParameter) throws Exception {
-		return dao.getTotalLARecords(obj,searchParameter);
-	}
-	
-	@Override
-	public List<LandAcquisition> getLandAcquisitionProcessList(LandAcquisition obj, int startIndex, int offset,
-			String searchParameter) throws Exception {
-		return dao.getLandAcquisitionProcessList(obj,startIndex,offset,searchParameter);
-	}	
 
 }

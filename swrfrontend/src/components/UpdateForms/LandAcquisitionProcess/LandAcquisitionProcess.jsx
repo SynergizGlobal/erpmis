@@ -29,7 +29,7 @@ export default function LandAcquisitionProcess() {
   // ================= FETCH PROJECTS =================
   const fetchProjects = async () => {
     const res = await api.get(
-      `${API_BASE_URL}/land-acquisition/land-acquisition-process-grid`
+      `${API_BASE_URL}/land-acquisition/land-acquisition-process`  
     );
 
     const options = (res.data.projectsList || []).map((p) => ({
@@ -39,24 +39,23 @@ export default function LandAcquisitionProcess() {
 
     setProjects(options);
   };
-
   // ================= FETCH DATA =================
   const fetchData = async () => {
     try {
       setLoading(true);
-      const res = await api.get(
-        `${API_BASE_URL}/land-acquisition/ajax/get-land-acquisition-process`,
-        {
-          params: {
-            draw: page,
-            start: (page - 1) * perPage,
-            length: perPage,
-            project_id: projectId || "",
-            la_file_type: "",
-            searchValue: searchTrigger || "",
-          }
-        }
-      );
+	  // CHANGE from POST to GET
+	  const res = await api.get(
+	    `${API_BASE_URL}/land-acquisition/ajax/get-land-acquisition-process`,
+	    {
+	      params: {
+	        draw: page,
+	        start: (page - 1) * perPage,
+	        length: perPage,
+	        project_id: projectId || "",
+	        searchValue: searchTrigger || "",
+	      }
+	    }
+	  );
       setData(res.data?.data || []);
       setTotalRecords(res.data?.recordsTotal || 0);
     } catch (err) {

@@ -1,0 +1,99 @@
+package com.swr.swrbackend.DTO;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@Setter
+@JsonIgnoreProperties(ignoreUnknown = true)
+public class PrivateLand {
+	
+    private String id;
+    private String laIdFk;
+    private String district;
+    private String taluka;
+    private String village;
+    private String collector;
+    private String areaRequired; // DAO uses setDouble
+    private String chainageFrom;
+    private String chainageTo;
+    private String surveyNumbers; // DAO expects getSurveyNumbers()
+    private String submissionOfProposal;
+    private String notificationUnder20A;
+    private String notificationUnder20E;
+    private String jmMeasurement;
+    private String acquisitionUnder20F;
+    private String grievanceSurveyNos;
+    
+    private String section;
+    private Float sectionLengthKm;
+    private String sectionTdc; 
+    private String stationStart;
+    private String stationEnd;
+    private String state;
+    private Float lengthRequiredKm;
+    private Float areaAcquired;
+    private Float lengthAcquired;
+    private String notificationUnder20B;
+    private String notificationUnder20C;
+    private String notificationUnder20D;
+    private String notificationUnder20H;
+    private String finalHandover;
+    private String calaName;
+    private String calaDesignation;
+    private String calaAppointmentDate;
+    private String subDivision;
+    private String proposalSubmissionLength;
+    private String proposalSubmissionArea;
+    
+ // ── STAGE FIELDS (flat columns in private_land table) ──────────
+
+ // 20A
+ private String issuance20a;
+ private String status20a;
+ private String remarks20a;
+
+ // 20B
+ private String issuance20b;
+ private String status20b;
+ private String remarks20b;
+
+ // 20C
+ private String issuance20c;
+ private String status20c;
+ private String remarks20c;
+
+ // 20D
+ private String issuance20d;
+ private String status20d;
+ private String remarks20d;
+
+ // 20E
+ private String issuance20e;
+ private String status20e;
+ private String remarks20e;
+
+ // 20F
+ private String issuance20f;
+ private String status20f;
+ private String remarks20f;
+
+ // 20H
+ private String issuance20h;
+ private String status20h;
+ private String remarks20h;
+
+ // Final Handover
+ private String finalHandoverDate;
+ private String statusFinalHandover;
+ private String remarksFinalHandover;
+
+}

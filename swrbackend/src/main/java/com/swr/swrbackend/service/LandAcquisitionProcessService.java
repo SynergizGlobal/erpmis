@@ -3,7 +3,7 @@ package com.swr.swrbackend.service;
 import java.util.List;
 
 import com.swr.swrbackend.DTO.LandAcquisition;
-import com.swr.swrbackend.reference.model.LandAcquisitionProcess;
+import com.swr.swrbackend.DTO.LandAcquisitionProcess;
 
 public interface LandAcquisitionProcessService {
 
@@ -17,15 +17,6 @@ public interface LandAcquisitionProcessService {
 
 	boolean isProjectAlreadyExists(String projectId) throws Exception;
 	
-	public LandAcquisitionProcess getLandAcquisitionProcessForm(LandAcquisitionProcess obj);
-
-	public List<LandAcquisitionProcess> getLandProcessProjectsList(LandAcquisitionProcess obj) throws Exception;
-	
-	public List<LandAcquisition> getLandProcessProjectsList(LandAcquisition obj) throws Exception;
-	
-	public int getTotalLARecords(LandAcquisition obj, String searchParameter) throws Exception;
-
-	public List<LandAcquisition> getLandAcquisitionProcessList(LandAcquisition obj, int startIndex, int offset,
-			String searchParameter) throws Exception;
+	LandAcquisitionProcess getLandAcquisitionById(Long id) throws Exception;
 	
 }

@@ -1,11 +1,12 @@
 package com.swr.swrbackend.repo;
 
 import com.swr.swrbackend.DTO.LandAcquisition;
-import com.swr.swrbackend.reference.model.LandAcquisitionProcess;
+import com.swr.swrbackend.DTO.LandAcquisitionProcess;
 import java.util.List;
 import java.util.Map;
 
 public interface LandAcquisitionProcessDAO {
+
 
     boolean insertLandAcquisitionProcess(LandAcquisitionProcess process) throws Exception;
 
@@ -17,15 +18,6 @@ public interface LandAcquisitionProcessDAO {
 
 	boolean isProjectAlreadyExists(String projectId) throws Exception;
 	
-	public List<LandAcquisition> getLandProcessProjectsList(LandAcquisition obj) throws Exception;
-	
-	public LandAcquisitionProcess getLandAcquisitionProcessForm(LandAcquisitionProcess obj);
-
-	public List<LandAcquisitionProcess> getLandProcessProjectsList(LandAcquisitionProcess obj) throws Exception;
-	
-	public int getTotalLARecords(LandAcquisition obj, String searchParameter) throws Exception;
-
-	public List<LandAcquisition> getLandAcquisitionProcessList(LandAcquisition obj, int startIndex, int offset,
-			String searchParameter) throws Exception;
+	LandAcquisitionProcess getLandAcquisitionById(Long id) throws Exception;
 
 }
