@@ -2,7 +2,7 @@
 
 .sidebar {
   width: 72px;
-  height: 100vh;
+  height: auto;
   background: linear-gradient(180deg, #0f172a, #1e293b);
   color: #e5e7eb;
   transition: all 0.35s ease;

@@ -30,6 +30,20 @@ export default function UpdateStructureForm() {
     error: null,
   });
 
+  const supportedStructureTypes = [
+    "Formation",
+    "Track Work",
+    "Station Works",
+    "Electrification",
+    "Electrical Facilities",
+    "Important Bridge",
+    "Major Bridge",
+    "Minor Bridge",
+    "ROB",
+    "RUB",
+    "Flyovers",
+  ];
+
   // Separate state for contracts (fetched per project)
   const [contractsList, setContractsList] = useState([]);
   const [contractsLoading, setContractsLoading] = useState(false);
@@ -38,6 +52,21 @@ export default function UpdateStructureForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [fileNames, setFileNames] = useState({});
   const [fileSources, setFileSources] = useState({});
+
+  const [noPiers, setNoPiers] = useState(0);
+
+const [pierRows, setPierRows] = useState([]);
+const [spanRows, setSpanRows] = useState([]);
+
+const [showRccSection, setShowRccSection] = useState(false);
+
+const [showPrerequisites, setShowPrerequisites] = useState(false);
+
+const [showGroundImprovements, setShowGroundImprovements] =
+  useState(false);
+
+const [showRailwayBlock, setShowRailwayBlock] =
+  useState(false);
 
   // Ref to skip clearing contracts on initial prefill
   const isInitialPrefill = useRef(true);
@@ -98,6 +127,8 @@ export default function UpdateStructureForm() {
 
   // Watch selected project (read-only, used only for contract fetch)
   const selectedProject = watch("project_id_fk");
+
+  const selectedStructureType = watch("structure_type_fk")?.label || "";
 
   // Fetch contracts when project value is set
   useEffect(() => {
@@ -276,6 +307,15 @@ export default function UpdateStructureForm() {
       label:
         item.project_name ||
         String(item.project_id_fk ?? item.project_id ?? item.id),
+    }));
+
+    const formatContract = (dropdownData.contractList || [])
+    .filter(Boolean)
+    .map((item) => ({
+      value: item.contract_id_fk ?? item.contract_id ?? item.id,
+      label:
+        item.contract_name ||
+        String(item.contract_id_fk ?? item.contract_id ?? item.id),
     }));
 
   const formatStructures = (dropdownData.structuresList || [])
@@ -715,9 +755,84 @@ export default function UpdateStructureForm() {
     }
   };
 
+  const generatePierRows = (count) => {
+    const rows = [
+      {
+        name: "Abutment 1",
+        foundation: "",
+        piles: "",
+        lifts: "",
+      },
+      {
+        name: "Abutment 2",
+        foundation: "",
+        piles: "",
+        lifts: "",
+      }
+    ];
+
+    for (let i = 1; i <= count; i++) {
+      rows.push({
+        name: `Pier ${i}`,
+        foundation: "",
+        piles: "",
+        lifts: "",
+      });
+    }
+
+    setPierRows(rows);
+  };
+
+  const generateSpanRows = (count) => {
+    const spans = [];
+
+    let previous = "A1";
+
+    for (let i = 1; i <= count; i++) {
+      spans.push({
+        span: `${previous}-P${i}`,
+        spanType: "",
+        girders: "",
+      });
+
+      previous = `P${i}`;
+    }
+
+    spans.push({
+      span: `${previous}-A2`,
+      spanType: "",
+      girders: "",
+    });
+
+    setSpanRows(spans);
+  };
+
+  const handlePierCountChange = (e) => {
+    const count = Number(e.target.value);
+
+    setNoPiers(count);
+
+    generatePierRows(count);
+    generateSpanRows(count);
+  };
+
   const watchRemarks = watch("remarks");
   const watchLatitude = watch("latitude") || "";
   const watchLongitude = watch("longitude") || "";
+
+  const showDynamicStructureForm =
+    [
+      "Formation",
+      "Track Work",
+      "Station Works",
+      "Electrification",
+      "Electrical Facilities",
+      "Important Bridge",
+      "Major Bridge",
+      "Minor Bridge",
+      "ROB",
+      "RUB",
+    ].includes(selectedStructureType);
 
   if (dropdownData.loading) {
     return (
@@ -848,12 +963,11 @@ export default function UpdateStructureForm() {
 
               <div className="form-field">
                 <label>
-                  Work Status <span className="red">*</span>
+                  Work Status
                 </label>
                 <Controller
                   name="work_status_fk"
                   control={control}
-                  rules={{ required: true }}
                   render={({ field }) => (
                     <Select
                       {...field}
@@ -864,9 +978,6 @@ export default function UpdateStructureForm() {
                     />
                   )}
                 />
-                {errors.work_status_fk && (
-                  <span className="text-danger">Required</span>
-                )}
               </div>
             </div>
 
@@ -983,134 +1094,659 @@ export default function UpdateStructureForm() {
               </div>
             </div>
 
-            {/* Basic info: cost + unit + remarks */}
-            <div className="form-row">
-              <div className="form-field">
-                <label>Original Target Date</label>
-                <DateInput
-                  register={register}
-                  name="target_date"
-                  placeholder="Enter Value"
-                  disabled={isSubmitting}
-                />
-              </div>
+            {/* Dynamic Structure Details */}
+            {showDynamicStructureForm && (
+              <div className="row mt-1 mb-3">
+                <h3 className="mb-1 d-flex align-center justify-content-center">
+                  {selectedStructureType} Details
+                </h3>
 
-              <div className="form-field">
-                <label>Estimated Cost</label>
-                <div className={styles["cost-with-unit"]}>
-                  <input
-                    {...register("estimated_cost")}
-                    type="number"
-                    placeholder="Enter Value"
-                    disabled={isSubmitting}
-                    className={styles["cost-input"]}
-                  />
-                  <Controller
-                    name="estimated_cost_unit"
-                    control={control}
-                    render={({ field }) => (
-                      <Select
-                        {...field}
-                        classNamePrefix="react-select"
-                        options={formatUnits}
-                        placeholder="Unit"
-                        isSearchable
-                        isClearable
-                        className={styles["unit-select"]}
-                        isDisabled={isSubmitting}
-                      />
-                    )}
-                  />
-                </div>
-              </div>
+                {/* Formation */}
+                {selectedStructureType === "Formation" && (
+                  <div className="table-responsive dataTable">
+                    <table className="table table-bordered">
+                      <thead>
+                        <tr>
+                          <th>From Chainage</th>
+                          <th>To Chainage</th>
+                          <th>Activity</th>
+                          <th>Side Slope</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[
+                          "Earthwork Filling",
+                          "Earthwork Cutting",
+                          "Rock Cutting",
+                          "Railway Earth Filling",
+                        ].map((activity, index) => (
+                          <tr key={index}>
+                            <td>
+                              <input
+                                className="form-control"
+                                {...register(
+                                  `formationDetails.${index}.fromChainage`
+                                )}
+                              />
+                            </td>
+                            <td>
+                              <input
+                                className="form-control"
+                                {...register(
+                                  `formationDetails.${index}.toChainage`
+                                )}
+                              />
+                            </td>
+                            <td>
+                              <input
+                                className="form-control"
+                                defaultValue={activity}
+                                readOnly
+                              />
+                            </td>
+                            <td>
+                              <input
+                                className="form-control"
+                                {...register(
+                                  `formationDetails.${index}.sideSlope`
+                                )}
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
 
-              <div className="form-field" style={{ flex: "2 1 100%" }}>
-                <label>Remarks</label>
-                <textarea
-                  {...register("remarks")}
-                  maxLength={1000}
-                  rows="3"
-                  placeholder="Enter remarks..."
-                  disabled={isSubmitting}
-                ></textarea>
-                <div
-                  style={{
-                    fontSize: "12px",
-                    color: "#555",
-                    textAlign: "right",
-                  }}
-                >
-                  {watchRemarks?.length || 0}/1000
-                </div>
-              </div>
-            </div>
+                {/* Bridges */}
+                {
+                  [
+                  "Important Bridge",
+                  "Major Bridge",
+                  "Minor Bridge",
+                  "ROB",
+                  "RUB",
+                  ].includes(selectedStructureType) && (
 
-            {/* Lat / Long / Dates */}
-            <div className="form-row">
-              <div className="form-field">
-                <label>Latitude</label>
-                <input
-                  {...register("latitude")}
-                  type="number"
-                  step="any"
-                  placeholder="Enter Latitude"
-                  disabled={isSubmitting}
-                  maxLength={15}
-                />
-                <div
-                  style={{
-                    fontSize: "12px",
-                    color: "#555",
-                    textAlign: "right",
-                  }}
-                >
-                  {watchLatitude.length}/15
-                </div>
-              </div>
+                  <div className="row mt-3">
 
-              <div className="form-field">
-                <label>Longitude</label>
-                <input
-                  {...register("longitude")}
-                  type="number"
-                  step="any"
-                  placeholder="Enter Longitude"
-                  disabled={isSubmitting}
-                  maxLength={15}
-                />
-                <div
-                  style={{
-                    fontSize: "12px",
-                    color: "#555",
-                    textAlign: "right",
-                  }}
-                >
-                  {watchLongitude.length}/15
-                </div>
-              </div>
+                    <div className="form-row">
 
-              <div className="form-field">
-                <label>Construction Start Date</label>
-                <DateInput
-                  register={register}
-                  name="construction_start_date"
-                  placeholder="Enter Value"
-                  disabled={isSubmitting}
-                />
-              </div>
+                       <div className="form-field">
+                        <label>Bridge Type:</label>
+                        <Controller
+                          name="bridge_type"
+                          control={control}
+                          render={({ field }) => (
+                            <Select
+                              {...field}
+                              classNamePrefix="react-select"
+                              placeholder="Select Contract"
+                              isSearchable
+                              isDisabled={isSubmitting}
+                            />
+                          )}
+                        />
+                      </div>
 
-              <div className="form-field">
-                <label>Target Completion Date</label>
-                <DateInput
-                  register={register}
-                  name="revised_completion"
-                  placeholder="Enter Value"
-                  disabled={isSubmitting}
-                />
+                      <div className="form-field">
+                        <label>Bridge Number:</label>
+                        <input type="text" />
+                      </div>
+
+                      <div className="form-field">
+                        <label>Bridge Details:</label>
+                        <input type="text" />
+                      </div>
+
+                      <div className="form-field">
+                        <label>Cost:</label>
+
+                        <input
+                          type="number"
+                          className="form-control"
+                        />
+                      </div>
+
+                      <div className="form-field">
+                        <label>Start Date:</label>
+
+                        <input
+                          type="date"
+                          className="form-control"
+                        />
+                      </div>
+
+                      <div className="form-field">
+                        <label>End Date:</label>
+
+                        <input
+                          type="date"
+                          className="form-control"
+                        />
+                      </div>
+
+                      <div className="form-field">
+                        <label>No Of Piers</label>
+
+                        <input
+                          type="number"
+                          className="form-control"
+                          value={noPiers}
+                          onChange={handlePierCountChange}
+                          onWheel={(e) => e.target.blur()}
+                        />
+                      </div>
+                    </div>
+
+                    {
+                      pierRows.length > 0 && (
+                      <div className="table-responsive dataTable mt-3">
+                        <table className="table table-bordered">
+
+                          <thead>
+                            <tr>
+                              <th>Pier</th>
+                              <th>Foundation</th>
+                              <th>No Of Piles</th>
+                              <th>No Of Lifts</th>
+                            </tr>
+                          </thead>
+
+                          <tbody>
+
+                            {pierRows.map((row,index)=>(
+                              <tr key={index}>
+
+                                <td>{row.name}</td>
+
+                                <td>
+                                  <select className="form-control">
+
+                                    <option value="">
+                                      Select
+                                    </option>
+
+                                    <option value="Open Foundation">
+                                      Open Foundation
+                                    </option>
+
+                                    <option value="Pile Foundation">
+                                      Pile Foundation
+                                    </option>
+
+                                  </select>
+                                </td>
+
+                                <td>
+                                  <input
+                                    type="number"
+                                    className="form-control"
+                                  />
+                                </td>
+
+                                <td>
+                                  <input
+                                    type="number"
+                                    className="form-control"
+                                  />
+                                </td>
+
+                              </tr>
+                            ))}
+
+                          </tbody>
+
+                        </table>
+                      </div>
+                      )
+                      }
+
+                      {
+                        spanRows.length > 0 && (
+                        <div className="table-responsive dataTable mt-3">
+
+                        <table className="table table-bordered">
+
+                        <thead>
+                        <tr>
+                          <th>Span</th>
+                          <th>Type Of Span</th>
+                          <th>No Of Girders</th>
+                        </tr>
+                        </thead>
+
+                        <tbody>
+
+                        {spanRows.map((row,index)=>(
+                        <tr key={index}>
+
+                        <td>{row.span}</td>
+
+                        <td>
+                        <input
+                        className="form-control"
+                        />
+                        </td>
+
+                        <td>
+                        <input
+                        type="number"
+                        className="form-control"
+                        />
+                        </td>
+
+                        </tr>
+                        ))}
+
+                        </tbody>
+
+                        </table>
+
+                        </div>
+                        )
+                        }
+
+                        <div className="form-check mt-3">
+
+                          <div className="d-flex align-center justify-content-center gap-3 mt-3">
+                            <label>Any Prerequisites for starting work?</label>
+
+                            &nbsp;
+
+                            <label>
+                              <input
+                                type="radio"
+                                checked={showPrerequisites === true}
+                                onChange={() => setShowPrerequisites(true)}
+                              />
+                              &nbsp;Yes
+                            </label>
+
+                            &nbsp;
+
+                            <label>
+                              <input
+                                type="radio"
+                                checked={showPrerequisites === false}
+                                onChange={() => setShowPrerequisites(false)}
+                              />
+                              &nbsp;No
+                            </label>
+                          </div>
+
+                          </div>
+
+                          {showPrerequisites && (
+                            <div className="table-responsive mt-3">
+
+                              <h5 className="mb-2 d-flex align-center justify-content-center">
+                                Prerequisites Activity Data
+                              </h5>
+
+                              <div className="table-responsive dataTable">
+                                <table className="table table-bordered">
+
+                                  <thead>
+                                    <tr>
+                                      <th>Component</th>
+                                      <th>Prerequisites Activity</th>
+                                    </tr>
+                                  </thead>
+
+                                  <tbody>
+
+                                    {pierRows.map((row, index) => (
+                                      <tr key={index}>
+
+                                        <td>{row.name}</td>
+
+                                        <td>
+                                          <input
+                                            className="form-control"
+                                            placeholder="Enter prerequisites activity"
+                                          />
+                                        </td>
+
+                                      </tr>
+                                    ))}
+
+                                  </tbody>
+
+                                </table>
+                              </div>
+
+                            </div>
+                          )}
+
+                            <div className="form-check mt-3">
+
+                              <div className="d-flex align-center justify-content-center gap-3 mt-4">
+                                <label>Any Ground Improvements?</label> &nbsp;
+
+                                <label>
+                                  <input
+                                    type="radio"
+                                    name="prerequisite"
+                                    checked={showGroundImprovements === true}
+                                    onChange={() => setShowGroundImprovements(true)}
+                                  />
+                                  &nbsp;Yes
+                                </label>
+
+                                &nbsp;
+
+                                <label>
+                                  <input
+                                    type="radio"
+                                    name="prerequisite"
+                                    checked={showGroundImprovements === false}
+                                    onChange={() => setShowGroundImprovements(false)}
+                                  />
+                                  &nbsp;No
+                                </label>
+                              </div>
+
+                              </div>
+
+                              {showGroundImprovements && (
+                                <div className="table-responsive dataTable mt-3">
+                                  <h5 className="mb-2 d-flex align-center justify-content-center">
+                                    Ground Improvements Data
+                                  </h5>
+
+                                  <table className="table table-bordered">
+
+                                    <thead>
+                                      <tr>
+                                        <th>Component</th>
+                                        <th>Ground Improvements Activity</th>
+                                      </tr>
+                                    </thead>
+
+                                    <tbody>
+
+                                      {pierRows.map((row,index)=>(
+                                        <tr key={index}>
+                                          <td>{row.name}</td>
+
+                                          <td>
+                                            <input
+                                              className="form-control"
+                                              placeholder="Enter ground improvements activity"
+                                            />
+                                          </td>
+                                        </tr>
+                                      ))}
+
+                                    </tbody>
+
+                                  </table>
+                                </div>
+                              )}
+
+                              <div className="form-check mt-3">
+
+                                <div className="d-flex align-center justify-content-center gap-3 mt-4">
+                                  <label>Railway Block Required?</label>
+
+                                  &nbsp;
+
+                                  <label>
+                                    <input
+                                      type="radio"
+                                      checked={showRailwayBlock === true}
+                                      onChange={() => setShowRailwayBlock(true)}
+                                    />
+                                    &nbsp;Yes
+                                  </label>
+
+                                  &nbsp;
+
+                                  <label>
+                                    <input
+                                      type="radio"
+                                      checked={showRailwayBlock === false}
+                                      onChange={() => setShowRailwayBlock(false)}
+                                    />
+                                    &nbsp;No
+                                  </label>
+                                </div>
+
+                                </div>
+
+                                {showRailwayBlock && (
+                                  <div className="table-responsive dataTable mt-3">
+
+                                    <h5 className="mb-2 d-flex align-center justify-content-center">
+                                      Railway Block Activity Data
+                                    </h5>
+                                    
+                                    <table className="table table-bordered">
+
+                                      <thead>
+                                        <tr>
+                                          <th>Component</th>
+                                          <th>Railway Block Activity</th>
+                                        </tr>
+                                      </thead>
+
+                                      <tbody>
+
+                                        {pierRows.map((row,index)=>(
+                                          <tr key={index}>
+                                            <td>{row.name}</td>
+
+                                            <td>
+                                              <input
+                                                className="form-control"
+                                                placeholder="Enter railway block activity"
+                                              />
+                                            </td>
+                                          </tr>
+                                        ))}
+
+                                      </tbody>
+
+                                    </table>
+                                  </div>
+                                )}
+
+                  </div>
+
+                  )
+                  }
+
+                {/* Track Work */}
+                {selectedStructureType === "Track Work" && (
+                  <div className="table-responsive dataTable">
+                    <table className="table table-bordered">
+                      <thead>
+                        <tr>
+                          <th>From Chainage</th>
+                          <th>To Chainage</th>
+                          <th>Length In Km</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[0, 1, 2, 3, 4].map((row) => (
+                          <tr key={row}>
+                            <td>
+                              <input
+                                className="form-control"
+                                {...register(
+                                  `trackWork.${row}.fromChainage`
+                                )}
+                              />
+                            </td>
+                            <td>
+                              <input
+                                className="form-control"
+                                {...register(
+                                  `trackWork.${row}.toChainage`
+                                )}
+                              />
+                            </td>
+                            <td>
+                              <input
+                                className="form-control"
+                                {...register(
+                                  `trackWork.${row}.lengthKm`
+                                )}
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {/* Station Works */}
+                {selectedStructureType === "Station Works" && (
+                  <div className="table-responsive dataTable">
+                    <table className="table table-bordered">
+                      <thead>
+                        <tr>
+                          <th>Component</th>
+                          <th>Available (Y/N)</th>
+                          <th>Description</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[
+                          "Station Building",
+                          "FOB",
+                          "HL Platforms",
+                          "RL Platforms",
+                          "COP",
+                          "Tower Wagon Shed",
+                          "Cabin",
+                          "Goods Shed",
+                          "Goomties",
+                          "ALH",
+                          "Service Buildings ORH",
+                          "Service Buildings SRH",
+                          "Residential Quarters Tier II",
+                          "Residential Quarters Tier III",
+                          "Residential Quarters Tier IV",
+                          "Residential Quarters Tier V",
+                          "Officers Rest House",
+                          "Supervisors Rest House",
+                          "TMS Rest House",
+                        ].map((item, index) => (
+                          <tr key={index}>
+                            <td>{item}</td>
+                            <td>
+                              <select
+                                className="form-control"
+                                {...register(
+                                  `stationWorks.${index}.available`
+                                )}
+                              >
+                                <option value="">Select</option>
+                                <option value="Y">Yes</option>
+                                <option value="N">No</option>
+                              </select>
+                            </td>
+                            <td>
+                              <input
+                                className="form-control"
+                                {...register(
+                                  `stationWorks.${index}.description`
+                                )}
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {/* Electrification */}
+                {selectedStructureType === "Electrification" && (
+                  <div className="table-responsive dataTable">
+                    <table className="table table-bordered">
+                      <thead>
+                        <tr>
+                          <th>Mast Number</th>
+                          <th>Chainage</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[0, 1, 2, 3, 4].map((row) => (
+                          <tr key={row}>
+                            <td>
+                              <input
+                                className="form-control"
+                                {...register(
+                                  `electrification.${row}.mastNumber`
+                                )}
+                              />
+                            </td>
+                            <td>
+                              <input
+                                className="form-control"
+                                {...register(
+                                  `electrification.${row}.chainage`
+                                )}
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {/* Electrical Facilities */}
+                {selectedStructureType === "Electrical Facilities" && (
+                  <div className="table-responsive dataTable">
+                    <table className="table table-bordered">
+                      <thead>
+                        <tr>
+                          <th>Building Type</th>
+                          <th>Number</th>
+                          <th>Chainage</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[
+                          "Relay Hut",
+                          "11 KV Substation",
+                          "33 KV Substation",
+                          "SP",
+                          "SSP",
+                          "TSS",
+                        ].map((item, index) => (
+                          <tr key={index}>
+                            <td>{item}</td>
+                            <td>
+                              <input
+                                className="form-control"
+                                {...register(
+                                  `electricalFacilities.${index}.number`
+                                )}
+                              />
+                            </td>
+                            <td>
+                              <input
+                                className="form-control"
+                                {...register(
+                                  `electricalFacilities.${index}.chainage`
+                                )}
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
-              <div className="form-field">&nbsp;</div>
-              <div className="form-field">&nbsp;</div>
-            </div>
+            )}
 
             {/* Structure Details */}
             <div className="row mt-1 mb-2">

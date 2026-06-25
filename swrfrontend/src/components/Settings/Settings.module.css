@@ -97,9 +97,7 @@ body.dark .ministryStrip {
   cursor: pointer;
 }
 
-:root {
-  --primary-color: #2563eb;
-}
+
 
 button {
   background-color: var(--primary-color);
