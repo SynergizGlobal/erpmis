@@ -3,6 +3,7 @@ package com.swr.swrbackend.repo;
 import java.sql.PreparedStatement;
 
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -16,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -498,7 +500,94 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 		}
 		return objsList;
 	}
-
+//
+//	@Override
+//	public Structure getStructuresFormDetails(Structure obj) throws Exception {
+//		Structure structure = null;
+//		try {
+//			String qry = "select structure_id, s.project_id_fk, structure_type_fk, structure,p.project_name,  "
+//					+ "s.work_status_fk,s.structure_name,s.latitude as latitude,s.longitude as longitude,  FORMAT(s.target_date,'dd-MM-yyyy') AS target_date, "
+//					+ "s.estimated_cost,s.completion_cost,s.completion_cost_units,FORMAT(s.commissioning_date,'dd-MM-yyyy') AS commissioning_date,FORMAT(s.actual_completion_date,'dd-MM-yyyy') AS actual_completion_date, s.estimated_cost_units,"
+//					+ " FORMAT(s.construction_start_date,'dd-MM-yyyy') AS construction_start_date, FORMAT(s.revised_completion,'dd-MM-yyyy') AS revised_completion, s.remarks "
+//					+ "from structure s " + 
+//					"left join project p on s.project_id_fk = p.project_id where s.status <> 'Inactive' and structure_id is not null " ; 
+//			int arrSize = 0;
+//			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_id())) {
+//				qry = qry + " and structure_id = ? ";
+//				arrSize++;
+//			}
+//			Object[] pValues = new Object[arrSize];
+//			int i = 0;
+//			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_id())) {
+//				pValues[i++] = obj.getStructure_id();
+//			}
+//			structure = (Structure)jdbcTemplate.queryForObject(qry, pValues, new BeanPropertyRowMapper<Structure>(Structure.class));	
+//			if(!StringUtils.isEmpty(structure) && !StringUtils.isEmpty(structure.getStructure_id())) {
+//				if(!StringUtils.isEmpty(structure)) {
+//					String executivesQry ="select DISTINCT structure_id_fk as structure_id,contract_id_fk,contract_short_name from structure_contract_responsible_people sp left join contract c on c.contract_id = sp.contract_id_fk where  structure_id_fk = ? ";
+//					List<Structure> executivesList = jdbcTemplate.query( executivesQry,new Object[] {structure.getStructure_id()}, new BeanPropertyRowMapper<Structure>(Structure.class));
+//					structure.setExecutivesList(executivesList);
+//					for(Structure peopleList : structure.getExecutivesList()) {
+//						String peopleQry ="select id, structure_id_fk, contract_id_fk,designation,user_name, responsible_people_id_fk from structure_contract_responsible_people sp LEFT JOIN [user] u on u.user_id=sp.responsible_people_id_fk where contract_id_fk = ? and  structure_id_fk = ? ";
+//						List<Structure> peopleLists = jdbcTemplate.query( peopleQry,new Object[] {peopleList.getContract_id_fk(),peopleList.getStructure_id()}, new BeanPropertyRowMapper<Structure>(Structure.class));
+//						peopleList.setResponsiblePeopleLists(peopleLists);
+//					}
+//				}
+//				if(!StringUtils.isEmpty(structure)) {
+//					String detailsQry ="select id, structure_id_fk, structure_detail, value as structure_value from structure_details sd where  structure_id_fk = ? ";
+//					detailsQry = detailsQry + " and structure_detail in('Type','Location of FOB','KM','FOB Length (m)','FOB Width (m)','Platforms Connecting','No. of Staircases','No. of Skywalk','Future Provision Escalators nos') order by \r\n" + 
+//							"case\r\n" + 
+//							"when structure_detail='Type' then 1\r\n" + 
+//							"when structure_detail='Location of FOB' then 2\r\n" + 
+//							"when structure_detail='KM' then 3\r\n" + 
+//							"when structure_detail='FOB Length (m)' then 4\r\n" + 
+//							"when structure_detail='FOB Width (m)' then 5\r\n" + 
+//							"when structure_detail='Platforms Connecting' then 6\r\n" + 
+//							"when structure_detail='No. of Staircases' then 7\r\n" + 
+//							"when structure_detail='No. of Skywalk' then 8\r\n" + 
+//							"when structure_detail='Future Provision Escalators nos' then 9 end asc";
+//
+//					List<Structure> detailsList = jdbcTemplate.query( detailsQry,new Object[] {structure.getStructure_id()}, new BeanPropertyRowMapper<Structure>(Structure.class));
+//					if(StringUtils.isEmpty(detailsList) || detailsList.size() == 0) {
+//						detailsQry = "select structure_detail from structure_details sd " ;
+//						detailsQry = detailsQry + " where structure_detail in('Type','Location of FOB','KM','FOB Length (m)','FOB Width (m)','Platforms Connecting','No. of Staircases','No. of Skywalk','Future Provision Escalators nos') "
+//								+ "group by structure_detail order by case\r\n" + 
+//								"when structure_detail='Type' then 1\r\n" + 
+//								"when structure_detail='Location of FOB' then 2\r\n" + 
+//								"when structure_detail='KM' then 3 \r\n" + 
+//								"when structure_detail='FOB Length (m)' then 4\r\n" + 
+//								"when structure_detail='FOB Width (m)' then 5\r\n" + 
+//								"when structure_detail='Platforms Connecting' then 6\r\n" + 
+//								"when structure_detail='No. of Staircases' then 7\r\n" + 
+//								"when structure_detail='No. of Skywalk' then 8\r\n" + 
+//								"when structure_detail='Future Provision Escalators nos' then 9 end asc";
+//						
+//						detailsList = jdbcTemplate.query(detailsQry, new Object[] {}, new BeanPropertyRowMapper<Structure>(Structure.class));
+//					}
+//					structure.setStructureDetailsList(detailsList);
+//				}
+//				
+//				if(!StringUtils.isEmpty(structure)) {
+//						String detailsQry ="select id, structure_id_fk, structure_detail, value as structure_value from structure_details sd where  structure_id_fk = ? "
+//								+ "and structure_detail not in('Type','Location of FOB','KM','FOB Length (m)','FOB Width (m)','Platforms Connecting','No. of Staircases','No. of Skywalk','Future Provision Escalators nos') " ;
+//						List<Structure> detailsList = jdbcTemplate.query( detailsQry,new Object[] {structure.getStructure_id()}, new BeanPropertyRowMapper<Structure>(Structure.class));
+//						structure.setStructureDetailsList1(detailsList);
+//				}
+//				
+//				if(!StringUtils.isEmpty(structure)) {
+//					String documentsQry ="select id as structure_file_id, structure_id_fk, name, attachment,structure_file_type_fk,created_date from structure_documents d where  structure_id_fk = ? ";
+//					List<Structure> documentsList = jdbcTemplate.query( documentsQry,new Object[] {structure.getStructure_id()}, new BeanPropertyRowMapper<Structure>(Structure.class));
+//					structure.setDocumentsList(documentsList);
+//				}
+//			}
+//		}catch(Exception e) {
+//			e.printStackTrace();
+//			throw new Exception(e);
+//		}
+//		return structure;
+//	}
+	
+	
 	@Override
 	public Structure getStructuresFormDetails(Structure obj) throws Exception {
 		Structure structure = null;
@@ -577,6 +666,38 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 					List<Structure> documentsList = jdbcTemplate.query( documentsQry,new Object[] {structure.getStructure_id()}, new BeanPropertyRowMapper<Structure>(Structure.class));
 					structure.setDocumentsList(documentsList);
 				}
+
+				/********************************************************************************
+				 * BRIDGE DETAILS — header (structure_bridge_detail) + child lists
+				 * (structure_bridge_pier, structure_bridge_span). Only populated when the
+				 * structure actually has a bridge_detail row; for non-bridge Structure Types
+				 * bridgeDetail stays null and bridgePiersList/bridgeSpansList stay empty,
+				 * matching how structureDetailsList1/documentsList degrade gracefully above.
+				 ********************************************************************************/
+				if(!StringUtils.isEmpty(structure)) {
+					String bridgeDetailQry = "select id as bridge_detail_id, structure_id_fk, bridge_type, no_of_piers as bridge_no_of_piers, railway_block_required "
+							+ "from structure_bridge_detail where structure_id_fk = ? ";
+					List<Structure> bridgeDetailList = jdbcTemplate.query(bridgeDetailQry,
+							new Object[] {structure.getStructure_id()}, new BeanPropertyRowMapper<Structure>(Structure.class));
+
+					if (bridgeDetailList != null && bridgeDetailList.size() > 0) {
+						Structure bridgeDetail = bridgeDetailList.get(0);
+						structure.setBridgeDetail(bridgeDetail);
+
+						String pierQry = "select id, bridge_detail_id_fk, pier_name, foundation_type, piles, lifts "
+								+ "from structure_bridge_pier where bridge_detail_id_fk = ? order by row_order asc";
+						List<Structure> bridgePiersList = jdbcTemplate.query(pierQry,
+								new Object[] {bridgeDetail.getBridge_detail_id()}, new BeanPropertyRowMapper<Structure>(Structure.class));
+						structure.setBridgePiersList(bridgePiersList);
+
+						String spanQry = "select id, bridge_detail_id_fk, span_label, span_type, girders "
+								+ "from structure_bridge_span where bridge_detail_id_fk = ? order by row_order asc";
+						List<Structure> bridgeSpansList = jdbcTemplate.query(spanQry,
+								new Object[] {bridgeDetail.getBridge_detail_id()}, new BeanPropertyRowMapper<Structure>(Structure.class));
+						structure.setBridgeSpansList(bridgeSpansList);
+					}
+				}
+				/********************************************************************************/
 			}
 		}catch(Exception e) {
 			e.printStackTrace();
@@ -586,6 +707,247 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 	}
 	
 //
+//	@Override
+//	public boolean updateStructureForm(Structure obj) throws Exception {
+//	    boolean flag = false;
+//	    TransactionDefinition def = new DefaultTransactionDefinition();
+//	    TransactionStatus status = transactionManager.getTransaction(def);
+//	    try {
+//	        NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
+//	        String structure_id = null;
+//	        String qry = "UPDATE structure set "
+//	                + "structure =:structure,structure_name =:structure_name,structure_type_fk =:structure_type_fk,target_date =:target_date,"
+//	                + "construction_start_date =:construction_start_date,actual_completion_date =:actual_completion_date,commissioning_date =:commissioning_date,"
+//	                + "estimated_cost =:estimated_cost,completion_cost =:completion_cost,work_status_fk =:work_status_fk,latitude =:latitude,longitude =:longitude"
+//	                + ",remarks =:remarks,revised_completion =:revised_completion,estimated_cost_units =:estimated_cost_units,completion_cost_units =:completion_cost_units "
+//	                + ",contract_id_fk =:contract_id_fk " 
+//	                + " where structure_id= :structure_id";
+//	        BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
+//	        int count = namedParamJdbcTemplate.update(qry, paramSource);
+//	        if (count > 0) {
+//	            flag = true;
+//	        }
+//	        if (flag) {
+//
+//	            String deleteQry = "DELETE from structure_details where structure_id_fk = :structure_id";
+//	            paramSource = new BeanPropertySqlParameterSource(obj);
+//	            count = namedParamJdbcTemplate.update(deleteQry, paramSource);
+//
+//	            if (flag && !StringUtils.isEmpty(obj.getStructure_details()) && obj.getStructure_details().length > 0) {
+//	                obj.setStructure_details(CommonMethods.replaceEmptyByNullInSringArray(obj.getStructure_details()));
+//	            }
+//	            if (flag && !StringUtils.isEmpty(obj.getStructure_values()) && obj.getStructure_values().length > 0) {
+//	                obj.setStructure_values(CommonMethods.replaceEmptyByNullInSringArray(obj.getStructure_values()));
+//	            }
+//
+//	            String[] fobDetailNames = obj.getStructure_details();
+//	            String[] fobDetailValues = obj.getStructure_values();
+//
+//	            String qryFOBDetail = "INSERT INTO structure_details (structure_id_fk,structure_detail,value) VALUES  (?,?,?)";
+//
+//	            int[] counts = jdbcTemplate.batchUpdate(qryFOBDetail,
+//	                    new BatchPreparedStatementSetter() {
+//	                        @Override
+//	                        public void setValues(PreparedStatement ps, int i) throws SQLException {
+//	                            int k = 1;
+//	                            ps.setString(k++, obj.getStructure_id());
+//	                            // SAFELY get detail name
+//	                            String detailName = (fobDetailNames != null && fobDetailNames.length > i) ? fobDetailNames[i] : null;
+//	                            ps.setString(k++, detailName);
+//	                            // SAFELY get detail value
+//	                            String detailValue = (fobDetailValues != null && fobDetailValues.length > i) ? fobDetailValues[i] : null;
+//	                            ps.setString(k++, detailValue);
+//	                        }
+//
+//	                        @Override
+//	                        public int getBatchSize() {
+//	                            int arraySize = 0;
+//	                            if (!StringUtils.isEmpty(obj.getStructure_details()) && obj.getStructure_details().length > 0) {
+//	                                obj.setStructure_details(CommonMethods.replaceEmptyByNullInSringArray(obj.getStructure_details()));
+//	                                if (arraySize < obj.getStructure_details().length) {
+//	                                    arraySize = obj.getStructure_details().length;
+//	                                }
+//	                            }
+//	                            if (!StringUtils.isEmpty(obj.getStructure_values()) && obj.getStructure_values().length > 0) {
+//	                                obj.setStructure_values(CommonMethods.replaceEmptyByNullInSringArray(obj.getStructure_values()));
+//	                                if (arraySize < obj.getStructure_values().length) {
+//	                                    arraySize = obj.getStructure_values().length;
+//	                                }
+//	                            }
+//	                            return arraySize;
+//	                        }
+//	                    });
+//	            String docDeleteQry = "DELETE from structure_documents where structure_id_fk = :structure_id";
+//	            paramSource = new BeanPropertySqlParameterSource(obj);
+//	            count = namedParamJdbcTemplate.update(docDeleteQry, paramSource);
+//
+//	            //String file_insert_qry = "INSERT into  fob_files ( fob_id_fk, attachment,created_date,fob_file_type_fk,name) VALUES (:fob_id,:attachment,:created_date,:fob_file_type_fk,:name)";
+//	            String document_insert_qry = "INSERT into  structure_documents ( structure_id_fk, attachment,structure_file_type_fk,name,created_date) VALUES (:structure_id,:attachment,:structure_file_type_fk,:name,CONVERT(date, getdate()))";
+//
+//	            int arraySize = 0, docArrSize = 0;
+//
+//	            if (!StringUtils.isEmpty(obj.getStructureFileNames()) && obj.getStructureFileNames().length > 0) {
+//	                obj.setStructureFileNames(CommonMethods.replaceEmptyByNullInSringArray(obj.getStructureFileNames()));
+//	                if (docArrSize < obj.getStructureFileNames().length) {
+//	                    docArrSize = obj.getStructureFileNames().length;
+//	                }
+//	            }
+//	            if (!StringUtils.isEmpty(obj.getStructure_file_types()) && obj.getStructure_file_types().length > 0) {
+//	                obj.setStructure_file_types(CommonMethods.replaceEmptyByNullInSringArray(obj.getStructure_file_types()));
+//	                if (docArrSize < obj.getStructure_file_types().length) {
+//	                    docArrSize = obj.getStructure_file_types().length;
+//	                }
+//	            }
+//	            if (!StringUtils.isEmpty(obj.getStructureDocumentNames()) && obj.getStructureDocumentNames().length > 0) {
+//	                obj.setStructureDocumentNames(CommonMethods.replaceEmptyByNullInSringArray(obj.getStructureDocumentNames()));
+//	                if (docArrSize < obj.getStructureDocumentNames().length) {
+//	                    docArrSize = obj.getStructureDocumentNames().length;
+//	                }
+//	            }
+//
+//	            // FIXED DOCUMENT PROCESSING LOOP
+//	            for (int i = 0; i < docArrSize; i++) {
+//	                // SAFELY get the file at index i
+//	                MultipartFile multipartFile = null;
+//	                if (obj.getStructureFiles() != null && i < obj.getStructureFiles().length) {
+//	                    multipartFile = obj.getStructureFiles()[i];
+//	                }
+//
+//	                // SAFELY get array values at index i
+//	                String fileName = null;
+//	                String fileType = null;
+//	                String docName = null;
+//
+//	                if (obj.getStructureFileNames() != null && i < obj.getStructureFileNames().length) {
+//	                    fileName = obj.getStructureFileNames()[i];
+//	                }
+//	                if (obj.getStructure_file_types() != null && i < obj.getStructure_file_types().length) {
+//	                    fileType = obj.getStructure_file_types()[i];
+//	                }
+//	                if (obj.getStructureDocumentNames() != null && i < obj.getStructureDocumentNames().length) {
+//	                    docName = obj.getStructureDocumentNames()[i];
+//	                }
+//
+//	                // Check if we have enough data to save this document
+//	                boolean hasNewFile = (multipartFile != null && !multipartFile.isEmpty());
+//	                boolean hasFileName = !StringUtils.isEmpty(fileName);
+//	                boolean hasFileType = !StringUtils.isEmpty(fileType);
+//	                boolean hasDocName = !StringUtils.isEmpty(docName);
+//
+//	                // Save only if we have required data
+//	                if ((hasNewFile || hasFileName) && hasFileType && hasDocName) {
+//	                    String saveDirectory = CommonConstants2.STRUCTURE_FILE_SAVING_PATH;
+//
+//	                    // If new file uploaded, save it
+//	                    if (hasNewFile) {
+//	                        FileUploads.singleFileSaving(multipartFile, saveDirectory, fileName);
+//	                    }
+//
+//	                    Structure fileObj = new Structure();
+//	                    fileObj.setAttachment(fileName);
+//	                    fileObj.setStructure_id(obj.getStructure_id());
+//	                    fileObj.setStructure_file_type_fk(fileType);
+//	                    fileObj.setName(docName);
+//
+//	                    paramSource = new BeanPropertySqlParameterSource(fileObj);
+//	                    namedParamJdbcTemplate.update(document_insert_qry, paramSource);
+//	                }
+//	            }
+//
+//	            String conDeleteQry = "DELETE from structure_contract_responsible_people where structure_id_fk = :structure_id";
+//	            paramSource = new BeanPropertySqlParameterSource(obj);
+//	            count = namedParamJdbcTemplate.update(conDeleteQry, paramSource);
+//
+//	            if (!StringUtils.isEmpty(obj.getContracts_id_fk()) && obj.getContracts_id_fk().length > 0) {
+//	                String qry3 = "INSERT into structure_contract_responsible_people (structure_id_fk,contract_id_fk,responsible_people_id_fk) VALUES (:structure_id_fk,:contract_id_fk,:responsible_people_id_fk)";
+//	                
+//	                // FIXED: Add null check for contracts array
+//	                int len = (obj.getContracts_id_fk() != null) ? obj.getContracts_id_fk().length : 0;
+//
+//	                int size = 0;
+//	                if (!StringUtils.isEmpty(obj.getContracts_id_fk()) && obj.getContracts_id_fk().length > 0) {
+//	                    obj.setContracts_id_fk(CommonMethods.replaceEmptyByNullInSringArray(obj.getContracts_id_fk()));
+//	                    if (size < obj.getContracts_id_fk().length) {
+//	                        size = obj.getContracts_id_fk().length;
+//	                    }
+//	                }
+//	                if (size == 1) {
+//	                    String joined = "";
+//	                    if (obj.getResponsible_people_id_fks() != null && obj.getResponsible_people_id_fks().length > 0) {
+//	                        joined = String.join(",", obj.getResponsible_people_id_fks());
+//	                    }
+//	                    String[] strArray = new String[]{joined};
+//	                    obj.setResponsible_people_id_fks(strArray);
+//	                }
+//	                if (!StringUtils.isEmpty(obj.getResponsible_people_id_fks()) && obj.getResponsible_people_id_fks().length > 0) {
+//	                    obj.setResponsible_people_id_fks(CommonMethods.replaceEmptyByNullInSringArray(obj.getResponsible_people_id_fks()));
+//	                    if (size < obj.getResponsible_people_id_fks().length) {
+//	                        size = obj.getResponsible_people_id_fks().length;
+//	                    }
+//	                }
+//	                for (int i = 0; i < size; i++) {
+//	                    List<String> executives = null;
+//	                    
+//	                    // SAFELY get executives at index i
+//	                    String execString = null;
+//	                    if (obj.getResponsible_people_id_fks() != null && i < obj.getResponsible_people_id_fks().length) {
+//	                        execString = obj.getResponsible_people_id_fks()[i];
+//	                    }
+//	                    
+//	                    if (!StringUtils.isEmpty(execString)) {
+//	                        if (execString.contains(",")) {
+//	                            executives = new ArrayList<String>(Arrays.asList(execString.split(",")));
+//	                        } else {
+//	                            executives = new ArrayList<String>(Arrays.asList(execString));
+//	                        }
+//	                        for (String eObj : executives) {
+//	                            // SAFELY get contract at index i
+//	                            String contractId = null;
+//	                            if (obj.getContracts_id_fk() != null && i < obj.getContracts_id_fk().length) {
+//	                                contractId = obj.getContracts_id_fk()[i];
+//	                            }
+//	                            
+//	                            if (!eObj.equals("null") && !StringUtils.isEmpty(contractId) && !StringUtils.isEmpty(eObj)) {
+//	                                Structure fileObj = new Structure();
+//	                                fileObj.setStructure_id_fk(obj.getStructure_id());
+//	                                fileObj.setContract_id_fk(contractId);
+//	                                fileObj.setResponsible_people_id_fk(eObj);
+//	                                paramSource = new BeanPropertySqlParameterSource(fileObj);
+//	                                namedParamJdbcTemplate.update(qry3, paramSource);
+//	                            }
+//	                        }
+//	                    }
+//
+//	                }
+//
+//	            }
+//
+//	            FormHistory formHistory = new FormHistory();
+//	            formHistory.setCreated_by_user_id_fk(obj.getUser_id());
+//	            formHistory.setUser(obj.getDesignation() + " - " + obj.getUser_name());
+//	            formHistory.setModule_name_fk("Works");
+//	            formHistory.setForm_name("Update Structure Form");
+//	            formHistory.setForm_action_type("Update");
+//	            formHistory.setForm_details("Structure for " + obj.getProject_id_fk() + " Updated");
+//	            formHistory.setProject_id_fk(obj.getProject_id_fk());
+//	            //formHistory.setContract(obj.getContract_id_fk());
+//
+//	            boolean history_flag = formsHistoryDao.saveFormHistory(formHistory);
+//	            /********************************************************************************/
+//	        }
+//	        transactionManager.commit(status);
+//	    } catch (Exception e) {
+//	        transactionManager.rollback(status);
+//	        e.printStackTrace();
+//	        throw new Exception(e);
+//	    }
+//	    return flag;
+//	}
+//
+//	
+//}
+	
+	
 	@Override
 	public boolean updateStructureForm(Structure obj) throws Exception {
 	    boolean flag = false;
@@ -801,6 +1163,163 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 
 	            }
 
+	            /********************************************************************************
+	             * BRIDGE DETAILS — header (structure_bridge_detail) + child tables
+	             * (structure_bridge_pier, structure_bridge_span). Same delete-then-reinsert
+	             * pattern as the blocks above. Only runs when bridge_type was submitted,
+	             * i.e. the Structure Type selected is one of the bridge types — for any
+	             * other Structure Type these three tables are simply left untouched.
+	             ********************************************************************************/
+
+	            String deleteBridgePiersQry = "DELETE FROM structure_bridge_pier "
+	                    + "WHERE bridge_detail_id_fk IN (SELECT id FROM structure_bridge_detail WHERE structure_id_fk = :structure_id)";
+	            paramSource = new BeanPropertySqlParameterSource(obj);
+	            namedParamJdbcTemplate.update(deleteBridgePiersQry, paramSource);
+
+	            String deleteBridgeSpansQry = "DELETE FROM structure_bridge_span "
+	                    + "WHERE bridge_detail_id_fk IN (SELECT id FROM structure_bridge_detail WHERE structure_id_fk = :structure_id)";
+	            paramSource = new BeanPropertySqlParameterSource(obj);
+	            namedParamJdbcTemplate.update(deleteBridgeSpansQry, paramSource);
+
+	            // Now safe to delete the parent
+	            String deleteBridgeDetailQry = "DELETE FROM structure_bridge_detail WHERE structure_id_fk = :structure_id";
+	            paramSource = new BeanPropertySqlParameterSource(obj);
+	            namedParamJdbcTemplate.update(deleteBridgeDetailQry, paramSource);
+
+	            Long bridgeDetailId = null;
+
+	            if (!StringUtils.isEmpty(obj.getBridge_type())) {
+
+	                String insertBridgeDetailQry = "INSERT INTO structure_bridge_detail "
+	                        + "(structure_id_fk, bridge_type, no_of_piers,railway_block_required) VALUES (?, ?, ?,?)";
+
+	                GeneratedKeyHolder bridgeDetailKeyHolder = new GeneratedKeyHolder();
+	                final Structure objRef = obj; // for use inside the lambda below
+
+	                jdbcTemplate.update(connection -> {
+	                    PreparedStatement ps = connection.prepareStatement(insertBridgeDetailQry, Statement.RETURN_GENERATED_KEYS);
+	                    ps.setString(1, objRef.getStructure_id());
+	                    ps.setString(2, objRef.getBridge_type());
+	                    Integer noOfPiers = null;
+	                    try {
+	                        noOfPiers = !StringUtils.isEmpty(objRef.getBridge_no_of_piers())
+	                                ? Integer.valueOf(objRef.getBridge_no_of_piers()) : null;
+	                    } catch (NumberFormatException ignored) {
+	                    }
+	                    if (noOfPiers != null) {
+	                        ps.setInt(3, noOfPiers);
+	                    } else {
+	                        ps.setNull(3, java.sql.Types.INTEGER);
+	                    }
+	                    ps.setString(4, objRef.getRailway_block_required());
+	                    return ps;
+	                }, bridgeDetailKeyHolder);
+
+	                bridgeDetailId = bridgeDetailKeyHolder.getKey().longValue();
+	            }
+
+	            // ---- Bridge: structure_bridge_pier (child rows) ----
+	            if (bridgeDetailId != null
+	                    && !StringUtils.isEmpty(obj.getBridge_pier_names())
+	                    && obj.getBridge_pier_names().length > 0) {
+
+	                final Long bridgeDetailIdFinal = bridgeDetailId;
+	                final String[] pierNames = CommonMethods.replaceEmptyByNullInSringArray(obj.getBridge_pier_names());
+	                final String[] pierFoundations = !StringUtils.isEmpty(obj.getBridge_pier_foundations())
+	                        ? CommonMethods.replaceEmptyByNullInSringArray(obj.getBridge_pier_foundations()) : new String[0];
+	                final String[] pierPiles = !StringUtils.isEmpty(obj.getBridge_pier_piles())
+	                        ? CommonMethods.replaceEmptyByNullInSringArray(obj.getBridge_pier_piles()) : new String[0];
+	                final String[] pierLifts = !StringUtils.isEmpty(obj.getBridge_pier_lifts())
+	                        ? CommonMethods.replaceEmptyByNullInSringArray(obj.getBridge_pier_lifts()) : new String[0];
+
+	                String insertPierQry = "INSERT INTO structure_bridge_pier "
+	                        + "(bridge_detail_id_fk, pier_name, foundation_type, piles, lifts, row_order) "
+	                        + "VALUES (?, ?, ?, ?, ?, ?)";
+
+	                jdbcTemplate.batchUpdate(insertPierQry, new BatchPreparedStatementSetter() {
+	                    @Override
+	                    public void setValues(PreparedStatement ps, int i) throws SQLException {
+	                        ps.setLong(1, bridgeDetailIdFinal);
+	                        ps.setString(2, pierNames[i]);
+	                        ps.setString(3, i < pierFoundations.length ? pierFoundations[i] : null);
+
+	                        String pilesStr = i < pierPiles.length ? pierPiles[i] : null;
+	                        if (!StringUtils.isEmpty(pilesStr)) {
+	                            try {
+	                                ps.setInt(4, Integer.parseInt(pilesStr));
+	                            } catch (NumberFormatException e) {
+	                                ps.setNull(4, java.sql.Types.INTEGER);
+	                            }
+	                        } else {
+	                            ps.setNull(4, java.sql.Types.INTEGER);
+	                        }
+
+	                        String liftsStr = i < pierLifts.length ? pierLifts[i] : null;
+	                        if (!StringUtils.isEmpty(liftsStr)) {
+	                            try {
+	                                ps.setInt(5, Integer.parseInt(liftsStr));
+	                            } catch (NumberFormatException e) {
+	                                ps.setNull(5, java.sql.Types.INTEGER);
+	                            }
+	                        } else {
+	                            ps.setNull(5, java.sql.Types.INTEGER);
+	                        }
+
+	                        ps.setInt(6, i); // row_order preserves Abutment1, Abutment2, Pier1...N sequence
+	                    }
+
+	                    @Override
+	                    public int getBatchSize() {
+	                        return pierNames.length;
+	                    }
+	                });
+	            }
+
+	            // ---- Bridge: structure_bridge_span (child rows) ----
+	            if (bridgeDetailId != null
+	                    && !StringUtils.isEmpty(obj.getBridge_span_labels())
+	                    && obj.getBridge_span_labels().length > 0) {
+
+	                final Long bridgeDetailIdFinal2 = bridgeDetailId;
+	                final String[] spanLabels = CommonMethods.replaceEmptyByNullInSringArray(obj.getBridge_span_labels());
+	                final String[] spanTypes = !StringUtils.isEmpty(obj.getBridge_span_types())
+	                        ? CommonMethods.replaceEmptyByNullInSringArray(obj.getBridge_span_types()) : new String[0];
+	                final String[] spanGirders = !StringUtils.isEmpty(obj.getBridge_span_girders())
+	                        ? CommonMethods.replaceEmptyByNullInSringArray(obj.getBridge_span_girders()) : new String[0];
+
+	                String insertSpanQry = "INSERT INTO structure_bridge_span "
+	                        + "(bridge_detail_id_fk, span_label, span_type, girders, row_order) "
+	                        + "VALUES (?, ?, ?, ?, ?)";
+
+	                jdbcTemplate.batchUpdate(insertSpanQry, new BatchPreparedStatementSetter() {
+	                    @Override
+	                    public void setValues(PreparedStatement ps, int i) throws SQLException {
+	                        ps.setLong(1, bridgeDetailIdFinal2);
+	                        ps.setString(2, spanLabels[i]);
+	                        ps.setString(3, i < spanTypes.length ? spanTypes[i] : null);
+
+	                        String girdersStr = i < spanGirders.length ? spanGirders[i] : null;
+	                        if (!StringUtils.isEmpty(girdersStr)) {
+	                            try {
+	                                ps.setInt(4, Integer.parseInt(girdersStr));
+	                            } catch (NumberFormatException e) {
+	                                ps.setNull(4, java.sql.Types.INTEGER);
+	                            }
+	                        } else {
+	                            ps.setNull(4, java.sql.Types.INTEGER);
+	                        }
+
+	                        ps.setInt(5, i); // row_order preserves A1-P1, P1-P2, ... left-to-right sequence
+	                    }
+
+	                    @Override
+	                    public int getBatchSize() {
+	                        return spanLabels.length;
+	                    }
+	                });
+	            }
+	            /********************************************************************************/
+
 	            FormHistory formHistory = new FormHistory();
 	            formHistory.setCreated_by_user_id_fk(obj.getUser_id());
 	            formHistory.setUser(obj.getDesignation() + " - " + obj.getUser_name());
@@ -822,6 +1341,4 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 	    }
 	    return flag;
 	}
-
-	
 }

@@ -40,4 +40,31 @@ private List<Structure> structureDetailsList;
 private List<Structure> structureDetailsList1;
 private List<Structure> contractsLists;
 private List<Structure> responsiblePeopleLists;
+
+private String bridge_type;
+private Integer bridge_no_of_piers;
+
+private String[] bridge_pier_names;
+private String[] bridge_pier_foundations;
+private String[] bridge_pier_piles;
+private String[] bridge_pier_lifts;
+
+private String[] bridge_span_labels;
+private String[] bridge_span_types;
+private String[] bridge_span_girders;
+
+private Structure bridgeDetail;
+private List<Structure> bridgePiersList;
+private List<Structure> bridgeSpansList;
+
+private Long bridge_detail_id; 
+private String pier_name;
+private String foundation_type;
+private Integer piles;
+private Integer lifts;
+private String span_label;
+private String span_type;
+private Integer girders;
+private String railway_block_required;
+
 }
