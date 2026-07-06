@@ -19,6 +19,15 @@ import { MdOutlineDeleteSweep } from "react-icons/md";
 import { BiListPlus } from "react-icons/bi";
 import { RiAttachment2 } from "react-icons/ri";
 
+// Structure Types that render BridgeStructure and need bridge fields serialized
+const BRIDGE_STRUCTURE_TYPES = [
+  "Important Bridge",
+  "Major Bridge",
+  "Minor Bridge",
+  "ROB",
+  "RUB",
+];
+
 export default function UpdateStructureForm() {
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -52,16 +61,14 @@ export default function UpdateStructureForm() {
     "Flyovers",
   ];
 
-  // Separate state for contracts (fetched per project)
   const [contractsList, setContractsList] = useState([]);
   const [contractsLoading, setContractsLoading] = useState(false);
-
   const [structureApiData, setStructureApiData] = useState(null);
+  const [structureDataLoading, setStructureDataLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [fileNames, setFileNames] = useState({});
   const [fileSources, setFileSources] = useState({});
 
-  // Ref to skip clearing contracts on initial prefill
   const isInitialPrefill = useRef(true);
 
   const {
@@ -71,6 +78,7 @@ export default function UpdateStructureForm() {
     setValue,
     watch,
     reset,
+	getValues,
     formState: { errors },
   } = useForm({
     defaultValues: {
@@ -97,6 +105,12 @@ export default function UpdateStructureForm() {
           attachment: "",
         },
       ],
+      // Bridge defaults
+	  railway_block_required: "",
+      bridge_type: null,
+      no_of_piers: null,
+      bridge_piers: [],
+      bridge_spans: [],
     },
   });
 
@@ -118,19 +132,16 @@ export default function UpdateStructureForm() {
     remove: removeDocuments,
   } = useFieldArray({ control, name: "documents" });
 
-  // Watch selected project (read-only, used only for contract fetch)
   const selectedProject = watch("project_id_fk");
   const selectedStructureType = watch("structure_type_fk")?.label || "";
 
-  // Fetch contracts when project value is set
+  // Fetch contracts when project changes
   useEffect(() => {
     const projectId = selectedProject?.value || selectedProject;
-
     if (!projectId) {
       setContractsList([]);
       return;
     }
-
     const fetchContracts = async () => {
       setContractsLoading(true);
       try {
@@ -146,7 +157,6 @@ export default function UpdateStructureForm() {
         setContractsLoading(false);
       }
     };
-
     fetchContracts();
   }, [selectedProject]);
 
@@ -171,7 +181,6 @@ export default function UpdateStructureForm() {
     }
   };
 
-  // Clear file input when row is removed
   const handleRemoveDocument = (index) => {
     removeDocuments(index);
     const shiftMap = (obj) => {
@@ -242,8 +251,8 @@ export default function UpdateStructureForm() {
   useEffect(() => {
     const fetchData = async () => {
       try {
+		setStructureDataLoading(true);
         setDropdownData((prev) => ({ ...prev, loading: true, error: null }));
-        setStructureApiData(null);
         setFileNames({});
         setFileSources({});
         isInitialPrefill.current = true;
@@ -286,8 +295,10 @@ export default function UpdateStructureForm() {
           error: err.message || "Failed to load data",
         }));
       }
+	  finally{
+		setStructureDataLoading(false);
+	  }
     };
-
     fetchData();
   }, [structureId]);
 
@@ -301,7 +312,7 @@ export default function UpdateStructureForm() {
         String(item.project_id_fk ?? item.project_id ?? item.id),
     }));
 
-  const formatContract = (dropdownData.contractList || [])
+      const formatContract = (dropdownData.contractList || [])
     .filter(Boolean)
     .map((item) => ({
       value: item.contract_id_fk ?? item.contract_id ?? item.id,
@@ -317,7 +328,6 @@ export default function UpdateStructureForm() {
       label: item.structure_type || String(item.structure_type_fk || ""),
     }));
 
-  // Contracts derived from per-project fetch
   const formatContracts = contractsList
     .filter(Boolean)
     .map((item) => {
@@ -336,10 +346,7 @@ export default function UpdateStructureForm() {
 
   const formatWorkStatus = (dropdownData.executionStatusList || [])
     .filter(Boolean)
-    .map((status) => ({
-      value: status,
-      label: status,
-    }));
+    .map((status) => ({ value: status, label: status }));
 
   const formatFileTypes = (dropdownData.fileType || [])
     .filter(Boolean)
@@ -396,7 +403,6 @@ export default function UpdateStructureForm() {
       d.work_status_fk,
       d.work_status
     );
-
     const unitRaw =
       d.unit || d.estimated_cost_unit || d.estimated_cost_units || d.unit_id;
     const costUnitOption = findOption(formatUnits, unitRaw, unitRaw);
@@ -413,13 +419,12 @@ export default function UpdateStructureForm() {
           return { value, label };
         });
 
-      // contractExecutionExecutives prefill
+      // Contract Executives prefill
       let execSource =
         d.executivesList ||
         structureApiData.executivesList ||
         structureApiData.structureDetailsTypes ||
         [];
-
       if (!Array.isArray(execSource)) execSource = [execSource];
       execSource = execSource.filter(Boolean);
 
@@ -431,9 +436,7 @@ export default function UpdateStructureForm() {
                 exec.contracts_id_fk,
                 exec.contract_short_name
               );
-
               let execValues = [];
-
               if (exec.excecutives) {
                 const parts = String(exec.excecutives)
                   .split(",")
@@ -457,7 +460,6 @@ export default function UpdateStructureForm() {
                   )
                   .filter(Boolean);
               }
-
               return {
                 contracts_id_fk: contractOpt,
                 excecutives: execValues,
@@ -500,7 +502,9 @@ export default function UpdateStructureForm() {
           });
         }
         if (structureDetailsUI.length === 0)
-          structureDetailsUI = [{ structure_details: "", structure_values: "" }];
+          structureDetailsUI = [
+            { structure_details: "", structure_values: "" },
+          ];
       }
 
       // Documents prefill
@@ -536,6 +540,53 @@ export default function UpdateStructureForm() {
               },
             ];
 
+      // ============================================================
+      // BRIDGE DETAILS PREFILL
+      // Reads bridgeDetail (header), bridgePiersList, bridgeSpansList
+      // from the structuresListDetails response object — populated by
+      // the updated getStructuresFormDetails backend method.
+      // ============================================================
+      const bridgeDetailSrc =
+        d.bridgeDetail || structureApiData.bridgeDetail || null;
+
+      const bridgePiersSrc =
+        d.bridgePiersList || structureApiData.bridgePiersList || [];
+
+      const bridgeSpansSrc =
+        d.bridgeSpansList || structureApiData.bridgeSpansList || [];
+
+      // Bridge Type — rebuilt as a react-select {value, label} object
+      // so the Select in BridgeStructure.jsx correctly shows the saved value.
+      const bridgeTypeOption =
+        bridgeDetailSrc?.bridge_type
+          ? {
+              value: bridgeDetailSrc.bridge_type,
+              label: bridgeDetailSrc.bridge_type,
+            }
+          : null;
+
+      // Pier rows — maps pier_name/foundation_type/piles/lifts DB columns
+      // to the name/foundation/piles/lifts field names that register() uses
+      // inside BridgeStructure.jsx (bridge_piers.${index}.name etc.)
+      const bridgePiersUI = (
+        Array.isArray(bridgePiersSrc) ? bridgePiersSrc : []
+      ).map((p) => ({
+        name: p.pier_name || "",
+        foundation: p.foundation_type || "",
+        piles: p.piles != null ? String(p.piles) : "",
+        lifts: p.lifts != null ? String(p.lifts) : "",
+      }));
+
+      // Span rows — maps span_label/span_type/girders DB columns to the
+      // span/type/girders field names used by register() inside BridgeStructure.jsx
+      const bridgeSpansUI = (
+        Array.isArray(bridgeSpansSrc) ? bridgeSpansSrc : []
+      ).map((s) => ({
+        span: s.span_label || "",
+        type: s.span_type || "",
+        girders: s.girders != null ? String(s.girders) : "",
+      }));
+
       reset({
         project_id_fk: projectOption,
         structure_type_fk: structureTypeOption,
@@ -553,6 +604,13 @@ export default function UpdateStructureForm() {
         contractExecutionExecutives,
         structureDetails: structureDetailsUI,
         documents,
+        // Bridge fields — stay empty/null for non-bridge structure types
+        bridge_type: bridgeTypeOption,
+        no_of_piers: bridgeDetailSrc?.bridge_no_of_piers || 0,
+        bridge_piers: bridgePiersUI,
+        bridge_spans: bridgeSpansUI,
+		railway_block_required: bridgeDetailSrc?.railway_block_required || "",
+		typeDetails: getValues("typeDetails"),
       });
 
       setTimeout(() => {
@@ -582,48 +640,40 @@ export default function UpdateStructureForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dropdownData.loading, structureApiData, reset]);
 
-  // Render structure-specific section
+  // Render structure-specific section based on selected Structure Type
   const renderStructureSpecificSection = () => {
-      const props = {
-        register,
-        control,
-        errors,
-        watch,
-        isSubmitting,
-        setValue,
-        initialTypeDetails: structureApiData?.typeDetailsList,
-      };
+    const props = {
+      register,
+      control,
+      errors,
+		  watch,
+		  isSubmitting,
+		  setValue,
+		  initialTypeDetails: structureApiData?.typeDetailsList,
+		  typeDetailsLoading: structureDataLoading,       
+		  structureId: structureApiData?.structuresListDetails?.structure_id,
 
-      const bridgeTypes = [
-        "Important Bridge",
-        "Major Bridge",
-        "Minor Bridge",
-        "ROB",
-        "RUB",
-      ];
+	  };
 
-      if (selectedStructureType === "Formation") {
-        return <FormationStructure {...props} />;
-      } else if (selectedStructureType === "Track Work") {
-        return <TrackWorkStructure {...props} />;
-      } else if (selectedStructureType === "Station Works") {
-        return <StationWorksStructure {...props} />;
-      } else if (selectedStructureType === "Electrification") {
-        return <ElectrificationStructure {...props} />;
-      } else if (selectedStructureType === "Electrical Facilities") {
-        return <ElectricalFacilitiesStructure {...props} />;
-      } else if (bridgeTypes.includes(selectedStructureType)) {
-        return (
-          <BridgeStructure
-            {...props}
-            structureType={selectedStructureType}
-          />
-        );
-      }
+    if (selectedStructureType === "Formation") {
+      return <FormationStructure {...props} />;
+    } else if (selectedStructureType === "Track Work") {
+      return <TrackWorkStructure {...props} />;
+    } else if (selectedStructureType === "Station Works") {
+      return <StationWorksStructure {...props} />;
+    } else if (selectedStructureType === "Electrification") {
+      return <ElectrificationStructure {...props} />;
+    } else if (selectedStructureType === "Electrical Facilities") {
+      return <ElectricalFacilitiesStructure {...props} />;
+    } else if (BRIDGE_STRUCTURE_TYPES.includes(selectedStructureType)) {
+      return (
+        <BridgeStructure {...props} structureType={selectedStructureType} />
+      );
+    }
+    return null;
+  };
 
-      return null;
-    };
-  
+
   
   
   
@@ -710,28 +760,6 @@ export default function UpdateStructureForm() {
       }
     }
   }
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-
   // Submit
   const onSubmit = async (data) => {
     setIsSubmitting(true);
@@ -759,11 +787,9 @@ export default function UpdateStructureForm() {
 
       const contracts_id_fk_arr = [];
       const responsible_people_id_fks_arr = [];
-
       (data.contractExecutionExecutives || []).forEach((item) => {
         const cVal = normalizeSingle(item.contracts_id_fk);
         const execIds = normalizeMulti(item.excecutives);
-
         contracts_id_fk_arr.push(
           cVal != null && cVal !== "" ? String(cVal) : null
         );
@@ -785,6 +811,51 @@ export default function UpdateStructureForm() {
         (x) => x != null && x !== ""
       );
 
+      // ============================================================
+      // BRIDGE DETAILS — serialized only for bridge Structure Types.
+      // Reads data.bridge_type / data.no_of_piers / data.bridge_piers
+      // / data.bridge_spans — all registered inside BridgeStructure.jsx.
+      // ============================================================
+      const isBridgeType = BRIDGE_STRUCTURE_TYPES.includes(
+        selectedStructureType
+      );
+
+      const bridge_type_val =
+        data.bridge_type?.value || data.bridge_type || "";
+		const bridge_no_of_piers_val =
+		  data.no_of_piers === null || data.no_of_piers === undefined || data.no_of_piers === ""
+		    ? null
+		    : data.no_of_piers;
+      const bridge_pier_names_arr = [];
+      const bridge_pier_foundations_arr = [];
+      const bridge_pier_piles_arr = [];
+      const bridge_pier_lifts_arr = [];
+
+      const bridge_span_labels_arr = [];
+      const bridge_span_types_arr = [];
+      const bridge_span_girders_arr = [];
+
+      if (isBridgeType) {
+        (data.bridge_piers || []).forEach((row) => {
+          const hasAnyValue = row?.foundation || row?.piles || row?.lifts;
+          if (row?.name && hasAnyValue) {
+            bridge_pier_names_arr.push(row.name);
+            bridge_pier_foundations_arr.push(row.foundation || "");
+            bridge_pier_piles_arr.push(row.piles || "");
+            bridge_pier_lifts_arr.push(row.lifts || "");
+          }
+        });
+
+        (data.bridge_spans || []).forEach((row) => {
+          const hasAnyValue = row?.type || row?.girders;
+          if (row?.span && hasAnyValue) {
+            bridge_span_labels_arr.push(row.span);
+            bridge_span_types_arr.push(row.type || "");
+            bridge_span_girders_arr.push(row.girders || "");
+          }
+        });
+      }
+
       const formData = new FormData();
 
       const addField = (key, value) => {
@@ -792,7 +863,6 @@ export default function UpdateStructureForm() {
           formData.append(key, value);
         }
       };
-
       const addArrayField = (key, array) => {
         if (array && array.length > 0) {
           array.forEach((item) =>
@@ -801,11 +871,20 @@ export default function UpdateStructureForm() {
         }
       };
 
-      addField("project_id_fk", data.project_id_fk?.value || data.project_id_fk);
-      addField("structure_type_fk", data.structure_type_fk?.value || data.structure_type_fk);
+      addField(
+        "project_id_fk",
+        data.project_id_fk?.value || data.project_id_fk
+      );
+      addField(
+        "structure_type_fk",
+        data.structure_type_fk?.value || data.structure_type_fk
+      );
       addField("structure_name", data.structure_name);
       addField("structure", data.structure);
-      addField("work_status_fk", data.work_status_fk?.value || data.work_status_fk);
+      addField(
+        "work_status_fk",
+        data.work_status_fk?.value || data.work_status_fk
+      );
       addField("estimated_cost", data.estimated_cost);
       addField(
         "estimated_cost_unit",
@@ -823,8 +902,10 @@ export default function UpdateStructureForm() {
         "construction_start_date",
         formatDateForBackend(data.construction_start_date)
       );
-      addField("revised_completion", formatDateForBackend(data.revised_completion));
-
+      addField(
+        "revised_completion",
+        formatDateForBackend(data.revised_completion)
+      );
       if (structureId) addField("structure_id", structureId);
 
       addArrayField("contracts_id_fk", contracts_id_fk_arr);
@@ -836,6 +917,27 @@ export default function UpdateStructureForm() {
       if (hasAnyStructureValue)
         addArrayField("structure_values", structure_values_arr);
 
+      // Bridge fields appended to FormData
+      if (isBridgeType) {
+        addField("bridge_type", bridge_type_val);
+        addField("bridge_no_of_piers", bridge_no_of_piers_val);
+		addField("railway_block_required", data.railway_block_required);
+
+        if (bridge_pier_names_arr.length > 0) {
+          addArrayField("bridge_pier_names", bridge_pier_names_arr);
+          addArrayField("bridge_pier_foundations", bridge_pier_foundations_arr);
+          addArrayField("bridge_pier_piles", bridge_pier_piles_arr);
+          addArrayField("bridge_pier_lifts", bridge_pier_lifts_arr);
+        }
+
+        if (bridge_span_labels_arr.length > 0) {
+          addArrayField("bridge_span_labels", bridge_span_labels_arr);
+          addArrayField("bridge_span_types", bridge_span_types_arr);
+          addArrayField("bridge_span_girders", bridge_span_girders_arr);
+        }
+      }
+
+      // Documents
       const structure_file_types_arr = [];
       const structureDocumentNames_arr = [];
       const structureFileNames_arr = [];
@@ -940,11 +1042,18 @@ export default function UpdateStructureForm() {
         });
       } else {
         alert(
-          `❌ ${res.data?.message || "Failed to update structure. Please try again."}`
+          `❌ ${
+            res.data?.message ||
+            "Failed to update structure. Please try again."
+          }`
         );
       }
     } catch (err) {
-      console.error("Error updating structure:", err, err?.response?.data ?? "");
+      console.error(
+        "Error updating structure:",
+        err,
+        err?.response?.data ?? ""
+      );
       alert(
         err?.response?.data?.error ||
           err?.response?.data?.message ||
@@ -1139,9 +1248,7 @@ export default function UpdateStructureForm() {
                                   isSearchable
                                   isClearable
                                   isLoading={contractsLoading}
-                                  isDisabled={
-                                    contractsLoading || isSubmitting
-                                  }
+                                  isDisabled={contractsLoading || isSubmitting}
                                 />
                               )}
                             />
@@ -1154,9 +1261,7 @@ export default function UpdateStructureForm() {
                             <Controller
                               name={`contractExecutionExecutives.${index}.excecutives`}
                               control={control}
-                              rules={{
-                                required: "Please select executives",
-                              }}
+                              rules={{ required: "Please select executives" }}
                               render={({ field }) => (
                                 <Select
                                   {...field}
@@ -1218,7 +1323,7 @@ export default function UpdateStructureForm() {
             {/* Dynamic Structure Details - Rendered from separate components */}
             {renderStructureSpecificSection()}
 
-            {/* Structure Details */}
+            {/* Structure Details generic table */}
             <div className="row mt-1 mb-2">
               <h3 className="mb-1 d-flex align-center justify-content-center">
                 Structure Details
@@ -1303,7 +1408,6 @@ export default function UpdateStructureForm() {
               <h3 className="mb-1 d-flex align-center justify-content-center">
                 Documents
               </h3>
-
               <div className="table-responsive dataTable">
                 <table className="table table-bordered align-middle">
                   <thead className="table-light">
@@ -1365,22 +1469,15 @@ export default function UpdateStructureForm() {
                                   size={20}
                                   style={{ marginRight: "6px" }}
                                 />
-                                {isSubmitting
-                                  ? "Uploading..."
-                                  : "Upload File"}
+                                {isSubmitting ? "Uploading..." : "Upload File"}
                               </label>
                               <input
                                 id={`file-${index}`}
                                 type="file"
-                                className={
-                                  styles["file-upload-input"]
-                                }
+                                className={styles["file-upload-input"]}
                                 disabled={isSubmitting}
-                                onChange={(e) =>
-                                  handleFileChange(index, e)
-                                }
+                                onChange={(e) => handleFileChange(index, e)}
                               />
-
                               <div style={{ marginTop: "6px" }}>
                                 {fileSources[index] === "new" &&
                                 fileNames[index] ? (
@@ -1438,9 +1535,7 @@ export default function UpdateStructureForm() {
                             <button
                               type="button"
                               className="btn btn-outline-danger"
-                              onClick={() =>
-                                handleRemoveDocument(index)
-                              }
+                              onClick={() => handleRemoveDocument(index)}
                               disabled={isSubmitting}
                             >
                               <MdOutlineDeleteSweep size="26" />

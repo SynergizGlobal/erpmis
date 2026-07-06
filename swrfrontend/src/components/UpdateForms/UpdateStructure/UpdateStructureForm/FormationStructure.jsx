@@ -9,6 +9,8 @@ export default function FormationStructure({
   errors,
   isSubmitting,
   initialTypeDetails,
+  typeDetailsLoading,  
+  structureId,
 }) {
   const { fields, replace, remove } = useFieldArray({
     control,
@@ -21,7 +23,6 @@ export default function FormationStructure({
   // Tracks the *reference* of the initialTypeDetails array we last applied,
   // so we only re-run prefill when the parent actually swaps in new data —
   // not on every render or every loadingActivities toggle.
-  const prefilledForRef = useRef(undefined);
 
   const watchedRows = useWatch({ control, name: "typeDetails" }) || [];
 
@@ -64,31 +65,29 @@ export default function FormationStructure({
   // loading (so <select> options exist to match against). Re-runs only
   // when initialTypeDetails is a genuinely new reference (parent re-fetch),
   // or once loadingActivities flips to false after the initial mount.
+  const prefilledForRef = useRef(false);
+
   useEffect(() => {
     if (loadingActivities) return;
-    if (prefilledForRef.current === initialTypeDetails) return;
+    if (typeDetailsLoading) return;
+    if (prefilledForRef.current === structureId) return;
 
     const rows = Array.isArray(initialTypeDetails) ? initialTypeDetails : [];
     const validRows = rows.filter((r) => r && r.structure_id_fk);
 
-    if (validRows.length > 0) {
-      replace(
-        validRows.map((row) => ({
-          fromChainage: row.from_chainage ?? "",
-          toChainage: row.to_chainage ?? "",
-          activityId: row.activity_fk != null ? String(row.activity_fk) : "",
-          sideSlope: row.side_slope ?? "",
-        }))
-      );
-    } else {
-      replace([
-        { fromChainage: "", toChainage: "", activityId: "", sideSlope: "" },
-      ]);
-    }
+    replace(
+      validRows.length > 0
+        ? validRows.map((row) => ({
+            fromChainage: row.from_chainage ?? "",
+            toChainage: row.to_chainage ?? "",
+            activityId: row.activity_fk != null ? String(row.activity_fk) : "",
+            sideSlope: row.side_slope ?? "",
+          }))
+        : [{ fromChainage: "", toChainage: "", activityId: "", sideSlope: "" }]
+    );
 
-    prefilledForRef.current = initialTypeDetails;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialTypeDetails, loadingActivities]);
+    prefilledForRef.current = structureId;
+  }, [initialTypeDetails, loadingActivities, typeDetailsLoading, structureId]);
 
   const selectedActivityIds = watchedRows
     .map((row) => row?.activityId)
