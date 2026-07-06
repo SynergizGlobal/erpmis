@@ -1,145 +1,300 @@
-import React from "react";
- 
+import React, { useEffect, useState, useRef } from "react";
+import { useFieldArray, useWatch, Controller } from "react-hook-form";
+import { BiListPlus, BiTrash } from "react-icons/bi";
+import { API_BASE_URL } from "../../../../config";
+
 export default function StationWorksStructure({
   register,
   control,
   errors,
   isSubmitting,
+  initialTypeDetails,
 }) {
-  const stationComponents = [
-    "Station Building",
-    "FOB",
-    "HL Platforms",
-    "RL Platforms",
-    "COP",
-    "Tower Wagon Shed",
-    "Cabin",
-    "Goods Shed",
-    "Goomties",
-    "ALH",
-    "Service Buildings ORH",
-    "Service Buildings SRH",
-    "Residential Quarters Tier II",
-    "Residential Quarters Tier III",
-    "Residential Quarters Tier IV",
-    "Residential Quarters Tier V",
-    "Officers Rest House",
-    "Supervisors Rest House",
-    "TMS Rest House",
-  ];
- 
+  const { fields, replace, remove } = useFieldArray({
+    control,
+    name: "typeDetails",
+  });
+
+  const [stationComponents, setStationComponents] = useState([]);
+  const [loadingComponents, setLoadingComponents] = useState(false);
+
+  const prefilledForRef = useRef(undefined);
+
+  const watchedRows = useWatch({
+    control,
+    name: "typeDetails",
+  }) || [];
+
+  const loadStationComponents = async () => {
+    try {
+      setLoadingComponents(true);
+
+      const response = await fetch(
+        `${API_BASE_URL}/ajax/getStationComponents`,
+        {
+          method: "GET",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to load station components");
+      }
+
+      const data = await response.json();
+
+      setStationComponents(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error("Station Components:", err);
+      setStationComponents([]);
+    } finally {
+      setLoadingComponents(false);
+    }
+  };
+
+  useEffect(() => {
+    loadStationComponents();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (loadingComponents) return;
+    if (prefilledForRef.current === initialTypeDetails) return;
+
+    const rows = Array.isArray(initialTypeDetails)
+      ? initialTypeDetails
+      : [];
+
+    const validRows = rows.filter((r) => r && r.structure_id_fk);
+
+    if (validRows.length > 0) {
+      replace(
+        validRows.map((row) => ({
+          componentId:
+            row.component_fk != null ? String(row.component_fk) : "",
+          availableFlag: row.available_flag?.trim() ?? "",
+          description: row.description ?? "",
+        }))
+      );
+    } else {
+      replace([
+        {
+          componentId: "",
+          available: "",
+          description: "",
+        },
+      ]);
+    }
+
+    prefilledForRef.current = initialTypeDetails;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialTypeDetails, loadingComponents]);
+
+  const selectedComponentIds = watchedRows
+    .map((row) => row?.componentId)
+    .filter(Boolean)
+    .map(String);
+
+  const allComponentsUsed =
+    stationComponents.length > 0 &&
+    fields.length >= stationComponents.length;
+
+  const getOptionsForRow = (currentValue) =>
+    stationComponents.filter(
+      (component) =>
+        !selectedComponentIds.includes(String(component.id)) ||
+        String(component.id) === String(currentValue)
+    );
+
+  const handleAddRow = () => {
+    const unused = stationComponents.find(
+      (component) =>
+        !selectedComponentIds.includes(String(component.id))
+    );
+
+    if (!unused) return;
+
+    replace([
+      ...watchedRows,
+      {
+        componentId: "",
+        available: "",
+        description: "",
+      },
+    ]);
+  };
+
   return (
     <div className="row mt-1 mb-3">
       <h3 className="mb-1 d-flex align-center justify-content-center">
         Station Works Details
       </h3>
- 
+
       <div className="table-responsive dataTable">
         <table className="table table-bordered">
           <thead>
             <tr>
               <th>Component</th>
               <th>Available (Y/N)</th>
-              <th>Condition</th>
               <th>Description</th>
+              <th style={{ width: "80px" }}>Action</th>
             </tr>
           </thead>
+
           <tbody>
-            {stationComponents.map((item, index) => (
-              <tr key={index}>
-                <td className="fw-bold">{item}</td>
-                <td>
-                  <select
-                    className="form-control"
-                    {...register(
-                      `stationWorks.${index}.available`
-                    )}
-                  >
-                    <option value="">Select</option>
-                    <option value="Y">Yes</option>
-                    <option value="N">No</option>
-                  </select>
-                </td>
-                <td>
-                  <select
-                    className="form-control"
-                    {...register(
-                      `stationWorks.${index}.condition`
-                    )}
-                  >
-                    <option value="">Select</option>
-                    <option value="Good">Good</option>
-                    <option value="Fair">Fair</option>
-                    <option value="Poor">Poor</option>
-                    <option value="N/A">N/A</option>
-                  </select>
-                </td>
-                <td>
-                  <input
-                    className="form-control"
-                    type="text"
-                    placeholder="Brief description"
-                    {...register(
-                      `stationWorks.${index}.description`
-                    )}
-                  />
+            {loadingComponents && fields.length === 0 && (
+              <tr>
+                <td colSpan="5" className="text-center">
+                  Loading components...
                 </td>
               </tr>
-            ))}
+            )}
+
+            {!loadingComponents &&
+              stationComponents.length === 0 && (
+                <tr>
+                  <td colSpan="5" className="text-center">
+                    No components available.
+                  </td>
+                </tr>
+              )}
+
+            {fields.map((field, index) => {
+              const rowErrors =
+                errors?.typeDetails?.[index] || {};
+
+              const currentValue =
+                watchedRows[index]?.componentId || "";
+
+              const options = getOptionsForRow(currentValue);
+
+              return (
+                <tr key={field.id}>
+                  <td>
+                    <Controller
+                      name={`typeDetails.${index}.componentId`}
+                      control={control}
+                      render={({ field }) => (
+                        <select
+                          className={`form-control${
+                            rowErrors.componentId
+                              ? " is-invalid"
+                              : ""
+                          }`}
+                          disabled={loadingComponents}
+                          value={field.value ?? ""}
+                          onChange={field.onChange}
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        >
+                          <option value="">
+                            {loadingComponents
+                              ? "Loading..."
+                              : "Select Component"}
+                          </option>
+
+                          {options.map((component) => (
+                            <option
+                              key={component.id}
+                              value={component.id}
+                            >
+                              {component.componentName}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    />
+
+                    {rowErrors.componentId && (
+                      <div className="invalid-feedback d-block">
+                        {rowErrors.componentId.message}
+                      </div>
+                    )}
+                  </td>
+
+                  <td>
+                    <select
+                      className={`form-control${
+                        rowErrors.availableFlag
+                          ? " is-invalid"
+                          : ""
+                      }`}
+                      {...register(
+                        `typeDetails.${index}.availableFlag`
+                      )}
+                    >
+                      <option value="">Select</option>
+                      <option value="Y">Yes</option>
+                      <option value="N">No</option>
+                    </select>
+
+                    {rowErrors.availableFlag && (
+                      <div className="invalid-feedback d-block">
+                        {rowErrors.availableFlag.message}
+                      </div>
+                    )}
+                  </td>
+
+
+                  <td>
+                    <input
+                      type="text"
+                      className={`form-control${
+                        rowErrors.description
+                          ? " is-invalid"
+                          : ""
+                      }`}
+                      placeholder="Enter Text"
+                      {...register(
+                        `typeDetails.${index}.description`
+                      )}
+                    />
+
+                    {rowErrors.description && (
+                      <div className="invalid-feedback d-block">
+                        {rowErrors.description.message}
+                      </div>
+                    )}
+                  </td>
+
+                  <td className="text-center">
+                    <button
+                      type="button"
+                      className="btn-2 btn-red"
+                      disabled={isSubmitting}
+                      onClick={() => remove(index)}
+                    >
+                      <BiTrash size={20} />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
- 
-      {/* Additional Station Information */}
-      <div className="form-row mt-3">
-        <div className="form-field">
-          <label>Station Category:</label>
-          <select
-            className="form-control"
-            {...register("station_category")}
-          >
-            <option value="">Select Category</option>
-            <option value="A">Category A</option>
-            <option value="B">Category B</option>
-            <option value="C">Category C</option>
-            <option value="D">Category D</option>
-            <option value="E">Category E</option>
-          </select>
-        </div>
- 
-        <div className="form-field">
-          <label>Station Type:</label>
-          <select
-            className="form-control"
-            {...register("station_type")}
-          >
-            <option value="">Select Type</option>
-            <option value="Passenger">Passenger</option>
-            <option value="Freight">Freight</option>
-            <option value="Mixed">Mixed</option>
-          </select>
-        </div>
- 
-        <div className="form-field">
-          <label>Platforms Count:</label>
-          <input
-            type="number"
-            {...register("station_platforms_count")}
-            className="form-control"
-            placeholder="Number of platforms"
-          />
-        </div>
- 
-        <div className="form-field">
-          <label>Platform Length (m):</label>
-          <input
-            type="number"
-            step="0.1"
-            {...register("station_platform_length")}
-            className="form-control"
-            placeholder="Enter platform length"
-          />
-        </div>
+
+      <div className="d-flex justify-content-center mt-2">
+        <button
+          type="button"
+          className="btn-2 btn-green"
+          onClick={handleAddRow}
+          disabled={
+            isSubmitting ||
+            allComponentsUsed ||
+            loadingComponents
+          }
+          title={
+            allComponentsUsed
+              ? "All components have been added"
+              : "Add component row"
+          }
+        >
+          <BiListPlus size={24} />
+        </button>
       </div>
     </div>
   );

@@ -21,6 +21,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.ResponseBody;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.swr.swrbackend.DTO.BuildingTypeDTO;
+import com.swr.swrbackend.DTO.FormationActivity;
+import com.swr.swrbackend.DTO.StationComponentsDTO;
 import com.swr.swrbackend.DTO.Structure;
 import com.swr.swrbackend.DTO.StructurePaginationObject;
 import com.swr.swrbackend.common.DateParser;
@@ -273,6 +278,37 @@ public class StructureFormController {
 	        response.put("structureDetailsLocations", structureFormService.getStructureDetailsLocations(obj));
 	        response.put("structureDetailsTypes", structureFormService.getStructureDetailsTypes(obj));
 	        response.put("structuresListDetails", structureFormService.getStructuresFormDetails(obj));
+	        response.put("typeDetailsList", structureFormService.getTypeDetailsListForStructureForm(obj));
+	        
+	    } catch (Exception e) {
+	        logger.error("getStructuresForm : " + e.getMessage());
+	        response.put("error", e.getMessage());
+	        response.put("status", "error");
+	    }
+	    return response;
+	}
+
+		@RequestMapping(value = "/get-structure-form/{structure_id}", method = {RequestMethod.GET, RequestMethod.POST})
+	@ResponseBody 
+	public Map<String, Object> getStructuresForm1(@ModelAttribute Structure obj) {
+	    Map<String, Object> response = new HashMap<>();
+	    
+	
+	    try {
+	        response.put("action", "edit");
+	        response.put("projectsList", structureService.getProjectsListForStructureForm(obj));
+	        response.put("worksList", structureService.getWorkListForStructureForm(obj));
+	        response.put("contractsList", structureService.getContractListForStructureFrom(obj));
+	        response.put("structuresList", structureService.getStructuresListForStructureFrom(obj));
+	        response.put("departmentsList", structureService.getDepartmentsListForStructureFrom(obj));
+	        response.put("responsiblePeopleList", structureService.getResponsiblePeopleListForStructureForm(obj));
+	        response.put("workStatusList", structureService.getWorkStatusListForStructureForm(obj));
+	        response.put("unitsList", structureService.getUnitsListForStructureForm(obj));
+	        response.put("fileType", structureService.getFileTypeForStructureForm(obj));
+	        response.put("executionStatusList", homeService.getExecutionStatusList());
+	        response.put("structureDetailsLocations", structureFormService.getStructureDetailsLocations(obj));
+	        response.put("structureDetailsTypes", structureFormService.getStructureDetailsTypes(obj));
+	        response.put("structuresListDetails", structureFormService.getStructuresFormDetails(obj));
 	        
 	    } catch (Exception e) {
 	        logger.error("getStructuresForm : " + e.getMessage());
@@ -342,4 +378,91 @@ public class StructureFormController {
 		}
 		return objList;
 	}
+		
+	
+	
+	
+	
+//Activities Filter for StructureType Formation.	
+	
+	@RequestMapping(
+	        value = "/ajax/getFormationActivities",
+	        method = { RequestMethod.GET, RequestMethod.POST },
+	        produces = MediaType.APPLICATION_JSON_VALUE
+	)
+	@ResponseBody
+	public List<FormationActivity> getActivitiesStructureTypeFormation() {
+
+	    List<FormationActivity> objList = new ArrayList<>();
+
+	    try {
+
+	        objList = structureService.getActivitiesStructureTypeFormation();
+
+	    } catch (Exception e) {
+
+	        logger.error("getFormationActivities : " + e.getMessage(), e);
+
+	    }
+
+	    return objList;
+	}
+	
+	
+// building type filter api 
+	
+	
+	@RequestMapping(
+	        value = "/ajax/getElectricalFacilitiesBuildingTypes",
+	        method = { RequestMethod.GET, RequestMethod.POST },
+	        produces = MediaType.APPLICATION_JSON_VALUE
+	)
+	@ResponseBody
+	public List<BuildingTypeDTO> getElectricalBuildingTypesElectricalFacilities() {
+
+	    List<BuildingTypeDTO> objList = new ArrayList<>();
+
+	    try {
+
+	        objList = structureService.getElectricalBuildingTypesElectricalFacilities();
+
+	    } catch (Exception e) {
+
+	        logger.error("getElectricalBuildingTypesElectricalFacilities : " + e.getMessage(), e);
+
+	    }
+
+	    return objList;
+	}
+	
+	
+	
+	
+	
+// Station works Component Filter api	
+	
+	
+	
+		@RequestMapping(
+		        value = "/ajax/getStationComponents",
+		        method = { RequestMethod.GET, RequestMethod.POST },
+		        produces = MediaType.APPLICATION_JSON_VALUE
+		)
+		@ResponseBody
+		public List<StationComponentsDTO> getComponentsStationWorks() {
+
+		    List<StationComponentsDTO> objList = new ArrayList<>();
+
+		    try {
+
+		        objList = structureService.getComponentsStationWorks();
+
+		    } catch (Exception e) {
+
+		        logger.error("getElectricalBuildingTypesElectricalFacilities : " + e.getMessage(), e);
+
+		    }
+
+		    return objList;
+		}
 }

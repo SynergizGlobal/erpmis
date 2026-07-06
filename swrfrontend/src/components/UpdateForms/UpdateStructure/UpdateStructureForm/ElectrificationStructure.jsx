@@ -1,129 +1,165 @@
-import React from "react";
- 
+import React, { useEffect, useRef } from "react";
+import { useFieldArray, useWatch } from "react-hook-form";
+import { BiListPlus, BiTrash } from "react-icons/bi";
+
 export default function ElectrificationStructure({
   register,
   control,
   errors,
   isSubmitting,
+  initialTypeDetails,
 }) {
+  const { fields, replace, remove } = useFieldArray({
+    control,
+    name: "typeDetails",
+  });
+
+  const prefilledForRef = useRef(undefined);
+
+  const watchedRows =
+    useWatch({
+      control,
+      name: "typeDetails",
+    }) || [];
+
+  useEffect(() => {
+    if (prefilledForRef.current === initialTypeDetails) return;
+
+    const rows = Array.isArray(initialTypeDetails)
+      ? initialTypeDetails
+      : [];
+
+    const validRows = rows.filter(
+      (r) => r && r.structure_id_fk
+    );
+
+    if (validRows.length > 0) {
+      replace(
+        validRows.map((row) => ({
+          id: row.id,
+          mastNumber: row.mast_number ?? "",
+          chainage: row.chainage ?? "",
+        }))
+      );
+    } else {
+      replace([
+        {
+          mastNumber: "",
+          chainage: "",
+        },
+      ]);
+    }
+
+    prefilledForRef.current = initialTypeDetails;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialTypeDetails]);
+
+  const handleAddRow = () => {
+    replace([
+      ...watchedRows,
+      {
+        mastNumber: "",
+        chainage: "",
+      },
+    ]);
+  };
+
   return (
     <div className="row mt-1 mb-3">
       <h3 className="mb-1 d-flex align-center justify-content-center">
         Electrification Details
       </h3>
- 
+
       <div className="table-responsive dataTable">
         <table className="table table-bordered">
           <thead>
             <tr>
               <th>Mast Number</th>
               <th>Chainage (km)</th>
-              <th>Mast Type</th>
-              <th>Height (m)</th>
+              <th style={{ width: "80px" }}>Action</th>
             </tr>
           </thead>
+
           <tbody>
-            {[0, 1, 2, 3, 4].map((row) => (
-              <tr key={row}>
-                <td>
-                  <input
-                    className="form-control"
-                    type="text"
-                    placeholder="M-001"
-                    {...register(
-                      `electrification.${row}.mastNumber`
+            {fields.map((field, index) => {
+              const rowErrors =
+                errors?.typeDetails?.[index] || {};
+
+              return (
+                <tr key={field.id}>
+                  <td>
+                    <input
+                      className={`form-control${
+                        rowErrors.mastNumber
+                          ? " is-invalid"
+                          : ""
+                      }`}
+                      type="text"
+                      placeholder="Enter Text"
+                      {...register(
+                        `typeDetails.${index}.mastNumber`
+                      )}
+                    />
+
+                    {rowErrors.mastNumber && (
+                      <div className="invalid-feedback d-block">
+                        {rowErrors.mastNumber.message}
+                      </div>
                     )}
-                  />
-                </td>
-                <td>
-                  <input
-                    className="form-control"
-                    type="number"
-                    step="0.01"
-                    placeholder="0.00"
-                    {...register(
-                      `electrification.${row}.chainage`
+                  </td>
+
+                  <td>
+                    <input
+                      className={`form-control${
+                        rowErrors.chainage
+                          ? " is-invalid"
+                          : ""
+                      }`}
+                      type="number"
+                      step="0.01"
+                      placeholder="0.00"
+                      {...register(
+                        `typeDetails.${index}.chainage`,
+                        {
+                          valueAsNumber: true,
+                        }
+                      )}
+                    />
+
+                    {rowErrors.chainage && (
+                      <div className="invalid-feedback d-block">
+                        {rowErrors.chainage.message}
+                      </div>
                     )}
-                  />
-                </td>
-                <td>
-                  <select
-                    className="form-control"
-                    {...register(
-                      `electrification.${row}.mastType`
-                    )}
-                  >
-                    <option value="">Select Type</option>
-                    <option value="Steel">Steel</option>
-                    <option value="RCC">RCC</option>
-                    <option value="Composite">Composite</option>
-                  </select>
-                </td>
-                <td>
-                  <input
-                    className="form-control"
-                    type="number"
-                    step="0.1"
-                    placeholder="Height"
-                    {...register(
-                      `electrification.${row}.height`
-                    )}
-                  />
-                </td>
-              </tr>
-            ))}
+                  </td>
+
+                  <td className="text-center">
+                    <button
+                      type="button"
+                      className="btn-2 btn-red"
+                      disabled={isSubmitting}
+                      onClick={() => remove(index)}
+                    >
+                      <BiTrash size={20} />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
- 
-      {/* Additional Electrification Information */}
-      <div className="form-row mt-3">
-        <div className="form-field">
-          <label>Voltage (kV):</label>
-          <select
-            className="form-control"
-            {...register("electrification_voltage")}
-          >
-            <option value="">Select Voltage</option>
-            <option value="1500">1500 V DC</option>
-            <option value="25">25 kV AC</option>
-          </select>
-        </div>
- 
-        <div className="form-field">
-          <label>Traction Substation Count:</label>
-          <input
-            type="number"
-            {...register("electrification_substation_count")}
-            className="form-control"
-            placeholder="Number of substations"
-          />
-        </div>
- 
-        <div className="form-field">
-          <label>Feeder Cable Type:</label>
-          <select
-            className="form-control"
-            {...register("electrification_feeder_type")}
-          >
-            <option value="">Select Type</option>
-            <option value="Copper">Copper</option>
-            <option value="Aluminum">Aluminum</option>
-            <option value="ACSR">ACSR</option>
-          </select>
-        </div>
- 
-        <div className="form-field">
-          <label>Sectioning Posts:</label>
-          <input
-            type="number"
-            {...register("electrification_sectioning_posts")}
-            className="form-control"
-            placeholder="Number of posts"
-          />
-        </div>
+
+      <div className="d-flex justify-content-center mt-2">
+        <button
+          type="button"
+          className="btn-2 btn-green"
+          onClick={handleAddRow}
+          disabled={isSubmitting}
+        >
+          <BiListPlus size={24} />
+        </button>
       </div>
     </div>
   );
 }
- 

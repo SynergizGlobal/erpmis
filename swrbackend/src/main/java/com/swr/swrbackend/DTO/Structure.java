@@ -67,4 +67,49 @@ private String span_type;
 private Integer girders;
 private String railway_block_required;
 
+
+
+//Generic — reused across all detail types for upsert/delete reconciliation
+private String[] detail_ids;          // existing row PKs (formation_detail_id, trackwork_detail_id, etc.) or empty string for new rows
+
+//Shared between formation + trackwork
+private String[] from_chainages;
+private String[] to_chainages;
+
+//Formation-only
+private String[] activity_fks;
+private String[] side_slopes;
+
+//Trackwork-only
+private String[] length_tkms;
+
+//Station-work-only
+private String[] component_fks;
+private String[] available_flags;
+private String[] station_descriptions;   // distinct name to avoid clashing with remarkss
+
+//Electrification-only
+private String[] mast_numbers;
+private String[] chainages;              // shared with electrical_facility below
+
+//Electrical-facility-only
+private String[] building_type_fks;
+private String[] facility_numbers;
+
+
+
+private String from_chainage;
+private String to_chainage;
+private String activity_fk;
+private String side_slope;
+private String length_tkm;
+private String component_fk;
+private String available_flag;
+private String description;
+private String mast_number;
+private String chainage;
+private String building_type_fk;
+private String number;
+
+
 }

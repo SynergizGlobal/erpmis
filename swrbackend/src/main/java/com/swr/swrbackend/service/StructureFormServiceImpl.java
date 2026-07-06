@@ -65,5 +65,10 @@ public class StructureFormServiceImpl implements IStructureFormService{
 	public boolean updateStructureForm(Structure obj) throws Exception {
 		return dao.updateStructureForm(obj);
 	}
+	
+	@Override
+    public List<Structure> getTypeDetailsListForStructureForm(Structure obj) throws Exception {
+        return dao.getTypeDetailsListForStructureForm(obj);
+    }
 }
 	

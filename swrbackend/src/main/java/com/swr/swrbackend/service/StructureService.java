@@ -5,9 +5,11 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 
-
+import com.swr.swrbackend.DTO.BuildingTypeDTO;
+import com.swr.swrbackend.DTO.FormationActivity;
 import com.swr.swrbackend.DTO.FullStructureResponse;
 import com.swr.swrbackend.DTO.ProjectStructureSummaryDto;
+import com.swr.swrbackend.DTO.StationComponentsDTO;
 import com.swr.swrbackend.DTO.Structure;
 import com.swr.swrbackend.DTO.StructureNameDto;
 import com.swr.swrbackend.DTO.StructureSaveRequest;
@@ -139,6 +141,18 @@ public class StructureService {
 	
 	public List<Structure> getContractListForStructureFrom(Structure obj) throws Exception {
 		return structureRepository.getContractListForStructureFrom(obj);
+	}
+	
+	public List<FormationActivity> getActivitiesStructureTypeFormation() throws Exception {
+	    return structureRepository.getActivitiesStructureTypeFormation();
+	}
+	
+	public List<BuildingTypeDTO> getElectricalBuildingTypesElectricalFacilities() throws Exception {
+	    return structureRepository.getElectricalBuildingTypesElectricalFacilities();
+	}
+	
+	public List<StationComponentsDTO> getComponentsStationWorks() throws Exception {
+	    return structureRepository.getComponentsStationWorks();
 	}
 
 	public List<Structure> getResponsiblePeopleListForStructureForm(Structure obj) throws Exception {

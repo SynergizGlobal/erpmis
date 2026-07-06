@@ -1,25 +1,28 @@
 package com.swr.swrbackend.repo;
 
-import lombok.RequiredArgsConstructor;
-
-import org.springframework.jdbc.core.BeanPropertyRowMapper;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Repository;
-import org.springframework.util.StringUtils;
-
-import com.swr.swrbackend.DTO.FullStructureResponse;
-import com.swr.swrbackend.DTO.ProjectStructureSummaryDto;
-import com.swr.swrbackend.DTO.Structure;
-import com.swr.swrbackend.DTO.StructureNameDto;
-import com.swr.swrbackend.DTO.StructureSummaryDto;
-import com.swr.swrbackend.DTO.StructureTypeDto;
-
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import org.springframework.jdbc.core.BeanPropertyRowMapper;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import org.springframework.util.StringUtils;
+
+import com.swr.swrbackend.DTO.BuildingTypeDTO;
+import com.swr.swrbackend.DTO.FormationActivity;
+import com.swr.swrbackend.DTO.FullStructureResponse;
+import com.swr.swrbackend.DTO.ProjectStructureSummaryDto;
+import com.swr.swrbackend.DTO.StationComponentsDTO;
+import com.swr.swrbackend.DTO.Structure;
+import com.swr.swrbackend.DTO.StructureNameDto;
+import com.swr.swrbackend.DTO.StructureSummaryDto;
+import com.swr.swrbackend.DTO.StructureTypeDto;
+
+import lombok.RequiredArgsConstructor;
 
 @Repository
 @RequiredArgsConstructor
@@ -387,6 +390,88 @@ public class StructureRepository implements IStructureRepository {
 		}
 		return objsList;
 	}
+	
+	
+	
+	@Override
+	public List<StationComponentsDTO> getComponentsStationWorks() throws Exception {
+
+	    try {
+
+	        String qry = """
+	                SELECT
+	                    id,
+	                    component_name AS componentName
+	                FROM station_components
+	                ORDER BY component_name
+	                """;
+
+	        return jdbcTemplate.query(
+	                qry,
+	                new BeanPropertyRowMapper<>(StationComponentsDTO.class)
+	        );
+
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    }
+
+	}
+	
+	
+	
+	@Override
+	public List<BuildingTypeDTO> getElectricalBuildingTypesElectricalFacilities() throws Exception {
+
+	    try {
+
+	        String qry = """
+              SELECT
+	                    id,
+	                    building_type AS buildingType
+	                FROM electrical_building_type
+	                ORDER BY building_type
+	                """;
+
+	        return jdbcTemplate.query(
+	                qry,
+	                new BeanPropertyRowMapper<>(BuildingTypeDTO.class)
+	        );
+
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    }
+
+	}
+	
+	
+	
+	
+	
+	@Override
+	public List<FormationActivity> getActivitiesStructureTypeFormation() throws Exception {
+
+	    try {
+
+	        String qry = """
+	                SELECT
+	                    id,
+	                    activity_name AS activityName
+	                FROM formation_activities
+	                ORDER BY activity_name
+	                """;
+
+	        return jdbcTemplate.query(
+	                qry,
+	                new BeanPropertyRowMapper<>(FormationActivity.class)
+	        );
+
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    }
+
+	}
+
+
 
 
 

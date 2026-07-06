@@ -25,6 +25,8 @@ public interface IStructureFormDao {
 
 	Structure getStructuresFormDetails(Structure obj) throws Exception;
 	
+	List<Structure> getTypeDetailsListForStructureForm(Structure obj) throws Exception;
+	
 	boolean updateStructureForm(Structure obj) throws Exception;
 
 }

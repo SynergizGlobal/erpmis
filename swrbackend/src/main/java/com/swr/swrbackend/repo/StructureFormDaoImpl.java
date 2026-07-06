@@ -7,6 +7,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+
 
 import javax.sql.DataSource;
 
@@ -705,6 +707,202 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 		}
 		return structure;
 	}
+
+
+	private void saveFormationDetails(Structure obj, NamedParameterJdbcTemplate namedParamJdbcTemplate) {
+        String deleteQry = "DELETE from structure_formation_detail where structure_id_fk = :structure_id";
+        namedParamJdbcTemplate.update(deleteQry, new BeanPropertySqlParameterSource(obj));
+
+        String[] fromCh = obj.getFrom_chainages();
+        String[] toCh = obj.getTo_chainages();
+        String[] activityFks = obj.getActivity_fks();
+        String[] sideSlopes = obj.getSide_slopes();
+
+        int size = 0;
+        if (fromCh != null) size = Math.max(size, fromCh.length);
+        if (toCh != null) size = Math.max(size, toCh.length);
+        if (activityFks != null) size = Math.max(size, activityFks.length);
+        if (sideSlopes != null) size = Math.max(size, sideSlopes.length);
+
+        if (size == 0) return;
+
+        String insertQry = "INSERT INTO structure_formation_detail "
+                + "(structure_id_fk, from_chainage, to_chainage, activity_fk, side_slope) "
+                + "VALUES (?, ?, ?, ?, ?)";
+
+        final int finalSize = size;
+        jdbcTemplate.batchUpdate(insertQry, new BatchPreparedStatementSetter() {
+            @Override
+            public void setValues(PreparedStatement ps, int i) throws SQLException {
+                int k = 1;
+                ps.setString(k++, obj.getStructure_id());
+                setNullableString(ps, k++, fromCh, i);
+                setNullableString(ps, k++, toCh, i);
+                setNullableString(ps, k++, activityFks, i);
+                setNullableString(ps, k++, sideSlopes, i);
+            }
+
+            @Override
+            public int getBatchSize() {
+                return finalSize;
+            }
+        });
+    }
+
+    private void saveTrackworkDetails(Structure obj, NamedParameterJdbcTemplate namedParamJdbcTemplate) {
+        String deleteQry = "DELETE from structure_trackwork_detail where structure_id_fk = :structure_id";
+        namedParamJdbcTemplate.update(deleteQry, new BeanPropertySqlParameterSource(obj));
+
+        String[] fromCh = obj.getFrom_chainages();
+        String[] toCh = obj.getTo_chainages();
+        String[] lengthTkms = obj.getLength_tkms();
+
+        int size = 0;
+        if (fromCh != null) size = Math.max(size, fromCh.length);
+        if (toCh != null) size = Math.max(size, toCh.length);
+        if (lengthTkms != null) size = Math.max(size, lengthTkms.length);
+
+        if (size == 0) return;
+
+        String insertQry = "INSERT INTO structure_trackwork_detail "
+                + "(structure_id_fk, from_chainage, to_chainage, length_tkm) "
+                + "VALUES (?, ?, ?, ?)";
+
+        final int finalSize = size;
+        jdbcTemplate.batchUpdate(insertQry, new BatchPreparedStatementSetter() {
+            @Override
+            public void setValues(PreparedStatement ps, int i) throws SQLException {
+                int k = 1;
+                ps.setString(k++, obj.getStructure_id());
+                setNullableString(ps, k++, fromCh, i);
+                setNullableString(ps, k++, toCh, i);
+                setNullableString(ps, k++, lengthTkms, i);
+            }
+
+            @Override
+            public int getBatchSize() {
+                return finalSize;
+            }
+        });
+    }
+
+    private void saveStationWorkDetails(Structure obj, NamedParameterJdbcTemplate namedParamJdbcTemplate) {
+        String deleteQry = "DELETE from structure_station_work_detail where structure_id_fk = :structure_id";
+        namedParamJdbcTemplate.update(deleteQry, new BeanPropertySqlParameterSource(obj));
+
+        String[] componentFks = obj.getComponent_fks();
+        String[] availableFlags = obj.getAvailable_flags();
+        String[] descriptions = obj.getStation_descriptions();
+
+        int size = 0;
+        if (componentFks != null) size = Math.max(size, componentFks.length);
+        if (availableFlags != null) size = Math.max(size, availableFlags.length);
+        if (descriptions != null) size = Math.max(size, descriptions.length);
+
+        if (size == 0) return;
+
+        String insertQry = "INSERT INTO structure_station_work_detail "
+                + "(structure_id_fk, component_fk, available_flag, description) "
+                + "VALUES (?, ?, ?, ?)";
+
+        final int finalSize = size;
+        jdbcTemplate.batchUpdate(insertQry, new BatchPreparedStatementSetter() {
+            @Override
+            public void setValues(PreparedStatement ps, int i) throws SQLException {
+                int k = 1;
+                ps.setString(k++, obj.getStructure_id());
+                setNullableString(ps, k++, componentFks, i);
+                setNullableString(ps, k++, availableFlags, i);
+                setNullableString(ps, k++, descriptions, i);
+            }
+
+            @Override
+            public int getBatchSize() {
+                return finalSize;
+            }
+        });
+    }
+
+    private void saveElectrificationDetails(Structure obj, NamedParameterJdbcTemplate namedParamJdbcTemplate) {
+        String deleteQry = "DELETE from structure_electrification_detail where structure_id_fk = :structure_id";
+        namedParamJdbcTemplate.update(deleteQry, new BeanPropertySqlParameterSource(obj));
+
+        String[] mastNumbers = obj.getMast_numbers();
+        String[] chainages = obj.getChainages();
+
+        int size = 0;
+        if (mastNumbers != null) size = Math.max(size, mastNumbers.length);
+        if (chainages != null) size = Math.max(size, chainages.length);
+
+        if (size == 0) return;
+
+        String insertQry = "INSERT INTO structure_electrification_detail "
+                + "(structure_id_fk, mast_number, chainage) "
+                + "VALUES (?, ?, ?)";
+
+        final int finalSize = size;
+        jdbcTemplate.batchUpdate(insertQry, new BatchPreparedStatementSetter() {
+            @Override
+            public void setValues(PreparedStatement ps, int i) throws SQLException {
+                int k = 1;
+                ps.setString(k++, obj.getStructure_id());
+                setNullableString(ps, k++, mastNumbers, i);
+                setNullableString(ps, k++, chainages, i);
+            }
+
+            @Override
+            public int getBatchSize() {
+                return finalSize;
+            }
+        });
+    }
+
+    private void saveElectricalFacilityDetails(Structure obj, NamedParameterJdbcTemplate namedParamJdbcTemplate) {
+        String deleteQry = "DELETE from structure_electrical_facility_detail where structure_id_fk = :structure_id";
+        namedParamJdbcTemplate.update(deleteQry, new BeanPropertySqlParameterSource(obj));
+
+        String[] buildingTypeFks = obj.getBuilding_type_fks();
+        String[] facilityNumbers = obj.getFacility_numbers();
+        String[] chainages = obj.getChainages();
+
+        int size = 0;
+        if (buildingTypeFks != null) size = Math.max(size, buildingTypeFks.length);
+        if (facilityNumbers != null) size = Math.max(size, facilityNumbers.length);
+        if (chainages != null) size = Math.max(size, chainages.length);
+
+        if (size == 0) return;
+
+        String insertQry = "INSERT INTO structure_electrical_facility_detail "
+                + "(structure_id_fk, building_type_fk, number, chainage) "
+                + "VALUES (?, ?, ?, ?)";
+
+        final int finalSize = size;
+        jdbcTemplate.batchUpdate(insertQry, new BatchPreparedStatementSetter() {
+            @Override
+            public void setValues(PreparedStatement ps, int i) throws SQLException {
+                int k = 1;
+                ps.setString(k++, obj.getStructure_id());
+                setNullableString(ps, k++, buildingTypeFks, i);
+                setNullableString(ps, k++, facilityNumbers, i);
+                setNullableString(ps, k++, chainages, i);
+            }
+
+            @Override
+            public int getBatchSize() {
+                return finalSize;
+            }
+        });
+    }
+
+    // Shared helper — safely pulls array[i] or null if missing/out of bounds
+    private void setNullableString(PreparedStatement ps, int paramIndex, String[] arr, int i) throws SQLException {
+        String val = (arr != null && i < arr.length) ? arr[i] : null;
+        if (StringUtils.isEmpty(val)) {
+            ps.setNull(paramIndex, java.sql.Types.VARCHAR);
+        } else {
+            ps.setString(paramIndex, val);
+        }
+    }
 	
 //
 //	@Override
@@ -1163,6 +1361,31 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 
 	            }
 
+
+					            
+	            String structureType = obj.getStructure_type(); 
+	            if (!StringUtils.isEmpty(structureType)) {
+	                switch (structureType) {
+	                    case "formation":
+	                        saveFormationDetails(obj, namedParamJdbcTemplate);
+	                        break;
+	                    case "trackwork":
+	                        saveTrackworkDetails(obj, namedParamJdbcTemplate);
+	                        break;
+	                    case "station_work":
+	                        saveStationWorkDetails(obj, namedParamJdbcTemplate);
+	                        break;
+	                    case "electrification":
+	                        saveElectrificationDetails(obj, namedParamJdbcTemplate);
+	                        break;
+	                    case "electrical_facility":
+	                        saveElectricalFacilityDetails(obj, namedParamJdbcTemplate);
+	                        break;
+	                    default:
+	                        // unmapped type (e.g. bridge) — nothing to do
+	                }
+	            }
+
 	            /********************************************************************************
 	             * BRIDGE DETAILS — header (structure_bridge_detail) + child tables
 	             * (structure_bridge_pier, structure_bridge_span). Same delete-then-reinsert
@@ -1341,4 +1564,84 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 	    }
 	    return flag;
 	}
+
+
+
+
+
+	
+	    private static final Map<String, String> STRUCTURE_TYPE_KEY_MAP = Map.of(
+	        "Formation", "formation",
+	        "Track Work", "trackwork",
+	        "Station Works", "station_work",
+	        "Electrification", "electrification",
+	        "Electrical Facilities", "electrical_facility"
+	    );
+
+	    @Override
+	    public List<Structure> getTypeDetailsListForStructureForm(Structure obj) throws Exception {
+	        List<Structure> typeDetailsList = new ArrayList<>();
+	        try {
+	            if (StringUtils.isEmpty(obj) || StringUtils.isEmpty(obj.getStructure_id())) {
+	                return typeDetailsList;
+	            }
+
+	            String typeQry = "select st.structure_type as type_name from structure s "
+	                    + "left join structure_type st on st.structure_type = s.structure_type_fk "
+	                    + "where s.structure_id = ? ";
+
+	            String structureTypeName = null;
+	            try {
+	                structureTypeName = jdbcTemplate.queryForObject(
+	                    typeQry, new Object[]{obj.getStructure_id()}, String.class
+	                );
+	            } catch (Exception ignore) {
+	                // no matching structure/type row - leave null
+	            }
+
+	            String typeKey = (structureTypeName != null)
+	                ? STRUCTURE_TYPE_KEY_MAP.get(structureTypeName)
+	                : null;
+
+	            if (typeKey == null) {
+	                return typeDetailsList; // unmapped type (e.g. bridge) - empty
+	            }
+
+	            typeDetailsList = fetchTypeDetailsList(obj.getStructure_id(), typeKey);
+
+	        } catch (Exception e) {
+	            e.printStackTrace();
+	            throw new Exception(e);
+	        }
+	        return typeDetailsList;
+	    }
+
+	    private List<Structure> fetchTypeDetailsList(String structureId, String typeKey) {
+	        String qry;
+	        switch (typeKey) {
+	            case "formation":
+	                qry = "select formation_detail_id as id, structure_id_fk, from_chainage, to_chainage, "
+	                    + "activity_fk, side_slope from structure_formation_detail where structure_id_fk = ?";
+	                break;
+	            case "trackwork":
+	                qry = "select trackwork_detail_id as id, structure_id_fk, from_chainage, to_chainage, "
+	                    + "length_tkm from structure_trackwork_detail where structure_id_fk = ?";
+	                break;
+	            case "station_work":
+	                qry = "select station_detail_id as id, structure_id_fk, component_fk, RTRIM(available_flag) AS available_flag, "
+	                    + "description from structure_station_work_detail where structure_id_fk = ?";
+	                break;
+	            case "electrification":
+	                qry = "select electrification_detail_id as id, structure_id_fk, mast_number, chainage "
+	                    + "from structure_electrification_detail where structure_id_fk = ?";
+	                break;
+	            case "electrical_facility":
+	                qry = "select facility_detail_id as id, structure_id_fk, building_type_fk, number, chainage "
+	                    + "from structure_electrical_facility_detail where structure_id_fk = ?";
+	                break;
+	            default:
+	                return new ArrayList<>();
+	        }
+	        return jdbcTemplate.query(qry, new Object[]{structureId}, new BeanPropertyRowMapper<Structure>(Structure.class));
+	    }
 }

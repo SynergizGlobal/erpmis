@@ -4,9 +4,11 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
-
+import com.swr.swrbackend.DTO.BuildingTypeDTO;
+import com.swr.swrbackend.DTO.FormationActivity;
 import com.swr.swrbackend.DTO.FullStructureResponse;
 import com.swr.swrbackend.DTO.ProjectStructureSummaryDto;
+import com.swr.swrbackend.DTO.StationComponentsDTO;
 import com.swr.swrbackend.DTO.Structure;
 import com.swr.swrbackend.DTO.StructureSummaryDto;
 
@@ -40,9 +42,19 @@ public interface IStructureRepository {
 		List<Structure> getWorkListForStructureForm(Structure obj) throws Exception;
 
 		List<Structure> getContractListForStructureFrom(Structure obj) throws Exception;
+		
+		List<FormationActivity> getActivitiesStructureTypeFormation() throws Exception;
+		
+		List<BuildingTypeDTO> getElectricalBuildingTypesElectricalFacilities() throws Exception;
+		
+		List<StationComponentsDTO> getComponentsStationWorks() throws Exception;
+
+
+		
+
 
 		List<Structure> getStructuresListForStructureFrom(Structure obj) throws Exception;
-
+		
 		List<Structure> getDepartmentsListForStructureFrom(Structure obj) throws Exception;
 		
 		List<Structure> getResponsiblePeopleListForStructureForm(Structure obj) throws Exception;
