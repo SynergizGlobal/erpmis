@@ -1375,7 +1375,7 @@ public class DesignRepository implements IDesignRepo {
 				dObj.setDesignFilesList(objList);
 			}
 			if(!StringUtils.isEmpty(dObj)) {
-				String qry3 ="select id, design_id_fk, stage_fk, submitted_by, submitted_to,FORMAT(submitted_date,'dd-MM-yyyy') AS submitted_date, submssion_purpose,remarks,attachment,latest from design_status where design_id_fk = ? and (latest is null or latest = 'Yes' or latest='No') order by submitted_date DESC, id DESC ";
+				String qry3 ="select id, design_id_fk, stage_fk, submitted_by_authority, submitted_by_official, submitted_to_authority, submitted_to_official, FORMAT(submitted_date,'dd-MM-yyyy') AS submitted_date, submssion_purpose,remarks,attachment,latest from design_status where design_id_fk = ? and (latest is null or latest = 'Yes' or latest='No') order by submitted_date DESC, id DESC ";
 				List<Design> objList = jdbcTemplate.query( qry3,new Object[] {obj.getDesign_id()}, new BeanPropertyRowMapper<Design>(Design.class));
 				dObj.setDesignStatusList(objList);
 			}
@@ -1963,22 +1963,88 @@ public class DesignRepository implements IDesignRepo {
 											return arraySize;
 									}
 							  }); */
-							String qryDesignStatus = "INSERT INTO design_status (design_id_fk,stage_fk,submitted_date,"
-									+ "submssion_purpose,remarks,attachment,latest) VALUES(?,?,?,?,?,?,?)";
+							String qryDesignStatus =
+									"INSERT INTO design_status (" +
+									"design_id_fk," +
+									"stage_fk," +
+
+									"submitted_by_authority," +
+									"submitted_by_official," +
+
+									"submitted_to_authority," +
+									"submitted_to_official," +
+
+									"submitted_date," +
+									"submssion_purpose," +
+									"remarks," +
+									"attachment," +
+									"latest" +
+
+									") VALUES(?,?,?,?,?,?,?,?,?,?,?)";
 							
 							int[] statusCounts = jdbcTemplate.batchUpdate(qryDesignStatus,
 				        new BatchPreparedStatementSetter() {
 								@Override
 								public void setValues(PreparedStatement ps, int i) throws SQLException {
 								    try {
-								        int k = 1;
+								    //     int k = 1;
 
-								        ps.setString(k++, obj.getDesign_id());
-								        ps.setString(k++, (obj.getStage_fks().length > 0) ? obj.getStage_fks()[i] : null);
-								     //   ps.setString(k++, (obj.getSubmitted_bys().length > 0) ? obj.getSubmitted_bys()[i] : null);
-								     //.setString(k++, (obj.getSubmitted_tos().length > 0) ? obj.getSubmitted_tos()[i] : null);
-								        ps.setString(k++, DateParser.parse((obj.getSubmitted_dates().length > 0) ? obj.getSubmitted_dates()[i] : null));
-								        ps.setString(k++, (obj.getSubmssion_purposes().length > 0) ? obj.getSubmssion_purposes()[i] : null);
+								    //     ps.setString(k++, obj.getDesign_id());
+								    //     ps.setString(k++, (obj.getStage_fks().length > 0) ? obj.getStage_fks()[i] : null);
+								    //  //   ps.setString(k++, (obj.getSubmitted_bys().length > 0) ? obj.getSubmitted_bys()[i] : null);
+								    //  //.setString(k++, (obj.getSubmitted_tos().length > 0) ? obj.getSubmitted_tos()[i] : null);
+								    //     ps.setString(k++, DateParser.parse((obj.getSubmitted_dates().length > 0) ? obj.getSubmitted_dates()[i] : null));
+								    //     ps.setString(k++, (obj.getSubmssion_purposes().length > 0) ? obj.getSubmssion_purposes()[i] : null);
+
+									int k = 1;
+
+										ps.setString(k++, obj.getDesign_id());
+
+										ps.setString(k++,
+												(obj.getStage_fks().length > 0)
+														? obj.getStage_fks()[i]
+														: null);
+
+										// Submitted By Authority
+										ps.setString(k++,
+												(obj.getSubmitted_by_authority() != null
+														&& obj.getSubmitted_by_authority().length > i)
+																? obj.getSubmitted_by_authority()[i]
+																: null);
+
+										// Submitted By Official
+										ps.setString(k++,
+												(obj.getSubmitted_by_official() != null
+														&& obj.getSubmitted_by_official().length > i)
+																? obj.getSubmitted_by_official()[i]
+																: null);
+
+										// Submitted To Authority
+										ps.setString(k++,
+												(obj.getSubmitted_to_authority() != null
+														&& obj.getSubmitted_to_authority().length > i)
+																? obj.getSubmitted_to_authority()[i]
+																: null);
+
+										// Submitted To Official
+										ps.setString(k++,
+												(obj.getSubmitted_to_official() != null
+														&& obj.getSubmitted_to_official().length > i)
+																? obj.getSubmitted_to_official()[i]
+																: null);
+
+										// Submitted Date
+										ps.setString(k++,
+												DateParser.parse(
+														(obj.getSubmitted_dates().length > 0)
+																? obj.getSubmitted_dates()[i]
+																: null));
+
+										// Purpose
+										ps.setString(k++,
+												(obj.getSubmssion_purposes().length > 0)
+														? obj.getSubmssion_purposes()[i]
+														: null);
 
 								        // ✅ NEW FIELD: REMARKS
 								        ps.setString(k++, (obj.getStatusRemarks() != null && obj.getStatusRemarks().length > i)
@@ -3242,5 +3308,30 @@ public class DesignRepository implements IDesignRepo {
 	      
 	        throw new Exception("Unable to fetch submission purposes from database", e);
 	    }
+	}
+
+	@Override
+	public List<Design> getOfficialsByAuthority(String authority) throws Exception {
+
+		List<Design> objsList = null;
+
+		try {
+
+			String qry =
+				"SELECT official_name AS name " +
+				"FROM authority_official_master " +
+				"WHERE authority = ? " +
+				"ORDER BY official_name";
+
+			objsList = jdbcTemplate.query(
+					qry,
+					new Object[] { authority },
+					new BeanPropertyRowMapper<>(Design.class));
+
+		} catch (Exception e) {
+			throw new Exception(e);
+		}
+
+		return objsList;
 	}
 }

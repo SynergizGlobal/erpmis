@@ -101,6 +101,9 @@ export default function DesignDrawingForm() {
 
 	const [stageOptions, setStageOptions] = useState([]);
 	const [submissionPurposeOptions, setSubmissionPurposeOptions] = useState([]);
+	const [authorityOptions, setAuthorityOptions] = useState([]);
+	const [submittedByOfficials, setSubmittedByOfficials] = useState({});
+	const [submittedToOfficials, setSubmittedToOfficials] = useState({});
 
 	// ✅ useRef guard — prevents double row in StrictMode or re-render
 	const didInitDrawingStatus = useRef(false);
@@ -164,7 +167,15 @@ export default function DesignDrawingForm() {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({})
 		})
-			.then(res => res.json())
+			// .then(res => res.json())
+			.then(async (res) => {
+					const text = await res.text();
+
+					console.log("Status:", res.status);
+					console.log("Response:", text);
+
+					return text ? JSON.parse(text) : {};
+				})
 			.then(data => {
 
 				// Project Dropdown
@@ -233,6 +244,13 @@ export default function DesignDrawingForm() {
 					})) || []
 				);
 
+				setAuthorityOptions(
+					data.approvalAuthority?.map(a => ({
+						value: a.approval_authority_fk,
+						label: a.approval_authority_fk
+					})) || []
+				);
+
 				setStageOptions(
 					data.stage?.map(s => ({ value: s.stage_fk, label: s.stage_fk })) || []
 				);
@@ -258,7 +276,15 @@ export default function DesignDrawingForm() {
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ design_id: designId }),
 		})
-			.then((res) => res.json())
+			// .then((res) => res.json())
+			.then(async (res) => {
+				const text = await res.text();
+
+				console.log("Status:", res.status);
+				console.log("Design Details Response:", text);
+
+				return text ? JSON.parse(text) : {};
+			})
 			.then((data) => {
 				console.log("Full Design Details:", data);
 				setDesignDetails(data);
@@ -349,6 +375,10 @@ export default function DesignDrawingForm() {
 		if (Array.isArray(d.designStatusList) && d.designStatusList.length > 0) {
 			const cleanedStatus = d.designStatusList.map(s => ({
 				stage_fks: s.stage_fk || "",
+				submitted_by_authority: s.submitted_by_authority || "",
+				submitted_by_official: s.submitted_by_official || "",
+				submitted_to_authority: s.submitted_to_authority || "",
+				submitted_to_official: s.submitted_to_official || "",
 				submssion_purposes: s.submssion_purpose || "",
 				submitted_dates: normalizeDate(s.submitted_date),
 				latest: s.latest === "Yes",
@@ -356,6 +386,16 @@ export default function DesignDrawingForm() {
 				uploadFileNames: s.attachment || "",
 			}));
 			replaceDrawingStatus(cleanedStatus);
+
+			cleanedStatus.forEach((row, index) => {
+				if (row.submitted_by_authority) {
+					loadOfficials(row.submitted_by_authority, index, "BY");
+				}
+
+				if (row.submitted_to_authority) {
+					loadOfficials(row.submitted_to_authority, index,"TO");
+			}
+		});
 		}
 	}, [
 		isEdit,
@@ -379,6 +419,10 @@ export default function DesignDrawingForm() {
 			didInitDrawingStatus.current = true;
 			appendDrawingStatus({
 				stage_fks: "",
+				submitted_by_authority:"",
+				submitted_by_official:"",
+				submitted_to_authority:"",
+				submitted_to_official:"",
 				submssion_purposes: "",
 				submitted_dates: "",
 				remarkss: "",
@@ -387,6 +431,50 @@ export default function DesignDrawingForm() {
 			});
 		}
 	}, [isEdit, appendDrawingStatus]);
+
+	const loadOfficials = async (authority, rowIndex, type) => {
+
+		if (!authority) return;
+
+		try {
+
+			const res = await api.get(
+				`/design/getOfficialsByAuthority`,
+				{
+					params: {
+						authority
+					}
+				}
+			);
+
+			const officials = res.data.map(item => ({
+				value: item.name,
+				label: item.name
+			}));
+
+			if (type === "BY") {
+
+				setSubmittedByOfficials(prev => ({
+					...prev,
+					[rowIndex]: officials
+				}));
+
+			} else {
+
+				setSubmittedToOfficials(prev => ({
+					...prev,
+					[rowIndex]: officials
+				}));
+
+			}
+
+		} catch (e) {
+
+			console.log(e);
+
+		}
+
+	};
 
 
 	const normalizeSelectFields = (data, fields) => {
@@ -587,6 +675,10 @@ export default function DesignDrawingForm() {
 				formData.append("submitted_dates", item.submitted_dates || "");
 				formData.append("latests", item.latest ? "Yes" : "No");
 				formData.append("statusRemarks", item.remarkss || "");
+				formData.append("submitted_by_authority",item.submitted_by_authority || "");
+				formData.append("submitted_by_official",item.submitted_by_official || "");
+				formData.append("submitted_to_authority",item.submitted_to_authority || "");
+				formData.append("submitted_to_official",item.submitted_to_official || "");
 				if (item.uploadFiles?.length > 0) {
 					formData.append("statusFiles", item.uploadFiles[0]);
 				} else {
@@ -681,6 +773,10 @@ export default function DesignDrawingForm() {
 				formData.append("submitted_dates", item.submitted_dates || "");
 				formData.append("latests", item.latest ? "Yes" : "No");
 				formData.append("statusRemarks", item.remarkss || "");
+				formData.append("submitted_by_authority", item.submitted_by_authority || "");
+				formData.append("submitted_by_official", item.submitted_by_official || "");
+				formData.append("submitted_to_authority", item.submitted_to_authority || "");
+				formData.append("submitted_to_official", item.submitted_to_official || "");
 				if (item.uploadFiles?.length > 0) {
 				    formData.append("statusFiles", item.uploadFiles[0]);
 				    formData.append("statusFileNames", item.uploadFiles[0].name);
@@ -1001,13 +1097,25 @@ export default function DesignDrawingForm() {
 								<table className="table table-bordered align-middle">
 									<thead className="table-light">
 										<tr>
-											<th style={{ width: "140px" }}>Stage</th>
-											<th style={{ width: "140px" }}>Purpose of Submission</th>
-											<th style={{ width: "100px" }}>Submitted Date</th>
-											<th style={{ width: "150px" }}>Remarks</th>
-											<th style={{ width: "100px" }}>Upload File</th>
-											<th style={{ width: "80px" }}>Latest</th>
-											<th style={{ width: "100px" }}>Action</th>
+											<th rowSpan={2} style={{ width: "160px", verticalAlign: "middle" }}>Stage</th>
+											<th rowSpan={2} style={{ width: "150px" }}>Drawing No. <span className="red">*</span></th>
+											<th colSpan={3} className="text-center">Submitted By</th>
+											<th colSpan={3} className="text-center">Submitted Date</th>
+											<th rowSpan={2} style={{ width: "180px", verticalAlign: "middle" }}>Purpose of Submission</th>
+											<th rowSpan={2} style={{ width: "180px", verticalAlign: "middle" }}>Remarks</th>
+											<th rowSpan={2} style={{ width: "140px", verticalAlign: "middle" }}>Submitted Date</th>
+											<th rowSpan={2} style={{ width: "120px", verticalAlign: "middle" }}>Upload File</th>
+											<th rowSpan={2} style={{ width: "80px", verticalAlign: "middle" }}>Latest</th>
+											<th rowSpan={2} style={{ width: "100px", verticalAlign: "middle" }}>Action</th>
+										</tr>
+										<tr>
+											<th style={{ width: "140px" }}>Organisation</th>
+											<th style={{ width: "140px" }}>Department</th>
+											<th style={{ width: "180px" }}>Official</th>
+
+											<th style={{ width: "140px" }}>Organisation</th>
+											<th style={{ width: "140px" }}>Department</th>
+											<th style={{ width: "180px" }}>Official</th>
 										</tr>
 									</thead>
 									<tbody>
@@ -1028,7 +1136,137 @@ export default function DesignDrawingForm() {
 														</select>
 													</td>
 
+													<td>
+														<input
+															type="text"
+															{...register(`revisionDetailsFields.${index}.drawing_nos`)}
+															className="form-control"
+														/>
+														{errors.revisionDetailsFields?.[index]?.drawing_nos && (
+															<span className="red">
+																{errors.revisionDetailsFields[index].drawing_nos.message}
+															</span>
+														)}
+													</td>
+
+													<td>
+														{/* <select
+															{...register(`drawingStatusFields.${index}.submitted_by_authority`)}
+															className="form-control"
+														>
+															<option value="">Select</option>
+															{authorityOptions?.map((item) => (
+																<option key={item.value} value={item.value}>
+																	{item.label}
+																</option>
+															))}
+														</select> */}
+
+														<select
+															className="form-control"
+															value={
+																watch(`drawingStatusFields.${index}.submitted_by_authority`) || ""
+															}
+															onChange={(e)=>{
+																const value=e.target.value;
+																setValue(
+																	`drawingStatusFields.${index}.submitted_by_authority`,value
+																);
+																setValue(
+																	`drawingStatusFields.${index}.submitted_by_official`,""
+																);
+																loadOfficials(value, index, "BY");
+															}}>
+
+															</select>
+													</td>
+
+													<td>
+														<input
+															type="text"
+															{...register(`drawingStatusFields.${index}.submitted_by_department`)}
+															className="form-control"
+														/>
+													</td>
+
+													<td>
+
+														<select
+															{...register(
+																`drawingStatusFields.${index}.submitted_by_official`
+															)}
+															className="form-control"
+														>
+
+															<option value="">
+																Select
+															</option>
+
+															{(submittedByOfficials[index] || []).map(option => (
+
+															<option
+																key={option.value}
+																value={option.value}
+															>
+																{option.label}
+															</option>
+															))}
+														</select>
+
+													</td>
+
+													<td>
+
+														<select
+															className="form-control"
+															value={
+															watch(`drawingStatusFields.${index}.submitted_to_authority`) || ""
+															}
+															onChange={(e)=>{
+																const value=e.target.value;
+																setValue(`drawingStatusFields.${index}.submitted_to_authority`, value);
+																setValue(`drawingStatusFields.${index}.submitted_to_official`, "");
+																loadOfficials(value, index, "TO");
+															}}
+															>
+														</select>
+													</td>
+													
+													<td>
+														<input
+															type="text"
+															{...register(`drawingStatusFields.${index}.submitted_to_department`)}
+															className="form-control"
+														/>
+													</td>
+
 													{/* Purpose of Submission */}
+													<td>
+
+														<select
+															{...register(
+																`drawingStatusFields.${index}.submitted_to_official`
+															)}
+															className="form-control"
+														>
+
+															<option value="">
+																Select
+															</option>
+
+															{(submittedToOfficials[index] || []).map(option => (
+																<option
+																	key={option.value}
+																	value={option.value}
+																>
+																	{option.label}
+																</option>
+																))}
+
+														</select>
+
+													</td>
+
 													<td>
 														<select
 															{...register(`drawingStatusFields.${index}.submssion_purposes`)}
@@ -1042,6 +1280,15 @@ export default function DesignDrawingForm() {
 														</select>
 													</td>
 
+													{/* Remarks */}
+													<td>
+														<input
+															type="text"
+															{...register(`drawingStatusFields.${index}.remarkss`)}
+															className="form-control"
+														/>
+													</td>
+
 													{/* Submitted Date */}
 													<td style={{ width: "130px" }}>
 														<input
@@ -1049,15 +1296,6 @@ export default function DesignDrawingForm() {
 															{...register(`drawingStatusFields.${index}.submitted_dates`)}
 															className="form-control"
 															style={{ padding: "4px 6px", fontSize: "13px" }}
-														/>
-													</td>
-
-													{/* Remarks */}
-													<td>
-														<input
-															type="text"
-															{...register(`drawingStatusFields.${index}.remarkss`)}
-															className="form-control"
 														/>
 													</td>
 
@@ -1110,16 +1348,21 @@ export default function DesignDrawingForm() {
 													</td>
 
 													{/* Remove */}
-													<td className="text-center" style={{ width: "100px" }}>
+													<td className="text-center d-flex align-center justify-content-center">
 														<button
 															type="button"
 															className="btn btn-outline-danger"
-															style={{ padding: "4px 8px" }}
 															onClick={() => {
 																removeDrawingStatus(index);
 																if (drawingStatusFields.length === 1) {
 																	appendDrawingStatus({
 																		stage_fks: "",
+																		submitted_by_authority: "",
+																		submitted_by_department: "",
+																		submitted_by_official: "",
+																		submitted_to_authority: "",
+																		submitted_to_department: "",
+																		submitted_to_official: "",
 																		submssion_purposes: "",
 																		submitted_dates: "",
 																		remarkss: "",
@@ -1129,7 +1372,7 @@ export default function DesignDrawingForm() {
 																}
 															}}
 														>
-															<MdOutlineDeleteSweep size={18} />
+															<MdOutlineDeleteSweep size={26} />
 														</button>
 													</td>
 												</tr>
@@ -1153,6 +1396,12 @@ export default function DesignDrawingForm() {
 									onClick={() =>
 										appendDrawingStatus({
 											stage_fks: "",
+											submitted_by_authority: "",
+											submitted_by_department: "",
+											submitted_by_official: "",
+											submitted_to_authority: "",
+											submitted_to_department: "",
+											submitted_to_official: "",
 											submssion_purposes: "",
 											submitted_dates: "",
 											remarkss: "",
@@ -1171,7 +1420,7 @@ export default function DesignDrawingForm() {
 						</div>
 
 						{/* Revision Details */}
-						<div className="row mt-1 mb-2">
+						{/* <div className="row mt-1 mb-2">
 							<h6 className="d-flex justify-content-center mt-1 mb-2">Revision Details</h6>
 
 							<div className="table-responsive dataTable">
@@ -1352,7 +1601,7 @@ export default function DesignDrawingForm() {
 									<BiListPlus size="24" />
 								</button>
 							</div>
-						</div>
+						</div> */}
 
 						<div className="form-row">
 							<div className="form-field">

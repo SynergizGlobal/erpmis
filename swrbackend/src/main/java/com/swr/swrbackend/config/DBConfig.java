@@ -1,10 +1,10 @@
 package com.swr.swrbackend.config;
 import java.util.HashMap;
-
 import java.util.Map;
-
+import java.util.TimeZone;
+ 
 import javax.sql.DataSource;
-
+ 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.jdbc.DataSourceBuilder;
@@ -19,9 +19,9 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
-
 import jakarta.persistence.EntityManagerFactory;
-
+ 
+ 
 @Configuration
 @EnableTransactionManagement
 @EnableJpaRepositories(
@@ -30,21 +30,29 @@ import jakarta.persistence.EntityManagerFactory;
     transactionManagerRef = "swrpmisTransactionManager"
 )
 public class DBConfig {
-
+ 
+   
+    static {
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kolkata"));
+    }
+   
+   
+   
     @Value("${swrpmis.datasource.jdbcUrl}")
     private String jdbcUrl;
-
+ 
     @Value("${swrpmis.datasource.username}")
     private String username;
-
+ 
     @Value("${swrpmis.datasource.password}")
     private String password;
-
+ 
     @Value("${swrpmis.datasource.driver-class-name}")
     private String driverClassName;
-
+ 
+ 
     @Primary
-    @Bean(name= "swrpmisDataSource")
+    @Bean(name = "swrpmisDataSource")
     public DataSource dataSource() {
         return DataSourceBuilder.create()
                 .url(jdbcUrl)
@@ -53,13 +61,13 @@ public class DBConfig {
                 .driverClassName(driverClassName)
                 .build();
     }
-
+ 
     @Bean
     public JdbcTemplate jdbcTemplate(
             @Qualifier("swrpmisDataSource") DataSource dataSource) {
         return new JdbcTemplate(dataSource);
     }
-
+ 
     @Primary
     @Bean(name = "swrpmisEntityManagerFactory")
     public LocalContainerEntityManagerFactoryBean entityManagerFactory(
@@ -67,8 +75,9 @@ public class DBConfig {
             @Qualifier("swrpmisDataSource") DataSource dataSource) {
  
         Map<String, Object> properties = new HashMap<>();
-        properties.put("hibernate.hbm2ddl.auto", "none"); 
- 
+        properties.put("hibernate.hbm2ddl.auto", "none");
+        properties.put("hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect");
+       
         return builder
                 .dataSource(dataSource)
                 .packages("com.swr.swrbackend.entity")
@@ -83,7 +92,7 @@ public class DBConfig {
             @Qualifier("swrpmisEntityManagerFactory") EntityManagerFactory entityManagerFactory) {
         return new JpaTransactionManager(entityManagerFactory);
     }
-    
+   
     @Bean
     public EntityManagerFactoryBuilder entityManagerFactoryBuilder() {
         return new EntityManagerFactoryBuilder(
@@ -92,5 +101,5 @@ public class DBConfig {
                 null
         );
     }
-
+ 
 }

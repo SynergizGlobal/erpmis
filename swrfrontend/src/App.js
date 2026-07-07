@@ -1,3 +1,4 @@
+import DesignApprovalMatrix from "./components/Admin/ReferenceForms/ReferenceFormsList/DesignApprovalMatrix/DesignApprovalMatrix";
 import SafetyStatus from "./components/Admin/ReferenceForms/ReferenceFormsList/SafetyStatus/SafetyStatus";
 import SafetyRootCause from "./components/Admin/ReferenceForms/ReferenceFormsList/SafetyRootCause/SafetyRootCause";
 import SafetyImpact from "./components/Admin/ReferenceForms/ReferenceFormsList/SafetyImpact/SafetyImpact";
@@ -414,6 +415,7 @@ function App() {
 						<Route path="designFileType" element={<DesignFileType />} />
 						<Route path="purposeOfSubmission" element={<PurposeOfSubmission />} />
 						<Route path="designExecutives" element={<DesignExecutives />} />
+						<Route path="designapprovalmatrix" element={<DesignApprovalMatrix />} />
 
 						<Route path="issueFileType" element={<IssueFileType />} />
 						<Route path="issuePriority" element={<IssuePriority />} />

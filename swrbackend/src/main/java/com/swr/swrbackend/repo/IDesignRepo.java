@@ -97,4 +97,6 @@ public interface IDesignRepo {
 
 	List<Design> getSubmissionPurposes() throws Exception ;
 
+	List<Design> getOfficialsByAuthority(String authority) throws Exception;
+
 }
