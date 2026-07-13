@@ -1,11 +1,14 @@
 package com.swr.swrbackend.repo;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -83,7 +86,7 @@ public class ContractRepository implements IContractRepo {
                  FROM dbo.project p
                  JOIN contract c ON c.project_id_fk = p.project_id
                  JOIN contractor co ON co.contractor_id = c.contractor_id_fk
-                 JOIN [user] u ON co.contractor_name = u.user_name
+                 JOIN "user" u ON co.contractor_name = u.user_name
                  WHERE u.user_id = ?
                  """;
 
@@ -122,7 +125,7 @@ public class ContractRepository implements IContractRepo {
 		try {
 			String qry = "SELECT c.hod_user_id_fk as hod_user_id,u.designation, u.user_name as hod_name  "
 					+ "from contract c " + 
-					"left join [user] u on c.hod_user_id_fk = u.user_id "+
+					"left join \"user\" u on c.hod_user_id_fk = u.user_id "+
 					"LEFT JOIN project p on c.project_id_fk = p.project_id " +
 					"where hod_user_id_fk is not null and hod_user_id_fk <> '' ";
 
@@ -272,7 +275,7 @@ public class ContractRepository implements IContractRepo {
 		try {
 			String qry = "SELECT c.dy_hod_user_id_fk as dy_hod_user_id,u.designation as dy_hod_designation, u.user_name as dy_hod_name "
 					+ "from contract c " + 
-					"left join [user] u on c.dy_hod_user_id_fk = u.user_id "+
+					"left join \"user\" u on c.dy_hod_user_id_fk = u.user_id "+
 					"LEFT JOIN project p on c.project_id_fk = p.project_id " +
 					"where dy_hod_user_id_fk is not null and dy_hod_user_id_fk <> '' ";
 			
@@ -671,14 +674,14 @@ public class ContractRepository implements IContractRepo {
 					"u.designation,us.designation as dy_hod_designation,u.user_name,contract_type_fk," + 
 					"c.contract_id,c.contract_name,c.contract_short_name,contractor_id_fk,cr.contractor_name,c.contract_status_fk, c.status as contract_status,  " + 
 					"c.hod_user_id_fk,c.dy_hod_user_id_fk," + 
-					"FORMAT(modified_date,'dd-MM-yyyy') as modified_date " + 
+					"TO_CHAR(modified_date,'dd-MM-yyyy') as modified_date " + 
 					"from contract c " + 
 					"left join contractor cr on c.contractor_id_fk = cr.contractor_id " + 
 					"left join project p on c.project_id_fk = p.project_id " +
 					"left join department d1 on c.contract_department = d1.department " +
-					"left join [user] u on c.hod_user_id_fk = u.user_id "+
+					"left join \"user\" u on c.hod_user_id_fk = u.user_id "+
 					"left join department hoddt on u.department_fk = hoddt.department "+
-					"left join [user] us on c.dy_hod_user_id_fk = us.user_id "+
+					"left join \"user\" us on c.dy_hod_user_id_fk = us.user_id "+
 					"left join contract_executive ce on c.contract_id = ce.contract_id_fk "
 					+"left join department dt on ce.department_id_fk = dt.department "
 					+"where contract_id is not null ";
@@ -735,7 +738,7 @@ public class ContractRepository implements IContractRepo {
 			
 			qry = qry + " group by c.project_id_fk,p.project_name,d1.department_name,u.designation,us.designation," + 
 					"u.user_name,contract_type_fk,c.contract_id,c.contract_name,c.contract_short_name,contractor_id_fk,cr.contractor_name," + 
-					"c.hod_user_id_fk,c.dy_hod_user_id_fk,FORMAT(modified_date,'dd-MM-yyyy'), c.contract_status_fk, c.status ORDER BY contract_id ASC ";
+					"c.hod_user_id_fk,c.dy_hod_user_id_fk,TO_CHAR(modified_date,'dd-MM-yyyy'), c.contract_status_fk, c.status ORDER BY contract_id ASC ";
 			
 			Object[] pValues = new Object[arrSize];
 			int i = 0;
@@ -875,7 +878,7 @@ public class ContractRepository implements IContractRepo {
 			List<User> objsList = null;
 			try {
 				String qry ="select user_id,user_name,designation,department_fk,d.contract_id_code "
-						+ "FROM [user] u "
+						+ "FROM \"user\" u "
 						+ "LEFT JOIN department d on  u.department_fk = d.department "
 						+ "where designation is not null and designation <> '' and user_type_fk = ? group by user_id,user_name,designation,department_fk,d.contract_id_code";
 				qry = qry + " order by case when u.designation='ED Civil' then 1 " + 
@@ -935,6 +938,7 @@ public class ContractRepository implements IContractRepo {
 						"   end asc" ;
 
 
+
 				int arrSize = 1;
 				Object[] pValues = new Object[arrSize];
 				int i = 0;
@@ -949,10 +953,17 @@ public class ContractRepository implements IContractRepo {
 		public List<User> getDyHodList() throws Exception {
 			List<User> objsList = null;
 			try {
-				String qry ="SELECT u.user_id as dy_hod_user_id_fk,u.user_name,u.designation,u.department_fk,u.reporting_to_id_srfk as reporting_to_id_srfk FROM [user] u " + 
-						"left join [user] u1 on u.reporting_to_id_srfk = u1.user_id "
-						+ "where u.designation is not null and u.designation <> '' and u.user_type_fk = ?";
-
+				String qry =
+					    "SELECT u.user_id AS dy_hod_user_id_fk, " +
+					    "u.user_name, " +
+					    "u.designation, " +
+					    "u.department_fk, " +
+					    "u.reporting_to_id_srfk " +
+					    "FROM \"user\" u " +
+					    "LEFT JOIN \"user\" u1 ON u.reporting_to_id_srfk = u1.user_id " +
+					    "WHERE u.designation IS NOT NULL " +
+					    "AND u.designation <> '' " +
+					    "AND u.user_type_fk = ?";
 				int arrSize = 1;
 				Object[] pValues = new Object[arrSize];
 				int i = 0;
@@ -968,8 +979,8 @@ public class ContractRepository implements IContractRepo {
 		public List<Contract> getContractorsList() throws Exception {
 			List<Contract> objsList = null;
 			try {
-				String qry = "select contractor_id as contractor_id_fk,contractor_name from contractor";			
-				objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Contract>(Contract.class));			
+				String qry =
+					    "SELECT contractor_id AS contractor_id_fk, contractor_name FROM contractor";				objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Contract>(Contract.class));			
 			}catch(Exception e){ 
 				throw new Exception(e);
 			}
@@ -980,8 +991,9 @@ public class ContractRepository implements IContractRepo {
 		public List<Contract> getContractTypeList()throws Exception{
 			List<Contract> objsList = null;
 			try {
-				String qry ="select contract_type as contract_type_fk from contract_type";
-					objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Contract>(Contract.class));	
+				String qry =
+					    "SELECT contract_type AS contract_type_fk FROM contract_type";					
+				objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Contract>(Contract.class));	
 			}catch(Exception e){ 
 				e.printStackTrace();
 			throw new Exception(e);
@@ -994,8 +1006,8 @@ public class ContractRepository implements IContractRepo {
 		public List<Contract> getInsurenceTypeList()throws Exception{
 			List<Contract> objsList = null;
 			try {
-				String qry ="select insurance_type from insurance_type";
-					objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Contract>(Contract.class));	
+				String qry =
+					    "SELECT insurance_type FROM insurance_type";					objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Contract>(Contract.class));	
 			}catch(Exception e){ 
 				e.printStackTrace();
 			throw new Exception(e);
@@ -1031,8 +1043,16 @@ public class ContractRepository implements IContractRepo {
 		public List<Contract> getResponsiblePeopleList(Contract obj) throws Exception {
 			List<Contract> objsList = null;
 			try {
-				String qry = "SELECT user_id,user_name,designation,department_fk FROM [user] where user_name not like '%user%' and pmis_key_fk not like '%SGS%' and user_type_fk not in('Others') ";
-				objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Contract>(Contract.class));			
+				String qry = """
+					    SELECT user_id,
+					           user_name,
+					           designation,
+					           department_fk
+					    FROM "user"
+					    WHERE user_name NOT LIKE '%user%'
+					      AND pmis_key_fk NOT LIKE '%SGS%'
+					      AND user_type_fk NOT IN ('Others')
+					    """;				objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Contract>(Contract.class));			
 			}catch(Exception e){ 
 				throw new Exception(e);
 			}
@@ -1079,21 +1099,22 @@ public class ContractRepository implements IContractRepo {
 			
 				String contract_updateQry = "select dt.contract_id_code,c.project_id_fk,p.project_name,u.designation,u.user_name,contract_type_fk,c.contract_id,"
 										+ "c.contract_name,c.is_contract_awarded,c.contract_short_name,contractor_id_fk,cr.contractor_name,dt.department as department_fk,dt.department_name,c.hod_user_id_fk,c.dy_hod_user_id_fk,  " 
-										+ "scope_of_contract,cast(estimated_cost as decimal(18,2)) as estimated_cost,FORMAT(date_of_start,'dd-MM-yyyy') AS date_of_start,"
-										+ "FORMAT(doc,'dd-MM-yyyy') AS doc,cast(awarded_cost as decimal(18,2)) as awarded_cost,loa_letter_number,FORMAT(loa_date,'dd-MM-yyyy') AS loa_date, c.contract_status_fk, c.status, "
-										+ "ca_no,FORMAT(ca_date,'dd-MM-yyyy') AS ca_date,FORMAT(c.actual_completion_date,'dd-MM-yyyy') AS actual_completion_date,"
-										+ "FORMAT(contract_closure_date,'dd-MM-yyyy') AS contract_closure_date,FORMAT(completion_certificate_release,'dd-MM-yyyy') AS completion_certificate_release,"
-										+ "FORMAT(final_takeover,'dd-MM-yyyy') AS final_takeover,FORMAT(final_bill_release,'dd-MM-yyyy') AS final_bill_release,FORMAT(defect_liability_period,'dd-MM-yyyy') AS defect_liability_period,cast(completed_cost as decimal(18,2)) as completed_cost,"
-										+ "FORMAT(retention_money_release,'dd-MM-yyyy') AS retention_money_release,FORMAT(pbg_release,'dd-MM-yyyy') AS pbg_release,contract_status_fk,bg_required,"
-										+ "insurance_required,u.designation as hod_designation,us.designation as dy_hod_designation,u.user_name as hod_name,us.user_name as dy_hod_name,FORMAT(target_doc,'dd-MM-yyyy') AS target_doc,"
-										+ "awarded_cost_units,contract_ifas_code,estimated_cost_units,completed_cost_units,mu.unit,status,milestone_requried,revision_requried,contractors_key_requried,FORMAT(actual_date_of_commissioning,'dd-MM-yyyy') AS actual_date_of_commissioning,is_contract_closure_initiated,FORMAT(tender_opening_date,'dd-MM-yyyy') as tender_opening_date ,FORMAT(technical_eval_submission,'dd-MM-yyyy') as technical_eval_submission,FORMAT(financial_eval_submission,'dd-MM-yyyy') as financial_eval_submission ,FORMAT(notice_inviting_tender,'dd-MM-yyyy') AS contract_notice_inviting_tender,FORMAT(planned_date_of_award,'dd-MM-yyyy') AS planned_date_of_award,c.remarks,FORMAT(planned_date_of_completion,'dd-MM-yyyy') AS planned_date_of_completion,c.contract_department,c.bank_funded,c.bank_name,c.type_of_review " + 
+										+ "scope_of_contract,cast(estimated_cost as decimal(18,2)) as estimated_cost,TO_CHAR(date_of_start,'dd-MM-yyyy') AS date_of_start,"
+										+ "TO_CHAR(doc,'dd-MM-yyyy') AS doc,cast(awarded_cost as decimal(18,2)) as awarded_cost,loa_letter_number,TO_CHAR(loa_date,'dd-MM-yyyy') AS loa_date, c.contract_status_fk, c.status, "
+										+ "ca_no,TO_CHAR(ca_date,'dd-MM-yyyy') AS ca_date,TO_CHAR(c.actual_completion_date,'dd-MM-yyyy') AS actual_completion_date,"
+										+ "TO_CHAR(contract_closure_date,'dd-MM-yyyy') AS contract_closure_date,TO_CHAR(completion_certificate_release,'dd-MM-yyyy') AS completion_certificate_release,"
+										+ "TO_CHAR(final_takeover,'dd-MM-yyyy') AS final_takeover,TO_CHAR(final_bill_release,'dd-MM-yyyy') AS final_bill_release,TO_CHAR(defect_liability_period,'dd-MM-yyyy') AS defect_liability_period,cast(completed_cost as decimal(18,2)) as completed_cost,"
+										+ "TO_CHAR(retention_money_release,'dd-MM-yyyy') AS retention_money_release,TO_CHAR(pbg_release,'dd-MM-yyyy') AS pbg_release,contract_status_fk,bg_required,"
+										+ "insurance_required,u.designation as hod_designation,us.designation as dy_hod_designation,u.user_name as hod_name,us.user_name as dy_hod_name,TO_CHAR(target_doc,'dd-MM-yyyy') AS target_doc,"
+										+ "awarded_cost_units,contract_ifas_code,estimated_cost_units,completed_cost_units,mu.unit,status,milestone_requried,revision_requried,contractors_key_requried,TO_CHAR(actual_date_of_commissioning,'dd-MM-yyyy') AS actual_date_of_commissioning,is_contract_closure_initiated,TO_CHAR(tender_opening_date,'dd-MM-yyyy') as tender_opening_date ,TO_CHAR(technical_eval_submission,'dd-MM-yyyy') as technical_eval_submission,TO_CHAR(financial_eval_submission,'dd-MM-yyyy') as financial_eval_submission ,TO_CHAR(notice_inviting_tender,'dd-MM-yyyy') AS contract_notice_inviting_tender,TO_CHAR(planned_date_of_award,'dd-MM-yyyy') AS planned_date_of_award,c.remarks,TO_CHAR(planned_date_of_completion,'dd-MM-yyyy') AS planned_date_of_completion,c.contract_department,c.bank_funded,c.bank_name,c.type_of_review " + 
 										"from contract c " + 
-										"left join contractor cr on c.contractor_id_fk = cr.contractor_id " + 
-										"left join project p on c.project_id_fk = p.project_id " + 
-										"left join [user] u on c.hod_user_id_fk = u.user_id "+
-										"left join [user] us on c.dy_hod_user_id_fk = us.user_id "+
-										"left join money_unit mu on c.completed_cost_units = mu.value  "
-										+"left join department dt on c.contract_department = dt.department where contract_id = ?" ;
+										"LEFT JOIN contractor cr ON c.contractor_id_fk = cr.contractor_id " +
+										"LEFT JOIN project p ON c.project_id_fk = p.project_id " +
+										"LEFT JOIN \"user\" u ON c.hod_user_id_fk = u.user_id " +
+										"LEFT JOIN \"user\" us ON c.dy_hod_user_id_fk = us.user_id " +
+										"LEFT JOIN money_unit mu ON c.completed_cost_units = mu.value " +
+										"LEFT JOIN department dt ON c.contract_department = dt.department " +
+										"WHERE c.contract_id = ?";
 				stmt = con.prepareStatement(contract_updateQry);
 				stmt.setString(1, obj.getContract_id());
 			
@@ -1272,7 +1293,7 @@ public class ContractRepository implements IContractRepo {
 			Contract obj = null;
 			try {
 				String qry ="SELECT executive_user_id_fk,u.user_name,u.designation from contract_executive c "
-						+ "left join [user] u on c.executive_user_id_fk = u.user_id where contract_id_fk = ? and  department_id_fk = ?"
+						+ "left join \"user\" u on c.executive_user_id_fk = u.user_id where contract_id_fk = ? and  department_id_fk = ?"
 						+ " ORDER BY case when u.designation='ED Civil' then 1 " + 
 						"   when u.designation='CPM I' then 2 " + 
 						"   when u.designation='CPM II' then 3" + 
@@ -1450,7 +1471,7 @@ public class ContractRepository implements IContractRepo {
 			List<Contract> contract_revision = new ArrayList<Contract>();
 			Contract obj = null;
 			try {
-				String qry ="SELECT revision_number,revised_amount,revised_amount_units ,FORMAT(revised_doc,'dd-MM-yyyy') AS revised_doc,approval_by_bank,attachment"
+				String qry ="SELECT revision_number,revised_amount,revised_amount_units ,TO_CHAR(revised_doc,'dd-MM-yyyy') AS revised_doc,approval_by_bank,attachment"
 						+ ",action as revision_status,remarks,mu.unit,revision_amounts_status from contract_revision cr "+
 						"left join money_unit mu on cr.revised_amount_units = mu.value  "
 						+ " where contract_id_fk = ?";
@@ -1488,7 +1509,7 @@ public class ContractRepository implements IContractRepo {
 			List<Contract> milestones = new ArrayList<Contract>();
 			Contract obj = null;
 			try {
-				String qry ="SELECT contract_milestones_id,milestone_id,milestone_name,FORMAT(milestone_date,'dd-MM-yyyy') AS milestone_date,FORMAT(actual_date,'dd-MM-yyyy') AS actual_date, revision"
+				String qry ="SELECT contract_milestones_id,milestone_id,milestone_name,TO_CHAR(milestone_date,'dd-MM-yyyy') AS milestone_date,TO_CHAR(actual_date,'dd-MM-yyyy') AS actual_date, revision"
 						+ ",remarks from contract_milestones where contract_id_fk = ? and status = ?";
 				stmt = con.prepareStatement(qry);
 				stmt.setString(1, contract_id);
@@ -1521,7 +1542,7 @@ public class ContractRepository implements IContractRepo {
 			List<Contract> insurence = new ArrayList<Contract>();
 			Contract obj = null;
 			try {
-				String qry ="SELECT insurance_type_fk,issuing_agency,agency_address,insurance_number,insurance_value,FORMAT(valid_upto,'dd-MM-yyyy') AS valid_upto"
+				String qry ="SELECT insurance_type_fk,issuing_agency,agency_address,insurance_number,insurance_value,TO_CHAR(valid_upto,'dd-MM-yyyy') AS valid_upto"
 						+ ",released_fk as insurance_status,insurance_value_units,mu.unit from insurance i "+
 						"left join money_unit mu on i.insurance_value_units = mu.value  "
 						+ "where contract_id_fk = ?";
@@ -1558,13 +1579,13 @@ public class ContractRepository implements IContractRepo {
 	                   "      [gst_rate], " +
 	                   "      [is_composite], " +
 	                   "      [is_varying_price], " +
-	                   "      FORMAT(base_month,'dd-MM-yyyy') as [base_month], " +
+	                   "      TO_CHAR(base_month,'dd-MM-yyyy') as [base_month], " +
 	                   "      [retention_amount], " +
 	                   "      [retention_deduction_rate], " +
-	                   "      FORMAT(retention_validity,'dd-MM-yyyy') as [retention_validity], " +
+	                   "      TO_CHAR(retention_validity,'dd-MM-yyyy') as [retention_validity], " +
 	                   "      [mobilization_advance], " +
 	                   "      [mob_deduction_rate], " +
-	                   "      FORMAT(applicable_date,'dd-MM-yyyy') as [applicable_date], " +
+	                   "      TO_CHAR(applicable_date,'dd-MM-yyyy') as [applicable_date], " +
 	                   "      [created_at], " +
 	                   "      [updated_at], " +
 	                   "      [contract_id_fk] " +
@@ -1607,8 +1628,8 @@ public class ContractRepository implements IContractRepo {
 			List<Contract> bankGauranree = new ArrayList<Contract>();
 			Contract obj = null;
 			try {
-				String qry ="SELECT bg_type_fk,issuing_bank, bg_number,bg_value,FORMAT(valid_upto,'dd-MM-yyyy') AS valid_upto"
-						+ ",FORMAT(bg_date,'dd-MM-yyyy') AS bg_date,FORMAT(release_date,'dd-MM-yyyy') AS release_date,bg_value_units,mu.unit "
+				String qry ="SELECT bg_type_fk,issuing_bank, bg_number,bg_value,TO_CHAR(valid_upto,'dd-MM-yyyy') AS valid_upto"
+						+ ",TO_CHAR(bg_date,'dd-MM-yyyy') AS bg_date,TO_CHAR(release_date,'dd-MM-yyyy') AS release_date,bg_value_units,mu.unit "
 						+ " from bank_guarantee bg "+
 						"left join money_unit mu on bg.bg_value_units = mu.value  "
 						+ "where contract_id_fk = ?";
@@ -1647,7 +1668,7 @@ public class ContractRepository implements IContractRepo {
 			try {
 				
 				String qry ="SELECT u.user_id as hod_user_id_fk,u.user_name,u.designation,u.department_fk "
-						+ "FROM [user] u " 
+						+ "FROM \"user\" u " 
 						+ "left join department d on u.department_fk = d.department "
 						+ "where  user_id is not null and user_type_fk <> ''  and u.user_type_fk not in('Others')  ";
 				
@@ -1777,6 +1798,15 @@ public class ContractRepository implements IContractRepo {
 			return objsList;
 		}
 		
+		private java.sql.Date toSqlDate(String date) {
+		    if (date == null || date.trim().isEmpty()) {
+		        return null;
+		    }
+		    DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+		    return java.sql.Date.valueOf(LocalDate.parse(date, formatter));
+		}
+		
+		
 		@Override
 		public String addContract(Contract contract)throws Exception{
 			Connection con = null;
@@ -1822,44 +1852,66 @@ public class ContractRepository implements IContractRepo {
 				stmt.setString(q++,contract.getScope_of_contract()); 
 				stmt.setString(q++,contract.getHod_user_id_fk());
 				stmt.setString(q++,contract.getDy_hod_user_id_fk());
-				stmt.setString(q++,contract.getDoc());
-				stmt.setString(q++,contract.getAwarded_cost());
-				stmt.setString(q++,contract.getLoa_letter_number());
-				stmt.setString(q++,contract.getLoa_date());
+				stmt.setDate(q++, toSqlDate(contract.getDoc()));
+				if (contract.getAwarded_cost() == null || contract.getAwarded_cost().trim().isEmpty()) {
+				    stmt.setNull(q++, java.sql.Types.NUMERIC);
+				} else {
+				    stmt.setBigDecimal(q++, new BigDecimal(contract.getAwarded_cost()));
+				}				stmt.setString(q++,contract.getLoa_letter_number());
+				stmt.setDate(q++, toSqlDate(contract.getLoa_date()));
 				stmt.setString(q++,contract.getCa_no());
-				stmt.setString(q++,contract.getCa_date());
-				stmt.setString(q++,contract.getActual_completion_date());
-				stmt.setString(q++,contract.getCompleted_cost()); 
-				stmt.setString(q++,contract.getDate_of_start()); 
-				stmt.setString(q++,contract.getEstimated_cost()); 
-				stmt.setString(q++,contract.getContract_closure_date()); 
-				stmt.setString(q++,contract.getCompletion_certificate_release()); 
-				stmt.setString(q++,contract.getFinal_takeover()); 
-				stmt.setString(q++,contract.getFinal_bill_release()); 
-				stmt.setString(q++,contract.getDefect_liability_period()); 
-				stmt.setString(q++,contract.getRetention_money_release()); 
-				stmt.setString(q++,contract.getPbg_release()); 
+				stmt.setDate(q++, toSqlDate(contract.getCa_date()));
+				stmt.setDate(q++, toSqlDate(contract.getActual_completion_date()));
+				if (contract.getCompleted_cost() == null || contract.getCompleted_cost().trim().isEmpty()) {
+				    stmt.setNull(q++, java.sql.Types.NUMERIC);
+				} else {
+				    stmt.setBigDecimal(q++, new BigDecimal(contract.getCompleted_cost()));
+				}
+				stmt.setDate(q++, toSqlDate(contract.getDate_of_start())); 
+				if (contract.getEstimated_cost() == null || contract.getEstimated_cost().trim().isEmpty()) {
+				    stmt.setNull(q++, java.sql.Types.NUMERIC);
+				} else {
+				    stmt.setBigDecimal(q++, new BigDecimal(contract.getEstimated_cost()));
+				}
+				stmt.setDate(q++, toSqlDate(contract.getContract_closure_date()));
+				stmt.setDate(q++, toSqlDate(contract.getCompletion_certificate_release()));
+				stmt.setDate(q++, toSqlDate(contract.getFinal_takeover()));
+				stmt.setDate(q++, toSqlDate(contract.getFinal_bill_release()));; 
+				stmt.setDate(q++, toSqlDate(contract.getDefect_liability_period()));
+				stmt.setDate(q++, toSqlDate(contract.getRetention_money_release()));
+				stmt.setDate(q++, toSqlDate(contract.getPbg_release())); 
 				stmt.setString(q++,contract.getContract_status_fk()); 
 				stmt.setString(q++,contract.getBg_required()); 
 				stmt.setString(q++,contract.getBg_required());
-				stmt.setString(q++,contract.getEstimated_cost_units());
-				stmt.setString(q++,contract.getAwarded_cost_units());
+				// estimated_cost_units
+				if (contract.getEstimated_cost_units() == null || contract.getEstimated_cost_units().trim().isEmpty()) {
+				    stmt.setNull(q++, java.sql.Types.BIGINT);
+				} else {
+				    stmt.setLong(q++, Long.parseLong(contract.getEstimated_cost_units()));
+				}
+
+				// awarded_cost_units
+				if (contract.getAwarded_cost_units() == null || contract.getAwarded_cost_units().trim().isEmpty()) {
+				    stmt.setNull(q++, java.sql.Types.BIGINT);
+				} else {
+				    stmt.setLong(q++, Long.parseLong(contract.getAwarded_cost_units()));
+				}
 				stmt.setString(q++,contract.getContract_status());
 				stmt.setString(q++,contract.getMilestone_requried());
 				stmt.setString(q++,contract.getRevision_requried());
 				stmt.setString(q++,contract.getContractors_key_requried());
 				stmt.setString(q++,contract.getIs_contract_closure_initiated());
-				stmt.setString(q++,contract.getPlanned_date_of_award());
+				stmt.setDate(q++, toSqlDate(contract.getPlanned_date_of_award()));
 				stmt.setString(q++,contract.getRemarks());
-				stmt.setString(q++,contract.getPlanned_date_of_completion());
+				stmt.setDate(q++, toSqlDate(contract.getPlanned_date_of_completion()));
 				stmt.setString(q++,contract.getContract_department());
 				stmt.setString(q++,contract.getBank_funded());
 				stmt.setString(q++,contract.getBank_name());
 				stmt.setString(q++,contract.getType_of_review());
-			    stmt.setString(q++,contract.getContract_notice_inviting_tender());
-			    stmt.setString(q++,contract.getTender_opening_date());
-			    stmt.setString(q++,contract.getTechnical_eval_submission());
-			    stmt.setString(q++,contract.getFinancial_eval_submission());			
+				stmt.setDate(q++, toSqlDate(contract.getContract_notice_inviting_tender()));
+				stmt.setDate(q++, toSqlDate(contract.getTender_opening_date()));
+				stmt.setDate(q++, toSqlDate(contract.getTechnical_eval_submission()));
+				stmt.setDate(q++, toSqlDate(contract.getFinancial_eval_submission()));			
 				stmt.setString(q++,contract.getContract_ifas_code());
 
 				
@@ -2552,16 +2604,16 @@ public class ContractRepository implements IContractRepo {
 		 
 		       // String sql = "SELECT RIGHT('00' + CAST(ISNULL(MAX(CAST(RIGHT(contract_id,2) AS INT)),0) + 1 AS VARCHAR),2) AS nextId "
 		       //            + "FROM contract WHERE contract_id LIKE ?";
-		    	String sql = "SELECT RIGHT('00' + " +
-		                "CAST(ISNULL(MAX(" +
-		                "CASE " +
-		                "WHEN ISNUMERIC(RIGHT(contract_id,2)) = 1 " +
-		                "THEN CAST(RIGHT(contract_id,2) AS INT) " +
-		                "ELSE 0 " +
-		                "END" +
-		                "),0) + 1 AS VARCHAR),2) AS nextId " +
-		                "FROM contract " +
-		                "WHERE contract_id LIKE ?";
+		    	String sql = "SELECT LPAD((" +
+		    	        "COALESCE(MAX(" +
+		    	        "CASE " +
+		    	        "WHEN RIGHT(contract_id, 2) ~ '^[0-9]{2}$' " +
+		    	        "THEN CAST(RIGHT(contract_id, 2) AS INTEGER) " +
+		    	        "ELSE 0 " +
+		    	        "END" +
+		    	        "), 0) + 1)::TEXT, 2, '0') AS nextId " +
+		    	        "FROM contract " +
+		    	        "WHERE contract_id LIKE ?";
 		    	
 		        stmt = con.prepareStatement(sql);
 		        stmt.setString(1, project_id_fk + department_code + "%");
@@ -2590,8 +2642,8 @@ public class ContractRepository implements IContractRepo {
 			List<Contract> objsList = null;
 			try {
 				String qry ="SELECT u.user_id as hod_user_id_fk,u.user_name,u.designation,u.department_fk,d.contract_id_code,u.reporting_to_id_srfk "
-						+ "FROM [user] u " 
-						+ "left join [user] u1 on u.reporting_to_id_srfk = u1.user_id "
+						+ "FROM \"user\" u " 
+						+ "left join  \"user\" u1 on u.reporting_to_id_srfk = u1.user_id "
 						+ "LEFT JOIN department d on u.department_fk = d.department "
 						+ "where  u.user_type_fk = ?  ";
 				
@@ -2672,12 +2724,14 @@ public class ContractRepository implements IContractRepo {
 			return objsList;
 		}
 
+		
+
 		@Override
 		public List<Contract> getDyHodList(Contract obj) throws Exception {
 			List<Contract> objsList = null;
 			try {
-				String qry ="SELECT u.user_id as dy_hod_user_id_fk,u.user_name,u.designation,u.department_fk,u.reporting_to_id_srfk as reporting_to_id_srfk FROM [user] u " + 
-						"left join [user] u1 on u.reporting_to_id_srfk = u1.user_id " + 
+				String qry ="SELECT u.user_id as dy_hod_user_id_fk,u.user_name,u.designation,u.department_fk,u.reporting_to_id_srfk as reporting_to_id_srfk FROM \"user\" u " + 
+						"left join \"user\" u1 on u.reporting_to_id_srfk = u1.user_id " + 
 						"where u.user_type_fk = ?  ";
 				
 				int arrSize = 1;
@@ -2706,14 +2760,14 @@ public class ContractRepository implements IContractRepo {
 			List<Contract> objsList = null;
 			try {
 				String qry ="select dt.department_name,dt.contract_id_code,c.project_id_fk,p.project_name,u.designation,us.designation as dy_hod_designation,u.user_name,contract_type_fk,c.contract_id,c.contract_name,c.contract_short_name,contractor_id_fk,cr.contractor_name,dt.department as department_fk,c.hod_user_id_fk,c.dy_hod_user_id_fk  " + 
-						",scope_of_contract,estimated_cost,FORMAT(date_of_start,'dd-MM-yyyy') AS date_of_start,FORMAT(doc,'dd-MM-yyyy') AS doc,awarded_cost,loa_letter_number,FORMAT(loa_date,'dd-MM-yyyy') AS loa_date,ca_no,FORMAT(ca_date,'dd-MM-yyyy') AS ca_date,FORMAT(c.actual_completion_date,'dd-MM-yyyy') AS actual_completion_date,"
-						+"FORMAT(contract_closure_date,'dd-MM-yyyy') AS contract_closure_date,FORMAT(completion_certificate_release,'dd-MM-yyyy') AS completion_certificate_release,FORMAT(final_takeover,'dd-MM-yyyy') AS final_takeover,FORMAT(final_bill_release,'dd-MM-yyyy') AS final_bill_release,FORMAT(defect_liability_period,'dd-MM-yyyy') AS defect_liability_period,completed_cost,"
-						+"FORMAT(retention_money_release,'dd-MM-yyyy') AS retention_money_release,FORMAT(pbg_release,'dd-MM-yyyy') AS pbg_release,c.status as contract_status, contract_status_fk,bg_required,insurance_required,dth.department_name as hod_department,estimated_cost_units,awarded_cost_units,completed_cost_units,mu1.unit as estimated_cost_unit,mu2.unit as awarded_cost_unit,mu3.unit as completed_cost_unit,FORMAT(notice_inviting_tender,'dd-MM-yyyy') AS contract_notice_inviting_tender,FORMAT(planned_date_of_award,'dd-MM-yyyy') AS planned_date_of_award,bank_funded,c.bank_name,type_of_review,c.notice_inviting_tender as noticeinvitingtender " + 
+						",scope_of_contract,estimated_cost,TO_CHAR(date_of_start,'dd-MM-yyyy') AS date_of_start,TO_CHAR(doc,'dd-MM-yyyy') AS doc,awarded_cost,loa_letter_number,TO_CHAR(loa_date,'dd-MM-yyyy') AS loa_date,ca_no,TO_CHAR(ca_date,'dd-MM-yyyy') AS ca_date,TO_CHAR(c.actual_completion_date,'dd-MM-yyyy') AS actual_completion_date,"
+						+"TO_CHAR(contract_closure_date,'dd-MM-yyyy') AS contract_closure_date,TO_CHAR(completion_certificate_release,'dd-MM-yyyy') AS completion_certificate_release,TO_CHAR(final_takeover,'dd-MM-yyyy') AS final_takeover,TO_CHAR(final_bill_release,'dd-MM-yyyy') AS final_bill_release,TO_CHAR(defect_liability_period,'dd-MM-yyyy') AS defect_liability_period,completed_cost,"
+						+"TO_CHAR(retention_money_release,'dd-MM-yyyy') AS retention_money_release,TO_CHAR(pbg_release,'dd-MM-yyyy') AS pbg_release,c.status as contract_status, contract_status_fk,bg_required,insurance_required,dth.department_name as hod_department,estimated_cost_units,awarded_cost_units,completed_cost_units,mu1.unit as estimated_cost_unit,mu2.unit as awarded_cost_unit,mu3.unit as completed_cost_unit,TO_CHAR(notice_inviting_tender,'dd-MM-yyyy') AS contract_notice_inviting_tender,TO_CHAR(planned_date_of_award,'dd-MM-yyyy') AS planned_date_of_award,bank_funded,c.bank_name,type_of_review,c.notice_inviting_tender as noticeinvitingtender " + 
 						"from contract c " + 
 						"left join contractor cr on c.contractor_id_fk = cr.contractor_id " + 
 						"left join project p on c.project_id_fk = p.project_id " + 
-						"left join [user] u on c.hod_user_id_fk = u.user_id "+
-						"left join [user] us on c.dy_hod_user_id_fk = us.user_id "
+						"left join \"user\" u on c.hod_user_id_fk = u.user_id "+
+						"left join \"user\" us on c.dy_hod_user_id_fk = us.user_id "
 						+"left join department dt on c.contract_department = dt.department "
 						+"left join department dth on u.department_fk = dth.department "
 						+"left join money_unit mu1 on c.estimated_cost_units = mu1.value "
@@ -2819,7 +2873,7 @@ public class ContractRepository implements IContractRepo {
 		public List<Contract> contractRevisionsList(Contract obj) throws Exception {
 			List<Contract> objsList = new ArrayList<Contract>();
 			try {
-				String qry ="SELECT distinct revision_number,revised_amount,revised_amount_units ,FORMAT(revised_doc,'dd-MM-yyyy') AS revised_doc,"
+				String qry ="SELECT distinct revision_number,revised_amount,revised_amount_units ,TO_CHAR(revised_doc,'dd-MM-yyyy') AS revised_doc,"
 						+ "action as revision_status,cr.remarks,mu.unit,revision_amounts_status,c.contract_short_name,c.contract_id,approval_by_bank as approvalbybank,attachment "
 						+ "from contract_revision cr "
 						+ "left join money_unit mu on cr.revised_amount_units = mu.value  "
@@ -2910,8 +2964,8 @@ public class ContractRepository implements IContractRepo {
 		public List<Contract> contractBGList(Contract obj) throws Exception {
 			List<Contract> objsList = new ArrayList<Contract>();
 			try {
-				String qry ="SELECT distinct bg_type_fk,issuing_bank, bg_number,bg_value,FORMAT(valid_upto,'dd-MM-yyyy') AS bg_valid_upto,"
-						+ "FORMAT(bg_date,'dd-MM-yyyy') AS bg_date,FORMAT(release_date,'dd-MM-yyyy') AS release_date,bg_value_units,mu.unit,c.contract_short_name,c.contract_id "
+				String qry ="SELECT distinct bg_type_fk,issuing_bank, bg_number,bg_value,TO_CHAR(valid_upto,'dd-MM-yyyy') AS bg_valid_upto,"
+						+ "TO_CHAR(bg_date,'dd-MM-yyyy') AS bg_date,TO_CHAR(release_date,'dd-MM-yyyy') AS release_date,bg_value_units,mu.unit,c.contract_short_name,c.contract_id "
 						+ "from bank_guarantee bg "
 						+ "left join money_unit mu on bg.bg_value_units = mu.value  "
 						+ "left join contract c on bg.contract_id_fk = c.contract_id "
@@ -2999,7 +3053,7 @@ public class ContractRepository implements IContractRepo {
 		public List<Contract> contractInsuranceList(Contract obj) throws Exception {
 			List<Contract> objsList = new ArrayList<Contract>();
 			try {
-				String qry ="SELECT distinct insurance_type_fk,issuing_agency,agency_address,insurance_number,insurance_value,FORMAT(valid_upto,'dd-MM-yyyy') AS insurence_valid_upto,"
+				String qry ="SELECT distinct insurance_type_fk,issuing_agency,agency_address,insurance_number,insurance_value,TO_CHAR(valid_upto,'dd-MM-yyyy') AS insurence_valid_upto,"
 						+ "released_fk as insurance_status,insurance_value_units,mu.unit,c.contract_short_name,c.contract_id "
 						+ "from insurance i "
 						+ "left join money_unit mu on i.insurance_value_units = mu.value  "
@@ -3087,8 +3141,8 @@ public class ContractRepository implements IContractRepo {
 		public List<Contract> contractMilestoneList(Contract obj) throws Exception {
 			List<Contract> objsList = new ArrayList<Contract>();
 			try {
-				String qry ="SELECT distinct contract_milestones_id,milestone_id,milestone_name,FORMAT(milestone_date,'dd-MM-yyyy') AS milestone_date,"
-						+ "FORMAT(actual_date,'dd-MM-yyyy') AS actual_date, revision,cm.remarks,c.contract_short_name,c.contract_id "
+				String qry ="SELECT distinct contract_milestones_id,milestone_id,milestone_name,TO_CHAR(milestone_date,'dd-MM-yyyy') AS milestone_date,"
+						+ "TO_CHAR(actual_date,'dd-MM-yyyy') AS actual_date, revision,cm.remarks,c.contract_short_name,c.contract_id "
 						+ "from contract_milestones cm "
 						+ "left join contract c on cm.contract_id_fk = c.contract_id "
 						+ "where cm.contract_id_fk IS NOT NULL and cm.status = ?";
@@ -3169,6 +3223,14 @@ public class ContractRepository implements IContractRepo {
 			return objsList;
 		}
 
+		
+		private void setDateOrNull(PreparedStatement stmt, int index, String date) throws SQLException {
+		    if (date == null || date.trim().isEmpty()) {
+		        stmt.setNull(index, java.sql.Types.DATE);
+		    } else {
+		        stmt.setDate(index, java.sql.Date.valueOf(date)); // yyyy-MM-dd
+		    }
+		}
 		@Override
 		public String updateContract(Contract contract)throws Exception{
 			Connection con = null;
@@ -3216,46 +3278,70 @@ public class ContractRepository implements IContractRepo {
 					stmt.setString(p++,contract.getScope_of_contract()); 
 					stmt.setString(p++,contract.getHod_user_id_fk());
 					stmt.setString(p++,contract.getDy_hod_user_id_fk());
-					stmt.setString(p++,contract.getDoc());
-					stmt.setString(p++,contract.getAwarded_cost());
-					stmt.setString(p++,contract.getLoa_letter_number());
-					stmt.setString(p++,contract.getLoa_date());
+					if (contract.getDoc() == null || contract.getDoc().trim().isEmpty()) {
+					    stmt.setNull(p++, java.sql.Types.DATE);
+					} else {
+					    stmt.setDate(p++, java.sql.Date.valueOf(contract.getDoc()));
+					}					if (contract.getAwarded_cost() == null || contract.getAwarded_cost().trim().isEmpty()) {
+					    stmt.setNull(p++, java.sql.Types.NUMERIC);
+					} else {
+					    stmt.setBigDecimal(p++, new BigDecimal(contract.getAwarded_cost()));
+					}					stmt.setString(p++,contract.getLoa_letter_number());
+					setDateOrNull(stmt, p++, contract.getLoa_date());
 					stmt.setString(p++,contract.getCa_no());
-					stmt.setString(p++,contract.getCa_date());
-					stmt.setString(p++,contract.getActual_completion_date());
-					stmt.setString(p++,contract.getCompleted_cost()); 
-					stmt.setString(p++,contract.getDate_of_start()); 
-					stmt.setString(p++,contract.getEstimated_cost()); 
-					stmt.setString(p++,contract.getContract_closure_date()); 
-					stmt.setString(p++,contract.getCompletion_certificate_release()); 
-					stmt.setString(p++,contract.getFinal_takeover()); 
-					stmt.setString(p++,contract.getFinal_bill_release()); 
-					stmt.setString(p++,contract.getDefect_liability_period()); 
-					stmt.setString(p++,contract.getRetention_money_release()); 
-					stmt.setString(p++,contract.getPbg_release());  
+					setDateOrNull(stmt, p++, contract.getCa_date());
+					setDateOrNull(stmt, p++, contract.getActual_completion_date());
+					if (contract.getCompleted_cost() == null || contract.getCompleted_cost().trim().isEmpty()) {
+					    stmt.setNull(p++, java.sql.Types.NUMERIC);
+					} else {
+					    stmt.setBigDecimal(p++, new BigDecimal(contract.getCompleted_cost()));
+					}
+					setDateOrNull(stmt, p++, contract.getDate_of_start());
+					if (contract.getEstimated_cost() == null || contract.getEstimated_cost().trim().isEmpty()) {
+					    stmt.setNull(p++, java.sql.Types.NUMERIC);
+					} else {
+					    stmt.setBigDecimal(p++, new BigDecimal(contract.getEstimated_cost()));
+					}
+					setDateOrNull(stmt, p++, contract.getContract_closure_date());
+					setDateOrNull(stmt, p++, contract.getCompletion_certificate_release()); 
+					setDateOrNull(stmt, p++,contract.getFinal_takeover()); 
+					setDateOrNull(stmt, p++,contract.getFinal_bill_release()); 
+					setDateOrNull(stmt, p++,contract.getDefect_liability_period()); 
+					setDateOrNull(stmt, p++,contract.getRetention_money_release()); 
+					setDateOrNull(stmt, p++,contract.getPbg_release());  
 					stmt.setString(p++,contract.getContract_status_fk()); 
 					stmt.setString(p++,contract.getBg_required()); 
 					stmt.setString(p++,contract.getInsurance_required()); 
-					stmt.setString(p++,contract.getTarget_doc());
-					stmt.setString(p++,contract.getEstimated_cost_units()); 
-					stmt.setString(p++,contract.getAwarded_cost_units());
+					setDateOrNull(stmt, p++,contract.getTarget_doc());
+					if (contract.getEstimated_cost_units() == null || contract.getEstimated_cost_units().trim().isEmpty()) {
+					    stmt.setNull(p++, java.sql.Types.BIGINT);
+					} else {
+					    stmt.setLong(p++, Long.parseLong(contract.getEstimated_cost_units()));
+					}
+					if (contract.getAwarded_cost_units() == null || contract.getAwarded_cost_units().trim().isEmpty()) {
+					    stmt.setNull(p++, java.sql.Types.BIGINT);
+					} else {
+					    stmt.setLong(p++, Long.parseLong(contract.getAwarded_cost_units()));
+					}					
 					stmt.setString(p++,contract.getContract_ifas_code());
-					
-					stmt.setString(p++,contract.getCompleted_cost_units());
-					stmt.setString(p++,contract.getContract_status());
+					if (contract.getCompleted_cost_units() == null || contract.getCompleted_cost_units().trim().isEmpty()) {
+					    stmt.setNull(p++, java.sql.Types.BIGINT);
+					} else {
+					    stmt.setLong(p++, Long.parseLong(contract.getCompleted_cost_units()));
+					}					stmt.setString(p++,contract.getContract_status());
 					stmt.setString(p++,contract.getMilestone_requried());
 					stmt.setString(p++,contract.getRevision_requried());
 					stmt.setString(p++,contract.getContractors_key_requried()); 
-					stmt.setString(p++,contract.getActual_date_of_commissioning()); 
+					setDateOrNull(stmt, p++, contract.getActual_date_of_commissioning());
 					stmt.setString(p++,contract.getIs_contract_closure_initiated()); 
-					stmt.setString(p++,contract.getPlanned_date_of_award()); 
+					setDateOrNull(stmt, p++, contract.getPlanned_date_of_award());
 					stmt.setString(p++,contract.getRemarks()); 
 					stmt.setString(p++,contract.getCreated_by_user_id_fk()); 
-					stmt.setString(p++,contract.getPlanned_date_of_completion());
-					stmt.setString(p++,contract.getContract_notice_inviting_tender());
-				    stmt.setString(p++,contract.getTender_opening_date());
-				    stmt.setString(p++,contract.getTechnical_eval_submission());
-				    stmt.setString(p++,contract.getFinancial_eval_submission());
+					setDateOrNull(stmt, p++, contract.getPlanned_date_of_completion());
+					setDateOrNull(stmt, p++,contract.getContract_notice_inviting_tender());
+					setDateOrNull(stmt, p++, contract.getTender_opening_date());
+					setDateOrNull(stmt, p++, contract.getTechnical_eval_submission());
+					setDateOrNull(stmt, p++, contract.getFinancial_eval_submission());
 					stmt.setString(p++,contract.getIs_contract_awarded());		
 					stmt.setString(p++,contract.getContract_id());
 					count = stmt.executeUpdate();

@@ -117,18 +117,18 @@ public class ContractorSpecializationsDaoImpl implements ContractorSpecializatio
 	private List<TrainingType> getTablesList(TrainingType obj) throws Exception {
 		List<TrainingType> tablesList = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as tName,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='contractor_specialization' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno\r\n" + 
-					"";
+			 String qry =
+				        "SELECT tc.table_name AS tName, " +
+				        "kcu.column_name AS column_name, " +
+				        "ccu.table_name AS referenced_table_name, " +
+				        "ccu.column_name AS referenced_column_name " +
+				        "FROM information_schema.table_constraints tc " +
+				        "JOIN information_schema.key_column_usage kcu " +
+				        "ON tc.constraint_name = kcu.constraint_name " +
+				        "JOIN information_schema.constraint_column_usage ccu " +
+				        "ON tc.constraint_name = ccu.constraint_name " +
+				        "WHERE tc.constraint_type='FOREIGN KEY' " +
+				        "AND ccu.table_name='contractor_specialization'";
 			
 			tablesList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
 			for(TrainingType tName : tablesList) {
@@ -151,17 +151,18 @@ public class ContractorSpecializationsDaoImpl implements ContractorSpecializatio
 	private List<TrainingType> getDataDetails(TrainingType obj) throws Exception {
 		List<TrainingType> list = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as TABLE_NAME,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='contractor_specialization' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno";
+			  String qry =
+				        "SELECT tc.table_name AS table_name, " +
+				        "kcu.column_name AS column_name, " +
+				        "ccu.table_name AS referenced_table_name, " +
+				        "ccu.column_name AS referenced_column_name " +
+				        "FROM information_schema.table_constraints tc " +
+				        "JOIN information_schema.key_column_usage kcu " +
+				        "ON tc.constraint_name = kcu.constraint_name " +
+				        "JOIN information_schema.constraint_column_usage ccu " +
+				        "ON tc.constraint_name = ccu.constraint_name " +
+				        "WHERE tc.constraint_type='FOREIGN KEY' " +
+				        "AND ccu.table_name='contractor_specialization'";
 			
 			 list = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
 		}catch(Exception e){ 
@@ -171,44 +172,90 @@ public class ContractorSpecializationsDaoImpl implements ContractorSpecializatio
 		return list;
 	}
 
+//	@Override
+//	public boolean updateContractorSpecialization(TrainingType obj) throws Exception {
+//		boolean flag = false;
+//		int count = 0;
+//		try {
+//			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
+//			List<TrainingType> tablesList = getTablesList(obj);
+//			List<TrainingType> list = getDataDetails(obj);
+//			obj.setdList(list);
+//
+//			String disableQry = "Alter Table contractor_specialization NOCHECK Constraint All ";
+//			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
+//			namedParamJdbcTemplate.update(disableQry, paramSource);	
+//			
+//			String  updatereferenceTableQry = "UPDATE contractor_specialization SET contractor_specialization= :contractor_specialization_new WHERE contractor_specialization= :contractor_specialization_old " ;
+//			paramSource = new BeanPropertySqlParameterSource(obj);		 
+//			count = namedParamJdbcTemplate.update(updatereferenceTableQry, paramSource);	
+//			
+//			for (TrainingType bObj : obj.getdList()) {
+//				
+//				String updateTableQry = "UPDATE "+bObj.getTable_name()+" SET "+bObj.getColumn_name()+" =:contractor_specialization_new WHERE "+bObj.getColumn_name()+"= :contractor_specialization_old " ;
+//				
+//				 paramSource = new BeanPropertySqlParameterSource(obj);		 
+//				 namedParamJdbcTemplate.update(updateTableQry, paramSource);	
+//			}
+//			String  enableQry =	"Alter Table contractor_specialization CHECK Constraint All";
+//			paramSource = new BeanPropertySqlParameterSource(obj);	
+//			namedParamJdbcTemplate.update(enableQry, paramSource);
+//			if(count > 0) {
+//				flag = true;
+//			}
+//		}catch(Exception e){ 
+//			e.printStackTrace();
+//			throw new Exception(e);
+//		}
+//		return flag;
+//	}
+
+	
 	@Override
 	public boolean updateContractorSpecialization(TrainingType obj) throws Exception {
-		boolean flag = false;
-		int count = 0;
-		try {
-			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
-			List<TrainingType> tablesList = getTablesList(obj);
-			List<TrainingType> list = getDataDetails(obj);
-			obj.setdList(list);
 
-			String disableQry = "Alter Table contractor_specialization NOCHECK Constraint All ";
-			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			namedParamJdbcTemplate.update(disableQry, paramSource);	
-			
-			String  updatereferenceTableQry = "UPDATE contractor_specialization SET contractor_specialization= :contractor_specialization_new WHERE contractor_specialization= :contractor_specialization_old " ;
-			paramSource = new BeanPropertySqlParameterSource(obj);		 
-			count = namedParamJdbcTemplate.update(updatereferenceTableQry, paramSource);	
-			
-			for (TrainingType bObj : obj.getdList()) {
-				
-				String updateTableQry = "UPDATE "+bObj.getTable_name()+" SET "+bObj.getColumn_name()+" =:contractor_specialization_new WHERE "+bObj.getColumn_name()+"= :contractor_specialization_old " ;
-				
-				 paramSource = new BeanPropertySqlParameterSource(obj);		 
-				 namedParamJdbcTemplate.update(updateTableQry, paramSource);	
-			}
-			String  enableQry =	"Alter Table contractor_specialization CHECK Constraint All";
-			paramSource = new BeanPropertySqlParameterSource(obj);	
-			namedParamJdbcTemplate.update(enableQry, paramSource);
-			if(count > 0) {
-				flag = true;
-			}
-		}catch(Exception e){ 
-			e.printStackTrace();
-			throw new Exception(e);
-		}
-		return flag;
+	    boolean flag = false;
+
+	    try {
+
+	        NamedParameterJdbcTemplate namedParamJdbcTemplate =
+	                new NamedParameterJdbcTemplate(dataSource);
+
+	        List<TrainingType> list = getDataDetails(obj);
+	        obj.setdList(list);
+
+	        BeanPropertySqlParameterSource paramSource =
+	                new BeanPropertySqlParameterSource(obj);
+
+	        String updateReferenceQry =
+	                "UPDATE contractor_specialization " +
+	                "SET contractor_specialization = :contractor_specialization_new " +
+	                "WHERE contractor_specialization = :contractor_specialization_old";
+
+	        int count = namedParamJdbcTemplate.update(updateReferenceQry, paramSource);
+
+	        for (TrainingType bObj : obj.getdList()) {
+
+	            String updateQry =
+	                    "UPDATE " + bObj.getTable_name() +
+	                    " SET " + bObj.getColumn_name() +
+	                    " = :contractor_specialization_new " +
+	                    " WHERE " + bObj.getColumn_name() +
+	                    " = :contractor_specialization_old";
+
+	            namedParamJdbcTemplate.update(updateQry, paramSource);
+	        }
+
+	        flag = count > 0;
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        throw new Exception(e);
+	    }
+
+	    return flag;
 	}
-
+	
 	@Override
 	public boolean deleteContractorSpecialization(TrainingType obj) throws Exception {
 		boolean flag = false;

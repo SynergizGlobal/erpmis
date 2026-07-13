@@ -4,39 +4,71 @@ import java.util.List;
 
 import org.springframework.web.multipart.MultipartFile;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 public class TrainingType {
-	
-	private String training_type,binary,dashboard_type,id, la_sub_category,bg_type_old,bg_type_fk, la_category_fk,la_category,contractor_specialization,user_role_name,bg_type,status,contract_type,department,deliverable_type, department_name, contract_id_code,document_type, user_role_code,user_access_type,soft_delete_status,source_of_funds, user_access_table,requirement_stage,unit_type,execution_agency,old_training_type,new_training_type,insurance_type,training_status,training_category,drawing_type,drawing_code,utility_type;
 
-	private String Table_name,project_type_name,project_type,project_type_id,column_name,constraint_name,user_name,work_id_fk_old,risk_area_fk_old,category_new,la_land_status,approval_authority,resource_type,area_short_name,area_short_name_new,referenced_table_name,risk_work_completed,referenced_column_name,count,tName,bg_type_new,binary_new,binary_old;
-	
-	private String structure_file_type,design_file_type,department_new,issue_category_fk_old,stage,department_old,type_fk_old,department_name_new,risk_work_completed_new,department_name_old,department_code_old,department_code_new,contractor_specialization_old
-	,contractor_specialization_new,contract_type_old,contract_type_new,dashboard_type_old,dashboard_type_new,status_old,status_new,deliverable_type_old,
-	deliverable_type_new,document_type_old,document_type_new,value_old,value_new,general_status,execution_status,category,priority,status_of_new,status_of,module_name,module_incharge,incharge_user_id_fk
-	,p6_wbs_category,project_priority,railway_id,section_id,section_name,division_id,division_name,railway_zone, railway_name,railway_name_new,railway_id_val,report_type,revision_status,risk_priority,approval_status,land_type
-	,impact,root_cause,structure_type, user_role_code_new,user_access_table_new,user_access_type_val,short_description,short_description_new,area, item_no,
-	item_no_new,risk_area_fk,risk_area_fk_new,sub_area,sub_area_new,la_sub_category_new,la_category_fk_new,la_category_fk_old,la_sub_category_old,sub_category,
-	zonal_railway_funds,risk_minimum_new,risk_maximum_new,risk_classification_id, resource_type_fk_new,classification, minimum, maximum,alert_level,alert_type,as_built_status,user_type,
-	login_event_type,yesorno,type,notification_type, notification_type_icon,notification_type_icon_new,type_fk_new,notification_type_new, type_fk,web_documents_category,financial_year,
-	risk_work_hod_id, work_id_fk, hod_user_id_fk,designation,work_short_name,work_id_fk_new,hod_user_id_fk_new,sub_work,sub_work_new,
-	 name, order, icon, parent_id, link_url,order_text_update,parent_text,url_text_update,status_fk,order_text,url_text,name_text,statuss,parent_texts,
-	contract_category_fk,risk_revision_id,risk_id_pk_fk, date, issue_category_fk,contract_file_type,issue_file_type,fob_file_type,contract_category_fk_new,issue_other_organization,issue_category_fk_new,project_file_type,work_file_type
-	, template_name, attachment,captiliszedTableName, resource_type_fk,submission_purpose,design_status_submit,la_file_type, sub_resource_type, uploaded_on, uploaded_by,contract_status,contract_status_new,commonAttachment,short_name,
-	soft_delete_status_fk,rr_verification_by, rr_location,rr_boundarywall_Status, bses_file_type, rr_occupancy_status, rr_tenure_status, caste, mother_tongue, rr_type_of_family,marital_status
-	,phase,rr_type_of_use, rr_location_fk, rr_sub_location,work_type,rr_location_fk_old,rr_location_fk_new,executive_user_id_fk,user_id,station_name, project_name, project_id_fk, project_id_fk_old;
-    
-	private Integer filter_id; 
-	private String sub_resource_type_new,resource_type_fk_old,rr_sub_location_new,dashboard_id,dashboard_name,parent_name,dashboard_icon,dashboard_url,source_table_name,source_field_name,source_field_value,show_left_menu,user_types,user_roles,users,Created_by_user_id_fk,archive_dates,archive_urls,
-    left_menu_id_fk, filters_table, filters_table_alias_name,
-    filter_label_name, filter_column_id, filter_column_name,
-    default_filter_column, default_filter_value, selected_value,
-    query_for_filter_options, query_type, union_all, order_by, is_first_option_selected;
-	
-	private List<String> access_user_types,access_user_roles,access_users;
+	private String training_type, binary, dashboard_type, id, la_sub_category, bg_type_old, bg_type_fk, la_category_fk,
+			la_category, contractor_specialization, user_role_name, bg_type, status, contract_type, department,
+			deliverable_type, department_name, contract_id_code, document_type, user_role_code, user_access_type,
+			soft_delete_status, source_of_funds, user_access_table, requirement_stage, unit_type, execution_agency,
+			old_training_type, new_training_type, insurance_type, training_status, training_category, drawing_type,
+			drawing_code, utility_type;
+
+	private String Table_name, project_type_name, project_type, project_type_id, column_name, constraint_name,
+			user_name, work_id_fk_old, risk_area_fk_old, category_new, la_land_status, approval_authority,
+			resource_type, area_short_name, area_short_name_new, referenced_table_name, risk_work_completed,
+			referenced_column_name, count, tName, bg_type_new, binary_new, binary_old;
+
+	private String structure_file_type, design_file_type, department_new, issue_category_fk_old, stage, department_old,
+			type_fk_old, department_name_new, risk_work_completed_new, department_name_old, department_code_old,
+			department_code_new, contractor_specialization_old, contractor_specialization_new, contract_type_old,
+			contract_type_new, dashboard_type_old, dashboard_type_new, status_old, status_new, deliverable_type_old,
+			deliverable_type_new, document_type_old, document_type_new, general_status, execution_status, category,
+			priority, status_of_new, status_of, module_name, module_incharge, incharge_user_id_fk, p6_wbs_category,
+			project_priority, railway_id, section_id, section_name, division_id, division_name, railway_zone,
+			railway_name, railway_name_new, railway_id_val, report_type, revision_status, risk_priority,
+			approval_status, land_type, impact, root_cause, structure_type, user_role_code_new, user_access_table_new,
+			user_access_type_val, short_description, short_description_new, area, item_no, item_no_new, risk_area_fk,
+			risk_area_fk_new, sub_area, sub_area_new, la_sub_category_new, la_category_fk_new, la_category_fk_old,
+			la_sub_category_old, sub_category, zonal_railway_funds, risk_minimum_new, risk_maximum_new,
+			risk_classification_id, resource_type_fk_new, classification, minimum, maximum, alert_level, alert_type,
+			as_built_status, user_type, login_event_type, yesorno, type, notification_type, notification_type_icon,
+			notification_type_icon_new, type_fk_new, notification_type_new, type_fk, web_documents_category,
+			financial_year, risk_work_hod_id, work_id_fk, hod_user_id_fk, designation, work_short_name, work_id_fk_new,
+			hod_user_id_fk_new, sub_work, sub_work_new, name, order, icon, parent_id, link_url, order_text_update,
+			parent_text, url_text_update, status_fk, order_text, url_text, name_text, statuss, parent_texts,
+			contract_category_fk, risk_revision_id, risk_id_pk_fk, date, issue_category_fk, contract_file_type,
+			issue_file_type, fob_file_type, contract_category_fk_new, issue_other_organization, issue_category_fk_new,
+			project_file_type, work_file_type, template_name, attachment, captiliszedTableName, resource_type_fk,
+			submission_purpose, design_status_submit, la_file_type, sub_resource_type, uploaded_on, uploaded_by,
+			contract_status, contract_status_new, commonAttachment, short_name, soft_delete_status_fk,
+			rr_verification_by, rr_location, rr_boundarywall_Status, bses_file_type, rr_occupancy_status,
+			rr_tenure_status, caste, mother_tongue, rr_type_of_family, marital_status, phase, rr_type_of_use,
+			rr_location_fk, rr_sub_location, work_type, rr_location_fk_old, rr_location_fk_new, executive_user_id_fk,
+			user_id, station_name, project_name, project_id_fk, project_id_fk_old;
+
+	private Integer filter_id;
+	private String sub_resource_type_new, resource_type_fk_old, rr_sub_location_new, dashboard_id, dashboard_name,
+			parent_name, dashboard_icon, dashboard_url, source_table_name, source_field_name, source_field_value,
+			show_left_menu, user_types, user_roles, users, Created_by_user_id_fk, archive_dates, archive_urls,
+			left_menu_id_fk, filters_table, filters_table_alias_name, filter_label_name, filter_column_id,
+			filter_column_name, default_filter_column, default_filter_value, selected_value, query_for_filter_options,
+			query_type, union_all, order_by, is_first_option_selected;
+
+	private List<String> access_user_types, access_user_roles, access_users;
 	private String drawing_code_new;
 	private String drawing_code_old;
-	
+
+	@JsonProperty("oldValue")
+	@JsonAlias({"old_value","value_old"})
+	private String value_old;
+
+	@JsonProperty("newValue")
+	@JsonAlias({"new_value","value_new"})
+	private String value_new;
+
 	public String getDrawing_code_new() {
 		return drawing_code_new;
 	}
@@ -61,49 +93,58 @@ public class TrainingType {
 		this.drawing_code = drawing_code;
 	}
 
-	private String [] work_id_fks,project_id_fks, executive_user_id_fks,archive_date,archive_url;
+	private String[] work_id_fks, project_id_fks, executive_user_id_fks, archive_date, archive_url;
 	List<TrainingType> rrExecutivesList;
 	List<TrainingType> landExecutivesList;
 	List<TrainingType> utilityExecutivesList;
 
 	private String level_type;
-	
+
 	private String row_type;
-	
+
 	private String dashboard_menu_id_fk;
 	private String dashboard_sub_menu_id_fk;
-	
+
 	public String getDashboard_menu_id_fk() {
-	    return dashboard_menu_id_fk;
+		return dashboard_menu_id_fk;
 	}
 
 	public void setDashboard_menu_id_fk(String dashboard_menu_id_fk) {
-	    this.dashboard_menu_id_fk = dashboard_menu_id_fk;
+		this.dashboard_menu_id_fk = dashboard_menu_id_fk;
 	}
 
 	public String getDashboard_sub_menu_id_fk() {
-	    return dashboard_sub_menu_id_fk;
+		return dashboard_sub_menu_id_fk;
 	}
 
 	public void setDashboard_sub_menu_id_fk(String dashboard_sub_menu_id_fk) {
-	    this.dashboard_sub_menu_id_fk = dashboard_sub_menu_id_fk;
+		this.dashboard_sub_menu_id_fk = dashboard_sub_menu_id_fk;
 	}
 
-	public String getRow_type() { return row_type; }
-	public void setRow_type(String row_type) { this.row_type = row_type; }
+	public String getRow_type() {
+		return row_type;
+	}
 
-	public String getLevel_type() { return level_type; }
-	public void setLevel_type(String level_type) { this.level_type = level_type; }
+	public void setRow_type(String row_type) {
+		this.row_type = row_type;
+	}
 
-	
+	public String getLevel_type() {
+		return level_type;
+	}
+
+	public void setLevel_type(String level_type) {
+		this.level_type = level_type;
+	}
+
 	public String getProject_id_fk() {
 		return project_id_fk;
 	}
 
 	public void setProject_name(String project_name) {
-		this.project_name= project_name;
+		this.project_name = project_name;
 	}
-	
+
 	public String getProject_name() {
 		return project_name;
 	}
@@ -111,23 +152,23 @@ public class TrainingType {
 	public void setProject_id_fk(String project_id_fk) {
 		this.project_id_fk = project_id_fk;
 	}
-	
+
 	public void setProject_id_fk_old(String project_id_fk_old) {
 		this.project_id_fk_old = project_id_fk_old;
 	}
-	
+
 	public String[] getProject_id_fks() {
 		return project_id_fks;
 	}
+
 	public void setProject_id_fks(String[] project_id_fks) {
 		this.project_id_fks = project_id_fks;
 	}
-	
+
 	public String getProject_id_fk_old() {
 		return project_id_fk_old;
 	}
-	
-	
+
 	public String getIssue_category_fk_old() {
 		return issue_category_fk_old;
 	}
@@ -199,14 +240,14 @@ public class TrainingType {
 	public void setDashboard_name(String dashboard_name) {
 		this.dashboard_name = dashboard_name;
 	}
-	
-	public String getParent_name() { 
-		return parent_name; 
-		}
-	
-	public void setParent_name(String parent_name) { 
+
+	public String getParent_name() {
+		return parent_name;
+	}
+
+	public void setParent_name(String parent_name) {
 		this.parent_name = parent_name;
-		}
+	}
 
 	public String getDashboard_icon() {
 		return dashboard_icon;
@@ -450,8 +491,7 @@ public class TrainingType {
 
 	List<TrainingType> tableHistoryList;
 	List<TrainingType> subResourceDeatails;
-	
-	
+
 	public String getRr_verification_by() {
 		return rr_verification_by;
 	}
@@ -638,7 +678,6 @@ public class TrainingType {
 
 	private MultipartFile templateFile;
 	private MultipartFile templateFileOld;
-	
 
 	public String getCaptiliszedTableName() {
 		return captiliszedTableName;
@@ -1688,6 +1727,7 @@ public class TrainingType {
 	public void settName(String tName) {
 		this.tName = tName;
 	}
+
 	public String getCount() {
 		return count;
 	}
@@ -1735,7 +1775,7 @@ public class TrainingType {
 	public void setBankGaurenteeList(List<TrainingType> bankGaurenteeList) {
 		this.bankGaurenteeList = bankGaurenteeList;
 	}
-	
+
 	public String getTable_name() {
 		return Table_name;
 	}
@@ -2120,19 +2160,19 @@ public class TrainingType {
 		this.users = users;
 	}
 
-	public String [] getArchive_date() {
+	public String[] getArchive_date() {
 		return archive_date;
 	}
 
-	public void setArchive_date(String [] archive_date) {
+	public void setArchive_date(String[] archive_date) {
 		this.archive_date = archive_date;
 	}
 
-	public String [] getArchive_url() {
+	public String[] getArchive_url() {
 		return archive_url;
 	}
 
-	public void setArchive_url(String [] archive_url) {
+	public void setArchive_url(String[] archive_url) {
 		this.archive_url = archive_url;
 	}
 
@@ -2231,55 +2271,125 @@ public class TrainingType {
 	public void setRailway_zone(String railway_zone) {
 		this.railway_zone = railway_zone;
 	}
-	
-	public Integer getFilter_id() { 
-	    return filter_id; 
+
+	public Integer getFilter_id() {
+		return filter_id;
 	}
 
-	public void setFilter_id(Integer filter_id) { 
-	    this.filter_id = filter_id; 
+	public void setFilter_id(Integer filter_id) {
+		this.filter_id = filter_id;
 	}
 
-	public String getLeft_menu_id_fk() { return left_menu_id_fk; }
-	public void setLeft_menu_id_fk(String left_menu_id_fk) { this.left_menu_id_fk = left_menu_id_fk; }
+	public String getLeft_menu_id_fk() {
+		return left_menu_id_fk;
+	}
 
-	public String getFilters_table() { return filters_table; }
-	public void setFilters_table(String filters_table) { this.filters_table = filters_table; }
+	public void setLeft_menu_id_fk(String left_menu_id_fk) {
+		this.left_menu_id_fk = left_menu_id_fk;
+	}
 
-	public String getFilters_table_alias_name() { return filters_table_alias_name; }
-	public void setFilters_table_alias_name(String v) { this.filters_table_alias_name = v; }
+	public String getFilters_table() {
+		return filters_table;
+	}
 
-	public String getFilter_label_name() { return filter_label_name; }
-	public void setFilter_label_name(String filter_label_name) { this.filter_label_name = filter_label_name; }
+	public void setFilters_table(String filters_table) {
+		this.filters_table = filters_table;
+	}
 
-	public String getFilter_column_id() { return filter_column_id; }
-	public void setFilter_column_id(String filter_column_id) { this.filter_column_id = filter_column_id; }
+	public String getFilters_table_alias_name() {
+		return filters_table_alias_name;
+	}
 
-	public String getFilter_column_name() { return filter_column_name; }
-	public void setFilter_column_name(String filter_column_name) { this.filter_column_name = filter_column_name; }
+	public void setFilters_table_alias_name(String v) {
+		this.filters_table_alias_name = v;
+	}
 
-	public String getDefault_filter_column() { return default_filter_column; }
-	public void setDefault_filter_column(String v) { this.default_filter_column = v; }
+	public String getFilter_label_name() {
+		return filter_label_name;
+	}
 
-	public String getDefault_filter_value() { return default_filter_value; }
-	public void setDefault_filter_value(String v) { this.default_filter_value = v; }
+	public void setFilter_label_name(String filter_label_name) {
+		this.filter_label_name = filter_label_name;
+	}
 
-	public String getSelected_value() { return selected_value; }
-	public void setSelected_value(String selected_value) { this.selected_value = selected_value; }
+	public String getFilter_column_id() {
+		return filter_column_id;
+	}
 
-	public String getQuery_for_filter_options() { return query_for_filter_options; }
-	public void setQuery_for_filter_options(String v) { this.query_for_filter_options = v; }
-	
-	public String getQuery_type() { return query_type; }
-	public void setQuery_type(String v) { this.query_type = v; }
+	public void setFilter_column_id(String filter_column_id) {
+		this.filter_column_id = filter_column_id;
+	}
 
-	public String getUnion_all() { return union_all; }
-	public void setUnion_all(String union_all) { this.union_all = union_all; }
+	public String getFilter_column_name() {
+		return filter_column_name;
+	}
 
-	public String getOrder_by() { return order_by; }
-	public void setOrder_by(String order_by) { this.order_by = order_by; }
+	public void setFilter_column_name(String filter_column_name) {
+		this.filter_column_name = filter_column_name;
+	}
 
-	public String getIs_first_option_selected() { return is_first_option_selected; }
-	public void setIs_first_option_selected(String v) { this.is_first_option_selected = v; }
+	public String getDefault_filter_column() {
+		return default_filter_column;
+	}
+
+	public void setDefault_filter_column(String v) {
+		this.default_filter_column = v;
+	}
+
+	public String getDefault_filter_value() {
+		return default_filter_value;
+	}
+
+	public void setDefault_filter_value(String v) {
+		this.default_filter_value = v;
+	}
+
+	public String getSelected_value() {
+		return selected_value;
+	}
+
+	public void setSelected_value(String selected_value) {
+		this.selected_value = selected_value;
+	}
+
+	public String getQuery_for_filter_options() {
+		return query_for_filter_options;
+	}
+
+	public void setQuery_for_filter_options(String v) {
+		this.query_for_filter_options = v;
+	}
+
+	public String getQuery_type() {
+		return query_type;
+	}
+
+	public void setQuery_type(String v) {
+		this.query_type = v;
+	}
+
+	public String getUnion_all() {
+		return union_all;
+	}
+
+	public void setUnion_all(String union_all) {
+		this.union_all = union_all;
+	}
+
+	public String getOrder_by() {
+		return order_by;
+	}
+
+	public void setOrder_by(String order_by) {
+		this.order_by = order_by;
+	}
+
+	public String getIs_first_option_selected() {
+		return is_first_option_selected;
+	}
+
+	public void setIs_first_option_selected(String v) {
+		this.is_first_option_selected = v;
+	}
 
 }

@@ -34,7 +34,7 @@ public class ContractResponsibleExecutivesDaoImpl implements ContractResponsible
 		List<TrainingType> objList = null;
 		try {
 			String qry = "SELECT  project_id_fk, project_name, STRING_AGG(u.user_name , ',') user_name,STRING_AGG(u.user_id , ',') user_id FROM contractexecutives re\n"
-					+ "LEFT JOIN [user] u on re.executive_user_id_fk = u.user_id\n"
+					+ "LEFT JOIN \"user\" u on re.executive_user_id_fk = u.user_id\n"
 					+ "left join project p on re.project_id_fk = p.project_id\n"
 					+ "GROUP BY re.project_id_fk, p.project_name;";
 			
@@ -198,11 +198,14 @@ public class ContractResponsibleExecutivesDaoImpl implements ContractResponsible
 			String qry = "	select distinct user_id,user_name,designation from( " + 
 					"	select distinct ur.user_id,ur.user_name,w.project_id,ur.designation from project w " + 
 					"	inner join contract c on c.project_id_fk=w.project_id " + 
-					"	left join [user] u on c.hod_user_id_fk = u.user_id  " + 
-					"	left join [user] ur on u.user_id = ur.reporting_to_id_srfk  " + 
-					"   left join [user] us on c.dy_hod_user_id_fk = us.user_id "+
-					"   left join [user] ur1 on ur1.user_id = us.reporting_to_id_srfk  " + 					
+					"	left join \"user\" u on c.hod_user_id_fk = u.user_id  " + 
+					"	left join \"user\" ur on u.user_id = ur.reporting_to_id_srfk  " + 
+					"   left join \"user\" us on c.dy_hod_user_id_fk = us.user_id "+
+					"   left join \"user\" ur1 on ur1.user_id = us.reporting_to_id_srfk  " + 					
 					"	where  ur.user_name is not null) as a where 0=0 ";
+			
+			System.out.println(qry);
+			System.out.println(obj.getProject_id_fk());
 
 			int arrSize = 0;
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {

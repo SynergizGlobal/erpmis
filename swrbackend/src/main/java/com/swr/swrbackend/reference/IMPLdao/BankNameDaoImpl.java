@@ -121,26 +121,28 @@ public class BankNameDaoImpl implements BankNameDao{
 		boolean flag = false;
 		int count = 0;
 		try {
-			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
-			List<Bank> tablesList = getTablesList(obj);
-			List<Bank> list = getDataDetails(obj);
-			obj.setBankNameList(list);
+			NamedParameterJdbcTemplate namedParamJdbcTemplate =
+			        new NamedParameterJdbcTemplate(dataSource);
 
-			String disableQry = "Alter Table bank_name NOCHECK Constraint All ";
-			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			namedParamJdbcTemplate.update(disableQry, paramSource);	
-			
-			String  updatereferenceTableQry = "UPDATE bank_name SET bank_name= :bank_name_new WHERE bank_name= :bank_name_old " ;
-			paramSource = new BeanPropertySqlParameterSource(obj);		 
-			count = namedParamJdbcTemplate.update(updatereferenceTableQry, paramSource);	
-			
+			BeanPropertySqlParameterSource paramSource =
+			        new BeanPropertySqlParameterSource(obj);
+
+			String updatereferenceTableQry =
+			        "UPDATE bank_name SET bank_name = :bank_name_new WHERE bank_name = :bank_name_old";
+
+			count = namedParamJdbcTemplate.update(updatereferenceTableQry, paramSource);
+
 			for (Bank bObj : obj.getBankNameList()) {
-				
-				String updateTableQry = "UPDATE "+bObj.getTable_name()+" SET "+bObj.getColumn_name()+" =:bank_name_new WHERE "+bObj.getColumn_name()+"= :bank_name_old " ;
-				
-				 paramSource = new BeanPropertySqlParameterSource(obj);		 
-				 namedParamJdbcTemplate.update(updateTableQry, paramSource);	
-			}
+
+			    String updateTableQry =
+			            "UPDATE " + bObj.getTable_name() +
+			            " SET " + bObj.getColumn_name() +
+			            " = :bank_name_new WHERE " +
+			            bObj.getColumn_name() +
+			            " = :bank_name_old";
+
+			    namedParamJdbcTemplate.update(updateTableQry, paramSource);
+			}	
 			String  enableQry =	"Alter Table bank_name CHECK Constraint All";
 			paramSource = new BeanPropertySqlParameterSource(obj);	
 			namedParamJdbcTemplate.update(enableQry, paramSource);
@@ -158,17 +160,21 @@ public class BankNameDaoImpl implements BankNameDao{
 	private List<Bank> getTablesList(Bank obj) throws Exception {
 		List<Bank> tablesList = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as tName,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='bank_name' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno";
+			String qry =
+				    "SELECT " +
+				    "tc.table_name AS tName, " +
+				    "kcu.column_name AS column_name, " +
+				    "ccu.table_name AS referenced_table_name, " +
+				    "ccu.column_name AS referenced_column_name " +
+				    "FROM information_schema.table_constraints tc " +
+				    "JOIN information_schema.key_column_usage kcu " +
+				    "ON tc.constraint_name = kcu.constraint_name " +
+				    "AND tc.table_schema = kcu.table_schema " +
+				    "JOIN information_schema.constraint_column_usage ccu " +
+				    "ON tc.constraint_name = ccu.constraint_name " +
+				    "AND tc.table_schema = ccu.table_schema " +
+				    "WHERE tc.constraint_type='FOREIGN KEY' " +
+				    "AND ccu.table_name='bank_name'";
 			
 			tablesList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Bank>(Bank.class));	
 			for(Bank tName : tablesList) {
@@ -191,17 +197,21 @@ public class BankNameDaoImpl implements BankNameDao{
 	private List<Bank> getDataDetails(Bank obj) throws Exception {
 		List<Bank> list = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as TABLE_NAME,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='bank_name' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno";
+			String qry =
+				    "SELECT " +
+				    "tc.table_name AS table_name, " +
+				    "kcu.column_name AS column_name, " +
+				    "ccu.table_name AS referenced_table_name, " +
+				    "ccu.column_name AS referenced_column_name " +
+				    "FROM information_schema.table_constraints tc " +
+				    "JOIN information_schema.key_column_usage kcu " +
+				    "ON tc.constraint_name = kcu.constraint_name " +
+				    "AND tc.table_schema = kcu.table_schema " +
+				    "JOIN information_schema.constraint_column_usage ccu " +
+				    "ON tc.constraint_name = ccu.constraint_name " +
+				    "AND tc.table_schema = ccu.table_schema " +
+				    "WHERE tc.constraint_type='FOREIGN KEY' " +
+				    "AND ccu.table_name='bank_name'";
 			
 			 list = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Bank>(Bank.class));		
 		}catch(Exception e){ 
