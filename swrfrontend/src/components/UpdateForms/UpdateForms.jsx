@@ -42,9 +42,15 @@ export default function UpdateForms() {
       const res = await api.get(`${API_BASE_URL}/forms/api/getUpdateForms`, {
         withCredentials: true,
       });
-      setForms(res.data);
+      if (Array.isArray(res.data)) {
+        setForms(res.data);
+      } else {
+        console.error("Unexpected getUpdateForms response:", res.data);
+        setForms([]);
+      }
     } catch (err) {
       console.error("Error fetching forms:", err);
+      setForms([]);
     }
   };
 

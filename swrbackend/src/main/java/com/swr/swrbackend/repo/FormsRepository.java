@@ -81,7 +81,7 @@ public class FormsRepository implements IFormsRepository {
 				    f.display_in_mobile
 				FROM form f
 				WHERE parent_form_id_sr_fk <> f.form_id
-				  AND parent_form_id_sr_fk = ?
+				  AND parent_form_id_sr_fk = CAST(? AS integer)
 				  AND f.soft_delete_status_fk = ?
 				  AND (
 				      (SELECT COUNT(*) FROM form_access
@@ -126,7 +126,7 @@ public class FormsRepository implements IFormsRepository {
 			        f.display_in_mobile
 			    FROM form f
 			    WHERE parent_form_id_sr_fk <> f.form_id
-			      AND parent_form_id_sr_fk = ?
+			      AND parent_form_id_sr_fk = CAST(? AS integer)
 			      AND f.soft_delete_status_fk = ?
 			      AND (
 			          SELECT COUNT(*) 
