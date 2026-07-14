@@ -301,7 +301,7 @@ public class StructureRepository implements IStructureRepository {
 	public List<Structure> getResponsiblePeopleListForStructureForm(Structure obj) throws Exception {
 		List<Structure> objsList = null;
 		try {
-			String qry = "SELECT user_id,user_name,designation,department_fk FROM [user] u where user_name not like '%user%' and pmis_key_fk not like '%SGS%' and department_fk in('Engg','Elec','S&T')\r\n"
+			String qry = "SELECT user_id,user_name,designation,department_fk FROM \"user\" u where user_name not like '%user%' and pmis_key_fk not like '%SGS%' and department_fk in('Engg','Elec','S&T')\r\n"
 					+ "					ORDER BY \r\n" + "					case when user_type_fk='HOD' then 1\r\n"
 					+ "					when user_type_fk='DYHOD' then 2\r\n"
 					+ "					when user_type_fk='Officers ( Jr./Sr. Scale )' then 3\r\n"
@@ -345,8 +345,9 @@ public class StructureRepository implements IStructureRepository {
 					+ "   when u.designation='PE' then 49\r\n" + "   when u.designation='JE' then 50\r\n"
 					+ "   when u.designation='Demo-HOD-Elec' then 51\r\n"
 					+ "   when u.designation='Demo-HOD-Engg' then 52\r\n"
-					+ "   when u.designation='Demo-HOD-S&T' then 53\r\n" + "\r\n" + "   end asc";
-
+					+ "  WHEN u.designation = 'Demo-HOD-S&T' THEN 53 "
+					+ "  ELSE 999 "
+					+ "END ASC";
 			objsList = jdbcTemplate.query(qry, new BeanPropertyRowMapper<Structure>(Structure.class));
 		} catch (Exception e) {
 			throw new Exception(e);

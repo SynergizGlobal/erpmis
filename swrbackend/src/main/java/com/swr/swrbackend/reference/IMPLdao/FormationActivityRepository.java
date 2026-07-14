@@ -42,14 +42,13 @@ public class FormationActivityRepository {
         KeyHolder keyHolder = new GeneratedKeyHolder();
 
         jdbcTemplate.update(connection -> {
-            PreparedStatement ps = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            PreparedStatement ps = connection.prepareStatement(sql, new String[]{"id"});
             ps.setString(1, activity.getActivityName());
             return ps;
         }, keyHolder);
 
         return keyHolder.getKey().longValue();
     }
-
     public int update(FormationActivity activity) {
         String sql = "UPDATE formation_activities SET activity_name = ? WHERE id = ?";
 
