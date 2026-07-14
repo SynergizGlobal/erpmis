@@ -148,16 +148,21 @@ public class DrawingTypeDaoImpl implements DrawingTypeDao{
 
 		try {
 
-			String qry = "select object_name(fkx.fkeyid) as tName," +
-					" col_name(fkx.fkeyid,fkx.fkey) as COLUMN_NAME," +
-					" '' as CONSTRAINT_NAME," +
-					" object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME," +
-					" col_name(fkx.rkeyid,fkx.rkey) as REFERENCED_COLUMN_NAME " +
-					"from sysforeignkeys fkx " +
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name " +
-					"inner join sys.schemas s on s.schema_id=t.schema_id " +
-					"where object_name(fkx.rkeyid)='drawing_type' and s.name='dbo' " +
-					"order by object_name(fkx.fkeyid), fkx.keyno";
+			 String qry =
+		                "SELECT tc.table_name AS tName, " +
+		                "       kcu.column_name AS column_name, " +
+		                "       ccu.table_name AS referenced_table_name, " +
+		                "       ccu.column_name AS referenced_column_name " +
+		                "FROM information_schema.table_constraints tc " +
+		                "JOIN information_schema.key_column_usage kcu " +
+		                "  ON tc.constraint_name = kcu.constraint_name " +
+		                " AND tc.table_schema = kcu.table_schema " +
+		                "JOIN information_schema.constraint_column_usage ccu " +
+		                "  ON ccu.constraint_name = tc.constraint_name " +
+		                " AND ccu.table_schema = tc.table_schema " +
+		                "WHERE tc.constraint_type = 'FOREIGN KEY' " +
+		                "AND ccu.table_name = 'drawing_type' " +
+		                "ORDER BY tc.table_name";
 
 			tablesList = jdbcTemplate.query(qry,new BeanPropertyRowMapper<TrainingType>(TrainingType.class));	
 
@@ -188,17 +193,21 @@ public class DrawingTypeDaoImpl implements DrawingTypeDao{
 		List<TrainingType> list = null;
 
 		try {
-
-			String qry = "select object_name(fkx.fkeyid) as TABLE_NAME," +
-					" col_name(fkx.fkeyid,fkx.fkey) as COLUMN_NAME," +
-					" '' as CONSTRAINT_NAME," +
-					" object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME," +
-					" col_name(fkx.rkeyid,fkx.rkey) as REFERENCED_COLUMN_NAME " +
-					"from sysforeignkeys fkx " +
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name " +
-					"inner join sys.schemas s on s.schema_id=t.schema_id " +
-					"where object_name(fkx.rkeyid)='drawing_type' and s.name='dbo' " +
-					"order by object_name(fkx.fkeyid), fkx.keyno";
+			 String qry =
+		                "SELECT tc.table_name AS table_name, " +
+		                "       kcu.column_name AS column_name, " +
+		                "       ccu.table_name AS referenced_table_name, " +
+		                "       ccu.column_name AS referenced_column_name " +
+		                "FROM information_schema.table_constraints tc " +
+		                "JOIN information_schema.key_column_usage kcu " +
+		                "  ON tc.constraint_name = kcu.constraint_name " +
+		                " AND tc.table_schema = kcu.table_schema " +
+		                "JOIN information_schema.constraint_column_usage ccu " +
+		                "  ON ccu.constraint_name = tc.constraint_name " +
+		                " AND ccu.table_schema = tc.table_schema " +
+		                "WHERE tc.constraint_type = 'FOREIGN KEY' " +
+		                "AND ccu.table_name = 'drawing_type' " +
+		                "ORDER BY tc.table_name";
 
 			list = jdbcTemplate.query(qry,new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
 
@@ -225,9 +234,9 @@ public class DrawingTypeDaoImpl implements DrawingTypeDao{
 
 			obj.setdList(list);
 
-			String disableQry = "Alter Table drawing_type NOCHECK Constraint All";
+//			String disableQry = "Alter Table drawing_type NOCHECK Constraint All";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
-			namedParamJdbcTemplate.update(disableQry,paramSource);
+//			namedParamJdbcTemplate.update(disableQry,paramSource);
 
 			String updatereferenceTableQry =
 					"UPDATE drawing_type SET drawing_type=:value_new,drawing_type_code=:drawing_code_new WHERE drawing_type=:value_old";
@@ -237,11 +246,11 @@ public class DrawingTypeDaoImpl implements DrawingTypeDao{
 
 			for (TrainingType bObj : obj.getdList()) {
 
-				String updateTableQry =
-						"UPDATE "+bObj.getTable_name()+" SET "+bObj.getColumn_name()+"=:value_new WHERE "+bObj.getColumn_name()+"=:value_old";
-
-				paramSource = new BeanPropertySqlParameterSource(obj);
-				namedParamJdbcTemplate.update(updateTableQry,paramSource);
+//				String updateTableQry =
+//						"UPDATE "+bObj.getTable_name()+" SET "+bObj.getColumn_name()+"=:value_new WHERE "+bObj.getColumn_name()+"=:value_old";
+//
+//				paramSource = new BeanPropertySqlParameterSource(obj);
+//				namedParamJdbcTemplate.update(updateTableQry,paramSource);
 			}
 
 			String enableQry ="Alter Table drawing_type CHECK Constraint All";

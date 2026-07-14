@@ -36,10 +36,15 @@ public class DesignResponsibleExecutivesDaoImpl implements DesignResponsibleExec
 	public List<TrainingType> getExecutivesDetails(TrainingType obj) throws Exception {
 		List<TrainingType> objList = null;
 		try {
-			String qry = "SELECT  project_id_fk, project_name, STRING_AGG(u.user_name , ',') user_name,STRING_AGG(u.user_id , ',') user_id FROM designexecutives re\n"
-					+ "LEFT JOIN [user] u on re.executive_user_id_fk = u.user_id\n"
-					+ "left join project p on re.project_id_fk = p.project_id\n"
-					+ "GROUP BY re.project_id_fk, p.project_name;";
+			String qry =
+			        "SELECT re.project_id_fk, " +
+			        "       p.project_name, " +
+			        "       STRING_AGG(u.user_name, ',') AS user_name, " +
+			        "       STRING_AGG(u.user_id::text, ',') AS user_id " +
+			        "FROM designexecutives re " +
+			        "LEFT JOIN \"user\" u ON re.executive_user_id_fk = u.user_id " +
+			        "LEFT JOIN project p ON re.project_id_fk = p.project_id " +
+			        "GROUP BY re.project_id_fk, p.project_name";
 			
 			objList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
 		}catch(Exception e){ 
@@ -221,14 +226,26 @@ public class DesignResponsibleExecutivesDaoImpl implements DesignResponsibleExec
 	public List<TrainingType> getUsersDetails(TrainingType obj) throws Exception {
 		List<TrainingType> objList = null;
 		try {
-			String qry = "SELECT DISTINCT\n" + "    user_id,\n" + "    user_name,\n" + "    designation\n" + "FROM (\n"
-					+ "    SELECT DISTINCT\n" + "        ur.user_id,\n" + "        ur.user_name,\n"
-					+ "        p.project_id,\n" + "        ur.designation\n" + "    FROM project p\n"
-					+ "    INNER JOIN contract c\n" + "        ON c.project_id_fk = p.project_id\n"
-					+ "    LEFT JOIN [user] u\n" + "        ON c.hod_user_id_fk = u.user_id\n"
-					+ "    LEFT JOIN [user] ur\n" + "        ON u.user_id = ur.reporting_to_id_srfk\n"
-					+ "    WHERE ur.user_name IS NOT NULL\n" + ") AS a\n" + "WHERE 0 = 0";
-
+			
+			
+			String qry =
+			        "SELECT DISTINCT user_id, user_name, designation " +
+			        "FROM ( " +
+			        "   SELECT DISTINCT " +
+			        "       ur.user_id, " +
+			        "       ur.user_name, " +
+			        "       p.project_id, " +
+			        "       ur.designation " +
+			        "   FROM project p " +
+			        "   INNER JOIN contract c " +
+			        "       ON c.project_id_fk = p.project_id " +
+			        "   LEFT JOIN \"user\" u " +
+			        "       ON c.hod_user_id_fk = u.user_id " +
+			        "   LEFT JOIN \"user\" ur " +
+			        "       ON u.user_id = ur.reporting_to_id_srfk " +
+			        "   WHERE ur.user_name IS NOT NULL " +
+			        ") a " +
+			        "WHERE 1=1";
 			int arrSize = 0;
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				qry = qry + " and project_id = ? ";
@@ -241,6 +258,9 @@ public class DesignResponsibleExecutivesDaoImpl implements DesignResponsibleExec
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				pValues[i++] = obj.getProject_id_fk();
 			}
+			System.out.println("Project ID = " + obj.getProject_id_fk());
+			System.out.println("Query = " + qry);
+			System.out.println("Parameter = " + Arrays.toString(pValues));
 			
 			objList = jdbcTemplate.query( qry,pValues, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
 		}catch(Exception e){ 

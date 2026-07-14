@@ -153,17 +153,20 @@ public class IssueContractCategoryDaoIpml implements  IssueContractCategoryDao{
 	private List<TrainingType> getTablesList(TrainingType obj) throws Exception {
 		List<TrainingType> tablesList = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as tName,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='issue_contarct_category' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno";
+			String qry =
+				    "SELECT " +
+				    "    tc.table_name AS tName, " +
+				    "    kcu.column_name AS column_name, " +
+				    "    ccu.table_name AS referenced_table_name, " +
+				    "    ccu.column_name AS referenced_column_name " +
+				    "FROM information_schema.table_constraints tc " +
+				    "JOIN information_schema.key_column_usage kcu " +
+				    "    ON tc.constraint_name = kcu.constraint_name " +
+				    "JOIN information_schema.constraint_column_usage ccu " +
+				    "    ON ccu.constraint_name = tc.constraint_name " +
+				    "WHERE tc.constraint_type = 'FOREIGN KEY' " +
+				    "AND ccu.table_name = 'issue_contarct_category' " +
+				    "ORDER BY tc.table_name";
 			
 			tablesList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
 		}catch(Exception e){ 
@@ -177,17 +180,20 @@ public class IssueContractCategoryDaoIpml implements  IssueContractCategoryDao{
 	private List<TrainingType> getDataDetails(TrainingType obj) throws Exception {
 		List<TrainingType> list = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as TABLE_NAME,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='issue_contarct_category' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno";
+			String qry =
+				    "SELECT " +
+				    "    tc.table_name AS table_name, " +
+				    "    kcu.column_name AS column_name, " +
+				    "    ccu.table_name AS referenced_table_name, " +
+				    "    ccu.column_name AS referenced_column_name " +
+				    "FROM information_schema.table_constraints tc " +
+				    "JOIN information_schema.key_column_usage kcu " +
+				    "    ON tc.constraint_name = kcu.constraint_name " +
+				    "JOIN information_schema.constraint_column_usage ccu " +
+				    "    ON ccu.constraint_name = tc.constraint_name " +
+				    "WHERE tc.constraint_type = 'FOREIGN KEY' " +
+				    "AND ccu.table_name = 'issue_contarct_category' " +
+				    "ORDER BY tc.table_name";
 			
 			 list = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
 		}catch(Exception e){ 
@@ -205,9 +211,9 @@ public class IssueContractCategoryDaoIpml implements  IssueContractCategoryDao{
 			List<TrainingType> list = getDataDetails(obj);
 			obj.setdList(list);
 
-			String disableQry = "Alter Table issue_contarct_category NOCHECK Constraint All ";
+//			String disableQry = "Alter Table issue_contarct_category NOCHECK Constraint All ";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			namedParamJdbcTemplate.update(disableQry, paramSource);	
+//			namedParamJdbcTemplate.update(disableQry, paramSource);	
 			
 			String deleteQry = "delete from issue_contarct_category where issue_category_fk= :issue_category_fk_old";
 			paramSource = new BeanPropertySqlParameterSource(obj);		 
@@ -318,9 +324,9 @@ public class IssueContractCategoryDaoIpml implements  IssueContractCategoryDao{
 			     }
 			
 			}
-			String  enableQry =	"Alter Table issue_contarct_category CHECK Constraint All";
+//			String  enableQry =	"Alter Table issue_contarct_category CHECK Constraint All";
 			paramSource = new BeanPropertySqlParameterSource(obj);	
-			namedParamJdbcTemplate.update(enableQry, paramSource);	
+//			namedParamJdbcTemplate.update(enableQry, paramSource);	
 			if(count > 0) {
 				flag = true;
 			}
