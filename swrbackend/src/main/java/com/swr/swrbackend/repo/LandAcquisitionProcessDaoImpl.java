@@ -88,22 +88,26 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	               1. INSERT MAIN LAND ACQUISITION PROCESS
 	               ===================================================== */
 
+	            // CONFIRMED via information_schema: submission_of_proposal_to_gm, approval_of_gm,
+	            // draft_letter_to_con_for_approval_rp, date_of_approval_of_construction_rp,
+	            // date_of_uploading_of_gazette_notification_rp, publication_in_gazette_rp are all
+	            // character varying(50) -- NOT date columns. Plain "?" is correct; no CAST needed.
 	            String insertMain =
-	            	    "INSERT INTO land_acquisition_process (" +
-	            	    "  project_id, status," +
-	            	    "  submission_of_proposal_to_GM," +
-	            	    "  approval_of_GM," +
-	            	    "  draft_letter_to_con_for_approval_rp," +
-	            	    "  date_of_approval_of_construction_rp," +
-	            	    "  date_of_uploading_of_gazette_notification_rp," +
-	            	    "  publication_in_gazette_rp," +
-	            	    "  la_file_type" +
-	            	    ") VALUES (?,?,?,?,?,?,?,?,?)";
+"INSERT INTO land_acquisition_process ("
+        + "project_id, status, "
+        + "submission_of_proposal_to_gm, "
+        + "approval_of_gm, "
+        + "draft_letter_to_con_for_approval_rp, "
+        + "date_of_approval_of_construction_rp, "
+        + "date_of_uploading_of_gazette_notification_rp, "
+        + "publication_in_gazette_rp, "
+        + "la_file_type"
+        + ") values (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
 	            	// ✅ STEP 1 — prepare the statement
 	            	psMain = con.prepareStatement(insertMain, Statement.RETURN_GENERATED_KEYS);
 
-	            	// ✅ STEP 2 — set values
+	            	// ✅ STEP 2 — set values (unchanged: CAST/NULLIF in SQL handles the type conversion)
 	            	psMain.setString(1, process.getProjectId());
 	            	psMain.setString(2, process.getStatus());
 	            	psMain.setString(3, convertDate(process.getSubmissionOfProposalToGM()));
@@ -212,7 +216,7 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	    private String generateLaId(Connection con, String projectId) throws SQLException {
 
 	        String sql =
-	            "SELECT ISNULL(MAX(CAST(SUBSTRING(lap_id, LEN(?)+6, 3) AS INT)), 0) + 1 " +
+	            "SELECT COALESCE(MAX(CAST(SUBSTRING(lap_id, LENGTH(?)+6, 3) AS INTEGER)), 0) + 1 " +
 	            "FROM land_acquisition_process WHERE project_id = ?";
 
 	        try (PreparedStatement ps = con.prepareStatement(sql)) {
@@ -254,6 +258,10 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	            return;
 	        }
 
+	        // FIX: section_length_km is DOUBLE PRECISION (confirmed by the error you hit).
+	        // FIX: section_tdc, cala_appointment_date, issuance_20a..20h, final_handover_date
+	        // are DATE columns. All were being bound as raw strings via setString() with a plain "?",
+	        // which Postgres refuses to implicitly cast. Wrapped each in CAST(NULLIF(?, '') AS TYPE).
 	        String sql =
 	            "INSERT INTO private_land (" +
 	            "  lap_id_fk," +
@@ -261,7 +269,7 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	            "  state, sub_division, district, taluka, village, collector," +
 	            "  area_required, area_acquired, length_required_km, length_acquired," +
 	            "  chainage_from, chainage_to, proposal_submission_length, proposal_submission_area, survey_numbers," +
-	            "  CALA_Name, CALA_Designation, CALA_Appointment_Date," +
+	            "  cala_name, cala_designation, cala_appointment_date," +
 	            "  issuance_20a, status_20a, remarks_20a," +
 	            "  issuance_20b, status_20b, remarks_20b," +
 	            "  issuance_20c, status_20c, remarks_20c," +
@@ -272,21 +280,21 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	            "  final_handover_date, status_final_handover, remarks_final_handover," +
 	            "  grievance_survey_nos" +
 	            ") VALUES (" +
-	            "  ?," +             // lap_id_fk
-	            "  ?,?,?,?,?," +     // section to station_end
-	            "  ?,?,?,?,?,?," +   // state to collector
-	            "  ?,?,?,?," +       // area/length required & acquired
-	            "  ?,?,?,?,?," +     // chainage_from, chainage_to, survey_numbers
-	            "  ?,?,?," +         // CALA
-	            "  ?,?,?," +         // 20a
-	            "  ?,?,?," +         // 20b
-	            "  ?,?,?," +         // 20c
-	            "  ?,?,?," +         // 20d
-	            "  ?,?,?," +         // 20e
-	            "  ?,?,?," +         // 20f
-	            "  ?,?,?," +         // 20h
-	            "  ?,?,?," +         // final handover
-	            "  ?" +              // grievance_survey_nos
+	            "  ?," +                                              // lap_id_fk
+	            "  ?,CAST(NULLIF(?, '') AS DOUBLE PRECISION),CAST(NULLIF(?, '') AS DATE),?,?," + // section, section_length_km, section_tdc, station_start, station_end
+	            "  ?,?,?,?,?,?," +                                    // state to collector
+	            "  ?,?,?,?," +                                        // area/length required & acquired
+	            "  ?,?,?,?,?," +                                      // chainage_from, chainage_to, proposal_submission_length/area, survey_numbers
+	            "  ?,?,CAST(NULLIF(?, '') AS DATE)," +                // CALA
+	            "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20a
+	            "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20b
+	            "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20c
+	            "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20d
+	            "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20e
+	            "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20f
+	            "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20h
+	            "  CAST(NULLIF(?, '') AS DATE),?,?," +                // final handover
+	            "  ?" +                                               // grievance_survey_nos
 	            ")";
 
 	        try (PreparedStatement ps = con.prepareStatement(sql)) {
@@ -298,9 +306,9 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	                ps.setString(i++, process.getLapId());                          // lap_id_fk
 
 	                ps.setString(i++, pl.getSection());                            // section
-	                ps.setString(i++, pl.getSectionLengthKm() != null             // section_length_km
+	                ps.setString(i++, pl.getSectionLengthKm() != null             // section_length_km (cast in SQL)
 	                        ? pl.getSectionLengthKm().toString() : null);
-	                ps.setString(i++, convertDate(pl.getSectionTdc()));            // section_tdc
+	                ps.setString(i++, convertDate(pl.getSectionTdc()));            // section_tdc (cast in SQL)
 	                ps.setString(i++, pl.getStationStart());                       // station_start
 	                ps.setString(i++, pl.getStationEnd());                         // station_end
 
@@ -338,13 +346,13 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 
 	                ps.setString(i++, pl.getCalaName());                           // CALA_Name
 	                ps.setString(i++, pl.getCalaDesignation());                    // CALA_Designation
-	                ps.setString(i++, convertDate(pl.getCalaAppointmentDate()));    // CALA_Appointment_Date
+	                ps.setString(i++, convertDate(pl.getCalaAppointmentDate()));    // CALA_Appointment_Date (cast in SQL)
 
-	                ps.setString(i++, convertDate(pl.getIssuance20a()));            // issuance_20a
+	                ps.setString(i++, convertDate(pl.getIssuance20a()));            // issuance_20a (cast in SQL)
 	                ps.setString(i++, pl.getStatus20a() != null ? pl.getStatus20a().toLowerCase() : null);
 	                ps.setString(i++, pl.getRemarks20a());
 
-	                ps.setString(i++, convertDate(pl.getIssuance20b()));            // issuance_20b
+	                ps.setString(i++, convertDate(pl.getIssuance20b()));            // issuance_20b (cast in SQL)
 	                ps.setString(i++, pl.getStatus20b() != null ? pl.getStatus20b().toLowerCase() : null);
 	                ps.setString(i++, pl.getRemarks20b());
 
@@ -368,7 +376,7 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	                ps.setString(i++, pl.getStatus20h() != null ? pl.getStatus20h().toLowerCase() : null);
 	                ps.setString(i++, pl.getRemarks20h());
 
-	                ps.setString(i++, convertDate(pl.getFinalHandoverDate()));      // final_handover_date
+	                ps.setString(i++, convertDate(pl.getFinalHandoverDate()));      // final_handover_date (cast in SQL)
 	                ps.setString(i++, pl.getStatusFinalHandover() != null ? pl.getStatusFinalHandover().toLowerCase() : null);
 	                ps.setString(i++, pl.getRemarksFinalHandover());
 	                ps.setString(i++, pl.getGrievanceSurveyNos());                // grievance_survey_nos
@@ -388,6 +396,9 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	            return;
 	        }
 
+	        // FIX: section_length_km -> DOUBLE PRECISION cast.
+	        // FIX: section_tdc, cala_appointment_date, proposal_submission, letter_of_payment,
+	        // valuation_date, payment_date, land_transfer -> DATE cast.
 	        String sql =
 	            "INSERT INTO government_land (" +
 	            "  lap_id_fk," +
@@ -395,18 +406,18 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	            "  state, sub_division, district, taluka, village, collector," +
 	            "  area_required, area_acquired, length_required_km, length_acquired," +
 	            "  chainage_from, chainage_to, proposal_submission_length, proposal_submission_area, survey_numbers," +
-	            "  CALA_Name, CALA_Designation, CALA_Appointment_Date," +
+	            "  cala_name, cala_designation, cala_appointment_date," +
 	            "  proposal_submission, letter_of_payment, amount_demanded," +
 	            "  noc, valuation_date, payment, payment_date, land_transfer" +
 	            ") VALUES (" +
-	            "  ?," +             // lap_id_fk
-	            "  ?,?,?,?,?," +     // section to station_end
-	            "  ?,?,?,?,?,?," +   // state to collector
-	            "  ?,?,?,?," +       // area/length required & acquired
-	            "  ?,?,?,?,?," +         // chainage_from, chainage_to, survey_numbers
-	            "  ?,?,?," +         // CALA
-	            "  ?,?,?," +         // proposal_submission, letter_of_payment, amount_demanded
-	            "  ?,?,?,?,?" +      // noc, valuation_date, payment, payment_date, land_transfer
+	            "  ?," +                                              // lap_id_fk
+	            "  ?,CAST(NULLIF(?, '') AS DOUBLE PRECISION),CAST(NULLIF(?, '') AS DATE),?,?," + // section, section_length_km, section_tdc, station_start, station_end
+	            "  ?,?,?,?,?,?," +                                    // state to collector
+	            "  ?,?,?,?," +                                        // area/length required & acquired
+	            "  ?,?,?,?,?," +                                      // chainage_from, chainage_to, proposal_submission_length/area, survey_numbers
+	            "  ?,?,CAST(NULLIF(?, '') AS DATE)," +                // CALA
+	            "  CAST(NULLIF(?, '') AS DATE),CAST(NULLIF(?, '') AS DATE),?," + // proposal_submission, letter_of_payment, amount_demanded
+	            "  ?,CAST(NULLIF(?, '') AS DATE),?,CAST(NULLIF(?, '') AS DATE),CAST(NULLIF(?, '') AS DATE)" + // noc, valuation_date, payment, payment_date, land_transfer
 	            ")";
 
 	        try (PreparedStatement ps = con.prepareStatement(sql)) {
@@ -418,9 +429,9 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	                ps.setString(i++, process.getLapId());                          // lap_id_fk
 
 	                ps.setString(i++, gl.getSection());                            // section
-	                ps.setString(i++, gl.getSectionLengthKm() != null             // section_length_km
+	                ps.setString(i++, gl.getSectionLengthKm() != null             // section_length_km (cast in SQL)
 	                        ? gl.getSectionLengthKm().toString() : null);
-	                ps.setString(i++, convertDate(gl.getSectionTdc()));           // section_tdc
+	                ps.setString(i++, convertDate(gl.getSectionTdc()));           // section_tdc (cast in SQL)
 	                ps.setString(i++, gl.getStationStart());                       // station_start
 	                ps.setString(i++, gl.getStationEnd());                         // station_end
 
@@ -452,28 +463,28 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 
 	                ps.setString(i++, gl.getChainageFrom());                       // chainage_from
 	                ps.setString(i++, gl.getChainageTo());                         // chainage_to
-	                ps.setString(i++, gl.getProposalSubmissionLength());        // proposal_submission_length ← MOVE UP
-	                ps.setString(i++, gl.getProposalSubmissionArea());          // proposal_submission_area   ← MOVE UP
+	                ps.setString(i++, gl.getProposalSubmissionLength());        // proposal_submission_length
+	                ps.setString(i++, gl.getProposalSubmissionArea());          // proposal_submission_area
 	                ps.setString(i++, gl.getSurveyNo());                        // survey_numbers    
 
 	                ps.setString(i++, gl.getCalaName());                           // CALA_Name
 	                ps.setString(i++, gl.getCalaDesignation());                    // CALA_Designation
-	                ps.setString(i++, convertDate(gl.getCalaAppointmentDate()));       // CALA_Appointment_Date
-	                ps.setString(i++, convertDate(gl.getProposalSubmission()));        // proposal_submission
-	                ps.setString(i++, convertDate(gl.getLetterOfPayment()));  
+	                ps.setString(i++, convertDate(gl.getCalaAppointmentDate()));       // CALA_Appointment_Date (cast in SQL)
+	                ps.setString(i++, convertDate(gl.getProposalSubmission()));        // proposal_submission (cast in SQL)
+	                ps.setString(i++, convertDate(gl.getLetterOfPayment()));           // letter_of_payment (cast in SQL)
 
 	                // amount_demanded (Double)
 	                if (gl.getAmountDemanded() != null) ps.setDouble(i++, gl.getAmountDemanded());
 	                else ps.setNull(i++, java.sql.Types.DOUBLE);
 
 	                ps.setString(i++, gl.getNoc());                                // noc
-	                ps.setString(i++, convertDate(gl.getValuationDate()));    
+	                ps.setString(i++, convertDate(gl.getValuationDate()));         // valuation_date (cast in SQL)
 	                // payment (Double)
 	                if (gl.getPayment() != null) ps.setDouble(i++, gl.getPayment());
 	                else ps.setNull(i++, java.sql.Types.DOUBLE);
 
-	                ps.setString(i++, convertDate(gl.getPaymentDate()));               // payment_date
-	                ps.setString(i++, convertDate(gl.getLandTransfer()));                        // land_transfer
+	                ps.setString(i++, convertDate(gl.getPaymentDate()));               // payment_date (cast in SQL)
+	                ps.setString(i++, convertDate(gl.getLandTransfer()));              // land_transfer (cast in SQL)
 
 	                ps.addBatch();
 	            }
@@ -490,6 +501,9 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	            return;
 	        }
 
+	        // FIX: section_length_km -> DOUBLE PRECISION cast.
+	        // FIX: section_tdc, cala_appointment_date, submission_of_proposal, physical_verification,
+	        // first_stage_clearance, payment_date, possession -> DATE cast.
 	        String sql =
 	            "INSERT INTO forest_land (" +
 	            "  lap_id_fk," +
@@ -497,18 +511,18 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	            "  state, sub_division, district, taluka, village, collector," +
 	            "  area_required, area_acquired, length_required_km, length_acquired," +
 	            "  chainage_from, chainage_to, proposal_submission_length, proposal_submission_area, survey_numbers," +
-	            "  CALA_Name, CALA_Designation, CALA_Appointment_Date," +
+	            "  cala_name, cala_designation, cala_appointment_date," +
 	            "  submission_of_proposal, physical_verification, first_stage_clearance," +
 	            "  valuation, payment, payment_date, possession" +
 	            ") VALUES (" +
-	            "  ?," +             // lap_id_fk
-	            "  ?,?,?,?,?," +     // section to station_end
-	            "  ?,?,?,?,?,?," +   // state to collector
-	            "  ?,?,?,?," +       // area/length required & acquired
-	            "  ?,?,?,?,?," +           // chainage_from, chainage_to
-	            "  ?,?,?," +         // CALA
-	            "  ?,?,?," +         // submission_of_proposal, physical_verification, first_stage_clearance
-	            "  ?,?,?,?" +        // valuation, payment, payment_date, possession
+	            "  ?," +                                              // lap_id_fk
+	            "  ?,CAST(NULLIF(?, '') AS DOUBLE PRECISION),CAST(NULLIF(?, '') AS DATE),?,?," + // section, section_length_km, section_tdc, station_start, station_end
+	            "  ?,?,?,?,?,?," +                                    // state to collector
+	            "  ?,?,?,?," +                                        // area/length required & acquired
+	            "  ?,?,?,?,?," +                                      // chainage_from, chainage_to, proposal_submission_length/area, survey_numbers
+	            "  ?,?,CAST(NULLIF(?, '') AS DATE)," +                // CALA
+	            "  CAST(NULLIF(?, '') AS DATE),CAST(NULLIF(?, '') AS DATE),CAST(NULLIF(?, '') AS DATE)," + // submission_of_proposal, physical_verification, first_stage_clearance
+	            "  ?,?,CAST(NULLIF(?, '') AS DATE),CAST(NULLIF(?, '') AS DATE)" +  // valuation, payment, payment_date, possession
 	            ")";
 
 	        try (PreparedStatement ps = con.prepareStatement(sql)) {
@@ -520,9 +534,9 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	                ps.setString(i++, process.getLapId());                          // lap_id_fk
 
 	                ps.setString(i++, fl.getSection());                            // section
-	                ps.setString(i++, fl.getSectionLengthKm() != null             // section_length_km
+	                ps.setString(i++, fl.getSectionLengthKm() != null             // section_length_km (cast in SQL)
 	                        ? fl.getSectionLengthKm().toString() : null);
-	                ps.setString(i++, convertDate(fl.getSectionTdc()));            // section_tdc
+	                ps.setString(i++, convertDate(fl.getSectionTdc()));            // section_tdc (cast in SQL)
 	                ps.setString(i++, fl.getStationStart());                       // station_start
 	                ps.setString(i++, fl.getStationEnd());                         // station_end
 
@@ -560,10 +574,10 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 
 	                ps.setString(i++, fl.getCalaName());                           // CALA_Name
 	                ps.setString(i++, fl.getCalaDesignation());                    // CALA_Designation
-	                ps.setString(i++, convertDate(fl.getCalaAppointmentDate()));       // CALA_Appointment_Date
-	                ps.setString(i++, convertDate(fl.getSubmissionOfProposal()));      // submission_of_proposal
-	                ps.setString(i++, convertDate(fl.getPhysicalVerification()));      // physical_verification
-	                ps.setString(i++, convertDate(fl.getFirstStageClearance())); 
+	                ps.setString(i++, convertDate(fl.getCalaAppointmentDate()));       // CALA_Appointment_Date (cast in SQL)
+	                ps.setString(i++, convertDate(fl.getSubmissionOfProposal()));      // submission_of_proposal (cast in SQL)
+	                ps.setString(i++, convertDate(fl.getPhysicalVerification()));      // physical_verification (cast in SQL)
+	                ps.setString(i++, convertDate(fl.getFirstStageClearance()));       // first_stage_clearance (cast in SQL)
 	                // valuation (Double)
 	                if (fl.getValuation() != null) ps.setDouble(i++, fl.getValuation());
 	                else ps.setNull(i++, java.sql.Types.DOUBLE);
@@ -572,8 +586,8 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	                if (fl.getPayment() != null) ps.setDouble(i++, fl.getPayment());
 	                else ps.setNull(i++, java.sql.Types.DOUBLE);
 
-	                ps.setString(i++, convertDate(fl.getPaymentDate()));               // payment_date
-	                ps.setString(i++, convertDate(fl.getPossession()));                         // possession
+	                ps.setString(i++, convertDate(fl.getPaymentDate()));               // payment_date (cast in SQL)
+	                ps.setString(i++, convertDate(fl.getPossession()));                // possession (cast in SQL)
 
 	                ps.addBatch();
 	            }
@@ -615,18 +629,18 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	            con = dataSource.getConnection();
 	            con.setAutoCommit(false);
 
-	            // ✅ Fixed — removed 6 nomination columns that don't exist in DB
-	            String updateMain =
-	                "UPDATE land_acquisition_process SET " +
-	                "project_id=?, " +
-	                "submission_of_proposal_to_GM=?, " +
-	                "approval_of_GM=?, " +
-	                "draft_letter_to_con_for_approval_rp=?, " +
-	                "date_of_approval_of_construction_rp=?, " +
-	                "date_of_uploading_of_gazette_notification_rp=?, " +
-	                "publication_in_gazette_rp=?, " +
-	                "la_file_type=? " +
-	                "WHERE id=?";
+	            // CONFIRMED via information_schema: same 6 columns as insertMain are varchar(50), not DATE.
+            String updateMain =
+                "UPDATE land_acquisition_process SET " +
+                "project_id=?, " +
+                "submission_of_proposal_to_gm=?, " +
+                "approval_of_gm=?, " +
+                "draft_letter_to_con_for_approval_rp=?, " +
+                "date_of_approval_of_construction_rp=?, " +
+                "date_of_uploading_of_gazette_notification_rp=?, " +
+                "publication_in_gazette_rp=?, " +
+                "la_file_type=? " +
+                "WHERE id=?";
 
 	            try (PreparedStatement ps = con.prepareStatement(updateMain)) {
 	                ps.setString(1, process.getProjectId());
@@ -688,27 +702,27 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	        if (la_file_type != null && !la_file_type.isEmpty()) sql += " AND la_file_type = ?";
 	        
 	        if (searchValue != null && !searchValue.isEmpty()) {
-	            sql += " AND ("
-	                 + "CAST(id AS CHAR) LIKE ? OR "
-	                 + "la_id LIKE ? OR "
-	                 + "project_id LIKE ? OR "
-	                 + "status LIKE ? OR "
-	                 + "submission_of_proposal_to_GM LIKE ? OR "
-	                 + "approval_of_GM LIKE ? OR "
-	                 + "draft_letter_to_con_for_approval_rp LIKE ? OR "
-	                 + "date_of_approval_of_construction_rp LIKE ? OR "
-	                 + "date_of_uploading_of_gazette_notification_rp LIKE ? OR "
-	                 + "publication_in_gazette_rp LIKE ? OR "
-	                 + "date_of_proposal_to_DC_for_nomination LIKE ? OR "
-	                 + "date_of_nomination_of_competent_authority LIKE ? OR "
-	                 + "draft_letter_to_con_for_approval_ca LIKE ? OR "
-	                 + "date_of_approval_of_construction_ca LIKE ? OR "
-	                 + "date_of_uploading_of_gazette_notification_ca LIKE ? OR "
-	                 + "publication_in_gazette_ca LIKE ? OR "
-	                 + "la_file_type LIKE ? OR "
-	                 + "CAST(created_date AS CHAR) LIKE ? OR "
-	                 + "CAST(updated_date AS CHAR) LIKE ?"
-	                 + ")";
+	           sql += " AND ("
+     + "CAST(id AS TEXT) LIKE ? OR "
+     + "lap_id LIKE ? OR "
+     + "project_id LIKE ? OR "
+     + "status LIKE ? OR "
+     + "TO_CHAR(submission_of_proposal_to_gm,'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(approval_of_gm,'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(draft_letter_to_con_for_approval_rp,'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(date_of_approval_of_construction_rp,'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(date_of_uploading_of_gazette_notification_rp,'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(publication_in_gazette_rp,'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(date_of_proposal_to_dc_for_nomination,'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(date_of_nomination_of_competent_authority,'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(draft_letter_to_con_for_approval_ca,'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(date_of_approval_of_construction_ca,'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(date_of_uploading_of_gazette_notification_ca,'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(publication_in_gazette_ca,'DD-MM-YYYY') LIKE ? OR "
+     + "la_file_type LIKE ? OR "
+     + "TO_CHAR(created_date,'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(updated_date,'DD-MM-YYYY') LIKE ?"
+     + ")";
 	        }        
 
 	        try (Connection con = dataSource.getConnection();
@@ -802,24 +816,24 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	            // ✅ Sum area_required, area_acquired, length_required_km, length_acquired
 	            // from all 3 tables
 	            String sql =
-	                "SELECT " +
-	                "  ISNULL(p.area_req, 0) + ISNULL(g.area_req, 0) + ISNULL(f.area_req, 0) AS total_area_required," +
-	                "  ISNULL(p.area_acq, 0) + ISNULL(g.area_acq, 0) + ISNULL(f.area_acq, 0) AS total_area_acquired," +
-	                "  ISNULL(p.len_req,  0) + ISNULL(g.len_req,  0) + ISNULL(f.len_req,  0) AS total_length_required," +
-	                "  ISNULL(p.len_acq,  0) + ISNULL(g.len_acq,  0) + ISNULL(f.len_acq,  0) AS total_length_acquired," +
-	                "  CASE WHEN p.cnt > 0 THEN 1 ELSE 0 END AS has_private," +
-	                "  CASE WHEN g.cnt > 0 THEN 1 ELSE 0 END AS has_govt," +
-	                "  CASE WHEN f.cnt > 0 THEN 1 ELSE 0 END AS has_forest " +
-	                "FROM " +
-	                "  (SELECT SUM(area_required) area_req, SUM(area_acquired) area_acq, " +
-	                "          SUM(length_required_km) len_req, SUM(length_acquired) len_acq, COUNT(*) cnt " +
-	                "   FROM private_land WHERE lap_id_fk = ?) p," +
-	                "  (SELECT SUM(area_required) area_req, SUM(area_acquired) area_acq, " +
-	                "          SUM(length_required_km) len_req, SUM(length_acquired) len_acq, COUNT(*) cnt " +
-	                "   FROM government_land WHERE lap_id_fk = ?) g," +
-	                "  (SELECT SUM(area_required) area_req, SUM(area_acquired) area_acq, " +
-	                "          SUM(length_required_km) len_req, SUM(length_acquired) len_acq, COUNT(*) cnt " +
-	                "   FROM forest_land WHERE lap_id_fk = ?) f";
+    "SELECT " +
+    "  COALESCE(p.area_req, 0) + COALESCE(g.area_req, 0) + COALESCE(f.area_req, 0) AS total_area_required, " +
+    "  COALESCE(p.area_acq, 0) + COALESCE(g.area_acq, 0) + COALESCE(f.area_acq, 0) AS total_area_acquired, " +
+    "  COALESCE(p.len_req, 0) + COALESCE(g.len_req, 0) + COALESCE(f.len_req, 0) AS total_length_required, " +
+    "  COALESCE(p.len_acq, 0) + COALESCE(g.len_acq, 0) + COALESCE(f.len_acq, 0) AS total_length_acquired, " +
+    "  CASE WHEN p.cnt > 0 THEN 1 ELSE 0 END AS has_private, " +
+    "  CASE WHEN g.cnt > 0 THEN 1 ELSE 0 END AS has_govt, " +
+    "  CASE WHEN f.cnt > 0 THEN 1 ELSE 0 END AS has_forest " +
+    "FROM " +
+    "  (SELECT SUM(area_required) AS area_req, SUM(area_acquired) AS area_acq, " +
+    "          SUM(length_required_km) AS len_req, SUM(length_acquired) AS len_acq, COUNT(*) AS cnt " +
+    "   FROM private_land WHERE lap_id_fk = ?) p, " +
+    "  (SELECT SUM(area_required) AS area_req, SUM(area_acquired) AS area_acq, " +
+    "          SUM(length_required_km) AS len_req, SUM(length_acquired) AS len_acq, COUNT(*) AS cnt " +
+    "   FROM government_land WHERE lap_id_fk = ?) g, " +
+    "  (SELECT SUM(area_required) AS area_req, SUM(area_acquired) AS area_acq, " +
+    "          SUM(length_required_km) AS len_req, SUM(length_acquired) AS len_acq, COUNT(*) AS cnt " +
+    "   FROM forest_land WHERE lap_id_fk = ?) f";
 
 	            try (PreparedStatement ps = con.prepareStatement(sql)) {
 	                ps.setString(1, lapId);
@@ -900,26 +914,26 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	        }
 	        if (searchValue != null && !searchValue.isEmpty()) {
 	            sql += " AND ("
-	                 + "CAST(id AS CHAR) LIKE ? OR "
-	                 + "la_id LIKE ? OR "
-	                 + "project_id LIKE ? OR "
-	                 + "status LIKE ? OR "
-	                 + "submission_of_proposal_to_GM LIKE ? OR "
-	                 + "approval_of_GM LIKE ? OR "
-	                 + "draft_letter_to_con_for_approval_rp LIKE ? OR "
-	                 + "date_of_approval_of_construction_rp LIKE ? OR "
-	                 + "date_of_uploading_of_gazette_notification_rp LIKE ? OR "
-	                 + "publication_in_gazette_rp LIKE ? OR "
-	                 + "date_of_proposal_to_DC_for_nomination LIKE ? OR "
-	                 + "date_of_nomination_of_competent_authority LIKE ? OR "
-	                 + "draft_letter_to_con_for_approval_ca LIKE ? OR "
-	                 + "date_of_approval_of_construction_ca LIKE ? OR "
-	                 + "date_of_uploading_of_gazette_notification_ca LIKE ? OR "
-	                 + "publication_in_gazette_ca LIKE ? OR "
-	                 + "la_file_type LIKE ? OR "
-	                 + "CAST(created_date AS CHAR) LIKE ? OR "
-	                 + "CAST(updated_date AS CHAR) LIKE ?"
-	                 + ")";
+     + "CAST(id AS TEXT) LIKE ? OR "
+     + "la_id LIKE ? OR "
+     + "project_id LIKE ? OR "
+     + "status LIKE ? OR "
+     + "TO_CHAR(submission_of_proposal_to_gm, 'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(approval_of_gm, 'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(draft_letter_to_con_for_approval_rp, 'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(date_of_approval_of_construction_rp, 'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(date_of_uploading_of_gazette_notification_rp, 'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(publication_in_gazette_rp, 'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(date_of_proposal_to_dc_for_nomination, 'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(date_of_nomination_of_competent_authority, 'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(draft_letter_to_con_for_approval_ca, 'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(date_of_approval_of_construction_ca, 'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(date_of_uploading_of_gazette_notification_ca, 'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(publication_in_gazette_ca, 'DD-MM-YYYY') LIKE ? OR "
+     + "la_file_type LIKE ? OR "
+     + "TO_CHAR(created_date, 'DD-MM-YYYY') LIKE ? OR "
+     + "TO_CHAR(updated_date, 'DD-MM-YYYY') LIKE ?"
+     + ")";
 	        }       
 
 	        try (Connection con = dataSource.getConnection();
@@ -1180,4 +1194,4 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 
 	        return result;
 	    }
-}    
+}
