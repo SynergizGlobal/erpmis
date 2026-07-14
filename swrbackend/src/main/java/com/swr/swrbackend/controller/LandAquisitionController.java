@@ -244,7 +244,35 @@ public class LandAquisitionController {
 		}
 		return earthWorkList;
 	}
-
+	
+	@GetMapping("/ajax/getLandSectionDetails")
+	public List<LandAcquisition> getLandSectionDetails(
+	        @RequestParam String project_id_fk,
+	        @RequestParam String type_of_land,
+	        HttpSession session) throws Exception {
+	    
+	    System.out.println("=== getLandSectionDetails REST called ===");
+	    System.out.println("project_id_fk: " + project_id_fk);
+	    System.out.println("type_of_land: " + type_of_land);
+	    
+	    LandAcquisition obj = new LandAcquisition();
+	    obj.setProject_id_fk(project_id_fk);
+	    obj.setType_of_land(type_of_land);
+	    User uObj = (User) session.getAttribute("user");
+	    obj.setUser_type_fk(uObj.getUserTypeFk());
+	    obj.setUser_role_code(userService.getRoleCode(uObj.getUserRoleNameFk()));
+	    obj.setUser_id(uObj.getUserId());
+	    
+	    List<LandAcquisition> result = landAquisitionService.getLandSectionDetails(obj);
+	    
+	    System.out.println("Result size: " + (result != null ? result.size() : "NULL"));
+	    if (result != null && !result.isEmpty()) {
+	        System.out.println("First row section: " + result.get(0).getSection());
+	        System.out.println("First row district: " + result.get(0).getDistrict());
+	    }
+	    
+	    return result;
+	}
 	@PostMapping("/ajax/getStatussFilterListInLandAcquisition")
 	public List<LandAcquisition> getProjectsList(@RequestBody LandAcquisition obj, HttpSession session) {
 		List<LandAcquisition> projectsList = null;
@@ -442,6 +470,291 @@ public class LandAquisitionController {
 		return landAquisitionService.getLandAcquisitionForm(obj);
 	}
 
+	@PostMapping("/add-land-acquisition")
+	public boolean addLandAcquisition(@ModelAttribute LandAcquisition obj, HttpSession session) throws Exception {
+		// ModelAndView model = new ModelAndView();
+		// try{
+		// model.setViewName("redirect:/land-acquisition");
+		User uObj = (User) session.getAttribute("user");
+		;
+
+		obj.setCreated_by_user_id_fk(uObj.getUserId());
+		obj.setUser_id(uObj.getUserId());
+		obj.setUser_name(uObj.getUserName());
+		obj.setDesignation(uObj.getDesignation());
+
+		obj.setProposal_submission_date_to_collector(DateParser.parse(obj.getProposal_submission_date_to_collector()));
+		obj.setJm_fee_letter_received_date(DateParser.parse(obj.getJm_fee_letter_received_date()));
+		obj.setJm_fee_paid_date(DateParser.parse(obj.getJm_fee_paid_date()));
+		obj.setJm_start_date(DateParser.parse(obj.getJm_start_date()));
+		obj.setJm_completion_date(DateParser.parse(obj.getJm_completion_date()));
+		obj.setJm_sheet_date_to_sdo(DateParser.parse(obj.getJm_sheet_date_to_sdo()));
+
+		obj.setForest_online_submission(DateParser.parse(obj.getForest_online_submission()));
+		obj.setForest_submission_date_to_dycfo(DateParser.parse(obj.getForest_submission_date_to_dycfo()));
+		obj.setForest_submission_date_to_ccf_thane(DateParser.parse(obj.getForest_submission_date_to_ccf_thane()));
+		obj.setForest_submission_date_to_nodal_officer(
+				DateParser.parse(obj.getForest_submission_date_to_nodal_officer()));
+		obj.setForest_submission_date_to_revenue_secretary_mantralaya(
+				DateParser.parse(obj.getForest_submission_date_to_revenue_secretary_mantralaya()));
+		obj.setForest_submission_date_to_regional_office_nagpur(
+				DateParser.parse(obj.getForest_submission_date_to_regional_office_nagpur()));
+		obj.setForest_date_of_approval_by_regional_office_nagpur(
+				DateParser.parse(obj.getForest_date_of_approval_by_regional_office_nagpur()));
+		obj.setForest_valuation_by_dycfo(DateParser.parse(obj.getForest_valuation_by_dycfo()));
+		obj.setForest_approval_for_payment(DateParser.parse(obj.getForest_approval_for_payment()));
+		obj.setForest_payment_date(DateParser.parse(obj.getForest_payment_date()));
+		obj.setForest_possession_date(DateParser.parse(obj.getForest_possession_date()));
+
+		obj.setProposal_submission(DateParser.parse(obj.getProposal_submission()));
+		obj.setLetter_for_payment(DateParser.parse(obj.getLetter_for_payment()));
+		obj.setApproval_for_payment(DateParser.parse(obj.getApproval_for_payment()));
+		obj.setPayment_date(DateParser.parse(obj.getPayment_date()));
+		obj.setPossession_date(DateParser.parse(obj.getPossession_date()));
+		obj.setValuation_date(DateParser.parse(obj.getValuation_date()));
+
+		obj.setPlanned_date_of_possession(DateParser.parse(obj.getPlanned_date_of_possession()));
+
+		obj.setRailway_online_submission(DateParser.parse(obj.getRailway_online_submission()));
+		obj.setRailway_submission_date_to_DyCFO(DateParser.parse(obj.getRailway_submission_date_to_DyCFO()));
+		obj.setRailway_submission_date_to_CCF_Thane(DateParser.parse(obj.getRailway_submission_date_to_CCF_Thane()));
+		obj.setRailway_submission_date_to_nodal_officer_CCF_Nagpur(
+				DateParser.parse(obj.getRailway_submission_date_to_nodal_officer_CCF_Nagpur()));
+		obj.setRailway_submission_date_to_revenue_secretary_mantralaya(
+				DateParser.parse(obj.getRailway_submission_date_to_revenue_secretary_mantralaya()));
+		obj.setRailway_submission_date_to_regional_office_nagpur(
+				DateParser.parse(obj.getRailway_submission_date_to_regional_office_nagpur()));
+		obj.setRailway_date_of_approval_by_Rregional_Office_agpur(
+				DateParser.parse(obj.getRailway_date_of_approval_by_Rregional_Office_agpur()));
+		obj.setRailway_valuation_by_DyCFO(DateParser.parse(obj.getRailway_valuation_by_DyCFO()));
+		obj.setRailway_approval_for_payment(DateParser.parse(obj.getRailway_approval_for_payment()));
+		obj.setRailway_payment_date(DateParser.parse(obj.getRailway_payment_date()));
+		obj.setRailway_possession_date(DateParser.parse(obj.getRailway_possession_date()));
+
+		obj.setConsent_from_owner(DateParser.parse(obj.getConsent_from_owner()));
+		obj.setLegal_search_report(DateParser.parse(obj.getLegal_search_report()));
+		obj.setDate_of_registration(DateParser.parse(obj.getDate_of_registration()));
+		obj.setDate_of_possession(DateParser.parse(obj.getDate_of_possession()));
+		obj.setForest_tree_survey(DateParser.parse(obj.getForest_tree_survey()));
+		obj.setForest_tree_valuation(DateParser.parse(obj.getForest_tree_valuation()));
+		obj.setHorticulture_tree_survey(DateParser.parse(obj.getHorticulture_tree_survey()));
+		obj.setHorticulture_tree_valuation(DateParser.parse(obj.getHorticulture_tree_valuation()));
+		obj.setStructure_survey(DateParser.parse(obj.getStructure_survey()));
+		obj.setStructure_valuation(DateParser.parse(obj.getStructure_valuation()));
+		obj.setBorewell_survey(DateParser.parse(obj.getBorewell_survey()));
+		obj.setBorewell_valuation(DateParser.parse(obj.getBorewell_valuation()));
+		obj.setDate_of_rfp_to_adtp(DateParser.parse(obj.getDate_of_rfp_to_adtp()));
+		obj.setDate_of_rate_fixation_of_land(DateParser.parse(obj.getDate_of_rate_fixation_of_land()));
+		obj.setSdo_demand_for_payment(DateParser.parse(obj.getSdo_demand_for_payment()));
+		obj.setDate_of_approval_for_payment(DateParser.parse(obj.getDate_of_approval_for_payment()));
+		obj.setPrivate_payment_date(DateParser.parse(obj.getPrivate_payment_date()));
+
+		obj.setSubmission_of_proposal_to_GM(DateParser.parse(obj.getSubmission_of_proposal_to_GM()));
+		obj.setApproval_of_GM(DateParser.parse(obj.getApproval_of_GM()));
+		obj.setDraft_letter_to_con_for_approval_rp(DateParser.parse(obj.getDraft_letter_to_con_for_approval_rp()));
+		obj.setDate_of_approval_of_construction_rp(DateParser.parse(obj.getDate_of_approval_of_construction_rp()));
+		obj.setDate_of_uploading_of_gazette_notification_rp(
+				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_rp()));
+		obj.setPublication_in_gazette_rp(DateParser.parse(obj.getPublication_in_gazette_rp()));
+
+		obj.setDate_of_proposal_to_DC_for_nomination(DateParser.parse(obj.getDate_of_proposal_to_DC_for_nomination()));
+		obj.setDate_of_nomination_of_competenta_authority(
+				DateParser.parse(obj.getDate_of_nomination_of_competenta_authority()));
+		obj.setDraft_letter_to_con_for_approval_ca(DateParser.parse(obj.getDraft_letter_to_con_for_approval_ca()));
+		obj.setDate_of_approval_of_construction_ca(DateParser.parse(obj.getDate_of_approval_of_construction_ca()));
+		obj.setDate_of_uploading_of_gazette_notification_ca(
+				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_ca()));
+		obj.setPublication_in_gazette_ca(DateParser.parse(obj.getPublication_in_gazette_ca()));
+		obj.setDate_of_submission_of_draft_notification_to_CALA(
+				DateParser.parse(obj.getDate_of_submission_of_draft_notification_to_CALA()));
+		obj.setApproval_of_CALA_20a(DateParser.parse(obj.getApproval_of_CALA_20a()));
+		obj.setDraft_letter_to_con_for_approval_20a(DateParser.parse(obj.getDraft_letter_to_con_for_approval_20a()));
+		obj.setDate_of_approval_of_construction_20a(DateParser.parse(obj.getDate_of_approval_of_construction_20a()));
+		obj.setDate_of_uploading_of_gazette_notification_20a(
+				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_20a()));
+		obj.setPublication_in_gazette_20a(DateParser.parse(obj.getPublication_in_gazette_20a()));
+		obj.setPublication_in_2_local_news_papers_20a(
+				DateParser.parse(obj.getPublication_in_2_local_news_papers_20a()));
+		obj.setPasting_of_notification_in_villages_20a(
+				DateParser.parse(obj.getPasting_of_notification_in_villages_20a()));
+		obj.setReceipt_of_grievances(DateParser.parse(obj.getReceipt_of_grievances()));
+		obj.setDisposal_of_grievances(DateParser.parse(obj.getDisposal_of_grievances()));
+		obj.setDate_of_submission_of_draft_notification_to_CALA_20e(
+				DateParser.parse(obj.getDate_of_submission_of_draft_notification_to_CALA_20e()));
+		obj.setApproval_of_CALA_20e(DateParser.parse(obj.getApproval_of_CALA_20e()));
+		obj.setDraft_letter_to_con_for_approval_20e(DateParser.parse(obj.getDraft_letter_to_con_for_approval_20e()));
+		obj.setDate_of_approval_of_construction_20e(DateParser.parse(obj.getDate_of_approval_of_construction_20e()));
+		obj.setDate_of_uploading_of_gazette_notification_20e(
+				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_20e()));
+		obj.setPublication_in_gazette_20e(DateParser.parse(obj.getPublication_in_gazette_20e()));
+		obj.setPublication_of_notice_in_2_local_news_papers_20e(
+				DateParser.parse(obj.getPublication_of_notice_in_2_local_news_papers_20e()));
+		obj.setDate_of_submission_of_draft_notification_to_CALA_20f(
+				DateParser.parse(obj.getDate_of_submission_of_draft_notification_to_CALA_20f()));
+		obj.setApproval_of_CALA_20f(DateParser.parse(obj.getApproval_of_CALA_20f()));
+		obj.setDraft_letter_to_con_for_approval_20f(DateParser.parse(obj.getDraft_letter_to_con_for_approval_20f()));
+		obj.setDate_of_approval_of_construction_20f(DateParser.parse(obj.getDate_of_approval_of_construction_20f()));
+		obj.setDate_of_uploading_of_gazette_notification_20f(
+				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_20f()));
+		obj.setPublication_in_gazette_20f(DateParser.parse(obj.getPublication_in_gazette_20f()));
+		obj.setPublication_of_notice_in_2_local_news_papers_20f(
+				DateParser.parse(obj.getPublication_of_notice_in_2_local_news_papers_20f()));
+
+		return landAquisitionService.addLandAcquisition(obj);
+		// if(flag) {
+		// attributes.addFlashAttribute("success", "Land Acquisition Added
+		// Succesfully.");
+		// }
+		// else {
+		// attributes.addFlashAttribute("error","Adding Land Acquisition is failed. Try
+		// again.");
+		// }
+		// }catch (Exception e) {
+		// attributes.addFlashAttribute("error","Adding Land Acquisition is failed. Try
+		// again.");
+		// logger.error("addLandAcquisition : " + e.getMessage());
+		// }
+
+	}
+
+	@PostMapping("/update-land-acquisition")
+	public boolean updateLandAcquisition(@ModelAttribute LandAcquisition obj, HttpSession session) throws Exception{
+		// ModelAndView model = new ModelAndView();
+		// try{
+
+		// model.setViewName("redirect:/land-acquisition");
+		User uObj = (User) session.getAttribute("user");
+		;
+
+		obj.setCreated_by_user_id_fk(uObj.getUserId());
+		obj.setUser_id(uObj.getUserId());
+		obj.setUser_name(uObj.getUserName());
+		obj.setDesignation(uObj.getDesignation());
+
+		//obj.setCreated_by_user_id_fk(user_Id);
+		//obj.setUser_id(user_Id);
+		//obj.setUser_name(userName);
+		//obj.setDesignation(userDesignation);
+		obj.setProposal_submission_date_to_collector(DateParser.parse(obj.getProposal_submission_date_to_collector()));
+		obj.setJm_fee_letter_received_date(DateParser.parse(obj.getJm_fee_letter_received_date()));
+		obj.setJm_fee_paid_date(DateParser.parse(obj.getJm_fee_paid_date()));
+		obj.setJm_start_date(DateParser.parse(obj.getJm_start_date()));
+		obj.setJm_completion_date(DateParser.parse(obj.getJm_completion_date()));
+		obj.setJm_sheet_date_to_sdo(DateParser.parse(obj.getJm_sheet_date_to_sdo()));
+
+		obj.setForest_online_submission(DateParser.parse(obj.getForest_online_submission()));
+		obj.setForest_submission_date_to_dycfo(DateParser.parse(obj.getForest_submission_date_to_dycfo()));
+		obj.setForest_submission_date_to_ccf_thane(DateParser.parse(obj.getForest_submission_date_to_ccf_thane()));
+		obj.setForest_submission_date_to_nodal_officer(
+				DateParser.parse(obj.getForest_submission_date_to_nodal_officer()));
+		obj.setForest_submission_date_to_revenue_secretary_mantralaya(
+				DateParser.parse(obj.getForest_submission_date_to_revenue_secretary_mantralaya()));
+		obj.setForest_submission_date_to_regional_office_nagpur(
+				DateParser.parse(obj.getForest_submission_date_to_regional_office_nagpur()));
+		obj.setForest_date_of_approval_by_regional_office_nagpur(
+				DateParser.parse(obj.getForest_date_of_approval_by_regional_office_nagpur()));
+		obj.setForest_valuation_by_dycfo(DateParser.parse(obj.getForest_valuation_by_dycfo()));
+		obj.setForest_approval_for_payment(DateParser.parse(obj.getForest_approval_for_payment()));
+		obj.setForest_payment_date(DateParser.parse(obj.getForest_payment_date()));
+		obj.setForest_possession_date(DateParser.parse(obj.getForest_possession_date()));
+
+		obj.setProposal_submission(DateParser.parse(obj.getProposal_submission()));
+		obj.setLetter_for_payment(DateParser.parse(obj.getLetter_for_payment()));
+		obj.setApproval_for_payment(DateParser.parse(obj.getApproval_for_payment()));
+		obj.setPayment_date(DateParser.parse(obj.getPayment_date()));
+		obj.setPossession_date(DateParser.parse(obj.getPossession_date()));
+		obj.setValuation_date(DateParser.parse(obj.getValuation_date()));
+
+		obj.setPlanned_date_of_possession(DateParser.parse(obj.getPlanned_date_of_possession()));
+
+		obj.setRailway_online_submission(DateParser.parse(obj.getRailway_online_submission()));
+		obj.setRailway_submission_date_to_DyCFO(DateParser.parse(obj.getRailway_submission_date_to_DyCFO()));
+		obj.setRailway_submission_date_to_CCF_Thane(DateParser.parse(obj.getRailway_submission_date_to_CCF_Thane()));
+		obj.setRailway_submission_date_to_nodal_officer_CCF_Nagpur(
+				DateParser.parse(obj.getRailway_submission_date_to_nodal_officer_CCF_Nagpur()));
+		obj.setRailway_submission_date_to_revenue_secretary_mantralaya(
+				DateParser.parse(obj.getRailway_submission_date_to_revenue_secretary_mantralaya()));
+		obj.setRailway_submission_date_to_regional_office_nagpur(
+				DateParser.parse(obj.getRailway_submission_date_to_regional_office_nagpur()));
+		obj.setRailway_date_of_approval_by_Rregional_Office_agpur(
+				DateParser.parse(obj.getRailway_date_of_approval_by_Rregional_Office_agpur()));
+		obj.setRailway_valuation_by_DyCFO(DateParser.parse(obj.getRailway_valuation_by_DyCFO()));
+		obj.setRailway_approval_for_payment(DateParser.parse(obj.getRailway_approval_for_payment()));
+		obj.setRailway_payment_date(DateParser.parse(obj.getRailway_payment_date()));
+		obj.setRailway_possession_date(DateParser.parse(obj.getRailway_possession_date()));
+
+		obj.setConsent_from_owner(DateParser.parse(obj.getConsent_from_owner()));
+		obj.setLegal_search_report(DateParser.parse(obj.getLegal_search_report()));
+		obj.setDate_of_registration(DateParser.parse(obj.getDate_of_registration()));
+		obj.setDate_of_possession(DateParser.parse(obj.getDate_of_possession()));
+		obj.setForest_tree_survey(DateParser.parse(obj.getForest_tree_survey()));
+		obj.setForest_tree_valuation(DateParser.parse(obj.getForest_tree_valuation()));
+		obj.setHorticulture_tree_survey(DateParser.parse(obj.getHorticulture_tree_survey()));
+		obj.setHorticulture_tree_valuation(DateParser.parse(obj.getHorticulture_tree_valuation()));
+		obj.setStructure_survey(DateParser.parse(obj.getStructure_survey()));
+		obj.setStructure_valuation(DateParser.parse(obj.getStructure_valuation()));
+		obj.setBorewell_survey(DateParser.parse(obj.getBorewell_survey()));
+		obj.setBorewell_valuation(DateParser.parse(obj.getBorewell_valuation()));
+		obj.setDate_of_rfp_to_adtp(DateParser.parse(obj.getDate_of_rfp_to_adtp()));
+		obj.setDate_of_rate_fixation_of_land(DateParser.parse(obj.getDate_of_rate_fixation_of_land()));
+		obj.setSdo_demand_for_payment(DateParser.parse(obj.getSdo_demand_for_payment()));
+		obj.setDate_of_approval_for_payment(DateParser.parse(obj.getDate_of_approval_for_payment()));
+		obj.setPrivate_payment_date(DateParser.parse(obj.getPrivate_payment_date()));
+
+		obj.setSubmission_of_proposal_to_GM(DateParser.parse(obj.getSubmission_of_proposal_to_GM()));
+		obj.setApproval_of_GM(DateParser.parse(obj.getApproval_of_GM()));
+		obj.setDraft_letter_to_con_for_approval_rp(DateParser.parse(obj.getDraft_letter_to_con_for_approval_rp()));
+		obj.setDate_of_approval_of_construction_rp(DateParser.parse(obj.getDate_of_approval_of_construction_rp()));
+		obj.setDate_of_uploading_of_gazette_notification_rp(
+				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_rp()));
+		obj.setPublication_in_gazette_rp(DateParser.parse(obj.getPublication_in_gazette_rp()));
+
+		obj.setDate_of_proposal_to_DC_for_nomination(DateParser.parse(obj.getDate_of_proposal_to_DC_for_nomination()));
+		obj.setDate_of_nomination_of_competenta_authority(
+				DateParser.parse(obj.getDate_of_nomination_of_competenta_authority()));
+		obj.setDraft_letter_to_con_for_approval_ca(DateParser.parse(obj.getDraft_letter_to_con_for_approval_ca()));
+		obj.setDate_of_approval_of_construction_ca(DateParser.parse(obj.getDate_of_approval_of_construction_ca()));
+		obj.setDate_of_uploading_of_gazette_notification_ca(
+				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_ca()));
+		obj.setPublication_in_gazette_ca(DateParser.parse(obj.getPublication_in_gazette_ca()));
+		obj.setDate_of_submission_of_draft_notification_to_CALA(
+				DateParser.parse(obj.getDate_of_submission_of_draft_notification_to_CALA()));
+		obj.setApproval_of_CALA_20a(DateParser.parse(obj.getApproval_of_CALA_20a()));
+		obj.setDraft_letter_to_con_for_approval_20a(DateParser.parse(obj.getDraft_letter_to_con_for_approval_20a()));
+		obj.setDate_of_approval_of_construction_20a(DateParser.parse(obj.getDate_of_approval_of_construction_20a()));
+		obj.setDate_of_uploading_of_gazette_notification_20a(
+				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_20a()));
+		obj.setPublication_in_gazette_20a(DateParser.parse(obj.getPublication_in_gazette_20a()));
+		obj.setPublication_in_2_local_news_papers_20a(
+				DateParser.parse(obj.getPublication_in_2_local_news_papers_20a()));
+		obj.setPasting_of_notification_in_villages_20a(
+				DateParser.parse(obj.getPasting_of_notification_in_villages_20a()));
+		obj.setReceipt_of_grievances(DateParser.parse(obj.getReceipt_of_grievances()));
+		obj.setDisposal_of_grievances(DateParser.parse(obj.getDisposal_of_grievances()));
+		obj.setDate_of_submission_of_draft_notification_to_CALA_20e(
+				DateParser.parse(obj.getDate_of_submission_of_draft_notification_to_CALA_20e()));
+		obj.setApproval_of_CALA_20e(DateParser.parse(obj.getApproval_of_CALA_20e()));
+		obj.setDraft_letter_to_con_for_approval_20e(DateParser.parse(obj.getDraft_letter_to_con_for_approval_20e()));
+		obj.setDate_of_approval_of_construction_20e(DateParser.parse(obj.getDate_of_approval_of_construction_20e()));
+		obj.setDate_of_uploading_of_gazette_notification_20e(
+				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_20e()));
+		obj.setPublication_in_gazette_20e(DateParser.parse(obj.getPublication_in_gazette_20e()));
+		obj.setPublication_of_notice_in_2_local_news_papers_20e(
+				DateParser.parse(obj.getPublication_of_notice_in_2_local_news_papers_20e()));
+		obj.setDate_of_submission_of_draft_notification_to_CALA_20f(
+				DateParser.parse(obj.getDate_of_submission_of_draft_notification_to_CALA_20f()));
+		obj.setApproval_of_CALA_20f(DateParser.parse(obj.getApproval_of_CALA_20f()));
+		obj.setDraft_letter_to_con_for_approval_20f(DateParser.parse(obj.getDraft_letter_to_con_for_approval_20f()));
+		obj.setDate_of_approval_of_construction_20f(DateParser.parse(obj.getDate_of_approval_of_construction_20f()));
+		obj.setDate_of_uploading_of_gazette_notification_20f(
+				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_20f()));
+		obj.setPublication_in_gazette_20f(DateParser.parse(obj.getPublication_in_gazette_20f()));
+		obj.setPublication_of_notice_in_2_local_news_papers_20f(
+				DateParser.parse(obj.getPublication_of_notice_in_2_local_news_papers_20f()));
+		return landAquisitionService.updateLandAcquisition(obj);
+
+	}
+	
 	@PostMapping(value = "/export-land-acquisition")
 	public void exportLandAcquisition(HttpServletRequest request, HttpServletResponse response, HttpSession session,
 			@RequestBody LandAcquisition dObj) {
@@ -4955,290 +5268,7 @@ public class LandAquisitionController {
 		}
 	}
 
-	@PostMapping("/add-land-acquisition")
-	public boolean addLandAcquisition(@ModelAttribute LandAcquisition obj, HttpSession session) throws Exception {
-		// ModelAndView model = new ModelAndView();
-		// try{
-		// model.setViewName("redirect:/land-acquisition");
-		User uObj = (User) session.getAttribute("user");
-		;
-
-		obj.setCreated_by_user_id_fk(uObj.getUserId());
-		obj.setUser_id(uObj.getUserId());
-		obj.setUser_name(uObj.getUserName());
-		obj.setDesignation(uObj.getDesignation());
-
-		obj.setProposal_submission_date_to_collector(DateParser.parse(obj.getProposal_submission_date_to_collector()));
-		obj.setJm_fee_letter_received_date(DateParser.parse(obj.getJm_fee_letter_received_date()));
-		obj.setJm_fee_paid_date(DateParser.parse(obj.getJm_fee_paid_date()));
-		obj.setJm_start_date(DateParser.parse(obj.getJm_start_date()));
-		obj.setJm_completion_date(DateParser.parse(obj.getJm_completion_date()));
-		obj.setJm_sheet_date_to_sdo(DateParser.parse(obj.getJm_sheet_date_to_sdo()));
-
-		obj.setForest_online_submission(DateParser.parse(obj.getForest_online_submission()));
-		obj.setForest_submission_date_to_dycfo(DateParser.parse(obj.getForest_submission_date_to_dycfo()));
-		obj.setForest_submission_date_to_ccf_thane(DateParser.parse(obj.getForest_submission_date_to_ccf_thane()));
-		obj.setForest_submission_date_to_nodal_officer(
-				DateParser.parse(obj.getForest_submission_date_to_nodal_officer()));
-		obj.setForest_submission_date_to_revenue_secretary_mantralaya(
-				DateParser.parse(obj.getForest_submission_date_to_revenue_secretary_mantralaya()));
-		obj.setForest_submission_date_to_regional_office_nagpur(
-				DateParser.parse(obj.getForest_submission_date_to_regional_office_nagpur()));
-		obj.setForest_date_of_approval_by_regional_office_nagpur(
-				DateParser.parse(obj.getForest_date_of_approval_by_regional_office_nagpur()));
-		obj.setForest_valuation_by_dycfo(DateParser.parse(obj.getForest_valuation_by_dycfo()));
-		obj.setForest_approval_for_payment(DateParser.parse(obj.getForest_approval_for_payment()));
-		obj.setForest_payment_date(DateParser.parse(obj.getForest_payment_date()));
-		obj.setForest_possession_date(DateParser.parse(obj.getForest_possession_date()));
-
-		obj.setProposal_submission(DateParser.parse(obj.getProposal_submission()));
-		obj.setLetter_for_payment(DateParser.parse(obj.getLetter_for_payment()));
-		obj.setApproval_for_payment(DateParser.parse(obj.getApproval_for_payment()));
-		obj.setPayment_date(DateParser.parse(obj.getPayment_date()));
-		obj.setPossession_date(DateParser.parse(obj.getPossession_date()));
-		obj.setValuation_date(DateParser.parse(obj.getValuation_date()));
-
-		obj.setPlanned_date_of_possession(DateParser.parse(obj.getPlanned_date_of_possession()));
-
-		obj.setRailway_online_submission(DateParser.parse(obj.getRailway_online_submission()));
-		obj.setRailway_submission_date_to_DyCFO(DateParser.parse(obj.getRailway_submission_date_to_DyCFO()));
-		obj.setRailway_submission_date_to_CCF_Thane(DateParser.parse(obj.getRailway_submission_date_to_CCF_Thane()));
-		obj.setRailway_submission_date_to_nodal_officer_CCF_Nagpur(
-				DateParser.parse(obj.getRailway_submission_date_to_nodal_officer_CCF_Nagpur()));
-		obj.setRailway_submission_date_to_revenue_secretary_mantralaya(
-				DateParser.parse(obj.getRailway_submission_date_to_revenue_secretary_mantralaya()));
-		obj.setRailway_submission_date_to_regional_office_nagpur(
-				DateParser.parse(obj.getRailway_submission_date_to_regional_office_nagpur()));
-		obj.setRailway_date_of_approval_by_Rregional_Office_agpur(
-				DateParser.parse(obj.getRailway_date_of_approval_by_Rregional_Office_agpur()));
-		obj.setRailway_valuation_by_DyCFO(DateParser.parse(obj.getRailway_valuation_by_DyCFO()));
-		obj.setRailway_approval_for_payment(DateParser.parse(obj.getRailway_approval_for_payment()));
-		obj.setRailway_payment_date(DateParser.parse(obj.getRailway_payment_date()));
-		obj.setRailway_possession_date(DateParser.parse(obj.getRailway_possession_date()));
-
-		obj.setConsent_from_owner(DateParser.parse(obj.getConsent_from_owner()));
-		obj.setLegal_search_report(DateParser.parse(obj.getLegal_search_report()));
-		obj.setDate_of_registration(DateParser.parse(obj.getDate_of_registration()));
-		obj.setDate_of_possession(DateParser.parse(obj.getDate_of_possession()));
-		obj.setForest_tree_survey(DateParser.parse(obj.getForest_tree_survey()));
-		obj.setForest_tree_valuation(DateParser.parse(obj.getForest_tree_valuation()));
-		obj.setHorticulture_tree_survey(DateParser.parse(obj.getHorticulture_tree_survey()));
-		obj.setHorticulture_tree_valuation(DateParser.parse(obj.getHorticulture_tree_valuation()));
-		obj.setStructure_survey(DateParser.parse(obj.getStructure_survey()));
-		obj.setStructure_valuation(DateParser.parse(obj.getStructure_valuation()));
-		obj.setBorewell_survey(DateParser.parse(obj.getBorewell_survey()));
-		obj.setBorewell_valuation(DateParser.parse(obj.getBorewell_valuation()));
-		obj.setDate_of_rfp_to_adtp(DateParser.parse(obj.getDate_of_rfp_to_adtp()));
-		obj.setDate_of_rate_fixation_of_land(DateParser.parse(obj.getDate_of_rate_fixation_of_land()));
-		obj.setSdo_demand_for_payment(DateParser.parse(obj.getSdo_demand_for_payment()));
-		obj.setDate_of_approval_for_payment(DateParser.parse(obj.getDate_of_approval_for_payment()));
-		obj.setPrivate_payment_date(DateParser.parse(obj.getPrivate_payment_date()));
-
-		obj.setSubmission_of_proposal_to_GM(DateParser.parse(obj.getSubmission_of_proposal_to_GM()));
-		obj.setApproval_of_GM(DateParser.parse(obj.getApproval_of_GM()));
-		obj.setDraft_letter_to_con_for_approval_rp(DateParser.parse(obj.getDraft_letter_to_con_for_approval_rp()));
-		obj.setDate_of_approval_of_construction_rp(DateParser.parse(obj.getDate_of_approval_of_construction_rp()));
-		obj.setDate_of_uploading_of_gazette_notification_rp(
-				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_rp()));
-		obj.setPublication_in_gazette_rp(DateParser.parse(obj.getPublication_in_gazette_rp()));
-
-		obj.setDate_of_proposal_to_DC_for_nomination(DateParser.parse(obj.getDate_of_proposal_to_DC_for_nomination()));
-		obj.setDate_of_nomination_of_competenta_authority(
-				DateParser.parse(obj.getDate_of_nomination_of_competenta_authority()));
-		obj.setDraft_letter_to_con_for_approval_ca(DateParser.parse(obj.getDraft_letter_to_con_for_approval_ca()));
-		obj.setDate_of_approval_of_construction_ca(DateParser.parse(obj.getDate_of_approval_of_construction_ca()));
-		obj.setDate_of_uploading_of_gazette_notification_ca(
-				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_ca()));
-		obj.setPublication_in_gazette_ca(DateParser.parse(obj.getPublication_in_gazette_ca()));
-		obj.setDate_of_submission_of_draft_notification_to_CALA(
-				DateParser.parse(obj.getDate_of_submission_of_draft_notification_to_CALA()));
-		obj.setApproval_of_CALA_20a(DateParser.parse(obj.getApproval_of_CALA_20a()));
-		obj.setDraft_letter_to_con_for_approval_20a(DateParser.parse(obj.getDraft_letter_to_con_for_approval_20a()));
-		obj.setDate_of_approval_of_construction_20a(DateParser.parse(obj.getDate_of_approval_of_construction_20a()));
-		obj.setDate_of_uploading_of_gazette_notification_20a(
-				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_20a()));
-		obj.setPublication_in_gazette_20a(DateParser.parse(obj.getPublication_in_gazette_20a()));
-		obj.setPublication_in_2_local_news_papers_20a(
-				DateParser.parse(obj.getPublication_in_2_local_news_papers_20a()));
-		obj.setPasting_of_notification_in_villages_20a(
-				DateParser.parse(obj.getPasting_of_notification_in_villages_20a()));
-		obj.setReceipt_of_grievances(DateParser.parse(obj.getReceipt_of_grievances()));
-		obj.setDisposal_of_grievances(DateParser.parse(obj.getDisposal_of_grievances()));
-		obj.setDate_of_submission_of_draft_notification_to_CALA_20e(
-				DateParser.parse(obj.getDate_of_submission_of_draft_notification_to_CALA_20e()));
-		obj.setApproval_of_CALA_20e(DateParser.parse(obj.getApproval_of_CALA_20e()));
-		obj.setDraft_letter_to_con_for_approval_20e(DateParser.parse(obj.getDraft_letter_to_con_for_approval_20e()));
-		obj.setDate_of_approval_of_construction_20e(DateParser.parse(obj.getDate_of_approval_of_construction_20e()));
-		obj.setDate_of_uploading_of_gazette_notification_20e(
-				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_20e()));
-		obj.setPublication_in_gazette_20e(DateParser.parse(obj.getPublication_in_gazette_20e()));
-		obj.setPublication_of_notice_in_2_local_news_papers_20e(
-				DateParser.parse(obj.getPublication_of_notice_in_2_local_news_papers_20e()));
-		obj.setDate_of_submission_of_draft_notification_to_CALA_20f(
-				DateParser.parse(obj.getDate_of_submission_of_draft_notification_to_CALA_20f()));
-		obj.setApproval_of_CALA_20f(DateParser.parse(obj.getApproval_of_CALA_20f()));
-		obj.setDraft_letter_to_con_for_approval_20f(DateParser.parse(obj.getDraft_letter_to_con_for_approval_20f()));
-		obj.setDate_of_approval_of_construction_20f(DateParser.parse(obj.getDate_of_approval_of_construction_20f()));
-		obj.setDate_of_uploading_of_gazette_notification_20f(
-				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_20f()));
-		obj.setPublication_in_gazette_20f(DateParser.parse(obj.getPublication_in_gazette_20f()));
-		obj.setPublication_of_notice_in_2_local_news_papers_20f(
-				DateParser.parse(obj.getPublication_of_notice_in_2_local_news_papers_20f()));
-
-		return landAquisitionService.addLandAcquisition(obj);
-		// if(flag) {
-		// attributes.addFlashAttribute("success", "Land Acquisition Added
-		// Succesfully.");
-		// }
-		// else {
-		// attributes.addFlashAttribute("error","Adding Land Acquisition is failed. Try
-		// again.");
-		// }
-		// }catch (Exception e) {
-		// attributes.addFlashAttribute("error","Adding Land Acquisition is failed. Try
-		// again.");
-		// logger.error("addLandAcquisition : " + e.getMessage());
-		// }
-
-	}
-
-	@PostMapping("/update-land-acquisition")
-	public boolean updateLandAcquisition(@ModelAttribute LandAcquisition obj, HttpSession session) throws Exception{
-		// ModelAndView model = new ModelAndView();
-		// try{
-
-		// model.setViewName("redirect:/land-acquisition");
-		User uObj = (User) session.getAttribute("user");
-		;
-
-		obj.setCreated_by_user_id_fk(uObj.getUserId());
-		obj.setUser_id(uObj.getUserId());
-		obj.setUser_name(uObj.getUserName());
-		obj.setDesignation(uObj.getDesignation());
-
-		//obj.setCreated_by_user_id_fk(user_Id);
-		//obj.setUser_id(user_Id);
-		//obj.setUser_name(userName);
-		//obj.setDesignation(userDesignation);
-		obj.setProposal_submission_date_to_collector(DateParser.parse(obj.getProposal_submission_date_to_collector()));
-		obj.setJm_fee_letter_received_date(DateParser.parse(obj.getJm_fee_letter_received_date()));
-		obj.setJm_fee_paid_date(DateParser.parse(obj.getJm_fee_paid_date()));
-		obj.setJm_start_date(DateParser.parse(obj.getJm_start_date()));
-		obj.setJm_completion_date(DateParser.parse(obj.getJm_completion_date()));
-		obj.setJm_sheet_date_to_sdo(DateParser.parse(obj.getJm_sheet_date_to_sdo()));
-
-		obj.setForest_online_submission(DateParser.parse(obj.getForest_online_submission()));
-		obj.setForest_submission_date_to_dycfo(DateParser.parse(obj.getForest_submission_date_to_dycfo()));
-		obj.setForest_submission_date_to_ccf_thane(DateParser.parse(obj.getForest_submission_date_to_ccf_thane()));
-		obj.setForest_submission_date_to_nodal_officer(
-				DateParser.parse(obj.getForest_submission_date_to_nodal_officer()));
-		obj.setForest_submission_date_to_revenue_secretary_mantralaya(
-				DateParser.parse(obj.getForest_submission_date_to_revenue_secretary_mantralaya()));
-		obj.setForest_submission_date_to_regional_office_nagpur(
-				DateParser.parse(obj.getForest_submission_date_to_regional_office_nagpur()));
-		obj.setForest_date_of_approval_by_regional_office_nagpur(
-				DateParser.parse(obj.getForest_date_of_approval_by_regional_office_nagpur()));
-		obj.setForest_valuation_by_dycfo(DateParser.parse(obj.getForest_valuation_by_dycfo()));
-		obj.setForest_approval_for_payment(DateParser.parse(obj.getForest_approval_for_payment()));
-		obj.setForest_payment_date(DateParser.parse(obj.getForest_payment_date()));
-		obj.setForest_possession_date(DateParser.parse(obj.getForest_possession_date()));
-
-		obj.setProposal_submission(DateParser.parse(obj.getProposal_submission()));
-		obj.setLetter_for_payment(DateParser.parse(obj.getLetter_for_payment()));
-		obj.setApproval_for_payment(DateParser.parse(obj.getApproval_for_payment()));
-		obj.setPayment_date(DateParser.parse(obj.getPayment_date()));
-		obj.setPossession_date(DateParser.parse(obj.getPossession_date()));
-		obj.setValuation_date(DateParser.parse(obj.getValuation_date()));
-
-		obj.setPlanned_date_of_possession(DateParser.parse(obj.getPlanned_date_of_possession()));
-
-		obj.setRailway_online_submission(DateParser.parse(obj.getRailway_online_submission()));
-		obj.setRailway_submission_date_to_DyCFO(DateParser.parse(obj.getRailway_submission_date_to_DyCFO()));
-		obj.setRailway_submission_date_to_CCF_Thane(DateParser.parse(obj.getRailway_submission_date_to_CCF_Thane()));
-		obj.setRailway_submission_date_to_nodal_officer_CCF_Nagpur(
-				DateParser.parse(obj.getRailway_submission_date_to_nodal_officer_CCF_Nagpur()));
-		obj.setRailway_submission_date_to_revenue_secretary_mantralaya(
-				DateParser.parse(obj.getRailway_submission_date_to_revenue_secretary_mantralaya()));
-		obj.setRailway_submission_date_to_regional_office_nagpur(
-				DateParser.parse(obj.getRailway_submission_date_to_regional_office_nagpur()));
-		obj.setRailway_date_of_approval_by_Rregional_Office_agpur(
-				DateParser.parse(obj.getRailway_date_of_approval_by_Rregional_Office_agpur()));
-		obj.setRailway_valuation_by_DyCFO(DateParser.parse(obj.getRailway_valuation_by_DyCFO()));
-		obj.setRailway_approval_for_payment(DateParser.parse(obj.getRailway_approval_for_payment()));
-		obj.setRailway_payment_date(DateParser.parse(obj.getRailway_payment_date()));
-		obj.setRailway_possession_date(DateParser.parse(obj.getRailway_possession_date()));
-
-		obj.setConsent_from_owner(DateParser.parse(obj.getConsent_from_owner()));
-		obj.setLegal_search_report(DateParser.parse(obj.getLegal_search_report()));
-		obj.setDate_of_registration(DateParser.parse(obj.getDate_of_registration()));
-		obj.setDate_of_possession(DateParser.parse(obj.getDate_of_possession()));
-		obj.setForest_tree_survey(DateParser.parse(obj.getForest_tree_survey()));
-		obj.setForest_tree_valuation(DateParser.parse(obj.getForest_tree_valuation()));
-		obj.setHorticulture_tree_survey(DateParser.parse(obj.getHorticulture_tree_survey()));
-		obj.setHorticulture_tree_valuation(DateParser.parse(obj.getHorticulture_tree_valuation()));
-		obj.setStructure_survey(DateParser.parse(obj.getStructure_survey()));
-		obj.setStructure_valuation(DateParser.parse(obj.getStructure_valuation()));
-		obj.setBorewell_survey(DateParser.parse(obj.getBorewell_survey()));
-		obj.setBorewell_valuation(DateParser.parse(obj.getBorewell_valuation()));
-		obj.setDate_of_rfp_to_adtp(DateParser.parse(obj.getDate_of_rfp_to_adtp()));
-		obj.setDate_of_rate_fixation_of_land(DateParser.parse(obj.getDate_of_rate_fixation_of_land()));
-		obj.setSdo_demand_for_payment(DateParser.parse(obj.getSdo_demand_for_payment()));
-		obj.setDate_of_approval_for_payment(DateParser.parse(obj.getDate_of_approval_for_payment()));
-		obj.setPrivate_payment_date(DateParser.parse(obj.getPrivate_payment_date()));
-
-		obj.setSubmission_of_proposal_to_GM(DateParser.parse(obj.getSubmission_of_proposal_to_GM()));
-		obj.setApproval_of_GM(DateParser.parse(obj.getApproval_of_GM()));
-		obj.setDraft_letter_to_con_for_approval_rp(DateParser.parse(obj.getDraft_letter_to_con_for_approval_rp()));
-		obj.setDate_of_approval_of_construction_rp(DateParser.parse(obj.getDate_of_approval_of_construction_rp()));
-		obj.setDate_of_uploading_of_gazette_notification_rp(
-				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_rp()));
-		obj.setPublication_in_gazette_rp(DateParser.parse(obj.getPublication_in_gazette_rp()));
-
-		obj.setDate_of_proposal_to_DC_for_nomination(DateParser.parse(obj.getDate_of_proposal_to_DC_for_nomination()));
-		obj.setDate_of_nomination_of_competenta_authority(
-				DateParser.parse(obj.getDate_of_nomination_of_competenta_authority()));
-		obj.setDraft_letter_to_con_for_approval_ca(DateParser.parse(obj.getDraft_letter_to_con_for_approval_ca()));
-		obj.setDate_of_approval_of_construction_ca(DateParser.parse(obj.getDate_of_approval_of_construction_ca()));
-		obj.setDate_of_uploading_of_gazette_notification_ca(
-				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_ca()));
-		obj.setPublication_in_gazette_ca(DateParser.parse(obj.getPublication_in_gazette_ca()));
-		obj.setDate_of_submission_of_draft_notification_to_CALA(
-				DateParser.parse(obj.getDate_of_submission_of_draft_notification_to_CALA()));
-		obj.setApproval_of_CALA_20a(DateParser.parse(obj.getApproval_of_CALA_20a()));
-		obj.setDraft_letter_to_con_for_approval_20a(DateParser.parse(obj.getDraft_letter_to_con_for_approval_20a()));
-		obj.setDate_of_approval_of_construction_20a(DateParser.parse(obj.getDate_of_approval_of_construction_20a()));
-		obj.setDate_of_uploading_of_gazette_notification_20a(
-				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_20a()));
-		obj.setPublication_in_gazette_20a(DateParser.parse(obj.getPublication_in_gazette_20a()));
-		obj.setPublication_in_2_local_news_papers_20a(
-				DateParser.parse(obj.getPublication_in_2_local_news_papers_20a()));
-		obj.setPasting_of_notification_in_villages_20a(
-				DateParser.parse(obj.getPasting_of_notification_in_villages_20a()));
-		obj.setReceipt_of_grievances(DateParser.parse(obj.getReceipt_of_grievances()));
-		obj.setDisposal_of_grievances(DateParser.parse(obj.getDisposal_of_grievances()));
-		obj.setDate_of_submission_of_draft_notification_to_CALA_20e(
-				DateParser.parse(obj.getDate_of_submission_of_draft_notification_to_CALA_20e()));
-		obj.setApproval_of_CALA_20e(DateParser.parse(obj.getApproval_of_CALA_20e()));
-		obj.setDraft_letter_to_con_for_approval_20e(DateParser.parse(obj.getDraft_letter_to_con_for_approval_20e()));
-		obj.setDate_of_approval_of_construction_20e(DateParser.parse(obj.getDate_of_approval_of_construction_20e()));
-		obj.setDate_of_uploading_of_gazette_notification_20e(
-				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_20e()));
-		obj.setPublication_in_gazette_20e(DateParser.parse(obj.getPublication_in_gazette_20e()));
-		obj.setPublication_of_notice_in_2_local_news_papers_20e(
-				DateParser.parse(obj.getPublication_of_notice_in_2_local_news_papers_20e()));
-		obj.setDate_of_submission_of_draft_notification_to_CALA_20f(
-				DateParser.parse(obj.getDate_of_submission_of_draft_notification_to_CALA_20f()));
-		obj.setApproval_of_CALA_20f(DateParser.parse(obj.getApproval_of_CALA_20f()));
-		obj.setDraft_letter_to_con_for_approval_20f(DateParser.parse(obj.getDraft_letter_to_con_for_approval_20f()));
-		obj.setDate_of_approval_of_construction_20f(DateParser.parse(obj.getDate_of_approval_of_construction_20f()));
-		obj.setDate_of_uploading_of_gazette_notification_20f(
-				DateParser.parse(obj.getDate_of_uploading_of_gazette_notification_20f()));
-		obj.setPublication_in_gazette_20f(DateParser.parse(obj.getPublication_in_gazette_20f()));
-		obj.setPublication_of_notice_in_2_local_news_papers_20f(
-				DateParser.parse(obj.getPublication_of_notice_in_2_local_news_papers_20f()));
-		return landAquisitionService.updateLandAcquisition(obj);
-
-	}
+	
 	@PostMapping("/upload-la")
 	public ResponseEntity<?> uploadLA(@ModelAttribute LandAcquisition obj,RedirectAttributes attributes,HttpSession session){
 		//ModelAndView model = new ModelAndView();
@@ -7878,266 +7908,17 @@ public class LandAquisitionController {
 	    return null;
 	}	
 	
-	
-	
-	
-	@RequestMapping(value = "/land-acquisition-process", method = {RequestMethod.GET})
-	public Map<String, Object> showLandAcquisitionPage(HttpSession session,@ModelAttribute LandAcquisition obj){
-		Map<String, Object> res = new HashMap<>();
-		try{
-//			model.addObject("action", "add");
-			
-			User uObj = (User) session.getAttribute("user");
-			obj.setUser_type_fk(uObj.getUserTypeFk());
-			obj.setUser_role_code(userService.getRoleCode(uObj.getUserRoleNameFk()));
-			obj.setUser_id(uObj.getUserId());			
-			
-			List<LandAcquisition> projectsList = landAquisitionService.getProjectsList(obj);
-			res.put("projectsList", projectsList);
-			
-		}catch (Exception e) {
-				logger.error("addLandAcquisitionForm : " + e.getMessage());
-		}
-		return res;
-	}	
-	
-	
-	
-	@RequestMapping(value = "/get-land-acquisition-process/{la_id}", method = {RequestMethod.GET,RequestMethod.POST})
-	public Map<String, Object> getLandAcquisitionFormProcess(@ModelAttribute LandAcquisitionProcess obj,@PathVariable("la_id") Long la_id  ,HttpSession session ){
-		Map<String, Object> res = new HashMap<>();
-		try{
-			
 
-			List<LandAcquisitionProcess> projectsList = landAcquisitionProcessService.getLandProcessProjectsList(obj);
-			res.put("projectsList", projectsList);
-			
-			obj.setId(la_id);
-			LandAcquisitionProcess LAProcessDetails = landAcquisitionProcessService.getLandAcquisitionProcessForm(obj);
-			res.put("LADetails", LAProcessDetails);			
-			
-		}catch (Exception e) {
-				logger.error("addLandAcquisitionForm : " + e.getMessage());
-		}
-		return res;
-	}		
-	
-	
-	@RequestMapping(value = "/land-acquisition-process-grid",
-	        method = {RequestMethod.GET, RequestMethod.POST})
-	public Map<String, Object> showLandAcquisitionGridPage(
-	        HttpSession session,
-	        @ModelAttribute LandAcquisition obj) throws Exception {
-		
-		Map<String, Object> res = new HashMap<>();
-
-//	    ModelAndView model = new ModelAndView(PageConstants.landAcquisitionProcessGrid);
-
-	    List<LandAcquisition> projectsList =
-	    		landAcquisitionProcessService.getLandProcessProjectsList(obj);
-
-	    res.put("projectsList", projectsList);
-
-	    return res;   
-	}
-
-	
-    @RequestMapping(value = "/save-laProcess-details", method = {RequestMethod.POST})
-    public Map<String, Object> addLandAcquisitionProcess(
-            @ModelAttribute LandAcquisitionProcess landAcqProcess,
-            @RequestParam(value = "privateLandsJson", required = false) String privateJson,
-            @RequestParam(value = "governmentLandsJson", required = false) String govtJson,
-            @RequestParam(value = "forestLandsJson", required = false) String forestJson) {
-    	Map<String, Object> res = new HashMap<>();
-        try {
-            ObjectMapper mapper = new ObjectMapper();
-
-            // ===== PRIVATE LANDS =====
-            if (privateJson != null && !privateJson.isEmpty()) {
-                PrivateLand[] privateLandsArray = mapper.readValue(privateJson, PrivateLand[].class);
-                landAcqProcess.setPrivateLands(Arrays.asList(privateLandsArray));
-            }
-
-            // ===== GOVERNMENT LANDS =====
-            if (govtJson != null && !govtJson.isEmpty()) {
-                GovernmentLand[] governmentLandsArray = mapper.readValue(govtJson, GovernmentLand[].class);
-                landAcqProcess.setGovernmentLands(Arrays.asList(governmentLandsArray));
-            }
-
-            // ===== FOREST LANDS =====
-            if (forestJson != null && !forestJson.isEmpty()) {
-                ForestLand[] forestLandsArray = mapper.readValue(forestJson, ForestLand[].class);
-                landAcqProcess.setForestLands(Arrays.asList(forestLandsArray));
-            }
-
-            // ===== Debug logs =====
-            System.out.println("PrivateLands size: " +
-                    (landAcqProcess.getPrivateLands() == null ? 0 : landAcqProcess.getPrivateLands().size()));
-            System.out.println("GovernmentLands size: " +
-                    (landAcqProcess.getGovernmentLands() == null ? 0 : landAcqProcess.getGovernmentLands().size()));
-            System.out.println("ForestLands size: " +
-                    (landAcqProcess.getForestLands() == null ? 0 : landAcqProcess.getForestLands().size()));
-
-            // ===== INSERT OR UPDATE =====
-            if (landAcqProcess.getId() == null) {
-                landAcquisitionProcessService.insertLandAcquisitionProcess(landAcqProcess);
-            } else {
-                landAcquisitionProcessService.updateLandAcquisitionProcess(landAcqProcess);
-            }
-
-            res.put("msg", "Saved Successfully!");
-            return res;
-
-        } catch (Exception e) {
-            e.printStackTrace();
-           res.put("msg", "Error: " + e.getMessage());
-            return res;
-        }
-    }
-	
-//	@RequestMapping(
-//	        value = "/ajax/get-land-acquisition-process",
-//	        method = { RequestMethod.GET, RequestMethod.POST }
-//	)
-//	public void getLandAcquisitionList(
-//	        HttpServletRequest request,
-//	        HttpServletResponse response,
-//	        HttpSession session
-//	) throws IOException {
-//
-//	    response.setContentType("application/json");
-//	    response.setCharacterEncoding("UTF-8");
-//
-//	    ObjectMapper mapper = new ObjectMapper();
-//	    Map<String, Object> jsonResponse = new HashMap<>();
-//
-//	    try {
-//	        // ===== DataTables params =====
-//	        int draw = request.getParameter("draw") != null
-//	                ? Integer.parseInt(request.getParameter("draw")) : 0;
-//
-//	        int start = request.getParameter("start") != null
-//	                ? Integer.parseInt(request.getParameter("start")) : 0;
-//
-//	        int length = request.getParameter("length") != null
-//	                ? Integer.parseInt(request.getParameter("length")) : 10;
-//
-//	        // ===== Filters =====
-//	        String projectId  = request.getParameter("project_id");
-//	        String laFileType = request.getParameter("la_file_type");
-//	        String searchValue = request.getParameter("searchValue");
-//	        // ===== DB calls =====
-//	        List<LandAcquisitionProcess> data = landAcquisitionProcessService.getLandAcquisitionList(projectId, laFileType,searchValue, start, length);
-//
-//	        long totalCount =landAcquisitionProcessService.getLandAcquisitionCount(projectId, laFileType,searchValue);
-//
-//	        // ===== Required DataTables response =====
-//	        jsonResponse.put("draw", draw);
-//	        jsonResponse.put("recordsTotal", totalCount);
-//	        jsonResponse.put("recordsFiltered", totalCount);
-//	        jsonResponse.put("data", data == null ? new ArrayList<>() : data);
-//
-//	    } catch (Exception e) {
-//	        e.printStackTrace();
-//
-//	        // ===== VERY IMPORTANT =====
-//	        jsonResponse.put("draw", 0);
-//	        jsonResponse.put("recordsTotal", 0);
-//	        jsonResponse.put("recordsFiltered", 0);
-//	        jsonResponse.put("data", new ArrayList<>());
-//	        jsonResponse.put("error", "Server error while loading data");
-//	    }
-//
-//	    response.getWriter().write(mapper.writeValueAsString(jsonResponse));
-//	}
-
-    
-    @PostMapping("/ajax/get-land-acquisition-process")
-    @ResponseBody
-    public Map<String, Object> getLandAcquisitionList(
-            @RequestBody LandAcquisitionRequestDTO req
-    ) {
-
-        Map<String, Object> jsonResponse = new HashMap<>();
-
-        try {
-            int draw = req.getDraw();
-            int start = req.getStart();
-            int length = req.getLength();
-
-            String projectId  = req.getProject_id();
-            String laFileType = req.getLa_file_type();
-            String searchValue = req.getSearchValue();
-
-            List<LandAcquisitionProcess> data =
-                    landAcquisitionProcessService.getLandAcquisitionList(
-                            projectId, laFileType, searchValue, start, length
-                    );
-
-            long totalCount =
-                    landAcquisitionProcessService.getLandAcquisitionCount(
-                            projectId, laFileType, searchValue
-                    );
-
-            jsonResponse.put("draw", draw);
-            jsonResponse.put("recordsTotal", totalCount);
-            jsonResponse.put("recordsFiltered", totalCount);
-            jsonResponse.put("data", data == null ? new ArrayList<>() : data);
-
-        } catch (Exception e) {
-            e.printStackTrace();
-
-            jsonResponse.put("draw", 0);
-            jsonResponse.put("recordsTotal", 0);
-            jsonResponse.put("recordsFiltered", 0);
-            jsonResponse.put("data", new ArrayList<>());
-            jsonResponse.put("error", "Server error while loading data");
-        }
-
-        return jsonResponse;
-    }
-    
-    
-    
-    
-    
-	public int getTotalLARecords(LandAcquisition obj, String searchParameter,HttpSession session) {
-		int totalRecords = 0;
-		try {
-			User uObj = (User) session.getAttribute("user");
-			obj.setUser_type_fk(uObj.getUserTypeFk());
-			obj.setUser_role_code(userService.getRoleCode(uObj.getUserRoleNameFk()));
-			obj.setUser_id(uObj.getUserId());	
-			totalRecords = landAcquisitionProcessService.getTotalLARecords(obj, searchParameter);
-		} catch (Exception e) {
-			logger.error("getTotalRecords : " + e.getMessage());
-		}
-		return totalRecords;
-	}
-
-	public List<LandAcquisition> createLAPaginationData(int startIndex, int offset, LandAcquisition obj, String searchParameter,HttpSession session) {
-		List<LandAcquisition> earthWorkList = null;
-		try {
-			User uObj = (User) session.getAttribute("user");
-			obj.setUser_type_fk(uObj.getUserTypeFk());
-			obj.setUser_role_code(userService.getRoleCode(uObj.getUserRoleNameFk()));
-			obj.setUser_id(uObj.getUserId());	
-			earthWorkList = landAcquisitionProcessService.getLandAcquisitionProcessList(obj, startIndex, offset, searchParameter);
-		} catch (Exception e) {
-			logger.error("createPaginationData : " + e.getMessage());
-		}
-		return earthWorkList;
-	}
-	
-
-	@RequestMapping(value = "/ajax/check-project-exists", method = RequestMethod.GET)
-	@ResponseBody
-	public boolean checkProjectExists(
-	        @RequestParam("projectId") String projectId) throws Exception {
-
-	    return landAcquisitionProcessService
-	            .isProjectAlreadyExists(projectId);
-	}
+	/*
+	 * @RequestMapping(value = "/ajax/check-project-exists", method =
+	 * RequestMethod.GET)
+	 * 
+	 * @ResponseBody public boolean checkProjectExists(
+	 * 
+	 * @RequestParam("projectId") String projectId) throws Exception {
+	 * 
+	 * return landAcquisitionProcessService .isProjectAlreadyExists(projectId); }
+	 */
 	
 	
 	

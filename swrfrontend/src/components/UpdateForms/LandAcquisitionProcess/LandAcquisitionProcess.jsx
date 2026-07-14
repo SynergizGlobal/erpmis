@@ -132,31 +132,82 @@ export default function LandAcquisitionProcess() {
     );
   };
 
-  // ================= EXPORT =================
   const handleExport = async () => {
-    const res = await api.post(
-      `${API_BASE_URL}/land-acquisition/ajax/get-land-acquisition-process`,
-      {
-        start: 0,
-        length: 10000,
-        project_id: projectId,
-        searchValue: searchTrigger,
-      }
-    );
+    try {
+      const res = await api.post(
+        `${API_BASE_URL}/land-acquisition/ajax/get-land-acquisition-process`,
+        {
+          draw: 1,
+          start: 0,
+          length: 10000,
+          project_id: projectId || "",
+          searchValue: searchTrigger || "",
+        }
+      );
 
-    const rows = res.data?.data || [];
+      const rows = res.data?.data || [];
 
-    if (!rows.length) return alert("No data");
+      if (!rows.length) return alert("No data");
 
-    const ws = XLSX.utils.aoa_to_sheet([
-      ["LAP ID", "Project ID", "Project Name"],
-      ...rows.map((r) => [r.lapId, r.projectId, r.projectName]),
-    ]);
+      const typesOfLands = (r) =>
+        [
+          r.hasPrivate ? "Private" : null,
+          r.hasGovt ? "Government" : null,
+          r.hasForest ? "Forest" : null,
+        ]
+          .filter(Boolean)
+          .join(", ") || "-";
 
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Data");
+      const headers = [
+        "LAP ID",
+        "Project ID",
+        "Project Name",
+        "Types of Lands",
+        "Area Required (ha)",
+        "Area Acquired (ha)",
+        "Length Required (km)",
+        "Length Acquired (km)",
+        "Status",
+        "Last Updated",
+      ];
 
-    XLSX.writeFile(wb, "Land.xlsx");
+      const aoa = [
+        headers,
+        ...rows.map((r) => [
+          r.lapId || "-",
+          r.projectId || "-",
+          r.projectName || "-",
+          typesOfLands(r),
+          r.totalAreaRequired ? parseFloat(r.totalAreaRequired).toFixed(2) : "-",
+          r.totalAreaAcquired ? parseFloat(r.totalAreaAcquired).toFixed(2) : "-",
+          r.totalLengthRequired ? parseFloat(r.totalLengthRequired).toFixed(2) : "-",
+          r.totalLengthAcquired ? parseFloat(r.totalLengthAcquired).toFixed(2) : "-",
+          r.acquisitionStatus || "-",
+          formatDate(r.modifiedDate),
+        ]),
+      ];
+
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+      // ===== AUTO-FIT COLUMN WIDTHS =====
+      const colWidths = headers.map((header, colIdx) => {
+        const maxLen = aoa.reduce((max, row) => {
+          const cellVal = row[colIdx] != null ? String(row[colIdx]) : "";
+          return Math.max(max, cellVal.length);
+        }, 0);
+        // +2 padding, cap so very long project names don't blow out the sheet
+        return { wch: Math.min(Math.max(maxLen + 2, 10), 45) };
+      });
+      ws["!cols"] = colWidths;
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Data");
+
+      XLSX.writeFile(wb, "LandAcquisitionProcess.xlsx");
+    } catch (err) {
+      console.error("Export failed:", err);
+      alert("Export failed. Check console for details.");
+    }
   };
 
   const handleAdd = () => navigate("landacquisitionprocessform");

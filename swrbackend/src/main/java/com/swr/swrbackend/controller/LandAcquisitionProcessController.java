@@ -8,6 +8,7 @@ import java.util.Map;
 
 import org.apache.log4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -32,7 +33,9 @@ import com.swr.swrbackend.service.ILandAquisitionService;
 import com.swr.swrbackend.service.IUserService;
 import com.swr.swrbackend.service.LandAcquisitionProcessService;
 
+import io.jsonwebtoken.io.IOException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 @RestController
@@ -241,6 +244,100 @@ public class LandAcquisitionProcessController {
 	public boolean checkProjectExists(
 	        @RequestParam("projectId") String projectId) throws Exception {
 	    return landAcquisitionProcessService.isProjectAlreadyExists(projectId);
+	}
+	
+	/*
+	 * @PostMapping("/ajax/get-land-acquisition-process")
+	 * 
+	 * @ResponseBody public Map<String, Object> getLandAcquisitionList(
+	 * 
+	 * @RequestBody LandAcquisitionRequestDTO req) {
+	 * 
+	 * Map<String, Object> jsonResponse = new HashMap<>();
+	 * 
+	 * try {
+	 * 
+	 * // DataTables parameters int draw = req.getDraw(); int start =
+	 * req.getStart(); int length = req.getLength();
+	 * 
+	 * // Filter parameters String projectId = req.getProject_id(); String
+	 * laFileType = req.getLa_file_type(); String searchValue =
+	 * req.getSearchValue();
+	 * 
+	 * // Fetch data List<LandAcquisitionProcess> data =
+	 * landAcquisitionProcessService.getLandAcquisitionList( projectId, laFileType,
+	 * searchValue, start, length);
+	 * 
+	 * long totalCount = landAcquisitionProcessService.getLandAcquisitionCount(
+	 * projectId, laFileType, searchValue);
+	 * 
+	 * // DataTables response jsonResponse.put("draw", draw);
+	 * jsonResponse.put("recordsTotal", totalCount);
+	 * jsonResponse.put("recordsFiltered", totalCount); jsonResponse.put("data",
+	 * data != null ? data : new ArrayList<>());
+	 * 
+	 * } catch (Exception e) { e.printStackTrace();
+	 * 
+	 * jsonResponse.put("draw", 0); jsonResponse.put("recordsTotal", 0);
+	 * jsonResponse.put("recordsFiltered", 0); jsonResponse.put("data", new
+	 * ArrayList<>()); jsonResponse.put("error", "Server error while loading data");
+	 * }
+	 * 
+	 * return jsonResponse; }
+	 */
+	
+	@PostMapping("/ajax/get-land-acquisition-process")
+	public ResponseEntity<Map<String, Object>> getLandAcquisitionList(
+	        @RequestBody LandAcquisitionRequestDTO req) {
+
+	    Map<String, Object> jsonResponse = new HashMap<>();
+
+	    try {
+
+	        // DataTables parameters
+	        int draw = req.getDraw();
+	        int start = req.getStart();
+	        int length = req.getLength();
+
+	        // Filter parameters
+	        String projectId = req.getProject_id();
+	        String laFileType = req.getLa_file_type();
+	        String searchValue = req.getSearchValue();
+
+	        // Fetch data
+	        List<LandAcquisitionProcess> data =
+	                landAcquisitionProcessService.getLandAcquisitionList(
+	                        projectId,
+	                        laFileType,
+	                        searchValue,
+	                        start,
+	                        length);
+
+	        long totalCount =
+	                landAcquisitionProcessService.getLandAcquisitionCount(
+	                        projectId,
+	                        laFileType,
+	                        searchValue);
+
+	        // DataTables response
+	        jsonResponse.put("draw", draw);
+	        jsonResponse.put("recordsTotal", totalCount);
+	        jsonResponse.put("recordsFiltered", totalCount);
+	        jsonResponse.put("data", data != null ? data : new ArrayList<>());
+
+	        return ResponseEntity.ok(jsonResponse);
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+
+	        jsonResponse.put("draw", 0);
+	        jsonResponse.put("recordsTotal", 0);
+	        jsonResponse.put("recordsFiltered", 0);
+	        jsonResponse.put("data", new ArrayList<>());
+	        jsonResponse.put("error", "Server error while loading data");
+
+	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(jsonResponse);
+	    }
 	}
 	
 	

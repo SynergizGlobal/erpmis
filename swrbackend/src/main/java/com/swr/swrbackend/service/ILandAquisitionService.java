@@ -7,77 +7,81 @@ import com.swr.swrbackend.reference.model.LandAcquisitionProcess;
 
 public interface ILandAquisitionService {
 
-	int getTotalRecords(LandAcquisition obj, String searchParameter) throws Exception;
+	 public List<LandAcquisition> getLandSectionDetails(LandAcquisition obj) throws Exception;
 
-	List<LandAcquisition> getLandAcquisitionList(LandAcquisition obj, int startIndex, int offset,
-			String searchParameter) throws Exception;
+	public List<LandAcquisition> getLandAcquisitionList(LandAcquisition obj, int startIndex, int offset, String searchParameter) throws Exception;
 
-	List<LandAcquisition> getLandAcquisitionStatusList(LandAcquisition obj) throws Exception;
+	public List<LandAcquisition> getLandAcquisitionWorksList(LandAcquisition obj) throws Exception;
 
-	List<LandAcquisition> getLandAcquisitionVillagesList(LandAcquisition obj) throws Exception;
+	public List<LandAcquisition> getLandAcquisitionVillagesList(LandAcquisition obj) throws Exception;
 
-	List<LandAcquisition> getLandAcquisitionTypesOfLandsList(LandAcquisition obj) throws Exception;
+	public List<LandAcquisition> getLandAcquisitionTypesOfLandsList(LandAcquisition obj) throws Exception;
 
-	List<LandAcquisition> getLandAcquisitionSubCategoryList(LandAcquisition obj) throws Exception;
+	public List<LandAcquisition> getLandAcquisitionSubCategoryList(LandAcquisition obj) throws Exception;
 
-	List<LandAcquisition> getCoordinates(LandAcquisition obj) throws Exception;
+	public List<LandAcquisition> getStatusList() throws Exception;
 
-	List<LandAcquisition> getSubCategoryList(LandAcquisition obj) throws Exception;
+	public LandAcquisition getLandAcquisitionForm(LandAcquisition obj) throws Exception;
+	public List<LandAcquisition> getLADetails(LandAcquisition obj) throws Exception;
 
-	List<LandAcquisition> getLandsList(LandAcquisition obj) throws Exception;
+	public boolean addLandAcquisition(LandAcquisition obj) throws Exception;
 
-	boolean checkSurveyNumber(String survey_number, String village_id, String la_id) throws Exception;
+	public List<LandAcquisition> getWorkListForLAForm(LandAcquisition obj) throws Exception;
+	public List<LandAcquisition> getCoordinates(LandAcquisition obj) throws Exception;
 
-	List<LandAcquisition> getLADetails(LandAcquisition obj) throws Exception;
+	public List<LandAcquisition> getProjectsList(LandAcquisition obj) throws Exception;
 
-	List<LandAcquisition> getStatusList() throws Exception;
+	public List<LandAcquisition> getLandsListForLAForm(LandAcquisition obj) throws Exception;
 
-	List<LandAcquisition> getProjectsList(LandAcquisition obj) throws Exception;
+	public List<LandAcquisition> getSubCategorysListForLAForm(LandAcquisition obj) throws Exception;
 
-	List<LandAcquisition> getLandsListForLAForm(LandAcquisition obj) throws Exception;
+	public List<LandAcquisition> getSubCategoryList(LandAcquisition obj) throws Exception;
 
-	List<LandAcquisition> getIssueCatogoriesList() throws Exception;
+	public List<LandAcquisition> getLandsList(LandAcquisition obj) throws Exception;
 
-	List<LandAcquisition> getSubCategorysListForLAForm(LandAcquisition obj) throws Exception;
+	public List<LandAcquisition> getIssueCatogoriesList() throws Exception;
 
-	List<LandAcquisition> getUnitsList() throws Exception;
+	public boolean updateLandAcquisition(LandAcquisition obj) throws Exception;
 
-	List<LandAcquisition> getLaFileType() throws Exception;
+	public List<LandAcquisition> getLandAcquisitionStatusList(LandAcquisition obj) throws Exception;
 
-	List<LandAcquisition> getLaLandStatus() throws Exception;
+	public int getTotalRecords(LandAcquisition obj, String searchParameter) throws Exception;
 
-	LandAcquisition getLandAcquisitionForm(LandAcquisition obj) throws Exception;
+	public List<LandAcquisition> getUnitsList() throws Exception;
 
-	List<LandAcquisition> getRailwayList(String la_id) throws Exception;
+	public List<LandAcquisition> getLaFileType() throws Exception;
 
-	List<LandAcquisition> getForestList(String la_id) throws Exception;
+	public String[] uploadLAData(List<LandAcquisition> lasList, LandAcquisition la) throws Exception;
 
-	List<LandAcquisition> getGovList(String la_id) throws Exception;
+	public List<LandAcquisition> getLaLandStatus() throws Exception;
 
-	List<LandAcquisition> getPrivateLandList(String la_id) throws Exception;
+	public List<LandAcquisition> getLandAcquisitionList(LandAcquisition dObj) throws Exception;
 
-	List<LandAcquisition> getPrivateValList(String la_id) throws Exception;
+	public List<LandAcquisition> geprivateIRAList(String la_id) throws Exception;
 
-	List<LandAcquisition> geprivateIRAList(String la_id) throws Exception;
+	public List<LandAcquisition> getPrivateValList(String la_id) throws Exception;
 
-	List<LandAcquisition> getLandAcquisitionList(LandAcquisition dObj) throws Exception;
+	public List<LandAcquisition> getPrivateLandList(String la_id) throws Exception;
 
-	boolean addLandAcquisition(LandAcquisition obj) throws Exception;
+	public List<LandAcquisition> getGovList(String la_id) throws Exception;
 
-	boolean updateLandAcquisition(LandAcquisition obj) throws Exception;
+	public List<LandAcquisition> getForestList(String la_id) throws Exception;
 
-	String[] uploadLAData(List<LandAcquisition> lasList, LandAcquisition la);
-
-    public int getTotalLARecords(LandAcquisition obj, String searchParameter);
-
-    public List<LandAcquisition> getLandAcquisitionProcessList(LandAcquisition obj, int startIndex, int offset, String searchParameter);
-
-    public List<LandAcquisitionProcess> getLandProcessProjectsList(LandAcquisitionProcess obj);
-
-	List<LandAcquisition> getLandProcessProjectsList(LandAcquisition obj);
-
-    public LandAcquisitionProcess getLandAcquisitionProcessForm(LandAcquisitionProcess obj);
+	public List<LandAcquisition> getRailwayList(String la_id) throws Exception;
+	
+	public boolean checkSurveyNumber(String survey_number,String village_id,String la_id) throws Exception;
 
 	public List<LandAcquisition> getTalukaVillageCollectorList(LandAcquisition obj) throws Exception;
+
+	public List<LandAcquisition> getLandProcessProjectsList(LandAcquisition obj) throws Exception;
+
+	public int getTotalLARecords(LandAcquisition obj, String searchParameter) throws Exception;
+
+	public List<LandAcquisition> getLandAcquisitionProcessList(LandAcquisition obj, int startIndex, int offset,
+			String searchParameter) throws Exception;
+
+	//public LandAcquisitionProcess getLandAcquisitionProcessForm(LandAcquisitionProcess obj);
+
+	public List<LandAcquisitionProcess> getLandProcessProjectsList(LandAcquisitionProcess obj) throws Exception;
 
 }

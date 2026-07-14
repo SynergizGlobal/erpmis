@@ -15,245 +15,204 @@ import jakarta.transaction.Transactional;
 public class LandAquisitionService implements ILandAquisitionService {
 
 	@Autowired
-	private ILandAquisitionRepo landAquisitionRepository;
-	
-	@Override
-	public int getTotalRecords(LandAcquisition obj, String searchParameter) throws Exception{
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getTotalRecords(obj, searchParameter);
-	}
-	
-	
-	
+		ILandAquisitionRepo repo;
 
 	@Override
-	public List<LandAcquisition> getLandAcquisitionList(LandAcquisition obj, int startIndex, int offset,
-			String searchParameter) throws Exception{
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getLandAcquisitionList(obj, startIndex, offset,
-				searchParameter);
+	public List<LandAcquisition> getLandSectionDetails(LandAcquisition obj) throws Exception {
+	    return repo.getLandSectionDetails(obj);
+	}
+	
+	@Override
+	public List<LandAcquisition> getLandAcquisitionList(LandAcquisition obj, int startIndex, int offset, String searchParameter) throws Exception {
+		return repo.getLandAcquisitionList(obj,startIndex,offset,searchParameter);
 	}
 
 	@Override
-	public List<LandAcquisition> getLandAcquisitionStatusList(LandAcquisition obj) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getLandAcquisitionStatusList(obj);
+	public List<LandAcquisition> getLandAcquisitionWorksList(LandAcquisition obj) throws Exception {
+		return repo.getLandAcquisitionWorksList(obj);
 	}
 
 	@Override
 	public List<LandAcquisition> getLandAcquisitionVillagesList(LandAcquisition obj) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getLandAcquisitionVillagesList(obj);
+		return repo.getLandAcquisitionVillagesList(obj);
 	}
 
 	@Override
 	public List<LandAcquisition> getLandAcquisitionTypesOfLandsList(LandAcquisition obj) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getLandAcquisitionTypesOfLandsList(obj);
+		return repo.getLandAcquisitionTypesOfLandsList(obj);
 	}
 
 	@Override
 	public List<LandAcquisition> getLandAcquisitionSubCategoryList(LandAcquisition obj) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getLandAcquisitionSubCategoryList(obj);
-	}
-
-	@Override
-	public List<LandAcquisition> getCoordinates(LandAcquisition obj) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getCoordinates(obj);
-	}
-
-	@Override
-	public List<LandAcquisition> getSubCategoryList(LandAcquisition obj) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getSubCategoryList(obj);
-	}
-
-	@Override
-	public List<LandAcquisition> getLandsList(LandAcquisition obj) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getLandsList(obj);
-	}
-
-	@Override
-	public boolean checkSurveyNumber(String survey_number, String village_id, String la_id) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.checkSurveyNumber(survey_number, village_id, la_id);
-	}
-
-	@Override
-	public List<LandAcquisition> getLADetails(LandAcquisition obj) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getLADetails(obj);
+		return repo.getLandAcquisitionSubCategoryList(obj);
 	}
 
 	@Override
 	public List<LandAcquisition> getStatusList() throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getStatusList();
-	}
-
-	@Override
-	public List<LandAcquisition> getProjectsList(LandAcquisition obj) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getProjectsList(obj);
-	}
-
-	@Override
-	public List<LandAcquisition> getLandsListForLAForm(LandAcquisition obj) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getLandsListForLAForm(obj);
-	}
-
-	@Override
-	public List<LandAcquisition> getIssueCatogoriesList() throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getIssueCatogoriesList();
-	}
-
-	@Override
-	public List<LandAcquisition> getSubCategorysListForLAForm(LandAcquisition obj) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getSubCategorysListForLAForm(obj);
-	}
-
-	@Override
-	public List<LandAcquisition> getUnitsList() throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getUnitsList();
-	}
-
-	@Override
-	public List<LandAcquisition> getLaFileType() throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getLaFileType();
-	}
-
-	@Override
-	public List<LandAcquisition> getLaLandStatus() throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getLaLandStatus();
+		return repo.getStatusList();
 	}
 
 	@Override
 	public LandAcquisition getLandAcquisitionForm(LandAcquisition obj) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getLandAcquisitionForm(obj);
+		return repo.getLandAcquisitionForm(obj);
 	}
 
 	@Override
-	public List<LandAcquisition> getRailwayList(String la_id) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getRailwayList(la_id);
+	public boolean addLandAcquisition(LandAcquisition obj) throws Exception {
+		return repo.addLandAcquisition(obj);
 	}
 
 	@Override
-	public List<LandAcquisition> getForestList(String la_id) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getForestList(la_id);
+	public List<LandAcquisition> getWorkListForLAForm(LandAcquisition obj) throws Exception {
+		return repo.getWorkListForLAForm(obj);
+	}
+	
+	@Override
+	public List<LandAcquisition> getCoordinates(LandAcquisition obj) throws Exception {
+		return repo.getCoordinates(obj);
+	}	
+
+	@Override
+	public List<LandAcquisition> getProjectsList(LandAcquisition obj) throws Exception {
+		return repo.getProjectsList(obj);
 	}
 
 	@Override
-	public List<LandAcquisition> getGovList(String la_id) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getGovList(la_id);
+	public List<LandAcquisition> getLandsListForLAForm(LandAcquisition obj) throws Exception {
+		return repo.getLandsListForLAForm(obj);
 	}
 
 	@Override
-	public List<LandAcquisition> getPrivateLandList(String la_id) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getPrivateLandList(la_id);
+	public List<LandAcquisition> getSubCategorysListForLAForm(LandAcquisition obj) throws Exception {
+		return repo.getSubCategorysListForLAForm(obj);
 	}
 
 	@Override
-	public List<LandAcquisition> getPrivateValList(String la_id) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getPrivateValList(la_id);
+	public List<LandAcquisition> getSubCategoryList(LandAcquisition obj) throws Exception {
+		return repo.getSubCategoryList(obj);
 	}
 
 	@Override
-	public List<LandAcquisition> geprivateIRAList(String la_id) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.geprivateIRAList(la_id);
+	public List<LandAcquisition> getLandsList(LandAcquisition obj) throws Exception {
+		return repo.getLandsList(obj);
+	}
+
+	@Override
+	public List<LandAcquisition> getIssueCatogoriesList() throws Exception {
+		return repo.getIssueCatogoriesList();
+	}
+
+	@Override
+	public boolean updateLandAcquisition(LandAcquisition obj) throws Exception {
+		return repo.updateLandAcquisition(obj);
+	}
+
+	@Override
+	public List<LandAcquisition> getLandAcquisitionStatusList(LandAcquisition obj) throws Exception {
+		return repo.getLandAcquisitionStatusList(obj);
+	}
+
+	@Override
+	public int getTotalRecords(LandAcquisition obj, String searchParameter) throws Exception {
+		return repo.getTotalRecords(obj,searchParameter);
+	}
+
+	@Override
+	public List<LandAcquisition> getUnitsList() throws Exception {
+		return repo.getUnitsList();
+	}
+
+	@Override
+	public List<LandAcquisition> getLaFileType() throws Exception {
+		return repo.getLaFileType();
+	}
+
+	@Override
+	public String[] uploadLAData(List<LandAcquisition> lasList,LandAcquisition la) throws Exception {
+		return repo.uploadLAData(lasList,la);
+	}
+
+	@Override
+	public List<LandAcquisition> getLaLandStatus() throws Exception {
+		return repo.getLaLandStatus();
 	}
 
 	@Override
 	public List<LandAcquisition> getLandAcquisitionList(LandAcquisition dObj) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getLandAcquisitionList(dObj);
+		return repo.getLandAcquisitionList(dObj);
 	}
 
 	@Override
-	@Transactional
-	public boolean addLandAcquisition(LandAcquisition obj) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.addLandAcquisition(obj);
+	public List<LandAcquisition> geprivateIRAList(String la_id) throws Exception {
+		return repo.geprivateIRAList(la_id);
 	}
 
 	@Override
-	@Transactional
-	public boolean updateLandAcquisition(LandAcquisition obj) throws Exception {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.updateLandAcquisition(obj);
+	public List<LandAcquisition> getPrivateValList(String la_id) throws Exception {
+		return repo.getPrivateValList(la_id);
 	}
 
 	@Override
-	@Transactional
-	public String[] uploadLAData(List<LandAcquisition> lasList, LandAcquisition la) {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.uploadLAData(lasList, la);
+	public List<LandAcquisition> getPrivateLandList(String la_id) throws Exception {
+		return repo.getPrivateLandList(la_id);
 	}
 
-
-
-
 	@Override
-	public int getTotalLARecords(LandAcquisition obj, String searchParameter) {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getTotalLARecords(obj, searchParameter);
+	public List<LandAcquisition> getGovList(String la_id) throws Exception {
+		return repo.getGovList(la_id);
 	}
 
-
-
-
 	@Override
-	public List<LandAcquisition> getLandAcquisitionProcessList(LandAcquisition obj, int startIndex, int offset,
-			String searchParameter) {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getLandAcquisitionProcessList(obj, startIndex, offset, searchParameter);
+	public List<LandAcquisition> getForestList(String la_id) throws Exception {
+		return repo.getForestList(la_id);
 	}
 
-
-
-
 	@Override
-	public List<LandAcquisitionProcess> getLandProcessProjectsList(LandAcquisitionProcess obj) {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getLandProcessProjectsList(obj);
-	}
-
-
-
-
-	@Override
-	public List<LandAcquisition> getLandProcessProjectsList(LandAcquisition obj) {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getLandProcessProjectsList(obj);
-	}
-
-
-
-
-	@Override
-	public LandAcquisitionProcess getLandAcquisitionProcessForm(LandAcquisitionProcess obj) {
-		// TODO Auto-generated method stub
-		return landAquisitionRepository.getLandAcquisitionProcessForm(obj);
+	public List<LandAcquisition> getRailwayList(String la_id) throws Exception {
+		return repo.getRailwayList(la_id);
 	}
 	
 	@Override
-	public List<LandAcquisition> getTalukaVillageCollectorList(LandAcquisition dObj) throws Exception {
-		return landAquisitionRepository.getTalukaVillageCollectorList(dObj);
+	public boolean checkSurveyNumber(String survey_number,String village_id,String la_id) throws Exception {
+		return repo.checkSurveyNumber(survey_number,village_id,la_id);
 	}
 
+	@Override
+	public List<LandAcquisition> getLADetails(LandAcquisition dObj) throws Exception {
+		return repo.getLADetails(dObj);
+	}
+
+	@Override
+	public List<LandAcquisition> getTalukaVillageCollectorList(LandAcquisition dObj) throws Exception {
+		return repo.getTalukaVillageCollectorList(dObj);
+	}
+	
+	@Override
+	public List<LandAcquisition> getLandProcessProjectsList(LandAcquisition dObj) throws Exception {
+		return repo.getLandProcessProjectsList(dObj);
+	}
+
+	@Override
+	public int getTotalLARecords(LandAcquisition obj, String searchParameter) throws Exception {
+		return repo.getTotalLARecords(obj,searchParameter);
+	}
+
+	@Override
+	public List<LandAcquisition> getLandAcquisitionProcessList(LandAcquisition obj, int startIndex, int offset,
+			String searchParameter) throws Exception {
+		return repo.getLandAcquisitionProcessList(obj,startIndex,offset,searchParameter);
+	}
+
+	/*
+	 * @Override public LandAcquisitionProcess
+	 * getLandAcquisitionProcessForm(LandAcquisitionProcess obj) { return
+	 * repo.getLandAcquisitionProcessForm(obj); }
+	 */
+	
+	@Override
+	public List<LandAcquisitionProcess> getLandProcessProjectsList(LandAcquisitionProcess obj) throws Exception 
+	{
+		return repo.getLandProcessProjectsList(obj);
+	}
+	
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState,  useRef } from "react";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 import Select from "react-select";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -11,6 +11,7 @@ import { API_BASE_URL } from "../../../../config";
 import { MdOutlineDeleteSweep } from 'react-icons/md';
 import { BiListPlus } from 'react-icons/bi';
 import { RiAttachment2 } from 'react-icons/ri';
+
 
 // ─────────────────────────────────────────────
 // FOREST STAGES TABLE
@@ -164,15 +165,31 @@ const STAGE_STATUS_OPTIONS = [
   { value: "Issued",     label: "Issued"      },
 ];
 
-function PrivateAdditionalSection({ register, control, watch }) {
+function PrivateAdditionalSection({ register, control, watch, setValue, initialTreeRows}) {
   const [addedTreeTypes, setAddedTreeTypes] = useState([]);
   const [treeRows,       setTreeRows]       = useState([]);
-  // "IRA" = Indian Railway Act  |  "RFCTLARR" = RFCTLARR Act, 2013
-  const [selectedAct,    setSelectedAct]    = useState("IRA");
-
+  const watchedActType = watch("private_act_type");
+  const selectedAct = watchedActType === "RFCTLARR" ? "RFCTLARR" : "IRA";
   const activeStages = selectedAct === "RFCTLARR" ? RFCTLARR_STAGES : IRA_STAGES;
-
   const treeTypeOptions = ["Forest", "Horticultural", "Agricultural"];
+
+  useEffect(() => {
+    if (initialTreeRows && initialTreeRows.length > 0 && treeRows.length === 0) {
+      setTreeRows(initialTreeRows);
+      setAddedTreeTypes(initialTreeRows.map(r => r.tree_type));
+    }
+  }, [initialTreeRows]);
+
+  // ✅ RESTORED — this is what actually gets tree data into the form
+  useEffect(() => {
+    setValue("tree_type", treeRows.map(r => r.tree_type));
+    setValue("tree_survey_date", treeRows.map(r => r.tree_survey_date));
+    setValue("tree_valuation_date", treeRows.map(r => r.tree_valuation_date));
+    setValue("no_of_trees", treeRows.map(r => r.no_of_trees));
+    setValue("tree_valuation_status", treeRows.map(r => r.tree_valuation_status));
+    setValue("unit_rate_of_trees", treeRows.map(r => r.unit_rate_of_trees));
+    setValue("trees_compensation", treeRows.map(r => r.trees_compensation));
+  }, [treeRows, setValue]);
 
   const handleAddTreeType = (treeType) => {
     if (!treeType) return;
@@ -223,23 +240,23 @@ function PrivateAdditionalSection({ register, control, watch }) {
       <div className="form-row w-100 mt-1 mb-1 d-flex justify-content-center align-items-center" style={{ gap: "40px" }}>
         <label style={{ fontWeight: 600, marginRight: "12px" }}>Select Act:</label>
         <label style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}>
-          <input
-            type="radio"
-            name="private_act_type"
-            value="IRA"
-            checked={selectedAct === "IRA"}
-            onChange={() => setSelectedAct("IRA")}
-          />
+		<input
+		  type="radio"
+		  name="private_act_type"
+		  value="IRA"
+		  checked={selectedAct === "IRA"}
+		  onChange={() => setValue("private_act_type", "IRA")}
+		/>
           Indian Railway Act
         </label>
         <label style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: "6px" }}>
-          <input
-            type="radio"
-            name="private_act_type"
-            value="RFCTLARR"
-            checked={selectedAct === "RFCTLARR"}
-            onChange={() => setSelectedAct("RFCTLARR")}
-          />
+		<input
+		  type="radio"
+		  name="private_act_type"
+		  value="RFCTLARR"
+		  checked={selectedAct === "RFCTLARR"}
+		  onChange={() => setValue("private_act_type", "RFCTLARR")}
+		/>
           RFCTLARR Act, 2013
         </label>
         {/* hidden field so the value goes into form submission */}
@@ -620,7 +637,9 @@ export default function LandAcquisitionForm() {
   const [talukaOptions,      setTalukaOptions]      = useState([]);
   const [villageOptions,     setVillageOptions]     = useState([]);
   const [landSectionData,    setLandSectionData]    = useState([]);
+  const [initialTreeRows, setInitialTreeRows] = useState([]);
 
+  const isPrefillingRef = useRef(false);
   const {
     register, control, handleSubmit, setValue, getValues, watch,
     formState: { errors },
@@ -637,8 +656,8 @@ export default function LandAcquisitionForm() {
       section:                 "",
       district:                "",
       sub_division:            "",
+	  taluka:                  "",
       village:                 "",
-      taluka:                  "",
       collector:               "",
       dy_slr:                  "",
       sdo:                     "",
@@ -649,14 +668,13 @@ export default function LandAcquisitionForm() {
       area_acquired:           "",
       length_to_be_acquired:   "",
       length_acquired:         "",
+	  row_width:               "",
       width_to_be_acquired:    "",
       width_acquired:          "",
       final_handover_date:     "",
       issue_id:                "",
       latitude:                "",
       longitude:               "",
-
-      row_width:               "",
 
       // forest
       Proposal_Submission_date: "", STD_date: "", STC_date: "", STN_date: "",
@@ -779,7 +797,8 @@ export default function LandAcquisitionForm() {
     if (!type_of_land) return;
     try {
       setSubCategoryOptions([]);
-      setValue("id", null);
+      //setValue("id", null);
+	  if (!isPrefillingRef.current) setValue("id", null);
       const res = await api.post(
         `${API_BASE_URL}/land-acquisition/ajax/getSubCategorysList`,
         { type_of_land },
@@ -801,38 +820,36 @@ export default function LandAcquisitionForm() {
     }
   }, [selectedProject, selectedTypeOfLand]);
 
+  const talukaWatch = watch("taluka");
+  const villageWatch = watch("village");
+
   // taluka → village options
   useEffect(() => {
-    const talukaVal = watch("taluka");
     if (!landSectionData.length) return;
-    
-    if (!talukaVal) {
-      // Show ALL villages when no taluka selected
+
+    if (!talukaWatch) {
       const allVillages = [...new Set(
         landSectionData.map(r => r.village).filter(Boolean)
       )].map(v => ({ value: v, label: v }));
       setVillageOptions(allVillages);
     } else {
-      // Filter by taluka when taluka is selected
       const filtered = landSectionData
-        .filter(r => r.taluka?.trim().toLowerCase() === talukaVal?.trim().toLowerCase())
+        .filter(r => r.taluka?.trim().toLowerCase() === talukaWatch?.trim().toLowerCase())
         .map(r => ({ value: r.village?.trim(), label: r.village?.trim() }))
         .filter(v => v.value);
       setVillageOptions(filtered);
     }
-  }, [watch("taluka"), landSectionData]);
+  }, [talukaWatch, landSectionData]);
 
   // taluka + village → collector
   useEffect(() => {
-    const talukaVal  = watch("taluka");
-    const villageVal = watch("village");
-    if (!talukaVal || !villageVal) return;
+    if (!talukaWatch || !villageWatch) return;
     const match = landSectionData.find(
-      r => r.taluka?.trim().toLowerCase()  === talukaVal?.trim().toLowerCase() &&
-           r.village?.trim().toLowerCase() === villageVal?.trim().toLowerCase()
+      r => r.taluka?.trim().toLowerCase()  === talukaWatch?.trim().toLowerCase() &&
+           r.village?.trim().toLowerCase() === villageWatch?.trim().toLowerCase()
     );
     if (match?.collector) setValue("collector", match.collector);
-  }, [watch("taluka"), watch("village"), landSectionData]);
+  }, [talukaWatch, villageWatch, landSectionData]);
 
   const { fields: attachmentsFields, append: appendAttachments, remove: removeAttachments } = useFieldArray({ control, name: "attachments" });
 
@@ -871,18 +888,21 @@ export default function LandAcquisitionForm() {
   useEffect(() => {
     if (!isEdit || !laId || !projectOptions.length || !typeOptions.length) return;
     const prefill = async () => {
+		isPrefillingRef.current = true;
       try {
         const res = await api.post(
           `${API_BASE_URL}/land-acquisition/form/ajax/getLandAcquisitionForm`,
           { la_id: laId }, { withCredentials: true }
         );
-        const record = res.data;
-        if (!record) return;
-        Object.entries(record).forEach(([key, value]) => {
-          if (value !== null && value !== undefined && value !== "") {
-            setValue(key, typeof value === "string" && value.match(/^\d{2}-\d{2}-\d{4}$/) ? formatDate(value) : value);
-          }
-        });
+		const record = res.data;
+		if (!record) return;
+		const NON_FORM_KEYS = new Set(["laFilesList", "treeList"]); // backend response arrays, not form inputs
+		Object.entries(record).forEach(([key, value]) => {
+		  if (NON_FORM_KEYS.has(key)) return;
+		  if (value !== null && value !== undefined && value !== "" && typeof value !== "object") {
+		    setValue(key, typeof value === "string" && value.match(/^\d{2}-\d{2}-\d{4}$/) ? formatDate(value) : value);
+		  }
+		});
         const proj   = projectOptions.find(p => p.value === record.project_id_fk);
         if (proj)   setValue("project_id_fk",    proj);
         const status = statusOptions.find(s => s.value === record.la_land_status_fk);
@@ -895,9 +915,21 @@ export default function LandAcquisitionForm() {
           .filter(sc => normalize(sc.sub_category_of_land) === normalize(record.sub_category_of_land))
           .map(sc => ({ value: sc.id, label: sc.sub_category_of_land }));
         setSubCategoryOptions(subOpts);
-        const selSub = subOpts.find(o => o.value === record.la_sub_category_fk)
-                    || subOpts.find(o => normalize(o.label) === normalize(record.sub_category_of_land));
-        if (selSub) setValue("id", selSub);
+		const selSub = subOpts.find(o => String(o.value) === String(record.sub_category))
+		            || subOpts.find(o => normalize(o.label) === normalize(record.sub_category_of_land));
+		if (selSub) setValue("id", selSub);
+		
+		if (Array.isArray(record.treeList) && record.treeList.length) {
+		  setInitialTreeRows(record.treeList.map(t => ({
+		    tree_type:             t.tree_type || "",
+		    tree_survey_date:      formatDate(t.tree_survey) || "",
+		    tree_valuation_date:   formatDate(t.tree_valuation) || "",
+		    no_of_trees:           t.no_of_trees || "",
+		    tree_valuation_status: t.tree_valuation_status || "",
+		    unit_rate_of_trees:    t.unit_rate_of_trees ?? "",
+		    trees_compensation:    t.trees_compensation ?? "",
+		  })));
+		}
 
         if (Array.isArray(record.laFilesList) && record.laFilesList.length) {
           removeAttachments();
@@ -909,9 +941,12 @@ export default function LandAcquisitionForm() {
           }));
         }
       } catch (err) { console.error("Prefill error:", err); }
+	  finally {
+	      setTimeout(() => { isPrefillingRef.current = false; }, 1000); }
     };
     prefill();
   }, [isEdit, laId, projectOptions, typeOptions]);
+  
 
   const onSubmit = async (data) => {
     try {
@@ -928,6 +963,7 @@ export default function LandAcquisitionForm() {
         category_fk:      data.category_fk?.value        || data.category_fk,
         type_of_land:     data.category_fk?.value        || data.category_fk,
         sub_category_of_land: data.id?.label || data.id,
+		sub_category:      data.id?.value, 
 
         area_acquired:          sanitizeNumber(data.area_acquired),
         area_to_be_acquired:    sanitizeNumber(data.area_to_be_acquired),
@@ -938,15 +974,28 @@ export default function LandAcquisitionForm() {
         longitude:              sanitizeNumber(data.longitude),
         length_to_be_acquired:  sanitizeNumber(data.length_to_be_acquired),
         length_acquired:        sanitizeNumber(data.length_acquired),
+		row_width:              sanitizeNumber(data.row_width),
         width_to_be_acquired:   sanitizeNumber(data.width_to_be_acquired),
         width_acquired:         sanitizeNumber(data.width_acquired),
         final_handover_date:    sanitizeDate(data.final_handover_date),
       };
 
-      const formData = new FormData();
-      Object.entries(payload).forEach(([key, val]) => {
-        if (val !== undefined && val !== null && val !== "") formData.append(key, val);
-      });
+	  const formData = new FormData();
+	  Object.entries(payload).forEach(([key, val]) => {
+	    if (val === undefined || val === null || val === "") return;
+	    if (typeof val === "object") return; // arrays/objects handled explicitly below (attachments, trees)
+	    formData.append(key, val);
+	  });
+	  
+	  if (Array.isArray(data.tree_type) && data.tree_type.length > 0) {
+	    data.tree_type.forEach(v => formData.append("tree_type", v ?? ""));
+	    data.tree_survey_date.forEach(v => formData.append("tree_survey_date", v ?? ""));
+	    data.tree_valuation_date.forEach(v => formData.append("tree_valuation_date", v ?? ""));
+	    data.no_of_trees.forEach(v => formData.append("no_of_trees", v ?? ""));
+	    data.tree_valuation_status.forEach(v => formData.append("tree_valuation_status", v ?? ""));
+	    data.unit_rate_of_trees.forEach(v => formData.append("unit_rate_of_trees", v ?? ""));
+	    data.trees_compensation.forEach(v => formData.append("trees_compensation", v ?? ""));
+	  }
 
       if (Array.isArray(data.attachments)) {
         data.attachments.forEach((att) => {
@@ -1098,6 +1147,31 @@ export default function LandAcquisitionForm() {
                       onChange={opt => field.onChange(opt?.value || "")} />
                   )} />
               </div>
+			  
+			  {/* Taluka */}
+	             <div className="form-field">
+	               <label>Taluka</label>
+	  			<Controller name="taluka" control={control}
+	  			  render={({ field }) => (
+	  			    <Select options={talukaOptions} classNamePrefix="react-select" isSearchable
+	  			      placeholder="Select Taluka"
+	  			      value={talukaOptions.find(t => t.value === field.value) || null}
+	  			      onChange={selected => {
+	  			        const newVal = selected?.value || "";
+	  			        field.onChange(newVal);
+	  			        
+	  			        // Only clear village if current village doesn't belong to new taluka
+	  			        const currentVillage = getValues("village");
+	  			        const villageBelongsToNewTaluka = landSectionData.some(
+	  			          r => r.taluka === newVal && r.village === currentVillage
+	  			        );
+	  			        if (!villageBelongsToNewTaluka) {
+	  			          setValue("village", "");
+	  			          setValue("collector", "");
+	  			        }
+	  			      }} />
+	  			  )} />
+	             </div>
 
               {/* Village */}
               <div className="form-field">
@@ -1116,23 +1190,6 @@ export default function LandAcquisitionForm() {
                       }} />
                   )} />
                 {errors.village && <span className="red">Required</span>}
-              </div>
-
-              {/* Taluka */}
-              <div className="form-field">
-                <label>Taluka</label>
-                <Controller name="taluka" control={control}
-                  render={({ field }) => (
-                    <Select options={talukaOptions} classNamePrefix="react-select" isSearchable
-                      placeholder="Select Taluka"
-                      value={talukaOptions.find(t => t.value === field.value) || null}
-                      onChange={selected => {
-                        const newVal = selected?.value || "";
-                        const prevVal = getValues("taluka");
-                        field.onChange(newVal);
-                        if (prevVal !== newVal) { setValue("village", ""); setValue("collector", ""); }
-                      }} />
-                  )} />
               </div>
 
               {/* Chainage From */}
@@ -1239,9 +1296,9 @@ export default function LandAcquisitionForm() {
               <GovernmentAdditionalSection register={register} />
             )}
 
-            {landTypeValue === "private" && (
-              <PrivateAdditionalSection register={register} control={control} watch={watch} />
-            )}
+			{landTypeValue === "private" && (
+			  <PrivateAdditionalSection register={register} control={control} watch={watch} setValue={setValue} initialTreeRows={initialTreeRows} />
+			)}
 
             {/* ══════════════════════════════════════════
                 ATTACHMENTS

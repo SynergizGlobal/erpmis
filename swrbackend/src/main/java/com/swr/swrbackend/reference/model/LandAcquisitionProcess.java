@@ -7,7 +7,7 @@ public class LandAcquisitionProcess {
 	
 	public LandAcquisitionProcess() {}
 
-    private String laId; // DAO expects/get/set String laId (generated key)
+    private String lapId; // DAO expects/get/set String laId (generated key)
     private String projectId;
     private String projectName;
     private String workId;
@@ -41,11 +41,11 @@ public class LandAcquisitionProcess {
     // Getters / Setters
 
     public String getLaId() {
-        return laId;
+        return lapId;
     }
 
     public void setLaId(String laId) {
-        this.laId = laId;
+        this.lapId = laId;
     }
 
     public String getProjectId() {
