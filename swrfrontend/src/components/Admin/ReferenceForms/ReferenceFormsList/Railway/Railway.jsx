@@ -15,6 +15,56 @@ export default function Railway() {
 	const [railwayId, setRailwayId] = useState("");
 	const [railwayName, setRailwayName] = useState("");
 	const [railwayIdOld, setRailwayIdOld] = useState("");
+	
+	
+	const validateInput = () => {
+	    const errors = {};
+
+	    if (!railwayId.trim()) {
+	        errors.railwayId = "Railway ID is required";
+	    }
+
+	    if (!railwayName.trim()) {
+	        errors.railwayName = "Railway Name is required";
+	    }
+
+	    const exists = rows.some(
+	        r => r.railwayId.toLowerCase() === railwayId.trim().toLowerCase()
+	    );
+
+	    if (mode === "add" && exists) {
+	        errors.railwayId = `${railwayId} already exists`;
+	    }
+
+	    return errors;
+	};
+	
+	
+	const validateEditInput = () => {
+	    const errors = {};
+
+	    if (!railwayId.trim()) {
+	        errors.railwayId = "Railway ID is required";
+	    }
+
+	    if (!railwayName.trim()) {
+	        errors.railwayName = "Railway Name is required";
+	    }
+
+	    const exists = rows.some(
+	        r =>
+	            r.railwayId.toLowerCase() === railwayId.trim().toLowerCase() &&
+	            r.railwayId.toLowerCase() !== railwayIdOld.toLowerCase()
+	    );
+
+	    if (exists) {
+	        errors.railwayId = `${railwayId} already exists`;
+	    }
+
+	    return errors;
+	};
+	
+	
 
 	/* ================= FETCH ================= */
 	const fetchData = async () => {
@@ -102,6 +152,32 @@ export default function Railway() {
 
 	/* ================= SAVE ================= */
 	const handleSave = async () => {
+		
+		let validationErrors = {};
+
+		if (Object.keys(validationErrors).length > 0) {
+		    if (validationErrors.railwayId) {
+		        Swal.fire("Duplicate", validationErrors.railwayId, "warning");
+		    } else {
+		        Swal.fire("Validation", "Railway ID & Name are required", "warning");
+		    }
+		    return;
+		}	
+
+		if (mode === "add") {
+		    validationErrors = validateInput();
+		} else {
+		    validationErrors = validateEditInput();
+		}
+
+		if (Object.keys(validationErrors).length > 0) {
+		    Swal.fire(
+		        "Validation",
+		        validationErrors.railwayId || validationErrors.railwayName,
+		        "warning"
+		    );
+		    return;
+		}		
 		if (!railwayId.trim() || !railwayName.trim()) {
 			Swal.fire("Validation", "Railway Id & Name are required", "warning");
 			return;
