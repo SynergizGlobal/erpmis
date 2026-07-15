@@ -183,6 +183,9 @@ import ForgotPassword from './components/Login/ForgotPassword';
 import MyProfile from "./components/MyProfile/MyProfile";
 import Settings from "./components/Settings/Settings";
 import Viewer from "./components/Viewer/Viewer";
+import RfiItem from "./components/Admin/ReferenceForms/ReferenceFormsList/RfiItem/RfiItem";
+import RfiMaterial from "./components/Admin/ReferenceForms/ReferenceFormsList/RfiMaterial/RfiMaterial";
+
 
 /*import ProjectPerformance from "./components/Modules/ProjectPerformance";
 import TimelineSchedule from "./components/Modules/TimelineSchedule";
@@ -457,6 +460,11 @@ function App() {
 						<Route path="formationActivity" element={<FormationActivity />} />
 						<Route path="utility-report" element={<UtilityReport />} />
 						<Route path="quicklinks" element={<QuickLinks />} />
+						
+						<Route path="/rfi-item-form" element={<RfiItem />} />
+						<Route path="/rfi-material-form" element={<RfiMaterial />} />
+						
+						
 					</Route>
 					<Route path="*" element={<div style={{
             textAlign: "center",

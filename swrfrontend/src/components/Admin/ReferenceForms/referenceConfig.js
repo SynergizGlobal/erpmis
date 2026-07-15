@@ -9,6 +9,7 @@ export const referenceModules = [
 	"Works",
 	"Quality Inspection",
 	"Safety",
+	"Rfi",
 ];
 
 export const referencePages = {
@@ -315,5 +316,17 @@ export const referencePages = {
 			name: "Safety Status",
 			url: "/swrpmis/safetystatus",
 		},
+	],
+	"Rfi": [
+		
+		{
+		  name: "Item",
+	    	url: "/swrpmis/rfi-item-form",
+				},
+		{
+		  name: "Material",
+		  url: "/swrpmis/rfi-material-form",
+		},
+
 	],
 };
