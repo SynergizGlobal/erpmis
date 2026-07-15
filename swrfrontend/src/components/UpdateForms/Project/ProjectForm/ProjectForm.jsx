@@ -122,7 +122,7 @@ export default function ProjectForm() {
 
 	const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
 	
-
+	const [checkingName, setCheckingName] = useState(false);
 
 
 	const projectStatusOptions = [
@@ -139,6 +139,30 @@ export default function ProjectForm() {
 		value: zone.railway_id,
 		label: zone.railway_id
 	}));
+	
+	const validateProjectName = async (value) => {
+	    if (!value || !value.trim()) return true;
+
+	    setCheckingName(true);
+	    try {
+	        const res = await api.get(`${API_BASE_URL}/projects/api/checkProjectName`, {
+	            params: {
+	                project_name: value.trim(),
+	                excludeId: isEdit ? state.project.project_id : undefined
+	            },
+	            withCredentials: true
+	        });
+
+	        const isDuplicate = typeof res.data === "boolean" ? res.data : res.data?.exists;
+
+	        return isDuplicate ? "A project with this name already exists" : true;
+	    } catch (err) {
+	        console.error("Error checking project name:", err);
+	        return true;
+	    } finally {
+	        setCheckingName(false);
+	    }
+	};
 
 	// React Hook Form setup
 	const {
@@ -151,6 +175,7 @@ export default function ProjectForm() {
 		watch
 	} = useForm({
 		shouldFocusError: true,
+		mode: "onBlur",
 		defaultValues: {
 			project_name: "",
 
@@ -491,8 +516,16 @@ useEffect(() => {
 							{/* Project Name */}
 							<div className="form-field">
 								<label>Project Name <span className="red">*</span></label>
-								<input {...register("project_name", { required: true })} type="text" placeholder="Enter Value" />
-								{errors.project_name && <span className="red">This field is required</span>}
+								<input
+									{...register("project_name", {
+										required: "Project Name is required",
+										validate: validateProjectName
+									})}
+									type="text"
+									placeholder="Enter Value"
+								/>
+								{checkingName && <span className={styles.checkingText}>Checking name…</span>}
+								{errors.project_name && <span className="red">{errors.project_name.message}</span>}
 							</div>
 
 							{/* Project Status */}
@@ -616,8 +649,8 @@ useEffect(() => {
 									}}
 								/>
 
-								{errors.financial_year && (
-									<span className="red">{errors.financial_year.message}</span>
+								{errors.sanctioned_year && (
+									<span className="red">{errors.sanctioned_year.message}</span>
 								)}
 							</div>
 

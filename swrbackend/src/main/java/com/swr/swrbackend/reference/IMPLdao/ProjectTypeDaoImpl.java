@@ -25,7 +25,7 @@ public class ProjectTypeDaoImpl implements ProjectTypeDao{
 	public List<TrainingType> getProjectType(TrainingType obj) throws Exception {
 		List<TrainingType> objsList = null;
 		try {
-			String qry ="select project_type_name as project_type from project_type ";
+			String qry ="select project_type_name as project_type from dbo.project_type ";
 			objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));	
 		}catch(Exception e){ 
 		throw new Exception(e);
@@ -38,7 +38,7 @@ public class ProjectTypeDaoImpl implements ProjectTypeDao{
 		boolean flag = false;
 		try {
 			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
-			String insertQry = "INSERT INTO project_type"
+			String insertQry = "INSERT INTO dbo.project_type"
 					+ "( project_type_name) VALUES (:project_type)";
 			
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
@@ -58,7 +58,7 @@ public class ProjectTypeDaoImpl implements ProjectTypeDao{
 		boolean flag = false;
 		try {
 			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
-			String insertQry = "UPDATE project_type set "
+			String insertQry = "UPDATE dbo.project_type set "
 					+ "project_type_name= :value_new  where project_type_name = :value_old";
 			
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
@@ -80,7 +80,7 @@ public class ProjectTypeDaoImpl implements ProjectTypeDao{
 		try {
 			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
 
-			String deleteQry ="DELETE from project_type WHERE project_type_name= :project_type ";
+			String deleteQry ="DELETE from dbo.project_type WHERE project_type_name= :project_type ";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
 			 count = namedParamJdbcTemplate.update(deleteQry, paramSource);
 			if(count > 0) {

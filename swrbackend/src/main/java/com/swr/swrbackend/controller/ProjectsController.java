@@ -78,7 +78,16 @@ public class ProjectsController {
     public ResponseEntity<List<Project>> getProjectFileTypes() throws Exception {
         return ResponseEntity.ok(projectService.getProjectFileTypes());
     }  
+    @GetMapping("/api/checkProjectName")
+    public ResponseEntity<Map<String, Object>> checkProjectName(
+    		@RequestParam String project_name,
+    		@RequestParam(required = false) String excludeId) throws Exception {
 
+    	boolean exists = projectService.isProjectNameDuplicate(project_name, excludeId);
+    	Map<String, Object> resp = new HashMap<>();
+    	resp.put("exists", exists);
+    	return ResponseEntity.ok(resp);
+    }
     @GetMapping("/api/getProjects")
     public ResponseEntity<?> getProjects(Project project) {
         try {

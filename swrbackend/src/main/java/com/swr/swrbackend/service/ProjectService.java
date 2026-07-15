@@ -165,4 +165,10 @@ public class ProjectService implements IProjectService {
 	@Override
 	public List<Project> getProjectListByType(Project project) throws Exception {
 		return projectRepository.getProjectListByType(project);}
+
+
+	@Override
+	public boolean isProjectNameDuplicate(String project_name, String excludeId) throws Exception {
+		return projectRepository.isProjectNameDuplicate(project_name,excludeId);
+	}
 }

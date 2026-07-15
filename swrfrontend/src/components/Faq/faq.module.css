@@ -1,0 +1,125 @@
+.container {
+  padding: 15px;
+}
+
+.formBox {
+  background: #fff;
+  padding: 15px;
+  border-radius: 8px;
+  margin-bottom: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.formBox input,
+.formBox textarea {
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+}
+
+.formBox textarea {
+  min-height: 80px;
+}
+
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 15px;
+  margin-top: 20px;
+  padding: 10px;
+}
+
+/* Buttons */
+.pageBtn {
+  padding: 6px 14px;
+  border: none;
+  background: #1976d2;
+  color: white;
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: 0.2s ease-in-out;
+}
+
+.pageBtn:hover {
+  background: #125aa0;
+}
+.tableTopRow {
+  display: flex;
+  justify-content: flex-start; /* 👈 LEFT SIDE */
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+/* Show entries styling */
+.showEntries {
+  font-size: 14px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.showEntries select {
+  padding: 4px 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  outline: none;
+  cursor: pointer;
+}
+/* Disabled button */
+.pageBtn:disabled {
+  background: #cfcfcf;
+  cursor: not-allowed;
+  color: #666;
+}
+
+/* Page text */
+.pageInfo {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+  background: #f5f5f5;
+  padding: 5px 12px;
+  border-radius: 20px;
+  border: 1px solid #ddd;
+}
+
+.btnRow {
+  display: flex;
+  gap: 10px;
+}
+
+.tableTopRow {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.searchInput {
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  width: 250px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  border: 1px solid #eee;
+  padding: 10px;
+  text-align: left;
+}
+
+.actionBtns {
+  display: flex;
+  gap: 8px;
+}

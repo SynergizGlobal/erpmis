@@ -133,286 +133,123 @@ public class ProjectRepository implements IProjectRepository {
 	    });
 	}
 
-//	@Override
-//	public List<Project> getProjectList(Project project) throws Exception {
-//		List<Project> objsList = null;
-//		try {
-//			String projectsQry ="WITH Base AS (\r\n"
-//					+ "    SELECT \r\n"
-//					+ "        p.project_id,\r\n"
-//					+ "        p.project_name,\r\n"
-//					+ "        p.project_type_id_fk,\r\n"
-//					+ "        pt.project_type_name,\r\n"
-//					+ "\r\n"
-//					+ "        v.contract_id,\r\n"
-//					+ "        COALESCE(v.structure_type, 'Others') AS structure_type,\r\n"
-//					+ "        v.structure,\r\n"
-//					+ "        v.activity_id,\r\n"
-//					+ "        v.remarks,\r\n"
-//					+ "        v.unit,\r\n"
-//					+ "\r\n"
-//					+ "        COALESCE(v.scope, 0) AS scope,\r\n"
-//					+ "        COALESCE(v.completed, 0) AS completed,\r\n"
-//					+ "        COALESCE(v.weightage, 0) AS weightage,\r\n"
-//					+ "\r\n"
-//					+ "        COALESCE(v.project_count, 0) AS project_count,\r\n"
-//					+ "        COALESCE(v.length, 0) AS length,\r\n"
-//					+ "        COALESCE(v.commissioned_length, 0) AS commissioned_length,\r\n"
-//					+ "\r\n"
-//					+ "        COUNT(v.activity_id) OVER (\r\n"
-//					+ "            PARTITION BY v.contract_id, v.structure_type, v.structure\r\n"
-//					+ "        ) AS activity_count,\r\n"
-//					+ "\r\n"
-//					+ "        SUM(v.weightage) OVER (\r\n"
-//					+ "            PARTITION BY v.contract_id, v.structure_type, v.structure\r\n"
-//					+ "        ) AS total_weightage\r\n"
-//					+ "\r\n"
-//					+ "    FROM project p\r\n"
-//					+ "    LEFT JOIN project_type pt\r\n"
-//					+ "        ON p.project_type_id_fk = pt.project_type_id\r\n"
-//					+ "    LEFT JOIN projecttypewise_activities_view v\r\n"
-//					+ "        ON p.project_id = v.project_id\r\n"
-//					+ "),\r\n"
-//					+ "\r\n"
-//					+ "Calc AS (\r\n"
-//					+ "    SELECT *,\r\n"
-//					+ "        CASE \r\n"
-//					+ "            WHEN remarks = 'Cumulative' THEN unit\r\n"
-//					+ "            ELSE 'Nos'\r\n"
-//					+ "        END AS unit_data,\r\n"
-//					+ "\r\n"
-//					+ "        CASE \r\n"
-//					+ "            WHEN scope = 0 THEN 0\r\n"
-//					+ "            ELSE (completed * 1.0 / scope) \r\n"
-//					+ "                 * (weightage / NULLIF(total_weightage, 0))\r\n"
-//					+ "        END AS progress_per,\r\n"
-//					+ "\r\n"
-//					+ "        CASE \r\n"
-//					+ "            WHEN remarks = 'Cumulative' THEN scope\r\n"
-//					+ "            ELSE 1.0 / NULLIF(activity_count, 0)\r\n"
-//					+ "        END AS scope_calc,\r\n"
-//					+ "\r\n"
-//					+ "        completed AS completed_safe\r\n"
-//					+ "    FROM Base\r\n"
-//					+ "),\r\n"
-//					+ "\r\n"
-//					+ "Structure_Level AS (\r\n"
-//					+ "    SELECT *,\r\n"
-//					+ "        SUM(progress_per) OVER (\r\n"
-//					+ "            PARTITION BY contract_id, structure_type, structure\r\n"
-//					+ "        ) AS group_progress_sum\r\n"
-//					+ "    FROM Calc\r\n"
-//					+ "),\r\n"
-//					+ "\r\n"
-//					+ "Structure_Result AS (\r\n"
-//					+ "    SELECT \r\n"
-//					+ "        project_id,\r\n"
-//					+ "        project_name,\r\n"
-//					+ "        project_type_id_fk,\r\n"
-//					+ "        project_type_name,\r\n"
-//					+ "        structure_type,\r\n"
-//					+ "\r\n"
-//					+ "        MAX(project_count) AS project_count,\r\n"
-//					+ "        MAX(length) AS length,\r\n"
-//					+ "        MAX(commissioned_length) AS commissioned_length,\r\n"
-//					+ "\r\n"
-//					+ "        MAX(unit_data) AS unit_data,\r\n"
-//					+ "        SUM(scope_calc) AS scope_calc,\r\n"
-//					+ "\r\n"
-//					+ "        CASE \r\n"
-//					+ "            WHEN MAX(remarks) = 'Cumulative' \r\n"
-//					+ "                THEN SUM(completed_safe)\r\n"
-//					+ "\r\n"
-//					+ "            WHEN MAX(group_progress_sum) * 100 > 95\r\n"
-//					+ "                THEN SUM(1.0 / NULLIF(activity_count, 0))\r\n"
-//					+ "\r\n"
-//					+ "            ELSE 0\r\n"
-//					+ "        END AS completed_calc\r\n"
-//					+ "\r\n"
-//					+ "    FROM Structure_Level\r\n"
-//					+ "    GROUP BY\r\n"
-//					+ "        project_id,\r\n"
-//					+ "        project_name,\r\n"
-//					+ "        project_type_id_fk,\r\n"
-//					+ "        project_type_name,\r\n"
-//					+ "        structure_type\r\n"
-//					+ ")\r\n"
-//					+ "\r\n"
-//					+ "SELECT \r\n"
-//					+ "    distinct p.project_id,\r\n"
-//					+ "    p.project_name,\r\n"
-//					+ "    p.project_type_id_fk,\r\n"
-//					+ "    pt.project_type_name,(\r\n"
-//					+ "  SELECT SUM(CAST(p1.proposed_length AS FLOAT))\r\n"
-//					+ "  FROM project p1\r\n"
-//					+ ") AS length,p.* \r\n"
-//					+ "\r\n"
-//					+ "\r\n"
-//					+ "FROM project p\r\n"
-//					+ "LEFT JOIN project_type pt\r\n"
-//					+ "    ON p.project_type_id_fk = pt.project_type_id\r\n"
-//					+ "LEFT JOIN Structure_Result sr\r\n"
-//					+ "    ON p.project_id = sr.project_id\r\n"
-//					+ "\r\n"
-//					+ "\r\n"
-//					+ "\r\n"
-//					+ "";	    	
-//			
-//			objsList = jdbcTemplate.query(projectsQry, new BeanPropertyRowMapper<>(Project.class));
-// 
-//			 if (objsList != null) {
-//               for (Project p : objsList) {
-//                  List<Map<String, String>> costs = getCompletionCosts(p.getProject_id());
-//                    p.setCompletionCosts(costs);
-//                    p.setBlockSections(getBlockSections(p.getProject_id()));
-//                }
-//            }
-// 
-//		} catch (Exception e) {
-//			throw new Exception(e);
-//		}
-//		return objsList;
-//	}
 	@Override
 	public List<Project> getProjectList(Project project) throws Exception {
-	    List<Project> objsList = null;
-	    try {
-	        String projectsQry ="WITH Base AS (\r\n"
-	                + "    SELECT \r\n"
-	                + "        p.project_id,\r\n"
-	                + "        p.project_name,\r\n"
-	                + "        p.project_type_id_fk,\r\n"
-	                + "        pt.project_type_name,\r\n"
-	                + "\r\n"
-	                + "        v.contract_id,\r\n"
-	                + "        COALESCE(v.structure_type, 'Others') AS structure_type,\r\n"
-	                + "        v.structure,\r\n"
-	                + "        v.activity_id,\r\n"
-	                + "        v.remarks,\r\n"
-	                + "        v.unit,\r\n"
-	                + "\r\n"
-	                + "        COALESCE(CAST(v.scope AS NUMERIC), 0) AS scope,\r\n"
-	                + "        COALESCE(CAST(v.completed AS NUMERIC), 0) AS completed,\r\n"
-	                + "        COALESCE(CAST(v.weightage AS NUMERIC), 0) AS weightage,\r\n"
-	                + "\r\n"
-	                + "        COALESCE(CAST(v.project_count AS NUMERIC), 0) AS project_count,\r\n"
-	                + "        COALESCE(CAST(v.length AS NUMERIC), 0) AS length,\r\n"
-	                + "        COALESCE(CAST(v.commissioned_length AS NUMERIC), 0) AS commissioned_length,\r\n"
-	                + "\r\n"
-	                + "        COUNT(v.activity_id) OVER (\r\n"
-	                + "            PARTITION BY v.contract_id, v.structure_type, v.structure\r\n"
-	                + "        ) AS activity_count,\r\n"
-	                + "\r\n"
-	                + "        SUM(v.weightage) OVER (\r\n"
-	                + "            PARTITION BY v.contract_id, v.structure_type, v.structure\r\n"
-	                + "        ) AS total_weightage\r\n"
-	                + "\r\n"
-	                + "    FROM project p\r\n"
-	                + "    LEFT JOIN project_type pt\r\n"
-	                + "        ON p.project_type_id_fk = pt.project_type_id\r\n"
-	                + "    LEFT JOIN projecttypewise_activities_view v\r\n"
-	                + "        ON p.project_id = v.project_id\r\n"
-	                + "),\r\n"
-	                + "\r\n"
-	                + "Calc AS (\r\n"
-	                + "    SELECT *,\r\n"
-	                + "        CASE \r\n"
-	                + "            WHEN remarks = 'Cumulative' THEN unit\r\n"
-	                + "            ELSE 'Nos'\r\n"
-	                + "        END AS unit_data,\r\n"
-	                + "\r\n"
-	                + "        CASE \r\n"
-	                + "            WHEN scope = 0 THEN 0\r\n"
-	                + "            ELSE (completed * 1.0 / scope) \r\n"
-	                + "                 * (weightage / NULLIF(total_weightage, 0))\r\n"
-	                + "        END AS progress_per,\r\n"
-	                + "\r\n"
-	                + "        CASE \r\n"
-	                + "            WHEN remarks = 'Cumulative' THEN scope\r\n"
-	                + "            ELSE 1.0 / NULLIF(activity_count, 0)\r\n"
-	                + "        END AS scope_calc,\r\n"
-	                + "\r\n"
-	                + "        completed AS completed_safe\r\n"
-	                + "    FROM Base\r\n"
-	                + "),\r\n"
-	                + "\r\n"
-	                + "Structure_Level AS (\r\n"
-	                + "    SELECT *,\r\n"
-	                + "        SUM(progress_per) OVER (\r\n"
-	                + "            PARTITION BY contract_id, structure_type, structure\r\n"
-	                + "        ) AS group_progress_sum\r\n"
-	                + "    FROM Calc\r\n"
-	                + "),\r\n"
-	                + "\r\n"
-	                + "Structure_Result AS (\r\n"
-	                + "    SELECT \r\n"
-	                + "        project_id,\r\n"
-	                + "        project_name,\r\n"
-	                + "        project_type_id_fk,\r\n"
-	                + "        project_type_name,\r\n"
-	                + "        structure_type,\r\n"
-	                + "\r\n"
-	                + "        MAX(project_count) AS project_count,\r\n"
-	                + "        MAX(length) AS length,\r\n"
-	                + "        MAX(commissioned_length) AS commissioned_length,\r\n"
-	                + "\r\n"
-	                + "        MAX(unit_data) AS unit_data,\r\n"
-	                + "        SUM(scope_calc) AS scope_calc,\r\n"
-	                + "\r\n"
-	                + "        CASE \r\n"
-	                + "            WHEN MAX(remarks) = 'Cumulative' \r\n"
-	                + "                THEN SUM(completed_safe)\r\n"
-	                + "\r\n"
-	                + "            WHEN MAX(group_progress_sum) * 100 > 95\r\n"
-	                + "                THEN SUM(1.0 / NULLIF(activity_count, 0))\r\n"
-	                + "\r\n"
-	                + "            ELSE 0\r\n"
-	                + "        END AS completed_calc\r\n"
-	                + "\r\n"
-	                + "    FROM Structure_Level\r\n"
-	                + "    GROUP BY\r\n"
-	                + "        project_id,\r\n"
-	                + "        project_name,\r\n"
-	                + "        project_type_id_fk,\r\n"
-	                + "        project_type_name,\r\n"
-	                + "        structure_type\r\n"
-	                + ")\r\n"
-	                + "\r\n"
-	                + "SELECT \r\n"
-	                + "    distinct p.project_id,\r\n"
-	                + "    p.project_name,\r\n"
-	                + "    p.project_type_id_fk,\r\n"
-	                + "    pt.project_type_name,(\r\n"
-	                + "  SELECT SUM(CAST(p1.proposed_length AS FLOAT))\r\n"
-	                + "  FROM project p1\r\n"
-	                + ") AS length,p.* \r\n"
-	                + "\r\n"
-	                + "\r\n"
-	                + "FROM project p\r\n"
-	                + "LEFT JOIN project_type pt\r\n"
-	                + "    ON p.project_type_id_fk = pt.project_type_id\r\n"
-	                + "LEFT JOIN Structure_Result sr\r\n"
-	                + "    ON p.project_id = sr.project_id\r\n"
-	                + "\r\n"
-	                + "\r\n"
-	                + "\r\n"
-	                + "";	    	
-	        
-	        objsList = jdbcTemplate.query(projectsQry, new BeanPropertyRowMapper<>(Project.class));
-
-	         if (objsList != null) {
-	           for (Project p : objsList) {
-	              List<Map<String, String>> costs = getCompletionCosts(p.getProject_id());
-	                p.setCompletionCosts(costs);
-	                p.setBlockSections(getBlockSections(p.getProject_id()));
-	            }
-	        }
-
-	    } catch (Exception e) {
-	        throw new Exception(e);
-	    }
-	    return objsList;
+		List<Project> objsList = null;
+		try {
+			String projectsQry ="WITH Base AS (\r\n"
+					+ "    SELECT\r\n"
+					+ "        p.project_id,\r\n"
+					+ "        p.project_name,\r\n"
+					+ "        p.project_type_id_fk,\r\n"
+					+ "        pt.project_type_name,\r\n"
+					+ "        v.contract_id,\r\n"
+					+ "        COALESCE(v.structure_type, 'Others') AS structure_type,\r\n"
+					+ "        v.structure,\r\n"
+					+ "        v.activity_id,\r\n"
+					+ "        v.remarks,\r\n"
+					+ "        v.unit,\r\n"
+					+ "        COALESCE(v.scope, 0) AS scope,\r\n"
+					+ "        COALESCE(v.completed, 0) AS completed,\r\n"
+					+ "        COALESCE(v.weightage, 0) AS weightage,\r\n"
+					+ "        COALESCE(v.project_count, 0) AS project_count,\r\n"
+					+ "        COALESCE(NULLIF(v.length, '')::numeric, 0) AS length,\r\n"
+					+ "        COALESCE(v.commissioned_length, 0) AS commissioned_length,\r\n"
+					+ "        COUNT(v.activity_id) OVER (\r\n"
+					+ "            PARTITION BY v.contract_id, v.structure_type, v.structure\r\n"
+					+ "        ) AS activity_count,\r\n"
+					+ "        SUM(v.weightage) OVER (\r\n"
+					+ "            PARTITION BY v.contract_id, v.structure_type, v.structure\r\n"
+					+ "        ) AS total_weightage\r\n"
+					+ "    FROM project p\r\n"
+					+ "    LEFT JOIN project_type pt\r\n"
+					+ "        ON p.project_type_id_fk = pt.project_type_id\r\n"
+					+ "    LEFT JOIN projecttypewise_activities_view v\r\n"
+					+ "        ON p.project_id = v.project_id\r\n"
+					+ "),\r\n"
+					+ "Calc AS (\r\n"
+					+ "    SELECT\r\n"
+					+ "        *,\r\n"
+					+ "        CASE\r\n"
+					+ "            WHEN remarks = 'Cumulative' THEN unit\r\n"
+					+ "            ELSE 'Nos'\r\n"
+					+ "        END AS unit_data,\r\n"
+					+ "        CASE\r\n"
+					+ "            WHEN NULLIF(scope, 0) IS NULL THEN 0\r\n"
+					+ "            ELSE (completed::numeric / NULLIF(scope, 0))\r\n"
+					+ "                 * (weightage::numeric / NULLIF(total_weightage, 0))\r\n"
+					+ "        END AS progress_per,\r\n"
+					+ "        CASE\r\n"
+					+ "            WHEN remarks = 'Cumulative' THEN scope\r\n"
+					+ "            ELSE 1::numeric / NULLIF(activity_count, 0)\r\n"
+					+ "        END AS scope_calc,\r\n"
+					+ "        completed AS completed_safe\r\n"
+					+ "    FROM Base\r\n"
+					+ "),\r\n"
+					+ "Structure_Level AS (\r\n"
+					+ "    SELECT\r\n"
+					+ "        *,\r\n"
+					+ "        SUM(progress_per) OVER (\r\n"
+					+ "            PARTITION BY contract_id, structure_type, structure\r\n"
+					+ "        ) AS group_progress_sum\r\n"
+					+ "    FROM Calc\r\n"
+					+ "),\r\n"
+					+ "Structure_Result AS (\r\n"
+					+ "    SELECT\r\n"
+					+ "        project_id,\r\n"
+					+ "        project_name,\r\n"
+					+ "        project_type_id_fk,\r\n"
+					+ "        project_type_name,\r\n"
+					+ "        structure_type,\r\n"
+					+ "        MAX(project_count) AS project_count,\r\n"
+					+ "        MAX(length) AS length,\r\n"
+					+ "        MAX(commissioned_length) AS commissioned_length,\r\n"
+					+ "        MAX(unit_data) AS unit_data,\r\n"
+					+ "        SUM(scope_calc) AS scope_calc,\r\n"
+					+ "        CASE\r\n"
+					+ "            WHEN MAX(remarks) = 'Cumulative'\r\n"
+					+ "                THEN SUM(completed_safe)\r\n"
+					+ "            WHEN MAX(group_progress_sum) * 100 > 95\r\n"
+					+ "                THEN SUM(1::numeric / NULLIF(activity_count, 0))\r\n"
+					+ "            ELSE 0\r\n"
+					+ "        END AS completed_calc\r\n"
+					+ "    FROM Structure_Level\r\n"
+					+ "    GROUP BY\r\n"
+					+ "        project_id,\r\n"
+					+ "        project_name,\r\n"
+					+ "        project_type_id_fk,\r\n"
+					+ "        project_type_name,\r\n"
+					+ "        structure_type\r\n"
+					+ ")\r\n"
+					+ "SELECT DISTINCT\r\n"
+					+ "    pt.project_type_name,\r\n"
+					+ "    (\r\n"
+					+ "        SELECT SUM(NULLIF(proposed_length, '')::numeric)\r\n"
+					+ "        FROM project\r\n"
+					+ "    ) AS total_length,\r\n"
+					+ "    p.*\r\n"
+					+ "FROM project p\r\n"
+					+ "LEFT JOIN project_type pt\r\n"
+					+ "    ON p.project_type_id_fk = pt.project_type_id\r\n"
+					+ "LEFT JOIN Structure_Result sr\r\n"
+					+ "    ON p.project_id = sr.project_id";	    	
+			
+			objsList = jdbcTemplate.query(projectsQry, new BeanPropertyRowMapper<>(Project.class));
+ 
+			 if (objsList != null) {
+               for (Project p : objsList) {
+                  List<Map<String, String>> costs = getCompletionCosts(p.getProject_id());
+                    p.setCompletionCosts(costs);
+                    p.setBlockSections(getBlockSections(p.getProject_id()));
+                }
+            }
+ 
+		} catch (Exception e) {
+			throw new Exception(e);
+		}
+		return objsList;
 	}
+	
 	private List<Map<String, String>> getCompletionCosts(String projectId) {
     String sql = "SELECT completion_date, estimated_completion_cost, revised_completion_date " +
                  "FROM project_estimates " +
@@ -805,11 +642,90 @@ public class ProjectRepository implements IProjectRepository {
 		try {
 			NamedParameterJdbcTemplate template = new NamedParameterJdbcTemplate(dataSource);
 
-			String qry = "update project set project_name = :project_name,sanctioned_amount=:sanctioned_amount,actual_completion_cost=:actual_completion_cost,completion_date=:completion_date,actual_completion_date=:actual_completion_date,sanctioned_commissioning_date=:sanctioned_commissioning_date,division_id=:division_id,section_id=:section_id,railway_zone=:railway_zone,project_type_id_fk=:project_type_id,estimated_completion_cost=:estimated_completion_cost,revised_completion_date=:revised_completion_date,plan_head_number = :plan_head_number,remarks = :remarks,project_status=:project_status,benefits = :benefits,"
+			String qry = "update project set project_name = :project_name,sanctioned_amount=:sanctioned_amount,actual_completion_cost=:actual_completion_cost,completion_date=:completion_date::date,actual_completion_date=:actual_completion_date::date,sanctioned_commissioning_date=:sanctioned_commissioning_date::date,division_id=:division_id,section_id=:section_id,railway_zone=:railway_zone,project_type_id_fk=:project_type_id,estimated_completion_cost=:estimated_completion_cost,revised_completion_date=:revised_completion_date::date,plan_head_number = :plan_head_number,remarks = :remarks,project_status=:project_status,benefits = :benefits,"
 					+ "structure_details = :structure_details,from_chainage = :from_chainage,to_chainage = :to_chainage, proposed_length = :proposed_length, pb_item_number = :pb_item_number "
 					+ "where project_id = :project_id";
+			MapSqlParameterSource params = new MapSqlParameterSource();
+
+			params.addValue("project_name", project.getProject_name());
+
+			params.addValue("sanctioned_amount",
+			        StringUtils.hasText(project.getSanctioned_amount())
+			                ? new BigDecimal(project.getSanctioned_amount())
+			                : null);
+
+			params.addValue("actual_completion_cost",
+			        StringUtils.hasText(project.getActual_completion_cost())
+			                ? new BigDecimal(project.getActual_completion_cost())
+			                : null);
+
+			params.addValue("estimated_completion_cost",
+			        StringUtils.hasText(project.getEstimated_completion_cost())
+			                ? new BigDecimal(project.getEstimated_completion_cost())
+			                : null);
+
+			params.addValue("division_id",
+			        StringUtils.hasText(project.getDivision_id())
+			                ? Integer.valueOf(project.getDivision_id())
+			                : null);
+
+			params.addValue("section_id",
+			        StringUtils.hasText(project.getSection_id())
+			                ? Integer.valueOf(project.getSection_id())
+			                : null);
+
+			params.addValue("project_type_id",
+			        StringUtils.hasText(project.getProject_type_id())
+			                ? Integer.valueOf(project.getProject_type_id())
+			                : null);
+
+			params.addValue("completion_date",
+			        StringUtils.hasText(project.getCompletion_date())
+			                ? DateParser.parse(project.getCompletion_date())
+			                : null);
+
+			params.addValue("actual_completion_date",
+			        StringUtils.hasText(project.getActual_completion_date())
+			                ? DateParser.parse(project.getActual_completion_date())
+			                : null);
+
+			params.addValue("sanctioned_commissioning_date",
+			        StringUtils.hasText(project.getSanctioned_commissioning_date())
+			                ? DateParser.parse(project.getSanctioned_commissioning_date())
+			                : null);
+
+			params.addValue("revised_completion_date",
+			        StringUtils.hasText(project.getRevised_completion_date())
+			                ? DateParser.parse(project.getRevised_completion_date())
+			                : null);
+
+			params.addValue("date_of_sanction",
+			        StringUtils.hasText(project.getDate_of_sanction())
+			                ? DateParser.parse(project.getDate_of_sanction())
+			                : null);
+
+			params.addValue("from_chainage", project.getFrom_chainage());
+			params.addValue("to_chainage", project.getTo_chainage());
+			params.addValue("railway_zone", project.getRailway_zone());
+			
+			
+			params.addValue("plan_head_number", project.getPlan_head_number());
+
+			params.addValue("remarks", project.getRemarks());
+
+			params.addValue("project_status", project.getProject_status());
+
+			params.addValue("benefits", project.getBenefits());
+
+			params.addValue("structure_details", project.getStructure_details());
+
+			params.addValue("proposed_length", project.getProposed_length());
+
+			params.addValue("pb_item_number", project.getPb_item_number());		
+
+			params.addValue("project_id", project.getProject_id());
+			count = template.update(qry, params);
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(project);
-			count = template.update(qry, paramSource);
 			if (count > 0) {
 				flag = true;
 			}
@@ -1005,17 +921,17 @@ public class ProjectRepository implements IProjectRepository {
 				    + "VALUES (:project_id_fk, :section, :from_chainage, :to_chainage, :commissioning_date)";
 
 				for (int i = 0; i < bsSize; i++) {
-				    MapSqlParameterSource params = new MapSqlParameterSource();
-				    params.addValue("project_id_fk", project.getProject_id());
-				    params.addValue("section", bsSectionNames[i]);
-				    params.addValue("from_chainage", bsFromChainages != null && i < bsFromChainages.length && bsFromChainages[i] != null
+				    MapSqlParameterSource params1 = new MapSqlParameterSource();
+				    params1.addValue("project_id_fk", project.getProject_id());
+				    params1.addValue("section", bsSectionNames[i]);
+				    params1.addValue("from_chainage", bsFromChainages != null && i < bsFromChainages.length && bsFromChainages[i] != null
 				        ? new BigDecimal(bsFromChainages[i]) : null);
-				    params.addValue("to_chainage", bsToChainages != null && i < bsToChainages.length && bsToChainages[i] != null
+				    params1.addValue("to_chainage", bsToChainages != null && i < bsToChainages.length && bsToChainages[i] != null
 				        ? new BigDecimal(bsToChainages[i]) : null);
-				    params.addValue("commissioning_date", bsCommDates != null && i < bsCommDates.length
+				    params1.addValue("commissioning_date", bsCommDates != null && i < bsCommDates.length
 				        ? (StringUtils.isEmpty(bsCommDates[i]) ? null : DateParser.parse(bsCommDates[i]))
 				        : null);
-				    template.update(bsInsertQry, params);
+				    template.update(bsInsertQry, params1);
 				}
 				arraySize = 0;
 
@@ -1061,7 +977,7 @@ public class ProjectRepository implements IProjectRepository {
 
 				String insertEstimateQry = "INSERT INTO project_estimates "
 						+ "(project_id_fk, completion_date, estimated_completion_cost, revised_completion_date, created_date) "
-						+ "VALUES (:project_id, :completion_date, :estimated_completion_cost, :revised_completion_date, CURRENT_TIMESTAMP)";
+						+ "VALUES (:project_id, :completion_date::date, :estimated_completion_cost, :revised_completion_date::date, CURRENT_TIMESTAMP)";
 
 				for (int i = 0; i < arraySize; i++) {
 
@@ -1084,19 +1000,19 @@ public class ProjectRepository implements IProjectRepository {
 				            || !StringUtils.isEmpty(estimatedCost)
 				            || !StringUtils.isEmpty(revisedDate)) {
 
-				        MapSqlParameterSource params = new MapSqlParameterSource();
+				        MapSqlParameterSource params1 = new MapSqlParameterSource();
 
-				        params.addValue("project_id", project.getProject_id());
-				        params.addValue("completion_date",
+				        params1.addValue("project_id", project.getProject_id());
+				        params1.addValue("completion_date",
 				                StringUtils.isEmpty(completionDate) ? null : DateParser.parse(completionDate));
 
-				        params.addValue("estimated_completion_cost",
-				                StringUtils.isEmpty(estimatedCost) ? null : estimatedCost); // ✅ STRING OK
+				        params1.addValue("estimated_completion_cost",
+				                StringUtils.isEmpty(estimatedCost) ? null : new BigDecimal(estimatedCost));
 
-				        params.addValue("revised_completion_date",
+				        params1.addValue("revised_completion_date",
 				                StringUtils.isEmpty(revisedDate) ? null : DateParser.parse(revisedDate));
 
-				        template.update(insertEstimateQry, params);
+				        template.update(insertEstimateQry, params1);
 				    }
 				}
 
@@ -1117,9 +1033,12 @@ public class ProjectRepository implements IProjectRepository {
 			NamedParameterJdbcTemplate template = new NamedParameterJdbcTemplate(dataSource);
 			String projectId = null;
 
-			String maxIdQry = "SELECT CASE " + "    WHEN COUNT(*) = 0 THEN 'P01' "
-					+ "    ELSE CONCAT('P', RIGHT('0' + CAST(MAX(CAST(SUBSTRING(project_id, 2, LEN(project_id) - 1) AS INT)) + 1 AS VARCHAR), 2)) "
-					+ "END AS project_id " + "FROM project";
+			String maxIdQry =
+				    "SELECT CASE " +
+				    "    WHEN COUNT(*) = 0 THEN 'P01' " +
+				    "    ELSE 'P' || LPAD((MAX(CAST(SUBSTRING(project_id, 2) AS INTEGER)) + 1)::TEXT, 2, '0') " +
+				    "END AS project_id " +
+				    "FROM project";
 
 			Project pId = template.queryForObject(maxIdQry, new MapSqlParameterSource(),
 					BeanPropertyRowMapper.newInstance(Project.class));
@@ -1139,8 +1058,8 @@ public class ProjectRepository implements IProjectRepository {
 					+ ":project_id, :project_name, :plan_head_number, :remarks, "
 					+ ":project_description, :project_status, :attachment, :benefits, "
 					+ ":project_type_id, :railway_zone, :sanctioned_year, :sanctioned_amount, "
-					+ ":sanctioned_commissioning_date, :date_of_sanction, :division_id, :section_id, "
-					+ ":actual_completion_cost, :actual_completion_date, "
+					+ ":sanctioned_commissioning_date::date, :date_of_sanction::date, :division_id, :section_id, "
+					+ ":actual_completion_cost, :actual_completion_date::date, "
 					+ ":structure_details, :from_chainage, :to_chainage, :proposed_length,:pb_item_number " + ")";		
 			// Block Sections
 			String[] sectionNames = project.getBlock_section_names();
@@ -1167,7 +1086,56 @@ public class ProjectRepository implements IProjectRepository {
 			    template.update(bsInsertQry, params);
 			}
 
-			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(project);
+			MapSqlParameterSource mainParams = new MapSqlParameterSource();
+			mainParams.addValue("project_id", project.getProject_id());
+			mainParams.addValue("project_name", project.getProject_name());
+			mainParams.addValue("plan_head_number", project.getPlan_head_number());
+			mainParams.addValue("remarks", project.getRemarks());
+			mainParams.addValue("project_description", project.getProject_description());
+			mainParams.addValue("project_status", project.getProject_status());
+			mainParams.addValue("attachment", project.getAttachment());
+			mainParams.addValue("benefits", project.getBenefits());
+			mainParams.addValue("project_type_id",
+			        StringUtils.hasText(project.getProject_type_id())
+			                ? Integer.valueOf(project.getProject_type_id())
+			                : null);
+			mainParams.addValue("railway_zone", project.getRailway_zone());
+			mainParams.addValue("sanctioned_year", project.getSanctioned_year());
+			mainParams.addValue("sanctioned_amount",
+			        StringUtils.hasText(project.getSanctioned_amount())
+			                ? new BigDecimal(project.getSanctioned_amount())
+			                : null);
+			mainParams.addValue("sanctioned_commissioning_date",
+			        StringUtils.hasText(project.getSanctioned_commissioning_date())
+			                ? DateParser.parse(project.getSanctioned_commissioning_date())
+			                : null);
+			mainParams.addValue("date_of_sanction",
+			        StringUtils.hasText(project.getDate_of_sanction())
+			                ? DateParser.parse(project.getDate_of_sanction())
+			                : null);
+			mainParams.addValue("division_id",
+			        StringUtils.hasText(project.getDivision_id())
+			                ? Integer.valueOf(project.getDivision_id())
+			                : null);
+			mainParams.addValue("section_id",
+			        StringUtils.hasText(project.getSection_id())
+			                ? Integer.valueOf(project.getSection_id())
+			                : null);
+			mainParams.addValue("actual_completion_cost",
+			        StringUtils.hasText(project.getActual_completion_cost())
+			                ? new BigDecimal(project.getActual_completion_cost())
+			                : null);
+			mainParams.addValue("actual_completion_date",
+			        StringUtils.hasText(project.getActual_completion_date())
+			                ? DateParser.parse(project.getActual_completion_date())
+			                : null);
+			mainParams.addValue("structure_details", project.getStructure_details());
+			mainParams.addValue("from_chainage", project.getFrom_chainage());
+			mainParams.addValue("to_chainage", project.getTo_chainage());
+			mainParams.addValue("proposed_length", project.getProposed_length());
+			mainParams.addValue("pb_item_number", project.getPb_item_number());
+
+			SqlParameterSource paramSource = mainParams;
 
 			count = template.update(qry, paramSource);
 			if (count > 0) {
@@ -1198,18 +1166,23 @@ public class ProjectRepository implements IProjectRepository {
 				}
 
 				String estimateQry = "INSERT INTO project_estimates (project_id_fk, completion_date, estimated_completion_cost, revised_completion_date, created_date) "
-						+ "VALUES (:project_id_fk, :completion_date, :estimated_completion_cost, :revised_completion_date, GETDATE())";
+						+ "VALUES (:project_id_fk, :completion_date::date, :estimated_completion_cost, :revised_completion_date::date, CURRENT_TIMESTAMP)";
 
 				for (int i = 0; i < arraySize; i++) {
-					Project estimateObj = new Project();
+					String completionDate = project.getCompletion_dates()[i];
+					String estimatedCost = project.getEstimated_completion_costs()[i];
+					String revisedDate = project.getRevised_completion_dates()[i];
 
-					estimateObj.setProject_id_fk(projectId);
-					estimateObj.setCompletion_date(DateParser.parse(project.getCompletion_dates()[i]));
-					estimateObj.setEstimated_completion_cost(project.getEstimated_completion_costs()[i]);
-					estimateObj.setRevised_completion_date(DateParser.parse(project.getRevised_completion_dates()[i]));
+					MapSqlParameterSource estimateParams = new MapSqlParameterSource();
+					estimateParams.addValue("project_id_fk", projectId);
+					estimateParams.addValue("completion_date",
+					        StringUtils.isEmpty(completionDate) ? null : DateParser.parse(completionDate));
+					estimateParams.addValue("estimated_completion_cost",
+					        StringUtils.isEmpty(estimatedCost) ? null : new BigDecimal(estimatedCost));
+					estimateParams.addValue("revised_completion_date",
+					        StringUtils.isEmpty(revisedDate) ? null : DateParser.parse(revisedDate));
 
-					paramSource = new BeanPropertySqlParameterSource(estimateObj);
-					template.update(estimateQry, paramSource);
+					template.update(estimateQry, estimateParams);
 				}
 
 				/************************************************************************************************************************************/
@@ -1526,18 +1499,27 @@ public class ProjectRepository implements IProjectRepository {
 			stmt.setString(1, project.getProject_id());
 			stmt.executeUpdate();
 			stmt.close(); // close early
+			stmt = null;
 
 			// Insert new chainages
 			String insertQry = "INSERT INTO chainages_master (srno, project_id, chainages, latitude, longitude) "
-					+ "VALUES (:srno, :project_id, :chainages, :Latitude, :Longitude)";
+					+ "VALUES (:srno, :project_id, :chainages, :latitude, :longitude)";
 
 			for (Project obj : projectChainagesList) {
 				row++;
 				sheet = 1;
 
 				if (StringUtils.hasText(obj.getProject_id())) {
-					// obj.setProject_id(project.getProject_id()); // Ensure consistent project_id
-					SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
+					MapSqlParameterSource paramSource = new MapSqlParameterSource();
+					paramSource.addValue("srno",
+					        StringUtils.hasText(obj.getSrno()) ? Integer.valueOf(obj.getSrno()) : null);
+					paramSource.addValue("project_id", obj.getProject_id());
+					paramSource.addValue("chainages", obj.getChainages());
+					paramSource.addValue("latitude",
+					        StringUtils.hasText(obj.getLatitude()) ? new BigDecimal(obj.getLatitude()) : null);
+					paramSource.addValue("longitude",
+					        StringUtils.hasText(obj.getLongitude()) ? new BigDecimal(obj.getLongitude()) : null);
+
 					cnt += namedParamJdbcTemplate.update(insertQry, paramSource);
 				}
 			}
@@ -1553,7 +1535,7 @@ public class ProjectRepository implements IProjectRepository {
 				if (con != null && !con.isClosed())
 					con.close();
 			} catch (Exception ex) {
-				ex.printStackTrace(); // Log but don’t override main exception
+				ex.printStackTrace(); // Log but don't override main exception
 			}
 		}
 
@@ -1577,26 +1559,32 @@ public class ProjectRepository implements IProjectRepository {
 			stmt = con.prepareStatement(deleteWorkChainageQry);
 			stmt.setString(1, obj.getProject_id());
 			int count1 = stmt.executeUpdate();
-			if (stmt != null) {
-				stmt.close();
-			}
+			stmt.close();
+			stmt = null;
 
 			String qry = "INSERT INTO work_chainages_upload_data"
-					+ "(uploaded_file, status, remarks, uploaded_by_user_id_fk, uploaded_on,project_chainage_id) "
+					+ "(uploaded_file, status, remarks, uploaded_by_user_id_fk, uploaded_on, project_chainage_id) "
 					+ "VALUES "
-					+ "( :uploaded_file, :status, :remarks, :uploaded_by_user_id_fk,CURRENT_TIMESTAMP,:project_id)";
+					+ "(:uploaded_file, :status, :remarks, :uploaded_by_user_id_fk, CURRENT_TIMESTAMP, :project_id) "
+					+ "RETURNING id";
 
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
-			KeyHolder keyHolder = new GeneratedKeyHolder();
-			int count = template.update(qry, paramSource, keyHolder);
-			if (count > 0) {
-				work_data_id = String.valueOf(keyHolder.getKey().intValue());
+			Integer generatedId = template.queryForObject(qry, paramSource, Integer.class);
+
+			if (generatedId != null) {
+				work_data_id = String.valueOf(generatedId);
 				obj.setProject_data_id(work_data_id);
 				flag = true;
 
 				MultipartFile file = obj.getProjectChainagesFile();
 				if (null != file && !file.isEmpty() && file.getSize() > 0) {
 					String saveDirectory = CommonConstants.WORK_CHAINAGES_UPLOADED_FILE_SAVING_PATH;
+
+					File dir = new File(saveDirectory);
+					if (!dir.exists()) {
+						dir.mkdirs();
+					}
+
 					String fileName = work_data_id + "_" + file.getOriginalFilename();
 					FileUploads.singleFileSaving(file, saveDirectory, fileName);
 
@@ -1607,8 +1595,40 @@ public class ProjectRepository implements IProjectRepository {
 				}
 			}
 		} catch (Exception e) {
+			e.printStackTrace();
 			throw new Exception(e);
+		} finally {
+			DBConnectionHandler.closeJDBCResoucrs(con, stmt, null);
 		}
 		return flag;
+	}
+	
+	@Override
+	public boolean isProjectNameDuplicate(String projectName, String excludeId) throws Exception {
+	    boolean isDuplicate = false;
+	    try {
+	        NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
+	        MapSqlParameterSource params = new MapSqlParameterSource();
+	        params.addValue("project_name", projectName);
+
+	        String qry;
+	        if (StringUtils.hasText(excludeId)) {
+	            qry = "SELECT COUNT(*) FROM project " +
+	                  "WHERE LOWER(project_name) = LOWER(:project_name) " +
+	                  "AND project_id <> :excludeId";
+	            params.addValue("excludeId", excludeId);
+	        } else {
+	            qry = "SELECT COUNT(*) FROM project " +
+	                  "WHERE LOWER(project_name) = LOWER(:project_name)";
+	        }
+
+	        Integer count = namedParamJdbcTemplate.queryForObject(qry, params, Integer.class);
+	        isDuplicate = count != null && count > 0;
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        throw new Exception(e);
+	    }
+	    return isDuplicate;
 	}
 }
