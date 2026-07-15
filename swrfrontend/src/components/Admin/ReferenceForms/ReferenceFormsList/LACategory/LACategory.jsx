@@ -1,333 +1,449 @@
 import React, { useEffect, useState } from "react";
-import styles from "./LACategory.module.css";
-import { API_BASE_URL } from "../../../../../config.js";
 import { FaEdit, FaTrash } from "react-icons/fa";
+import { API_BASE_URL } from "../../../../../config.js";
+import styles from './LACategory.module.css';
 
 export default function LACategory() {
-	const [data, setData] = useState([]);
+ const [data, setData] = useState([
+    {
+        id: 1,
+        category_name: "Architectural"
+    },
+    {
+        id: 2,
+        category_name: "Bridge"
+    },
+    {
+        id: 3,
+        category_name: "ESP"
+    },
+    {
+        id: 4,
+        category_name: "GAD"
+    }
+]);
 	const [search, setSearch] = useState("");
 
 	const [showModal, setShowModal] = useState(false);
 	const [mode, setMode] = useState("add");
+
 	const [value, setValue] = useState("");
 	const [oldValue, setOldValue] = useState("");
 
-	/* ================= LOAD LA CATEGORY ================= */
-	const fetchLACategory = async () => {
+	/* ================= LOAD ================= */
+
+	const fetchCategories = async () => {
+
 		try {
-			const res = await fetch(`${API_BASE_URL}/la-category`, {
-				method: "GET"
+
+			const res = await fetch(`${API_BASE_URL}/category`, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json"
+				},
+				body: JSON.stringify({})
 			});
 
 			const json = await res.json();
+
 			if (!json.status) return;
 
-			// Main category list
-			const list = json.LACategoryList || [];
+			setData(json.categoryList || []);
 
-			// Count list from backend
-			const countList =
-				json.landAcquisitionCategoryDetails?.countList || [];
-
-			/*
-			  countMap structure:
-			  {
-				"Category A": {
-				  landIdentification: 55,
-				  subCategory: 21
-				}
-			  }
-			*/
-			const countMap = {};
-
-			countList.forEach(c => {
-				const category = c.la_category;
-				const table = c.tName;
-				const count = Number(c.count || 0);
-
-				if (!countMap[category]) {
-					countMap[category] = {
-						landIdentification: 0,
-						subCategory: 0
-					};
-				}
-
-				if (table === "la_land_identification") {
-					countMap[category].landIdentification = count;
-				}
-
-				if (table === "la_sub_category") {
-					countMap[category].subCategory = count;
-				}
-			});
-
-			// Merge category + split counts
-			const merged = list.map(c => ({
-				la_category: c.la_category,
-				landIdentification:
-					countMap[c.la_category]?.landIdentification || 0,
-				subCategory:
-					countMap[c.la_category]?.subCategory || 0
-			}));
-
-			setData(merged);
 		} catch (err) {
-			console.error("Failed to load LA Category", err);
+
+			console.error(err);
+
 		}
+
 	};
 
 	useEffect(() => {
-		fetchLACategory();
+
+		fetchCategories();
+
 	}, []);
 
-	/* ================= FILTER ================= */
+	/* ================= SEARCH ================= */
+
 	const filteredData = data.filter(item =>
-		item.la_category
-			.toLowerCase()
-			.includes(search.toLowerCase())
+		item.category_name?.toLowerCase().includes(search.toLowerCase())
 	);
 
+  
+
 	/* ================= ADD ================= */
+
 	const handleAddClick = () => {
+
 		setMode("add");
 		setValue("");
 		setOldValue("");
 		setShowModal(true);
+
 	};
 
 	/* ================= EDIT ================= */
+
 	const handleEditClick = item => {
+
 		setMode("edit");
-		setValue(item.la_category);
-		setOldValue(item.la_category);
+		setValue(item.category_name);
+		setOldValue(item.category_name);
 		setShowModal(true);
+
 	};
 
 	/* ================= SAVE ================= */
+
 	const handleSave = async () => {
-		if (!value.trim()) return;
 
-		const url =
-			mode === "add"
-				? "/add-la-category"
-				: "/update-la-category";
+		if (!value.trim()) {
 
-		const payload =
-			mode === "add"
-				? { la_category: value.trim() }
-				: {
-					value_old: oldValue,
-					value_new: value.trim()
-				};
+			alert("Category is required");
+
+			return;
+
+		}
 
 		try {
+
+			const url =
+				mode === "add"
+					? "/add-category"
+					: "/update-category";
+
+			const payload =
+				mode === "add"
+					? {
+						category_name: value.trim()
+					}
+					: {
+						category_old: oldValue,
+						category_new: value.trim()
+					};
+
 			const res = await fetch(`${API_BASE_URL}${url}`, {
+
 				method: "POST",
-				headers: { "Content-Type": "application/json" },
+
+				headers: {
+					"Content-Type": "application/json"
+				},
+
 				body: JSON.stringify(payload)
+
 			});
 
 			const json = await res.json();
 
 			if (json.status) {
-				alert(json.message || "Operation successful");
+
+				alert(json.message);
+
 				setShowModal(false);
-				fetchLACategory();
+
+				fetchCategories();
+
 			} else {
-				alert(json.error || "Operation failed");
+
+				alert(json.error);
+
 			}
+
 		} catch (err) {
-			console.error("Save failed", err);
-			alert("Server error. Try again.");
+
+			console.error(err);
+
+			alert("Server Error");
+
 		}
+
 	};
 
 	/* ================= DELETE ================= */
-	const handleDelete = async item => {
-		if (item.count > 0) return;
 
-		if (
-			!window.confirm(
-				`Are you sure you want to delete "${item.la_category}"?`
-			)
-		)
+	const handleDelete = async item => {
+
+		if (!window.confirm(`Delete "${item.category_name}" ?`))
 			return;
 
 		try {
-			const res = await fetch(`${API_BASE_URL}/delete-la-category`, {
+
+			const res = await fetch(`${API_BASE_URL}/delete-category`, {
+
 				method: "POST",
-				headers: { "Content-Type": "application/json" },
+
+				headers: {
+					"Content-Type": "application/json"
+				},
+
 				body: JSON.stringify({
-					la_category: item.la_category
+					category_name: item.category_name
 				})
+
 			});
 
 			const json = await res.json();
 
 			if (json.status) {
-				alert(json.message || "Deleted successfully");
-				fetchLACategory();
+
+				alert(json.message);
+
+				fetchCategories();
+
 			} else {
-				alert(json.error || "Delete failed");
+
+				alert(json.error);
+
 			}
+
 		} catch (err) {
-			console.error("Delete failed", err);
-			alert("Server error. Try again.");
+
+			console.error(err);
+
 		}
+
 	};
 
 	/* ================= JSX ================= */
+
 	return (
+
 		<div className={styles.container}>
+
 			<div className="card">
+
 				<div className="formHeading">
+
 					<h2 className="center-align">
-						Land Acquisition Category
+
+						Category
+
 					</h2>
+
 				</div>
 
 				<div className="innerPage">
+
 					<div className={styles.topActions}>
+
 						<button
 							className="btn btn-primary"
 							onClick={handleAddClick}
 						>
+
 							+ Add Category
+
 						</button>
+
 					</div>
 
 					<div className={styles.searchBox}>
+
 						<input
 							type="text"
 							placeholder="Search"
 							value={search}
-							onChange={e => setSearch(e.target.value)}
+							onChange={(e) =>
+								setSearch(e.target.value)
+							}
 						/>
+
+						{search && (
+
+							<span
+								className={styles.clear}
+								onClick={() => setSearch("")}
+							>
+
+								✕
+
+							</span>
+
+						)}
+
 					</div>
 
 					<div className={`dataTable ${styles.tableWrapper}`}>
+
 						<table className={styles.table}>
+
 							<thead>
+
 								<tr>
-									<th>Category</th>
-									<th className="center-align">Land Identification</th>
-									<th className="center-align">Sub Category</th>
-									<th className={styles.actionCol}>Action</th>
+
+									<th>
+
+										Category
+
+									</th>
+
+									<th className={styles.actionCol}>
+
+										Action
+
+									</th>
+
 								</tr>
+
 							</thead>
 
 							<tbody>
-								{filteredData.map((item, index) => {
-									const canDelete =
-										item.landIdentification === 0 &&
-										item.subCategory === 0;
 
-									return (
-										<tr key={index}>
-											<td>{item.la_category}</td>
+								{filteredData.map((item, index) => (
 
-											<td className="center-align">
-												{item.landIdentification > 0
-													? `(${item.landIdentification})`
-													: ""}
-											</td>
+									<tr key={index}>
 
-											<td className="center-align">
-												{item.subCategory > 0
-													? `(${item.subCategory})`
-													: ""}
-											</td>
+										<td>
 
-											<td className={styles.actionCol}>
-												<button
-													className={styles.editBtn}
-													onClick={() => handleEditClick(item)}
-													title="Edit"
-												>
-													<FaEdit />
-												</button>
+											{item.category_name}
 
-												{canDelete && (
-													<button
-														className={styles.deleteBtn}
-														onClick={() => handleDelete(item)}
-														title="Delete"
-													>
-														<FaTrash />
-													</button>
-												)}
-											</td>
-										</tr>
-									);
-								})}
+										</td>
 
+										<td className={styles.actionCol}>
+
+											<button
+												className={styles.editBtn}
+												onClick={() =>
+													handleEditClick(item)
+												}
+											>
+
+												<FaEdit />
+
+											</button>
+
+											<button
+												className={styles.deleteBtn}
+												onClick={() =>
+													handleDelete(item)
+												}
+											>
+
+												<FaTrash />
+
+											</button>
+
+										</td>
+
+									</tr>
+
+								))}
 
 								{filteredData.length === 0 && (
+
 									<tr>
-										<td colSpan={4} className="center-align">
+
+										<td
+											colSpan="2"
+											className="center-align"
+										>
+
 											No records found
+
 										</td>
+
 									</tr>
+
 								)}
+
 							</tbody>
+
 						</table>
 
 					</div>
 
-					<div className={styles.footerText}>
-					Showing {filteredData.length} entries of {filteredData.length} entries
-					</div>
+          <div className={styles.footerText}>
+
+            <span>
+
+              Showing {filteredData.length} entries of {data.length} entries
+
+            </span>
+
+          </div>
+
 				</div>
+
 			</div>
 
 			{/* ================= MODAL ================= */}
+
 			{showModal && (
+
 				<div className={styles.modalOverlay}>
+
 					<div className={styles.modal}>
+
 						<div className={styles.modalHeader}>
-							<span>
+
+							<h4>
+
 								{mode === "add"
 									? "Add Category"
 									: "Update Category"}
-							</span>
+
+							</h4>
+
 							<span
 								className={styles.close}
 								onClick={() => setShowModal(false)}
 							>
+
 								✕
+
 							</span>
+
 						</div>
 
 						<div className={styles.modalBody}>
+
 							<input
 								type="text"
 								placeholder="Category"
 								value={value}
-								onChange={e =>
+								onChange={(e) =>
 									setValue(e.target.value)
 								}
 							/>
 
 							<div className={styles.modalActions}>
+
 								<button
 									className="btn btn-primary"
 									onClick={handleSave}
 								>
-									{mode === "add" ? "ADD" : "UPDATE"}
+
+									{mode === "add"
+										? "ADD"
+										: "UPDATE"}
+
 								</button>
+
 								<button
 									className="btn btn-white"
 									onClick={() =>
 										setShowModal(false)
 									}
 								>
+
 									CANCEL
+
 								</button>
+
 							</div>
+
 						</div>
+
 					</div>
+
 				</div>
+
 			)}
+
 		</div>
+
 	);
+
 }

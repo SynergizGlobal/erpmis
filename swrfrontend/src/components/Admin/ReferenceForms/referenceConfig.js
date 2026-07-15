@@ -125,7 +125,11 @@ export const referencePages = {
 	"Land Acquisition": [
 		{
 			name: "Category",
-			url: "/swrpmis/laCategory",
+			url: "/swrpmis/LaCategory",
+		},
+		{
+			name: "Land Type",
+			url: "/swrpmis/laLandType",
 		},
 		{
 			name: "Sub Category",

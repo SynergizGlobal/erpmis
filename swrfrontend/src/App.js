@@ -1,3 +1,4 @@
+import LACategory from "./components/Admin/ReferenceForms/ReferenceFormsList/LACategory/LACategory";
 import DesignApprovalMatrix from "./components/Admin/ReferenceForms/ReferenceFormsList/DesignApprovalMatrix/DesignApprovalMatrix";
 import SafetyStatus from "./components/Admin/ReferenceForms/ReferenceFormsList/SafetyStatus/SafetyStatus";
 import SafetyRootCause from "./components/Admin/ReferenceForms/ReferenceFormsList/SafetyRootCause/SafetyRootCause";
@@ -56,7 +57,7 @@ import LandAcquisitionExecutives from "./components/Admin/ReferenceForms/Referen
 import LAFileType from "./components/Admin/ReferenceForms/ReferenceFormsList/LAFileType/LAFileType";
 import LALandStatus from "./components/Admin/ReferenceForms/ReferenceFormsList/LALandStatus/LALandStatus";
 import LAStatus from "./components/Admin/ReferenceForms/ReferenceFormsList/LAStatus/LAStatus";
-import LACategory from "./components/Admin/ReferenceForms/ReferenceFormsList/LACategory/LACategory";
+import LALandType from "./components/Admin/ReferenceForms/ReferenceFormsList/LALandType/LALandType";
 import LASubCategory from "./components/Admin/ReferenceForms/ReferenceFormsList/LASubCategory/LASubCategory";
 import LandAcquisitionProcessForm from "./components/UpdateForms/LandAcquisitionProcess/LandAcquisitionProcessForm/LandAcquisitionProcessForm";
 import LandAcquisitionProcess from "./components/UpdateForms/LandAcquisitionProcess/LandAcquisitionProcess";
@@ -429,7 +430,8 @@ function App() {
 						<Route path="laLandStatus" element={<LALandStatus />} />
 						<Route path="laStatus" element={<LAStatus />} />
 						<Route path="laFileType" element={<LAFileType />} />
-						<Route path="laCategory" element={<LACategory />} />
+						<Route path="laLandType" element={<LALandType />} />
+						<Route path="lacategory" element={<LACategory />} />
 						<Route path="laSubCategory" element={<LASubCategory />} />
 
 

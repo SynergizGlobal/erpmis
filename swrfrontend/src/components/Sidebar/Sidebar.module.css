@@ -70,7 +70,6 @@
 .dropdownHeader:hover {
   background: linear-gradient(135deg, #3b82f6, #1d4ed8);
   color: #fff;
-  transform: translateX(4px);
   box-shadow: 0 8px 20px rgba(59,130,246,0.25);
 }
 
