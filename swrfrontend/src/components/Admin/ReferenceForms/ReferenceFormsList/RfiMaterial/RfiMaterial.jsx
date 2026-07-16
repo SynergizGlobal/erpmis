@@ -212,6 +212,7 @@ export default function RfiMaterial() {
 											))}
 										</td>
 										<td className={styles.actionCol}>
+										<div className={styles.actionButtons}>
 											<button
 												className={styles.editBtn}
 												onClick={() => handleEdit(r)}
@@ -224,6 +225,7 @@ export default function RfiMaterial() {
 											>
 												<FaTrash />
 											</button>
+											</div>
 										</td>
 									</tr>
 								))}
