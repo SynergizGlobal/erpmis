@@ -6,249 +6,256 @@ import { API_BASE_URL } from "../../../../../config";
 
 export default function YesOrNoStatus() {
 
-  const [data, setData] = useState([]);
-  const [showModal, setShowModal] = useState(false);
-  const [search, setSearch] = useState("");
-  const [yesOrNo, setYesOrNo] = useState("");
-  const [mode, setMode] = useState("add"); // add | edit
-  const [editIndex, setEditIndex] = useState(null);
-  const [rows, setRows] = useState([]);
-  const [columns, setColumns] = useState([]);
-  const [counts, setCounts] = useState([])
-  const [oldValue, setOldValue] = useState("");
+	const [data, setData] = useState([]);
+	const [showModal, setShowModal] = useState(false);
+	const [search, setSearch] = useState("");
+	const [yesOrNo, setYesOrNo] = useState("");
+	const [mode, setMode] = useState("add"); // add | edit
+	const [editIndex, setEditIndex] = useState(null);
+	const [rows, setRows] = useState([]);
+	const [columns, setColumns] = useState([]);
+	const [counts, setCounts] = useState([])
+	const [oldValue, setOldValue] = useState("");
 
 
-  /* ================= LOAD ================= */
-  useEffect(() => {
-    loadYesOrNo();
-  }, []);
+	/* ================= LOAD ================= */
+	useEffect(() => {
+		loadYesOrNo();
+	}, []);
 
-  const loadYesOrNo = async () => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/reference/yes-or-no-status`);
-      const data = await res.json();
+	const loadYesOrNo = async () => {
+		try {
+			const res = await fetch(`${API_BASE_URL}/api/reference/yes-or-no-status`);
+			const data = await res.json();
 
-      if (data.status === "success") {
-        const details = data.yesOrNoStatusDetails;
-        setRows(details.dList1 || []);
-        setColumns(details.tablesList || []);
-        setCounts(details.countList || []);
-      }
+			if (data.status === "success") {
+				const details = data.yesOrNoStatusDetails;
+				setRows(details.dList1 || []);
+				setColumns(details.tablesList || []);
+				setCounts(details.countList || []);
+			}
 
-    } catch (err) {
-      console.error("Failed to load Yes / No", err);
-    }
-  };
-
-
-  const getCount = (yesorno, tableName) => {
-    const match = counts.find(
-      c => c.yesorno === yesorno && c.tName === tableName
-    );
-    return match ? match.count : 0;
-  };
+		} catch (err) {
+			console.error("Failed to load Yes / No", err);
+		}
+	};
 
 
-  /* ================= SEARCH ================= */
-  const filteredData = data.filter(item =>
-    item.yesorno?.toLowerCase().includes(search.toLowerCase())
-  );
+	const getCount = (yesorno, tableName) => {
+		const match = counts.find(
+			c => c.yesorno === yesorno && c.Table_name === tableName
+		);
+		return match ? match.count : 0;
+	};
 
-  /* ================= ADD ================= */
-  const handleAddClick = () => {
-    setMode("add");
-    setYesOrNo("");
-    setEditIndex(null);
-    setShowModal(true);
-  };
+	/* ================= SEARCH ================= */
+	const filteredData = data.filter(item =>
+		item.yesorno?.toLowerCase().includes(search.toLowerCase())
+	);
 
-  /* ================= EDIT ================= */
-  const handleEditClick = (row, index) => {
-    setMode("edit");
-    setYesOrNo(row.yesorno);
-    setOldValue(row.yesorno);   // ✅ REAL OLD VALUE
-    setEditIndex(index);
-    setShowModal(true);
-  };
+	/* ================= ADD ================= */
+	const handleAddClick = () => {
+		setMode("add");
+		setYesOrNo("");
+		setEditIndex(null);
+		setShowModal(true);
+	};
 
-  /* ================= SAVE ================= */
-  const handleSave = async () => {
-    if (!yesOrNo.trim()) return;
+	/* ================= EDIT ================= */
+	const handleEditClick = (row, index) => {
+		setMode("edit");
+		setYesOrNo(row.yesorno);
+		setOldValue(row.yesorno);   // ✅ REAL OLD VALUE
+		setEditIndex(index);
+		setShowModal(true);
+	};
 
-    try {
-      const params = new URLSearchParams();
+	/* ================= SAVE ================= */
+	const handleSave = async () => {
+		if (!yesOrNo.trim()) return;
 
-      if (mode === "add") {
-        params.append("yesorno", yesOrNo.trim());
+		try {
+			const params = new URLSearchParams();
 
-        await fetch(`${API_BASE_URL}/api/reference/add-yes-or-no-status`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/x-www-form-urlencoded"
-          },
-          body: params.toString()
-        });
+			if (mode === "add") {
+				params.append("yesorno", yesOrNo.trim());
 
-		} else if (mode === "edit") {
-		  params.append("value_old", oldValue);
-		  params.append("value_new", yesOrNo.trim());
+				await fetch(`${API_BASE_URL}/api/reference/add-yes-or-no-status`, {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/x-www-form-urlencoded"
+					},
+					body: params.toString()
+				});
 
-		  await fetch(`${API_BASE_URL}/api/reference/update-yes-or-no-status`, {
-		    method: "POST",
-		    headers: {
-		      "Content-Type": "application/x-www-form-urlencoded"
-		    },
-		    body: params.toString()
-		  });
+			} else if (mode === "edit") {
+				params.append("value_old", oldValue);
+				params.append("value_new", yesOrNo.trim());
+
+				await fetch(`${API_BASE_URL}/api/reference/update-yes-or-no-status`, {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/x-www-form-urlencoded"
+					},
+					body: params.toString()
+				});
+			}
+
+			setShowModal(false);
+			setYesOrNo("");
+			setEditIndex(null);
+			loadYesOrNo();
+
+		} catch (err) {
+			console.error("Save failed", err);
+		}
+	};
+
+
+	/* ================= DELETE ================= */
+	const handleDelete = async (row) => {
+		if (
+			columns.some(col => getCount(row.yesorno, col.Table_name) > 0)
+		) {
+			alert("Cannot delete. This value is in use.");
+			return;
 		}
 
-      setShowModal(false);
-      setYesOrNo("");
-      setEditIndex(null);
-      loadYesOrNo();
+		const params = new URLSearchParams();
+		params.append("yesorno", row.yesorno);
 
-    } catch (err) {
-      console.error("Save failed", err);
-    }
-  };
+		await fetch(`${API_BASE_URL}/api/reference/delete-yes-or-no-status`, {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/x-www-form-urlencoded"
+			},
+			body: params.toString()
+		});
 
+		loadYesOrNo();
+	};
 
-  /* ================= DELETE ================= */
-  const handleDelete = async (row) => {
-    if (
-      columns.some(col => getCount(row.yesorno, col.tName) > 0)
-    ) {
-      alert("Cannot delete. This value is in use.");
-      return;
-    }
+	return (
+		<div className={styles.container}>
+			<div className="card">
 
-    const params = new URLSearchParams();
-    params.append("yesorno", row.yesorno);
+				<div className="formHeading">
+					<h2 className="center-align">Yes Or No</h2>
+				</div>
 
-    await fetch(`${API_BASE_URL}/api/reference/delete-yes-or-no-status`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded"
-      },
-      body: params.toString()
-    });
+				<div className="innerPage">
 
-    loadYesOrNo();
-  };
+					<div className={styles.topActions}>
+						<button className="btn btn-primary" onClick={handleAddClick}>
+							+ Add Yes Or No
+						</button>
+					</div>
 
-  return (
-    <div className={styles.container}>
-      <div className="card">
+					<div className={styles.searchBox}>
+						<input
+							type="text"
+							placeholder="Search"
+							value={search}
+							onChange={(e) => setSearch(e.target.value)}
+						/>
+					</div>
 
-        <div className="formHeading">
-          <h2 className="center-align">Yes Or No</h2>
-        </div>
+					<div className={`dataTable ${styles.tableWrapper}`}>
+						<table className={styles.table}>
+							<thead>
+								<tr>
+									<th>Yes / No</th>
 
-        <div className="innerPage">
+									{columns.map((col, index) => (
+										<th key={index}>
+											{String(
+												col.Table_name ??
+												col.table_name ??
+												col.tableName ??
+												col.tName ??
+												""
+											).replaceAll("_", " ")}										</th>
+									))}
 
-          <div className={styles.topActions}>
-            <button className="btn btn-primary" onClick={handleAddClick}>
-              + Add Yes Or No
-            </button>
-          </div>
+									<th className={styles.actionCol}>Action</th>
+								</tr>
+							</thead>
+							<tbody>
+								{rows.map((row, rowIndex) => (
+									<tr key={rowIndex}>
+										<td>{row.yesorno}</td>
 
-          <div className={styles.searchBox}>
-            <input
-              type="text"
-              placeholder="Search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+										{columns.map((col, colIndex) => (
+											<td key={colIndex}>
+												{getCount(
+													row.yesorno,
+													col.Table_name ?? col.table_name ?? col.tableName ?? col.tName
+												)}
+											</td>
+										))}
 
-          <div className={`dataTable ${styles.tableWrapper}`}>
-            <table className={styles.table}>
-			<thead>
-			  <tr>
-			    <th>Yes / No</th>
+										<td className={styles.actionCol}>
+											<button
+												className={styles.editBtn}
+												onClick={() => handleEditClick(row, rowIndex)}
+											>
+												✎
+											</button>
 
-			    {columns.map((col, index) => (
-			      <th key={index}>
-			        {col.tName.replaceAll("_", " ")}
-			      </th>
-			    ))}
+											<button
+												className={styles.deleteBtn}
+												disabled={
+													columns.some(
+														col => getCount(row.yesorno, col.Table_name) > 0
+													)
+												}
+												onClick={() => handleDelete(row)}
+											>
+												<FaTrash />
+											</button>
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
 
-			    <th className={styles.actionCol}>Action</th>
-			  </tr>
-			</thead>
-			<tbody>
-			  {rows.map((row, rowIndex) => (
-			    <tr key={rowIndex}>
-			      <td>{row.yesorno}</td>
+					<div className={styles.footerText}>
+						Showing {filteredData.length} of {filteredData.length} entries
+					</div>
 
-			      {columns.map((col, colIndex) => (
-			        <td key={colIndex}>
-			          {getCount(row.yesorno, col.tName)}
-			        </td>
-			      ))}
+				</div>
+			</div>
 
-			      <td className={styles.actionCol}>
-			        <button
-			          className={styles.editBtn}
-			          onClick={() => handleEditClick(row, rowIndex)}
-			        >
-			          ✎
-			        </button>
+			{showModal && (
+				<div className={styles.modalOverlay}>
+					<div className={styles.modal}>
+						<div className={styles.modalHeader}>
+							<span>{mode === "add" ? "Add Yes Or No" : "Edit Yes Or No"}</span>
+							<span className={styles.close} onClick={() => setShowModal(false)}>✕</span>
+						</div>
 
-			        <button
-			          className={styles.deleteBtn}
-			          disabled={
-			            columns.some(
-			              col => getCount(row.yesorno, col.tName) > 0
-			            )
-			          }
-					  onClick={() => handleDelete(row)}
-			        >
-			          <FaTrash />
-			        </button>
-			      </td>
-			    </tr>
-			  ))}
-			</tbody>
-            </table>
-          </div>
+						<div className={styles.modalBody}>
+							<input
+								type="text"
+								placeholder="Yes Or No"
+								value={yesOrNo}
+								onChange={(e) => setYesOrNo(e.target.value)}
+							/>
 
-          <div className={styles.footerText}>
-            Showing {filteredData.length} of {filteredData.length} entries
-          </div>
+							<div className={styles.modalActions}>
+								<button className="btn btn-primary" onClick={handleSave}>
+									{mode === "add" ? "ADD" : "UPDATE"}
+								</button>
+								<button className="btn btn-white" onClick={() => setShowModal(false)}>
+									CANCEL
+								</button>
+							</div>
+						</div>
 
-        </div>
-      </div>
-
-      {showModal && (
-        <div className={styles.modalOverlay}>
-          <div className={styles.modal}>
-            <div className={styles.modalHeader}>
-              <span>{mode === "add" ? "Add Yes Or No" : "Edit Yes Or No"}</span>
-              <span className={styles.close} onClick={() => setShowModal(false)}>✕</span>
-            </div>
-
-            <div className={styles.modalBody}>
-              <input
-                type="text"
-                placeholder="Yes Or No"
-                value={yesOrNo}
-                onChange={(e) => setYesOrNo(e.target.value)}
-              />
-
-              <div className={styles.modalActions}>
-                <button className="btn btn-primary" onClick={handleSave}>
-                  {mode === "add" ? "ADD" : "UPDATE"}
-                </button>
-                <button className="btn btn-white" onClick={() => setShowModal(false)}>
-                  CANCEL
-                </button>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      )}
-    </div>
-  );
+					</div>
+				</div>
+			)}
+		</div>
+	);
 }
