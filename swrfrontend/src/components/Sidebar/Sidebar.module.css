@@ -111,7 +111,9 @@
 /* ================= DROPDOWN ================= */
 
 .dropdownHeader {
-  justify-content: space-between;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .arrow {

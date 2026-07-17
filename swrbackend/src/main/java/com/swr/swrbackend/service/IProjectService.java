@@ -2,6 +2,7 @@ package com.swr.swrbackend.service;
 
 import java.util.List;
 
+import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.Project;
 import com.swr.swrbackend.DTO.Training;
 import com.swr.swrbackend.DTO.Year;
@@ -44,5 +45,7 @@ public interface IProjectService {
 	public boolean saveProjectChainagesDataUploadFile(Project obj) throws Exception;
 	
 	public List<ProjectDTO> getProjects(String userId, String userRoleNameFk);
+	public List<Contract> getOrganizationChart() throws Exception;
+	boolean isProjectNameDuplicate(String project_name, String excludeId) throws Exception;
 
 }

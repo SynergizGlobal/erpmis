@@ -2,6 +2,7 @@ package com.swr.swrbackend.repo;
 
 import java.util.List;
 
+import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.Project;
 import com.swr.swrbackend.DTO.Training;
 import com.swr.swrbackend.DTO.Year;
@@ -46,5 +47,9 @@ public interface IProjectRepository {
 	    public	List<Project> getAllDivisionsForRailWayZone(String railwayZone) throws Exception;
 
 		public List<Project> getProjectListByType(Project project) throws Exception;
+
+		boolean isProjectNameDuplicate(String projectName, String excludeId) throws Exception;
+
+		public List<Contract> getOrganizationChart()  throws Exception;
 
 }

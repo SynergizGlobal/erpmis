@@ -29,6 +29,7 @@ import org.springframework.transaction.support.DefaultTransactionDefinition;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.Project;
 import com.swr.swrbackend.DTO.Training;
 import com.swr.swrbackend.DTO.Year;
@@ -1630,5 +1631,32 @@ public class ProjectRepository implements IProjectRepository {
 	        throw new Exception(e);
 	    }
 	    return isDuplicate;
+	}
+	@Override
+	public List<Contract> getOrganizationChart() throws Exception {
+
+	    String sql = """
+	        SELECT *
+	        FROM vw_organization_chart
+	        ORDER BY hod_designation, dyhod_designation, project_name
+	        """;
+
+	    return jdbcTemplate.query(sql, (rs, rowNum) -> {
+
+	        Contract obj = new Contract();
+
+	        obj.setHod_user_id_fk(rs.getString("hod_id"));
+	        obj.setHod_name(rs.getString("hod_name"));
+	        obj.setHod_designation(rs.getString("hod_designation"));
+
+	        obj.setDy_hod_user_id_fk(rs.getString("dyhod_id"));
+	        obj.setDy_hod_name(rs.getString("dyhod_name"));
+	        obj.setDy_hod_designation(rs.getString("dyhod_designation"));
+
+	        obj.setProject_id(rs.getString("project_id"));
+	        obj.setProject_name(rs.getString("project_name"));
+
+	        return obj;
+	    });
 	}
 }

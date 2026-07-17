@@ -6,6 +6,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.Project;
 import com.swr.swrbackend.DTO.Training;
 import com.swr.swrbackend.DTO.Year;
@@ -170,5 +171,11 @@ public class ProjectService implements IProjectService {
 	@Override
 	public boolean isProjectNameDuplicate(String project_name, String excludeId) throws Exception {
 		return projectRepository.isProjectNameDuplicate(project_name,excludeId);
+	}
+
+
+	@Override
+	public List<Contract> getOrganizationChart() throws Exception {
+	    return projectRepository.getOrganizationChart();
 	}
 }

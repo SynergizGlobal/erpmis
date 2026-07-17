@@ -22,6 +22,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.FileFormatModel;
 import com.swr.swrbackend.DTO.Project;
 import com.swr.swrbackend.DTO.Year;
@@ -199,6 +200,11 @@ public class ProjectsController {
     	List<ProjectDTO> dtos =  projectService.getProjects(user.getUserId(), user.getUserRoleNameFk());
     	dtos.sort(Comparator.comparing(ProjectDTO::getName));
     	return ResponseEntity.ok(dtos);
+    }
+    
+    @GetMapping("/api/organizationChart")
+    public ResponseEntity<List<Contract>> getOrganizationChart() throws Exception {
+        return ResponseEntity.ok(projectService.getOrganizationChart());
     }
     
     

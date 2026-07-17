@@ -21,6 +21,71 @@
 HEADER
 =========================== */
 
+/* ── Ribbon ── */
+.ribbonDivider   { width: 1px; height: 30px; background: #ddd; margin: 0 8px; }
+.ribbonBtn       { display:flex; align-items:center; gap:5px; padding:6px 10px; border-radius:5px; border:1px solid #ccc; background:#fff; cursor:pointer; font-size:12px; font-weight:600; transition:all .2s; }
+.ribbonBtn:hover { background:#e8f0fe; border-color:#1a73e8; color:#1a73e8; }
+.ribbonBtn.active{ background:#1a3a6b; color:#fff; border-color:#1a3a6b; }
+.ribbonBtn.danger{ border-color:#dc3545; color:#dc3545; }
+.ribbonBtn.danger:hover { background:#dc3545; color:#fff; }
+.badge           { background:#dc3545; color:#fff; border-radius:50%; padding:1px 5px; font-size:10px; margin-left:3px; }
+
+/* ── Right panel tabs ── */
+.rightTabBar     { display:flex; gap:4px; margin-bottom:10px; flex-wrap:wrap; }
+.rightTabBtn     { flex:1; padding:5px 4px; border:1px solid #ddd; border-radius:5px; background:#f8f9fa; font-size:11px; cursor:pointer; font-weight:600; }
+.rightTabBtn.active { background:#1a3a6b; color:#fff; border-color:#1a3a6b; }
+
+/* ── Comments ── */
+.commentInputBox  { display:flex; flex-direction:column; gap:6px; margin-bottom:10px; }
+.commentInputBox textarea { border:1px solid #ddd; border-radius:6px; padding:8px; font-size:12px; resize:vertical; }
+.commentList      { display:flex; flex-direction:column; gap:8px; overflow-y:auto; max-height:320px; }
+.commentCard      { border:1px solid #ddd; border-radius:8px; padding:8px; background:#fff; font-size:12px; }
+.commentCard.resolved { opacity:.6; background:#f8f9fa; }
+.commentHeader    { display:flex; justify-content:space-between; margin-bottom:4px; }
+.commentAuthor    { font-weight:700; color:#1a3a6b; }
+.commentStatus    { font-size:10px; padding:2px 6px; border-radius:10px; font-weight:600; }
+.statusOpen       { background:#fff3cd; color:#856404; }
+.statusResolved   { background:#d4edda; color:#155724; }
+.commentElement   { font-size:10px; color:#6c757d; margin-bottom:3px; }
+.commentText      { margin-bottom:4px; }
+.commentTime      { font-size:10px; color:#aaa; }
+.commentActions   { display:flex; gap:6px; margin-top:6px; }
+.emptyState       { text-align:center; color:#aaa; font-size:12px; padding:20px 0; }
+
+/* ── Stamps ── */
+.stampGrid        { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px; }
+.stampOption      { padding:8px 4px; border-radius:5px; border:2px solid; font-size:11px; font-weight:800; cursor:pointer; letter-spacing:.5px; transition:all .2s; }
+.stampOption:hover{ transform:scale(1.04); box-shadow:0 2px 8px rgba(0,0,0,.15); }
+.appliedStampRow  { display:flex; justify-content:space-between; align-items:center; border:1px solid; border-radius:6px; padding:6px 8px; margin-bottom:6px; }
+.stampsOverlay    { position:absolute; top:60px; right:10px; display:flex; flex-direction:column; gap:6px; z-index:10; }
+.stampBadge       { position:relative; border:2px solid; border-radius:6px; padding:6px 28px 6px 10px; font-weight:800; font-size:12px; min-width:140px; }
+.stampRemove      { position:absolute; top:4px; right:6px; background:none; border:none; cursor:pointer; font-size:11px; }
+
+/* ── Signatures ── */
+.signatureBox     { background:#f8f9fa; border:1px solid #ddd; border-radius:8px; padding:10px; margin-bottom:10px; }
+.signInput        { width:100%; padding:6px 8px; border:1px solid #ddd; border-radius:5px; font-size:12px; margin-bottom:6px; box-sizing:border-box; }
+.signatureCanvas  { border:2px dashed #1a3a6b; border-radius:6px; background:#fff; cursor:crosshair; display:block; width:100%; }
+.signBtnRow       { display:flex; gap:6px; margin-top:8px; }
+.signatureCard    { display:flex; align-items:center; gap:8px; border:1px solid #ddd; border-radius:8px; padding:8px; margin-bottom:8px; }
+.signaturePreview { width:80px; height:35px; object-fit:contain; border:1px solid #eee; border-radius:4px; background:#fff; }
+.signatureInfo    { flex:1; }
+.signatureName    { font-weight:700; font-size:12px; color:#1a3a6b; }
+.signatureRole    { font-size:11px; color:#6c757d; }
+.signatureTime    { font-size:10px; color:#aaa; }
+
+/* ── Markup layer list ── */
+.markupLayerItem  { display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border:1px solid #ddd; border-radius:6px; margin-bottom:4px; background:#fff; }
+
+/* ── Spin ── */
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
+
+/* ── Misc ── */
+.iconBtn.success { color:#28a745; border-color:#28a745; }
+.iconBtn.success:hover { background:#28a745; color:#fff; }
+.iconBtn.danger  { color:#dc3545; border-color:#dc3545; }
+.iconBtn.danger:hover  { background:#dc3545; color:#fff; }
+
 .viewerHeader{
   height:72px;
   background:#111827;

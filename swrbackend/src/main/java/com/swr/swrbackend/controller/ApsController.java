@@ -11,7 +11,6 @@ import com.swr.swrbackend.service.ApsService;
 
 @RestController
 @RequestMapping("/api/aps")
-@CrossOrigin(origins = "*")
 public class ApsController {
 
     @Autowired
@@ -27,7 +26,7 @@ public class ApsController {
             return ResponseEntity.ok(token);
         } catch (Exception e) {
             return ResponseEntity.badRequest()
-                    .body("Failed to generate token : " + e.getMessage());
+                    .body("Failed to generate token: " + e.getMessage());
         }
     }
 
@@ -35,72 +34,61 @@ public class ApsController {
      * Upload model to APS Bucket
      */
     @PostMapping("/upload")
-    public ResponseEntity<?> uploadModel(
-            @RequestParam("file") MultipartFile file) {
-
+    public ResponseEntity<?> uploadModel(@RequestParam("file") MultipartFile file) {
         try {
-
             String urn = apsService.uploadModel(file);
 
             return ResponseEntity.ok(
                     Map.of(
                             "success", true,
                             "urn", urn,
-                            "message", "File uploaded successfully"));
-
+                            "message", "File uploaded successfully"
+                    )
+            );
         } catch (Exception e) {
-
             return ResponseEntity.badRequest().body(
                     Map.of(
                             "success", false,
-                            "message", e.getMessage()));
+                            "message", e.getMessage()
+                    )
+            );
         }
     }
 
     /**
-     * Translate DWG / IFC / RVT
+     * Start Translation (DWG / IFC / RVT)
      */
     @PostMapping("/translate/{urn}")
-    public ResponseEntity<?> translateModel(
-            @PathVariable String urn) {
-
+    public ResponseEntity<?> translateModel(@PathVariable String urn) {
         try {
-
             apsService.translateModel(urn);
 
             return ResponseEntity.ok(
                     Map.of(
                             "success", true,
-                            "message", "Translation started"));
-
+                            "message", "Translation started"
+                    )
+            );
         } catch (Exception e) {
-
             return ResponseEntity.badRequest().body(
                     Map.of(
                             "success", false,
-                            "message", e.getMessage()));
+                            "message", e.getMessage()
+                    )
+            );
         }
     }
 
     /**
-     * Translation Status
+     * Get Translation Status
      */
     @GetMapping("/status/{urn}")
-    public ResponseEntity<?> getStatus(
-            @PathVariable String urn) {
-
+    public ResponseEntity<?> getStatus(@PathVariable String urn) {
         try {
-
-            Map<String, Object> status =
-                    apsService.getTranslationStatus(urn);
-
+            Map<String, Object> status = apsService.getTranslationStatus(urn);
             return ResponseEntity.ok(status);
-
         } catch (Exception e) {
-
-            return ResponseEntity.badRequest().body(
-                    e.getMessage());
+            return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
-
 }

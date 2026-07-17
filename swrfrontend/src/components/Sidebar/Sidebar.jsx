@@ -21,6 +21,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
   const [projectTypes, setProjectTypes] = useState([]);
   const [projects, setProjects] = useState([]);
   const [openType, setOpenType] = useState(null);
+  const [rfiOpen, setRfiOpen] = useState(false);
   
   const userRole = localStorage.getItem("userRoleNameFk")?.toLowerCase();
 
@@ -269,19 +270,80 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 
         
 
-        {/* RFI */}
-        <li>
-         
-           <a
-		   href="#"
-		        onClick={handleRFIClick}
-              className={styles.navLink}
-            >
-              {/* <img src={rfiIcon} width="25" height="25" /> */}
-              <span className={styles.navIcon}>📋</span>
-              <div className={styles.navName}>RFI</div>
-            </a>
-        </li>
+		{/* RFI */}
+		<li>
+		  <div
+		    className={styles.dropdownHeader}
+		    onClick={() => setRfiOpen(!rfiOpen)}
+		  >
+		    <span className={styles.navIcon}>📋</span>
+		    <div className={styles.navName}>RFI</div>
+		    <span className={styles.arrow}>
+		      {rfiOpen ? "▲" : "▼"}
+		    </span>
+		  </div>
+
+		  {rfiOpen && (
+		    <ul className={styles.submenu}>
+
+		      <li>
+		        <NavLink to="/rfi/material">
+		          Create Material RFI
+		        </NavLink>
+		      </li>
+
+		      <li>
+		        <NavLink to="/rfi/work">
+		          Create Work RFI
+		        </NavLink>
+		      </li>
+
+		      <li>
+		        <NavLink to="/rfi/quality-safety">
+		          Create Quality/Safety RFI
+		        </NavLink>
+		      </li>
+
+		      <li>
+		        <NavLink to="/rfi/inspection">
+		          Inspection
+		        </NavLink>
+		      </li>
+
+		      <li>
+		        <NavLink to="/rfi/validation">
+		          Validation
+		        </NavLink>
+		      </li>
+
+		      <li>
+		        <NavLink to="/rfi/log">
+		          RFI Log
+		        </NavLink>
+		      </li>
+
+		      <li>
+		        <NavLink to="/rfi/assign-executive">
+		          Assign Executive
+		        </NavLink>
+		      </li>
+
+		      <li>
+		        <NavLink to="/rfi/reference-form">
+		          Inspection Reference Form
+		        </NavLink>
+		      </li>
+
+		    </ul>
+		  )}
+		</li>
+		
+		<li>
+		  <NavLink to="/helpandsupport" className={({ isActive }) => isActive ? styles.activeLink : undefined}>
+		    <span className={styles.navIcon}>❓</span>
+		    <div className={styles.navName}>Help & Support</div>
+		  </NavLink>
+		</li>		
 
       </ul>
 
