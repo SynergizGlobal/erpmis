@@ -286,8 +286,14 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 		  {rfiOpen && (
 		    <ul className={styles.submenu}>
 
+          <li>
+		        <NavLink to="rfi">
+		          Home
+		        </NavLink>
+		      </li>
+
 		      <li>
-		        <NavLink to="/rfi/material">
+		        <NavLink to="rfi/creatematerialrfi">
 		          Create Material RFI
 		        </NavLink>
 		      </li>

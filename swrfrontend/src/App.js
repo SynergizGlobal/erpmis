@@ -1,3 +1,5 @@
+import CreateMaterialRfi from "./components/Rfi/CreateMaterialRfi/CreateMaterialRfi";
+import RfiHome from "./components/Rfi/RfiHome/RfiHome";
 import LACategory from "./components/Admin/ReferenceForms/ReferenceFormsList/LACategory/LACategory";
 import DesignApprovalMatrix from "./components/Admin/ReferenceForms/ReferenceFormsList/DesignApprovalMatrix/DesignApprovalMatrix";
 import SafetyStatus from "./components/Admin/ReferenceForms/ReferenceFormsList/SafetyStatus/SafetyStatus";
@@ -366,16 +368,19 @@ function App() {
 							</Route>
 							<Route path="reference-forms" element={<ReferenceForms />} />
 							<Route path="access-forms" element={<Forms />}>
-							<Route path="formsform" element={<FormsForm />} />
-						</Route>
-						<Route path="dashboards-menu-submenu" element={<DashboardsMenuSubMenu />} />
-						<Route path="custom-report" element={<CustomReport />} />
-						<Route path="template-upload" element={<TemplateUpload />} />
-						<Route path="delete-activities" element={<DeleteActivities />} />
-						
-						<Route path="access-reports" element={<ReportsAccess />} />
-						<Route path="get-report" element={<ReportsAccessForm />} />
+								<Route path="formsform" element={<FormsForm />} />
+							</Route>
+							<Route path="dashboards-menu-submenu" element={<DashboardsMenuSubMenu />} />
+							<Route path="custom-report" element={<CustomReport />} />
+							<Route path="template-upload" element={<TemplateUpload />} />
+							<Route path="delete-activities" element={<DeleteActivities />} />
+							
+							<Route path="access-reports" element={<ReportsAccess />} />
+							<Route path="get-report" element={<ReportsAccessForm />} />
 							<Route path="left-menu" element={<OverviewDashboard />} />
+						</Route>
+						<Route path="rfi" element={<RfiHome />} >
+  							<Route path="creatematerialrfi" element={<CreateMaterialRfi />} />
 						</Route>
 						<Route path="bank-guarantee-type" element={<BankGuaranteeType />} />
 						<Route path="dashboard-type" element={<DashboardType />} />
@@ -472,7 +477,8 @@ function App() {
           }}>
 						<h2>{message}</h2>
 					</div>} />
-				</Routes>
+				
+      </Routes>
 			</QueryClientProvider>
 		</BrowserRouter>
 	</PageTitleProvider>;
