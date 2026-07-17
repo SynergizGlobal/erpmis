@@ -37,8 +37,7 @@ public class BridgeTypeService {
             "Major Bridge", List.of("PSC", "OWG", "Girder", "Composite"),
             "ROB", List.of("Composite", "Girder"),
             "RUB", List.of("Box", "SLAB"),
-            "Flyover", List.of("Viaduct"),
-            "Flyovers", List.of("Viaduct")
+            "Flyover", List.of("Viaduct")
     );
 
     public List<String> getBridgeTypesForStructureType(String structureTypeFk) {
@@ -54,6 +53,12 @@ public class BridgeTypeService {
         }
         return bridgeTypeRepository.findDistinctBridgeTypes(structureTypeFk, keywords);
     }
+    
+    
+    public List<Map<String, Object>> getAllBridgeTypes() {
+        return bridgeTypeRepository.findAllBridgeTypes();
+    }
+    
 
     public List<String> getSpanLabelsForStructure(String structureTypeFk, String structureNameLike) {
         if (structureTypeFk == null || structureNameLike == null) {

@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Repository
@@ -29,6 +30,14 @@ public class BridgeTypeRepository {
      * keywords is intentionally per-structure-type, since the bridge type
      * vocabulary differs completely between e.g. Major Bridge and ROB.
      */
+   
+    public List<Map<String, Object>> findAllBridgeTypes() {
+        String sql = "SELECT bridge_type, pier_required, span_required "
+                + "FROM bridge_pier_span "
+                + "ORDER BY bridge_type";
+        return jdbcTemplate.queryForList(sql);
+    }
+    
     public List<String> findDistinctBridgeTypes(String structureTypeFk, List<String> keywords) {
         if (keywords == null || keywords.isEmpty()) {
             return List.of();
@@ -36,11 +45,11 @@ public class BridgeTypeRepository {
 
         StringBuilder sql = new StringBuilder(
                 "SELECT DISTINCT "
-              + "CASE WHEN CHARINDEX('(', structure_name) > 0 "
-              + " AND CHARINDEX(')', structure_name) > CHARINDEX('(', structure_name) "
+              + "CASE WHEN STRPOS(structure_name, '(') > 0 "
+              + " AND STRPOS(structure_name, ')') > STRPOS(structure_name, '(') "
               + "THEN SUBSTRING(structure_name, "
-              + " CHARINDEX('(', structure_name) + 1, "
-              + " CHARINDEX(')', structure_name) - CHARINDEX('(', structure_name) - 1) "
+              + " STRPOS(structure_name, '(') + 1, "
+              + " STRPOS(structure_name, ')') - STRPOS(structure_name, '(') - 1) "
               + "ELSE NULL END AS bridge_type_raw "
               + "FROM structure "
               + "WHERE structure_type_fk = ? "
@@ -76,7 +85,6 @@ public class BridgeTypeRepository {
         }
         return result;
     }
-
     /**
      * Distinct span labels actually used historically for a given
      * structure_type_fk + structure_name filter, derived from

@@ -149,13 +149,6 @@ export default function FormationStructure({
               </tr>
             )}
 
-            {!loadingActivities && formationActivities.length === 0 && (
-              <tr>
-                <td colSpan="5" className="text-center">
-                  No activities available.
-                </td>
-              </tr>
-            )}
 
             {fields.map((field, index) => {
               const rowErrors = errors?.typeDetails?.[index] || {};

@@ -30,17 +30,32 @@ public class BridgeTypeController {
      * given Structure Type, so the React form's Bridge Type dropdown can
      * populate itself dynamically instead of using a hardcoded list.
      */
+//    @GetMapping
+//    public ResponseEntity<?> getBridgeTypes(@RequestParam("structure_type_fk") String structureTypeFk) {
+//        try {
+//            List<String> bridgeTypes = bridgeTypeService.getBridgeTypesForStructureType(structureTypeFk);
+//            Map<String, Object> response = new HashMap<>();
+//            response.put("success", true);
+//            response.put("data", bridgeTypes);
+//            response.put("total", bridgeTypes.size());
+//            return ResponseEntity.ok(response);
+//        } catch (IllegalArgumentException e) {
+//            return createErrorResponse(HttpStatus.BAD_REQUEST, e.getMessage());
+//        } catch (Exception e) {
+//            return createErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "An error occurred: " + e.getMessage());
+//        }
+//    }
+    
+    
     @GetMapping
-    public ResponseEntity<?> getBridgeTypes(@RequestParam("structure_type_fk") String structureTypeFk) {
+    public ResponseEntity<?> getBridgeTypes() {
         try {
-            List<String> bridgeTypes = bridgeTypeService.getBridgeTypesForStructureType(structureTypeFk);
+            List<Map<String, Object>> bridgeTypes = bridgeTypeService.getAllBridgeTypes();
             Map<String, Object> response = new HashMap<>();
             response.put("success", true);
             response.put("data", bridgeTypes);
             response.put("total", bridgeTypes.size());
             return ResponseEntity.ok(response);
-        } catch (IllegalArgumentException e) {
-            return createErrorResponse(HttpStatus.BAD_REQUEST, e.getMessage());
         } catch (Exception e) {
             return createErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "An error occurred: " + e.getMessage());
         }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect,useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Controller } from "react-hook-form";
 import Select from "react-select";
 import api from "../../../../api/axiosInstance";
@@ -10,23 +10,33 @@ export default function BridgeStructure({
   errors,
   watch,
   isSubmitting,
-  setValue, 
+  setValue,
   structureType,
 }) {
   const [noPiers, setNoPiers] = useState("");
   const [pierRows, setPierRows] = useState([]);
   const [spanRows, setSpanRows] = useState([]);
-  const prefillSyncedRef = useRef(false);      
+  const prefillSyncedRef = useRef(false);
   const watchedNoOfPiers = watch("no_of_piers");
 
-  // Bridge Type options now come from actual historical data, not a
-  // hardcoded list — see BridgeTypeController /api/bridge-types.
-  const [bridgeTypeOptions, setBridgeTypeOptions] = useState([]);
+  // Bridge Type list now comes from bridge_pier_span table — no relation
+  // to Structure Type. Each entry carries pier_required/span_required
+  // flags that drive whether the pier/span sections render.
+  const [bridgeTypeList, setBridgeTypeList] = useState([]); // [{bridge_type, pier_required, span_required}]
   const [bridgeTypesLoading, setBridgeTypesLoading] = useState(false);
 
+  const bridgeTypeOptions = bridgeTypeList.map((t) => ({
+    value: t.bridge_type,
+    label: t.bridge_type,
+  }));
+
   const bridgeType = watch("bridge_type")?.value || "";
-  const isRCCBox = bridgeType === "RCC Box" || bridgeType === "RCC Twin Box";
-  
+  const selectedBridgeTypeMeta = bridgeTypeList.find(
+    (t) => t.bridge_type === bridgeType
+  );
+  const showPierSection = selectedBridgeTypeMeta?.pier_required === true;
+  const showSpanSection = selectedBridgeTypeMeta?.span_required === true;
+
   useEffect(() => {
     if (prefillSyncedRef.current) return;
     if (watchedNoOfPiers === null || watchedNoOfPiers === undefined || watchedNoOfPiers === "") return;
@@ -37,36 +47,25 @@ export default function BridgeStructure({
     generateSpanRows(count);
     prefillSyncedRef.current = true;
   }, [watchedNoOfPiers]);
-  // Fetch distinct bridge types for the current Structure Type whenever it
-  // changes. Mirrors:
-  //   SELECT DISTINCT <text inside parentheses in structure_name>
-  //   FROM structure WHERE structure_type_fk = ? AND structure_name LIKE ...
-  useEffect(() => {
-    if (!structureType) {
-      setBridgeTypeOptions([]);
-      return;
-    }
 
+  // Fetch all bridge types once — no longer filtered by Structure Type.
+  useEffect(() => {
     const fetchBridgeTypes = async () => {
       setBridgeTypesLoading(true);
       try {
-        const res = await api.get(`${API_BASE_URL}/api/bridge-types`, {
-          params: { structure_type_fk: structureType },
-        });
+        const res = await api.get(`${API_BASE_URL}/api/bridge-types`);
         const types = res.data?.data || [];
-        setBridgeTypeOptions(
-          types.map((t) => ({ value: t, label: t }))
-        );
+        setBridgeTypeList(types);
       } catch (err) {
         console.error("Failed to fetch bridge types:", err);
-        setBridgeTypeOptions([]);
+        setBridgeTypeList([]);
       } finally {
         setBridgeTypesLoading(false);
       }
     };
 
     fetchBridgeTypes();
-  }, [structureType]);
+  }, []);
 
   const generatePierRows = (count) => {
     const rows = [
@@ -93,10 +92,11 @@ export default function BridgeStructure({
   const handlePierCountChange = (e) => {
     const count = Number(e.target.value);
     setNoPiers(count);
-	setValue("no_of_piers", count);
+    setValue("no_of_piers", count);
     generatePierRows(count);
     generateSpanRows(count);
   };
+
   const handleDownloadExcel = async () => {
     try {
       const formData = watch(); // grabs current form state
@@ -140,6 +140,7 @@ export default function BridgeStructure({
       alert("Failed to download Excel file.");
     }
   };
+
   return (
     <div className="row mt-1 mb-3">
       <h3 className="mb-1 d-flex align-center justify-content-center">
@@ -153,6 +154,7 @@ export default function BridgeStructure({
           <Controller
             name="bridge_type"
             control={control}
+            rules={{ required: "Bridge Type is required" }}
             render={({ field }) => (
               <Select
                 {...field}
@@ -161,7 +163,7 @@ export default function BridgeStructure({
                   bridgeTypesLoading
                     ? "Loading bridge types..."
                     : bridgeTypeOptions.length === 0
-                    ? "No bridge types found for this Structure Type"
+                    ? "No bridge types found"
                     : "Select Bridge Type"
                 }
                 isSearchable
@@ -172,10 +174,13 @@ export default function BridgeStructure({
               />
             )}
           />
+          {errors.bridge_type && (
+            <span className="text-danger">{errors.bridge_type.message}</span>
+          )}
         </div>
 
-        {/* Hide pier count input for RCC Box */}
-        {!isRCCBox && (
+        {/* Hide pier count input when this bridge type doesn't require piers */}
+        {showPierSection && (
           <div className="form-field">
             <label>No Of Piers:</label>
             <input
@@ -187,14 +192,12 @@ export default function BridgeStructure({
               min="0"
               placeholder="Enter number of piers"
             />
-            {/* Register pier count in form data */}
-          
           </div>
         )}
       </div>
 
-      {/* Pier Rows Table — hidden for RCC Box */}
-      {!isRCCBox && pierRows.length > 0 && (
+      {/* Pier Rows Table — shown only when pier_required is true for the selected bridge type */}
+      {showPierSection && pierRows.length > 0 && (
         <div className="table-responsive dataTable mt-3">
           <h5 className="mb-2 d-flex align-center justify-content-center">
             Pier Data
@@ -220,7 +223,6 @@ export default function BridgeStructure({
                   <tr key={index}>
                     <td className="fw-bold">
                       {row.name}
-                      {/* Register pier name in form data */}
                       <input
                         type="hidden"
                         {...register(`bridge_piers.${index}.name`)}
@@ -235,7 +237,7 @@ export default function BridgeStructure({
                         <option value="">Select</option>
                         <option value="Open Foundation">Open Foundation</option>
                         <option value="Pile Foundation">Pile Foundation</option>
-                        </select>
+                      </select>
                     </td>
                     <td>
                       <input
@@ -243,7 +245,6 @@ export default function BridgeStructure({
                         {...register(`bridge_piers.${index}.piles`)}
                         className="form-control"
                         min="0"
-                        // Disabled unless Pile Foundation is selected
                         disabled={!isPileFoundation}
                       />
                     </td>
@@ -263,8 +264,8 @@ export default function BridgeStructure({
         </div>
       )}
 
-      {/* Span Rows Table — hidden for RCC Box */}
-      {!isRCCBox && spanRows.length > 0 && (
+      {/* Span Rows Table — shown only when span_required is true for the selected bridge type */}
+      {showSpanSection && spanRows.length > 0 && (
         <div className="table-responsive dataTable mt-3">
           <h5 className="mb-2 d-flex align-center justify-content-center">
             Span Data
@@ -282,7 +283,6 @@ export default function BridgeStructure({
                 <tr key={index}>
                   <td className="fw-bold">
                     {row.span}
-                    {/* Register span label in form data */}
                     <input
                       type="hidden"
                       {...register(`bridge_spans.${index}.span`)}
@@ -291,7 +291,7 @@ export default function BridgeStructure({
                   </td>
                   <td>
                     <select
-				   	key={`span-type-${index}-${bridgeTypeOptions.length}`} 
+                      key={`span-type-${index}-${bridgeTypeOptions.length}`}
                       className="form-control"
                       {...register(`bridge_spans.${index}.type`)}
                       disabled={bridgeTypesLoading}
@@ -303,8 +303,6 @@ export default function BridgeStructure({
                           ? "No types found"
                           : "Select"}
                       </option>
-                      {/* Reuses the same bridgeTypeOptions fetched for
-                          Bridge Type above — not a separate API call */}
                       {bridgeTypeOptions.map((opt) => (
                         <option key={opt.value} value={opt.value}>
                           {opt.label}
@@ -317,7 +315,7 @@ export default function BridgeStructure({
                       type="number"
                       {...register(`bridge_spans.${index}.girders`)}
                       className="form-control"
-                      min="0"        
+                      min="0"
                     />
                   </td>
                 </tr>
@@ -328,31 +326,31 @@ export default function BridgeStructure({
       )}
 
       {/* Railway Block Section */}
-	  <div className="form-check mt-3">
-	    <div className="d-flex align-center justify-content-center gap-3">
-	      <label className="fw-bold">Railway Block Required?</label>
-	      &nbsp;
-	      <label>
-	        <input type="radio" value="Yes" {...register("railway_block_required")} />
-	        &nbsp;Yes
-	      </label>
-	      &nbsp;
-	      <label>
-	        <input type="radio" value="No" {...register("railway_block_required")} />
-	        &nbsp;No
-	      </label>
-	    </div>
-	  </div>
-	  
-	  <div className="d-flex justify-content-center mt-3">
-	    <button
-	      type="button"
-	      className="btn btn-success"
-	      onClick={handleDownloadExcel}
-	    >
-	      📋 Download Excel
-	    </button>
-	  </div>
+      <div className="form-check mt-3">
+        <div className="d-flex align-center justify-content-center gap-3">
+          <label className="fw-bold">Railway Block Required?</label>
+          &nbsp;
+          <label>
+            <input type="radio" value="Yes" {...register("railway_block_required")} />
+            &nbsp;Yes
+          </label>
+          &nbsp;
+          <label>
+            <input type="radio" value="No" {...register("railway_block_required")} />
+            &nbsp;No
+          </label>
+        </div>
+      </div>
+
+      <div className="d-flex justify-content-center mt-3">
+        <button
+          type="button"
+          className="btn btn-success"
+          onClick={handleDownloadExcel}
+        >
+          📋 Download Excel
+        </button>
+      </div>
     </div>
   );
 }

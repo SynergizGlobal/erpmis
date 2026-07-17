@@ -115,17 +115,17 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 				arrSize++;
 			}	
 			if(!StringUtils.isEmpty(searchParameter)) {
-				qry = qry + " and (ISNULL(cp.contract_id_fk,'') like ? or ISNULL(c.contract_short_name,'') like ? "
-				        + "or ISNULL(s.work_status_fk,'') like ? or ISNULL(s.structure_type_fk,'') like ? "
-				        + "or ISNULL(s.structure,'') like ? or ISNULL(s.structure_name,'') like ? "
-				        + "or ISNULL(s.project_id_fk,'') like ?) ";
+			    qry = qry + " and (COALESCE(cp.contract_id_fk,'') like ? or COALESCE(c.contract_short_name,'') like ? "
+			            + "or COALESCE(s.work_status_fk,'') like ? or COALESCE(s.structure_type_fk,'') like ? "
+			            + "or COALESCE(s.structure,'') like ? or COALESCE(s.structure_name,'') like ? "
+			            + "or COALESCE(s.project_id_fk,'') like ?) ";
 			    arrSize++;
-				arrSize++;
-				arrSize++;
-				arrSize++;
-				arrSize++;
-				arrSize++;
-				arrSize++;
+			    arrSize++;
+			    arrSize++;
+			    arrSize++;
+			    arrSize++;
+			    arrSize++;
+			    arrSize++;
 			}
 			if(!StringUtils.isEmpty(startIndex) && !StringUtils.isEmpty(offset)) {
 				qry = qry + " ORDER BY structure_id ASC offset ? rows  fetch next ? rows only";
@@ -220,20 +220,21 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 				qry = qry + " and  cp.responsible_people_id_fk = ? ";
 				arrSize++;
 			}	
-				if(!StringUtils.isEmpty(searchParameter)) {
-				qry = qry + " and (ISNULL(cp.contract_id_fk,'') like ? or ISNULL(c.contract_short_name,'') like ? "
-				        + "or ISNULL(s.work_status_fk,'') like ? or ISNULL(s.structure_type_fk,'') like ? "
-				        + "or ISNULL(s.structure,'') like ? or ISNULL(s.structure_name,'') like ? "
-				        + "or ISNULL(s.project_id_fk,'') like ?) ";
-				arrSize++;
-				arrSize++;
-				arrSize++;
-				arrSize++;
-				arrSize++;
-				arrSize++;
-				arrSize++;
+			if(!StringUtils.isEmpty(searchParameter)) {
+			    qry = qry + " and (COALESCE(cp.contract_id_fk,'') like ? or COALESCE(c.contract_short_name,'') like ? "
+			            + "or COALESCE(s.work_status_fk,'') like ? or COALESCE(s.structure_type_fk,'') like ? "
+			            + "or COALESCE(s.structure,'') like ? or COALESCE(s.structure_name,'') like ? "
+			            + "or COALESCE(s.project_id_fk,'') like ?) ";
+			    arrSize++;
+			    arrSize++;
+			    arrSize++;
+			    arrSize++;
+			    arrSize++;
+			    arrSize++;
+			    arrSize++;
 			}	
-			qry = qry + " group by  ISNULL(cp.contract_id_fk,structure_id), structure_id) as total_records ";
+
+			qry = qry + " group by  COALESCE(cp.contract_id_fk, CAST(structure_id AS VARCHAR)), structure_id) as total_records ";
 			Object[] pValues = new Object[arrSize];
 			int i = 0;
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())){
@@ -589,128 +590,180 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 //		return structure;
 //	}
 	
-	
 	@Override
 	public Structure getStructuresFormDetails(Structure obj) throws Exception {
 		Structure structure = null;
 		try {
-			String qry = "select structure_id, s.project_id_fk, structure_type_fk, structure,p.project_name,  "
-					+ "s.work_status_fk,s.structure_name,s.latitude as latitude,s.longitude as longitude,  FORMAT(s.target_date,'dd-MM-yyyy') AS target_date, "
-					+ "s.estimated_cost,s.completion_cost,s.completion_cost_units,FORMAT(s.commissioning_date,'dd-MM-yyyy') AS commissioning_date,FORMAT(s.actual_completion_date,'dd-MM-yyyy') AS actual_completion_date, s.estimated_cost_units,"
-					+ " FORMAT(s.construction_start_date,'dd-MM-yyyy') AS construction_start_date, FORMAT(s.revised_completion,'dd-MM-yyyy') AS revised_completion, s.remarks "
-					+ "from structure s " + 
-					"left join project p on s.project_id_fk = p.project_id where s.status <> 'Inactive' and structure_id is not null " ; 
+			// FIX: TO_CHAR replaces FORMAT (PostgreSQL syntax)
+			// FIX: ?::integer casts the String parameter to INTEGER everywhere
+			//      structure_id, contract_id_fk etc. are INTEGER columns in PostgreSQL
+			//      but getStructure_id() / getContract_id_fk() return String in Java.
+			//      PostgreSQL is strict — it refuses implicit String→Integer coercion.
+			String qry = "SELECT structure_id, s.project_id_fk, structure_type_fk, structure, p.project_name, "
+					+ "s.work_status_fk, s.structure_name, s.latitude AS latitude, s.longitude AS longitude, "
+					+ "TO_CHAR(s.target_date, 'DD-MM-YYYY') AS target_date, "
+					+ "s.estimated_cost, s.completion_cost, s.completion_cost_units, "
+					+ "TO_CHAR(s.commissioning_date, 'DD-MM-YYYY') AS commissioning_date, "
+					+ "TO_CHAR(s.actual_completion_date, 'DD-MM-YYYY') AS actual_completion_date, "
+					+ "s.estimated_cost_units, "
+					+ "TO_CHAR(s.construction_start_date, 'DD-MM-YYYY') AS construction_start_date, "
+					+ "TO_CHAR(s.revised_completion, 'DD-MM-YYYY') AS revised_completion, "
+					+ "s.remarks "
+					+ "FROM structure s "
+					+ "LEFT JOIN project p ON s.project_id_fk = p.project_id "
+					+ "WHERE s.status <> 'Inactive' AND structure_id IS NOT NULL ";
+
 			int arrSize = 0;
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_id())) {
-				qry = qry + " and structure_id = ? ";
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_id())) {
+				qry = qry + " AND structure_id = ?::integer ";
 				arrSize++;
 			}
 			Object[] pValues = new Object[arrSize];
 			int i = 0;
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_id())) {
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_id())) {
 				pValues[i++] = obj.getStructure_id();
 			}
-			structure = (Structure)jdbcTemplate.queryForObject(qry, pValues, new BeanPropertyRowMapper<Structure>(Structure.class));	
-			if(!StringUtils.isEmpty(structure) && !StringUtils.isEmpty(structure.getStructure_id())) {
-				if(!StringUtils.isEmpty(structure)) {
-					String executivesQry ="select DISTINCT structure_id_fk as structure_id,contract_id_fk,contract_short_name from structure_contract_responsible_people sp left join contract c on c.contract_id = sp.contract_id_fk where  structure_id_fk = ? ";
-					List<Structure> executivesList = jdbcTemplate.query( executivesQry,new Object[] {structure.getStructure_id()}, new BeanPropertyRowMapper<Structure>(Structure.class));
+			structure = (Structure) jdbcTemplate.queryForObject(qry, pValues,
+					new BeanPropertyRowMapper<Structure>(Structure.class));
+
+			if (!StringUtils.isEmpty(structure) && !StringUtils.isEmpty(structure.getStructure_id())) {
+
+				// ---- Executives ----
+				if (!StringUtils.isEmpty(structure)) {
+					String executivesQry = "SELECT DISTINCT structure_id_fk AS structure_id, contract_id_fk, contract_short_name "
+							+ "FROM structure_contract_responsible_people sp "
+							+ "LEFT JOIN contract c ON c.contract_id = sp.contract_id_fk "
+							+ "WHERE structure_id_fk = ?::integer ";
+					List<Structure> executivesList = jdbcTemplate.query(executivesQry,
+							new Object[]{structure.getStructure_id()},
+							new BeanPropertyRowMapper<Structure>(Structure.class));
 					structure.setExecutivesList(executivesList);
-					for(Structure peopleList : structure.getExecutivesList()) {
-						String peopleQry ="select id, structure_id_fk, contract_id_fk,designation,user_name, responsible_people_id_fk from structure_contract_responsible_people sp LEFT JOIN [user] u on u.user_id=sp.responsible_people_id_fk where contract_id_fk = ? and  structure_id_fk = ? ";
-						List<Structure> peopleLists = jdbcTemplate.query( peopleQry,new Object[] {peopleList.getContract_id_fk(),peopleList.getStructure_id()}, new BeanPropertyRowMapper<Structure>(Structure.class));
+
+					for (Structure peopleList : structure.getExecutivesList()) {
+						String peopleQry = "SELECT id, structure_id_fk, contract_id_fk, designation, user_name, responsible_people_id_fk "
+								+ "FROM structure_contract_responsible_people sp "
+								+ "LEFT JOIN \"user\" u ON u.user_id = sp.responsible_people_id_fk "
+								+ "WHERE contract_id_fk = ? AND structure_id_fk = ?::integer ";
+						List<Structure> peopleLists = jdbcTemplate.query(peopleQry,
+								new Object[]{peopleList.getContract_id_fk(), peopleList.getStructure_id()},
+								new BeanPropertyRowMapper<Structure>(Structure.class));
 						peopleList.setResponsiblePeopleLists(peopleLists);
 					}
 				}
-				if(!StringUtils.isEmpty(structure)) {
-					String detailsQry ="select id, structure_id_fk, structure_detail, value as structure_value from structure_details sd where  structure_id_fk = ? ";
-					detailsQry = detailsQry + " and structure_detail in('Type','Location of FOB','KM','FOB Length (m)','FOB Width (m)','Platforms Connecting','No. of Staircases','No. of Skywalk','Future Provision Escalators nos') order by \r\n" + 
-							"case\r\n" + 
-							"when structure_detail='Type' then 1\r\n" + 
-							"when structure_detail='Location of FOB' then 2\r\n" + 
-							"when structure_detail='KM' then 3\r\n" + 
-							"when structure_detail='FOB Length (m)' then 4\r\n" + 
-							"when structure_detail='FOB Width (m)' then 5\r\n" + 
-							"when structure_detail='Platforms Connecting' then 6\r\n" + 
-							"when structure_detail='No. of Staircases' then 7\r\n" + 
-							"when structure_detail='No. of Skywalk' then 8\r\n" + 
-							"when structure_detail='Future Provision Escalators nos' then 9 end asc";
 
-					List<Structure> detailsList = jdbcTemplate.query( detailsQry,new Object[] {structure.getStructure_id()}, new BeanPropertyRowMapper<Structure>(Structure.class));
-					if(StringUtils.isEmpty(detailsList) || detailsList.size() == 0) {
-						detailsQry = "select structure_detail from structure_details sd " ;
-						detailsQry = detailsQry + " where structure_detail in('Type','Location of FOB','KM','FOB Length (m)','FOB Width (m)','Platforms Connecting','No. of Staircases','No. of Skywalk','Future Provision Escalators nos') "
-								+ "group by structure_detail order by case\r\n" + 
-								"when structure_detail='Type' then 1\r\n" + 
-								"when structure_detail='Location of FOB' then 2\r\n" + 
-								"when structure_detail='KM' then 3 \r\n" + 
-								"when structure_detail='FOB Length (m)' then 4\r\n" + 
-								"when structure_detail='FOB Width (m)' then 5\r\n" + 
-								"when structure_detail='Platforms Connecting' then 6\r\n" + 
-								"when structure_detail='No. of Staircases' then 7\r\n" + 
-								"when structure_detail='No. of Skywalk' then 8\r\n" + 
-								"when structure_detail='Future Provision Escalators nos' then 9 end asc";
-						
-						detailsList = jdbcTemplate.query(detailsQry, new Object[] {}, new BeanPropertyRowMapper<Structure>(Structure.class));
+				// ---- Structure Details (FOB-specific fixed list) ----
+				if (!StringUtils.isEmpty(structure)) {
+					String detailsQry = "SELECT id, structure_id_fk, structure_detail, value AS structure_value "
+							+ "FROM structure_details sd WHERE structure_id_fk = ?::integer "
+							+ "AND structure_detail IN ('Type','Location of FOB','KM','FOB Length (m)','FOB Width (m)',"
+							+ "'Platforms Connecting','No. of Staircases','No. of Skywalk','Future Provision Escalators nos') "
+							+ "ORDER BY CASE "
+							+ "  WHEN structure_detail = 'Type' THEN 1 "
+							+ "  WHEN structure_detail = 'Location of FOB' THEN 2 "
+							+ "  WHEN structure_detail = 'KM' THEN 3 "
+							+ "  WHEN structure_detail = 'FOB Length (m)' THEN 4 "
+							+ "  WHEN structure_detail = 'FOB Width (m)' THEN 5 "
+							+ "  WHEN structure_detail = 'Platforms Connecting' THEN 6 "
+							+ "  WHEN structure_detail = 'No. of Staircases' THEN 7 "
+							+ "  WHEN structure_detail = 'No. of Skywalk' THEN 8 "
+							+ "  WHEN structure_detail = 'Future Provision Escalators nos' THEN 9 "
+							+ "  ELSE 999 "
+							+ "END ASC";
+
+					List<Structure> detailsList = jdbcTemplate.query(detailsQry,
+							new Object[]{structure.getStructure_id()},
+							new BeanPropertyRowMapper<Structure>(Structure.class));
+
+					if (StringUtils.isEmpty(detailsList) || detailsList.size() == 0) {
+						// Fallback: return the canonical label list without values
+						String fallbackQry = "SELECT structure_detail FROM structure_details "
+								+ "WHERE structure_detail IN ('Type','Location of FOB','KM','FOB Length (m)','FOB Width (m)',"
+								+ "'Platforms Connecting','No. of Staircases','No. of Skywalk','Future Provision Escalators nos') "
+								+ "GROUP BY structure_detail "
+								+ "ORDER BY CASE "
+								+ "  WHEN structure_detail = 'Type' THEN 1 "
+								+ "  WHEN structure_detail = 'Location of FOB' THEN 2 "
+								+ "  WHEN structure_detail = 'KM' THEN 3 "
+								+ "  WHEN structure_detail = 'FOB Length (m)' THEN 4 "
+								+ "  WHEN structure_detail = 'FOB Width (m)' THEN 5 "
+								+ "  WHEN structure_detail = 'Platforms Connecting' THEN 6 "
+								+ "  WHEN structure_detail = 'No. of Staircases' THEN 7 "
+								+ "  WHEN structure_detail = 'No. of Skywalk' THEN 8 "
+								+ "  WHEN structure_detail = 'Future Provision Escalators nos' THEN 9 "
+								+ "  ELSE 999 "
+								+ "END ASC";
+						detailsList = jdbcTemplate.query(fallbackQry, new Object[]{},
+								new BeanPropertyRowMapper<Structure>(Structure.class));
 					}
 					structure.setStructureDetailsList(detailsList);
 				}
-				
-				if(!StringUtils.isEmpty(structure)) {
-						String detailsQry ="select id, structure_id_fk, structure_detail, value as structure_value from structure_details sd where  structure_id_fk = ? "
-								+ "and structure_detail not in('Type','Location of FOB','KM','FOB Length (m)','FOB Width (m)','Platforms Connecting','No. of Staircases','No. of Skywalk','Future Provision Escalators nos') " ;
-						List<Structure> detailsList = jdbcTemplate.query( detailsQry,new Object[] {structure.getStructure_id()}, new BeanPropertyRowMapper<Structure>(Structure.class));
-						structure.setStructureDetailsList1(detailsList);
+
+				// ---- Structure Details (all other / generic rows) ----
+				if (!StringUtils.isEmpty(structure)) {
+					String detailsQry = "SELECT id, structure_id_fk, structure_detail, value AS structure_value "
+							+ "FROM structure_details WHERE structure_id_fk = ?::integer "
+							+ "AND structure_detail NOT IN ('Type','Location of FOB','KM','FOB Length (m)','FOB Width (m)',"
+							+ "'Platforms Connecting','No. of Staircases','No. of Skywalk','Future Provision Escalators nos') ";
+					List<Structure> detailsList = jdbcTemplate.query(detailsQry,
+							new Object[]{structure.getStructure_id()},
+							new BeanPropertyRowMapper<Structure>(Structure.class));
+					structure.setStructureDetailsList1(detailsList);
 				}
-				
-				if(!StringUtils.isEmpty(structure)) {
-					String documentsQry ="select id as structure_file_id, structure_id_fk, name, attachment,structure_file_type_fk,created_date from structure_documents d where  structure_id_fk = ? ";
-					List<Structure> documentsList = jdbcTemplate.query( documentsQry,new Object[] {structure.getStructure_id()}, new BeanPropertyRowMapper<Structure>(Structure.class));
+
+				// ---- Documents ----
+				if (!StringUtils.isEmpty(structure)) {
+					String documentsQry = "SELECT id AS structure_file_id, structure_id_fk, name, attachment, "
+							+ "structure_file_type_fk, created_date "
+							+ "FROM structure_documents WHERE structure_id_fk = ?::integer ";
+					List<Structure> documentsList = jdbcTemplate.query(documentsQry,
+							new Object[]{structure.getStructure_id()},
+							new BeanPropertyRowMapper<Structure>(Structure.class));
 					structure.setDocumentsList(documentsList);
 				}
 
 				/********************************************************************************
-				 * BRIDGE DETAILS — header (structure_bridge_detail) + child lists
-				 * (structure_bridge_pier, structure_bridge_span). Only populated when the
-				 * structure actually has a bridge_detail row; for non-bridge Structure Types
-				 * bridgeDetail stays null and bridgePiersList/bridgeSpansList stay empty,
-				 * matching how structureDetailsList1/documentsList degrade gracefully above.
+				 * BRIDGE DETAILS — header + child lists
 				 ********************************************************************************/
-				if(!StringUtils.isEmpty(structure)) {
-					String bridgeDetailQry = "select id as bridge_detail_id, structure_id_fk, bridge_type, no_of_piers as bridge_no_of_piers, railway_block_required "
-							+ "from structure_bridge_detail where structure_id_fk = ? ";
+				if (!StringUtils.isEmpty(structure)) {
+					String bridgeDetailQry = "SELECT id AS bridge_detail_id, structure_id_fk, bridge_type, "
+							+ "no_of_piers AS bridge_no_of_piers, railway_block_required "
+							+ "FROM structure_bridge_detail WHERE structure_id_fk = ?::integer ";
 					List<Structure> bridgeDetailList = jdbcTemplate.query(bridgeDetailQry,
-							new Object[] {structure.getStructure_id()}, new BeanPropertyRowMapper<Structure>(Structure.class));
+							new Object[]{structure.getStructure_id()},
+							new BeanPropertyRowMapper<Structure>(Structure.class));
 
 					if (bridgeDetailList != null && bridgeDetailList.size() > 0) {
 						Structure bridgeDetail = bridgeDetailList.get(0);
 						structure.setBridgeDetail(bridgeDetail);
 
-						String pierQry = "select id, bridge_detail_id_fk, pier_name, foundation_type, piles, lifts "
-								+ "from structure_bridge_pier where bridge_detail_id_fk = ? order by row_order asc";
+						String pierQry = "SELECT id, bridge_detail_id_fk, pier_name, foundation_type, piles, lifts "
+								+ "FROM structure_bridge_pier WHERE bridge_detail_id_fk = ?::integer "
+								+ "ORDER BY row_order ASC";
 						List<Structure> bridgePiersList = jdbcTemplate.query(pierQry,
-								new Object[] {bridgeDetail.getBridge_detail_id()}, new BeanPropertyRowMapper<Structure>(Structure.class));
+								new Object[]{bridgeDetail.getBridge_detail_id()},
+								new BeanPropertyRowMapper<Structure>(Structure.class));
 						structure.setBridgePiersList(bridgePiersList);
 
-						String spanQry = "select id, bridge_detail_id_fk, span_label, span_type, girders "
-								+ "from structure_bridge_span where bridge_detail_id_fk = ? order by row_order asc";
+						String spanQry = "SELECT id, bridge_detail_id_fk, span_label, span_type, girders "
+								+ "FROM structure_bridge_span WHERE bridge_detail_id_fk = ?::integer "
+								+ "ORDER BY row_order ASC";
 						List<Structure> bridgeSpansList = jdbcTemplate.query(spanQry,
-								new Object[] {bridgeDetail.getBridge_detail_id()}, new BeanPropertyRowMapper<Structure>(Structure.class));
+								new Object[]{bridgeDetail.getBridge_detail_id()},
+								new BeanPropertyRowMapper<Structure>(Structure.class));
 						structure.setBridgeSpansList(bridgeSpansList);
 					}
 				}
 				/********************************************************************************/
 			}
-		}catch(Exception e) {
+		} catch (Exception e) {
 			e.printStackTrace();
 			throw new Exception(e);
 		}
 		return structure;
 	}
-
-
+	
 	private void saveFormationDetails(Structure obj, NamedParameterJdbcTemplate namedParamJdbcTemplate) {
-        String deleteQry = "DELETE from structure_formation_detail where structure_id_fk = :structure_id";
+        String deleteQry = "DELETE from structure_formation_detail where structure_id_fk::text = :structure_id";
         namedParamJdbcTemplate.update(deleteQry, new BeanPropertySqlParameterSource(obj));
 
         String[] fromCh = obj.getFrom_chainages();
@@ -735,10 +788,10 @@ public class StructureFormDaoImpl implements IStructureFormDao{
             @Override
             public void setValues(PreparedStatement ps, int i) throws SQLException {
                 int k = 1;
-                ps.setString(k++, obj.getStructure_id());
-                setNullableString(ps, k++, fromCh, i);
-                setNullableString(ps, k++, toCh, i);
-                setNullableString(ps, k++, activityFks, i);
+                ps.setInt(k++, Integer.parseInt(obj.getStructure_id()));
+                setNullableNumeric(ps, k++, fromCh, i);
+                setNullableNumeric(ps, k++, toCh, i);
+                setNullableInt(ps, k++, activityFks, i);
                 setNullableString(ps, k++, sideSlopes, i);
             }
 
@@ -748,9 +801,8 @@ public class StructureFormDaoImpl implements IStructureFormDao{
             }
         });
     }
-
-    private void saveTrackworkDetails(Structure obj, NamedParameterJdbcTemplate namedParamJdbcTemplate) {
-        String deleteQry = "DELETE from structure_trackwork_detail where structure_id_fk = :structure_id";
+	private void saveTrackworkDetails(Structure obj, NamedParameterJdbcTemplate namedParamJdbcTemplate) {
+        String deleteQry = "DELETE from structure_trackwork_detail where structure_id_fk::text = :structure_id";
         namedParamJdbcTemplate.update(deleteQry, new BeanPropertySqlParameterSource(obj));
 
         String[] fromCh = obj.getFrom_chainages();
@@ -773,10 +825,10 @@ public class StructureFormDaoImpl implements IStructureFormDao{
             @Override
             public void setValues(PreparedStatement ps, int i) throws SQLException {
                 int k = 1;
-                ps.setString(k++, obj.getStructure_id());
-                setNullableString(ps, k++, fromCh, i);
-                setNullableString(ps, k++, toCh, i);
-                setNullableString(ps, k++, lengthTkms, i);
+                ps.setInt(k++, Integer.parseInt(obj.getStructure_id()));
+                setNullableNumeric(ps, k++, fromCh, i);
+                setNullableNumeric(ps, k++, toCh, i);
+                setNullableNumeric(ps, k++, lengthTkms, i);
             }
 
             @Override
@@ -785,9 +837,8 @@ public class StructureFormDaoImpl implements IStructureFormDao{
             }
         });
     }
-
-    private void saveStationWorkDetails(Structure obj, NamedParameterJdbcTemplate namedParamJdbcTemplate) {
-        String deleteQry = "DELETE from structure_station_work_detail where structure_id_fk = :structure_id";
+	private void saveStationWorkDetails(Structure obj, NamedParameterJdbcTemplate namedParamJdbcTemplate) {
+        String deleteQry = "DELETE from structure_station_work_detail where structure_id_fk::text = :structure_id";
         namedParamJdbcTemplate.update(deleteQry, new BeanPropertySqlParameterSource(obj));
 
         String[] componentFks = obj.getComponent_fks();
@@ -810,8 +861,8 @@ public class StructureFormDaoImpl implements IStructureFormDao{
             @Override
             public void setValues(PreparedStatement ps, int i) throws SQLException {
                 int k = 1;
-                ps.setString(k++, obj.getStructure_id());
-                setNullableString(ps, k++, componentFks, i);
+                ps.setInt(k++, Integer.parseInt(obj.getStructure_id()));
+                setNullableInt(ps, k++, componentFks, i);
                 setNullableString(ps, k++, availableFlags, i);
                 setNullableString(ps, k++, descriptions, i);
             }
@@ -823,8 +874,8 @@ public class StructureFormDaoImpl implements IStructureFormDao{
         });
     }
 
-    private void saveElectrificationDetails(Structure obj, NamedParameterJdbcTemplate namedParamJdbcTemplate) {
-        String deleteQry = "DELETE from structure_electrification_detail where structure_id_fk = :structure_id";
+	private void saveElectrificationDetails(Structure obj, NamedParameterJdbcTemplate namedParamJdbcTemplate) {
+        String deleteQry = "DELETE from structure_electrification_detail where structure_id_fk::text = :structure_id";
         namedParamJdbcTemplate.update(deleteQry, new BeanPropertySqlParameterSource(obj));
 
         String[] mastNumbers = obj.getMast_numbers();
@@ -845,9 +896,9 @@ public class StructureFormDaoImpl implements IStructureFormDao{
             @Override
             public void setValues(PreparedStatement ps, int i) throws SQLException {
                 int k = 1;
-                ps.setString(k++, obj.getStructure_id());
+                ps.setInt(k++, Integer.parseInt(obj.getStructure_id()));
                 setNullableString(ps, k++, mastNumbers, i);
-                setNullableString(ps, k++, chainages, i);
+                setNullableNumeric(ps, k++, chainages, i);
             }
 
             @Override
@@ -858,7 +909,7 @@ public class StructureFormDaoImpl implements IStructureFormDao{
     }
 
     private void saveElectricalFacilityDetails(Structure obj, NamedParameterJdbcTemplate namedParamJdbcTemplate) {
-        String deleteQry = "DELETE from structure_electrical_facility_detail where structure_id_fk = :structure_id";
+        String deleteQry = "DELETE from structure_electrical_facility_detail where structure_id_fk::text = :structure_id";
         namedParamJdbcTemplate.update(deleteQry, new BeanPropertySqlParameterSource(obj));
 
         String[] buildingTypeFks = obj.getBuilding_type_fks();
@@ -881,10 +932,10 @@ public class StructureFormDaoImpl implements IStructureFormDao{
             @Override
             public void setValues(PreparedStatement ps, int i) throws SQLException {
                 int k = 1;
-                ps.setString(k++, obj.getStructure_id());
-                setNullableString(ps, k++, buildingTypeFks, i);
+                ps.setInt(k++, Integer.parseInt(obj.getStructure_id()));
+                setNullableInt(ps, k++, buildingTypeFks, i);
                 setNullableString(ps, k++, facilityNumbers, i);
-                setNullableString(ps, k++, chainages, i);
+                setNullableNumeric(ps, k++, chainages, i);
             }
 
             @Override
@@ -903,250 +954,34 @@ public class StructureFormDaoImpl implements IStructureFormDao{
             ps.setString(paramIndex, val);
         }
     }
-	
-//
-//	@Override
-//	public boolean updateStructureForm(Structure obj) throws Exception {
-//	    boolean flag = false;
-//	    TransactionDefinition def = new DefaultTransactionDefinition();
-//	    TransactionStatus status = transactionManager.getTransaction(def);
-//	    try {
-//	        NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
-//	        String structure_id = null;
-//	        String qry = "UPDATE structure set "
-//	                + "structure =:structure,structure_name =:structure_name,structure_type_fk =:structure_type_fk,target_date =:target_date,"
-//	                + "construction_start_date =:construction_start_date,actual_completion_date =:actual_completion_date,commissioning_date =:commissioning_date,"
-//	                + "estimated_cost =:estimated_cost,completion_cost =:completion_cost,work_status_fk =:work_status_fk,latitude =:latitude,longitude =:longitude"
-//	                + ",remarks =:remarks,revised_completion =:revised_completion,estimated_cost_units =:estimated_cost_units,completion_cost_units =:completion_cost_units "
-//	                + ",contract_id_fk =:contract_id_fk " 
-//	                + " where structure_id= :structure_id";
-//	        BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
-//	        int count = namedParamJdbcTemplate.update(qry, paramSource);
-//	        if (count > 0) {
-//	            flag = true;
-//	        }
-//	        if (flag) {
-//
-//	            String deleteQry = "DELETE from structure_details where structure_id_fk = :structure_id";
-//	            paramSource = new BeanPropertySqlParameterSource(obj);
-//	            count = namedParamJdbcTemplate.update(deleteQry, paramSource);
-//
-//	            if (flag && !StringUtils.isEmpty(obj.getStructure_details()) && obj.getStructure_details().length > 0) {
-//	                obj.setStructure_details(CommonMethods.replaceEmptyByNullInSringArray(obj.getStructure_details()));
-//	            }
-//	            if (flag && !StringUtils.isEmpty(obj.getStructure_values()) && obj.getStructure_values().length > 0) {
-//	                obj.setStructure_values(CommonMethods.replaceEmptyByNullInSringArray(obj.getStructure_values()));
-//	            }
-//
-//	            String[] fobDetailNames = obj.getStructure_details();
-//	            String[] fobDetailValues = obj.getStructure_values();
-//
-//	            String qryFOBDetail = "INSERT INTO structure_details (structure_id_fk,structure_detail,value) VALUES  (?,?,?)";
-//
-//	            int[] counts = jdbcTemplate.batchUpdate(qryFOBDetail,
-//	                    new BatchPreparedStatementSetter() {
-//	                        @Override
-//	                        public void setValues(PreparedStatement ps, int i) throws SQLException {
-//	                            int k = 1;
-//	                            ps.setString(k++, obj.getStructure_id());
-//	                            // SAFELY get detail name
-//	                            String detailName = (fobDetailNames != null && fobDetailNames.length > i) ? fobDetailNames[i] : null;
-//	                            ps.setString(k++, detailName);
-//	                            // SAFELY get detail value
-//	                            String detailValue = (fobDetailValues != null && fobDetailValues.length > i) ? fobDetailValues[i] : null;
-//	                            ps.setString(k++, detailValue);
-//	                        }
-//
-//	                        @Override
-//	                        public int getBatchSize() {
-//	                            int arraySize = 0;
-//	                            if (!StringUtils.isEmpty(obj.getStructure_details()) && obj.getStructure_details().length > 0) {
-//	                                obj.setStructure_details(CommonMethods.replaceEmptyByNullInSringArray(obj.getStructure_details()));
-//	                                if (arraySize < obj.getStructure_details().length) {
-//	                                    arraySize = obj.getStructure_details().length;
-//	                                }
-//	                            }
-//	                            if (!StringUtils.isEmpty(obj.getStructure_values()) && obj.getStructure_values().length > 0) {
-//	                                obj.setStructure_values(CommonMethods.replaceEmptyByNullInSringArray(obj.getStructure_values()));
-//	                                if (arraySize < obj.getStructure_values().length) {
-//	                                    arraySize = obj.getStructure_values().length;
-//	                                }
-//	                            }
-//	                            return arraySize;
-//	                        }
-//	                    });
-//	            String docDeleteQry = "DELETE from structure_documents where structure_id_fk = :structure_id";
-//	            paramSource = new BeanPropertySqlParameterSource(obj);
-//	            count = namedParamJdbcTemplate.update(docDeleteQry, paramSource);
-//
-//	            //String file_insert_qry = "INSERT into  fob_files ( fob_id_fk, attachment,created_date,fob_file_type_fk,name) VALUES (:fob_id,:attachment,:created_date,:fob_file_type_fk,:name)";
-//	            String document_insert_qry = "INSERT into  structure_documents ( structure_id_fk, attachment,structure_file_type_fk,name,created_date) VALUES (:structure_id,:attachment,:structure_file_type_fk,:name,CONVERT(date, getdate()))";
-//
-//	            int arraySize = 0, docArrSize = 0;
-//
-//	            if (!StringUtils.isEmpty(obj.getStructureFileNames()) && obj.getStructureFileNames().length > 0) {
-//	                obj.setStructureFileNames(CommonMethods.replaceEmptyByNullInSringArray(obj.getStructureFileNames()));
-//	                if (docArrSize < obj.getStructureFileNames().length) {
-//	                    docArrSize = obj.getStructureFileNames().length;
-//	                }
-//	            }
-//	            if (!StringUtils.isEmpty(obj.getStructure_file_types()) && obj.getStructure_file_types().length > 0) {
-//	                obj.setStructure_file_types(CommonMethods.replaceEmptyByNullInSringArray(obj.getStructure_file_types()));
-//	                if (docArrSize < obj.getStructure_file_types().length) {
-//	                    docArrSize = obj.getStructure_file_types().length;
-//	                }
-//	            }
-//	            if (!StringUtils.isEmpty(obj.getStructureDocumentNames()) && obj.getStructureDocumentNames().length > 0) {
-//	                obj.setStructureDocumentNames(CommonMethods.replaceEmptyByNullInSringArray(obj.getStructureDocumentNames()));
-//	                if (docArrSize < obj.getStructureDocumentNames().length) {
-//	                    docArrSize = obj.getStructureDocumentNames().length;
-//	                }
-//	            }
-//
-//	            // FIXED DOCUMENT PROCESSING LOOP
-//	            for (int i = 0; i < docArrSize; i++) {
-//	                // SAFELY get the file at index i
-//	                MultipartFile multipartFile = null;
-//	                if (obj.getStructureFiles() != null && i < obj.getStructureFiles().length) {
-//	                    multipartFile = obj.getStructureFiles()[i];
-//	                }
-//
-//	                // SAFELY get array values at index i
-//	                String fileName = null;
-//	                String fileType = null;
-//	                String docName = null;
-//
-//	                if (obj.getStructureFileNames() != null && i < obj.getStructureFileNames().length) {
-//	                    fileName = obj.getStructureFileNames()[i];
-//	                }
-//	                if (obj.getStructure_file_types() != null && i < obj.getStructure_file_types().length) {
-//	                    fileType = obj.getStructure_file_types()[i];
-//	                }
-//	                if (obj.getStructureDocumentNames() != null && i < obj.getStructureDocumentNames().length) {
-//	                    docName = obj.getStructureDocumentNames()[i];
-//	                }
-//
-//	                // Check if we have enough data to save this document
-//	                boolean hasNewFile = (multipartFile != null && !multipartFile.isEmpty());
-//	                boolean hasFileName = !StringUtils.isEmpty(fileName);
-//	                boolean hasFileType = !StringUtils.isEmpty(fileType);
-//	                boolean hasDocName = !StringUtils.isEmpty(docName);
-//
-//	                // Save only if we have required data
-//	                if ((hasNewFile || hasFileName) && hasFileType && hasDocName) {
-//	                    String saveDirectory = CommonConstants2.STRUCTURE_FILE_SAVING_PATH;
-//
-//	                    // If new file uploaded, save it
-//	                    if (hasNewFile) {
-//	                        FileUploads.singleFileSaving(multipartFile, saveDirectory, fileName);
-//	                    }
-//
-//	                    Structure fileObj = new Structure();
-//	                    fileObj.setAttachment(fileName);
-//	                    fileObj.setStructure_id(obj.getStructure_id());
-//	                    fileObj.setStructure_file_type_fk(fileType);
-//	                    fileObj.setName(docName);
-//
-//	                    paramSource = new BeanPropertySqlParameterSource(fileObj);
-//	                    namedParamJdbcTemplate.update(document_insert_qry, paramSource);
-//	                }
-//	            }
-//
-//	            String conDeleteQry = "DELETE from structure_contract_responsible_people where structure_id_fk = :structure_id";
-//	            paramSource = new BeanPropertySqlParameterSource(obj);
-//	            count = namedParamJdbcTemplate.update(conDeleteQry, paramSource);
-//
-//	            if (!StringUtils.isEmpty(obj.getContracts_id_fk()) && obj.getContracts_id_fk().length > 0) {
-//	                String qry3 = "INSERT into structure_contract_responsible_people (structure_id_fk,contract_id_fk,responsible_people_id_fk) VALUES (:structure_id_fk,:contract_id_fk,:responsible_people_id_fk)";
-//	                
-//	                // FIXED: Add null check for contracts array
-//	                int len = (obj.getContracts_id_fk() != null) ? obj.getContracts_id_fk().length : 0;
-//
-//	                int size = 0;
-//	                if (!StringUtils.isEmpty(obj.getContracts_id_fk()) && obj.getContracts_id_fk().length > 0) {
-//	                    obj.setContracts_id_fk(CommonMethods.replaceEmptyByNullInSringArray(obj.getContracts_id_fk()));
-//	                    if (size < obj.getContracts_id_fk().length) {
-//	                        size = obj.getContracts_id_fk().length;
-//	                    }
-//	                }
-//	                if (size == 1) {
-//	                    String joined = "";
-//	                    if (obj.getResponsible_people_id_fks() != null && obj.getResponsible_people_id_fks().length > 0) {
-//	                        joined = String.join(",", obj.getResponsible_people_id_fks());
-//	                    }
-//	                    String[] strArray = new String[]{joined};
-//	                    obj.setResponsible_people_id_fks(strArray);
-//	                }
-//	                if (!StringUtils.isEmpty(obj.getResponsible_people_id_fks()) && obj.getResponsible_people_id_fks().length > 0) {
-//	                    obj.setResponsible_people_id_fks(CommonMethods.replaceEmptyByNullInSringArray(obj.getResponsible_people_id_fks()));
-//	                    if (size < obj.getResponsible_people_id_fks().length) {
-//	                        size = obj.getResponsible_people_id_fks().length;
-//	                    }
-//	                }
-//	                for (int i = 0; i < size; i++) {
-//	                    List<String> executives = null;
-//	                    
-//	                    // SAFELY get executives at index i
-//	                    String execString = null;
-//	                    if (obj.getResponsible_people_id_fks() != null && i < obj.getResponsible_people_id_fks().length) {
-//	                        execString = obj.getResponsible_people_id_fks()[i];
-//	                    }
-//	                    
-//	                    if (!StringUtils.isEmpty(execString)) {
-//	                        if (execString.contains(",")) {
-//	                            executives = new ArrayList<String>(Arrays.asList(execString.split(",")));
-//	                        } else {
-//	                            executives = new ArrayList<String>(Arrays.asList(execString));
-//	                        }
-//	                        for (String eObj : executives) {
-//	                            // SAFELY get contract at index i
-//	                            String contractId = null;
-//	                            if (obj.getContracts_id_fk() != null && i < obj.getContracts_id_fk().length) {
-//	                                contractId = obj.getContracts_id_fk()[i];
-//	                            }
-//	                            
-//	                            if (!eObj.equals("null") && !StringUtils.isEmpty(contractId) && !StringUtils.isEmpty(eObj)) {
-//	                                Structure fileObj = new Structure();
-//	                                fileObj.setStructure_id_fk(obj.getStructure_id());
-//	                                fileObj.setContract_id_fk(contractId);
-//	                                fileObj.setResponsible_people_id_fk(eObj);
-//	                                paramSource = new BeanPropertySqlParameterSource(fileObj);
-//	                                namedParamJdbcTemplate.update(qry3, paramSource);
-//	                            }
-//	                        }
-//	                    }
-//
-//	                }
-//
-//	            }
-//
-//	            FormHistory formHistory = new FormHistory();
-//	            formHistory.setCreated_by_user_id_fk(obj.getUser_id());
-//	            formHistory.setUser(obj.getDesignation() + " - " + obj.getUser_name());
-//	            formHistory.setModule_name_fk("Works");
-//	            formHistory.setForm_name("Update Structure Form");
-//	            formHistory.setForm_action_type("Update");
-//	            formHistory.setForm_details("Structure for " + obj.getProject_id_fk() + " Updated");
-//	            formHistory.setProject_id_fk(obj.getProject_id_fk());
-//	            //formHistory.setContract(obj.getContract_id_fk());
-//
-//	            boolean history_flag = formsHistoryDao.saveFormHistory(formHistory);
-//	            /********************************************************************************/
-//	        }
-//	        transactionManager.commit(status);
-//	    } catch (Exception e) {
-//	        transactionManager.rollback(status);
-//	        e.printStackTrace();
-//	        throw new Exception(e);
-//	    }
-//	    return flag;
-//	}
-//
-//	
-//}
-	
-	
-	@Override
+ // Numeric-column variant — safely parses array[i] to BigDecimal, or NULL if missing/blank/unparseable
+    private void setNullableNumeric(PreparedStatement ps, int paramIndex, String[] arr, int i) throws SQLException {
+        String val = (arr != null && i < arr.length) ? arr[i] : null;
+        if (StringUtils.isEmpty(val)) {
+            ps.setNull(paramIndex, java.sql.Types.NUMERIC);
+            return;
+        }
+        try {
+            ps.setBigDecimal(paramIndex, new java.math.BigDecimal(val.trim()));
+        } catch (NumberFormatException e) {
+            ps.setNull(paramIndex, java.sql.Types.NUMERIC);
+        }
+    }
+    
+ // Integer-column variant — safely parses array[i] to int, or NULL if missing/blank/unparseable
+    private void setNullableInt(PreparedStatement ps, int paramIndex, String[] arr, int i) throws SQLException {
+        String val = (arr != null && i < arr.length) ? arr[i] : null;
+        if (StringUtils.isEmpty(val)) {
+            ps.setNull(paramIndex, java.sql.Types.INTEGER);
+            return;
+        }
+        try {
+            ps.setInt(paramIndex, Integer.parseInt(val.trim()));
+        } catch (NumberFormatException e) {
+            ps.setNull(paramIndex, java.sql.Types.INTEGER);
+        }
+    }
+    @Override
 	public boolean updateStructureForm(Structure obj) throws Exception {
 	    boolean flag = false;
 	    TransactionDefinition def = new DefaultTransactionDefinition();
@@ -1154,13 +989,23 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 	    try {
 	        NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
 	        String structure_id = null;
+
 	        String qry = "UPDATE structure set "
-	                + "structure =:structure,structure_name =:structure_name,structure_type_fk =:structure_type_fk,target_date =:target_date,"
-	                + "construction_start_date =:construction_start_date,actual_completion_date =:actual_completion_date,commissioning_date =:commissioning_date,"
-	                + "estimated_cost =:estimated_cost,completion_cost =:completion_cost,work_status_fk =:work_status_fk,latitude =:latitude,longitude =:longitude"
-	                + ",remarks =:remarks,revised_completion =:revised_completion,estimated_cost_units =:estimated_cost_units,completion_cost_units =:completion_cost_units "
+	                + "structure =:structure,structure_name =:structure_name,structure_type_fk =:structure_type_fk,"
+	                + "target_date = CASE WHEN :target_date IS NULL OR :target_date = '' THEN NULL ELSE TO_DATE(:target_date, 'DD-MM-YYYY') END,"
+	                + "construction_start_date = CASE WHEN :construction_start_date IS NULL OR :construction_start_date = '' THEN NULL ELSE TO_DATE(:construction_start_date, 'DD-MM-YYYY') END,"
+	                + "actual_completion_date = CASE WHEN :actual_completion_date IS NULL OR :actual_completion_date = '' THEN NULL ELSE TO_DATE(:actual_completion_date, 'DD-MM-YYYY') END,"
+	                + "commissioning_date = CASE WHEN :commissioning_date IS NULL OR :commissioning_date = '' THEN NULL ELSE TO_DATE(:commissioning_date, 'DD-MM-YYYY') END,"
+	                + "estimated_cost = CASE WHEN :estimated_cost IS NULL OR :estimated_cost = '' THEN NULL ELSE CAST(:estimated_cost AS double precision) END,"
+	                + "completion_cost = CASE WHEN :completion_cost IS NULL OR :completion_cost = '' THEN NULL ELSE CAST(:completion_cost AS double precision) END,"
+	                + "work_status_fk =:work_status_fk,"
+	                + "latitude = CASE WHEN :latitude IS NULL OR :latitude = '' THEN NULL ELSE CAST(:latitude AS double precision) END,"
+	                + "longitude = CASE WHEN :longitude IS NULL OR :longitude = '' THEN NULL ELSE CAST(:longitude AS double precision) END,"
+	                + "remarks =:remarks,"
+	                + "revised_completion = CASE WHEN :revised_completion IS NULL OR :revised_completion = '' THEN NULL ELSE TO_DATE(:revised_completion, 'DD-MM-YYYY') END,"
+	                + "estimated_cost_units =:estimated_cost_units,completion_cost_units =:completion_cost_units "
 	                + ",contract_id_fk =:contract_id_fk " 
-	                + " where structure_id= :structure_id";
+	                + " where structure_id::text = :structure_id";
 	        BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
 	        int count = namedParamJdbcTemplate.update(qry, paramSource);
 	        if (count > 0) {
@@ -1168,7 +1013,7 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 	        }
 	        if (flag) {
 
-	            String deleteQry = "DELETE from structure_details where structure_id_fk = :structure_id";
+	        	String deleteQry = "DELETE from structure_details where structure_id_fk::text = :structure_id";
 	            paramSource = new BeanPropertySqlParameterSource(obj);
 	            count = namedParamJdbcTemplate.update(deleteQry, paramSource);
 
@@ -1189,7 +1034,7 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 	                        @Override
 	                        public void setValues(PreparedStatement ps, int i) throws SQLException {
 	                            int k = 1;
-	                            ps.setString(k++, obj.getStructure_id());
+	                            ps.setInt(k++, Integer.parseInt(obj.getStructure_id()));
 	                            // SAFELY get detail name
 	                            String detailName = (fobDetailNames != null && fobDetailNames.length > i) ? fobDetailNames[i] : null;
 	                            ps.setString(k++, detailName);
@@ -1216,13 +1061,12 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 	                            return arraySize;
 	                        }
 	                    });
-	            String docDeleteQry = "DELETE from structure_documents where structure_id_fk = :structure_id";
+	            String docDeleteQry = "DELETE from structure_documents where structure_id_fk::text = :structure_id";
 	            paramSource = new BeanPropertySqlParameterSource(obj);
 	            count = namedParamJdbcTemplate.update(docDeleteQry, paramSource);
 
-	            //String file_insert_qry = "INSERT into  fob_files ( fob_id_fk, attachment,created_date,fob_file_type_fk,name) VALUES (:fob_id,:attachment,:created_date,:fob_file_type_fk,:name)";
-	            String document_insert_qry = "INSERT into  structure_documents ( structure_id_fk, attachment,structure_file_type_fk,name,created_date) VALUES (:structure_id,:attachment,:structure_file_type_fk,:name,CONVERT(date, getdate()))";
-
+	         
+	            String document_insert_qry = "INSERT into  structure_documents ( structure_id_fk, attachment,structure_file_type_fk,name,created_date) VALUES (CAST(:structure_id AS integer),:attachment,:structure_file_type_fk,:name,CURRENT_DATE)";
 	            int arraySize = 0, docArrSize = 0;
 
 	            if (!StringUtils.isEmpty(obj.getStructureFileNames()) && obj.getStructureFileNames().length > 0) {
@@ -1293,13 +1137,13 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 	                }
 	            }
 
-	            String conDeleteQry = "DELETE from structure_contract_responsible_people where structure_id_fk = :structure_id";
+	            String conDeleteQry = "DELETE from structure_contract_responsible_people where structure_id_fk::text = :structure_id";
 	            paramSource = new BeanPropertySqlParameterSource(obj);
 	            count = namedParamJdbcTemplate.update(conDeleteQry, paramSource);
 
 	            if (!StringUtils.isEmpty(obj.getContracts_id_fk()) && obj.getContracts_id_fk().length > 0) {
-	                String qry3 = "INSERT into structure_contract_responsible_people (structure_id_fk,contract_id_fk,responsible_people_id_fk) VALUES (:structure_id_fk,:contract_id_fk,:responsible_people_id_fk)";
-	                
+	                String qry3 = "INSERT into structure_contract_responsible_people (structure_id_fk,contract_id_fk,responsible_people_id_fk) "
+	                        + "VALUES (CAST(:structure_id_fk AS integer),:contract_id_fk,:responsible_people_id_fk)"; 
 	                // FIXED: Add null check for contracts array
 	                int len = (obj.getContracts_id_fk() != null) ? obj.getContracts_id_fk().length : 0;
 
@@ -1395,17 +1239,17 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 	             ********************************************************************************/
 
 	            String deleteBridgePiersQry = "DELETE FROM structure_bridge_pier "
-	                    + "WHERE bridge_detail_id_fk IN (SELECT id FROM structure_bridge_detail WHERE structure_id_fk = :structure_id)";
+	                    + "WHERE bridge_detail_id_fk IN (SELECT id FROM structure_bridge_detail WHERE structure_id_fk::text = :structure_id)";
 	            paramSource = new BeanPropertySqlParameterSource(obj);
 	            namedParamJdbcTemplate.update(deleteBridgePiersQry, paramSource);
 
 	            String deleteBridgeSpansQry = "DELETE FROM structure_bridge_span "
-	                    + "WHERE bridge_detail_id_fk IN (SELECT id FROM structure_bridge_detail WHERE structure_id_fk = :structure_id)";
+	                    + "WHERE bridge_detail_id_fk IN (SELECT id FROM structure_bridge_detail WHERE structure_id_fk::text = :structure_id)";
 	            paramSource = new BeanPropertySqlParameterSource(obj);
 	            namedParamJdbcTemplate.update(deleteBridgeSpansQry, paramSource);
 
 	            // Now safe to delete the parent
-	            String deleteBridgeDetailQry = "DELETE FROM structure_bridge_detail WHERE structure_id_fk = :structure_id";
+	            String deleteBridgeDetailQry = "DELETE FROM structure_bridge_detail WHERE structure_id_fk::text = :structure_id";
 	            paramSource = new BeanPropertySqlParameterSource(obj);
 	            namedParamJdbcTemplate.update(deleteBridgeDetailQry, paramSource);
 
@@ -1420,8 +1264,8 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 	                final Structure objRef = obj; // for use inside the lambda below
 
 	                jdbcTemplate.update(connection -> {
-	                    PreparedStatement ps = connection.prepareStatement(insertBridgeDetailQry, Statement.RETURN_GENERATED_KEYS);
-	                    ps.setString(1, objRef.getStructure_id());
+	                    PreparedStatement ps = connection.prepareStatement(insertBridgeDetailQry, new String[]{"id"});
+	                    ps.setInt(1, Integer.parseInt(objRef.getStructure_id()));
 	                    ps.setString(2, objRef.getBridge_type());
 	                    Integer noOfPiers = null;
 	                    try {
@@ -1566,10 +1410,6 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 	}
 
 
-
-
-
-	
 	    private static final Map<String, String> STRUCTURE_TYPE_KEY_MAP = Map.of(
 	        "Formation", "formation",
 	        "Track Work", "trackwork",
@@ -1588,7 +1428,7 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 
 	            String typeQry = "select st.structure_type as type_name from structure s "
 	                    + "left join structure_type st on st.structure_type = s.structure_type_fk "
-	                    + "where s.structure_id = ? ";
+	                    + "where s.structure_id::text = ? ";
 
 	            String structureTypeName = null;
 	            try {
@@ -1621,27 +1461,28 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 	        switch (typeKey) {
 	            case "formation":
 	                qry = "select formation_detail_id as id, structure_id_fk, from_chainage, to_chainage, "
-	                    + "activity_fk, side_slope from structure_formation_detail where structure_id_fk = ?";
+	                    + "activity_fk, side_slope from structure_formation_detail where structure_id_fk::text = ?";
 	                break;
 	            case "trackwork":
 	                qry = "select trackwork_detail_id as id, structure_id_fk, from_chainage, to_chainage, "
-	                    + "length_tkm from structure_trackwork_detail where structure_id_fk = ?";
+	                    + "length_tkm from structure_trackwork_detail where structure_id_fk::text = ?";
 	                break;
 	            case "station_work":
 	                qry = "select station_detail_id as id, structure_id_fk, component_fk, RTRIM(available_flag) AS available_flag, "
-	                    + "description from structure_station_work_detail where structure_id_fk = ?";
+	                    + "description from structure_station_work_detail where structure_id_fk::text = ?";
 	                break;
 	            case "electrification":
 	                qry = "select electrification_detail_id as id, structure_id_fk, mast_number, chainage "
-	                    + "from structure_electrification_detail where structure_id_fk = ?";
+	                    + "from structure_electrification_detail where structure_id_fk::text = ?";
 	                break;
 	            case "electrical_facility":
 	                qry = "select facility_detail_id as id, structure_id_fk, building_type_fk, number, chainage "
-	                    + "from structure_electrical_facility_detail where structure_id_fk = ?";
+	                    + "from structure_electrical_facility_detail where structure_id_fk::text = ?";
 	                break;
 	            default:
 	                return new ArrayList<>();
 	        }
 	        return jdbcTemplate.query(qry, new Object[]{structureId}, new BeanPropertyRowMapper<Structure>(Structure.class));
 	    }
+
 }

@@ -26,6 +26,7 @@ const BRIDGE_STRUCTURE_TYPES = [
   "Minor Bridge",
   "ROB",
   "RUB",
+  "Flyovers",
 ];
 
 export default function UpdateStructureForm() {
