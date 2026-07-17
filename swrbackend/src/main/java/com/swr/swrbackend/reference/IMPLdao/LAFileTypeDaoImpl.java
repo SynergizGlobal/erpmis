@@ -44,8 +44,13 @@ public class LAFileTypeDaoImpl implements LAFileTypeDao{
 				int i = 1;
 				for (TrainingType bObj : obj.getdList()) {
 					
-					qry1 = qry1 +"select "+bObj.getColumn_name()+" as la_file_type,count("+bObj.getColumn_name()+") as count,'"+bObj.getTable_name()+"' as tName from "+bObj.getTable_name()+" where "+bObj.getColumn_name()+" <> '' group by "+bObj.getColumn_name()+"  ";
-					if( list.size() >  i) {
+					qry1 = qry1
+						    + "SELECT " + bObj.getColumn_name() + " AS la_file_type, "
+						    + "COUNT(" + bObj.getColumn_name() + ") AS count, "
+						    + "'" + bObj.getTable_name() + "' AS tName "
+						    + "FROM " + bObj.getTable_name()
+						    + " WHERE " + bObj.getColumn_name() + " IS NOT NULL "
+						    + "GROUP BY " + bObj.getColumn_name();					if( list.size() >  i) {
 						qry1 = qry1 + " UNION ";
 						i++;
 					}
@@ -112,9 +117,9 @@ public class LAFileTypeDaoImpl implements LAFileTypeDao{
 			List<TrainingType> list = getDataDetails(obj);
 			obj.setdList(list);
 
-			String disableQry = "Alter Table la_file_type NOCHECK Constraint All ";
+//			String disableQry = "Alter Table la_file_type NOCHECK Constraint All ";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			namedParamJdbcTemplate.update(disableQry, paramSource);	
+//			namedParamJdbcTemplate.update(disableQry, paramSource);	
 			
 			String  updatereferenceTableQry = "UPDATE la_file_type SET la_file_type= :value_new WHERE la_file_type= :value_old " ;
 			paramSource = new BeanPropertySqlParameterSource(obj);		 
@@ -127,9 +132,9 @@ public class LAFileTypeDaoImpl implements LAFileTypeDao{
 				 paramSource = new BeanPropertySqlParameterSource(obj);		 
 				 namedParamJdbcTemplate.update(updateTableQry, paramSource);	
 			}
-			String  enableQry =	"Alter Table la_file_type CHECK Constraint All";
+//			String  enableQry =	"Alter Table la_file_type CHECK Constraint All";
 			paramSource = new BeanPropertySqlParameterSource(obj);	
-			namedParamJdbcTemplate.update(enableQry, paramSource);
+//			namedParamJdbcTemplate.update(enableQry, paramSource);
 			if(count > 0) {
 				flag = true;
 			}
@@ -162,22 +167,31 @@ public class LAFileTypeDaoImpl implements LAFileTypeDao{
 	private List<TrainingType> getTablesList(TrainingType obj) throws Exception {
 		List<TrainingType> tablesList = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as tName,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='la_file_type' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno";
+			String qry =
+				    "SELECT " +
+				    "tc.table_name AS table_name, " +
+				    "kcu.column_name AS column_name, " +
+				    "ccu.table_name AS referenced_table_name, " +
+				    "ccu.column_name AS referenced_column_name " +
+				    "FROM information_schema.table_constraints tc " +
+				    "JOIN information_schema.key_column_usage kcu " +
+				    "ON tc.constraint_name = kcu.constraint_name " +
+				    "AND tc.table_schema = kcu.table_schema " +
+				    "JOIN information_schema.constraint_column_usage ccu " +
+				    "ON tc.constraint_name = ccu.constraint_name " +
+				    "AND tc.table_schema = ccu.table_schema " +
+				    "WHERE tc.constraint_type='FOREIGN KEY' " +
+				    "AND ccu.table_name='la_file_type' " +
+				    "AND tc.table_schema='public'";
 			
 			tablesList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));	
 			for(TrainingType tName : tablesList) {
-				 String name = tName.gettName();
-				 name = name.replaceAll("[_]", " ");  
+				String name = tName.getTable_name();
+
+				if (name == null) {
+				    continue;
+				}
+				name = name.replaceAll("[_]", " ");  
 				 String regex = "\\b(.)(.*?)\\b";
 			     String captilizedName = Pattern.compile(regex).matcher(name).replaceAll(
 			            matche -> matche.group(1).toUpperCase() + matche.group(2)
@@ -195,17 +209,22 @@ public class LAFileTypeDaoImpl implements LAFileTypeDao{
 	private List<TrainingType> getDataDetails(TrainingType obj) throws Exception {
 		List<TrainingType> list = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as TABLE_NAME,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='la_file_type' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno";
+			String qry =
+				    "SELECT " +
+				    "tc.table_name AS table_name, " +
+				    "kcu.column_name AS column_name, " +
+				    "ccu.table_name AS referenced_table_name, " +
+				    "ccu.column_name AS referenced_column_name " +
+				    "FROM information_schema.table_constraints tc " +
+				    "JOIN information_schema.key_column_usage kcu " +
+				    "ON tc.constraint_name = kcu.constraint_name " +
+				    "AND tc.table_schema = kcu.table_schema " +
+				    "JOIN information_schema.constraint_column_usage ccu " +
+				    "ON tc.constraint_name = ccu.constraint_name " +
+				    "AND tc.table_schema = ccu.table_schema " +
+				    "WHERE tc.constraint_type='FOREIGN KEY' " +
+				    "AND ccu.table_name='la_file_type' " +
+				    "AND tc.table_schema='public'";
 			
 			 list = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
 		}catch(Exception e){ 

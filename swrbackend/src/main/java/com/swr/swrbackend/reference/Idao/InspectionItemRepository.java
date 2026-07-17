@@ -34,21 +34,29 @@ public class InspectionItemRepository {
 	    }
 	    
 	    public Long save(InspectionItem item) {
-	        String sql = "INSERT INTO inspection_items (structure_type_fk, item_code, item_name) VALUES (?, ?, ?)";
-	        
+
+	        String sql = "INSERT INTO inspection_items " +
+	                     "(structure_type_fk, item_code, item_name) " +
+	                     "VALUES (?, ?, ?)";
+
 	        KeyHolder keyHolder = new GeneratedKeyHolder();
-	        
+
 	        jdbcTemplate.update(connection -> {
-	            // SQL Server needs column name specified, not just RETURN_GENERATED_KEYS
-	            PreparedStatement ps = connection.prepareStatement(sql, new String[]{"item_id"});
+
+	            PreparedStatement ps =
+	                    connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+
 	            ps.setString(1, item.getStructureTypeFk());
 	            ps.setString(2, item.getItemCode());
 	            ps.setString(3, item.getItemName());
+
 	            return ps;
+
 	        }, keyHolder);
-	        
-	        return keyHolder.getKey().longValue();
-	    }
+
+	        Number id = (Number) keyHolder.getKeys().get("item_id");
+	        return id.longValue();	  
+	        }
 	    
 	    
 	    public int update(InspectionItem item) {

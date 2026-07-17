@@ -86,30 +86,38 @@ export default function LALandStatus() {
 				mode === "add"
 					? "/add-la-land-status"
 					: "/update-la-land-status";
+			console.log("oldValue =", oldValue);
+			console.log("value =", value);
 
 			const payload =
 				mode === "add"
 					? { la_land_status: value.trim() }
 					: {
-							value_old: oldValue,
-							value_new: value.trim()
-					  };
+						status_old: oldValue,
+						status_new: value.trim()
+					};
+			console.log("Payload:", JSON.stringify(payload));
 
 			const res = await fetch(`${API_BASE_URL}${url}`, {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify(payload)
+
 			});
+			console.log("Payload", payload);
 
+
+			console.log(res.status);
 			const json = await res.json();
+			console.log(json);
 
-			if (json.status === "SUCCESS") {
-				alert(json.message || "Operation successful");
-				setShowModal(false);
-				fetchLALandStatus();
-			} else {
-				alert(json.message || "Operation failed");
-			}
+				if (json.status === "SUCCESS") {
+					alert(json.message);
+					setShowModal(false);
+					fetchLALandStatus();
+				} else {
+					alert(json.message || "Operation failed");
+				}
 		} catch (err) {
 			console.error("Save failed", err);
 			alert("Server error. Try again.");
@@ -229,7 +237,7 @@ export default function LALandStatus() {
 					</div>
 
 					<div className={styles.footerText}>
-					Showing {filteredData.length} entries of {filteredData.length} entries
+						Showing {filteredData.length} entries of {filteredData.length} entries
 					</div>
 				</div>
 			</div>

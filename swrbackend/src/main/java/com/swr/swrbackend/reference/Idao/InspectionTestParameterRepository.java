@@ -123,26 +123,30 @@ public class InspectionTestParameterRepository {
 
     /** INSERT – returns the IDENTITY-generated PK */
     public Long save(InspectionTestParameter tp) {
-        String sql = """
-                INSERT INTO Inspection_test_parameters
-                    (item_id_fk, item_category_id_fk, item_sub_category_id_fk,
-                     test_description, acceptance_criteria, unit_of_measure, frequency)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """;
+    	  String sql = """
+    		        INSERT INTO Inspection_test_parameters
+    		            (item_id_fk,
+    		             item_category_id_fk,
+    		             item_sub_category_id_fk,
+    		             test_description,
+    		             acceptance_criteria,
+    		             unit_of_measure,
+    		             frequency)
+    		        VALUES (?, ?, ?, ?, ?, ?, ?)
+    		        RETURNING insp_test_parameter_id
+    		        """;
         KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbcTemplate.update(con -> {
-            PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
-            ps.setLong(1, tp.getItemIdFk());
-            ps.setLong(2, tp.getCategoryIdFk());
-            ps.setLong(3, tp.getItemSubCategoryIdFk());
-            ps.setString(4, tp.getTestDescription());
-            ps.setString(5, tp.getAcceptanceCriteria());
-            ps.setString(6, tp.getUnitOfMeasure());
-            ps.setString(7, tp.getFrequency());
-            return ps;
-        }, keyHolder);
-        Number key = keyHolder.getKey();
-        return key != null ? key.longValue() : null;
+        return jdbcTemplate.queryForObject(
+                sql,
+                Long.class,
+                tp.getItemIdFk(),
+                tp.getCategoryIdFk(),
+                tp.getItemSubCategoryIdFk(),
+                tp.getTestDescription(),
+                tp.getAcceptanceCriteria(),
+                tp.getUnitOfMeasure(),
+                tp.getFrequency()
+        );
     }
 
     /** UPDATE – returns rows affected */

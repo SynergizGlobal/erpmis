@@ -54,16 +54,20 @@ public class InspectionTypeRepository {
  
     /** Insert – returns the MS SQL IDENTITY-generated PK */
     public Long save(InspectionType inspectionType) {
-        String sql = "INSERT INTO Inspection_type (Type) VALUES (?)";
-        KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbcTemplate.update(con -> {
-            PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
-            ps.setString(1, inspectionType.getType());
-            return ps;
-        }, keyHolder);
-        Number key = keyHolder.getKey();
-        return key != null ? key.longValue() : null;
+
+        String sql = """
+            INSERT INTO Inspection_type (Type)
+            VALUES (?)
+            RETURNING Insp_type_id
+            """;
+
+        return jdbcTemplate.queryForObject(
+                sql,
+                Long.class,
+                inspectionType.getType()
+        );
     }
+    
  
     /** Update the Type column for an existing record */
     public int update(InspectionType inspectionType) {

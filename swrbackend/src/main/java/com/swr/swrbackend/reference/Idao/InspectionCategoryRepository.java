@@ -38,17 +38,18 @@ public class InspectionCategoryRepository {
 	    
 	    
 	    public Long save(InspectionCategory category) {
-	        String sql = "INSERT INTO inspection_category (category) VALUES (?)";
-	        
-	        KeyHolder keyHolder = new GeneratedKeyHolder();
-	        
-	        jdbcTemplate.update(connection -> {
-	            PreparedStatement ps = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
-	            ps.setString(1, category.getCategory());
-	            return ps;
-	        }, keyHolder);
-	        
-	        return keyHolder.getKey().longValue();
+
+	        String sql = """
+	            INSERT INTO inspection_category (category)
+	            VALUES (?)
+	            RETURNING insp_category_id
+	            """;
+
+	        return jdbcTemplate.queryForObject(
+	                sql,
+	                Long.class,
+	                category.getCategory()
+	        );
 	    }
 	    
 	    public int update(InspectionCategory category) {

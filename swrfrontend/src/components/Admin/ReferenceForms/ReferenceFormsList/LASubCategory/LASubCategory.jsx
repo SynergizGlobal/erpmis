@@ -23,6 +23,7 @@ export default function LASubCategory() {
 				method: "GET"
 			});
 			const json = await res.json();
+			console.log(json);
 			if (!json.status) return;
 
 			/* CATEGORY DROPDOWN */
@@ -57,7 +58,7 @@ export default function LASubCategory() {
 
 	/* ================= FILTER ================= */
 	const filteredRows = rows.filter(r =>
-		r.la_category_fk
+		(r.la_category_fk || "")
 			.toLowerCase()
 			.includes(search.toLowerCase())
 	);
@@ -109,22 +110,21 @@ export default function LASubCategory() {
 		const payload =
 			mode === "add"
 				? {
-						la_category_fk: category,
-						la_sub_category: cleanedSubs.join(",")
-				  }
+					la_category_fk: category,
+					la_sub_category: cleanedSubs.join(",")
+				}
 				: {
-						la_category_fk_old: categoryOld,
-						la_category_fk_new: category,
-						la_sub_category_new: cleanedSubs.join(","),
-						value_old: cleanedSubs.join(",")
-				  };
+					la_category_fk_old: categoryOld,
+					la_category_fk_new: category,
+					la_sub_category_new: cleanedSubs.join(","),
+					value_old: cleanedSubs.join(",")
+				};
 
 		try {
 			await fetch(
-				`${API_BASE_URL}/${
-					mode === "add"
-						? "add-la-sub-category"
-						: "update-la-sub-category"
+				`${API_BASE_URL}/${mode === "add"
+					? "add-la-sub-category"
+					: "update-la-sub-category"
 				}`,
 				{
 					method: "POST",
@@ -200,7 +200,7 @@ export default function LASubCategory() {
 							<tbody>
 								{filteredRows.map(r => (
 									<tr key={r.id}>
-										<td>{r.la_category_fk}</td>
+										<td>{r.la_category_fk || "-"}</td>
 										<td>
 											{r.la_sub_category.map((s, i) => (
 												<div key={i}>▸ {s}</div>
@@ -234,7 +234,7 @@ export default function LASubCategory() {
 						</table>
 					</div>
 					<div className={styles.footerText}>
-					Showing {filteredRows.length} entries of {filteredRows.length} entries
+						Showing {filteredRows.length} entries of {filteredRows.length} entries
 					</div>
 				</div>
 			</div>

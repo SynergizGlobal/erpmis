@@ -1,5 +1,6 @@
 package com.swr.swrbackend.reference.IMPLdao;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -17,6 +18,8 @@ import org.springframework.stereotype.Repository;
 
 import com.swr.swrbackend.reference.Idao.LASubCategoryDao;
 import com.swr.swrbackend.reference.model.TrainingType;
+
+import io.jsonwebtoken.lang.Arrays;
 
 @Repository
 public class LASubCategoryDaoImpl implements LASubCategoryDao{
@@ -113,79 +116,150 @@ public class LASubCategoryDaoImpl implements LASubCategoryDao{
 
 	@Override
 	public TrainingType getLandAcquisitionSubCategoryDetails(TrainingType obj) throws Exception {
-		List<TrainingType> objsList = null;
-		List<TrainingType> objsList1 = null;
-		TrainingType sObj =null;
-		try {
-			String qry ="select STRING_AGG(id,',') id, STRING_AGG(la_sub_category,',') la_sub_category, la_category_fk from la_sub_category group by la_category_fk";
-			
-			objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
-			obj.setdList1(objsList);
-			
-			List<TrainingType> tablesList = getTablesList(obj);
-			obj.setTablesList(tablesList);
-			if(tablesList.size() > 0) {
-				List<TrainingType> list = getDataDetails( obj);
-				obj.setdList(list);
-				String qry1 = "";
-				int i = 1;
-				for (TrainingType bObj : obj.getdList()) {
-					
-					qry1 = qry1 +"select "+bObj.getColumn_name()+" as la_category,count("+bObj.getColumn_name()+") as count,'"+bObj.getTable_name()+"' as tName from "+bObj.getTable_name()+" where "+bObj.getColumn_name()+" <> '' group by "+bObj.getColumn_name()+"  ";
-					if( list.size() >  i) {
-						qry1 = qry1 + " UNION ";
-						i++;
-					}
-				}
-				objsList1 = jdbcTemplate.query( qry1, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));
-				obj.setdList(objsList1);
-				obj.setCountList(objsList1);
-				if(objsList1.size() > 0) {
-					Object[] pValues  = new Object[objsList1.size()];
-					  String qry2 = "select id, la_sub_category, la_category_fk from la_sub_category where id NOT IN (?";
-	
-						int j =0, p=1;
-						for (TrainingType aObj : obj.getdList()) {
-							pValues[j++] = aObj.getLa_category();
-							if( objsList1.size() >  p) {
-								qry2 = qry2 + ",?";
-								p++;
-							}
-						}
-						qry2 = qry2 + ")";
-						objsList1 = jdbcTemplate.query( qry2,pValues, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));
-						obj.setdList(objsList1);
-				}else {
-					 obj.setdList(objsList);
-				}
-			}else {
-				obj.setdList(objsList);
-			}
-		}catch(Exception e){ 
-			e.printStackTrace();
-			throw new Exception(e);
-		}
-		return obj;
+
+	    try {
+
+	        // Get grouped sub categories
+	        String qry =
+	                "SELECT " +
+	                "STRING_AGG(id::text, ',') AS id, " +
+	                "STRING_AGG(la_sub_category, ',') AS la_sub_category, " +
+	                "la_category_fk " +
+	                "FROM la_sub_category " +
+	                "GROUP BY la_category_fk";
+
+	        List<TrainingType> objsList = jdbcTemplate.query(
+	                qry,
+	                new BeanPropertyRowMapper<>(TrainingType.class));
+
+	        obj.setdList1(objsList);
+
+	        List<TrainingType> tablesList = getTablesList(obj);
+	        obj.setTablesList(tablesList);
+
+	        if (tablesList.isEmpty()) {
+	            obj.setdList(objsList);
+	            return obj;
+	        }
+
+	        List<TrainingType> list = getDataDetails(obj);
+	        obj.setdList(list);
+
+	        // Build UNION query
+	        StringBuilder qry1 = new StringBuilder();
+
+	        for (int i = 0; i < list.size(); i++) {
+
+	            TrainingType bObj = list.get(i);
+
+	            qry1.append("SELECT ")
+	                    .append(bObj.getColumn_name())
+	                    .append(" AS la_category, ")
+	                    .append("COUNT(")
+	                    .append(bObj.getColumn_name())
+	                    .append(") AS count, '")
+	                    .append(bObj.getTable_name())
+	                    .append("' AS tName ")
+	                    .append("FROM ")
+	                    .append(bObj.getTable_name())
+	                    .append(" WHERE ")
+	                    .append(bObj.getColumn_name())
+	                    .append(" IS NOT NULL ")
+	                    .append("GROUP BY ")
+	                    .append(bObj.getColumn_name());
+
+	            if (i < list.size() - 1) {
+	                qry1.append(" UNION ALL ");
+	            }
+	        }
+
+	        System.out.println("Query1:");
+	        System.out.println(qry1);
+
+	        List<TrainingType> objsList1 = jdbcTemplate.query(
+	                qry1.toString(),
+	                new BeanPropertyRowMapper<>(TrainingType.class));
+
+	        obj.setCountList(objsList1);
+
+	        if (objsList1.isEmpty()) {
+	            obj.setdList(objsList);
+	            return obj;
+	        }
+
+	        // Prepare Integer IDs
+	        List<Integer> ids = new ArrayList<>();
+
+	        for (TrainingType t : objsList1) {
+
+	            System.out.println("la_category = " + t.getLa_category());
+
+	            if (StringUtils.isNotBlank(t.getLa_category())) {
+	                ids.add(Integer.parseInt(t.getLa_category().trim()));
+	            }
+	        }
+
+	        if (ids.isEmpty()) {
+	            obj.setdList(objsList);
+	            return obj;
+	        }
+
+	        NamedParameterJdbcTemplate namedJdbc =
+	                new NamedParameterJdbcTemplate(dataSource);
+
+	        String qry2 =
+	                "SELECT id, la_sub_category, la_category_fk " +
+	                "FROM la_sub_category " +
+	                "WHERE id NOT IN (:ids)";
+
+	        System.out.println("Query2:");
+	        System.out.println(qry2);
+	        System.out.println("Ids = " + ids);
+
+	        BeanPropertyRowMapper<TrainingType> mapper =
+	                new BeanPropertyRowMapper<>(TrainingType.class);
+
+	        org.springframework.jdbc.core.namedparam.MapSqlParameterSource params =
+	                new org.springframework.jdbc.core.namedparam.MapSqlParameterSource();
+
+	        params.addValue("ids", ids);
+
+	        List<TrainingType> remaining = namedJdbc.query(
+	                qry2,
+	                params,
+	                mapper);
+
+	        obj.setdList(remaining);
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        throw new Exception(e);
+	    }
+
+	    return obj;
 	}
 	
 	private List<TrainingType> getTablesList(TrainingType obj) throws Exception {
 		List<TrainingType> tablesList = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as tName,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='la_sub_category' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno";
+			String qry =
+					"SELECT\n" +
+					"    tc.table_name,\n" +
+					"    kcu.column_name,\n" +
+					"    ccu.table_name AS referenced_table_name,\n" +
+					"    ccu.column_name AS referenced_column_name\n" +
+					"FROM information_schema.table_constraints tc\n" +
+					"JOIN information_schema.key_column_usage kcu\n" +
+					"  ON tc.constraint_name = kcu.constraint_name\n" +
+					"JOIN information_schema.constraint_column_usage ccu\n" +
+					"  ON ccu.constraint_name = tc.constraint_name\n" +
+					"WHERE tc.constraint_type='FOREIGN KEY'\n" +
+					"AND ccu.table_name='la_sub_category'\n" +
+					"ORDER BY tc.table_name";
 			
 			tablesList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
 			for(TrainingType tName : tablesList) {
-				 String name = tName.gettName();
+			    String name = tName.getTable_name();
 				 String result = name.split("la_")[1];
 				 name = result.replaceAll("[_]", " ");  
 				 String regex = "\\b(.)(.*?)\\b";
@@ -205,17 +279,20 @@ public class LASubCategoryDaoImpl implements LASubCategoryDao{
 	private List<TrainingType> getDataDetails(TrainingType obj) throws Exception {
 		List<TrainingType> list = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as TABLE_NAME,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='la_sub_category' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno ";
+			String qry =
+					"SELECT\n" +
+					"    tc.table_name,\n" +
+					"    kcu.column_name,\n" +
+					"    ccu.table_name AS referenced_table_name,\n" +
+					"    ccu.column_name AS referenced_column_name\n" +
+					"FROM information_schema.table_constraints tc\n" +
+					"JOIN information_schema.key_column_usage kcu\n" +
+					"  ON tc.constraint_name=kcu.constraint_name\n" +
+					"JOIN information_schema.constraint_column_usage ccu\n" +
+					"  ON tc.constraint_name=ccu.constraint_name\n" +
+					"WHERE tc.constraint_type='FOREIGN KEY'\n" +
+					"AND ccu.table_name='la_sub_category'\n" +
+					"ORDER BY tc.table_name";
 			
 			 list = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
 		}catch(Exception e){ 
@@ -234,9 +311,9 @@ public class LASubCategoryDaoImpl implements LASubCategoryDao{
 			List<TrainingType> list = getDataDetails(obj);
 			obj.setdList(list);
 
-			String disableQry = "Alter Table la_sub_category NOCHECK Constraint All ";
+//			String disableQry = "Alter Table la_sub_category NOCHECK Constraint All ";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			namedParamJdbcTemplate.update(disableQry, paramSource);	
+//			namedParamJdbcTemplate.update(disableQry, paramSource);	
 			
 			String deleteQry = "delete from la_sub_category where la_category_fk= :la_category_fk_old";
 			paramSource = new BeanPropertySqlParameterSource(obj);		 
@@ -347,9 +424,9 @@ public class LASubCategoryDaoImpl implements LASubCategoryDao{
 					}
 			     }
 			}
-			String  enableQry =	"Alter Table la_sub_category CHECK Constraint All";
+//			String  enableQry =	"Alter Table la_sub_category CHECK Constraint All";
 			paramSource = new BeanPropertySqlParameterSource(obj);	
-			namedParamJdbcTemplate.update(enableQry, paramSource);
+//			namedParamJdbcTemplate.update(enableQry, paramSource);
 			if(count > 0) {
 				flag = true;
 			}
@@ -383,8 +460,13 @@ public class LASubCategoryDaoImpl implements LASubCategoryDao{
 	public List<TrainingType> getLASubCategory(TrainingType obj) throws Exception {
 		List<TrainingType> objList = null;
 		try {
-			String qry = "SELECT la_sub_category  from la_sub_category where la_category_fk= '"+ obj.getLa_category_fk()+"'";
-			objList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));	
+			String qry =
+					"SELECT la_sub_category FROM la_sub_category WHERE la_category_fk=?";
+			objList = jdbcTemplate.query(
+				    qry,
+				    new BeanPropertyRowMapper<>(TrainingType.class),
+				    obj.getLa_category_fk()
+				);	
 		}catch(Exception e){ 
 			e.printStackTrace();
 			throw new Exception(e);

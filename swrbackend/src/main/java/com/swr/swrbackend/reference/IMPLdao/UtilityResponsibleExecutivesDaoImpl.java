@@ -32,8 +32,9 @@ public class UtilityResponsibleExecutivesDaoImpl implements UtilityResponsibleEx
 	public List<TrainingType> getExecutivesDetails(TrainingType obj) throws Exception {
 		List<TrainingType> objList = null;
 		try {
-			String qry = "SELECT  project_id_fk, project_name, STRING_AGG(u.user_name , ',') user_name,STRING_AGG(u.user_id , ',') user_id FROM utility_shifting_executives re "
-					+ "LEFT JOIN [user] u on re.executive_user_id_fk = u.user_id "
+			String qry = "SELECT  project_id_fk, project_name, STRING_AGG(u.user_name, ',') AS user_name,\r\n"
+					+ "STRING_AGG(u.user_id::text, ',') AS user_id FROM utility_shifting_executives re "
+					+ "LEFT JOIN \"user\" u on re.executive_user_id_fk = u.user_id "
 					+ "left join project p on re.project_id_fk = p.project_id "
 					+ "GROUP BY project_id_fk, project_name";
 			
@@ -166,6 +167,7 @@ public class UtilityResponsibleExecutivesDaoImpl implements UtilityResponsibleEx
 		} 
 		return flag;
 	}
+	
 	@Override
 	public List<TrainingType> getProjectDetails(TrainingType obj) throws Exception {
 		List<TrainingType> objList = null;

@@ -75,7 +75,13 @@ public class RailwayDaoImpl implements RailwayDao{
 				int i = 1;
 				for (TrainingType bObj : obj.getdList()) {
 					
-					qry1 = qry1 +"select "+bObj.getColumn_name()+" as railway_id,count("+bObj.getColumn_name()+") as count,'"+bObj.getTable_name()+"' as tName from "+bObj.getTable_name()+" where "+bObj.getColumn_name()+" <> '' group by "+bObj.getColumn_name()+"  ";
+					qry1 += "SELECT " + bObj.getColumn_name()
+				      + " AS railway_id,"
+				      + " COUNT(" + bObj.getColumn_name() + ") AS count,"
+				      + " '" + bObj.getTable_name() + "' AS tName"
+				      + " FROM \"" + bObj.getTable_name() + "\""
+				      + " WHERE " + bObj.getColumn_name() + " IS NOT NULL"
+				      + " GROUP BY " + bObj.getColumn_name();
 					if( list.size() >  i) {
 						qry1 = qry1 + " UNION ";
 						i++;
@@ -114,109 +120,104 @@ public class RailwayDaoImpl implements RailwayDao{
 	}
 	
 	private List<TrainingType> getTablesList(TrainingType obj) throws Exception {
-	    List<TrainingType> tablesList = null;
-	    try {
-	        String qry = "SELECT tc.table_name AS tName, " +
-	                "       kcu.column_name AS \"COLUMN_NAME\", " +
-	                "       tc.constraint_name AS \"CONSTRAINT_NAME\", " +
-	                "       ccu.table_name AS \"REFERENCED_TABLE_NAME\", " +
-	                "       ccu.column_name AS \"REFERENCED_COLUMN_NAME\" " +
-	                "FROM information_schema.table_constraints tc " +
-	                "JOIN information_schema.key_column_usage kcu " +
-	                "     ON tc.constraint_name = kcu.constraint_name " +
-	                "     AND tc.table_schema = kcu.table_schema " +
-	                "JOIN information_schema.constraint_column_usage ccu " +
-	                "     ON tc.constraint_name = ccu.constraint_name " +
-	                "     AND tc.table_schema = ccu.table_schema " +
-	                "WHERE tc.constraint_type = 'FOREIGN KEY' " +
-	                "  AND ccu.table_name = 'railway' " +
-	                "  AND tc.table_schema = 'public' " +
-	                "ORDER BY tc.table_name, kcu.ordinal_position";
+		List<TrainingType> tablesList = null;
+		try {
+		
+			        String qry =
+			                "SELECT tc.table_name AS tName, " +
+			                "kcu.column_name AS column_name, " +
+			                "tc.constraint_name, " +
+			                "ccu.table_name AS referenced_table_name, " +
+			                "ccu.column_name AS referenced_column_name " +
+			                "FROM information_schema.table_constraints tc " +
+			                "JOIN information_schema.key_column_usage kcu " +
+			                "ON tc.constraint_name = kcu.constraint_name " +
+			                "AND tc.table_schema = kcu.table_schema " +
+			                "JOIN information_schema.constraint_column_usage ccu " +
+			                "ON tc.constraint_name = ccu.constraint_name " +
+			                "AND tc.table_schema = ccu.table_schema " +
+			                "WHERE tc.constraint_type='FOREIGN KEY' " +
+			                "AND ccu.table_name='railway' " +
+			                "ORDER BY tc.table_name";
 
-	        tablesList = jdbcTemplate.query(qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));
-	    } catch (Exception e) {
-	        e.printStackTrace();
-	        throw new Exception(e);
-	    }
-	    return tablesList;
+			       
+			tablesList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
+		}catch(Exception e){ 
+			e.printStackTrace();
+			throw new Exception(e);
+		}
+		return tablesList;
 	}
+
 
 	private List<TrainingType> getDataDetails(TrainingType obj) throws Exception {
-	    List<TrainingType> list = null;
-	    try {
-	        String qry = "SELECT tc.table_name AS \"TABLE_NAME\", " +
-	                "       kcu.column_name AS \"COLUMN_NAME\", " +
-	                "       tc.constraint_name AS \"CONSTRAINT_NAME\", " +
-	                "       ccu.table_name AS \"REFERENCED_TABLE_NAME\", " +
-	                "       ccu.column_name AS \"REFERENCED_COLUMN_NAME\" " +
-	                "FROM information_schema.table_constraints tc " +
-	                "JOIN information_schema.key_column_usage kcu " +
-	                "     ON tc.constraint_name = kcu.constraint_name " +
-	                "     AND tc.table_schema = kcu.table_schema " +
-	                "JOIN information_schema.constraint_column_usage ccu " +
-	                "     ON tc.constraint_name = ccu.constraint_name " +
-	                "     AND tc.table_schema = ccu.table_schema " +
-	                "WHERE tc.constraint_type = 'FOREIGN KEY' " +
-	                "  AND ccu.table_name = 'railway' " +
-	                "  AND tc.table_schema = 'public' " +
-	                "ORDER BY tc.table_name, kcu.ordinal_position";
+		List<TrainingType> list = null;
+		try {
+			
+			        String qry =
+			                "SELECT tc.table_name AS table_name, " +
+			                "kcu.column_name AS column_name, " +
+			                "tc.constraint_name, " +
+			                "ccu.table_name AS referenced_table_name, " +
+			                "ccu.column_name AS referenced_column_name " +
+			                "FROM information_schema.table_constraints tc " +
+			                "JOIN information_schema.key_column_usage kcu " +
+			                "ON tc.constraint_name = kcu.constraint_name " +
+			                "AND tc.table_schema = kcu.table_schema " +
+			                "JOIN information_schema.constraint_column_usage ccu " +
+			                "ON tc.constraint_name = ccu.constraint_name " +
+			                "AND tc.table_schema = ccu.table_schema " +
+			                "WHERE tc.constraint_type='FOREIGN KEY' " +
+			                "AND ccu.table_name='railway' " +
+			                "ORDER BY tc.table_name";
 
-	        list = jdbcTemplate.query(qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));
-	    } catch (Exception e) {
-	        e.printStackTrace();
-	        throw new Exception(e);
-	    }
-	    return list;
+			        
+			
+			 list = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
+		}catch(Exception e){ 
+			e.printStackTrace();
+			throw new Exception(e);
+		}
+		return list;
 	}
+	
 
 	@Override
 	public boolean updateRailway(TrainingType obj) throws Exception {
+		boolean flag = false;
+		int count = 0;
+		try {
+			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
+			List<TrainingType> tablesList = getTablesList(obj);
+			List<TrainingType> list = getDataDetails(obj);
+			obj.setdList(list);
 
-	    boolean flag = false;
-	    int count = 0;
-
-	    try {
-
-	        NamedParameterJdbcTemplate namedParamJdbcTemplate =
-	                new NamedParameterJdbcTemplate(dataSource);
-
-	        // Get all dependent tables
-	        List<TrainingType> list = getDataDetails(obj);
-	        obj.setdList(list);
-
-	        BeanPropertySqlParameterSource paramSource =
-	                new BeanPropertySqlParameterSource(obj);
-
-	        // Step 1: Update all child tables
-	        for (TrainingType bObj : obj.getdList()) {
-
-	            String updateTableQry =
-	                    "UPDATE " + bObj.getTable_name() +
-	                    " SET " + bObj.getColumn_name() + " = :value_new " +
-	                    " WHERE " + bObj.getColumn_name() + " = :value_old";
-
-	            namedParamJdbcTemplate.update(updateTableQry, paramSource);
-	        }
-
-	        // Step 2: Update parent table
-	        String updateRailwayQry =
-	                "UPDATE railway " +
-	                "SET railway_id = :value_new, " +
-	                "    railway_name = :railway_name_new " +
-	                "WHERE railway_id = :value_old";
-
-	        count = namedParamJdbcTemplate.update(updateRailwayQry, paramSource);
-
-	        if (count > 0) {
-	            flag = true;
-	        }
-
-	    } catch (Exception e) {
-	        e.printStackTrace();
-	        throw new Exception(e);
-	    }
-
-	    return flag;
+//			String disableQry = "Alter Table railway NOCHECK Constraint All ";
+			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
+//			namedParamJdbcTemplate.update(disableQry, paramSource);	
+			
+			String  updatereferenceTableQry = "UPDATE railway SET railway_id= :value_new   ,railway_name= :railway_name_new WHERE railway_id= :value_old " ;
+			paramSource = new BeanPropertySqlParameterSource(obj);		 
+			count = namedParamJdbcTemplate.update(updatereferenceTableQry, paramSource);	
+			
+			for (TrainingType bObj : obj.getdList()) {
+				
+				String updateTableQry = "UPDATE "+bObj.getTable_name()+" SET "+bObj.getColumn_name()+" =:value_new WHERE "+bObj.getColumn_name()+"= :value_old " ;
+				
+				 paramSource = new BeanPropertySqlParameterSource(obj);		 
+				 namedParamJdbcTemplate.update(updateTableQry, paramSource);	
+			}
+//			String  enableQry =	"Alter Table railway CHECK Constraint All";
+			paramSource = new BeanPropertySqlParameterSource(obj);	
+//			namedParamJdbcTemplate.update(enableQry, paramSource);
+			if(count > 0) {
+				flag = true;
+			}
+		}catch(Exception e){ 
+			e.printStackTrace();
+			throw new Exception(e);
+		}
+		return flag;
 	}
 
 	@Override

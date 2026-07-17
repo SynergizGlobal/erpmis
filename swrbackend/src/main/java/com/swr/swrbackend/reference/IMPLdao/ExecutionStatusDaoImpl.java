@@ -76,8 +76,13 @@ public class ExecutionStatusDaoImpl implements ExecutionStatusDao{
 				int i = 1;
 				for (TrainingType bObj : obj.getdList()) {
 					
-					qry1 = qry1 +"select "+bObj.getColumn_name()+" as execution_status,count("+bObj.getColumn_name()+") as count,'"+bObj.getTable_name()+"' as tName from "+bObj.getTable_name()+" where "+bObj.getColumn_name()+" <> '' group by "+bObj.getColumn_name()+"  ";
-					if( list.size() >  i) {
+					qry1 +=
+						    "SELECT " + bObj.getColumn_name() + " AS execution_status, " +
+						    "COUNT(" + bObj.getColumn_name() + ") AS count, " +
+						    "'" + bObj.getTable_name() + "' AS tName " +
+						    "FROM " + bObj.getTable_name() +
+						    " WHERE " + bObj.getColumn_name() + " IS NOT NULL " +
+						    "GROUP BY " + bObj.getColumn_name();					if( list.size() >  i) {
 						qry1 = qry1 + " UNION ";
 						i++;
 					}
@@ -117,17 +122,7 @@ public class ExecutionStatusDaoImpl implements ExecutionStatusDao{
 	private List<TrainingType> getTablesList(TrainingType obj) throws Exception {
 		List<TrainingType> tablesList = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as tName,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='execution_status' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno";
+		
 			
 			tablesList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
 		}catch(Exception e){ 
@@ -135,23 +130,41 @@ public class ExecutionStatusDaoImpl implements ExecutionStatusDao{
 			throw new Exception(e);
 		}
 		return tablesList;
-	}
+	}String qry =
+		    "SELECT " +
+		    	    "tc.table_name AS table_name, " +
+		    	    "kcu.column_name AS column_name, " +
+		    	    "ccu.table_name AS referenced_table_name, " +
+		    	    "ccu.column_name AS referenced_column_name " +
+		    	    "FROM information_schema.table_constraints tc " +
+		    	    "JOIN information_schema.key_column_usage kcu " +
+		    	    "ON tc.constraint_name = kcu.constraint_name " +
+		    	    "AND tc.table_schema = kcu.table_schema " +
+		    	    "JOIN information_schema.constraint_column_usage ccu " +
+		    	    "ON tc.constraint_name = ccu.constraint_name " +
+		    	    "AND tc.table_schema = ccu.table_schema " +
+		    	    "WHERE tc.constraint_type='FOREIGN KEY' " +
+		    	    "AND ccu.table_name='execution_status'";
 
 
 	private List<TrainingType> getDataDetails(TrainingType obj) throws Exception {
 		List<TrainingType> list = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as TABLE_NAME,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='execution_status' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno";
+			String qry =
+				    "SELECT " +
+				    "tc.table_name AS table_name, " +
+				    "kcu.column_name AS column_name, " +
+				    "ccu.table_name AS referenced_table_name, " +
+				    "ccu.column_name AS referenced_column_name " +
+				    "FROM information_schema.table_constraints tc " +
+				    "JOIN information_schema.key_column_usage kcu " +
+				    "ON tc.constraint_name = kcu.constraint_name " +
+				    "AND tc.table_schema = kcu.table_schema " +
+				    "JOIN information_schema.constraint_column_usage ccu " +
+				    "ON tc.constraint_name = ccu.constraint_name " +
+				    "AND tc.table_schema = ccu.table_schema " +
+				    "WHERE tc.constraint_type='FOREIGN KEY' " +
+				    "AND ccu.table_name='execution_status'";
 			
 			 list = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
 		}catch(Exception e){ 
@@ -171,24 +184,47 @@ public class ExecutionStatusDaoImpl implements ExecutionStatusDao{
 			List<TrainingType> list = getDataDetails(obj);
 			obj.setdList(list);
 
-			String disableQry = "Alter Table execution_status NOCHECK Constraint All";
+//			String disableQry = "Alter Table execution_status NOCHECK Constraint All";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			namedParamJdbcTemplate.update(disableQry, paramSource);	
+//			namedParamJdbcTemplate.update(disableQry, paramSource);	
 			
-			String  updatereferenceTableQry = "UPDATE execution_status SET execution_status= :value_new WHERE execution_status= :value_old " ;
-			paramSource = new BeanPropertySqlParameterSource(obj);		 
-			count = namedParamJdbcTemplate.update(updatereferenceTableQry, paramSource);	
-			
+//			String  updatereferenceTableQry = "UPDATE execution_status SET execution_status= :value_new WHERE execution_status= :value_old " ;
+//			paramSource = new BeanPropertySqlParameterSource(obj);		 
+//			count = namedParamJdbcTemplate.update(updatereferenceTableQry, paramSource);	
+//			
 			for (TrainingType bObj : obj.getdList()) {
-				
-				String updateTableQry = "UPDATE "+bObj.getTable_name()+" SET "+bObj.getColumn_name()+" =:value_new WHERE "+bObj.getColumn_name()+"= :value_old " ;
-				
-				 paramSource = new BeanPropertySqlParameterSource(obj);		 
-				 namedParamJdbcTemplate.update(updateTableQry, paramSource);	
+
+			    String tableName = bObj.getTable_name();
+
+			    if ("user".equalsIgnoreCase(tableName)) {
+			        tableName = "\"user\"";
+			    }
+
+			    String updateTableQry =
+			        "UPDATE " + tableName +
+			        " SET " + bObj.getColumn_name() +
+			        " = :value_new " +
+			        "WHERE " + bObj.getColumn_name() +
+			        " = :value_old";
+
+			    namedParamJdbcTemplate.update(
+			        updateTableQry,
+			        new BeanPropertySqlParameterSource(obj)
+			    );
 			}
-			String  enableQry =	"Alter Table execution_status CHECK Constraint All";
+
+			String updateReferenceQry =
+			    "UPDATE execution_status " +
+			    "SET execution_status = :value_new " +
+			    "WHERE execution_status = :value_old";
+
+			count = namedParamJdbcTemplate.update(
+			    updateReferenceQry,
+			    new BeanPropertySqlParameterSource(obj)
+			);
+//			String  enableQry =	"Alter Table execution_status CHECK Constraint All";
 			paramSource = new BeanPropertySqlParameterSource(obj);	
-			namedParamJdbcTemplate.update(enableQry, paramSource);
+//			namedParamJdbcTemplate.update(enableQry, paramSource);
 			if(count > 0) {
 				flag = true;
 			}

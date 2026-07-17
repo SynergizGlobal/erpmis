@@ -46,18 +46,20 @@ public class UtilityCategoryDaoImpl implements UtilityCategoryDao{
 	private List<Safety> getTablesList(Safety obj) throws Exception {
 		List<Safety> tablesList = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as tName,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='utility_category' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno";
-			
+			  String qry =
+			            "SELECT " +
+			            " tc.table_name, " +
+			            " kcu.column_name, " +
+			            " ccu.table_name AS referenced_table_name, " +
+			            " ccu.column_name AS referenced_column_name " +
+			            "FROM information_schema.table_constraints tc " +
+			            "JOIN information_schema.key_column_usage kcu " +
+			            " ON tc.constraint_name = kcu.constraint_name " +
+			            "JOIN information_schema.constraint_column_usage ccu " +
+			            " ON tc.constraint_name = ccu.constraint_name " +
+			            "WHERE tc.constraint_type='FOREIGN KEY' " +
+			            "AND ccu.table_name='utility_category' " +
+			            "ORDER BY tc.table_name";			
 			tablesList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Safety>(Safety.class));		
 		}catch(Exception e){ 
 			e.printStackTrace();
@@ -70,17 +72,20 @@ public class UtilityCategoryDaoImpl implements UtilityCategoryDao{
 	private List<Safety> getDataDetails(Safety obj) throws Exception {
 		List<Safety> list = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as TABLE_NAME,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='utility_category' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno";
+			  String qry =
+			            "SELECT " +
+			            " tc.table_name, " +
+			            " kcu.column_name, " +
+			            " ccu.table_name AS referenced_table_name, " +
+			            " ccu.column_name AS referenced_column_name " +
+			            "FROM information_schema.table_constraints tc " +
+			            "JOIN information_schema.key_column_usage kcu " +
+			            " ON tc.constraint_name = kcu.constraint_name " +
+			            "JOIN information_schema.constraint_column_usage ccu " +
+			            " ON tc.constraint_name = ccu.constraint_name " +
+			            "WHERE tc.constraint_type='FOREIGN KEY' " +
+			            "AND ccu.table_name='utility_category' " +
+			            "ORDER BY tc.table_name";
 			
 			 list = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Safety>(Safety.class));		
 		}catch(Exception e){ 
@@ -102,9 +107,9 @@ public class UtilityCategoryDaoImpl implements UtilityCategoryDao{
 			List<Safety> list = getDataDetails(obj);
 			obj.setDList(list);
 
-			String disableQry = "Alter Table utility_category NOCHECK Constraint All ";
+//			String disableQry = "Alter Table utility_category NOCHECK Constraint All ";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			namedParamJdbcTemplate.update(disableQry, paramSource);	
+//			namedParamJdbcTemplate.update(disableQry, paramSource);	
 			
 			String  updatereferenceTableQry = "UPDATE utility_category SET utility_category= :value_new WHERE utility_category= :value_old " ;
 			paramSource = new BeanPropertySqlParameterSource(obj);		 
@@ -117,9 +122,9 @@ public class UtilityCategoryDaoImpl implements UtilityCategoryDao{
 				 paramSource = new BeanPropertySqlParameterSource(obj);		 
 				 namedParamJdbcTemplate.update(updateTableQry, paramSource);	
 			}
-			String  enableQry =	"Alter Table utility_category CHECK Constraint All";
+//			String  enableQry =	"Alter Table utility_category CHECK Constraint All";
 			paramSource = new BeanPropertySqlParameterSource(obj);	
-			namedParamJdbcTemplate.update(enableQry, paramSource);
+//			namedParamJdbcTemplate.update(enableQry, paramSource);
 			if(count > 0) {
 				flag = true;
 			}
@@ -162,43 +167,72 @@ public class UtilityCategoryDaoImpl implements UtilityCategoryDao{
 			
 			List<Safety> tablesList = getTablesList(obj);
 			obj.setTablesList(tablesList);
-			if(tablesList.size() > 0) {
-				List<Safety> list = getDataDetails( obj);
-				obj.setDList(list);
-				String qry1 = "";
-				int i = 1;
-				for (Safety bObj : obj.getDList()) {
-					
-					qry1 = qry1 +"select "+bObj.getColumn_name()+" as utility_category,count("+bObj.getColumn_name()+") as count,'"+bObj.getTable_name()+"' as tName from "+bObj.getTable_name()+" where "+bObj.getColumn_name()+" <> '' group by "+bObj.getColumn_name()+"  ";
-					if( list.size() >  i) {
-						qry1 = qry1 + " UNION ";
-						i++;
-					}
-				}
-				objsList1 = jdbcTemplate.query( qry1, new BeanPropertyRowMapper<Safety>(Safety.class));
-				obj.setDList(objsList1);
-				obj.setCountList(objsList1);
-				if(objsList1.size() > 0) {
-					Object[] pValues  = new Object[objsList1.size()];
-					  String qry2 = "select utility_category from utility_category where utility_category NOT IN (?";
-	
-						int j =0, p=1;
-						for (Safety aObj : obj.getDList()) {
-							pValues[j++] = aObj.getRisk_priority();
-							if( objsList1.size() >  p) {
-								qry2 = qry2 + ",?";
-								p++;
-							}
-						}
-						qry2 = qry2 + ")";
-						objsList1 = jdbcTemplate.query( qry2,pValues, new BeanPropertyRowMapper<Safety>(Safety.class));
-						obj.setDList(objsList1);
-						
-				}else {
-					 obj.setDList(objsList);
-				}
-			}else {
-				obj.setDList(objsList);
+			if (!tablesList.isEmpty()) {
+
+			    List<Safety> list = getDataDetails(obj);
+			    obj.setDList(list);
+
+			    StringBuilder qry1 = new StringBuilder();
+
+			    for (int i = 0; i < list.size(); i++) {
+
+			        Safety bObj = list.get(i);
+
+			        qry1.append("SELECT ")
+			            .append(bObj.getColumn_name())
+			            .append(" AS utility_category, ")
+			            .append("COUNT(")
+			            .append(bObj.getColumn_name())
+			            .append(") AS count, '")
+			            .append(bObj.getTable_name())
+			            .append("' AS tName ")
+			            .append("FROM ")
+			            .append(bObj.getTable_name())
+			            .append(" WHERE ")
+			            .append(bObj.getColumn_name())
+			            .append(" IS NOT NULL ")
+			            .append(" GROUP BY ")
+			            .append(bObj.getColumn_name());
+
+			        if (i < list.size() - 1) {
+			            qry1.append(" UNION ALL ");
+			        }
+			    }
+
+			    objsList1 = jdbcTemplate.query(
+			            qry1.toString(),
+			            new BeanPropertyRowMapper<>(Safety.class));
+
+			    obj.setCountList(objsList1);
+
+			    if (!objsList1.isEmpty()) {
+
+			        List<String> usedCategories = objsList1.stream()
+			                .map(Safety::getUtility_category)
+			                .toList();
+
+			        String inSql = String.join(",", java.util.Collections.nCopies(usedCategories.size(), "?"));
+
+			        String qry2 =
+			                "SELECT utility_category " +
+			                "FROM utility_category " +
+			                "WHERE utility_category NOT IN (" + inSql + ")";
+
+			        objsList1 = jdbcTemplate.query(
+			                qry2,
+			                usedCategories.toArray(),
+			                new BeanPropertyRowMapper<>(Safety.class));
+
+			        obj.setDList(objsList1);
+
+			    } else {
+
+			        obj.setDList(objsList);
+			    }
+
+			} else {
+
+			    obj.setDList(objsList);
 			}
 		}catch(Exception e){ 
 			e.printStackTrace();

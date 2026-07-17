@@ -30,10 +30,15 @@ public class LandResponsibleExecutivesDaoImpl implements LandResponsibleExecutiv
 	public List<TrainingType> getExecutivesDetails(TrainingType obj) throws Exception {
 		List<TrainingType> objList = null;
 		try {
-			String qry = "SELECT  project_id_fk, project_name, STRING_AGG(u.user_name , ',') user_name,STRING_AGG(u.user_id , ',') user_id FROM land_executives re "
-					+ "LEFT JOIN [user] u on re.executive_user_id_fk = u.user_id "
-					+ "left join project p on re.project_id_fk = p.project_id "
-					+ "GROUP BY project_id_fk, project_name;";
+			String qry =
+				    "SELECT re.project_id_fk, " +
+				    "p.project_name, " +
+				    "STRING_AGG(u.user_name::text, ',' ORDER BY u.user_name) AS user_name, " +
+				    "STRING_AGG(u.user_id::text, ',' ORDER BY u.user_name) AS user_id " +
+				    "FROM land_executives re " +
+				    "LEFT JOIN \"user\" u ON re.executive_user_id_fk = u.user_id " +
+				    "LEFT JOIN project p ON re.project_id_fk = p.project_id " +
+				    "GROUP BY re.project_id_fk, p.project_name";
 			
 			objList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
 		}catch(Exception e){ 
@@ -187,4 +192,6 @@ public class LandResponsibleExecutivesDaoImpl implements LandResponsibleExecutiv
 		}
 		return objList;
 	}
+	
+	
 }

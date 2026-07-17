@@ -76,8 +76,14 @@ public class DocumentTypeDaoImpl implements DocumentTypeDao{
 				int i = 1;
 				for (TrainingType bObj : obj.getdList()) {
 					
-					qry1 = qry1 +"select "+bObj.getColumn_name()+" as document_type,count("+bObj.getColumn_name()+") as count,'"+bObj.getTable_name()+"' as tName from "+bObj.getTable_name()+" where "+bObj.getColumn_name()+" <> '' group by "+bObj.getColumn_name()+"  ";
-					if( list.size() >  i) {
+					qry1 +=
+						    "SELECT " + bObj.getColumn_name() +
+						    " AS document_type," +
+						    " COUNT(" + bObj.getColumn_name() + ") AS count," +
+						    " '" + bObj.getTable_name() + "' AS tName " +
+						    "FROM \"" + bObj.getTable_name() + "\" " +
+						    "WHERE " + bObj.getColumn_name() + " IS NOT NULL " +
+						    "GROUP BY " + bObj.getColumn_name();					if( list.size() >  i) {
 						qry1 = qry1 + " UNION ";
 						i++;
 					}
@@ -117,17 +123,22 @@ public class DocumentTypeDaoImpl implements DocumentTypeDao{
 	private List<TrainingType> getTablesList(TrainingType obj) throws Exception {
 		List<TrainingType> tablesList = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as tName,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='document_type' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno";
+			String qry =
+	                "SELECT tc.table_name AS tName, " +
+	                "kcu.column_name AS column_name, " +
+	                "tc.constraint_name, " +
+	                "ccu.table_name AS referenced_table_name, " +
+	                "ccu.column_name AS referenced_column_name " +
+	                "FROM information_schema.table_constraints tc " +
+	                "JOIN information_schema.key_column_usage kcu " +
+	                "ON tc.constraint_name = kcu.constraint_name " +
+	                "AND tc.table_schema = kcu.table_schema " +
+	                "JOIN information_schema.constraint_column_usage ccu " +
+	                "ON tc.constraint_name = ccu.constraint_name " +
+	                "AND tc.table_schema = ccu.table_schema " +
+	                "WHERE tc.constraint_type='FOREIGN KEY' " +
+	                "AND ccu.table_name='document_type' " +
+	                "ORDER BY tc.table_name";
 			
 			tablesList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
 		}catch(Exception e){ 
@@ -141,17 +152,22 @@ public class DocumentTypeDaoImpl implements DocumentTypeDao{
 	private List<TrainingType> getDataDetails(TrainingType obj) throws Exception {
 		List<TrainingType> list = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as TABLE_NAME,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='document_type' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno ";
+			 String qry =
+		                "SELECT tc.table_name AS table_name, " +
+		                "kcu.column_name AS column_name, " +
+		                "tc.constraint_name, " +
+		                "ccu.table_name AS referenced_table_name, " +
+		                "ccu.column_name AS referenced_column_name " +
+		                "FROM information_schema.table_constraints tc " +
+		                "JOIN information_schema.key_column_usage kcu " +
+		                "ON tc.constraint_name = kcu.constraint_name " +
+		                "AND tc.table_schema = kcu.table_schema " +
+		                "JOIN information_schema.constraint_column_usage ccu " +
+		                "ON tc.constraint_name = ccu.constraint_name " +
+		                "AND tc.table_schema = ccu.table_schema " +
+		                "WHERE tc.constraint_type='FOREIGN KEY' " +
+		                "AND ccu.table_name='document_type' " +
+		                "ORDER BY tc.table_name";
 			
 			 list = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
 		}catch(Exception e){ 
@@ -174,9 +190,9 @@ public class DocumentTypeDaoImpl implements DocumentTypeDao{
 			List<TrainingType> list = getDataDetails(obj);
 			obj.setdList(list);
 
-			String disableQry = "Alter Table document_type NOCHECK Constraint All ";
+//			String disableQry = "Alter Table document_type NOCHECK Constraint All ";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			namedParamJdbcTemplate.update(disableQry, paramSource);	
+//			namedParamJdbcTemplate.update(disableQry, paramSource);	
 			
 			String  updatereferenceTableQry = "UPDATE document_type SET document_type= :document_type_new WHERE document_type= :document_type_old " ;
 			paramSource = new BeanPropertySqlParameterSource(obj);		 
@@ -189,9 +205,9 @@ public class DocumentTypeDaoImpl implements DocumentTypeDao{
 				 paramSource = new BeanPropertySqlParameterSource(obj);		 
 				 namedParamJdbcTemplate.update(updateTableQry, paramSource);	
 			}
-			String  enableQry =	"Alter Table document_type CHECK Constraint All";
+//			String  enableQry =	"Alter Table document_type CHECK Constraint All";
 			paramSource = new BeanPropertySqlParameterSource(obj);	
-			namedParamJdbcTemplate.update(enableQry, paramSource);
+//			namedParamJdbcTemplate.update(enableQry, paramSource);
 			if(count > 0) {
 				flag = true;
 			}

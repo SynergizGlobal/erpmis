@@ -1,5 +1,6 @@
 package com.swr.swrbackend.reference.IMPLdao;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.sql.DataSource;
@@ -8,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -46,17 +48,20 @@ public class UtilityRequirementStageDaoImpl implements UtilityRequirementStageDa
 	private List<Safety> getTablesList(Safety obj) throws Exception {
 		List<Safety> tablesList = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as tName,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='utility_requirement_stage' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno";
+			  String qry =
+		                "SELECT " +
+		                " tc.table_name, " +
+		                " kcu.column_name, " +
+		                " ccu.table_name AS referenced_table_name, " +
+		                " ccu.column_name AS referenced_column_name " +
+		                "FROM information_schema.table_constraints tc " +
+		                "JOIN information_schema.key_column_usage kcu " +
+		                " ON tc.constraint_name = kcu.constraint_name " +
+		                "JOIN information_schema.constraint_column_usage ccu " +
+		                " ON ccu.constraint_name = tc.constraint_name " +
+		                "WHERE tc.constraint_type='FOREIGN KEY' " +
+		                "AND ccu.table_name='utility_requirement_stage' " +
+		                "ORDER BY tc.table_name";
 			
 			tablesList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Safety>(Safety.class));		
 		}catch(Exception e){ 
@@ -70,17 +75,20 @@ public class UtilityRequirementStageDaoImpl implements UtilityRequirementStageDa
 	private List<Safety> getDataDetails(Safety obj) throws Exception {
 		List<Safety> list = null;
 		try {
-			String qry = "select  object_name(fkx.fkeyid) as TABLE_NAME,\r\n" + 
-					"        \r\n" + 
-					"        col_name(fkx.fkeyid, fkx.fkey) as COLUMN_NAME,\r\n" + 
-					"		'' as CONSTRAINT_NAME,\r\n" + 
-					"        object_name(fkx.rkeyid) as REFERENCED_TABLE_NAME,\r\n" + 
-					"        col_name(fkx.rkeyid, fkx.rkey) as REFERENCED_COLUMN_NAME\r\n" + 
-					"from sysforeignkeys fkx \r\n" + 
-					"inner join sys.tables t on object_name(fkx.rkeyid)=t.name \r\n" + 
-					"inner join sys.schemas s on s.schema_id=t.schema_id \r\n" + 
-					"where object_name(fkx.rkeyid)='utility_requirement_stage' and s.name='dbo'\r\n" + 
-					"order by object_name(fkx.fkeyid), fkx.keyno";
+			String qry =
+	                "SELECT " +
+	                " tc.table_name, " +
+	                " kcu.column_name, " +
+	                " ccu.table_name AS referenced_table_name, " +
+	                " ccu.column_name AS referenced_column_name " +
+	                "FROM information_schema.table_constraints tc " +
+	                "JOIN information_schema.key_column_usage kcu " +
+	                " ON tc.constraint_name = kcu.constraint_name " +
+	                "JOIN information_schema.constraint_column_usage ccu " +
+	                " ON ccu.constraint_name = tc.constraint_name " +
+	                "WHERE tc.constraint_type='FOREIGN KEY' " +
+	                "AND ccu.table_name='utility_requirement_stage' " +
+	                "ORDER BY tc.table_name";
 			
 			 list = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Safety>(Safety.class));		
 		}catch(Exception e){ 
@@ -102,9 +110,9 @@ public class UtilityRequirementStageDaoImpl implements UtilityRequirementStageDa
 			List<Safety> list = getDataDetails(obj);
 			obj.setDList(list);
 
-			String disableQry = "Alter Table utility_requirement_stage NOCHECK Constraint All ";
+//			String disableQry = "Alter Table utility_requirement_stage NOCHECK Constraint All ";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			namedParamJdbcTemplate.update(disableQry, paramSource);	
+//			namedParamJdbcTemplate.update(disableQry, paramSource);	
 			
 			String  updatereferenceTableQry = "UPDATE utility_requirement_stage SET requirement_stage= :value_new WHERE requirement_stage= :value_old " ;
 			paramSource = new BeanPropertySqlParameterSource(obj);		 
@@ -117,9 +125,9 @@ public class UtilityRequirementStageDaoImpl implements UtilityRequirementStageDa
 				 paramSource = new BeanPropertySqlParameterSource(obj);		 
 				 namedParamJdbcTemplate.update(updateTableQry, paramSource);	
 			}
-			String  enableQry =	"Alter Table utility_requirement_stage CHECK Constraint All";
+//			String  enableQry =	"Alter Table utility_requirement_stage CHECK Constraint All";
 			paramSource = new BeanPropertySqlParameterSource(obj);	
-			namedParamJdbcTemplate.update(enableQry, paramSource);
+//			namedParamJdbcTemplate.update(enableQry, paramSource);
 			if(count > 0) {
 				flag = true;
 			}
@@ -169,8 +177,14 @@ public class UtilityRequirementStageDaoImpl implements UtilityRequirementStageDa
 				int i = 1;
 				for (Safety bObj : obj.getDList()) {
 					
-					qry1 = qry1 +"select "+bObj.getColumn_name()+" as utility_requirement_stage,count("+bObj.getColumn_name()+") as count,'"+bObj.getTable_name()+"' as tName from "+bObj.getTable_name()+" where "+bObj.getColumn_name()+" <> '' group by "+bObj.getColumn_name()+"  ";
-					if( list.size() >  i) {
+					qry1 +=
+						    "SELECT " + bObj.getColumn_name() +
+						    " AS requirement_stage," +
+						    " COUNT(" + bObj.getColumn_name() + ") AS count," +
+						    " '" + bObj.getTable_name() + "' AS tName" +
+						    " FROM " + bObj.getTable_name() +
+						    " WHERE " + bObj.getColumn_name() + " IS NOT NULL" +
+						    " GROUP BY " + bObj.getColumn_name();					if( list.size() >  i) {
 						qry1 = qry1 + " UNION ";
 						i++;
 					}
@@ -179,20 +193,31 @@ public class UtilityRequirementStageDaoImpl implements UtilityRequirementStageDa
 				obj.setDList(objsList1);
 				obj.setCountList(objsList1);
 				if(objsList1.size() > 0) {
-					Object[] pValues  = new Object[objsList1.size()];
-					  String qry2 = "select requirement_stage from utility_requirement_stage where requirement_stage NOT IN (?";
-	
-						int j =0, p=1;
-						for (Safety aObj : obj.getDList()) {
-							pValues[j++] = aObj.getRisk_priority();
-							if( objsList1.size() >  p) {
-								qry2 = qry2 + ",?";
-								p++;
-							}
-						}
-						qry2 = qry2 + ")";
-						objsList1 = jdbcTemplate.query( qry2,pValues, new BeanPropertyRowMapper<Safety>(Safety.class));
-						obj.setDList(objsList1);
+					List<String> values = new ArrayList<>();
+
+					for (Safety aObj : obj.getDList()) {
+					    values.add(aObj.getRequirement_stage());
+					}
+
+					MapSqlParameterSource params =
+					        new MapSqlParameterSource();
+
+					params.addValue("values", values);
+
+					NamedParameterJdbcTemplate np =
+					        new NamedParameterJdbcTemplate(dataSource);
+
+					String qry2 =
+					    "SELECT requirement_stage " +
+					    "FROM utility_requirement_stage " +
+					    "WHERE requirement_stage NOT IN (:values)";
+
+					objsList1 = np.query(
+					        qry2,
+					        params,
+					        new BeanPropertyRowMapper<>(Safety.class));
+
+					obj.setDList(objsList1);
 						
 				}else {
 					 obj.setDList(objsList);

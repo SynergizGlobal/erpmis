@@ -87,22 +87,21 @@ public class YesOrNoStatusDaoImpl implements YesOrNoStatusDao{
 	private List<TrainingType> getTablesList(TrainingType obj) throws Exception {
 		List<TrainingType> tablesList = null;
 		try {
-	        String qry = "SELECT tc.table_name AS \"tName\", " +
-	                "       kcu.column_name AS \"COLUMN_NAME\", " +
-	                "       tc.constraint_name AS \"CONSTRAINT_NAME\", " +
-	                "       ccu.table_name AS \"REFERENCED_TABLE_NAME\", " +
-	                "       ccu.column_name AS \"REFERENCED_COLUMN_NAME\" " +
-	                "FROM information_schema.table_constraints tc " +
-	                "JOIN information_schema.key_column_usage kcu " +
-	                "     ON tc.constraint_name = kcu.constraint_name " +
-	                "     AND tc.table_schema = kcu.table_schema " +
-	                "JOIN information_schema.constraint_column_usage ccu " +
-	                "     ON tc.constraint_name = ccu.constraint_name " +
-	                "     AND tc.table_schema = ccu.table_schema " +
-	                "WHERE tc.constraint_type = 'FOREIGN KEY' " +
-	                "  AND ccu.table_name = 'yesorno_status' " +
-	                "  AND tc.table_schema = 'public' " +
-	                "ORDER BY tc.table_name, kcu.ordinal_position";
+			String qry =
+				    "SELECT " +
+				    "tc.table_name AS table_name, " +
+				    "kcu.column_name AS column_name, " +
+				    "ccu.table_name AS referenced_table_name, " +
+				    "ccu.column_name AS referenced_column_name " +
+				    "FROM information_schema.table_constraints tc " +
+				    "JOIN information_schema.key_column_usage kcu " +
+				    "ON tc.constraint_name = kcu.constraint_name " +
+				    "AND tc.table_schema = kcu.table_schema " +
+				    "JOIN information_schema.constraint_column_usage ccu " +
+				    "ON tc.constraint_name = ccu.constraint_name " +
+				    "AND tc.table_schema = ccu.table_schema " +
+				    "WHERE tc.constraint_type='FOREIGN KEY' " +
+				    "AND ccu.table_name='yesorno_status'";
 			
 			tablesList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
 		}catch(Exception e){ 
@@ -116,22 +115,21 @@ public class YesOrNoStatusDaoImpl implements YesOrNoStatusDao{
 	private List<TrainingType> getDataDetails(TrainingType obj) throws Exception {
 		List<TrainingType> list = null;
 		try {
-	        String qry = "SELECT tc.table_name AS \"TABLE_NAME\", " +
-	                "       kcu.column_name AS \"COLUMN_NAME\", " +
-	                "       tc.constraint_name AS \"CONSTRAINT_NAME\", " +
-	                "       ccu.table_name AS \"REFERENCED_TABLE_NAME\", " +
-	                "       ccu.column_name AS \"REFERENCED_COLUMN_NAME\" " +
-	                "FROM information_schema.table_constraints tc " +
-	                "JOIN information_schema.key_column_usage kcu " +
-	                "     ON tc.constraint_name = kcu.constraint_name " +
-	                "     AND tc.table_schema = kcu.table_schema " +
-	                "JOIN information_schema.constraint_column_usage ccu " +
-	                "     ON tc.constraint_name = ccu.constraint_name " +
-	                "     AND tc.table_schema = ccu.table_schema " +
-	                "WHERE tc.constraint_type = 'FOREIGN KEY' " +
-	                "  AND ccu.table_name = 'yesorno_status' " +
-	                "  AND tc.table_schema = 'public' " +
-	                "ORDER BY tc.table_name, kcu.ordinal_position";
+			String qry =
+				    "SELECT " +
+				    "tc.table_name AS table_name, " +
+				    "kcu.column_name AS column_name, " +
+				    "ccu.table_name AS referenced_table_name, " +
+				    "ccu.column_name AS referenced_column_name " +
+				    "FROM information_schema.table_constraints tc " +
+				    "JOIN information_schema.key_column_usage kcu " +
+				    "ON tc.constraint_name = kcu.constraint_name " +
+				    "AND tc.table_schema = kcu.table_schema " +
+				    "JOIN information_schema.constraint_column_usage ccu " +
+				    "ON tc.constraint_name = ccu.constraint_name " +
+				    "AND tc.table_schema = ccu.table_schema " +
+				    "WHERE tc.constraint_type='FOREIGN KEY' " +
+				    "AND ccu.table_name='yesorno_status'";
 			
 			 list = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
 		}catch(Exception e){ 
@@ -173,24 +171,41 @@ public class YesOrNoStatusDaoImpl implements YesOrNoStatusDao{
 			List<TrainingType> list = getDataDetails(obj);
 			obj.setdList(list);
 
-			String disableQry = "Alter Table yesorno_status DISABLE TRIGGER ALL ";
+//			String disableQry = "Alter Table yesorno_status NOCHECK Constraint All ";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			namedParamJdbcTemplate.update(disableQry, paramSource);	
+//			namedParamJdbcTemplate.update(disableQry, paramSource);	
 			
-			String  updatereferenceTableQry = "UPDATE yesorno_status SET yesorno= :value_new WHERE yesorno= :value_old " ;
-			paramSource = new BeanPropertySqlParameterSource(obj);		 
-			count = namedParamJdbcTemplate.update(updatereferenceTableQry, paramSource);	
-			
+//			String  updatereferenceTableQry = "UPDATE yesorno_status SET yesorno= :value_new WHERE yesorno= :value_old " ;
+//			paramSource = new BeanPropertySqlParameterSource(obj);		 
+//			count = namedParamJdbcTemplate.update(updatereferenceTableQry, paramSource);	
+//			
 			for (TrainingType bObj : obj.getdList()) {
-				
-				String updateTableQry = "UPDATE "+bObj.getTable_name()+" SET "+bObj.getColumn_name()+" =:value_new WHERE "+bObj.getColumn_name()+"= :value_old " ;
-				
-				 paramSource = new BeanPropertySqlParameterSource(obj);		 
-				 namedParamJdbcTemplate.update(updateTableQry, paramSource);	
+
+			    String updateTableQry =
+			        "UPDATE " + bObj.getTable_name() +
+			        " SET " + bObj.getColumn_name() +
+			        " = :value_new " +
+			        "WHERE " + bObj.getColumn_name() +
+			        " = :value_old";
+
+			    namedParamJdbcTemplate.update(
+			        updateTableQry,
+			        new BeanPropertySqlParameterSource(obj)
+			    );
 			}
-			String  enableQry =	"Alter Table yesorno_status ENABLE TRIGGER ALL";
+
+			String updateReferenceQry =
+			    "UPDATE yesorno_status " +
+			    "SET yesorno = :value_new " +
+			    "WHERE yesorno = :value_old";
+
+			count = namedParamJdbcTemplate.update(
+			    updateReferenceQry,
+			    new BeanPropertySqlParameterSource(obj)
+			);
+//			String  enableQry =	"Alter Table yesorno_status CHECK Constraint All";
 			paramSource = new BeanPropertySqlParameterSource(obj);	
-			namedParamJdbcTemplate.update(enableQry, paramSource);
+//			namedParamJdbcTemplate.update(enableQry, paramSource);
 			if(count > 0) {
 				flag = true;
 			}
