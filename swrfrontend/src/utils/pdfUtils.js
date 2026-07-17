@@ -1,0 +1,1012 @@
+import jsPDF from "jspdf";
+import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
+import autoTable from "jspdf-autotable";
+
+
+import swrLogo from "../assets/images/swr-logo.png";
+import devanagariFontUrl from "../assets/fonts/NotoSansDevanagari-Regular.ttf";
+
+// Convert image/File to Base64
+
+export const toBase64 = async (input) => {
+	if (typeof input === "string" && input.startsWith("data:")) {
+		return input; // Already base64
+	}
+	const response = await fetch(input);
+	const blob = await response.blob();
+	return new Promise((resolve) => {
+		const reader = new FileReader();
+		reader.onloadend = () => resolve(reader.result);
+		reader.readAsDataURL(blob);
+	});
+};
+
+
+const loadFontAsBase64 = async (fontUrl) => {
+  const res = await fetch(fontUrl);
+  const buffer = await res.arrayBuffer();
+
+  let binary = "";
+  const bytes = new Uint8Array(buffer);
+  for (let i = 0; i < bytes.byteLength; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+
+  return btoa(binary); 
+};
+
+
+ async function getValidPdfBlob(source) {
+
+    try {
+
+        let blob;
+
+        //----------------------------------
+        // File / Blob
+        //----------------------------------
+
+        if (source instanceof Blob || source instanceof File) {
+
+            blob = source;
+
+        }
+
+        //----------------------------------
+        // Base64 PDF
+        //----------------------------------
+
+        else if (
+            typeof source === "string" &&
+            source.startsWith("data:application/pdf")
+        ) {
+
+            const binary = atob(source.split(",")[1]);
+
+            const bytes = new Uint8Array(binary.length);
+
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+
+            blob = new Blob([bytes], {
+                type: "application/pdf"
+            });
+
+        }
+
+        //----------------------------------
+        // URL
+        //----------------------------------
+
+        else if (typeof source === "string") {
+
+            const response = await fetch(source);
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
+            const contentType =
+                response.headers.get("content-type") || "";
+
+            console.log("PDF URL :", source);
+            console.log("Content-Type :", contentType);
+
+            blob = await response.blob();
+
+        }
+
+        else {
+
+            throw new Error("Unsupported PDF source");
+
+        }
+
+        //----------------------------------
+        // Validate header
+        //----------------------------------
+
+        const bytes = await blob.arrayBuffer();
+
+        const header = new TextDecoder()
+            .decode(bytes.slice(0, 5));
+
+        if (header !== "%PDF-") {
+
+            console.error("Invalid Header :", header);
+
+            return null;
+
+        }
+
+        //----------------------------------
+        // Validate PDF
+        //----------------------------------
+
+        await PDFDocument.load(bytes);
+
+        console.log("Valid PDF");
+
+        return blob;
+
+    }
+
+    catch (e) {
+
+        console.error("Skipping Invalid PDF");
+
+        console.error(e);
+
+        return null;
+
+    }
+
+}
+
+export async function mergeWithExternalPdfs(jsPDFDoc, pdfGroups) {
+
+    const mainPdfBytes = jsPDFDoc.output("arraybuffer");
+
+    const mainPdf = await PDFDocument.load(mainPdfBytes);
+
+    const mergedPdf = await PDFDocument.create();
+
+    // Embed font only once
+    const font = await mergedPdf.embedFont(StandardFonts.HelveticaBold);
+
+    // Add generated jsPDF pages
+    const mainPages = await mergedPdf.copyPages(
+        mainPdf,
+        mainPdf.getPageIndices()
+    );
+
+    mainPages.forEach(page => mergedPdf.addPage(page));
+
+    // Nothing to merge
+    const hasExternalPdfs =
+        pdfGroups.enclosures.length ||
+        pdfGroups.supporting.length ||
+        pdfGroups.testReports.length ||
+        pdfGroups.attachments.length;
+
+    if (!hasExternalPdfs) {
+
+        const mergedBytes = await mergedPdf.save();
+
+        return new Blob(
+            [mergedBytes],
+            { type: "application/pdf" }
+        );
+
+    }
+
+    //-----------------------------------------
+    // Merge Order
+    //-----------------------------------------
+
+    const pdfSections = [
+
+        {
+            label: "Enclosure",
+            files: pdfGroups.enclosures
+        },
+
+        {
+            label: "Supporting Document",
+            files: pdfGroups.supporting
+        },
+
+        {
+            label: "Test Report",
+            files: pdfGroups.testReports
+        },
+
+        {
+            label: "Attached Document",
+            files: pdfGroups.attachments
+        }
+
+    ];
+
+    //-----------------------------------------
+    // Prevent duplicate PDFs
+    //-----------------------------------------
+
+    const mergedFingerprints = new Set();
+
+    //-----------------------------------------
+    // Merge
+    //-----------------------------------------
+
+    for (const section of pdfSections) {
+
+        for (let fileBlob of section.files) {
+
+            try {
+
+                //-------------------------------------
+                // Validate PDF
+                //-------------------------------------
+
+                fileBlob = await getValidPdfBlob(fileBlob);
+
+                if (!fileBlob) {
+
+                    console.warn(
+                        "Skipping invalid PDF:",
+                        section.label
+                    );
+
+                    continue;
+
+                }
+
+                //-------------------------------------
+                // Duplicate check
+                //-------------------------------------
+
+                const bytes = await fileBlob.arrayBuffer();
+
+                const fingerprint =
+                    bytes.byteLength + "-" +
+                    new Uint8Array(bytes)
+                        .slice(0, 20)
+                        .join(",");
+
+                if (mergedFingerprints.has(fingerprint)) {
+
+                    console.log(
+                        "Duplicate PDF skipped:",
+                        section.label
+                    );
+
+                    continue;
+
+                }
+
+                mergedFingerprints.add(fingerprint);
+
+                //-------------------------------------
+                // Load PDF
+                //-------------------------------------
+
+                const externalPdf =
+                    await PDFDocument.load(bytes);
+
+                const pages =
+                    await mergedPdf.copyPages(
+                        externalPdf,
+                        externalPdf.getPageIndices()
+                    );
+
+                //-------------------------------------
+                // Copy pages
+                //-------------------------------------
+
+                for (let i = 0; i < pages.length; i++) {
+
+                    const page = pages[i];
+
+                    const { width, height } =
+                        page.getSize();
+
+                    const newPage =
+                        mergedPdf.addPage([
+                            width,
+                            height
+                        ]);
+
+                    const embedded =
+                        await mergedPdf.embedPage(page);
+
+                    newPage.drawPage(
+                        embedded,
+                        {
+                            x: 0,
+                            y: 0
+                        }
+                    );
+
+                    // Label only first page
+                    if (i === 0) {
+
+                        newPage.drawText(
+                            section.label,
+                            {
+                                x: 40,
+                                y: height - 30,
+                                size: 10,
+                                font,
+                                color: rgb(0, 0, 0)
+                            }
+                        );
+
+                    }
+
+                }
+
+                console.log(
+                    "Merged:",
+                    section.label
+                );
+
+            }
+
+            catch (err) {
+
+                console.error(
+                    "Unable to merge PDF:",
+                    section.label,
+                    err
+                );
+
+            }
+
+        }
+
+    }
+
+    //-----------------------------------------
+    // Save
+    //-----------------------------------------
+
+    const mergedBytes = await mergedPdf.save();
+
+    return new Blob(
+        [mergedBytes],
+        {
+            type: "application/pdf"
+        }
+    );
+
+}
+
+// ==============================
+// Generate Inspection PDF
+// ==============================
+export async function generateInspectionPdf(rfiData) {
+	const doc = new jsPDF("p", "pt", "a4");
+	
+	
+	let enclosurePdfBlobs = [];
+	let testReportPdfBlobs = [];
+	let supportingPdfBlobs = [];
+	let attachmentPdfBlobs = [];
+
+	// ==============================
+	// Mandatory & optional fields handling
+	// ==============================
+	const contract = rfiData.contract || "";
+	const contractor = rfiData.contractor || rfiData.createdBy || "";
+	const contractorRep = rfiData.contractorRep || "";
+	const locationText = rfiData.location || "Not Provided"; 
+	const measurements = Array.isArray(rfiData.measurements) ? rfiData.measurements : []; // mandatory
+	const conSubOn = rfiData.conSubmittedOn || "";
+	const enggSubOn = rfiData.enggSubmittedOn || "";
+	const raisedOn = rfiData.raisedOn || "";
+	const StructureType = rfiData.StructureType || "";
+	const Structure = rfiData.Structure || "";
+	const Component = rfiData.Component || "";
+	const Element = rfiData.Element || "";
+	const activity = rfiData.activity || "";
+	const rfiSelectedDescription = rfiData.rfiDescriptionSelected || "";
+	const rfiDescription = rfiData.rfiDescription || "";
+	const inspectionStatus = (rfiData.inspectionStatus || "").trim();
+	const engineerRemarks = rfiData.engineerRemarks || "";
+	const enclosuresData = Array.isArray(rfiData.enclosures) ? rfiData.enclosures : [];
+	const images = rfiData.images || { contractor: [], engineer: [] };
+	const testReportFile = rfiData.testReportFile || null;
+	const supportingDocs = rfiData.supportingDocs || [];
+	const attachementFiles = rfiData.attachementFiles || [];
+	const supportingDescriptions = rfiData.supportingDescriptions || [];
+	const inspDescriptionCon = rfiData.inspDescriptionCon || "";
+	const inspDescriptionEngg = rfiData.inspDescriptionEngg || "";
+
+
+
+	const formattedRaisedOn = new Date(raisedOn).toLocaleString('en-GB', {
+	    day: '2-digit',
+	    month: '2-digit',
+	    year: 'numeric',
+	    hour: '2-digit',
+	    minute: '2-digit',
+	    hour12: false
+	}).replace(',', '');
+	
+	
+	
+
+
+	// ==============================
+	// Header Section
+	// ==============================
+	doc.setLineWidth(1);
+	doc.rect(30, 25, 540, 780); // Outer border
+	try {
+		doc.addImage(swrLogo, "JPEG", 35, 30, 60, 60);
+	} catch (e) {
+		console.warn("Header logo missing, skipping addImage");
+	}
+
+	doc.setFont("helvetica", "bold").setFontSize(16);
+	doc.text("West Central Railway", 320, 55, { align: "center" });
+	doc.setFont("helvetica", "normal").setFontSize(10);
+	doc.text("(Ministry of Railways, Government of India)", 320, 70, { align: "center" });
+
+	// Project Info
+	doc.setFillColor(255, 255, 0);
+	doc.rect(31, 90, 538, 30, "F");
+	doc.setFont("helvetica", "bold").setFontSize(11);
+	doc.text(`Contract :- ${contract}`, 40, 105, { maxWidth: 500 });
+
+	// Engineer
+	doc.rect(30, 120, 540, 20);
+	doc.setFont("helvetica", "normal").setFontSize(11);
+	doc.text("Engineer :- Western Central Railways", 40, 135);
+
+	// Contractor
+	doc.setFillColor(255, 255, 0);
+	doc.rect(31, 141, 538, 29, "F");
+	doc.setFont("helvetica", "bold").setFontSize(11);
+	doc.text(`Contractor :- ${contractor}`, 40, 160);
+
+	// =============================
+	// Part I: RFI Details
+	// ==============================
+	doc.setFont("helvetica", "bold").setFontSize(12);
+	doc.rect(30, 170, 540, 490);
+	doc.text("Part - I :", 40, 185);
+	doc.text("RFI.No : " + (rfiData.rfi_Id || "………………"), 300, 185, { maxWidth: 400 });
+
+	doc.setFont("helvetica", "normal").setFontSize(10);
+	doc.text("Name of Contractor's Representative :", 40, 205);
+	doc.text(contractorRep, 212, 205);
+	doc.text("Contractor Submitted On:", 350, 205);
+	doc.text(conSubOn, 465, 205);
+
+	doc.text("RFI Raised On:", 40, 225);
+	doc.text(formattedRaisedOn, 130, 225);
+	doc.text("Engineer Submitted On:", 350, 225);
+	doc.text(enggSubOn, 465, 225);
+
+	doc.setTextColor(100, 100, 100); 
+	doc.setFont("helvetica", "bold");
+	doc.text("Structure Type/Structure/Component/Element/Activity/Rfi-Description :", 40, 245);
+	
+	doc.setTextColor(0, 0, 0);
+	doc.setFont("helvetica", "normal").setFontSize(10);
+	doc.text(`${StructureType} / ${Structure} / ${Component} / ${Element} / ${activity} / ${rfiSelectedDescription}`, 40, 260, { maxWidth: 500 });
+
+	doc.setFont("helvetica", "bold");
+	doc.text("Location:", 40, 282);
+	doc.setFont("helvetica", "normal");
+
+	const devanagariBase64 = await loadFontAsBase64(devanagariFontUrl);
+
+	// ? Register + use font
+	doc.addFileToVFS("NotoSansDevanagari-Regular.ttf", devanagariBase64);
+	doc.addFont("NotoSansDevanagari-Regular.ttf", "NotoDeva", "normal");
+
+	doc.setFont("NotoDeva", "normal");
+	doc.setFontSize(10);
+
+	doc.text(locationText, 85, 282, { maxWidth: 400 });
+
+	doc.setFont("helvetica", "bold");
+	doc.text("RFI Description:", 40, 317);
+	doc.setFont("helvetica", "normal");
+	doc.rect(40, 328, 510, 40);
+	doc.text(rfiDescription, 45, 343, { maxWidth: 500 });
+
+//  Enclosure Dynamic Places..
+
+	doc.setFont("helvetica", "bold").setFontSize(11);
+	doc.text("Enclosures:", 40, 390);
+
+	const dynamicEnclosures = [
+		...new Set(
+			(enclosuresData || [])
+				.map(e => (e && e.enclosure ? String(e.enclosure).trim() : ""))
+				.filter(name => name.length > 0)
+		)
+	];
+
+	doc.setFont("helvetica", "normal").setFontSize(10);
+
+	// Layout config
+	const startX = 60;          // starting X position
+	const startY = 405;         // starting Y position (below "Enclosures:")
+	const colWidth = 160;       // width per column
+	const rowHeight = 22;       // spacing between rows
+	const columns = 3;          // number of columns
+
+	// Draw checkboxes and labels
+	dynamicEnclosures.forEach((item, i) => {
+		const col = i % columns;
+		const row = Math.floor(i / columns);
+		const x = startX + col * colWidth;
+		const y = startY + row * rowHeight;
+
+		// Checkbox
+		doc.rect(x, y - 8, 8, 8);
+		doc.text("?", x + 1.8, y - 1.5);
+
+		// Label
+		doc.text(`${i + 1}) ${item}`, x + 12, y - 1.5, { maxWidth: colWidth - 20 });
+	});
+
+
+	// ==============================
+	// Part II: Engineer's Remarks & Approval
+	// ==============================
+	doc.setFont("helvetica", "bold").setFontSize(12);
+	doc.text("Part - II : Engineer's Remarks", 40, 445);
+	doc.setFont("helvetica", "normal").setFontSize(10);
+
+	doc.text("Submitted By", 50, 460);
+	doc.text("Received By", 350, 460);
+	doc.text("Contractor", 50, 475);
+	doc.text("Engineer", 350, 475);
+
+	doc.rect(50, 490, 12, 12);  // Approved
+	doc.rect(350, 490, 12, 12); // Not Approved
+
+	if (inspectionStatus === "Accepted") doc.text("?", 53, 499);
+	else if (inspectionStatus === "Rejected") doc.text("?", 353, 499);
+
+	doc.text("Approved", 70, 500);
+	doc.text("Not Approved", 370, 500);
+
+	doc.setFont("helvetica", "bold").setFontSize(11);
+	doc.text("Remarks:", 40, 530);
+
+	doc.setFont("helvetica", "normal").setFontSize(10);
+	const remarksY = 550;
+	const remarkText = inspectionStatus === "REJECTED" ? engineerRemarks || "" : "";
+	const maxWidth = doc.internal.pageSize.getWidth() - 100;
+	const wrappedText = doc.splitTextToSize(remarkText, maxWidth);
+	doc.text(wrappedText, 50, remarksY);
+
+	// Signature placeholders
+	// Reuse existing page height
+	let pageHeight = doc.internal.pageSize.getHeight();
+	const signY = pageHeight - 60;
+	doc.text("Contractor Representative", 80, signY);
+	doc.text("WCR Representative", 316, signY);
+
+	// ==============================
+	// Measurement Record (mandatory)
+	// ==============================
+	// ============================== // Measurement Record (mandatory) // ============================== 
+	doc.addPage();
+
+	// Draw border FIRST
+	doc.rect(30, 30, 540, 800);
+
+	let y = 50;
+
+	/* ================= HEADER ================= */
+	doc.setFont("helvetica", "bold").setFontSize(12);
+	doc.text("Part - III : Validation (OPTIONAL)", 40, y);
+
+	y += 25;
+
+	/* ================= APPROVAL CHECKBOXES ================= */
+	doc.setFont("helvetica", "normal").setFontSize(10);
+
+	doc.rect(50, y, 12, 12);   // Approved
+	doc.rect(400, y, 12, 12);  // Rejected
+
+	doc.text("Approved", 70, y + 10);
+	doc.text("Rejected", 420, y + 10);
+
+	y += 30;
+
+	/* ================= VALIDATION INFO ================= */
+	doc.setFont("helvetica", "bold").setFontSize(10);
+	doc.text("Remarks:", 50, y);
+	y += 20;
+
+	/* ================= COMMENT SECTION ================= */
+	doc.text("Comment:", 50, y);
+	y += 15;
+
+	// Comment box sized for ~500 chars
+	const commentBoxHeight = 95;
+	doc.rect(50, y, 500, commentBoxHeight);
+
+	y += commentBoxHeight + 20;
+	
+	
+	doc.text("Validated By:", 50, y);
+	doc.text("Validated On:", 400, y);
+
+	y += 12; // small space below text
+
+	// Divider line inside border (same left/right margin as border padding)
+	doc.line(30, y, 570, y);
+
+	y += 15; // space before next section
+
+
+
+
+
+	/* ================= TEXT NORMALIZER ================= */
+	const normalizeText = (txt) =>
+	  String(txt || "-")
+	    .replace(/\r\n/g, "\n")
+	    .replace(/\n/g, " ")
+	    .replace(/\s+/g, " ")
+	    .trim();
+
+	/* ================= INSPECTION DESCRIPTIONS ================= */
+
+	doc.setFont("helvetica", "bold").setFontSize(10);
+	doc.text("Inspection Description (Contractor):", 40, y);
+
+	doc.setFont("helvetica", "normal").setFontSize(9);
+	const descCon = normalizeText(inspDescriptionCon);
+	const descLinesCon = doc.splitTextToSize(descCon, 500);
+	doc.text(descLinesCon, 40, y + 14);
+	y += 14 + descLinesCon.length * 14 + 15;
+
+	/* Client Description */
+	doc.setFont("helvetica", "bold").setFontSize(10);
+	doc.text("Inspection Description (Client):", 40, y);
+
+	doc.setFont("helvetica", "normal").setFontSize(9);
+	const descEngg = normalizeText(inspDescriptionEngg);
+	const descLinesEngg = doc.splitTextToSize(descEngg, 500);
+	doc.text(descLinesEngg, 40, y + 14);
+	y += 14 + descLinesEngg.length * 14 + 20;
+
+	/* ================= MEASUREMENT TABLE ================= */
+
+	doc.setFont("helvetica", "bold").setFontSize(11);
+	doc.text("Measurement Record", 40, y);
+
+	const tableStartY = y + 12;
+
+	autoTable(doc, {
+	  startY: tableStartY,
+	  head: [["Type of Measurement", "Units", "L", "B", "H", "Weight", "No.", "Total Qty."]],
+	  body: measurements.map((m) => [
+	    m.type || "",
+	    m.units || "",
+	    m.l || "",
+	    m.b || "",
+	    m.h || "",
+	    m.weight || "",
+	    m.no || "",
+	    m.total || ""
+	  ]),
+	  styles: { fontSize: 8, cellPadding: 3 },
+	  headStyles: { fillColor: [220, 220, 220], textColor: 0, fontStyle: "bold" }
+	});
+
+	/* ================= ENCLOSURES SECTION ================= */
+
+	let encY = (doc.lastAutoTable?.finalY || tableStartY) + 30;
+
+	if (encY > pageHeight - 120) {
+	    doc.addPage();
+	    doc.rect(30, 30, 540, 810);
+	    encY = 60;
+	}
+
+	const enclosuresWithChecklist = (enclosuresData || []).filter(
+	    enc =>
+	        Array.isArray(enc.checklist) &&
+	        enc.checklist.length > 0
+	);
+
+	if (enclosuresWithChecklist.length > 0) {
+
+	    doc.setFont("helvetica", "bold").setFontSize(12);
+	    doc.text("Enclosures: (RFI Description / Enclosure)", 40, encY);
+	    encY += 20;
+
+	    let enclosureCounter = 1;
+
+	    for (const enc of enclosuresWithChecklist) {
+
+	        // Only include checklist rows that have actual status/remarks entered
+	        const validChecklistRows = (enc.checklist || []).filter(row =>
+	            row &&
+	            (
+	                row.contractorStatus?.trim() ||
+	                row.engineerStatus?.trim() ||
+	                row.contractorRemark?.trim() ||
+	                row.aeRemark?.trim()
+	            )
+	        );
+
+	        // Skip enclosure if no checklist was actually filled
+	        if (validChecklistRows.length === 0) {
+	            continue;
+	        }
+
+	        if (encY > pageHeight - 120) {
+	            doc.addPage();
+	            doc.rect(30, 30, 540, 810);
+	            encY = 60;
+	        }
+
+	        doc.setFont("helvetica", "bold").setFontSize(11);
+
+	        doc.text(
+	            `Enclosure ${enclosureCounter}: ${enc.rfiDescription || ""} / ${enc.enclosure || ""}`,
+	            40,
+	            encY
+	        );
+
+	        enclosureCounter++;
+	        encY += 15;
+
+	        autoTable(doc, {
+	            startY: encY,
+	            head: [[
+	                "ID",
+	                "Description",
+	                "Contractor Status",
+	                "Engineer Status",
+	                "Contractor Remark",
+	                "Engineer Remark"
+	            ]],
+	            body: validChecklistRows.map((row, i) => [
+	                row.id || i + 1,
+	                row.description || "",
+	                row.contractorStatus || "",
+	                row.engineerStatus || "",
+	                row.contractorRemark || "",
+	                row.aeRemark || ""
+	            ]),
+	            styles: {
+	                fontSize: 8,
+	                cellPadding: 3
+	            },
+	            headStyles: {
+	                fillColor: [220, 220, 220]
+	            }
+	        });
+
+	        encY = doc.lastAutoTable.finalY + 20;
+	    }
+	}
+
+
+	// ==============================
+	// Site Images (auto-paginated)
+	// ==============================
+	const renderSiteImages = (sectionTitle, imageArray) => {
+		if (!imageArray || imageArray.length === 0) return;
+
+		const pageHeight = doc.internal.pageSize.getHeight();
+		const imageWidth = 220;
+		const imageHeight = 140;
+		const imagesPerRow = 2;
+		const columnSpacing = 250;
+		const rowSpacing = 180;
+		const imgStartX = 60;
+
+		// Ensure space for section title
+		if (encY + 60 > pageHeight - 150) {
+			doc.addPage();
+			encY = 60;
+		}
+
+		doc.setFont("helvetica", "bold").setFontSize(12);
+		doc.text(sectionTitle, 40, encY + 10);
+
+		let currentY = encY + 25;
+
+		imageArray.forEach((img, i) => {
+			if (!img?.startsWith("data:image")) {
+				console.warn(`${sectionTitle} ? Skipping invalid image`, img);
+				return;
+			}
+
+			const col = i % imagesPerRow;
+			const x = imgStartX + col * columnSpacing;
+
+			// Page break if image overflows
+			if (currentY + imageHeight > pageHeight - 80) {
+				doc.addPage();
+				currentY = 60;
+				doc.setFont("helvetica", "bold").setFontSize(12);
+				doc.text(`${sectionTitle} (continuation):`, 40, currentY);
+				currentY += 20;
+			}
+
+			try {
+				doc.addImage(img, "JPEG", x, currentY, imageWidth, imageHeight);
+			} catch (e) {
+				console.warn(`${sectionTitle} ? Failed to add image`, e);
+			}
+
+			const isEndOfRow = col === imagesPerRow - 1;
+			const isLastImage = i === imageArray.length - 1;
+
+			// ? MOVE DOWN IF ROW COMPLETE OR LAST IMAGE
+			if (isEndOfRow || isLastImage) {
+				currentY += rowSpacing;
+			}
+		});
+
+		// Space after section
+		encY = currentY + 40;
+	};
+
+
+	renderSiteImages("Contractor Site Images:", images.contractor);
+	renderSiteImages("Engineer Site Images:", images.engineer);
+
+
+
+
+	/* ==========================
+	   Test Report (PDF Only)
+	========================== */
+
+	if (testReportFile) {
+
+	    try {
+
+	        let blob = null;
+
+	        // ----------------------------
+	        // Uploaded File
+	        // ----------------------------
+	        if (
+	            testReportFile instanceof File &&
+	            testReportFile.type === "application/pdf"
+	        ) {
+
+	            blob = await getValidPdfBlob(testReportFile);
+
+	        }
+
+	        // ----------------------------
+	        // Existing Backend PDF
+	        // ----------------------------
+	        else if (
+	            typeof testReportFile === "string" &&
+	            (
+	                testReportFile.startsWith("data:application/pdf") ||
+	                testReportFile.toLowerCase().endsWith(".pdf") ||
+	                testReportFile.includes("/previewFiles")
+	            )
+	        ) {
+
+	            blob = await getValidPdfBlob(testReportFile);
+
+	        }
+
+	        if (blob) {
+
+	            testReportPdfBlobs.push(blob);
+
+	            console.log("Test Report PDF Added");
+
+	        } else {
+
+	            console.warn("Skipping Invalid Test Report PDF");
+
+	        }
+
+	    } catch (err) {
+
+	        console.error("Failed to process Test Report PDF", err);
+
+	    }
+
+	}
+
+	if (supportingDocs?.length > 0) {
+
+	    for (const docItem of supportingDocs) {
+
+	        const blob = await getValidPdfBlob(docItem.file);
+
+	        if (!blob) {
+
+	            console.warn("Skipping invalid Supporting PDF");
+
+	            continue;
+
+	        }
+
+	        supportingPdfBlobs.push(blob);
+
+	        console.log("Supporting PDF Added");
+
+	    }
+
+	}
+	
+	
+
+	
+	if (attachementFiles?.length > 0) {
+
+	    for (const docItem of attachementFiles) {
+
+	        const blob = await getValidPdfBlob(docItem.file);
+
+	        if (!blob) {
+
+	            console.warn("Skipping invalid Attachment PDF");
+
+	            continue;
+
+	        }
+
+	        attachmentPdfBlobs.push(blob);
+
+	        console.log("Attachment PDF Added");
+
+	    }
+
+	}	
+	
+
+	
+
+	
+// Enclosure Section...	
+
+
+const addedPdfFingerprints = new Set();
+
+for (const enclosure of enclosuresData) {
+
+    const files = Array.isArray(enclosure.filePath)
+        ? enclosure.filePath
+        : enclosure.filePath
+            ? [enclosure.filePath]
+            : [];
+
+    for (const file of files) {
+
+        if (!file) {
+            continue;
+        }
+
+        const fingerprint = String(file).trim();
+
+        if (addedPdfFingerprints.has(fingerprint)) {
+            continue;
+        }
+
+        const blob = await getValidPdfBlob(file);
+
+        if (!blob) {
+
+            console.warn("Skipping invalid Enclosure PDF");
+
+            continue;
+
+        }
+
+        enclosurePdfBlobs.push(blob);
+
+        addedPdfFingerprints.add(fingerprint);
+
+    }
+
+}
+
+
+
+	return {
+	    doc,
+	    pdfGroups: {
+	        enclosures: enclosurePdfBlobs,
+	        supporting: supportingPdfBlobs,
+	        testReports: testReportPdfBlobs,
+	        attachments: attachmentPdfBlobs
+	    }
+	};
+}

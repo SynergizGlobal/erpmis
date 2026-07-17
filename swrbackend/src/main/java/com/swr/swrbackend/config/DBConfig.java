@@ -25,7 +25,7 @@ import jakarta.persistence.EntityManagerFactory;
 @Configuration
 @EnableTransactionManagement
 @EnableJpaRepositories(
-    basePackages = "com.swr.swrbackend.repo",
+    basePackages = {"com.swr.swrbackend.repo", "com.swr.swrbackend.rfi.repository"},
     entityManagerFactoryRef = "swrpmisEntityManagerFactory",
     transactionManagerRef = "swrpmisTransactionManager"
 )
@@ -80,9 +80,9 @@ public class DBConfig {
        
         return builder
                 .dataSource(dataSource)
-                .packages("com.swr.swrbackend.entity")
+                .packages("com.swr.swrbackend.entity", "com.swr.swrbackend.rfi.entity")
                 .persistenceUnit("swrpmisPU")
-                .properties(properties) // ✅ Apply properties here
+                .properties(properties) 
                 .build();
     }
  

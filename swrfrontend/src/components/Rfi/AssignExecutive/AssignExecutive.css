@@ -1,0 +1,132 @@
+.assign-executive .dashboard-main, .assign-executive .right {
+    height: 100%;
+    overflow: initial;
+    min-height: 100vh;
+}
+.assign-executive .assign-form {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.assign-executive .form-group {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.assign-executive .multi-select-input {
+  border: 1px solid #ccc;
+  padding: 8px;
+  cursor: pointer;
+  background: #fff;
+  border-radius: 4px;
+  display: flex;
+    justify-content: space-between;
+}
+
+.assign-executive .multi-select-dropdown {
+  border: 1px solid #ccc;
+    background: #fff;
+    position: absolute;
+    margin-top: -4px;
+    z-index: 100;
+    width: 100%;
+    max-height: 150px;
+    overflow-y: auto;
+    top: 100%;
+}
+
+.assign-executive .dropdown-option {
+  display: flex;
+  align-items: center;
+  padding: 6px;
+  gap: 10px;
+  margin: 0;
+}
+
+.assign-executive .dropdown-option:hover {
+  background: #f0f0f0;
+}
+
+.assign-executive .save-btn {
+  background: #d9534f;
+  color: white;
+  border: none;
+  padding: 10px 16px;
+  cursor: pointer;
+  border-radius: 4px;
+    display: block;      
+  margin: 1rem auto;
+}
+.assign-executive .form-group{
+  flex: 0 0 47%;
+}
+.assign-executive .form-group select{
+  width: 100%;
+  padding: 10px;
+}
+
+/*  table css */
+
+.assigned-rfi-table {
+  margin-top: 2rem;
+}
+
+.assigned-rfi-table .table-controls {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.assigned-rfi-table .entries select {
+  padding: 4px 6px;
+}
+
+.assigned-rfi-table .search input {
+  padding: 6px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.assigned-rfi-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.assigned-rfi-table th,
+.assigned-rfi-table td {
+  border: 1px solid #ccc;
+  padding: 8px;
+  text-align: left;
+}
+
+.assigned-rfi-table th {
+  background: #f5f5f5;
+}
+
+.assigned-rfi-table .table-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+.assigned-rfi-table .pagination button {
+  padding: 5px 10px;
+  margin: 0 4px;
+  border: 1px solid #ccc;
+  background: white;
+  cursor: pointer;
+}
+
+.assigned-rfi-table .pagination button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.error-text {
+  color: red;
+  font-size: 0.85rem;
+  margin-bottom: 4px;
+}

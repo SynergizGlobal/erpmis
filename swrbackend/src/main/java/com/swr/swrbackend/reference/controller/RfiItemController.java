@@ -26,7 +26,7 @@ public class RfiItemController {
     @Autowired
     private RfiItemService itemService;
 
-    // GET /api/items
+    // GET
     @GetMapping
     public ResponseEntity<ApiResponse<List<ItemDTO>>> getAllItems() {
         try {

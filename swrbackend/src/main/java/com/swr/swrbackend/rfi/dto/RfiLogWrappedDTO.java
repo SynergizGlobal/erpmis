@@ -1,0 +1,17 @@
+package com.swr.swrbackend.rfi.dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import java.util.List;
+import java.util.Optional;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class RfiLogWrappedDTO {
+    private RfiDetailsLogDTO reportDetails;              
+    private List<ChecklistsDTO> checklistItems;  
+    private List<EnclosureDTO> enclosures;
+    private MeasurementDTO measurementDetails;
+}

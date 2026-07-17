@@ -187,6 +187,29 @@ import Settings from "./components/Settings/Settings";
 import Viewer from "./components/Viewer/Viewer";
 import RfiItem from "./components/Admin/ReferenceForms/ReferenceFormsList/RfiItem/RfiItem";
 import RfiMaterial from "./components/Admin/ReferenceForms/ReferenceFormsList/RfiMaterial/RfiMaterial";
+import InspectionReferenceForm from './components/Rfi/InspectionReferenceForm/InspectionReferenceForm';
+
+
+
+import Inspection from "./components/Rfi/Inspection/Inspection";
+
+
+import InspectionForm from "./components/Rfi/InspectionForm/InspectionForm";
+
+import Validation from "./components/Rfi/Validation/Validation";
+
+import RfiLogList from "./components/Rfi/RfiLogList/RfiLogList";
+
+import RfiLog from "./components/Rfi/RfiLog/RfiLog";
+
+
+import CreatedRfi from "./components/Rfi/CreatedRfi/CreatedRfi";
+
+
+import AssignExecutive from "./components/Rfi/AssignExecutive/AssignExecutive";
+
+
+
 
 
 /*import ProjectPerformance from "./components/Modules/ProjectPerformance";
@@ -213,37 +236,56 @@ function App() {
   return <PageTitleProvider>
 		<BrowserRouter basename="/swrpmis">
 			<QueryClientProvider client={queryClient}>
-				<Routes>
-					<Route path="/login" element={<Login />} />
-					<Route path="/forgot-password" element={<ForgotPassword />} />
-				
-					<Route path="/" element={isAuthenticated ? <Navigate to="/home" /> : <Navigate to="/login" />} />
-					<Route path="/" element={isAuthenticated ? <Layout /> : <Navigate to="/login" />}>
-						<Route path="home" element={<Home />} />
-						<Route path="footer" element={<Footer />} />
-						<Route path="sidebar" element={<Sidebar />} />
-						<Route path="header" element={<Header />} />
-						<Route path="about" element={<About />} />
-						<Route path="dashboard" element={<Dashboard />} />
-						<Route path="my-profile" element={<MyProfile />} />
-						<Route path="settings" element={<Settings />} />
-						
-						<Route path="/3dviewer" element={<Viewer />} />
+              <Routes>
+                  <Route path="/login" element={<Login />} />
+                  <Route path="/forgot-password" element={<ForgotPassword />} />
 
-						<Route path="work-overview-dashboard" element={<WorkOverviewDashboard />} />
-						<Route path="project-overview-dashboard" element={<ProjectOverviewDashboard />} />
-						<Route path="execution-overview-dashboard" element={<ExecutionOverviewDashboard />} />
-						<Route path="execution-overview-dashboard-contractlevel" element={<ExecutionOverviewDashboardContractLevel />} />
-						<Route path="contract-overview-dashboard" element={<ContractOverviewDashboard />} />
-						<Route path="progress-table-dashboard" element={<ProgressTableDashboard />} />
-						<Route path="timeline-schedule-dashboard" element={<TimelineScheduleDashboard />} />
-						<Route path="issues-overview-dashboard" element={<IssuesDashboard />} />
-						<Route path="monthwise-progress-dashboard" element={<MonthwiseProgress />} />
-						<Route path="monthwise-plan-dashboard" element={<MonthwisePlan />} />
-						<Route path="daily-progress-dashboard" element={<DailyProgress />} />
-						<Route path="gis-map-dashboard" element={<GISMap />} />
-						<Route path="site-photos-dashboard" element={<SitePhotos />} />							
-						
+
+                  <Route path="rfi-inspection" element={<Inspection />} />
+
+                  <Route path="rfi-validation" element={<Validation />} />
+
+                  <Route path="rfi-log-List" element={<RfiLogList />} />
+
+                  <Route path="rfi-inspection-form" element={<InspectionForm />} />
+
+                  <Route path="rfi-log" element={<RfiLog />} />
+
+
+                  <Route path="rfi-assign-executive" element={<AssignExecutive />} />
+
+
+                  <Route path="rfi-update" element={<CreatedRfi />} />
+
+
+
+                  <Route path="/" element={isAuthenticated ? <Navigate to="/home" /> : <Navigate to="/login" />} />
+                  <Route path="/" element={isAuthenticated ? <Layout /> : <Navigate to="/login" />}>
+                      <Route path="home" element={<Home />} />
+                      <Route path="footer" element={<Footer />} />
+                      <Route path="sidebar" element={<Sidebar />} />
+                      <Route path="header" element={<Header />} />
+                      <Route path="about" element={<About />} />
+                      <Route path="dashboard" element={<Dashboard />} />
+                      <Route path="my-profile" element={<MyProfile />} />
+                      <Route path="settings" element={<Settings />} />
+
+                      <Route path="/3dviewer" element={<Viewer />} />
+
+                      <Route path="work-overview-dashboard" element={<WorkOverviewDashboard />} />
+                      <Route path="project-overview-dashboard" element={<ProjectOverviewDashboard />} />
+                      <Route path="execution-overview-dashboard" element={<ExecutionOverviewDashboard />} />
+                      <Route path="execution-overview-dashboard-contractlevel" element={<ExecutionOverviewDashboardContractLevel />} />
+                      <Route path="contract-overview-dashboard" element={<ContractOverviewDashboard />} />
+                      <Route path="progress-table-dashboard" element={<ProgressTableDashboard />} />
+                      <Route path="timeline-schedule-dashboard" element={<TimelineScheduleDashboard />} />
+                      <Route path="issues-overview-dashboard" element={<IssuesDashboard />} />
+                      <Route path="monthwise-progress-dashboard" element={<MonthwiseProgress />} />
+                      <Route path="monthwise-plan-dashboard" element={<MonthwisePlan />} />
+                      <Route path="daily-progress-dashboard" element={<DailyProgress />} />
+                      <Route path="gis-map-dashboard" element={<GISMap />} />
+                      <Route path="site-photos-dashboard" element={<SitePhotos />} />
+
 
 						<Route path="updateforms" element={<UpdateForms />}>
 							<Route path="project" element={<Project />}>
@@ -368,21 +410,21 @@ function App() {
 							</Route>
 							<Route path="reference-forms" element={<ReferenceForms />} />
 							<Route path="access-forms" element={<Forms />}>
-								<Route path="formsform" element={<FormsForm />} />
-							</Route>
-							<Route path="dashboards-menu-submenu" element={<DashboardsMenuSubMenu />} />
-							<Route path="custom-report" element={<CustomReport />} />
-							<Route path="template-upload" element={<TemplateUpload />} />
-							<Route path="delete-activities" element={<DeleteActivities />} />
-							
-							<Route path="access-reports" element={<ReportsAccess />} />
-							<Route path="get-report" element={<ReportsAccessForm />} />
+							<Route path="formsform" element={<FormsForm />} />
+						</Route>
+						<Route path="dashboards-menu-submenu" element={<DashboardsMenuSubMenu />} />
+						<Route path="custom-report" element={<CustomReport />} />
+						<Route path="template-upload" element={<TemplateUpload />} />
+						<Route path="delete-activities" element={<DeleteActivities />} />
+						
+						<Route path="access-reports" element={<ReportsAccess />} />
+						<Route path="get-report" element={<ReportsAccessForm />} />
 							<Route path="left-menu" element={<OverviewDashboard />} />
 						</Route>
 						<Route path="rfi" element={<RfiHome />} >
   							<Route path="creatematerialrfi" element={<CreateMaterialRfi />} />
 						</Route>
-						<Route path="bank-guarantee-type" element={<BankGuaranteeType />} />
+												<Route path="bank-guarantee-type" element={<BankGuaranteeType />} />
 						<Route path="dashboard-type" element={<DashboardType />} />
 				   
 						<Route path="user-type" element={<UserType />} />
@@ -463,12 +505,15 @@ function App() {
 						<Route path="buildingType" element={<BuildingType />} />
 						<Route path="stationComponents" element={<Components />} />
 						<Route path="formationActivity" element={<FormationActivity />} />
-						<Route path="utility-report" element={<UtilityReport />} />
-						<Route path="quicklinks" element={<QuickLinks />} />
-						
-						<Route path="/rfi-item-form" element={<RfiItem />} />
-						<Route path="/rfi-material-form" element={<RfiMaterial />} />
-						
+                      <Route path="utility-report" element={<UtilityReport />} />
+                      <Route path="quicklinks" element={<QuickLinks />} />
+
+                      <Route path="/rfi-item-form" element={<RfiItem />} />
+                      <Route path="/rfi-material-form" element={<RfiMaterial />} />
+                      <Route path="/rfi-inspection-reference-form" element={<InspectionReferenceForm />}
+                      />
+
+
 						
 					</Route>
 					<Route path="*" element={<div style={{
@@ -477,8 +522,8 @@ function App() {
           }}>
 						<h2>{message}</h2>
 					</div>} />
-				
-      </Routes>
+					
+				</Routes>
 			</QueryClientProvider>
 		</BrowserRouter>
 	</PageTitleProvider>;
