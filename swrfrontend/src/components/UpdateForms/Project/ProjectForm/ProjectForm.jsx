@@ -212,7 +212,7 @@ export default function ProjectForm() {
 			],
 			
 			blockSections: [
-	            { section: "", from_chainage: "", to_chainage: "", commissioning_date: "" }
+	            { sectionName: "", from_chainage: "", to_chainage: "", commissioning_date: "" }
 	        ]
 
 		},
@@ -323,16 +323,15 @@ useEffect(() => {
     }
 	
 	const sections = project.blockSections;
-	   if (Array.isArray(sections) && sections.length > 0) {
-	     replaceBlockSections(sections.map(b => ({
-	       section: b.section || "",
-	       from_chainage: b.from_chainage || "",
-	       to_chainage: b.to_chainage || "",
-	       commissioning_date: b.commissioning_date ? b.commissioning_date.split("T")[0] : ""
-	     })));
+	if (Array.isArray(sections) && sections.length > 0) {
+	  replaceBlockSections(sections.map(b => ({
+	    sectionName: b.sectionName || b.section || "", 
+	    from_chainage: b.from_chainage || "",
+	    to_chainage: b.to_chainage || "",
+	    commissioning_date: b.commissioning_date ? b.commissioning_date.split("T")[0] : ""
+	  })));
 	   } else {
-	     // fallback: at least one empty row in edit mode too
-	     replaceBlockSections([{ section: "", from_chainage: "", to_chainage: "", commissioning_date: "" }]);
+	     replaceBlockSections([{ sectionName: "", from_chainage: "", to_chainage: "", commissioning_date: "" }]);
 	   }
 	 }
 }, [isEdit, state, setValue, replace]);
@@ -359,10 +358,6 @@ useEffect(() => {
 		fetchDivisions(selectedZone);
 
 	}, [selectedZone]);
-
-
-
-
 
 
 
@@ -406,7 +401,7 @@ useEffect(() => {
 				to_chainage: formData.to_chainage ? Number(formData.to_chainage) : null,
 				proposed_length: formData.proposed_length || null,
 
-				block_section_names: (formData.blockSections || []).map(b => b.section || null),
+				block_section_names: (formData.blockSections || []).map(b => b.sectionName || null),
 				block_from_chainages: (formData.blockSections || []).map(b => b.from_chainage?.toString() || null),
 				block_to_chainages: (formData.blockSections || []).map(b => b.to_chainage?.toString() || null),
 				block_commissioning_dates: (formData.blockSections || []).map(b => b.commissioning_date || null),
@@ -788,35 +783,11 @@ useEffect(() => {
 						          blockSectionFields.map((item, index) => (
 						            <tr key={item.id}>
 						              <td>
-									  <Controller
-									    name={`blockSections.${index}.section`}
-									    control={control}
-									    render={({ field }) => (
-									      <Select
-									        {...field}
-									        classNamePrefix="react-select"
-									        options={sections.map(s => ({ value: s.section_name, label: s.section_name }))}
-									        placeholder="Select Section"
-									        value={sections.map(s => ({ value: s.section_name, label: s.section_name }))
-									          .find(o => o.value === field.value) || null}
-									        onChange={o => field.onChange(o?.value)}
-									        styles={{
-									          container: base => ({ ...base, width: "100%" }),
-									          control: base => ({
-									            ...base,
-									            background: "transparent",
-									            border: "none",
-									            borderBottom: "1px solid #ccc",
-									            borderRadius: 0,
-									            boxShadow: "none",
-									            minHeight: "32px",
-									          }),
-									          valueContainer: base => ({ ...base, padding: "0" }),
-									          indicatorSeparator: () => ({ display: "none" }),
-									          menu: base => ({ ...base, zIndex: 9999 }),
-									        }}
-									      />
-									    )}
+									  <input
+									    type="text"
+									    {...register(`blockSections.${index}.sectionName`)}
+									    placeholder="Enter Section Name"
+									    className={styles.inputField}
 									  />
 						              </td>
 									  <td>
