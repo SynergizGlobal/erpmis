@@ -30,6 +30,7 @@ public class User {
 	long user_leave_id;
 	private Integer structure_id_fk;
 	
+	
 	private List<User> departmentList,DesignationsList,UserLoginList;
 	
 	private List<User> userPermissions,reportingToPersonsList;

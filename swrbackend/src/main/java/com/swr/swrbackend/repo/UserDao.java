@@ -1052,6 +1052,7 @@ public class UserDao implements IUserDao {
 				flag = true;
 				String userId = obj.getUser_id();
 				String[] permissions = obj.getPermissions_check();
+				
 
 				String qryy = "Update user_module set soft_delete_status = :soft_delete_status"
 						+ " where executive_id_fk = :executive_id_fk and module_fk <> 'Others' ";
