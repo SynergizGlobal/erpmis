@@ -26,8 +26,9 @@ public class User {
 	last_login,number_of_logins,user_role_name,user_access_type_fk,access_value,contract_id,contract_name,module_name,work_id,work_id_fk,work_name,
 	access_value_id,access_value_name,user_role_code,last7DaysLogins,last30DaysLogins,login_event_date,login_event_type,login_event_type_fk,single_login_session_id,OTP,
 	from_date,to_date,Created_by_user_id_fk,contract_short_name,contract_id_fk,contract_permission_checkbox,execution_permission_checkbox,risk_permission_checkbox
-	,la_permission_checkbox,department_id_fk,us_permission_checkbox,rr_permission_checkbox,executive_user_id_fk,structure_id_fk,land_work,us_work,rr_work,id, module_fk, executive_id_fk, soft_delete_status;
+	,la_permission_checkbox,department_id_fk,us_permission_checkbox,rr_permission_checkbox,executive_user_id_fk,land_work,us_work,rr_work,id, module_fk, executive_id_fk, soft_delete_status;
 	long user_leave_id;
+	private Integer structure_id_fk;
 	
 	private List<User> departmentList,DesignationsList,UserLoginList;
 	
