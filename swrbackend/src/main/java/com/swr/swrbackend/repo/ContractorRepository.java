@@ -105,7 +105,11 @@ public class ContractorRepository implements IContractorRepository {
             userObj.setUser_name(c.getContractorName());
             userObj.setDesignation("Contractor");
             userObj.setEmail_id(c.getEmail());
-            userObj.setMobile_number(c.getPhoneNumber());
+            userObj.setMobile_number(
+            	    c.getPhoneNumber() == null || c.getPhoneNumber().trim().isEmpty()
+            	        ? null
+            	        : Long.parseLong(c.getPhoneNumber().trim())
+            	);
             userObj.setPassword("YENE/LTM8RDMDc08qrSEVQ==");
             userObj.setUser_role_code("CO");
             userObj.setUser_role_name_fk("Contractor");
@@ -145,8 +149,11 @@ public class ContractorRepository implements IContractorRepository {
             if (existingUser != null) {
                 existingUser.setUser_name(c.getContractorName());
                 existingUser.setEmail_id(c.getEmail());
-                existingUser.setMobile_number(c.getPhoneNumber());
-                userDao.updateUser(existingUser);
+                existingUser.setMobile_number(
+                	    c.getPhoneNumber() == null || c.getPhoneNumber().trim().isEmpty()
+                	        ? null
+                	        : Long.parseLong(c.getPhoneNumber().trim())
+                	);                userDao.updateUser(existingUser);
                 System.out.println("Synced user for contractor: " + c.getContractorId());
             }
 

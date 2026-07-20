@@ -630,6 +630,7 @@ public class UserDao implements IUserDao {
 		return objsList;
 	}
 
+	
 	@Override
 	public String addUser(User obj) throws Exception {
 		String userId = null;

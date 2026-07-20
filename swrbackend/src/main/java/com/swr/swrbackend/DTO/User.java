@@ -16,7 +16,7 @@ import lombok.Setter;
 @Builder
 @Setter
 public class User {
-	private String user_id,user_name,password,email_id,department_fk,contract_id_code,designation,reporting_to_id_srfk,hod_user_id_fk,dy_hod_user_id_fk,user_role_name_fk,mobile_number,personal_contact_number,landline,extension,pmis_key_fk,remarks,user_image,keyAvailability;
+	private String user_id,user_name,password,email_id,department_fk,contract_id_code,designation,reporting_to_id_srfk,hod_user_id_fk,dy_hod_user_id_fk,user_role_name_fk,pmis_key_fk,remarks,user_image,keyAvailability;
 	private String oldPassword;
 	private String newPassword;
 	private String confirmPassword;
@@ -29,6 +29,11 @@ public class User {
 	,la_permission_checkbox,department_id_fk,us_permission_checkbox,rr_permission_checkbox,executive_user_id_fk,land_work,us_work,rr_work,id, module_fk, executive_id_fk, soft_delete_status;
 	long user_leave_id;
 	private Integer structure_id_fk;
+	
+	private Long mobile_number;
+	private Long personal_contact_number;
+	private Long landline;
+	private Long extension;
 	
 	
 	private List<User> departmentList,DesignationsList,UserLoginList;

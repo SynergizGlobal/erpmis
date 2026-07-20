@@ -770,9 +770,10 @@ public class UserController {
 								if(!StringUtils.isEmpty(formatter.formatCellValue(row.getCell(5)).trim()))
 									user.setEmail_id(formatter.formatCellValue(row.getCell(5)).trim());
 								
-								if(!StringUtils.isEmpty(formatter.formatCellValue(row.getCell(6)).trim()))
-									user.setMobile_number(formatter.formatCellValue(row.getCell(6)).trim());
-								
+								if (!StringUtils.isEmpty(formatter.formatCellValue(row.getCell(7)).trim())) {
+								    user.setPersonal_contact_number(
+								        Long.parseLong(formatter.formatCellValue(row.getCell(7)).trim()));
+								}
 
 								if(!StringUtils.isEmpty(formatter.formatCellValue(row.getCell(7)).trim()))
 									user.setUser_type_fk(formatter.formatCellValue(row.getCell(7)).trim());	
