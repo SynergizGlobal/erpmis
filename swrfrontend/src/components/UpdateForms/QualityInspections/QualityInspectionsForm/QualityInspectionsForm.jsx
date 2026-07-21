@@ -28,6 +28,12 @@ const emptyRow = () => ({
 
 	testParameterId: null,
 
+	// Grouping keys
+	categoryId: null,
+	categoryLabel: "",
+	subCategoryId: null,
+	subCategoryLabel: "",
+
 	// Display Fields
 	parameter: "",
 
@@ -92,7 +98,10 @@ export default function QualityInspectionsForm() {
 	const [itemOptions, setItemOptions] = useState([]);
 	const [inspTypeOptions, setInspTypeOptions] = useState([]);
 	const [categoryOptions, setCategoryOptions] = useState([]);
-	const [subCategoryOptions, setSubCategoryOptions] = useState([]);
+	// subCategoryOptionsMap: { [categoryId]: options[] } — used internally
+	// subCategoryGroupedOptions: react-select grouped options array for the single dropdown
+	const [subCategoryOptionsMap, setSubCategoryOptionsMap] = useState({});
+	const [subCategoryGroupedOptions, setSubCategoryGroupedOptions] = useState([]);
 
 	// ── Selected values ───────────────────────────────────────────────────────
 	const [selectedProject, setSelectedProject] = useState(null);
@@ -102,8 +111,10 @@ export default function QualityInspectionsForm() {
 	const [selectedStructure, setSelectedStructure] = useState(null);
 	const [selectedItem, setSelectedItem] = useState(null);
 	const [selectedInspType, setSelectedInspType] = useState(null);
-	const [selectedCategory, setSelectedCategory] = useState(null);
-	const [selectedSubCategory, setSelectedSubCategory] = useState(null);
+	// Multi-select: arrays
+	const [selectedCategories, setSelectedCategories] = useState([]);
+	// Single flat array of all selected sub-categories across all categories
+	const [selectedSubCategories, setSelectedSubCategories] = useState([]);
 	const [isCorrectionRequired, setIsCorrectionRequired] = useState("No");
 
 	// ── Form fields ───────────────────────────────────────────────────────────
@@ -313,10 +324,10 @@ export default function QualityInspectionsForm() {
 	  		structure: "",
 	  		item: "",
 	  		inspType: "",
-	  		category: "",
-	  		subCategory: "",
+	  		categories: "",
+	  		subCategories: "",
 	  		location: "",
-			lotBatchNo:"",
+		lotBatchNo:"",
 	  		correctiveActionReqd: "",
 	  		actionTargetDate: "",
 	  		correctiveActionTaken: "",
@@ -422,10 +433,10 @@ export default function QualityInspectionsForm() {
 	  		hasErrors = true;
 	  	}
 
-	  	if (!selectedCategory) {
+	  	if (!selectedCategories || selectedCategories.length === 0) {
 
-	  		fieldErrors.category =
-	  			"Category is required";
+	  		fieldErrors.categories =
+	  			"At least one Category is required";
 
 	  		if (!firstInvalidSelector) {
 	  			firstInvalidSelector =
@@ -435,15 +446,10 @@ export default function QualityInspectionsForm() {
 	  		hasErrors = true;
 	  	}
 
-	  	if (!selectedSubCategory) {
+	  	if (selectedCategories.length > 0 && selectedSubCategories.length === 0) {
 
-	  		fieldErrors.subCategory =
-	  			"Sub-Category is required";
-
-	  		if (!firstInvalidSelector) {
-	  			firstInvalidSelector =
-	  				".subcategory-select .react-select__control";
-	  		}
+	  		fieldErrors.subCategories =
+	  			"At least one Sub-Category is required";
 
 	  		hasErrors = true;
 	  	}
@@ -842,9 +848,12 @@ export default function QualityInspectionsForm() {
 
 		formData.append("type_id_fk", selectedInspType?.value || "");
 
-		formData.append("category_id_fk", selectedCategory?.value || "");
+		// Multi-select: send first selected category/sub-category for backward compat,
+		// or join all if backend supports it
+		formData.append("category_id_fk", selectedCategories.map(c => c.value).join(",") || "");
 
-		formData.append("sub_category_id_fk", selectedSubCategory?.value || "");
+		const allSubCats = selectedSubCategories.map(sc => sc.value);
+		formData.append("sub_category_id_fk", allSubCats.join(",") || "");
 
 		formData.append("location", location || "");
 
@@ -927,7 +936,16 @@ export default function QualityInspectionsForm() {
 					"revised_pass_fails",
 					row.finalPassFail?.value || ""
 				);
+				
+				formData.append(
+						    "parameter_category_ids",
+						    row.categoryId || ""
+						);
 
+						formData.append(
+						    "parameter_sub_category_ids",
+						    row.subCategoryId || ""
+						);
 				// ==================================================
 				// FILES (INDEX SAFE)
 				// ==================================================
@@ -1097,8 +1115,10 @@ export default function QualityInspectionsForm() {
 		setSelectedStructureType(null);
 		setSelectedStructure(null);
 		setSelectedItem(null);
-		setSelectedCategory(null);
-		setSelectedSubCategory(null);
+		setSelectedCategories([]);
+		setSelectedSubCategories([]);
+		setSubCategoryOptionsMap({});
+		setSubCategoryGroupedOptions([]);
 		setInspectionRows([emptyRow()]);
 
 		if (!opt) {
@@ -1155,8 +1175,10 @@ export default function QualityInspectionsForm() {
 			}));
 		setSelectedStructure(null);
 		setSelectedItem(null);
-		setSelectedCategory(null);
-		setSelectedSubCategory(null);
+		setSelectedCategories([]);
+		setSelectedSubCategories([]);
+		setSubCategoryOptionsMap({});
+		setSubCategoryGroupedOptions([]);
 		setInspectionRows([emptyRow()]);
 
 		if (!opt) {
@@ -1214,8 +1236,10 @@ export default function QualityInspectionsForm() {
 				item: opt ? "" : "Item is required"
 			}));
 
-	    setSelectedCategory(null);
-	    setSelectedSubCategory(null);
+	    setSelectedCategories([]);
+	    setSelectedSubCategories([]);
+	    setSubCategoryOptionsMap({});
+	    setSubCategoryGroupedOptions([]);
 	    setInspectionRows([emptyRow()]);
 
 	    // Always load all categories regardless of item selected
@@ -1226,84 +1250,153 @@ export default function QualityInspectionsForm() {
 	}, []);
 	
 	// ═══════════════════════════════════════════════════════════════════════════
-	// ON CATEGORY CHANGE → load sub-categories
+	// Helper: rebuild the single grouped options list from the current map
 	// ═══════════════════════════════════════════════════════════════════════════
-	const handleCategoryChange = useCallback(async (opt) => {
-		setSelectedCategory(opt);
+	const rebuildGroupedOptions = (newCategories, newMap) => {
+		const grouped = newCategories
+			.filter(cat => newMap[cat.value]?.length > 0)
+			.map(cat => ({
+				label: cat.label,
+				options: newMap[cat.value].map(sc => ({
+					...sc,
+					// embed categoryId/label so handleSubCategoryChange can use it
+					categoryId: cat.value,
+					categoryLabel: cat.label
+				}))
+			}));
+		setSubCategoryGroupedOptions(grouped);
+	};
+
+	// ═══════════════════════════════════════════════════════════════════════════
+	// ON CATEGORY CHANGE (multi) → load sub-categories, rebuild single dropdown
+	// ═══════════════════════════════════════════════════════════════════════════
+	const handleCategoryChange = useCallback(async (opts) => {
+		const newSelected = opts || [];
+		setSelectedCategories(newSelected);
 		setFieldErrors((prev) => ({
 			...prev,
-			category: opt ? "" : "Category is required"
+			categories: newSelected.length > 0 ? "" : "At least one Category is required"
 		}));
-		setSelectedSubCategory(null);
-		setInspectionRows([emptyRow()]);
 
-		if (!opt) {
-			setSubCategoryOptions([]);
-			return;
-		}
+		// Drop sub-category selections that belong to deselected categories
+		setSelectedSubCategories((prev) =>
+			prev.filter(sc =>
+				newSelected.find(c => String(c.value) === String(sc.categoryId))
+			)
+		);
+
+		// Clean up options map for deselected categories
+		const cleanedMap = {};
+		newSelected.forEach(cat => {
+			// Keep existing entries; new ones will be fetched below
+		});
 
 		const itemId = selectedItem?.value || "";
-		const url = itemId
-			? `${BASE}/dropdown-sub-categories?itemIdFk=${itemId}&categoryIdFk=${opt.value}`
-			: `${BASE}/dropdown-sub-categories?categoryIdFk=${opt.value}`;
+		const fetchPromises = newSelected.map(cat =>
+			fetchJSON(
+				itemId
+					? `${BASE}/dropdown-sub-categories?itemIdFk=${itemId}&categoryIdFk=${cat.value}`
+					: `${BASE}/dropdown-sub-categories?categoryIdFk=${cat.value}`
+			).then(res => {
+				if (res.success) {
+					cleanedMap[cat.value] = toOptions(res.data, "insp_sub_category_id", "sub_category");
+				}
+			})
+		);
 
-		fetchJSON(url).then((res) => {
-			if (res.success)
-				setSubCategoryOptions(
-					toOptions(res.data, "insp_sub_category_id", "sub_category")
+		await Promise.all(fetchPromises);
+
+		setSubCategoryOptionsMap(cleanedMap);
+		rebuildGroupedOptions(newSelected, cleanedMap);
+
+		// Only reset rows when ALL categories are cleared
+		// When adding a new category, existing rows from other categories must be preserved
+		if (newSelected.length === 0) {
+			setInspectionRows([emptyRow()]);
+		} else {
+			// Drop rows belonging to deselected categories
+			setInspectionRows(prev => {
+				const kept = prev.filter(r =>
+					r.categoryId === null ||
+					newSelected.find(c => String(c.value) === String(r.categoryId))
 				);
-		});
+				return kept.length > 0 ? kept : [emptyRow()];
+			});
+		}
 	}, [selectedItem]);
 
 	// ═══════════════════════════════════════════════════════════════════════════
-	// ON SUB-CATEGORY CHANGE → auto-fill table rows (Parameters, Criteria, UOM, Frequency)
+	// ON SUB-CATEGORY CHANGE (single merged dropdown) → fetch parameters
 	// ═══════════════════════════════════════════════════════════════════════════
-	const handleSubCategoryChange = useCallback(async (opt) => {
-		setSelectedSubCategory(opt);
-		setFieldErrors((prev) => ({
-				...prev,
-				subCategory: opt ? "" : "Sub-Category is required"
-			}));
-
+	const handleSubCategoryChange = useCallback(async (opts) => {
+		const newSubSelected = opts || [];
+		setSelectedSubCategories(newSubSelected);
+		setFieldErrors((prev) => ({ ...prev, subCategories: "" }));
 
 		const itemId = selectedItem?.value;
-		const categoryId = selectedCategory?.value;
-
-		// All 3 mandatory for test parameters
-		if (!itemId || !categoryId || !opt) {
+		if (!itemId || newSubSelected.length === 0) {
 			setInspectionRows([emptyRow()]);
 			return;
 		}
 
 		setLoadingParams(true);
 		try {
-			const res = await fetchJSON(
-				`${BASE}/test-parameters` +
-				`?itemIdFk=${itemId}` +
-				`&categoryIdFk=${categoryId}` +
-				`&subCategoryIdFk=${opt.value}`
+			// Fetch parameters only for sub-categories not yet in the table
+			const existingKeys = new Set(
+				inspectionRows
+					.filter(r => r.subCategoryId !== null)
+					.map(r => `${r.categoryId}_${r.subCategoryId}`)
 			);
 
-			if (res.success && res.data.length > 0) {
-				// Auto-fill rows from test parameters
-				const rows = res.data.map((p) => ({
-					...emptyRow(),
-					testParameterId: p.insp_test_parameter_id,
-					parameter: p.test_description || "",
-					acceptanceCriteria: p.acceptance_criteria || "",
-					uom: p.unit_of_measure || "",
-					frequency: p.frequency || "",
-				}));
-				setInspectionRows(rows);
-			} else {
-				setInspectionRows([emptyRow()]);
+			const newRows = [];
+			for (const subCat of newSubSelected) {
+				const key = `${subCat.categoryId}_${subCat.value}`;
+				if (existingKeys.has(String(key))) continue; // already loaded, skip
+				const res = await fetchJSON(
+					`${BASE}/test-parameters` +
+					`?itemIdFk=${itemId}` +
+					`&categoryIdFk=${subCat.categoryId}` +
+					`&subCategoryIdFk=${subCat.value}`
+				);
+				if (res.success && res.data.length > 0) {
+					const rows = res.data.map((p) => ({
+						...emptyRow(),
+						categoryId: subCat.categoryId,
+						categoryLabel: subCat.categoryLabel,
+						subCategoryId: subCat.value,
+						subCategoryLabel: subCat.label,
+						testParameterId: p.insp_test_parameter_id,
+						parameter: p.test_description || "",
+						acceptanceCriteria: p.acceptance_criteria || "",
+						uom: p.unit_of_measure || "",
+						frequency: p.frequency || "",
+					}));
+					newRows.push(...rows);
+				}
 			}
+
+			// Build the selected sub-category key set for pruning removed ones
+			const selectedKeys = new Set(
+				newSubSelected.map(sc => `${sc.categoryId}_${sc.value}`)
+			);
+
+			setInspectionRows(prev => {
+				// Keep rows whose sub-category is still selected
+				// Drop empty placeholder rows (categoryId === null) since real rows are coming
+				const kept = prev.filter(r =>
+					r.categoryId !== null &&
+					r.subCategoryId !== null &&
+					selectedKeys.has(`${r.categoryId}_${r.subCategoryId}`)
+				);
+				const merged = [...kept, ...newRows];
+				return merged.length > 0 ? merged : [emptyRow()];
+			});
 		} catch {
-			setInspectionRows([emptyRow()]);
+			// keep existing rows on error
 		} finally {
 			setLoadingParams(false);
 		}
-	}, [selectedItem, selectedCategory]);
+	}, [selectedItem, inspectionRows]);
 
 	// ═══════════════════════════════════════════════════════════════════════════
 	// TABLE ROW HELPERS
@@ -1442,15 +1535,73 @@ export default function QualityInspectionsForm() {
 				label: data.item_name
 			});
 
-			setSelectedCategory({
-				value: data.category_id_fk,
-				label: data.category
-			});
+			// ── Multi-select: reconstruct from ncrRows ────────────────────────
+			if (data.ncrRows && data.ncrRows.length > 0) {
 
-			setSelectedSubCategory({
-				value: data.sub_category_id_fk,
-				label: data.sub_category
-			});
+				// Derive unique categories from rows
+				const catMap = {};
+				const subCatMap = {}; // { [categoryId]: { [subCatId]: label } }
+				data.ncrRows.forEach((row) => {
+					if (row.category_id && row.category) {
+						catMap[row.category_id] = row.category;
+					}
+					if (row.category_id && row.sub_category_id && row.sub_category) {
+						if (!subCatMap[row.category_id]) subCatMap[row.category_id] = {};
+						subCatMap[row.category_id][row.sub_category_id] = row.sub_category;
+					}
+				});
+
+				const rebuiltCategories = Object.entries(catMap).map(([id, label]) => ({
+					value: Number(id) || id,
+					label
+				}));
+				setSelectedCategories(rebuiltCategories);
+
+				// Build flat selectedSubCategories with embedded categoryId/categoryLabel
+				const flatSubCats = [];
+				const rebuiltOptionsMap = {};
+				Object.entries(subCatMap).forEach(([catId, subMap]) => {
+					const catLabel = catMap[catId] || "";
+					const optsList = Object.entries(subMap).map(([id, label]) => ({
+						value: Number(id) || id,
+						label,
+						categoryId: Number(catId) || catId,
+						categoryLabel: catLabel
+					}));
+					rebuiltOptionsMap[catId] = optsList;
+					flatSubCats.push(...optsList);
+				});
+				setSelectedSubCategories(flatSubCats);
+				setSubCategoryOptionsMap(rebuiltOptionsMap);
+				// Build grouped options for the single dropdown
+				const grouped = rebuiltCategories
+					.filter(cat => rebuiltOptionsMap[cat.value]?.length > 0)
+					.map(cat => ({
+						label: cat.label,
+						options: rebuiltOptionsMap[cat.value]
+					}));
+				setSubCategoryGroupedOptions(grouped);
+
+			} else {
+				// Fallback: single category/subcategory from top-level data
+				if (data.category_id_fk && data.category) {
+					setSelectedCategories([{ value: data.category_id_fk, label: data.category }]);
+				}
+				if (data.sub_category_id_fk && data.sub_category) {
+					const sc = {
+						value: data.sub_category_id_fk,
+						label: data.sub_category,
+						categoryId: data.category_id_fk,
+						categoryLabel: data.category || ""
+					};
+					setSelectedSubCategories([sc]);
+					setSubCategoryOptionsMap({ [data.category_id_fk]: [sc] });
+					setSubCategoryGroupedOptions([{
+						label: data.category || "",
+						options: [sc]
+					}]);
+				}
+			}
 
 			setSelectedInspType({
 				value: data.type_id_fk,
@@ -1473,6 +1624,12 @@ export default function QualityInspectionsForm() {
 
 						testParameterId:
 							row.parameter_id || "",
+
+						// Grouping keys from row data
+						categoryId: row.category_id || null,
+						categoryLabel: row.category || "",
+						subCategoryId: row.sub_category_id || null,
+						subCategoryLabel: row.sub_category || "",
 
 						parameter:
 							row.test_description || "",
@@ -1647,22 +1804,33 @@ export default function QualityInspectionsForm() {
 					});
 				}
 
-				// Load sub-categories filtered by category + item
-				if (selectedCategory?.value) {
+				// Load sub-categories for all selected categories and rebuild grouped options
+				if (selectedCategories.length > 0) {
 					const itemId = selectedItem?.value || "";
-					const url = itemId
-						? `${BASE}/dropdown-sub-categories?itemIdFk=${itemId}&categoryIdFk=${selectedCategory.value}`
-						: `${BASE}/dropdown-sub-categories?categoryIdFk=${selectedCategory.value}`;
-
-					fetchJSON(url).then((res) => {
-						if (res.success)
-							setSubCategoryOptions(
-								toOptions(
-									res.data,
-									"insp_sub_category_id",
-									"sub_category"
-								)
-							);
+					const newOptionsMap = {};
+					const fetchPromises = selectedCategories.map(cat => {
+						const url = itemId
+							? `${BASE}/dropdown-sub-categories?itemIdFk=${itemId}&categoryIdFk=${cat.value}`
+							: `${BASE}/dropdown-sub-categories?categoryIdFk=${cat.value}`;
+						return fetchJSON(url).then((res) => {
+							if (res.success) {
+								newOptionsMap[cat.value] = toOptions(res.data, "insp_sub_category_id", "sub_category");
+							}
+						});
+					});
+					Promise.all(fetchPromises).then(() => {
+						setSubCategoryOptionsMap(newOptionsMap);
+						const grouped = selectedCategories
+							.filter(cat => newOptionsMap[cat.value]?.length > 0)
+							.map(cat => ({
+								label: cat.label,
+								options: (newOptionsMap[cat.value] || []).map(sc => ({
+									...sc,
+									categoryId: cat.value,
+									categoryLabel: cat.label
+								}))
+							}));
+						setSubCategoryGroupedOptions(grouped);
 					});
 				}
 
@@ -1673,8 +1841,48 @@ export default function QualityInspectionsForm() {
 
 		loadDependentDropdowns();
 
-	}, [isEdit, inspectionData, selectedProject, selectedStructureType, selectedCategory, selectedItem]);
+	}, [isEdit, inspectionData, selectedProject, selectedStructureType, selectedCategories, selectedItem]);
 	
+	
+	// ═══════════════════════════════════════════════════════════════════════════
+	// BUILD GROUPED TABLE ROWS for rendering
+	// Groups rows by categoryId → subCategoryId, injecting header rows
+	// ═══════════════════════════════════════════════════════════════════════════
+	const buildGroupedRows = () => {
+		const result = [];
+		let lastGroupKey = null;
+
+		// Sort rows so same category/subcategory are together
+		const sorted = [...inspectionRows].sort((a, b) => {
+			if (a.categoryId === b.categoryId) {
+				return String(a.subCategoryId).localeCompare(String(b.subCategoryId));
+			}
+			return String(a.categoryId).localeCompare(String(b.categoryId));
+		});
+
+		sorted.forEach((row, originalIndex) => {
+			const origIdx = inspectionRows.indexOf(row);
+			const idx = origIdx >= 0 ? origIdx : originalIndex;
+
+			const groupKey = `${row.categoryId}_${row.subCategoryId}`;
+
+			// Combined Category - Sub-Category header
+			if (groupKey !== lastGroupKey) {
+				const catLabel = row.categoryLabel || `Category ${row.categoryId}`;
+				const subLabel = row.subCategoryLabel || `Sub-Category ${row.subCategoryId}`;
+				result.push({
+					type: "group-header",
+					label: row.categoryId !== null ? `${catLabel} - ${subLabel}` : ""
+				});
+				lastGroupKey = groupKey;
+			}
+
+			result.push({ type: "row", row, idx });
+		});
+
+		return result;
+	};
+
 	
 	if (isLoadingData) {
 		return (
@@ -1685,6 +1893,8 @@ export default function QualityInspectionsForm() {
 		);
 	}
 
+	const totalColumns = (uiStage >= 4 && activateReinspection) ? 11 : 8;
+	const groupedRows = buildGroupedRows();
 
 	return (
 		<div className={`${styles.container} container-padding`}>
@@ -1863,7 +2073,7 @@ export default function QualityInspectionsForm() {
 
 					</div>
 
-					{/* ── ROW 3: Inspection Type / Category / Sub-Category ── */}
+					{/* ── ROW 3: Inspection Type / Category (multi) ── */}
 					<div className="form-row">
 
 						<div className="form-field">
@@ -1901,7 +2111,8 @@ export default function QualityInspectionsForm() {
 							<Select
 							className="category-select"
 								options={categoryOptions}
-								value={selectedCategory}
+								value={selectedCategories}
+								isMulti
 								isDisabled={
 									!isEngineerSideAccess &&
 									!isAdmin
@@ -1911,35 +2122,44 @@ export default function QualityInspectionsForm() {
 								isClearable
 								classNamePrefix="react-select"
 							/>
-							{fieldErrors.category && (
+							{fieldErrors.categories && (
 								<div style={{ color: "#dc3545", fontSize: "14px", marginTop: "6px" }}>
-									{fieldErrors.category}
+									{fieldErrors.categories}
 								</div>
 							)}
 						</div>
 
+					</div>
+
+					{/* ── Sub-Category: single merged multi-select grouped by category ── */}
+					<div className="form-row">
 						<div className="form-field">
 							<label>Sub-Category <span className="red">*</span></label>
 							<Select
-							className="subcategory-select"
-								options={subCategoryOptions}
-								value={selectedSubCategory}
+								className="subcategory-select"
+								options={subCategoryGroupedOptions}
+								value={selectedSubCategories}
+								isMulti
 								isDisabled={
 									!isEngineerSideAccess &&
 									!isAdmin
 								}
+								getOptionValue={(opt) => `${opt.categoryId}_${opt.value}`}
 								onChange={handleSubCategoryChange}
-								placeholder={selectedCategory ? "Select Sub Category" : "Select Category first"}
+								placeholder={
+									selectedCategories.length > 0
+										? "Select Sub-Category"
+										: "Select Category first"
+								}
 								isClearable
 								classNamePrefix="react-select"
 							/>
-							{fieldErrors.subCategory && (
+							{fieldErrors.subCategories && (
 								<div style={{ color: "#dc3545", fontSize: "14px", marginTop: "6px" }}>
-									{fieldErrors.subCategory}
+									{fieldErrors.subCategories}
 								</div>
 							)}
 						</div>
-
 					</div>
 
 					{/* ── ROW 4: Location / Inspection By / Lot-Batch ── */}
@@ -2022,8 +2242,6 @@ export default function QualityInspectionsForm() {
 							</p>
 						)}
 
-
-
 						<table className={`${styles.inspectionTable} table`}>
 							<thead>
 								<tr>
@@ -2055,299 +2273,326 @@ export default function QualityInspectionsForm() {
 
 							<tbody>
 
-								{inspectionRows.map((row, index) => (
+								{groupedRows.map((entry, i) => {
 
-									<tr key={index}>
-
-										{/* Parameters — auto-filled, read-only */}
-										<td>
-											<input type="text" value={row.parameter} readOnly />
-										</td>
-
-										{/* Acceptance Criteria — auto-filled, read-only */}
-										<td>
-											<input type="text" value={row.acceptanceCriteria} readOnly />
-										</td>
-
-										{/* UOM — auto-filled, read-only */}
-										<td>
-											<input type="text" value={row.uom} readOnly />
-										</td>
-
-										{/* Frequency — auto-filled, read-only */}
-										<td>
-											<input type="text" value={row.frequency} readOnly />
-										</td>
-
-										{/* Result — user input */}
-										<td>
-											<input
-												type="text"
-												value={row.result}
-												disabled={
-													uiStage > 2 ||
-													(
-														!isEngineerSideAccess &&
-														!isAdmin
-													)
-												}
-
-												onChange={(e) => updateRow(index, "result", e.target.value)}
-											/>
-											{fieldErrors.tableRows?.[index]?.result && (
-												<div style={{ color: "#dc3545", fontSize: "12px", marginTop: "4px" }}>
-													{fieldErrors.tableRows[index].result}
-												</div>
-											)}
-										</td>
-
-										{/* Pass / Fail */}
-										<td>
-
-											<Select
-												options={PASS_FAIL_OPTIONS}
-												value={row.passFail}
-												isDisabled={
-													uiStage > 2 ||
-													(
-														!isEngineerSideAccess &&
-														!isAdmin
-													)
-												}
-												onChange={(opt) => {
-
-													updateRow(
-														index,
-														"passFail",
-														opt
-													);
-													updateRow(
-														index,
-														"ncrRequired",
-														opt?.value === "Fail"
-															? {
-																value: "Yes",
-																label: "Yes"
-															}
-															: {
-																value: "No",
-																label: "No"
-															}
-													);
-
+								if (entry.type === "group-header") {
+									if (!entry.label) return null;  // skip empty bar
+									return (
+										<tr key={`group-header-${i}`}>
+											<td
+												colSpan={totalColumns}
+												style={{
+													background: "#d32f2f",
+													fontWeight: "600",
+													fontSize: "13px",
+													padding: "8px 16px",
+													color: "#ffffff",
+													letterSpacing: "0.3px"
 												}}
-												classNamePrefix="react-select"
-											/>
-											{fieldErrors.tableRows?.[index]?.passFail && (
-												<div style={{ color: "#dc3545", fontSize: "12px", marginTop: "4px" }}>
-													{fieldErrors.tableRows[index].passFail}
-												</div>
-											)}
+											>
+												{entry.label}
+											</td>
+										</tr>
+									);
+								}
 
-										</td>
 
-										{/* Is NCR Required */}
-										<td>
+									// type === "row"
+									const { row, idx: index } = entry;
 
-											<Select
-												options={YES_NO_OPTIONS}
-												value={row.ncrRequired}
-												isDisabled={
-													uiStage > 2 ||
-													(
-														!isEngineerSideAccess &&
-														!isAdmin
-													)
-												}
-												onChange={(opt) => {
-													updateRow(index, "ncrRequired", opt);
-												}}
-												classNamePrefix="react-select"
-											/>
+									return (
+										<tr key={`row-${index}`}>
 
-											{fieldErrors.tableRows?.[index]?.ncrRequired && (
-												<div
-													style={{
-														color: "#dc3545",
-														fontSize: "12px",
-														marginTop: "4px"
-													}}
-												>
-													{fieldErrors.tableRows[index].ncrRequired}
-												</div>
-											)}
+											{/* Parameters — auto-filled, read-only */}
+											<td>
+												<input type="text" value={row.parameter} readOnly />
+											</td>
 
-										</td>
+											{/* Acceptance Criteria — auto-filled, read-only */}
+											<td>
+												<input type="text" value={row.acceptanceCriteria} readOnly />
+											</td>
 
-										{(uiStage >= 4 && activateReinspection) && (
-											<>
-												{/* Reinspected On */}
-												<td>
-													<input
-														type="date"
-														value={row.reinspectedOn || ""}
-														className={
-															fieldErrors.tableRows?.[index]?.reinspectedOn
-																? "input-error"
-																: ""
-														}
-														disabled={
-															row.ncrRequired?.value === "No" &&
-															row.passFail?.value === "Pass"
-														}
-														onChange={(e) =>
-															updateRow(
-																index,
-																"reinspectedOn",
-																e.target.value
-															)
-														}
-													/>
+											{/* UOM — auto-filled, read-only */}
+											<td>
+												<input type="text" value={row.uom} readOnly />
+											</td>
 
-													{fieldErrors.tableRows?.[index]?.reinspectedOn && (
-														<div
-															style={{
-																color: "#dc3545",
-																fontSize: "12px",
-																marginTop: "4px"
-															}}
-														>
-															{fieldErrors.tableRows[index].reinspectedOn}
-														</div>
-													)}
-												</td>
+											{/* Frequency — auto-filled, read-only */}
+											<td>
+												<input type="text" value={row.frequency} readOnly />
+											</td>
 
-												{/* Final Result */}
-												<td>
-													<input
-														type="text"
-														value={row.finalResult || ""}
-														className={
-															fieldErrors.tableRows?.[index]?.finalResult
-																? "input-error"
-																: ""
-														}
-														disabled={
-															row.ncrRequired?.value === "No" &&
-															row.passFail?.value === "Pass"
-														}
-														onChange={(e) =>
-															updateRow(
-																index,
-																"finalResult",
-																e.target.value
-															)
-														}
-													/>
-
-													{fieldErrors.tableRows?.[index]?.finalResult && (
-														<div
-															style={{
-																color: "#dc3545",
-																fontSize: "12px",
-																marginTop: "4px"
-															}}
-														>
-															{fieldErrors.tableRows[index].finalResult}
-														</div>
-													)}
-												</td>
-
-												{/* Final Pass / Fail */}
-												<td>
-													<Select
-														options={PASS_FAIL_OPTIONS}
-														value={row.finalPassFail || null}
-														isDisabled={
-															row.ncrRequired?.value === "No" &&
-															row.passFail?.value === "Pass"
-														}
-														onChange={(opt) =>
-															updateRow(
-																index,
-																"finalPassFail",
-																opt
-															)
-														}
-														className={
-															fieldErrors.tableRows?.[index]?.finalPassFail
-																? "field-error"
-																: ""
-														}
-														classNamePrefix="react-select"
-													/>
-
-													{fieldErrors.tableRows?.[index]?.finalPassFail && (
-														<div
-															style={{
-																color: "#dc3545",
-																fontSize: "12px",
-																marginTop: "4px"
-															}}
-														>
-															{fieldErrors.tableRows[index].finalPassFail}
-														</div>
-													)}
-												</td>
-											</>
-										)}
-
-										{/* Attachment */}
-										<td>
-											<div className={styles["file-upload-wrapper"]}>
-
-												<label
-													htmlFor={`inspection-file-${index}`}
-													className={styles["file-upload-label-icon"]}
-												>
-													<RiAttachment2
-														size={20}
-														style={{ marginRight: "6px" }}
-													/>
-												</label>
-
+											{/* Result — user input */}
+											<td>
 												<input
-													id={`inspection-file-${index}`}
-													type="file"
+													type="text"
+													value={row.result}
 													disabled={
-														!isEngineerSideAccess &&
-														!isAdmin
+														uiStage > 2 ||
+														(
+															!isEngineerSideAccess &&
+															!isAdmin
+														)
 													}
-													className={styles["file-upload-input"]}
-													onChange={(e) =>
-														updateRow(index, "file", e.target.files[0])
+
+													onChange={(e) => updateRow(index, "result", e.target.value)}
+												/>
+												{fieldErrors.tableRows?.[index]?.result && (
+													<div style={{ color: "#dc3545", fontSize: "12px", marginTop: "4px" }}>
+														{fieldErrors.tableRows[index].result}
+													</div>
+												)}
+											</td>
+
+											{/* Pass / Fail */}
+											<td>
+
+												<Select
+													options={PASS_FAIL_OPTIONS}
+													value={row.passFail}
+													isDisabled={
+														uiStage > 2 ||
+														(
+															!isEngineerSideAccess &&
+															!isAdmin
+														)
 													}
+													onChange={(opt) => {
+
+														updateRow(
+															index,
+															"passFail",
+															opt
+														);
+														updateRow(
+															index,
+															"ncrRequired",
+															opt?.value === "Fail"
+																? {
+																	value: "Yes",
+																	label: "Yes"
+																}
+																: {
+																	value: "No",
+																	label: "No"
+																}
+														);
+
+													}}
+													classNamePrefix="react-select"
+												/>
+												{fieldErrors.tableRows?.[index]?.passFail && (
+													<div style={{ color: "#dc3545", fontSize: "12px", marginTop: "4px" }}>
+														{fieldErrors.tableRows[index].passFail}
+													</div>
+												)}
+
+											</td>
+
+											{/* Is NCR Required */}
+											<td>
+
+												<Select
+													options={YES_NO_OPTIONS}
+													value={row.ncrRequired}
+													isDisabled={
+														uiStage > 2 ||
+														(
+															!isEngineerSideAccess &&
+															!isAdmin
+														)
+													}
+													onChange={(opt) => {
+														updateRow(index, "ncrRequired", opt);
+													}}
+													classNamePrefix="react-select"
 												/>
 
-												{row.file?.name ? (
+												{fieldErrors.tableRows?.[index]?.ncrRequired && (
+													<div
+														style={{
+															color: "#dc3545",
+															fontSize: "12px",
+															marginTop: "4px"
+														}}
+													>
+														{fieldErrors.tableRows[index].ncrRequired}
+													</div>
+												)}
 
-													<p className={styles["file-name"]}>
-														{row.file.name}
-													</p>
+											</td>
 
-												) : row.existingFileName ? (
+											{(uiStage >= 4 && activateReinspection) && (
+												<>
+													{/* Reinspected On */}
+													<td>
+														<input
+															type="date"
+															value={row.reinspectedOn || ""}
+															className={
+																fieldErrors.tableRows?.[index]?.reinspectedOn
+																	? "input-error"
+																	: ""
+															}
+															disabled={
+																row.ncrRequired?.value === "No" &&
+																row.passFail?.value === "Pass"
+															}
+															onChange={(e) =>
+																updateRow(
+																	index,
+																	"reinspectedOn",
+																	e.target.value
+																)
+															}
+														/>
 
-													<p className={styles["file-name-existing"]}>
-														<a
-															href={`${API_BASE_URL}/QUALITY_INSPECTION_FILES/${row.existingFileName}`}
-															target="_blank"
-															rel="noopener noreferrer"
-															style={{
-																color: "blue",
-																textDecoration: "underline"
-															}}
-														>
-															{row.existingFileName}
-														</a>
-													</p>
+														{fieldErrors.tableRows?.[index]?.reinspectedOn && (
+															<div
+																style={{
+																	color: "#dc3545",
+																	fontSize: "12px",
+																	marginTop: "4px"
+																}}
+															>
+																{fieldErrors.tableRows[index].reinspectedOn}
+															</div>
+														)}
+													</td>
 
-												) : null}
+													{/* Final Result */}
+													<td>
+														<input
+															type="text"
+															value={row.finalResult || ""}
+															className={
+																fieldErrors.tableRows?.[index]?.finalResult
+																	? "input-error"
+																	: ""
+															}
+															disabled={
+																row.ncrRequired?.value === "No" &&
+																row.passFail?.value === "Pass"
+															}
+															onChange={(e) =>
+																updateRow(
+																	index,
+																	"finalResult",
+																	e.target.value
+																)
+															}
+														/>
 
-											</div>
-										</td>
+														{fieldErrors.tableRows?.[index]?.finalResult && (
+															<div
+																style={{
+																	color: "#dc3545",
+																	fontSize: "12px",
+																	marginTop: "4px"
+																}}
+															>
+																{fieldErrors.tableRows[index].finalResult}
+															</div>
+														)}
+													</td>
 
-									</tr>
-								))}
+													{/* Final Pass / Fail */}
+													<td>
+														<Select
+															options={PASS_FAIL_OPTIONS}
+															value={row.finalPassFail || null}
+															isDisabled={
+																row.ncrRequired?.value === "No" &&
+																row.passFail?.value === "Pass"
+															}
+															onChange={(opt) =>
+																updateRow(
+																	index,
+																	"finalPassFail",
+																	opt
+																)
+															}
+															className={
+																fieldErrors.tableRows?.[index]?.finalPassFail
+																	? "field-error"
+																	: ""
+															}
+															classNamePrefix="react-select"
+														/>
+
+														{fieldErrors.tableRows?.[index]?.finalPassFail && (
+															<div
+																style={{
+																	color: "#dc3545",
+																	fontSize: "12px",
+																	marginTop: "4px"
+																}}
+															>
+																{fieldErrors.tableRows[index].finalPassFail}
+															</div>
+														)}
+													</td>
+												</>
+											)}
+
+											{/* Attachment */}
+											<td>
+												<div className={styles["file-upload-wrapper"]}>
+
+													<label
+														htmlFor={`inspection-file-${index}`}
+														className={styles["file-upload-label-icon"]}
+													>
+														<RiAttachment2
+															size={20}
+															style={{ marginRight: "6px" }}
+														/>
+													</label>
+
+													<input
+														id={`inspection-file-${index}`}
+														type="file"
+														disabled={
+															!isEngineerSideAccess &&
+															!isAdmin
+														}
+														className={styles["file-upload-input"]}
+														onChange={(e) =>
+															updateRow(index, "file", e.target.files[0])
+														}
+													/>
+
+													{row.file?.name ? (
+
+														<p className={styles["file-name"]}>
+															{row.file.name}
+														</p>
+
+													) : row.existingFileName ? (
+
+														<p className={styles["file-name-existing"]}>
+															<a
+																href={`${API_BASE_URL}/QUALITY_INSPECTION_FILES/${inspId}/${row.existingFileName}`}
+																target="_blank"
+																rel="noopener noreferrer"
+																style={{
+																	color: "blue",
+																	textDecoration: "underline"
+																}}
+															>
+																{row.existingFileName}
+															</a>
+														</p>
+
+													) : null}
+
+												</div>
+											</td>
+
+										</tr>
+									);
+								})}
 							</tbody>
 						</table>
 					</div>
