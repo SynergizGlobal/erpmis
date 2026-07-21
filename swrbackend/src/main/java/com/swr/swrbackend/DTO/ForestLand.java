@@ -7,6 +7,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -41,10 +42,20 @@ public class ForestLand {
     private String possession;
     
     
+ // In ForestLand.java, GovernmentLand.java, PrivateLand.java
+    @JsonProperty("section")
     private String section;
-    private Float sectionLengthKm;
-    private String sectionTdc; // Using String for DATE, or LocalDate if using Java 8+
+
+    @JsonProperty("sectionTdc")
+    private String sectionTdc;
+
+    @JsonProperty("sectionLengthKm")
+    private Double sectionLengthKm;
+
+    @JsonProperty("stationStart")
     private String stationStart;
+
+    @JsonProperty("stationEnd")
     private String stationEnd;
     private String state;
     private String subDivision;  

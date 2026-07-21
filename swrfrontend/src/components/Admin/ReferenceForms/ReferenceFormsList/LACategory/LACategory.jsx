@@ -4,24 +4,7 @@ import { API_BASE_URL } from "../../../../../config.js";
 import styles from './LACategory.module.css';
 
 export default function LACategory() {
- const [data, setData] = useState([
-    {
-        id: 1,
-        category_name: "Architectural"
-    },
-    {
-        id: 2,
-        category_name: "Bridge"
-    },
-    {
-        id: 3,
-        category_name: "ESP"
-    },
-    {
-        id: 4,
-        category_name: "GAD"
-    }
-]);
+	const [data, setData] = useState([]);
 	const [search, setSearch] = useState("");
 
 	const [showModal, setShowModal] = useState(false);
@@ -67,10 +50,8 @@ export default function LACategory() {
 	/* ================= SEARCH ================= */
 
 	const filteredData = data.filter(item =>
-		item.category_name?.toLowerCase().includes(search.toLowerCase())
+		item.land_Type?.toLowerCase().includes(search.toLowerCase())
 	);
-
-  
 
 	/* ================= ADD ================= */
 
@@ -88,8 +69,8 @@ export default function LACategory() {
 	const handleEditClick = item => {
 
 		setMode("edit");
-		setValue(item.category_name);
-		setOldValue(item.category_name);
+		setValue(item.land_Type);
+		setOldValue(item.land_Type);
 		setShowModal(true);
 
 	};
@@ -116,7 +97,7 @@ export default function LACategory() {
 			const payload =
 				mode === "add"
 					? {
-						category_name: value.trim()
+						land_Type: value.trim()
 					}
 					: {
 						category_old: oldValue,
@@ -165,7 +146,7 @@ export default function LACategory() {
 
 	const handleDelete = async item => {
 
-		if (!window.confirm(`Delete "${item.category_name}" ?`))
+		if (!window.confirm(`Delete "${item.land_Type}" ?`))
 			return;
 
 		try {
@@ -179,7 +160,7 @@ export default function LACategory() {
 				},
 
 				body: JSON.stringify({
-					category_name: item.category_name
+					land_Type: item.land_Type
 				})
 
 			});
@@ -297,7 +278,7 @@ export default function LACategory() {
 
 										<td>
 
-											{item.category_name}
+											{item.land_Type}
 
 										</td>
 
@@ -354,15 +335,15 @@ export default function LACategory() {
 
 					</div>
 
-          <div className={styles.footerText}>
+					<div className={styles.footerText}>
 
-            <span>
+						<span>
 
-              Showing {filteredData.length} entries of {data.length} entries
+							Showing {filteredData.length} entries of {data.length} entries
 
-            </span>
+						</span>
 
-          </div>
+					</div>
 
 				</div>
 

@@ -194,6 +194,11 @@ public class LandAcquisition {
 	
 
 	public static class TreeRow {
+	    private String la_id;
+	    private String project_id_fk;
+	    private String survey_number;	    
+	    private String project_name;
+	    
 	    private String tree_type;
 	    private String tree_survey;
 	    private String tree_valuation;
@@ -201,6 +206,19 @@ public class LandAcquisition {
 	    private String tree_valuation_status;
 	    private String unit_rate_of_trees;
 	    private String trees_compensation;
+	    
+	    public String getLa_id() { return la_id; }
+	    public void setLa_id(String la_id) { this.la_id = la_id; }
+
+	    public String getProject_id_fk() { return project_id_fk; }
+	    public void setProject_id_fk(String project_id_fk) { this.project_id_fk = project_id_fk; }
+	    
+	    public String getProject_name() {return project_name; }
+	    public void setProject_name(String project_name) { this.project_name = project_name;}
+
+	    public String getSurvey_number() { return survey_number; }
+	    public void setSurvey_number(String survey_number) { this.survey_number = survey_number; }
+
 
 	    public String getTree_type() { return tree_type; }
 	    public void setTree_type(String tree_type) { this.tree_type = tree_type; }
@@ -227,6 +245,7 @@ public class LandAcquisition {
 	private List<TreeRow> treeList;
 	public List<TreeRow> getTreeList() { return treeList; }
 	public void setTreeList(List<TreeRow> treeList) { this.treeList = treeList; }
+	
 	
 	
 	public boolean checkNullOrEmpty() throws IllegalAccessException {

@@ -303,7 +303,6 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 				pValues[i++] = "%"+searchParameter+"%";
 				pValues[i++] = "%"+searchParameter+"%";
 				pValues[i++] = "%"+searchParameter+"%";
-				pValues[i++] = "%"+searchParameter+"%";
 			}
 			
 			totalRecords = jdbcTemplate.queryForObject( qry,pValues,Integer.class);
@@ -1278,8 +1277,22 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 			throw new Exception(e);
 		}
 		return objsList;
+	}	
+	
+	@Override
+	public List<LandAcquisition> getLandCategoryList() throws Exception {
+	    List<LandAcquisition> list = null;
+	    try {
+	    	String qry = "select category from land_category order by category asc";
+	        list = jdbcTemplate.query(qry, new BeanPropertyRowMapper<LandAcquisition>(LandAcquisition.class));
+	        System.out.println("DEBUG first row land_Type: " + (list != null && !list.isEmpty() ? list.get(0).getCategory() : "empty list"));
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        throw new Exception(e);
+	    }
+	    return list;
 	}
-
+	
 	@Override
 	public List<LandAcquisition> getSubCategoryList(LandAcquisition obj) throws Exception {
 		List<LandAcquisition> objsList = new ArrayList<LandAcquisition>();
@@ -2912,6 +2925,214 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 	    }
 
 	    return objList;
+	}
+	
+	@Override
+	public List<LandAcquisition> getPrivateLandExportList(LandAcquisition dObj) throws Exception {
+	    String sql = "SELECT li.la_id, li.project_id_fk, p.project_name, li.survey_number, li.special_feature, "
+	        + "li.section, li.district, li.sub_division, li.village, li.taluka, "
+	        + "sc.la_sub_category AS sub_category, li.chainage_from, li.chainage_to, "
+	        + "li.area_of_plot, li.area_to_be_acquired, li.area_acquired, "
+	        + "li.length_to_be_acquired, li.length_acquired, li.row_width, "
+	        + "li.width_to_be_acquired, li.width_acquired, "
+	        + "TO_CHAR(li.final_handover_date,'DD-MM-YYYY') AS final_handover_date, "
+	        + "li.issue_id, li.land_category, "
+
+	        // ── act-type flag: THIS drives which stage block below is populated ──
+	        + "pla.private_act_type AS private_act_type, "
+
+	        + "TO_CHAR(pla.proposal_submission,'DD-MM-YYYY') AS proposal_submission_private, "
+	        + "TO_CHAR(pla.date_of_mutation,'DD-MM-YYYY') AS date_of_mutation, "
+	        + "TO_CHAR(pla.date_of_possession,'DD-MM-YYYY') AS date_of_possession_private, "
+	        + "TO_CHAR(pla.final_handover_date,'DD-MM-YYYY') AS final_handover_date_private, "
+
+	        // ── Indian Railway Act stages (20A–20H) ──
+	        + "TO_CHAR(pla.stage_20a_date,'DD-MM-YYYY') AS stage_20a_date, pla.stage_20a_status, pla.stage_20a_remarks, "
+	        + "TO_CHAR(pla.stage_20b_date,'DD-MM-YYYY') AS stage_20b_date, pla.stage_20b_status, pla.stage_20b_remarks, "
+	        + "TO_CHAR(pla.stage_20c_date,'DD-MM-YYYY') AS stage_20c_date, pla.stage_20c_status, pla.stage_20c_remarks, "
+	        + "TO_CHAR(pla.stage_20d_date,'DD-MM-YYYY') AS stage_20d_date, pla.stage_20d_status, pla.stage_20d_remarks, "
+	        + "TO_CHAR(pla.stage_20e_date,'DD-MM-YYYY') AS stage_20e_date, pla.stage_20e_status, pla.stage_20e_remarks, "
+	        + "TO_CHAR(pla.stage_20f_date,'DD-MM-YYYY') AS stage_20f_date, pla.stage_20f_status, pla.stage_20f_remarks, "
+	        + "TO_CHAR(pla.stage_20h_date,'DD-MM-YYYY') AS stage_20h_date, pla.stage_20h_status, pla.stage_20h_remarks, "
+
+	        // ── RFCTLARR Act 2013 stages (11,15,19,21,23,25) — new, not in reference schema ──
+	        + "TO_CHAR(pla.stage_11_date,'DD-MM-YYYY') AS stage_11_date, pla.stage_11_status, pla.stage_11_remarks, "
+	        + "TO_CHAR(pla.stage_15_date,'DD-MM-YYYY') AS stage_15_date, pla.stage_15_status, pla.stage_15_remarks, "
+	        + "TO_CHAR(pla.stage_19_date,'DD-MM-YYYY') AS stage_19_date, pla.stage_19_status, pla.stage_19_remarks, "
+	        + "TO_CHAR(pla.stage_21_date,'DD-MM-YYYY') AS stage_21_date, pla.stage_21_status, pla.stage_21_remarks, "
+	        + "TO_CHAR(pla.stage_23_date,'DD-MM-YYYY') AS stage_23_date, pla.stage_23_status, pla.stage_23_remarks, "
+	        + "TO_CHAR(pla.stage_25_date,'DD-MM-YYYY') AS stage_25_date, pla.stage_25_status, pla.stage_25_remarks, "
+
+	        + "TO_CHAR(pla.jm_fee_letter_received_date,'DD-MM-YYYY') AS jm_fee_letter_received_date, "
+	        + "TO_CHAR(pla.jm_fee_paid_date,'DD-MM-YYYY') AS jm_fee_paid_date, "
+	        + "TO_CHAR(pla.jm_start_date,'DD-MM-YYYY') AS jm_start_date, "
+	        + "TO_CHAR(pla.jm_completion_date,'DD-MM-YYYY') AS jm_completion_date, "
+	        + "TO_CHAR(pla.jm_sheet_date_to_cala,'DD-MM-YYYY') AS jm_sheet_date_to_sdo, "
+	        + "pla.jm_remarks, pla.jm_approval, "
+	        + "TO_CHAR(pla.structure_survey,'DD-MM-YYYY') AS structure_survey, "
+	        + "TO_CHAR(pla.structure_valuation,'DD-MM-YYYY') AS structure_valuation, "
+	        + "pla.structure_valuation_status AS structure_Valuation_Status, "
+	        + "TO_CHAR(pla.borewell_survey,'DD-MM-YYYY') AS borewell_survey, "
+	        + "TO_CHAR(pla.borewell_valuation,'DD-MM-YYYY') AS borewell_valuation, "
+	        + "pla.borewell_valuation_status AS borewell_Valuation_Status, "
+	        + "TO_CHAR(pla.rfp_to_adtp,'DD-MM-YYYY') AS date_of_rfp_to_adtp, "
+	        + "TO_CHAR(pla.date_of_rate_fixation_of_land,'DD-MM-YYYY') AS date_of_rate_fixation_of_land, "
+	        + "TO_CHAR(pla.cala_demand_for_payment,'DD-MM-YYYY') AS CALA_Demand_For_Payment_date, "
+	        + "TO_CHAR(pla.date_of_payment_approval,'DD-MM-YYYY') AS date_of_approval_for_payment, "
+	        + "pla.valuation_remarks, pla.valuation_issues, "
+	        + "pla.name_of_the_owner, pla.unit_land_rate, "
+	        + "pla.structure_compensation, pla.borewell_compensation, pla.land_compensation, "
+	        + "pla.land_interest, pla.interest, pla.multiplier, "
+	        + "pla.combined_compensation, pla.solatium, pla.total_compensation, "
+	        + "pla.compensation_remarks, "
+	        + "TO_CHAR(pla.consent_from_owner,'DD-MM-YYYY') AS co_valuation_date, "
+	        + "TO_CHAR(pla.legal_search_report,'DD-MM-YYYY') AS lg_valuation_date, "
+	        + "TO_CHAR(pla.registration,'DD-MM-YYYY') AS rt_valuation_date "
+
+	        + "FROM la_land_identification li "
+	        + "LEFT JOIN la_private_land_acquisition pla ON pla.la_id_fk = li.la_id "
+	        + "LEFT JOIN la_sub_category sc ON sc.id = li.la_sub_category_fk "
+	        + "LEFT JOIN project p ON p.project_id = li.project_id_fk "
+	        + "WHERE li.category_fk = 'Private'";
+
+	    List<Object> params = new ArrayList<>();
+	    if (dObj != null && !StringUtils.isEmpty(dObj.getProject_id_fk())) {
+	        sql += " AND li.project_id_fk = ?";
+	        params.add(dObj.getProject_id_fk());
+	    }
+	    if (dObj != null && !StringUtils.isEmpty(dObj.getVillage())) {
+	        sql += " AND li.village = ?";
+	        params.add(dObj.getVillage());
+	    }
+	    if (dObj != null && !StringUtils.isEmpty(dObj.getSub_category_of_land())) {
+	        sql += " AND sc.la_sub_category = ?";
+	        params.add(dObj.getSub_category_of_land());
+	    }
+	    if (dObj != null && !StringUtils.isEmpty(dObj.getLa_land_status_fk())) {
+	        sql += " AND li.la_land_status_fk = ?";
+	        params.add(dObj.getLa_land_status_fk());
+	    }
+	    if (dObj != null && !StringUtils.isEmpty(dObj.getSearchStr())) {
+	        sql += " AND (li.project_id_fk ILIKE ? OR li.survey_number ILIKE ? OR li.village ILIKE ? OR sc.la_sub_category ILIKE ? OR li.area_of_plot::text ILIKE ?)";
+	        String s = "%" + dObj.getSearchStr() + "%";
+	        params.add(s); params.add(s); params.add(s); params.add(s); params.add(s);
+	    }
+
+	    return jdbcTemplate.query(sql, params.toArray(), new BeanPropertyRowMapper<>(LandAcquisition.class));
+	}
+
+	@Override
+	public List<TreeRow> getPrivateTreesExportList(LandAcquisition dObj) throws Exception {
+	    String sql = "SELECT li.la_id, li.project_id_fk, p.project_name, li.survey_number, "
+	        + "pt.tree_type, "
+	        + "TO_CHAR(pt.tree_survey,'DD-MM-YYYY') AS tree_survey, "
+	        + "TO_CHAR(pt.tree_valuation,'DD-MM-YYYY') AS tree_valuation, "
+	        + "pt.no_of_trees, pt.tree_valuation_status, "
+	        + "pt.unit_rate_of_trees, pt.trees_compensation "
+	        + "FROM private_land_trees pt "
+	        + "INNER JOIN la_private_land_acquisition pla ON pla.id = pt.private_land_fk "
+	        + "INNER JOIN la_land_identification li ON li.la_id = pla.la_id_fk "
+	        + "LEFT JOIN project p ON p.project_id = li.project_id_fk "
+	        + "WHERE li.category_fk = 'Private'";
+
+	    List<Object> params = new ArrayList<>();
+	    if (dObj != null && !StringUtils.isEmpty(dObj.getProject_id_fk())) {
+	        sql += " AND li.project_id_fk = ?";
+	        params.add(dObj.getProject_id_fk());
+	    }
+	    if (dObj != null && !StringUtils.isEmpty(dObj.getVillage())) {
+	        sql += " AND li.village = ?";
+	        params.add(dObj.getVillage());
+	    }
+
+	    try {
+	        return jdbcTemplate.query(sql, params.toArray(), new BeanPropertyRowMapper<>(TreeRow.class));
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    }
+	}
+
+	@Override
+	public List<LandAcquisition> getGovernmentLandExportList(LandAcquisition dObj) throws Exception {
+	    String sql = "SELECT li.la_id, li.project_id_fk, p.project_name, li.survey_number, li.special_feature, "
+	        + "li.section, li.district, li.sub_division, li.village, li.taluka, "
+	        + "sc.la_sub_category AS sub_category, li.chainage_from, li.chainage_to, "
+	        + "li.area_of_plot, li.area_to_be_acquired, li.area_acquired, "
+	        + "li.length_to_be_acquired, li.length_acquired, li.row_width, "
+	        + "li.width_to_be_acquired, li.width_acquired, "
+	        + "TO_CHAR(li.final_handover_date,'DD-MM-YYYY') AS final_handover_date, "
+	        + "li.issue_id, li.land_category, "
+	        + "TO_CHAR(gla.proposal_submission,'DD-MM-YYYY') AS proposalSubmission_date, "
+	        + "TO_CHAR(gla.noc,'DD-MM-YYYY') AS NOC_date, "
+	        + "TO_CHAR(gla.valuation_date,'DD-MM-YYYY') AS valuation_date_govt, "
+	        + "gla.valuation_amount AS valuation_amount_govt, "
+	        + "TO_CHAR(gla.approval_for_payment,'DD-MM-YYYY') AS Payment_Approval_date, "
+	        + "TO_CHAR(gla.payment_date,'DD-MM-YYYY') AS Payment_date_govt, "
+	        + "gla.payment_amount AS Amount_Paid_govt, "
+	        + "TO_CHAR(gla.transfer,'DD-MM-YYYY') AS Transfer_date "
+	        + "FROM la_land_identification li "
+	        + "LEFT JOIN la_government_land_acquisition gla ON gla.la_id_fk = li.la_id "
+	        + "LEFT JOIN la_sub_category sc ON sc.id = li.la_sub_category_fk "
+	        + "LEFT JOIN project p ON p.project_id = li.project_id_fk "
+	        + "WHERE li.category_fk = 'Government'";
+
+	    List<Object> params = new ArrayList<>();
+	    if (dObj != null && !StringUtils.isEmpty(dObj.getProject_id_fk())) { sql += " AND li.project_id_fk = ?"; params.add(dObj.getProject_id_fk()); }
+	    if (dObj != null && !StringUtils.isEmpty(dObj.getVillage())) { sql += " AND li.village = ?"; params.add(dObj.getVillage()); }
+	    if (dObj != null && !StringUtils.isEmpty(dObj.getSub_category_of_land())) { sql += " AND sc.la_sub_category = ?"; params.add(dObj.getSub_category_of_land()); }
+	    if (dObj != null && !StringUtils.isEmpty(dObj.getLa_land_status_fk())) { sql += " AND li.la_land_status_fk = ?"; params.add(dObj.getLa_land_status_fk()); }
+	    if (dObj != null && !StringUtils.isEmpty(dObj.getSearchStr())) {
+	        sql += " AND (li.project_id_fk ILIKE ? OR li.survey_number ILIKE ? OR li.village ILIKE ? OR sc.la_sub_category ILIKE ? OR li.area_of_plot::text ILIKE ?)";
+	        String s = "%" + dObj.getSearchStr() + "%";
+	        params.add(s); params.add(s); params.add(s); params.add(s); params.add(s);
+	    }
+
+	    return jdbcTemplate.query(sql, params.toArray(), new BeanPropertyRowMapper<>(LandAcquisition.class));
+	}
+
+	@Override
+	public List<LandAcquisition> getForestLandExportList(LandAcquisition dObj) throws Exception {
+	    String sql = "SELECT li.la_id, li.project_id_fk, p.project_name, li.survey_number, li.special_feature, "
+	        + "li.section, li.district, li.sub_division, li.village, li.taluka, "
+	        + "sc.la_sub_category AS sub_category, li.chainage_from, li.chainage_to, "
+	        + "li.area_of_plot, li.area_to_be_acquired, li.area_acquired, "
+	        + "li.length_to_be_acquired, li.length_acquired, li.row_width, "
+	        + "li.width_to_be_acquired, li.width_acquired, "
+	        + "TO_CHAR(li.final_handover_date,'DD-MM-YYYY') AS final_handover_date, "
+	        + "li.issue_id, li.land_category, "
+	        + "TO_CHAR(fla.proposal_submission,'DD-MM-YYYY') AS proposal_submission_date, "
+	        + "fla.submission_to_dy_cfo AS STD_date, "
+	        + "fla.submission_to_ccf AS stc_date, "
+	        + "fla.submission_to_nodal_officer AS STN_date, "
+	        + "fla.submission_to_revenue_secretary_mantralaya AS STR_date, "
+	        + "TO_CHAR(fla.transfer,'DD-MM-YYYY') AS TR_date, "
+	        + "fla.regional_office_submission AS ROB_date, "
+	        + "fla.regional_office_approval AS RO_date, "
+	        + "fla.valuation_by_cfo AS CFO_valuation_date, "
+	        + "fla.valuation_amount AS valuation_amount_forest, "
+	        + "fla.verification AS verification_date, "
+	        + "fla.clearance AS clearance_date, "
+	        + "TO_CHAR(fla.payment_date,'DD-MM-YYYY') AS Payment_date_forest, "
+	        + "fla.payment AS payment_amount_forest, "        
+	        + "fla.possession AS Possession_date_forest " 
+	        + "FROM la_land_identification li "
+	        + "LEFT JOIN la_forest_land_acquisition fla ON fla.la_id_fk = li.la_id "
+	        + "LEFT JOIN la_sub_category sc ON sc.id = li.la_sub_category_fk "
+	        + "LEFT JOIN project p ON p.project_id = li.project_id_fk "
+	        + "WHERE li.category_fk = 'Forest'";
+
+	    List<Object> params = new ArrayList<>();
+	    if (dObj != null && !StringUtils.isEmpty(dObj.getProject_id_fk())) { sql += " AND li.project_id_fk = ?"; params.add(dObj.getProject_id_fk()); }
+	    if (dObj != null && !StringUtils.isEmpty(dObj.getVillage())) { sql += " AND li.village = ?"; params.add(dObj.getVillage()); }
+	    if (dObj != null && !StringUtils.isEmpty(dObj.getSub_category_of_land())) { sql += " AND sc.la_sub_category = ?"; params.add(dObj.getSub_category_of_land()); }
+	    if (dObj != null && !StringUtils.isEmpty(dObj.getLa_land_status_fk())) { sql += " AND li.la_land_status_fk = ?"; params.add(dObj.getLa_land_status_fk()); }
+	    if (dObj != null && !StringUtils.isEmpty(dObj.getSearchStr())) {
+	        sql += " AND (li.project_id_fk ILIKE ? OR li.survey_number ILIKE ? OR li.village ILIKE ? OR sc.la_sub_category ILIKE ? OR li.area_of_plot::text ILIKE ?)";
+	        String s = "%" + dObj.getSearchStr() + "%";
+	        params.add(s); params.add(s); params.add(s); params.add(s); params.add(s);
+	    }
+
+	    return jdbcTemplate.query(sql, params.toArray(), new BeanPropertyRowMapper<>(LandAcquisition.class));
 	}
 
 	@Override

@@ -124,6 +124,16 @@ public class LandAcquisitionProcessController {
             if (forestJson != null && !forestJson.isBlank() && !forestJson.equals("[]")) {
                 landAcqProcess.setForestLands(
                     Arrays.asList(mapper.readValue(forestJson, ForestLand[].class)));
+                
+                // TEMP DEBUG — remove after diagnosing
+                for (ForestLand fl : landAcqProcess.getForestLands()) {
+                    System.out.println("DEBUG forest section=" + fl.getSection() 
+                        + " tdc=" + fl.getSectionTdc() 
+                        + " length=" + fl.getSectionLengthKm()
+                        + " start=" + fl.getStationStart()
+                        + " end=" + fl.getStationEnd()
+                        + " district=" + fl.getDistrict());
+                }
             }
 
             if (landAcqProcess.getId() == null) {

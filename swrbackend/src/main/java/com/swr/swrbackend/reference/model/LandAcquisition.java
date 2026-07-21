@@ -50,6 +50,16 @@ public class LandAcquisition {
 	
 	private Double agriculture_tree_nos,forest_tree_nos;
 	
+	private String land_Type;
+
+	public String getLand_Type() {
+	    return land_Type;
+	}
+
+	public void setLand_Type(String land_Type) {
+	    this.land_Type = land_Type;
+	}
+	
 	public String getBalance_area() {
 		return balance_area;
 	}

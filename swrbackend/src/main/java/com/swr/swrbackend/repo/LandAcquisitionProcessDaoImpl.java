@@ -1153,7 +1153,7 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	                        ForestLand fl = new ForestLand();
 	                        fl.setSection(rs4.getString("section"));
 	                        fl.setSectionTdc(rs4.getString("section_tdc"));
-	                        fl.setSectionLengthKm(rs4.getFloat("section_length_km"));
+	                        fl.setSectionLengthKm(rs4.getDouble("section_length_km"));
 	                        fl.setStationStart(rs4.getString("station_start"));
 	                        fl.setStationEnd(rs4.getString("station_end"));
 	                        fl.setState(rs4.getString("state"));

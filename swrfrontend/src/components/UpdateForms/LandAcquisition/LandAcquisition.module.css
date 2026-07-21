@@ -102,3 +102,23 @@
     min-width: auto !important;
   }
 }
+
+.searchBox {
+  display: flex;
+  align-items: center;
+  margin-left: auto;   /* pushes it to the right within the flex row */
+  width: 220px;         /* was likely full-width or ~350px before */
+}
+
+.searchInputSmall {
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-bottom: 2px solid #c0392b; /* matches the red underline in screenshot 3 */
+  font-size: 0.85rem;
+}
+
+.searchInputSmall:focus {
+  outline: none;
+  border-bottom-color: #a93226;
+}

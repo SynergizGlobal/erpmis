@@ -165,7 +165,7 @@ const STAGE_STATUS_OPTIONS = [
   { value: "Issued",     label: "Issued"      },
 ];
 
-function PrivateAdditionalSection({ register, control, watch, setValue, initialTreeRows}) {
+function PrivateAdditionalSection({ register, control, watch, setValue, initialTreeRows, stageStatusOptions}) {
   const [addedTreeTypes, setAddedTreeTypes] = useState([]);
   const [treeRows,       setTreeRows]       = useState([]);
   const watchedActType = watch("private_act_type");
@@ -279,13 +279,14 @@ function PrivateAdditionalSection({ register, control, watch, setValue, initialT
               <tr key={stage.dateName}>
                 <td><strong>{stage.label}</strong></td>
                 <td><input {...register(stage.dateName)} type="date" className="form-control" /></td>
-                <td>
-                  <select {...register(stage.statusName)} className="form-select" style={{ width: "100%" }}>
-                    {STAGE_STATUS_OPTIONS.map(o => (
-                      <option key={o.value} value={o.value}>{o.label}</option>
-                    ))}
-                  </select>
-                </td>
+				<td>
+				  <select {...register(stage.statusName)} className="form-select" style={{ width: "100%" }}>
+				    <option value="">Select</option>
+				    {stageStatusOptions.map(o => (
+				      <option key={o.value} value={o.value}>{o.label}</option>
+				    ))}
+				  </select>
+				</td>
                 <td>
                   <input {...register(stage.remarksName)} type="text" className="form-control" placeholder="Remarks" />
                 </td>
@@ -613,6 +614,34 @@ function CompensationCalc({ register, watch, treeRows }) {
 }
 
 // ─────────────────────────────────────────────
+// ATTACHMENT FILE CELL — shows new file name, or download link for saved file
+// ─────────────────────────────────────────────
+function AttachmentFileDisplay({ newFileName, savedFileName }) {
+  if (newFileName) {
+    return (
+      <p style={{ marginTop: "6px", fontSize: "0.9rem", color: "#475569" }}>
+        {newFileName}
+      </p>
+    );
+  }
+  if (savedFileName) {
+    const url = `${API_BASE_URL}/land-acquisition/download-la-file?filename=${encodeURIComponent(savedFileName)}`;
+    return (
+		<a    
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Click to download"
+        style={{ marginTop: "6px", fontSize: "0.9rem", color: "#2563eb", textDecoration: "underline", display: "block", wordBreak: "break-all" }}
+      >
+        {savedFileName}
+      </a>
+    );
+  }
+  return null;
+}
+
+// ─────────────────────────────────────────────
 // MAIN FORM
 // ─────────────────────────────────────────────
 export default function LandAcquisitionForm() {
@@ -638,6 +667,8 @@ export default function LandAcquisitionForm() {
   const [villageOptions,     setVillageOptions]     = useState([]);
   const [landSectionData,    setLandSectionData]    = useState([]);
   const [initialTreeRows, setInitialTreeRows] = useState([]);
+  const [categoryOptions, setCategoryOptions] = useState([]);
+  const [stageStatusOptions, setStageStatusOptions] = useState([]);
 
   const isPrefillingRef = useRef(false);
   const {
@@ -812,6 +843,24 @@ export default function LandAcquisitionForm() {
       console.error("SubCategory error:", err);
     }
   };
+  
+  useEffect(() => {
+    const fetchStageStatusList = async () => {
+      try {
+        const res = await api.get(
+          `${API_BASE_URL}/land-acquisition/form/ajax/getStatusList`,
+          { withCredentials: true }
+        );
+        const options = (res.data || [])
+          .filter(s => s.status)
+          .map(s => ({ value: s.status, label: s.status }));
+        setStageStatusOptions(options);
+      } catch (err) {
+        console.error("Stage status list error:", err);
+      }
+    };
+    fetchStageStatusList();
+  }, []);
 
   useEffect(() => { fetchSubCategories(selectedTypeOfLand?.value); }, [selectedTypeOfLand]);
   useEffect(() => {
@@ -865,12 +914,13 @@ export default function LandAcquisitionForm() {
   useEffect(() => {
     const load = async () => {
       try {
-        const [projectsRes, statusRes, typesRes, subCatsRes, fileTypesRes] = await Promise.all([
+        const [projectsRes, statusRes, typesRes, subCatsRes, fileTypesRes, landCategoryRes] = await Promise.all([
           api.post(`${API_BASE_URL}/land-acquisition/form/ajax/getProjectsList`,            {}, { withCredentials: true }),
           api.get( `${API_BASE_URL}/land-acquisition/form/ajax/getLaLandStatus`,                { withCredentials: true }),
           api.post(`${API_BASE_URL}/land-acquisition/form/ajax/getLandsListForLAForm`,      {}, { withCredentials: true }),
           api.post(`${API_BASE_URL}/land-acquisition/form/ajax/getSubCategorysListForLAForm`, {}, { withCredentials: true }),
           api.get( `${API_BASE_URL}/land-acquisition/form/ajax/getLaFileType`,                  { withCredentials: true }),
+          api.get( `${API_BASE_URL}/land-acquisition/form/ajax/getLandCategoryList`,            { withCredentials: true }),
         ]);
         setProjectOptions((projectsRes.data || []).map(p => ({ value: p.project_id, label: `${p.project_id} - ${p.project_name || ""}` })));
         setStatusOptions( (statusRes.data   || []).map(s => ({ value: s.la_land_status, label: s.la_land_status })));
@@ -879,6 +929,12 @@ export default function LandAcquisitionForm() {
         const ft = (Array.isArray(fileTypesRes.data) ? fileTypesRes.data : fileTypesRes.data?.data || [])
           .filter(f => f.la_file_type).map(f => ({ value: f.la_file_type, label: f.la_file_type }));
         setFileTypeOptions(ft.length ? ft : [{ value: "Land Document", label: "Land Document" }]);
+
+		setCategoryOptions(
+		  (landCategoryRes.data || [])
+		    .filter(c => c.category)
+		    .map(c => ({ value: c.category, label: c.category }))
+		);
       } catch (err) { console.error("Dropdown load error:", err); }
     };
     load();
@@ -938,7 +994,9 @@ export default function LandAcquisitionForm() {
             laDocumentNames:     f.name      || "",
             laDocumentFileNames: f.attachment || "",
             laFiles:             ""
-          }));
+          },
+		  { shouldFocus: false }  
+		  ));
         }
       } catch (err) { console.error("Prefill error:", err); }
 	  finally {
@@ -1099,18 +1157,18 @@ export default function LandAcquisitionForm() {
                 {errors.id && <span className="red">Required</span>}
               </div>
 
-              {/* Category (Core/Non-core) */}
-              <div className="form-field">
-                <label>Category <span className="red">*</span></label>
-                <Controller name="land_category" control={control}
-                  render={({ field }) => (
-                    <Select classNamePrefix="react-select"
-                      options={[{ value: "Core", label: "Core" }, { value: "Non-core", label: "Non-core" }]}
-                      placeholder="Select Category" isClearable
-                      value={field.value ? { value: field.value, label: field.value } : null}
-                      onChange={opt => field.onChange(opt?.value || "")} />
-                  )} />
-              </div>
+			  {/* Category */}
+			  <div className="form-field">
+			    <label>Category <span className="red">*</span></label>
+			    <Controller name="land_category" control={control}
+			      render={({ field }) => (
+			        <Select classNamePrefix="react-select"
+			          options={categoryOptions}
+			          placeholder="Select Category" isSearchable isClearable
+			          value={categoryOptions.find(c => c.value === field.value) || null}
+			          onChange={opt => field.onChange(opt?.value || "")} />
+			      )} />
+			  </div>
 
               {/* Section */}
               <div className="form-field">
@@ -1297,7 +1355,7 @@ export default function LandAcquisitionForm() {
             )}
 
 			{landTypeValue === "private" && (
-			  <PrivateAdditionalSection register={register} control={control} watch={watch} setValue={setValue} initialTreeRows={initialTreeRows} />
+			  <PrivateAdditionalSection register={register} control={control} watch={watch} setValue={setValue} initialTreeRows={initialTreeRows}  stageStatusOptions={stageStatusOptions} />
 			)}
 
             {/* ══════════════════════════════════════════
@@ -1339,11 +1397,10 @@ export default function LandAcquisitionForm() {
                               <input id={`file-${index}`} type="file"
                                 {...register(`attachments.${index}.laFiles`)}
                                 className={styles["file-upload-input"]} />
-                              {(watch(`attachments.${index}.laFiles`)?.[0]?.name || watch(`attachments.${index}.laDocumentFileNames`)) && (
-                                <p style={{ marginTop: "6px", fontSize: "0.9rem", color: "#475569" }}>
-                                  {watch(`attachments.${index}.laFiles`)?.[0]?.name || watch(`attachments.${index}.laDocumentFileNames`)}
-                                </p>
-                              )}
+								<AttachmentFileDisplay
+	                                newFileName={watch(`attachments.${index}.laFiles`)?.[0]?.name}
+	                                savedFileName={watch(`attachments.${index}.laDocumentFileNames`)}
+	                              />
                             </div>
                           </td>
                           <td className="text-center d-flex align-center justify-content-center">

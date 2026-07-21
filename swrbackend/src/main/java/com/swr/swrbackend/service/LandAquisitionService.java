@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.swr.swrbackend.DTO.LandAcquisition;
+import com.swr.swrbackend.DTO.LandAcquisition.TreeRow;
 import com.swr.swrbackend.reference.model.LandAcquisitionProcess;
 import com.swr.swrbackend.repo.ILandAquisitionRepo;
 
@@ -91,7 +92,12 @@ public class LandAquisitionService implements ILandAquisitionService {
 	public List<LandAcquisition> getSubCategoryList(LandAcquisition obj) throws Exception {
 		return repo.getSubCategoryList(obj);
 	}
-
+	
+	@Override
+	public List<LandAcquisition> getLandCategoryList() throws Exception {
+	    return repo.getLandCategoryList();
+	}
+	
 	@Override
 	public List<LandAcquisition> getLandsList(LandAcquisition obj) throws Exception {
 		return repo.getLandsList(obj);
@@ -196,6 +202,26 @@ public class LandAquisitionService implements ILandAquisitionService {
 	public int getTotalLARecords(LandAcquisition obj, String searchParameter) throws Exception {
 		return repo.getTotalLARecords(obj,searchParameter);
 	}
+	
+	  @Override
+	    public List<LandAcquisition> getPrivateLandExportList(LandAcquisition dObj) throws Exception {
+	        return repo.getPrivateLandExportList(dObj);
+	    }
+
+	    @Override
+	    public List<TreeRow> getPrivateTreesExportList(LandAcquisition dObj) throws Exception {
+	        return repo.getPrivateTreesExportList(dObj);
+	    }
+
+	    @Override
+	    public List<LandAcquisition> getGovernmentLandExportList(LandAcquisition dObj) throws Exception {
+	        return repo.getGovernmentLandExportList(dObj);
+	    }
+
+	    @Override
+	    public List<LandAcquisition> getForestLandExportList(LandAcquisition dObj) throws Exception {
+	        return repo.getForestLandExportList(dObj);
+	    }
 
 	@Override
 	public List<LandAcquisition> getLandAcquisitionProcessList(LandAcquisition obj, int startIndex, int offset,

@@ -3,6 +3,7 @@ package com.swr.swrbackend.repo;
 import java.util.List;
 
 import com.swr.swrbackend.DTO.LandAcquisition;
+import com.swr.swrbackend.DTO.LandAcquisition.TreeRow;
 import com.swr.swrbackend.reference.model.LandAcquisitionProcess;
 
 public interface ILandAquisitionRepo {
@@ -34,6 +35,8 @@ public interface ILandAquisitionRepo {
 	public List<LandAcquisition> getSubCategorysListForLAForm(LandAcquisition obj) throws Exception;
 
 	public List<LandAcquisition> getSubCategoryList(LandAcquisition obj) throws Exception;
+	
+	public List<LandAcquisition> getLandCategoryList() throws Exception;
 
 	public List<LandAcquisition> getLandsList(LandAcquisition obj) throws Exception;
 
@@ -78,6 +81,13 @@ public interface ILandAquisitionRepo {
 	public List<LandAcquisition> getLandProcessProjectsList(LandAcquisition obj) throws Exception;
 
 	public int getTotalLARecords(LandAcquisition obj, String searchParameter) throws Exception;
+	
+	 public List<LandAcquisition> getPrivateLandExportList(LandAcquisition dObj) throws Exception;
+	 
+	 public List<TreeRow> getPrivateTreesExportList(LandAcquisition dObj) throws Exception;
+	 
+	  public  List<LandAcquisition> getGovernmentLandExportList(LandAcquisition dObj) throws Exception;
+	   public  List<LandAcquisition> getForestLandExportList(LandAcquisition dObj) throws Exception;
 
 	public List<LandAcquisition> getLandAcquisitionProcessList(LandAcquisition obj, int startIndex, int offset,
 			String searchParameter) throws Exception;

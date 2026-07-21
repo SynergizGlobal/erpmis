@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import Select from "react-select";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
@@ -52,8 +52,18 @@ export default function LandAcquisitionProcessForm() {
     );
   };
 
+  const loadedIdRef = useRef(null);
+
+  useEffect(() => {
+    if (projects.length && id && loadedIdRef.current !== id) {
+      loadedIdRef.current = id;
+      loadEdit();
+    }
+  }, [projects, id]);
+  
   const loadEdit = async () => {
     if (!id) return;
+	console.log("loadEdit() called at", new Date().toISOString()); // ← ADD THIS
     try {
       const res = await api.get(
         `${API_BASE_URL}/land-acquisition/get-land-acquisition-process/${id}`
@@ -113,7 +123,7 @@ export default function LandAcquisitionProcessForm() {
   };
   useEffect(() => {
     if (projects.length && id) loadEdit();
-  }, [projects, id]);
+  }, [id, projects.length]);
 
   const handleProjectChange = async (selected) => {
     if (!selected?.value) return;
@@ -174,19 +184,19 @@ export default function LandAcquisitionProcessForm() {
 	    const { _showDetails, ...cleanRow } = r;
 	    // only push if at least one field has data
 	    const hasData = Object.values(cleanRow).some(v => v !== null && v !== "" && v !== undefined);
-	    if (hasData) allPrivate.push({ ...sectionInfo, ...cleanRow });
+	    if (hasData) allPrivate.push({ ...cleanRow, ...sectionInfo });
 	  });
 
 	  getLandRows(i, "GOVT").forEach(r => {
 	    const { _showDetails, ...cleanRow } = r;
 	    const hasData = Object.values(cleanRow).some(v => v !== null && v !== "" && v !== undefined);
-	    if (hasData) allGovt.push({ ...sectionInfo, ...cleanRow });
+	    if (hasData) allGovt.push({ ...cleanRow, ...sectionInfo });
 	  });
 
 	  getLandRows(i, "FOREST").forEach(r => {
 	    const { _showDetails, ...cleanRow } = r;
 	    const hasData = Object.values(cleanRow).some(v => v !== null && v !== "" && v !== undefined);
-	    if (hasData) allForest.push({ ...sectionInfo, ...cleanRow });
+	    if (hasData) allForest.push({ ...cleanRow, ...sectionInfo });
 	  });
     });
 

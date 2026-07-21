@@ -274,10 +274,18 @@ export default function LandAcquisition() {
   }, [village, typeOfLand, subCategory, landStatus]);
 
  
+  // Debounced search — fires 400ms after typing pauses, no length restriction
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchData(1, perPage, village, typeOfLand, subCategory, landStatus, search);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // Pagination stays separate — no debounce needed
   useEffect(() => {
     fetchData(page, perPage, village, typeOfLand, subCategory, landStatus, search);
-  }, [search, page, perPage]);
-
+  }, [page, perPage]);
   
   useEffect(() => {
     if (typeOfLand === null) return;
@@ -324,18 +332,61 @@ export default function LandAcquisition() {
   };
 
   // data export function
-    const exportLA = () => {
-  const form = document.getElementById("exportLandAcquisitionForm");
 
-  document.getElementById("exportLa_land_status_fk").value = landStatus?.value || "";
-  document.getElementById("exportVillage").value = village?.value || "";
-  document.getElementById("exportType_of_land").value = typeOfLand?.value || "";
-  document.getElementById("exportSub_category_of_land").value = subCategory?.value || "";
-  document.getElementById("exportsearchStr").value = search || "";
+  const exportLA = async () => {
+    try {
+      setLoading(true);
 
-  form.submit();
-};
+      const params = {
+        la_land_status_fk: landStatus?.value || "",
+        village: village?.value || "",
+        type_of_land: typeOfLand?.value || "",
+        sub_category_of_land: subCategory?.value || "",
+        searchStr: search || "",
+      };
 
+      const res = await api.post(
+        `${API_BASE_URL}/land-acquisition/export-land`,
+        new URLSearchParams(params), // sends as application/x-www-form-urlencoded, matches @ModelAttribute binding
+        {
+          withCredentials: true,
+          responseType: "blob",
+          validateStatus: (status) => status === 200 || status === 204, // don't throw on 204
+        }
+      );
+
+      if (res.status === 204 || !res.data || res.data.size === 0) {
+        showMessage("warning", "No records found to export for the current filters.");
+        return;
+      }
+
+      // Extract filename from Content-Disposition if present, else fall back
+      const disposition = res.headers["content-disposition"];
+      let fileName = "Land_Acquisition_Export.xlsx";
+      if (disposition) {
+        const match = disposition.match(/filename="?([^"]+)"?/);
+        if (match && match[1]) fileName = match[1];
+      }
+
+      const blob = new Blob([res.data], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", fileName);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("Export error:", err);
+      showMessage("error", "Export failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+  
   return (
     <div className={styles.container}>
       {/* Page Heading */}
@@ -368,14 +419,12 @@ export default function LandAcquisition() {
             <button className="btn btn-primary" onClick={handleAdd}>
               <CirclePlus size={16} /> Add
             </button>
-            <button className="btn btn-primary"
-             onClick={(e) => {
-                e.preventDefault(); // <-- IMPORTANT
-                exportLA();
-              }}
-             >
-              <LuCloudDownload size={16} /> Export
-            </button>
+			<button
+			  className="btn btn-primary"
+			  onClick={exportLA}
+			>
+			  <LuCloudDownload size={16} /> Export
+			</button>
           </div>
         </div>
       )}
@@ -462,32 +511,24 @@ export default function LandAcquisition() {
               </select>
               <span> entries</span>
             </div>
-            <div className="searchRow form-field">
-            <input
-              type="text"
-              className="form-control"
-              placeholder="Search..."
-              value={search}
-			  onChange={(e) => {
-			    setSearch(e.target.value);
-			    const value = e.target.value;
-			    if (value.length === 0 || value.length > 2) {
-			      fetchData(1, perPage, village, typeOfLand, subCategory, landStatus, value);
-			    }
-			  }}
-			  onKeyDown={(e) => {
-			    if (e.key === "Enter") fetchData(1, perPage, village, typeOfLand, subCategory, landStatus, search);
-			  }}
-            />
-            <button
-              className="transparent-btn search-btn"
-             onClick={() => fetchData(1, perPage, village, typeOfLand, subCategory, landStatus, search)}
-            >
-              <FaSearch
-                size="16"
-              />
-            </button>
-          </div>
+			<div className={styles.searchBox}>
+			  <input
+			    type="text"
+			    className={`form-control ${styles.searchInputSmall}`}
+			    placeholder="Search..."
+			    value={search}
+			    onChange={(e) => setSearch(e.target.value)}
+			    onKeyDown={(e) => {
+			      if (e.key === "Enter") fetchData(1, perPage, village, typeOfLand, subCategory, landStatus, search);
+			    }}
+			  />
+			  <button
+			    className="transparent-btn search-btn"
+			    onClick={() => fetchData(1, perPage, village, typeOfLand, subCategory, landStatus, search)}
+			  >
+			    <FaSearch size="14" />
+			  </button>
+			</div>
             </div>
 
           {/* Table */}
