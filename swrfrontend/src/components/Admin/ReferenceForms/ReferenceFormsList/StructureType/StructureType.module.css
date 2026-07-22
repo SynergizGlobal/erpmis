@@ -129,3 +129,17 @@
 	cursor: pointer;
 	border : none;
  }
+ 
+ .errorText {
+  color: red;
+  font-size: 13px;
+  margin-top: 4px;
+  display: block;
+}
+.successText {
+  color: green;
+  font-size: 13px;
+  display: block;
+  margin-top: 4px;
+  font-weight: 600;
+}
