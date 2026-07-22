@@ -1,0 +1,356 @@
+/* WorkRFI.module.css — matches dashboard theme */
+
+.pageWrapper {
+    padding: 24px 32px;
+    background: #F3F4F6;
+    min-height: 100%;
+}
+
+.formCard {
+    background: #ffffff;
+    border: 1px solid #E5E7EB;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(16, 30, 54, 0.06);
+    padding: 32px 40px;
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #111827;
+    margin: 0 0 28px;
+    padding-bottom: 14px;
+    border-bottom: 2px solid #1E3A5F;
+    display: inline-block;
+}
+
+/* ── field grids ── */
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    column-gap: 32px;
+    row-gap: 20px;
+    margin-bottom: 20px;
+}
+
+.gridTwo {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    column-gap: 32px;
+    row-gap: 20px;
+    margin-bottom: 14px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+}
+
+.fieldLabel {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: #6B7280;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+}
+
+.select,
+.input {
+    border: 1px solid #D1D5DB;
+    border-radius: 8px;
+    background: #ffffff;
+    padding: 9px 12px;
+    font-size: 13px;
+    color: #111827;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.select {
+    cursor: pointer;
+}
+
+.select:disabled,
+.input:disabled {
+    background: #F3F4F6;
+    color: #9CA3AF;
+    cursor: not-allowed;
+}
+
+.select:focus,
+.input:focus {
+    border-color: #1E3A5F;
+    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
+}
+
+/* ── add-row button ── */
+
+.addRowWrap {
+    margin-bottom: 22px;
+}
+
+.btnAddRow {
+    background: #EFF6FF;
+    color: #1E3A5F;
+    border: 1px solid #1E3A5F;
+    border-radius: 8px;
+    padding: 7px 16px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.btnAddRow:hover:not(:disabled) {
+    background: #1E3A5F;
+    color: #ffffff;
+}
+
+.btnAddRow:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* ── Yes/No toggle groups ── */
+
+.toggleField {
+    margin-bottom: 20px;
+}
+
+.toggleLabel {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: #6B7280;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 8px;
+}
+
+.toggleGroup {
+    display: flex;
+    gap: 20px;
+    border: 1px solid #D1D5DB;
+    border-radius: 8px;
+    padding: 10px 16px;
+    width: fit-content;
+    background: #F9FAFB;
+}
+
+.radioOption {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: #374151;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.radioOption input {
+    accent-color: #1E3A5F;
+    cursor: pointer;
+}
+
+/* ── BOQ row ── */
+
+.boqRow {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 32px;
+    align-items: start;
+    margin-bottom: 20px;
+}
+
+.boqRow .field {
+    max-width: 320px;
+}
+
+/* ── description ── */
+
+.descriptionWrap {
+    margin-bottom: 28px;
+}
+
+.descriptionBox {
+    width: 100%;
+    max-width: 460px;
+    border: 1px solid #D1D5DB;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #111827;
+    resize: vertical;
+    font-family: inherit;
+    background: #ffffff;
+}
+
+.descriptionBox:focus {
+    outline: none;
+    border-color: #1E3A5F;
+    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
+}
+
+/* ── activity table ── */
+
+.activityTable {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 28px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #E5E7EB;
+}
+
+.activityTable thead tr {
+    background: #1E3A5F;
+}
+
+.activityTable th {
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    padding: 11px 14px;
+    text-align: left;
+}
+
+.colSNo {
+    width: 60px;
+    text-align: center;
+}
+
+.colAction {
+    width: 44px;
+}
+
+.activityTable td {
+    padding: 11px 14px;
+    font-size: 13px;
+    color: #111827;
+    background: #ffffff;
+    border-bottom: 1px solid #F3F4F6;
+}
+
+.activityTable tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.activityTable tbody tr:hover td {
+    background: #F0F9FF;
+}
+
+.qtyInput {
+    width: 100%;
+    border: 1px solid #D1D5DB;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    background: #ffffff;
+}
+
+.qtyInput:focus {
+    outline: none;
+    border-color: #1E3A5F;
+    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
+}
+
+.removeRowBtn {
+    background: none;
+    border: none;
+    color: #EF4444;
+    font-size: 13px;
+    cursor: pointer;
+    padding: 2px 6px;
+}
+
+.removeRowBtn:hover {
+    color: #b91c1c;
+}
+
+.emptyRow {
+    text-align: center;
+    color: #9CA3AF;
+    font-style: italic;
+    padding: 22px !important;
+    background: #F9FAFB !important;
+    font-size: 13px !important;
+}
+
+/* ── action buttons ── */
+
+.actionsRow {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.btnCreate {
+    background: #1E3A5F;
+    color: #fff;
+    border: none;
+    padding: 9px 26px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.btnCreate:hover {
+    background: #162d4a;
+}
+
+.btnCancel {
+    background: #fff;
+    color: #374151;
+    border: 1px solid #D1D5DB;
+    padding: 9px 26px;
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.btnCancel:hover {
+    background: #F9FAFB;
+}
+
+.btnCreate:disabled,
+.btnCancel:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* ── responsive ── */
+
+@media (max-width: 900px) {
+    .grid,
+    .gridTwo {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .boqRow {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 560px) {
+    .grid,
+    .gridTwo {
+        grid-template-columns: 1fr;
+    }
+    .formCard {
+        padding: 24px 20px;
+    }
+    .actionsRow {
+        justify-content: stretch;
+    }
+    .btnCreate,
+    .btnCancel {
+        flex: 1;
+    }
+}

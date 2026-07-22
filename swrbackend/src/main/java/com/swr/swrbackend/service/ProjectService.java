@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.Project;
 import com.swr.swrbackend.DTO.Training;
+import com.swr.swrbackend.DTO.UserProjectCount;
 import com.swr.swrbackend.DTO.Year;
 import com.swr.swrbackend.dms.common.CommonUtil;
 import com.swr.swrbackend.dms.dto.ProjectDTO;
@@ -177,5 +178,11 @@ public class ProjectService implements IProjectService {
 	@Override
 	public List<Contract> getOrganizationChart() throws Exception {
 	    return projectRepository.getOrganizationChart();
+	}
+
+
+	@Override
+	public List<UserProjectCount> getUsersByType() throws Exception {
+		return projectRepository.getUsersByType();
 	}
 }

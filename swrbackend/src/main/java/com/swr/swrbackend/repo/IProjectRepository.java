@@ -5,6 +5,7 @@ import java.util.List;
 import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.Project;
 import com.swr.swrbackend.DTO.Training;
+import com.swr.swrbackend.DTO.UserProjectCount;
 import com.swr.swrbackend.DTO.Year;
 
 public interface IProjectRepository {
@@ -51,5 +52,7 @@ public interface IProjectRepository {
 		boolean isProjectNameDuplicate(String projectName, String excludeId) throws Exception;
 
 		public List<Contract> getOrganizationChart()  throws Exception;
+		
+		public List<UserProjectCount> getUsersByType() throws Exception;
 
 }

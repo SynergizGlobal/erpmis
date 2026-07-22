@@ -14,10 +14,10 @@ import java.net.URL;
 @RequestMapping("/tableau")
 public class TableauController {
 
-    @Value("${tableau.server.url:http://10.48.192.7:8000}")
+    @Value("${tableau.server.url:http://10.48.192.10:8000}")
     private String tableauServerUrl; 
 
-    @Value("${tableau.trusted.username:SynTrack}")
+    @Value("${tableau.trusted.username:admin}")
     private String tableauUsername; 
 
     @PostMapping("/ticket")

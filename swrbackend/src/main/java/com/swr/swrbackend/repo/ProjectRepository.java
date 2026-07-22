@@ -32,6 +32,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.Project;
 import com.swr.swrbackend.DTO.Training;
+import com.swr.swrbackend.DTO.UserProjectCount;
 import com.swr.swrbackend.DTO.Year;
 import com.swr.swrbackend.common.CommonConstants;
 import com.swr.swrbackend.common.CommonConstants2;
@@ -1655,6 +1656,42 @@ public class ProjectRepository implements IProjectRepository {
 
 	        obj.setProject_id(rs.getString("project_id"));
 	        obj.setProject_name(rs.getString("project_name"));
+
+	        return obj;
+	    });
+	}
+	
+	@Override
+	public List<UserProjectCount> getUsersByType() throws Exception {
+
+	    String sql = """
+	        SELECT *
+	        FROM vw_user_project_counts
+	        ORDER BY
+	            CASE user_type_fk
+	                WHEN 'CAO' THEN 1
+	                WHEN 'HOD' THEN 2
+	                WHEN 'DyHOD' THEN 3
+	                ELSE 4
+	            END,
+	            CAST(split_part(user_id, '_', 3) AS INTEGER)
+	        """;
+
+	    return jdbcTemplate.query(sql, (rs, rowNum) -> {
+
+	        UserProjectCount obj = new UserProjectCount();
+
+	        obj.setUserId(rs.getString("user_id"));
+	        obj.setUserName(rs.getString("user_name"));
+	        obj.setDesignation(rs.getString("designation"));
+	        obj.setUserTypeFk(rs.getString("user_type_fk"));
+	        obj.setReportingToIdSrfk(rs.getString("reporting_to_id_srfk"));
+
+	        obj.setProjectId(rs.getString("project_id"));
+	        obj.setProjectName(rs.getString("project_name"));
+	        obj.setProjectTypeName(rs.getString("project_type_name"));
+
+	        obj.setProjectCount(rs.getInt("project_count"));
 
 	        return obj;
 	    });

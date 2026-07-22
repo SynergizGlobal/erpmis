@@ -465,7 +465,7 @@ public class UserDao implements IUserDao {
 	public List<User> getUserReportingToList(User obj) throws Exception {
 		List<User> objsList = null;
 		try {
-			String qry = "select user_id,designation,user_name FROM \"user\" u where u.user_name not like '%user%' and u.pmis_key_fk not like '%SGS%' ";
+			String qry = "select user_id,designation,user_name FROM \"user\" u where 1=1 ";
 			int arrSize = 0;
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDepartment_fk())
 					&& CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())) {
