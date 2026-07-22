@@ -38,24 +38,41 @@ public class DrawingTypeDaoImpl implements DrawingTypeDao{
 
 	@Override
 	public boolean addDrawingType(TrainingType obj) throws Exception {
-		boolean flag = false;
-		try {
 
-			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
+	    NamedParameterJdbcTemplate jdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
 
-			String insertQry = "INSERT INTO drawing_type (drawing_type,drawing_type_code) VALUES (:drawing_type,:drawing_code)";
-			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			int count = namedParamJdbcTemplate.update(insertQry, paramSource);
+	    try {
 
-			if(count > 0) {
-				flag = true;
-			}
+	        BeanPropertySqlParameterSource paramSource =
+	                new BeanPropertySqlParameterSource(obj);
 
-		}catch(Exception e){ 
-			e.printStackTrace();
-			throw new Exception(e);
-		}
-		return flag;
+	        // Check duplicate Drawing Type or Drawing Code
+	        String checkQry =
+	                "SELECT COUNT(*) FROM drawing_type " +
+	                "WHERE LOWER(drawing_type) = LOWER(:drawing_type) " +
+	                "OR LOWER(drawing_type_code) = LOWER(:drawing_code)";
+
+	        Integer duplicateCount = jdbcTemplate.queryForObject(
+	                checkQry,
+	                paramSource,
+	                Integer.class);
+
+	        if (duplicateCount != null && duplicateCount > 0) {
+	            return false;
+	        }
+
+	        String insertQry =
+	                "INSERT INTO drawing_type (drawing_type, drawing_type_code) " +
+	                "VALUES (:drawing_type, :drawing_code)";
+
+	        int count = jdbcTemplate.update(insertQry, paramSource);
+
+	        return count > 0;
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        throw new Exception(e);
+	    }
 	}
 
 	@Override

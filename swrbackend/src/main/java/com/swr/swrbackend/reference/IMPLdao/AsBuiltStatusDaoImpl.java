@@ -153,25 +153,38 @@ public class AsBuiltStatusDaoImpl implements AsBuiltStatusDao{
 	}
 
 
-
 	@Override
 	public boolean addAsBuiltStatus(TrainingType obj) throws Exception {
-		boolean flag = false;
-		try {
-			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
-			String insertQry = "INSERT INTO as_built_status"
-					+ "( as_built_status) VALUES (:as_built_status)";
-			
-			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			int count = namedParamJdbcTemplate.update(insertQry, paramSource);			
-			if(count > 0) {
-				flag = true;
-			}
-		}catch(Exception e){ 
-			e.printStackTrace();
-			throw new Exception(e);
-		}
-		return flag;
+
+	    NamedParameterJdbcTemplate jdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
+
+	    try {
+
+	        String checkQuery = "SELECT COUNT(*) FROM as_built_status "
+	                + "WHERE LOWER(as_built_status) = LOWER(:as_built_status)";
+
+	        BeanPropertySqlParameterSource paramSource =
+	                new BeanPropertySqlParameterSource(obj);
+
+	        Integer count = jdbcTemplate.queryForObject(
+	                checkQuery,
+	                paramSource,
+	                Integer.class);
+
+	        if (count != null && count > 0) {
+	            throw new Exception("As Built Status already exists.");
+	        }
+
+	        String insertQry = "INSERT INTO as_built_status(as_built_status) "
+	                + "VALUES(:as_built_status)";
+
+	        int rows = jdbcTemplate.update(insertQry, paramSource);
+
+	        return rows > 0;
+
+	    } catch (Exception e) {
+	        throw e;
+	    }
 	}
 
 	@Override

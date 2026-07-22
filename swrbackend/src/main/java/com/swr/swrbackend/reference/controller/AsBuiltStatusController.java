@@ -1,11 +1,15 @@
 package com.swr.swrbackend.reference.controller;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.apache.log4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.StringTrimmerEditor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -81,24 +85,35 @@ public class AsBuiltStatusController {
 
 	
 	
-	@RequestMapping(value = "/add-as-built-status", method = {RequestMethod.POST})
+	@RequestMapping(value = "/add-as-built-status", method = RequestMethod.POST)
 	@ResponseBody
-	public ModelAndView addAsBuiltStatus(@ModelAttribute TrainingType obj,RedirectAttributes attributes){
-		ModelAndView model = new ModelAndView();
-		try{
-			model.setViewName("redirect:/as-built-status");
-			boolean flag =  service.addAsBuiltStatus(obj);
-			if(flag) {
-				attributes.addFlashAttribute("success", "Status Added Succesfully.");
-			}
-			else {
-				attributes.addFlashAttribute("error","Adding Status is failed. Try again.");
-			}
-		}catch (Exception e) {
-			attributes.addFlashAttribute("error","Adding Status is failed. Try again.");
-			logger.error("addAsBuiltStatus : " + e.getMessage());
-		}
-		return model;
+	public ResponseEntity<Map<String, String>> addAsBuiltStatus(
+	        @ModelAttribute TrainingType obj) {
+
+	    Map<String, String> response = new HashMap<>();
+
+	    try {
+
+	        boolean flag = service.addAsBuiltStatus(obj);
+
+	        if (flag) {
+	            response.put("message", "Status added successfully.");
+	            return ResponseEntity.ok(response);
+	        }
+
+	        response.put("message", "Adding status failed.");
+	        return ResponseEntity.badRequest().body(response);
+
+	    } catch (Exception e) {
+
+	        if ("As Built Status already exists.".equals(e.getMessage())) {
+	            response.put("message", "As Built Status already exists.");
+	            return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+	        }
+
+	        response.put("message", "Adding status failed.");
+	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+	    }
 	}
 	@RequestMapping(value = "/update-as-built-status", method = {RequestMethod.POST})
 	@ResponseBody

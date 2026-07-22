@@ -30,6 +30,7 @@ export default function DesignExecutives() {
 
 			setRows(json.executivesDetails || []);
 			setProjects(json.projectDetails || []);
+			console.log(json.executivesDetails);
 		} catch (e) {
 			console.error("Failed to load page data", e);
 		}
@@ -122,12 +123,43 @@ export default function DesignExecutives() {
 
 		loadProjectUsers(row.project_id_fk);
 	};
-
+	const assignedExecutives =
+		selectedProject && mode === "add"
+			? rows
+				.filter(r => String(r.project_id_fk) === String(selectedProject))
+				.flatMap(r =>
+					r.user_id
+						? r.user_id.split(",").map(id => id.trim())
+						: []
+				)
+			: [];
 	/* ================= SAVE ================= */
 	const handleSave = async () => {
 		const cleanedExecutives = [
 			...new Set(executiveRows.filter(v => v))
 		];
+
+		const existingExecutives = rows
+			.filter(r => String(r.project_id_fk) === String(selectedProject))
+			.flatMap(r =>
+				r.user_id
+					? r.user_id.split(",").map(id => id.trim())
+					: []
+			);
+
+		const duplicateExecutives = cleanedExecutives.filter(id =>
+			existingExecutives.includes(id)
+		);
+
+		if (duplicateExecutives.length > 0) {
+			const names = duplicateExecutives.map(id => {
+				const user = users.find(u => String(u.user_id) === id);
+				return user ? user.user_name : id;
+			});
+
+			alert(`${names.join(", ")} already assigned to this project.`);
+			return;
+		}
 
 		if (!selectedProject || cleanedExecutives.length === 0) {
 			alert("Please select Project and Executives");
@@ -303,17 +335,22 @@ export default function DesignExecutives() {
 												</option>
 
 												{users.map(u => {
-													const alreadySelected =
-														executiveRows.includes(u.user_id) &&
-														u.user_id !== v;
+													const selectedInCurrentForm =
+														executiveRows.includes(String(u.user_id)) &&
+														String(u.user_id) !== String(v);
+
+													const alreadyAssigned =
+														mode === "add" &&
+														assignedExecutives.includes(String(u.user_id));
 
 													return (
 														<option
 															key={u.user_id}
 															value={u.user_id}
-															disabled={alreadySelected}
+															disabled={selectedInCurrentForm || alreadyAssigned}
 														>
 															{u.designation} - {u.user_name}
+															{alreadyAssigned ? " (Already Assigned)" : ""}
 														</option>
 													);
 												})}

@@ -161,3 +161,9 @@
   width: 120px;
 }
  
+ .errorText {
+  color: red;
+  font-size: 13px;
+  margin-top: 5px;
+  display: block;
+}
