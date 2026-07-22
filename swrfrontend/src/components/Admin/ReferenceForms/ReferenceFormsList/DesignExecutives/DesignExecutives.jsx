@@ -35,6 +35,7 @@ export default function DesignExecutives() {
 			console.error("Failed to load page data", e);
 		}
 	};
+	
 
 	useEffect(() => {
 		fetchDesignExecutives();
