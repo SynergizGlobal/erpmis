@@ -155,10 +155,15 @@ public class DashboardRepository implements IDashboardRepository {
 	}
 	
 	public List<DashboardMenuDTO> getActiveMenuItems() {
+
 	    String mainMenuSql = """
-	        SELECT menu_id, menu_name, url, has_sub_menu
+	        SELECT menu_id,
+	               menu_name,
+	               url,
+	               has_sub_menu
 	        FROM dashboard_menu
-	        WHERE status = 1 and level_type='Project'
+	        WHERE status = TRUE
+	          AND level_type = 'Project'
 	        ORDER BY priority
 	        """;
 
@@ -172,14 +177,20 @@ public class DashboardRepository implements IDashboardRepository {
 	    });
 
 	    String subMenuSql = """
-	        SELECT sub_menu_id, menu_id AS menu_id_fk, sub_menu_name, url
+	        SELECT sub_menu_id,
+	               menu_id AS menu_id_fk,
+	               sub_menu_name,
+	               url
 	        FROM dashboard_sub_menu
-	        WHERE status = 1 and level_type='Project' AND menu_id = ?
+	        WHERE status = TRUE
+	          AND level_type = 'Project'
+	          AND menu_id = ?
 	        ORDER BY priority
 	        """;
 
 	    for (DashboardMenuDTO menu : menuList) {
-	        List<DashboardSubMenuDTO> subMenuList = jdbcTemplate.query(subMenuSql,
+	        List<DashboardSubMenuDTO> subMenuList = jdbcTemplate.query(
+	            subMenuSql,
 	            new Object[]{menu.getMenuId()},
 	            (rs, rowNum) -> {
 	                DashboardSubMenuDTO sub = new DashboardSubMenuDTO();
@@ -188,6 +199,7 @@ public class DashboardRepository implements IDashboardRepository {
 	                sub.setUrl(rs.getString("url"));
 	                return sub;
 	            });
+
 	        menu.setSubMenus(subMenuList);
 	    }
 
@@ -197,42 +209,53 @@ public class DashboardRepository implements IDashboardRepository {
 
 	    StringBuilder sql = new StringBuilder();
 
-	    sql.append("SELECT url FROM ( ");
+	    sql.append("""
+	        SELECT url
+	        FROM (
+	            SELECT
+	                dm.url,
+	                dm.level_type,
+	                dm.menu_name
+	            FROM dashboard_menu dm
+	            WHERE dm.active = TRUE
+	              AND dm.status = TRUE
 
-	    // Main menu
-	    sql.append("SELECT dm.url, dm.level_type, dm.menu_name ");
-	    sql.append("FROM dashboard_menu dm ");
-	    sql.append("WHERE dm.active = 1 AND dm.status = 1 ");
+	            UNION ALL
 
-	    sql.append("UNION ALL ");
-
-	    // Sub menu
-	    sql.append("SELECT dsm.url, dm.level_type, dsm.sub_menu_name as menu_name ");
-	    sql.append("FROM dashboard_sub_menu dsm ");
-	    sql.append("JOIN dashboard_menu dm ON dm.menu_id = dsm.menu_id ");
-	    sql.append("WHERE dsm.active = 1 AND dsm.status = 1 ");
-
-	    sql.append(") AS combined WHERE 1=1 ");
+	            SELECT
+	                dsm.url,
+	                dm.level_type,
+	                dsm.sub_menu_name AS menu_name
+	            FROM dashboard_sub_menu dsm
+	            INNER JOIN dashboard_menu dm
+	                ON dm.menu_id = dsm.menu_id
+	            WHERE dsm.active = TRUE
+	              AND dsm.status = TRUE
+	        ) combined
+	        WHERE 1 = 1
+	        """);
 
 	    List<Object> params = new ArrayList<>();
 
-	    if (levelType != null && !levelType.isEmpty()) {
+	    if (levelType != null && !levelType.trim().isEmpty()) {
 	        sql.append(" AND level_type = ? ");
 	        params.add(levelType);
 	    }
 
-	    if (menuName != null && !menuName.isEmpty()) {
+	    if (menuName != null && !menuName.trim().isEmpty()) {
 	        sql.append(" AND menu_name = ? ");
 	        params.add(menuName);
 	    }
 
-	    return jdbcTemplate.query(sql.toString(), params.toArray(), (rs, rowNum) -> {
-	        DashboardMenuDTO dto = new DashboardMenuDTO();
-	        dto.setUrl(rs.getString("url"));
-	        return dto;
-	    });
+	    return jdbcTemplate.query(
+	        sql.toString(),
+	        params.toArray(),
+	        (rs, rowNum) -> {
+	            DashboardMenuDTO dto = new DashboardMenuDTO();
+	            dto.setUrl(rs.getString("url"));
+	            return dto;
+	        });
 	}
-
 	@Override
 	public List<Project> getDailyProgressReport(String date,String projectId) {
 		 String sql = "SELECT * FROM dbo.fn_daily_progress_report(?,?)  ORDER BY\n"

@@ -22,20 +22,21 @@ export default function Admin() {
           ref={menuRef}
         >
     {!isSubRoute && (
-      <div className={styles.adminMenuListInner}>
-        <div className={styles.adminMenuList}>
-          <div className={styles.menuItem}><Link to="left-menu">Overview Dashboards</Link></div>
-          <div className={styles.menuItem}><Link to="users">Users</Link></div>
-          <div className={styles.menuItem}><Link to="dashboards-menu-submenu">Dashboards</Link></div>
-          <div className={styles.menuItem}><Link to="access-forms">Forms</Link></div>
-          <div className={styles.menuItem}><Link to="access-reports">Reports</Link></div>
-          <div className={styles.menuItem}><Link to="web-links">Web Links</Link></div>
-          <div className={styles.menuItem}><Link to="template-upload">Template Upload</Link></div>
-          <div className={styles.menuItem} style={{ display: "none" }}><Link to="user-manuals">WR PMIS Manuals</Link></div>
-          <div className={styles.menuItem}><Link to="reference-forms">Reference Forms</Link></div>
-          <div className={styles.menuItem}><Link to="delete-activities">Delete Activities</Link></div>
-        </div>
-      </div>
+		<div className={styles.adminMenuListInner}>
+		  <div className={styles.adminMenuList}>
+		    <div className={styles.menuItem}><Link to="left-menu">Overview Dashboards</Link></div>
+		    <div className={styles.menuItem}><Link to="users">Users</Link></div>
+		    <div className={styles.menuItem}><Link to="dashboards-menu-submenu">Dashboards</Link></div>
+		    <div className={styles.menuItem}><Link to="access-forms">Forms</Link></div>
+		    <div className={styles.menuItem}><Link to="access-reports">Reports</Link></div>
+		    <div className={styles.menuItem}><Link to="/faq">FAQ</Link></div>
+		    <div className={styles.menuItem}><Link to="template-upload">Template Upload</Link></div>
+		    <div className={styles.menuItem} style={{ display: "none" }}><Link to="user-manuals">WR PMIS Manuals</Link></div>
+		    <div className={styles.menuItem}><Link to="reference-forms">Reference Forms</Link></div>
+		    <div className={styles.menuItem}><Link to="delete-activities">Delete Activities</Link></div>
+		  
+		  </div>
+		</div>
     )}
       <Outlet />
     </div>

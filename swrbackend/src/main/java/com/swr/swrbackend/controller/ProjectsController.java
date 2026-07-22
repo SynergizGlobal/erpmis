@@ -25,6 +25,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.FileFormatModel;
 import com.swr.swrbackend.DTO.Project;
+import com.swr.swrbackend.DTO.UserProjectCount;
 import com.swr.swrbackend.DTO.Year;
 import com.swr.swrbackend.dms.dto.ProjectDTO;
 import com.swr.swrbackend.entity.User;
@@ -98,6 +99,12 @@ public class ProjectsController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                                  .body("Error fetching projects: " + e.getMessage());
         }
+    }
+    
+
+    @GetMapping("/api/usersByType")
+    public ResponseEntity<List<UserProjectCount>> getUsersByType() throws Exception {
+        return ResponseEntity.ok(projectService.getUsersByType());
     }
     
     @GetMapping("/api/getProjectListByType")

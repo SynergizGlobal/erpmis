@@ -443,17 +443,21 @@ public class FormsAccessDaoImpl implements FormsAccessDao{
 
 	@Override
 	public List<Form> getUsersInFormAccess(Form obj) throws Exception {
-		List<Form> objsList = null;
-		try {
-			String qry = "select user_id as access_value_id,user_name as access_value_name FROM [user]";
-			
-			objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Form>(Form.class));			
-		}catch(Exception e){ 
-			throw new Exception(e);
-		}
-		return objsList;
-	}	
-	
+	    List<Form> objsList = null;
+	    try {
+	        String qry = "SELECT user_id AS access_value_id, " +
+	                     "user_name AS access_value_name " +
+	                     "FROM \"user\"";
+
+	        objsList = jdbcTemplate.query(
+	                qry,
+	                new BeanPropertyRowMapper<>(Form.class)
+	        );
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    }
+	    return objsList;
+	}
 	
 	@Override
 	public boolean updateAccessForm(Form obj) throws Exception {
