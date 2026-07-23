@@ -1375,6 +1375,7 @@ public class IssueRepository implements IIssueRepo {
 
 			int arraySize = 0;
 
+			
 			if (obj.getIssueFileNames() != null) {
 				obj.setIssueFileNames(CommonMethods.replaceEmptyByNullInSringArray(obj.getIssueFileNames()));
 
