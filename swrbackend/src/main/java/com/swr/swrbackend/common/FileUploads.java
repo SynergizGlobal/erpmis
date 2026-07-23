@@ -25,8 +25,8 @@ public class FileUploads {
 	            //String fileName = file.getOriginalFilename();	            
 	            File directory = new File(saveDirectory);
                 if (!directory.exists()) {
-                	directory.mkdirs();
-                	boolean flag = OSValidator.isUnix();
+	                	Files.createDirectories(directory.toPath());
+	                	boolean flag = OSValidator.isUnix();
                 	if(flag) {
                     	String perm = "rwxrwxrwx";
     	            	Set<PosixFilePermission> permissions = PosixFilePermissions.fromString(perm);
@@ -34,7 +34,7 @@ public class FileUploads {
                 	}
                 }
                 
-                File file = new File(saveDirectory + fileName);
+                File file = new File(directory, fileName);
                 
                 multipartFile.transferTo(file);
                 
@@ -63,7 +63,7 @@ public class FileUploads {
 	                    permissions.add(PosixFilePermission.OTHERS_READ);
 	                    permissions.add(PosixFilePermission.OTHERS_WRITE);
 	                     
-	                    Files.setPosixFilePermissions(Paths.get(saveDirectory + fileName), permissions);
+                    Files.setPosixFilePermissions(file.toPath(), permissions);
 	                }
             	}
 	        }

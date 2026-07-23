@@ -1,10 +1,24 @@
 package com.swr.swrbackend.common;
 
+import java.nio.file.Paths;
+
 public class CommonConstants2 {
 
 	static UrlGenerator ugObj = new UrlGenerator();
 	static String context_path = ugObj.getContextPath();
-	static String base_path = ugObj.getNGINXFilesBasePath();
+	static String base_path = resolveBasePath();
+
+	private static String resolveBasePath() {
+		String requestBasePath = ugObj.getNGINXFilesBasePath();
+		if (requestBasePath != null && !requestBasePath.isBlank()) {
+			return requestBasePath;
+		}
+
+		// A request is not available during application startup or when the host
+		// is not one of the configured NGINX hosts. Never fall back to a relative
+		// path, because Tomcat may resolve it inside its temporary work directory.
+		return Paths.get(System.getProperty("user.dir"), "file-storage").toString();
+	}
   
 
 	static String user_login_report_mail_id = ugObj.getUser_login_report_mail_id();

@@ -810,34 +810,27 @@ public class IssueRepository implements IIssueRepo {
 	public List<Issue> getIssuesList(Issue obj) throws Exception {
 		List<Issue> objsList = null;
 		try {
-			String qry =
-				    "select issue_id,contract_id_fk,d.department_name,c.contract_short_name,title," +
-				    "TO_CHAR(i.date,'DD-Mon-YY') AS date," +
-				    "location,reported_by,responsible_person,c.department_fk," +
-				    "priority_fk,category_fk,status_fk,corrective_measure," +
-				    "TO_CHAR(i.resolved_date,'DD-Mon-YY') AS resolved_date," +
-				    "escalated_to,i.remarks,contract_name,i.project_id_fk,project_name," +
-				    "i.zonal_railway_fk,r.railway_name," +
-				    "u2.designation as responsible_person_designation," +
-				    "u3.designation as escalated_to_designation," +
-				    "TO_CHAR(i.assigned_date,'DD-Mon-YY') AS assigned_date," +
-				    "c.hod_user_id_fk,c.dy_hod_user_id_fk,created_by_user_id_fk," +
-				    "other_organization," +
-				    "TO_CHAR(i.created_date,'DD-Mon-YY') AS created_date," +
-				    "TO_CHAR(i.escalation_date,'DD-Mon-YY') AS escalation_date," +
-				    "other_org_resposible_person_name," +
-				    "other_org_resposible_person_designation," +
-				    "description,i.modified_by," +
-				    "TO_CHAR(i.modified_date,'DD-MM-YYYY') AS modified_date " +
-				    "from issue i " +
-				    "LEFT JOIN \"user\" u2 ON i.responsible_person = u2.user_id " +
-				    "LEFT JOIN \"user\" u3 ON i.escalated_to = u3.user_id " +
-				    "LEFT JOIN contract c ON i.contract_id_fk = c.contract_id " +
-				    "LEFT JOIN \"user\" u ON c.hod_user_id_fk = u.user_id " +
-				    "LEFT JOIN project p ON c.project_id_fk = p.project_id " +
-				    "LEFT JOIN department d ON c.department_fk = d.department " +
-				    "LEFT JOIN railway r ON i.zonal_railway_fk = r.railway_id " +
-				    "WHERE issue_id IS NOT NULL";
+			String qry = "select issue_id,contract_id_fk,d.department_name,c.contract_short_name,title,"
+					+ "TO_CHAR(i.date,'DD-Mon-YY') AS date,"
+					+ "location,reported_by,responsible_person,c.department_fk,"
+					+ "priority_fk,category_fk,status_fk,corrective_measure,"
+					+ "TO_CHAR(i.resolved_date,'DD-Mon-YY') AS resolved_date,"
+					+ "escalated_to,i.remarks,contract_name,i.project_id_fk,project_name,"
+					+ "i.zonal_railway_fk,r.railway_name," + "u2.designation as responsible_person_designation,"
+					+ "u3.designation as escalated_to_designation,"
+					+ "TO_CHAR(i.assigned_date,'DD-Mon-YY') AS assigned_date,"
+					+ "c.hod_user_id_fk,c.dy_hod_user_id_fk,created_by_user_id_fk," + "other_organization,"
+					+ "TO_CHAR(i.created_date,'DD-Mon-YY') AS created_date,"
+					+ "TO_CHAR(i.escalation_date,'DD-Mon-YY') AS escalation_date," + "other_org_resposible_person_name,"
+					+ "other_org_resposible_person_designation," + "description,i.modified_by,"
+					+ "TO_CHAR(i.modified_date,'DD-MM-YYYY') AS modified_date " + "from issue i "
+					+ "LEFT JOIN \"user\" u2 ON i.responsible_person = u2.user_id "
+					+ "LEFT JOIN \"user\" u3 ON i.escalated_to = u3.user_id "
+					+ "LEFT JOIN contract c ON i.contract_id_fk = c.contract_id "
+					+ "LEFT JOIN \"user\" u ON c.hod_user_id_fk = u.user_id "
+					+ "LEFT JOIN project p ON c.project_id_fk = p.project_id "
+					+ "LEFT JOIN department d ON c.department_fk = d.department "
+					+ "LEFT JOIN railway r ON i.zonal_railway_fk = r.railway_id " + "WHERE issue_id IS NOT NULL";
 			int arrSize = 0;
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				qry = qry + " and project_id_fk = ?";
@@ -1301,64 +1294,64 @@ public class IssueRepository implements IIssueRepo {
 			}
 
 			String insertIssueSql = """
-						            INSERT INTO issue (
-						                contract_id_fk,
-						                project_id_fk,
-						                title,
-						                date,
-						                location,
-						                reported_by,
-						                responsible_person,
-						                priority_fk,
-						                category_fk,
-						                status_fk,
-						                assigned_date,
-						                corrective_measure,
-						                resolved_date,
-						                escalated_to,
-						                remarks,
-						                zonal_railway_fk,
-						                other_organization,
-						                other_org_resposible_person_name,
-						                other_org_resposible_person_designation,
-						                escalation_date,
-						                created_by_user_id_fk,
-						                created_date,
-						                description,
-						                la_id,
-						                structure,
-						                component
-						            )
-						            VALUES (
-						                :contract_id_fk,
-						                :project_id_fk,
-						                :title,
-										:date::date,
-						                :location,
-						                :reported_by,
-						                :responsible_person,
-						                :priority_fk,
-						                :category_fk,
-						                :status_fk,
-										:assigned_date::date,
-						                :corrective_measure,
-										:resolved_date::date,
-						                :escalated_to,
-						                :remarks,
-						                :zonal_railway_fk,
-						                :other_organization,
-						                :other_org_resposible_person_name,
-						                :other_org_resposible_person_designation,
-										:escalation_date::date,
-						                :created_by_user_id_fk,
-						                CURRENT_TIMESTAMP,
-						                :description,
-						                :la_id,
-						                :structure,
-						                :component
-						            )
-						            RETURNING issue_id
-						            """;
+					        INSERT INTO issue (
+					            contract_id_fk,
+					            project_id_fk,
+					            title,
+					            date,
+					            location,
+					            reported_by,
+					            responsible_person,
+					            priority_fk,
+					            category_fk,
+					            status_fk,
+					            assigned_date,
+					            corrective_measure,
+					            resolved_date,
+					            escalated_to,
+					            remarks,
+					            zonal_railway_fk,
+					            other_organization,
+					            other_org_resposible_person_name,
+					            other_org_resposible_person_designation,
+					            escalation_date,
+					            created_by_user_id_fk,
+					            created_date,
+					            description,
+					            la_id,
+					            structure,
+					            component
+					        )
+					        VALUES (
+					            :contract_id_fk,
+					            :project_id_fk,
+					            :title,
+					CAST(NULLIF(TRIM(:date), '') AS DATE),
+					            :location,
+					            :reported_by,
+					            :responsible_person,
+					            :priority_fk,
+					            :category_fk,
+					            :status_fk,
+					CAST(NULLIF(TRIM(:assigned_date), '') AS DATE),
+					            :corrective_measure,
+					CAST(NULLIF(TRIM(:resolved_date), '') AS DATE),
+					            :escalated_to,
+					            :remarks,
+					            :zonal_railway_fk,
+					            :other_organization,
+					            :other_org_resposible_person_name,
+					            :other_org_resposible_person_designation,
+					CAST(NULLIF(TRIM(:escalation_date), '') AS DATE),
+					            :created_by_user_id_fk,
+					            CURRENT_TIMESTAMP,
+					            :description,
+					            :la_id,
+					            :structure,
+					            :component
+					        )
+					        RETURNING issue_id
+					        """;
 
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
 
@@ -1481,14 +1474,13 @@ public class IssueRepository implements IIssueRepo {
 		}
 		return flag;
 	}
-	
 
-	public void sendEmailWithIssueStatusAlert(String issue_id, String issue_status, String reported_by_email_id,
+	/*public void sendEmailWithIssueStatusAlert(String issue_id, String issue_status, String reported_by_email_id,
 			String existing_status_fk, String existing_responsible_person, String existing_escalated_to, String action,
 			String Designation, String User) throws Exception {
-
+	
 		try {
-
+	
 			String emailsQry = "select p.project_name,i.issue_id,zonal_railway_fk,description,date,contractor_name,i.contract_id_fk,i.status_fk,i.reported_by,c.contract_short_name,c.contract_name,i.category_fk,i.priority_fk,i.title,i.location,i.corrective_measure,i.remarks,"
 					+ "u2.designation as responsible_person_designation,u3.designation as escalated_to_designation,"
 					+ "u2.email_id as responsible_person_email_id,u3.email_id as escalated_to_email_id,"
@@ -1759,650 +1751,652 @@ public class IssueRepository implements IIssueRepo {
 					+ "left outer join \"user\" u5 on c.dy_hod_user_id_fk = u5.user_id "
 					+ " left outer join contractor c1 on c1.contractor_id = c.contractor_id_fk "
 					+ "left join project as p on p.project_id = i.project_id_fk \r\n" + "\r\n" + "where issue_id = ? ";
-
+	
 			Object[] pValues = new Object[] { issue_id };
-
+	
 			Issue iObj = (Issue) jdbcTemplate.queryForObject(emailsQry, pValues,
 					new BeanPropertyRowMapper<Issue>(Issue.class));
 			if (!StringUtils.isEmpty(iObj)) {
+	
+				*//*********************************************************************************************/
 
-				/*********************************************************************************************/
-//				NamedParameterJdbcTemplate template = new NamedParameterJdbcTemplate(jdbcTemplate.getDataSource());
-				NamedParameterJdbcTemplate template =
-				        new NamedParameterJdbcTemplate(jdbcTemplate);
-
-				MapSqlParameterSource params = new MapSqlParameterSource();
-				params.addValue("issueId", issue_id);
-
-				Issue issue = template.queryForObject(
-				        emailsQry,
-				        params,
-				        new BeanPropertyRowMapper<>(Issue.class));
-
-				String issueMessageQry = "INSERT INTO messages (message,user_id_fk,redirect_url,created_date,message_type)"
-						+ "VALUES" + "(:message,:user_id_fk,:redirect_url,CURRENT_TIMESTAMP,:message_type)";
-
-				String isuue_status = null;
-				if (!StringUtils.isEmpty(iObj.getStatus_fk())) {
-					isuue_status = iObj.getStatus_fk().toLowerCase();
-				}
-				String message1 = "A new issue against " + iObj.getContract_id_fk() + " has been " + isuue_status
-						+ " to you";
-
-				String message2 = "An issue against " + iObj.getContract_id_fk() + " has been " + isuue_status;
-
-				String message3 = "An issue against " + iObj.getContract_id_fk() + " has been ";
-
-				if ("Assigned".equals(iObj.getStatus_fk()) && !StringUtils.isEmpty(iObj.getResponsible_person_user_id())
-						&& !iObj.getResponsible_person_user_id().equals(existing_responsible_person)) {
-					message3 = message3 + isuue_status;
-				} else if ("Escalated".equals(iObj.getStatus_fk())
-						&& !StringUtils.isEmpty(iObj.getResponsible_person_user_id())
-						&& !Objects.equals(iObj.getEscalated_to_user_id(), existing_escalated_to)) {
-					message3 = message3 + isuue_status;
-				} else {
-					message3 = message3 + "updated";
-				}
-
-				String hod_user_id = "", dy_hod_user_id = "", responsible_person_user_id = "",
-						escalated_to_user_id = "", created_by_user_id = "";
-				if ("Raised".equals(iObj.getStatus_fk())) {
-					hod_user_id = iObj.getContract_hod_user_id();
-					dy_hod_user_id = iObj.getContract_dyhod_user_id();
-					created_by_user_id = iObj.getCreated_by_user_id_fk();
-				} else if ("Assigned".equals(iObj.getStatus_fk())) {
-					responsible_person_user_id = iObj.getResponsible_person_user_id();
-					hod_user_id = iObj.getContract_hod_user_id();
-					dy_hod_user_id = iObj.getContract_dyhod_user_id();
-				} else if ("Escalated".equals(iObj.getStatus_fk())) {
-					escalated_to_user_id = iObj.getEscalated_to_user_id();
-					responsible_person_user_id = iObj.getResponsible_person_user_id();
-					hod_user_id = iObj.getContract_hod_user_id();
-					dy_hod_user_id = iObj.getContract_dyhod_user_id();
-				} else if ("Closed".equals(iObj.getStatus_fk())) {
-					hod_user_id = iObj.getContract_hod_user_id();
-					dy_hod_user_id = iObj.getContract_dyhod_user_id();
-					responsible_person_user_id = iObj.getResponsible_person_user_id();
-					escalated_to_user_id = iObj.getEscalated_to_user_id();
-					created_by_user_id = iObj.getCreated_by_user_id_fk();
-				}
-				String redirect_url = null;
-				if ("Closed".equals(iObj.getStatus_fk())) {
-					redirect_url = "/updateforms/issues/issuesform/" + iObj.getIssue_id();
-				} else {
-					redirect_url = "/updateforms/issues/issuesform/" + iObj.getIssue_id();
-				}
-				String message_type = "Issue";
-
-				if (!StringUtils.isEmpty(iObj.getStatus_fk()) && "Raised".equals(iObj.getStatus_fk())
-						&& !iObj.getStatus_fk().equals(existing_status_fk)) {
-					if (!StringUtils.isEmpty(dy_hod_user_id)) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(dy_hod_user_id);
-						msgObj.setMessage(message1);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(hod_user_id) && !(hod_user_id.equals(created_by_user_id))) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(hod_user_id);
-						msgObj.setMessage(message2);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(created_by_user_id) && !(created_by_user_id.equals(dy_hod_user_id))) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(created_by_user_id);
-						msgObj.setMessage(message2);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-				}
-				if (!StringUtils.isEmpty(iObj.getStatus_fk()) && "Assigned".equals(iObj.getStatus_fk())
-						&& !iObj.getStatus_fk().equals(existing_status_fk)) {
-					if (!StringUtils.isEmpty(hod_user_id)) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(hod_user_id);
-						msgObj.setMessage(message2);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(dy_hod_user_id)) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(dy_hod_user_id);
-						msgObj.setMessage(message2);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(responsible_person_user_id)
-							&& !(responsible_person_user_id.equals(dy_hod_user_id))) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(responsible_person_user_id);
-						msgObj.setMessage(message1);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-				} else if (!StringUtils.isEmpty(iObj.getStatus_fk()) && "Assigned".equals(iObj.getStatus_fk())
-						&& iObj.getStatus_fk().equals(existing_status_fk)
-						&& !StringUtils.isEmpty(iObj.getResponsible_person_user_id())
-						&& iObj.getResponsible_person_user_id().equals(existing_responsible_person)) {
-					if (!StringUtils.isEmpty(responsible_person_user_id)) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(responsible_person_user_id);
-						msgObj.setMessage(message3);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(hod_user_id)) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(hod_user_id);
-						msgObj.setMessage(message3);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(dy_hod_user_id) && !(dy_hod_user_id.equals(responsible_person_user_id))) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(dy_hod_user_id);
-						msgObj.setMessage(message3);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-				} else if (!StringUtils.isEmpty(iObj.getStatus_fk()) && "Assigned".equals(iObj.getStatus_fk())
-						&& iObj.getStatus_fk().equals(existing_status_fk)
-						&& !StringUtils.isEmpty(iObj.getResponsible_person_user_id())
-						&& !iObj.getResponsible_person_user_id().equals(existing_responsible_person)) {
-					if (!StringUtils.isEmpty(responsible_person_user_id)) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(responsible_person_user_id);
-						msgObj.setMessage(message1);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(hod_user_id)) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(hod_user_id);
-						msgObj.setMessage(message3);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(dy_hod_user_id) && !(dy_hod_user_id.equals(responsible_person_user_id))) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(dy_hod_user_id);
-						msgObj.setMessage(message3);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-				}
-
-				if (!StringUtils.isEmpty(iObj.getStatus_fk()) && "Escalated".equals(iObj.getStatus_fk())
-						&& !iObj.getStatus_fk().equals(existing_status_fk)) {
-					if (!StringUtils.isEmpty(escalated_to_user_id)) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(escalated_to_user_id);
-						msgObj.setMessage(message1);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(responsible_person_user_id)) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(responsible_person_user_id);
-						msgObj.setMessage(message2);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(hod_user_id) && !(hod_user_id.equals(escalated_to_user_id))) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(hod_user_id);
-						msgObj.setMessage(message2);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(dy_hod_user_id) && !(dy_hod_user_id.equals(responsible_person_user_id))) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(dy_hod_user_id);
-						msgObj.setMessage(message2);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-				} else if (!StringUtils.isEmpty(iObj.getStatus_fk()) && "Escalated".equals(iObj.getStatus_fk())
-						&& iObj.getStatus_fk().equals(existing_status_fk)
-						&& !StringUtils.isEmpty(iObj.getEscalated_to_user_id())
-						&& !Objects.equals(iObj.getEscalated_to_user_id(), existing_escalated_to)) {
-					if (!StringUtils.isEmpty(escalated_to_user_id)) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(escalated_to_user_id);
-						msgObj.setMessage(message3);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(responsible_person_user_id)) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(responsible_person_user_id);
-						msgObj.setMessage(message3);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(hod_user_id) && !(hod_user_id.equals(escalated_to_user_id))) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(hod_user_id);
-						msgObj.setMessage(message3);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(dy_hod_user_id) && !(dy_hod_user_id.equals(responsible_person_user_id))) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(dy_hod_user_id);
-						msgObj.setMessage(message3);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-				} else if (!StringUtils.isEmpty(iObj.getStatus_fk()) && "Escalated".equals(iObj.getStatus_fk())
-						&& iObj.getStatus_fk().equals(existing_status_fk)
-						&& !StringUtils.isEmpty(iObj.getEscalated_to_user_id())
-						&& !Objects.equals(iObj.getEscalated_to_user_id(), existing_escalated_to)) {
-					if (!StringUtils.isEmpty(escalated_to_user_id)) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(escalated_to_user_id);
-						msgObj.setMessage(message1);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(responsible_person_user_id)) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(responsible_person_user_id);
-						msgObj.setMessage(message3);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(hod_user_id) && !(hod_user_id.equals(escalated_to_user_id))) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(hod_user_id);
-						msgObj.setMessage(message3);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(dy_hod_user_id) && !(dy_hod_user_id.equals(responsible_person_user_id))) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(dy_hod_user_id);
-						msgObj.setMessage(message3);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-				}
-
-				if (!StringUtils.isEmpty(iObj.getStatus_fk()) && "Closed".equals(iObj.getStatus_fk())
-						&& !iObj.getStatus_fk().equals(existing_status_fk)) {
-					if (!StringUtils.isEmpty(hod_user_id) && !(hod_user_id.equals(escalated_to_user_id))) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(hod_user_id);
-						msgObj.setMessage(message2);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(dy_hod_user_id) && !(dy_hod_user_id.equals(responsible_person_user_id))) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(dy_hod_user_id);
-						msgObj.setMessage(message2);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(responsible_person_user_id)) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(responsible_person_user_id);
-						msgObj.setMessage(message2);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(escalated_to_user_id)) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(escalated_to_user_id);
-						msgObj.setMessage(message2);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-					if (!StringUtils.isEmpty(created_by_user_id)) {
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(created_by_user_id);
-						msgObj.setMessage(message2);
-						msgObj.setRedirect_url(redirect_url);
-						msgObj.setMessage_type(message_type);
-						BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
-						template.update(issueMessageQry, paramSource);
-					}
-				}
-
-				/*********************************************************************************************/
-				String mailTo = "";
-				String mailCC = "";
-				String mailBodyHeader = "";
-
-				if ("Raised".equals(iObj.getStatus_fk())) {
-					if (!StringUtils.isEmpty(iObj.getContract_dyhod_email_id())) {
-						mailTo = mailTo + iObj.getContract_dyhod_email_id() + ",";
-					}
-					if (!StringUtils.isEmpty(reported_by_email_id)) {
-						mailCC = mailCC + reported_by_email_id + ",";
-					}
-					if (!StringUtils.isEmpty(iObj.getContract_hod_email_id())) {
-						mailCC = mailCC + iObj.getContract_hod_email_id() + ",";
-					}
-				} else if ("Assigned".equals(iObj.getStatus_fk())) {
-					if (!StringUtils.isEmpty(iObj.getResponsible_person_email_id())) {
-						mailTo = mailTo + iObj.getResponsible_person_email_id() + ",";
-					}
-					if (!StringUtils.isEmpty(iObj.getContract_hod_email_id())) {
-						mailCC = mailCC + iObj.getContract_hod_email_id() + ",";
-					}
-					if (!StringUtils.isEmpty(iObj.getContract_dyhod_email_id())) {
-						mailCC = mailCC + iObj.getContract_dyhod_email_id() + ",";
-					}
-				} else if ("Escalated".equals(iObj.getStatus_fk())) {
-					if (!StringUtils.isEmpty(iObj.getEscalated_to_email_id())) {
-						mailTo = mailTo + iObj.getEscalated_to_email_id() + ",";
-					}
-					if (!StringUtils.isEmpty(iObj.getResponsible_person_email_id())) {
-						mailCC = mailCC + iObj.getResponsible_person_email_id() + ",";
-					}
-					if (!StringUtils.isEmpty(iObj.getContract_hod_email_id())) {
-						mailCC = mailCC + iObj.getContract_hod_email_id() + ",";
-					}
-					if (!StringUtils.isEmpty(iObj.getContract_dyhod_email_id())) {
-						mailCC = mailCC + iObj.getContract_dyhod_email_id() + ",";
-					}
-				} else if ("Closed".equals(iObj.getStatus_fk())) {
-					if (!StringUtils.isEmpty(iObj.getContract_hod_email_id())) {
-						mailTo = mailTo + iObj.getContract_hod_email_id() + ",";
-					}
-					if (!StringUtils.isEmpty(iObj.getContract_dyhod_email_id())) {
-						mailCC = mailCC + iObj.getContract_dyhod_email_id() + ",";
-					}
-					if (!StringUtils.isEmpty(iObj.getEscalated_to_email_id())) {
-						mailCC = mailCC + iObj.getEscalated_to_email_id() + ",";
-					}
-					if (!StringUtils.isEmpty(iObj.getResponsible_person_email_id())) {
-						mailCC = mailCC + iObj.getResponsible_person_email_id() + ",";
-					}
-					if (!StringUtils.isEmpty(iObj.getCreated_by_email_id())) {
-						mailCC = mailCC + iObj.getCreated_by_email_id() + ",";
-					}
-				}
-
-				if (!StringUtils.isEmpty(iObj.getStatus_fk()) && !iObj.getStatus_fk().equals(existing_status_fk)
-						&& !iObj.getStatus_fk().equals("Closed")) {
-					mailBodyHeader = mailBodyHeader + "A new ";
-				} else {
-					mailBodyHeader = mailBodyHeader + "An ";
-				}
-				mailBodyHeader = mailBodyHeader + "issue against ";
-
-				if (!StringUtils.isEmpty(iObj.getContract_id_fk())) {
-					mailBodyHeader = mailBodyHeader + iObj.getContract_id_fk();
-				}
-				mailBodyHeader = mailBodyHeader + " has been ";
-
-				if (!StringUtils.isEmpty(iObj.getStatus_fk()) && !StringUtils.isEmpty(existing_status_fk)
-						&& iObj.getStatus_fk().equals(existing_status_fk)) {
-					if ("Assigned".equals(iObj.getStatus_fk())
-							&& !StringUtils.isEmpty(iObj.getResponsible_person_user_id())
-							&& !iObj.getResponsible_person_user_id().equals(existing_responsible_person)) {
-						mailBodyHeader = mailBodyHeader + isuue_status;
-					} else if ("Escalated".equals(iObj.getStatus_fk())
-							&& !StringUtils.isEmpty(iObj.getResponsible_person_user_id())
-							&& !Objects.equals(iObj.getEscalated_to_user_id(), existing_escalated_to)) {
-						mailBodyHeader = mailBodyHeader + isuue_status;
-					} else {
-						mailBodyHeader = mailBodyHeader + "updated ";
-					}
-				} else {
-					mailBodyHeader = mailBodyHeader + isuue_status;
-					if ("Assigned".equals(iObj.getStatus_fk()) || "Escalated".equals(iObj.getStatus_fk())) {
-						mailBodyHeader = mailBodyHeader + " to you ";
-					}
-				}
-
-				String recipientName = iObj.getPe_name() + "," + iObj.getSse_name() + " and " + iObj.getAen_name();
-
-				if (iObj.getPe_name() == null || iObj.getPe_name().isEmpty() || iObj.getSse_name() == null
-						|| iObj.getSse_name().isEmpty() || iObj.getAen_name() == null || iObj.getAen_name().isEmpty()) {
-					recipientName = iObj.getDyhod_name(); // Use Dyhod_name if any of the previous names are missing
-					mailTo = mailTo + iObj.getContract_dyhod_email_id() + ",";
-				}
-
-				// Add names dynamically to recipientName string
-				if (iObj.getAss_name() != null && !iObj.getAss_name().isEmpty()) {
-					recipientName += ", " + iObj.getAss_name();
-				}
-				if (iObj.getAssr_name() != null && !iObj.getAssr_name().isEmpty()) {
-					recipientName += ", " + iObj.getAssr_name();
-				}
-				if (iObj.getRs_name() != null && !iObj.getRs_name().isEmpty()) {
-					recipientName += ", " + iObj.getRs_name();
-				}
-				if (iObj.getPm_name() != null && !iObj.getPm_name().isEmpty()) {
-					recipientName += ", " + iObj.getPm_name();
-				}
-				if (iObj.getAe_name() != null && !iObj.getAe_name().isEmpty()) {
-					recipientName += ", " + iObj.getAe_name();
-				}
-				if (iObj.getSpe_name() != null && !iObj.getSpe_name().isEmpty()) {
-					recipientName += ", " + iObj.getSpe_name();
-				}
-
-				// Add emails to 'mailTo'
-				if (iObj.getPe_email() != null && !iObj.getPe_email().isEmpty()) {
-					mailTo = mailTo + iObj.getPe_email() + ",";
-				}
-				if (iObj.getAen_mail() != null && !iObj.getAen_mail().isEmpty()) {
-					mailTo = mailTo + iObj.getAen_mail() + ",";
-				}
-				if (iObj.getSse_email() != null && !iObj.getSse_email().isEmpty()) {
-					mailTo = mailTo + iObj.getSse_email() + ",";
-				}
-				if (iObj.getAss_email() != null && !iObj.getAss_email().isEmpty()) {
-					mailTo = mailTo + iObj.getAss_email() + ",";
-				}
-				if (iObj.getAssr_email() != null && !iObj.getAssr_email().isEmpty()) {
-					mailTo = mailTo + iObj.getAssr_email() + ",";
-				}
-				if (iObj.getRs_email() != null && !iObj.getRs_email().isEmpty()) {
-					mailTo = mailTo + iObj.getRs_email() + ",";
-				}
-				if (iObj.getPm_email() != null && !iObj.getPm_email().isEmpty()) {
-					mailTo = mailTo + iObj.getPm_email() + ",";
-				}
-				if (iObj.getAe_email() != null && !iObj.getAe_email().isEmpty()) {
-					mailTo = mailTo + iObj.getAe_email() + ",";
-				}
-				if (iObj.getSpe_email() != null && !iObj.getSpe_email().isEmpty()) {
-					mailTo = mailTo + iObj.getSpe_email() + ",";
-				}
-
-				// Add DyHOD and Contractor to 'CC'
-				if (iObj.getContract_dyhod_email_id() != null && !iObj.getContract_dyhod_email_id().isEmpty()) {
-					mailCC = mailCC + iObj.getContract_dyhod_email_id() + ",";
-				}
-				if (iObj.getContractor_email() != null && !iObj.getContractor_email().isEmpty()) {
-					mailCC = mailCC + iObj.getContractor_email() + ",";
-				}
-				String currentDate = LocalDate.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
-				iObj.setCurdate(currentDate);
-
-				String header = "Dear " + recipientName + ",\r\n" + "\r\n"
-						+ "We would like to inform you that a new issue has been added to the SWR portal by "
-						+ iObj.getContractor_name() + ". Below are the details of the issue:\r\n" + "";
-
-				if ("Raised".equals(iObj.getStatus_fk())) {
-					iObj.setMail_body_header(header);
-					iObj.setHod_name(recipientName);
-				}
-
-				String emailSubject = "SWR Issue Notification - Issue ";
-
-				if (!StringUtils.isEmpty(iObj.getStatus_fk()) && !StringUtils.isEmpty(existing_status_fk)
-						&& iObj.getStatus_fk().equals(existing_status_fk)) {
-					if ("Assigned".equals(iObj.getStatus_fk())
-							&& !StringUtils.isEmpty(iObj.getResponsible_person_user_id())
-							&& !iObj.getResponsible_person_user_id().equals(existing_responsible_person)) {
-						emailSubject = emailSubject + iObj.getStatus_fk();
-					} else if ("Escalated".equals(iObj.getStatus_fk())
-							&& !StringUtils.isEmpty(iObj.getResponsible_person_user_id())
-							&& !Objects.equals(iObj.getEscalated_to_user_id(), existing_escalated_to)) {
-						emailSubject = emailSubject + iObj.getStatus_fk();
-					} else if ("Closed".equals(iObj.getStatus_fk())) {
-						emailSubject = emailSubject + iObj.getStatus_fk();
-					} else {
-						emailSubject = emailSubject + "Updated";
-					}
-				} else {
-					emailSubject = emailSubject + issue_status;
-				}
-
-				iObj.setAction("a new issue has been added");
-				iObj.setActionremarks("0");
-
-				if ("Raised".equals(iObj.getStatus_fk()) && "1".equals(action)) {
-					if (!iObj.getStatus_fk().equals(iObj.getExisting_status_fk())) {
-						emailSubject = "SWR Issue Notification - Issue has Re-Opened";
-						iObj.setAction("issue has been Re-Opened by " + iObj.getContractor_name());
-						iObj.setActionremarks("1");
-					} else {
-						emailSubject = "SWR Issue Notification - Issue Updated";
-						iObj.setAction("issue has been updated by " + User + "(" + Designation + ")");
-						iObj.setActionremarks("0");
-						if (iObj.getContractor_email() != null && !iObj.getContractor_email().isEmpty()) {
-							mailTo = iObj.getContractor_email();
-							iObj.setHod_name(iObj.getContractor_name());
-						}
-					}
-				} else if ("Closed".equals(iObj.getStatus_fk()) && "1".equals(action)) {
-
-					if (!iObj.getStatus_fk().equals(iObj.getExisting_status_fk())) {
-						iObj.setAction("an issue was closed by " + User + "(" + Designation + ")");
-						iObj.setActionremarks("1");
-						if (iObj.getContractor_email() != null && !iObj.getContractor_email().isEmpty()) {
-							mailTo = iObj.getContractor_email();
-							iObj.setHod_name(iObj.getContractor_name());
-						}
-					} else {
-						emailSubject = "SWR Issue Notification - Issue Updated";
-						iObj.setAction("issue has been updated by " + User + "(" + Designation + ")");
-						iObj.setActionremarks("0");
-						if (iObj.getContractor_email() != null && !iObj.getContractor_email().isEmpty()) {
-							mailTo = iObj.getContractor_email();
-							iObj.setHod_name(iObj.getContractor_name());
-						}
-					}
-				} else {
-					iObj.setAction("a new issue has been added to the SWR portal by " + iObj.getContractor_name());
-					iObj.setActionremarks("0");
-				}
-
-				if (!StringUtils.isEmpty(mailTo)) {
-					mailTo = org.apache.commons.lang3.StringUtils.chop(mailTo);
-				}
-
-				if (!StringUtils.isEmpty(mailCC)) {
-					mailCC = org.apache.commons.lang3.StringUtils.chop(mailCC);
-				}
-
-				Mail mail = new Mail();
-				mail.setMailTo(mailTo);
-				mail.setMailCc(mailCC);
-				mail.setMailBcc(CommonConstants.BCC_MAIL);
-				mail.setMailSubject(emailSubject);
-				mail.setTemplateName("IssueStatusAlert.vm");
-
-				System.out.println("========== MAIL DEBUG ==========");
-				System.out.println("MAIL TO   : " + mailTo);
-				System.out.println("MAIL CC   : " + mailCC);
-				System.out.println("MAIL BCC  : " + CommonConstants.BCC_MAIL);
-				System.out.println("SUBJECT   : " + emailSubject);
-				System.out.println("TEMPLATE  : " + "IssueStatusAlert.vm");
-				System.out.println("================================");
-
-				System.out.println("========== MAIL DEBUG ==========");
-				System.out.println("MAIL TO   : " + mailTo);
-				System.out.println("MAIL CC   : " + mailCC);
-				System.out.println("MAIL BCC  : " + CommonConstants.BCC_MAIL);
-				System.out.println("SUBJECT   : " + emailSubject);
-				System.out.println("TEMPLATE  : " + "IssueStatusAlert.vm");
-				System.out.println("================================");
-
-				SimpleDateFormat monthFormat = new SimpleDateFormat("dd-MMM-YYYY");
-				String today_date = monthFormat.format(new Date()).toUpperCase();
-
-				SimpleDateFormat yearFormat = new SimpleDateFormat("YYYY");
-				String current_year = yearFormat.format(new Date()).toUpperCase();
-
-				if (!StringUtils.isEmpty(mailTo)) {
-					logger.error("sendEmailWithIssueStatusAlert() >> Sending mail to " + mailTo + ": Start ");
-					logger.error("sendEmailWithIssueStatusAlert() >> Sending mail CC " + mailCC + ": Start ");
-					emailSender.sendEmailWithIssueStatusAlert(mail, iObj, today_date, current_year);
-					logger.error("sendEmailWithIssueStatusAlert() >> Sending mail to " + mailTo + ": end ");
-					logger.error("sendEmailWithIssueStatusAlert() >> Sending mail CC " + mailCC + ": end ");
-				}
-			}
-		} catch (Exception e) {
-			throw new Exception(e);
-		}
-
+	/*
+	//				NamedParameterJdbcTemplate template = new NamedParameterJdbcTemplate(jdbcTemplate.getDataSource());
+	NamedParameterJdbcTemplate template =
+	new NamedParameterJdbcTemplate(jdbcTemplate);
+	
+	MapSqlParameterSource params = new MapSqlParameterSource();
+	params.addValue("issueId", issue_id);
+	
+	Issue issue = template.queryForObject(
+	emailsQry,
+	params,
+	new BeanPropertyRowMapper<>(Issue.class));
+	
+	String issueMessageQry = "INSERT INTO messages (message,user_id_fk,redirect_url,created_date,message_type)"
+	+ "VALUES" + "(:message,:user_id_fk,:redirect_url,CURRENT_TIMESTAMP,:message_type)";
+	
+	String isuue_status = null;
+	if (!StringUtils.isEmpty(iObj.getStatus_fk())) {
+	isuue_status = iObj.getStatus_fk().toLowerCase();
 	}
+	String message1 = "A new issue against " + iObj.getContract_id_fk() + " has been " + isuue_status
+	+ " to you";
+	
+	String message2 = "An issue against " + iObj.getContract_id_fk() + " has been " + isuue_status;
+	
+	String message3 = "An issue against " + iObj.getContract_id_fk() + " has been ";
+	
+	if ("Assigned".equals(iObj.getStatus_fk()) && !StringUtils.isEmpty(iObj.getResponsible_person_user_id())
+	&& !iObj.getResponsible_person_user_id().equals(existing_responsible_person)) {
+	message3 = message3 + isuue_status;
+	} else if ("Escalated".equals(iObj.getStatus_fk())
+	&& !StringUtils.isEmpty(iObj.getResponsible_person_user_id())
+	&& !Objects.equals(iObj.getEscalated_to_user_id(), existing_escalated_to)) {
+	message3 = message3 + isuue_status;
+	} else {
+	message3 = message3 + "updated";
+	}
+	
+	String hod_user_id = "", dy_hod_user_id = "", responsible_person_user_id = "",
+	escalated_to_user_id = "", created_by_user_id = "";
+	if ("Raised".equals(iObj.getStatus_fk())) {
+	hod_user_id = iObj.getContract_hod_user_id();
+	dy_hod_user_id = iObj.getContract_dyhod_user_id();
+	created_by_user_id = iObj.getCreated_by_user_id_fk();
+	} else if ("Assigned".equals(iObj.getStatus_fk())) {
+	responsible_person_user_id = iObj.getResponsible_person_user_id();
+	hod_user_id = iObj.getContract_hod_user_id();
+	dy_hod_user_id = iObj.getContract_dyhod_user_id();
+	} else if ("Escalated".equals(iObj.getStatus_fk())) {
+	escalated_to_user_id = iObj.getEscalated_to_user_id();
+	responsible_person_user_id = iObj.getResponsible_person_user_id();
+	hod_user_id = iObj.getContract_hod_user_id();
+	dy_hod_user_id = iObj.getContract_dyhod_user_id();
+	} else if ("Closed".equals(iObj.getStatus_fk())) {
+	hod_user_id = iObj.getContract_hod_user_id();
+	dy_hod_user_id = iObj.getContract_dyhod_user_id();
+	responsible_person_user_id = iObj.getResponsible_person_user_id();
+	escalated_to_user_id = iObj.getEscalated_to_user_id();
+	created_by_user_id = iObj.getCreated_by_user_id_fk();
+	}
+	String redirect_url = null;
+	if ("Closed".equals(iObj.getStatus_fk())) {
+	redirect_url = "/updateforms/issues/issuesform/" + iObj.getIssue_id();
+	} else {
+	redirect_url = "/updateforms/issues/issuesform/" + iObj.getIssue_id();
+	}
+	String message_type = "Issue";
+	
+	if (!StringUtils.isEmpty(iObj.getStatus_fk()) && "Raised".equals(iObj.getStatus_fk())
+	&& !iObj.getStatus_fk().equals(existing_status_fk)) {
+	if (!StringUtils.isEmpty(dy_hod_user_id)) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(dy_hod_user_id);
+	msgObj.setMessage(message1);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(hod_user_id) && !(hod_user_id.equals(created_by_user_id))) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(hod_user_id);
+	msgObj.setMessage(message2);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(created_by_user_id) && !(created_by_user_id.equals(dy_hod_user_id))) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(created_by_user_id);
+	msgObj.setMessage(message2);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	}
+	if (!StringUtils.isEmpty(iObj.getStatus_fk()) && "Assigned".equals(iObj.getStatus_fk())
+	&& !iObj.getStatus_fk().equals(existing_status_fk)) {
+	if (!StringUtils.isEmpty(hod_user_id)) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(hod_user_id);
+	msgObj.setMessage(message2);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(dy_hod_user_id)) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(dy_hod_user_id);
+	msgObj.setMessage(message2);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(responsible_person_user_id)
+	&& !(responsible_person_user_id.equals(dy_hod_user_id))) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(responsible_person_user_id);
+	msgObj.setMessage(message1);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	} else if (!StringUtils.isEmpty(iObj.getStatus_fk()) && "Assigned".equals(iObj.getStatus_fk())
+	&& iObj.getStatus_fk().equals(existing_status_fk)
+	&& !StringUtils.isEmpty(iObj.getResponsible_person_user_id())
+	&& iObj.getResponsible_person_user_id().equals(existing_responsible_person)) {
+	if (!StringUtils.isEmpty(responsible_person_user_id)) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(responsible_person_user_id);
+	msgObj.setMessage(message3);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(hod_user_id)) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(hod_user_id);
+	msgObj.setMessage(message3);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(dy_hod_user_id) && !(dy_hod_user_id.equals(responsible_person_user_id))) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(dy_hod_user_id);
+	msgObj.setMessage(message3);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	} else if (!StringUtils.isEmpty(iObj.getStatus_fk()) && "Assigned".equals(iObj.getStatus_fk())
+	&& iObj.getStatus_fk().equals(existing_status_fk)
+	&& !StringUtils.isEmpty(iObj.getResponsible_person_user_id())
+	&& !iObj.getResponsible_person_user_id().equals(existing_responsible_person)) {
+	if (!StringUtils.isEmpty(responsible_person_user_id)) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(responsible_person_user_id);
+	msgObj.setMessage(message1);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(hod_user_id)) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(hod_user_id);
+	msgObj.setMessage(message3);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(dy_hod_user_id) && !(dy_hod_user_id.equals(responsible_person_user_id))) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(dy_hod_user_id);
+	msgObj.setMessage(message3);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	}
+	
+	if (!StringUtils.isEmpty(iObj.getStatus_fk()) && "Escalated".equals(iObj.getStatus_fk())
+	&& !iObj.getStatus_fk().equals(existing_status_fk)) {
+	if (!StringUtils.isEmpty(escalated_to_user_id)) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(escalated_to_user_id);
+	msgObj.setMessage(message1);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(responsible_person_user_id)) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(responsible_person_user_id);
+	msgObj.setMessage(message2);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(hod_user_id) && !(hod_user_id.equals(escalated_to_user_id))) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(hod_user_id);
+	msgObj.setMessage(message2);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(dy_hod_user_id) && !(dy_hod_user_id.equals(responsible_person_user_id))) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(dy_hod_user_id);
+	msgObj.setMessage(message2);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	} else if (!StringUtils.isEmpty(iObj.getStatus_fk()) && "Escalated".equals(iObj.getStatus_fk())
+	&& iObj.getStatus_fk().equals(existing_status_fk)
+	&& !StringUtils.isEmpty(iObj.getEscalated_to_user_id())
+	&& !Objects.equals(iObj.getEscalated_to_user_id(), existing_escalated_to)) {
+	if (!StringUtils.isEmpty(escalated_to_user_id)) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(escalated_to_user_id);
+	msgObj.setMessage(message3);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(responsible_person_user_id)) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(responsible_person_user_id);
+	msgObj.setMessage(message3);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(hod_user_id) && !(hod_user_id.equals(escalated_to_user_id))) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(hod_user_id);
+	msgObj.setMessage(message3);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(dy_hod_user_id) && !(dy_hod_user_id.equals(responsible_person_user_id))) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(dy_hod_user_id);
+	msgObj.setMessage(message3);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	} else if (!StringUtils.isEmpty(iObj.getStatus_fk()) && "Escalated".equals(iObj.getStatus_fk())
+	&& iObj.getStatus_fk().equals(existing_status_fk)
+	&& !StringUtils.isEmpty(iObj.getEscalated_to_user_id())
+	&& !Objects.equals(iObj.getEscalated_to_user_id(), existing_escalated_to)) {
+	if (!StringUtils.isEmpty(escalated_to_user_id)) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(escalated_to_user_id);
+	msgObj.setMessage(message1);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(responsible_person_user_id)) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(responsible_person_user_id);
+	msgObj.setMessage(message3);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(hod_user_id) && !(hod_user_id.equals(escalated_to_user_id))) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(hod_user_id);
+	msgObj.setMessage(message3);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(dy_hod_user_id) && !(dy_hod_user_id.equals(responsible_person_user_id))) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(dy_hod_user_id);
+	msgObj.setMessage(message3);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	}
+	
+	if (!StringUtils.isEmpty(iObj.getStatus_fk()) && "Closed".equals(iObj.getStatus_fk())
+	&& !iObj.getStatus_fk().equals(existing_status_fk)) {
+	if (!StringUtils.isEmpty(hod_user_id) && !(hod_user_id.equals(escalated_to_user_id))) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(hod_user_id);
+	msgObj.setMessage(message2);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(dy_hod_user_id) && !(dy_hod_user_id.equals(responsible_person_user_id))) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(dy_hod_user_id);
+	msgObj.setMessage(message2);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(responsible_person_user_id)) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(responsible_person_user_id);
+	msgObj.setMessage(message2);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(escalated_to_user_id)) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(escalated_to_user_id);
+	msgObj.setMessage(message2);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	if (!StringUtils.isEmpty(created_by_user_id)) {
+	Messages msgObj = new Messages();
+	msgObj.setUser_id_fk(created_by_user_id);
+	msgObj.setMessage(message2);
+	msgObj.setRedirect_url(redirect_url);
+	msgObj.setMessage_type(message_type);
+	BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(msgObj);
+	template.update(issueMessageQry, paramSource);
+	}
+	}
+	
+	*//*********************************************************************************************//*
+																										String mailTo = "";
+																										String mailCC = "";
+																										String mailBodyHeader = "";
+																										
+																										if ("Raised".equals(iObj.getStatus_fk())) {
+																										if (!StringUtils.isEmpty(iObj.getContract_dyhod_email_id())) {
+																										mailTo = mailTo + iObj.getContract_dyhod_email_id() + ",";
+																										}
+																										if (!StringUtils.isEmpty(reported_by_email_id)) {
+																										mailCC = mailCC + reported_by_email_id + ",";
+																										}
+																										if (!StringUtils.isEmpty(iObj.getContract_hod_email_id())) {
+																										mailCC = mailCC + iObj.getContract_hod_email_id() + ",";
+																										}
+																										} else if ("Assigned".equals(iObj.getStatus_fk())) {
+																										if (!StringUtils.isEmpty(iObj.getResponsible_person_email_id())) {
+																										mailTo = mailTo + iObj.getResponsible_person_email_id() + ",";
+																										}
+																										if (!StringUtils.isEmpty(iObj.getContract_hod_email_id())) {
+																										mailCC = mailCC + iObj.getContract_hod_email_id() + ",";
+																										}
+																										if (!StringUtils.isEmpty(iObj.getContract_dyhod_email_id())) {
+																										mailCC = mailCC + iObj.getContract_dyhod_email_id() + ",";
+																										}
+																										} else if ("Escalated".equals(iObj.getStatus_fk())) {
+																										if (!StringUtils.isEmpty(iObj.getEscalated_to_email_id())) {
+																										mailTo = mailTo + iObj.getEscalated_to_email_id() + ",";
+																										}
+																										if (!StringUtils.isEmpty(iObj.getResponsible_person_email_id())) {
+																										mailCC = mailCC + iObj.getResponsible_person_email_id() + ",";
+																										}
+																										if (!StringUtils.isEmpty(iObj.getContract_hod_email_id())) {
+																										mailCC = mailCC + iObj.getContract_hod_email_id() + ",";
+																										}
+																										if (!StringUtils.isEmpty(iObj.getContract_dyhod_email_id())) {
+																										mailCC = mailCC + iObj.getContract_dyhod_email_id() + ",";
+																										}
+																										} else if ("Closed".equals(iObj.getStatus_fk())) {
+																										if (!StringUtils.isEmpty(iObj.getContract_hod_email_id())) {
+																										mailTo = mailTo + iObj.getContract_hod_email_id() + ",";
+																										}
+																										if (!StringUtils.isEmpty(iObj.getContract_dyhod_email_id())) {
+																										mailCC = mailCC + iObj.getContract_dyhod_email_id() + ",";
+																										}
+																										if (!StringUtils.isEmpty(iObj.getEscalated_to_email_id())) {
+																										mailCC = mailCC + iObj.getEscalated_to_email_id() + ",";
+																										}
+																										if (!StringUtils.isEmpty(iObj.getResponsible_person_email_id())) {
+																										mailCC = mailCC + iObj.getResponsible_person_email_id() + ",";
+																										}
+																										if (!StringUtils.isEmpty(iObj.getCreated_by_email_id())) {
+																										mailCC = mailCC + iObj.getCreated_by_email_id() + ",";
+																										}
+																										}
+																										
+																										if (!StringUtils.isEmpty(iObj.getStatus_fk()) && !iObj.getStatus_fk().equals(existing_status_fk)
+																										&& !iObj.getStatus_fk().equals("Closed")) {
+																										mailBodyHeader = mailBodyHeader + "A new ";
+																										} else {
+																										mailBodyHeader = mailBodyHeader + "An ";
+																										}
+																										mailBodyHeader = mailBodyHeader + "issue against ";
+																										
+																										if (!StringUtils.isEmpty(iObj.getContract_id_fk())) {
+																										mailBodyHeader = mailBodyHeader + iObj.getContract_id_fk();
+																										}
+																										mailBodyHeader = mailBodyHeader + " has been ";
+																										
+																										if (!StringUtils.isEmpty(iObj.getStatus_fk()) && !StringUtils.isEmpty(existing_status_fk)
+																										&& iObj.getStatus_fk().equals(existing_status_fk)) {
+																										if ("Assigned".equals(iObj.getStatus_fk())
+																										&& !StringUtils.isEmpty(iObj.getResponsible_person_user_id())
+																										&& !iObj.getResponsible_person_user_id().equals(existing_responsible_person)) {
+																										mailBodyHeader = mailBodyHeader + isuue_status;
+																										} else if ("Escalated".equals(iObj.getStatus_fk())
+																										&& !StringUtils.isEmpty(iObj.getResponsible_person_user_id())
+																										&& !Objects.equals(iObj.getEscalated_to_user_id(), existing_escalated_to)) {
+																										mailBodyHeader = mailBodyHeader + isuue_status;
+																										} else {
+																										mailBodyHeader = mailBodyHeader + "updated ";
+																										}
+																										} else {
+																										mailBodyHeader = mailBodyHeader + isuue_status;
+																										if ("Assigned".equals(iObj.getStatus_fk()) || "Escalated".equals(iObj.getStatus_fk())) {
+																										mailBodyHeader = mailBodyHeader + " to you ";
+																										}
+																										}
+																										
+																										String recipientName = iObj.getPe_name() + "," + iObj.getSse_name() + " and " + iObj.getAen_name();
+																										
+																										if (iObj.getPe_name() == null || iObj.getPe_name().isEmpty() || iObj.getSse_name() == null
+																										|| iObj.getSse_name().isEmpty() || iObj.getAen_name() == null || iObj.getAen_name().isEmpty()) {
+																										recipientName = iObj.getDyhod_name(); // Use Dyhod_name if any of the previous names are missing
+																										mailTo = mailTo + iObj.getContract_dyhod_email_id() + ",";
+																										}
+																										
+																										// Add names dynamically to recipientName string
+																										if (iObj.getAss_name() != null && !iObj.getAss_name().isEmpty()) {
+																										recipientName += ", " + iObj.getAss_name();
+																										}
+																										if (iObj.getAssr_name() != null && !iObj.getAssr_name().isEmpty()) {
+																										recipientName += ", " + iObj.getAssr_name();
+																										}
+																										if (iObj.getRs_name() != null && !iObj.getRs_name().isEmpty()) {
+																										recipientName += ", " + iObj.getRs_name();
+																										}
+																										if (iObj.getPm_name() != null && !iObj.getPm_name().isEmpty()) {
+																										recipientName += ", " + iObj.getPm_name();
+																										}
+																										if (iObj.getAe_name() != null && !iObj.getAe_name().isEmpty()) {
+																										recipientName += ", " + iObj.getAe_name();
+																										}
+																										if (iObj.getSpe_name() != null && !iObj.getSpe_name().isEmpty()) {
+																										recipientName += ", " + iObj.getSpe_name();
+																										}
+																										
+																										// Add emails to 'mailTo'
+																										if (iObj.getPe_email() != null && !iObj.getPe_email().isEmpty()) {
+																										mailTo = mailTo + iObj.getPe_email() + ",";
+																										}
+																										if (iObj.getAen_mail() != null && !iObj.getAen_mail().isEmpty()) {
+																										mailTo = mailTo + iObj.getAen_mail() + ",";
+																										}
+																										if (iObj.getSse_email() != null && !iObj.getSse_email().isEmpty()) {
+																										mailTo = mailTo + iObj.getSse_email() + ",";
+																										}
+																										if (iObj.getAss_email() != null && !iObj.getAss_email().isEmpty()) {
+																										mailTo = mailTo + iObj.getAss_email() + ",";
+																										}
+																										if (iObj.getAssr_email() != null && !iObj.getAssr_email().isEmpty()) {
+																										mailTo = mailTo + iObj.getAssr_email() + ",";
+																										}
+																										if (iObj.getRs_email() != null && !iObj.getRs_email().isEmpty()) {
+																										mailTo = mailTo + iObj.getRs_email() + ",";
+																										}
+																										if (iObj.getPm_email() != null && !iObj.getPm_email().isEmpty()) {
+																										mailTo = mailTo + iObj.getPm_email() + ",";
+																										}
+																										if (iObj.getAe_email() != null && !iObj.getAe_email().isEmpty()) {
+																										mailTo = mailTo + iObj.getAe_email() + ",";
+																										}
+																										if (iObj.getSpe_email() != null && !iObj.getSpe_email().isEmpty()) {
+																										mailTo = mailTo + iObj.getSpe_email() + ",";
+																										}
+																										
+																										// Add DyHOD and Contractor to 'CC'
+																										if (iObj.getContract_dyhod_email_id() != null && !iObj.getContract_dyhod_email_id().isEmpty()) {
+																										mailCC = mailCC + iObj.getContract_dyhod_email_id() + ",";
+																										}
+																										if (iObj.getContractor_email() != null && !iObj.getContractor_email().isEmpty()) {
+																										mailCC = mailCC + iObj.getContractor_email() + ",";
+																										}
+																										String currentDate = LocalDate.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
+																										iObj.setCurdate(currentDate);
+																										
+																										String header = "Dear " + recipientName + ",\r\n" + "\r\n"
+																										+ "We would like to inform you that a new issue has been added to the SWR portal by "
+																										+ iObj.getContractor_name() + ". Below are the details of the issue:\r\n" + "";
+																										
+																										if ("Raised".equals(iObj.getStatus_fk())) {
+																										iObj.setMail_body_header(header);
+																										iObj.setHod_name(recipientName);
+																										}
+																										
+																										String emailSubject = "SWR Issue Notification - Issue ";
+																										
+																										if (!StringUtils.isEmpty(iObj.getStatus_fk()) && !StringUtils.isEmpty(existing_status_fk)
+																										&& iObj.getStatus_fk().equals(existing_status_fk)) {
+																										if ("Assigned".equals(iObj.getStatus_fk())
+																										&& !StringUtils.isEmpty(iObj.getResponsible_person_user_id())
+																										&& !iObj.getResponsible_person_user_id().equals(existing_responsible_person)) {
+																										emailSubject = emailSubject + iObj.getStatus_fk();
+																										} else if ("Escalated".equals(iObj.getStatus_fk())
+																										&& !StringUtils.isEmpty(iObj.getResponsible_person_user_id())
+																										&& !Objects.equals(iObj.getEscalated_to_user_id(), existing_escalated_to)) {
+																										emailSubject = emailSubject + iObj.getStatus_fk();
+																										} else if ("Closed".equals(iObj.getStatus_fk())) {
+																										emailSubject = emailSubject + iObj.getStatus_fk();
+																										} else {
+																										emailSubject = emailSubject + "Updated";
+																										}
+																										} else {
+																										emailSubject = emailSubject + issue_status;
+																										}
+																										
+																										iObj.setAction("a new issue has been added");
+																										iObj.setActionremarks("0");
+																										
+																										if ("Raised".equals(iObj.getStatus_fk()) && "1".equals(action)) {
+																										if (!iObj.getStatus_fk().equals(iObj.getExisting_status_fk())) {
+																										emailSubject = "SWR Issue Notification - Issue has Re-Opened";
+																										iObj.setAction("issue has been Re-Opened by " + iObj.getContractor_name());
+																										iObj.setActionremarks("1");
+																										} else {
+																										emailSubject = "SWR Issue Notification - Issue Updated";
+																										iObj.setAction("issue has been updated by " + User + "(" + Designation + ")");
+																										iObj.setActionremarks("0");
+																										if (iObj.getContractor_email() != null && !iObj.getContractor_email().isEmpty()) {
+																										mailTo = iObj.getContractor_email();
+																										iObj.setHod_name(iObj.getContractor_name());
+																										}
+																										}
+																										} else if ("Closed".equals(iObj.getStatus_fk()) && "1".equals(action)) {
+																										
+																										if (!iObj.getStatus_fk().equals(iObj.getExisting_status_fk())) {
+																										iObj.setAction("an issue was closed by " + User + "(" + Designation + ")");
+																										iObj.setActionremarks("1");
+																										if (iObj.getContractor_email() != null && !iObj.getContractor_email().isEmpty()) {
+																										mailTo = iObj.getContractor_email();
+																										iObj.setHod_name(iObj.getContractor_name());
+																										}
+																										} else {
+																										emailSubject = "SWR Issue Notification - Issue Updated";
+																										iObj.setAction("issue has been updated by " + User + "(" + Designation + ")");
+																										iObj.setActionremarks("0");
+																										if (iObj.getContractor_email() != null && !iObj.getContractor_email().isEmpty()) {
+																										mailTo = iObj.getContractor_email();
+																										iObj.setHod_name(iObj.getContractor_name());
+																										}
+																										}
+																										} else {
+																										iObj.setAction("a new issue has been added to the SWR portal by " + iObj.getContractor_name());
+																										iObj.setActionremarks("0");
+																										}
+																										
+																										if (!StringUtils.isEmpty(mailTo)) {
+																										mailTo = org.apache.commons.lang3.StringUtils.chop(mailTo);
+																										}
+																										
+																										if (!StringUtils.isEmpty(mailCC)) {
+																										mailCC = org.apache.commons.lang3.StringUtils.chop(mailCC);
+																										}
+																										
+																										Mail mail = new Mail();
+																										mail.setMailTo(mailTo);
+																										mail.setMailCc(mailCC);
+																										mail.setMailBcc(CommonConstants.BCC_MAIL);
+																										mail.setMailSubject(emailSubject);
+																										mail.setTemplateName("IssueStatusAlert.vm");
+																										
+																										System.out.println("========== MAIL DEBUG ==========");
+																										System.out.println("MAIL TO   : " + mailTo);
+																										System.out.println("MAIL CC   : " + mailCC);
+																										System.out.println("MAIL BCC  : " + CommonConstants.BCC_MAIL);
+																										System.out.println("SUBJECT   : " + emailSubject);
+																										System.out.println("TEMPLATE  : " + "IssueStatusAlert.vm");
+																										System.out.println("================================");
+																										
+																										System.out.println("========== MAIL DEBUG ==========");
+																										System.out.println("MAIL TO   : " + mailTo);
+																										System.out.println("MAIL CC   : " + mailCC);
+																										System.out.println("MAIL BCC  : " + CommonConstants.BCC_MAIL);
+																										System.out.println("SUBJECT   : " + emailSubject);
+																										System.out.println("TEMPLATE  : " + "IssueStatusAlert.vm");
+																										System.out.println("================================");
+																										
+																										SimpleDateFormat monthFormat = new SimpleDateFormat("dd-MMM-YYYY");
+																										String today_date = monthFormat.format(new Date()).toUpperCase();
+																										
+																										SimpleDateFormat yearFormat = new SimpleDateFormat("YYYY");
+																										String current_year = yearFormat.format(new Date()).toUpperCase();
+																										
+																										if (!StringUtils.isEmpty(mailTo)) {
+																										logger.error("sendEmailWithIssueStatusAlert() >> Sending mail to " + mailTo + ": Start ");
+																										logger.error("sendEmailWithIssueStatusAlert() >> Sending mail CC " + mailCC + ": Start ");
+																										emailSender.sendEmailWithIssueStatusAlert(mail, iObj, today_date, current_year);
+																										logger.error("sendEmailWithIssueStatusAlert() >> Sending mail to " + mailTo + ": end ");
+																										logger.error("sendEmailWithIssueStatusAlert() >> Sending mail CC " + mailCC + ": end ");
+																										}
+																										}
+																										} catch (Exception e) {
+																										throw new Exception(e);
+																										}
+																										
+																										}*/
 
 	@Override
 	public List<Issue> getActionTakens(Issue obj) throws Exception {
@@ -2419,7 +2413,7 @@ public class IssueRepository implements IIssueRepo {
 			int i = 0;
 			if (!StringUtils.isEmpty(obj.getIssue_id())) {
 				pValues[i++] = Integer.parseInt(obj.getIssue_id());
-				}
+			}
 
 			objsList = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<Issue>(Issue.class));
 		} catch (Exception e) {
@@ -2522,153 +2516,138 @@ public class IssueRepository implements IIssueRepo {
 //		}
 //		return iObj;
 //	}
-	
+
 	public Issue getIssue(Issue obj) throws Exception {
-	    Issue iObj = null;
+		Issue iObj = null;
 
-	    try {
+		try {
 
-	        String qry = """
-	            SELECT
-	                i.issue_id,
-	                i.contract_id_fk,
-	                i.title,
-	                TO_CHAR(i.date,'DD-MM-YYYY') AS date,
-	                i.location,
-	                i.reported_by,
-	                i.responsible_person,
-	                c.department_fk,
-	                i.priority_fk,
-	                i.category_fk,
-	                i.status_fk,
-	                i.corrective_measure,
-	                TO_CHAR(i.resolved_date,'DD-MM-YYYY') AS resolved_date,
-	                i.escalated_to,
-	                i.remarks,
-	                c.contract_name,
-	                c.contract_short_name,
-	                i.project_id_fk,
-	                p.project_name,
-	                i.zonal_railway_fk,
-	                r.railway_name,
-	                i.other_organization,
-	                TO_CHAR(i.escalation_date,'DD-MM-YYYY') AS escalation_date,
-	                TO_CHAR(i.assigned_date,'DD-MM-YYYY') AS assigned_date,
-	                u2.designation AS responsible_person_designation,
-	                u3.designation AS escalated_to_designation,
-	                c.hod_user_id_fk,
-	                c.dy_hod_user_id_fk,
-	                i.status_fk AS existing_status_fk,
-	                i.other_org_resposible_person_name,
-	                i.other_org_resposible_person_designation,
-	                i.description,
-	                i.structure,
-	                i.component,
-	                i.modified_by,
-	                TO_CHAR(i.modified_date,'DD-MM-YYYY') AS modified_date
-	            FROM issue i
-	            LEFT JOIN "user" u2 ON i.responsible_person = u2.user_id
-	            LEFT JOIN "user" u3 ON i.escalated_to = u3.user_id
-	            LEFT JOIN contract c ON i.contract_id_fk = c.contract_id
-	            LEFT JOIN department d ON c.department_fk = d.department
-	            LEFT JOIN project p ON c.project_id_fk = p.project_id
-	            LEFT JOIN railway r ON i.zonal_railway_fk = r.railway_id
-	            WHERE i.issue_id = ?
-	            """;
+			String qry = """
+					SELECT
+					    i.issue_id,
+					    i.contract_id_fk,
+					    i.title,
+					    TO_CHAR(i.date,'DD-MM-YYYY') AS date,
+					    i.location,
+					    i.reported_by,
+					    i.responsible_person,
+					    c.department_fk,
+					    i.priority_fk,
+					    i.category_fk,
+					    i.status_fk,
+					    i.corrective_measure,
+					    TO_CHAR(i.resolved_date,'DD-MM-YYYY') AS resolved_date,
+					    i.escalated_to,
+					    i.remarks,
+					    c.contract_name,
+					    c.contract_short_name,
+					    i.project_id_fk,
+					    p.project_name,
+					    i.zonal_railway_fk,
+					    r.railway_name,
+					    i.other_organization,
+					    TO_CHAR(i.escalation_date,'DD-MM-YYYY') AS escalation_date,
+					    TO_CHAR(i.assigned_date,'DD-MM-YYYY') AS assigned_date,
+					    u2.designation AS responsible_person_designation,
+					    u3.designation AS escalated_to_designation,
+					    c.hod_user_id_fk,
+					    c.dy_hod_user_id_fk,
+					    i.status_fk AS existing_status_fk,
+					    i.other_org_resposible_person_name,
+					    i.other_org_resposible_person_designation,
+					    i.description,
+					    i.structure,
+					    i.component,
+					    i.modified_by,
+					    TO_CHAR(i.modified_date,'DD-MM-YYYY') AS modified_date
+					FROM issue i
+					LEFT JOIN "user" u2 ON i.responsible_person = u2.user_id
+					LEFT JOIN "user" u3 ON i.escalated_to = u3.user_id
+					LEFT JOIN contract c ON i.contract_id_fk = c.contract_id
+					LEFT JOIN department d ON c.department_fk = d.department
+					LEFT JOIN project p ON c.project_id_fk = p.project_id
+					LEFT JOIN railway r ON i.zonal_railway_fk = r.railway_id
+					WHERE i.issue_id = ?
+					""";
 
-	        // issue_id is INTEGER in DB, so convert String -> Integer
-	        Object[] pValues = new Object[] {
-	            Integer.parseInt(obj.getIssue_id())
-	        };
+			// issue_id is INTEGER in DB, so convert String -> Integer
+			Object[] pValues = new Object[] { Integer.parseInt(obj.getIssue_id()) };
 
-	        iObj = jdbcTemplate.queryForObject(
-	                qry,
-	                pValues,
-	                new BeanPropertyRowMapper<>(Issue.class)
-	        );
+			iObj = jdbcTemplate.queryForObject(qry, pValues, new BeanPropertyRowMapper<>(Issue.class));
 
-	        if (iObj != null) {
+			if (iObj != null) {
 
-	            // ================= Files List =================
+				// ================= Files List =================
 
-	            String filesQry = """
-	                SELECT
-	                    file_name,
-	                    issue_id_fk AS issue_id,
-	                    id AS issue_file_id,
-	                    issue_file_type_fk
-	                FROM issue_files
-	                WHERE issue_id_fk = ?
-	                """;
+				String filesQry = """
+						SELECT
+						    file_name,
+						    issue_id_fk AS issue_id,
+						    id AS issue_file_id,
+						    issue_file_type_fk
+						FROM issue_files
+						WHERE issue_id_fk = ?
+						""";
 
-	            List<Issue> objsList = jdbcTemplate.query(
-	                    filesQry,
-	                    new Object[]{ Integer.parseInt(obj.getIssue_id()) },
-	                    new BeanPropertyRowMapper<>(Issue.class)
-	            );
+				List<Issue> objsList = jdbcTemplate.query(filesQry,
+						new Object[] { Integer.parseInt(obj.getIssue_id()) }, new BeanPropertyRowMapper<>(Issue.class));
 
-	            if (objsList != null && !objsList.isEmpty()) {
-	                iObj.setIssueFilesList(objsList);
-	            }
+				if (objsList != null && !objsList.isEmpty()) {
+					iObj.setIssueFilesList(objsList);
+				}
 
-	            // ================= Attachments String =================
+				// ================= Attachments String =================
 
-	            String fileNamesQry = """
-	                SELECT STRING_AGG(file_name, ',') AS attachments
-	                FROM issue_files
-	                WHERE issue_id_fk = ?
-	                """;
+				String fileNamesQry = """
+						SELECT STRING_AGG(file_name, ',') AS attachments
+						FROM issue_files
+						WHERE issue_id_fk = ?
+						""";
 
-	            Issue fileNames = jdbcTemplate.queryForObject(
-	                    fileNamesQry,
-	                    new Object[]{ Integer.parseInt(obj.getIssue_id()) },
-	                    new BeanPropertyRowMapper<>(Issue.class)
-	            );
+				Issue fileNames = jdbcTemplate.queryForObject(fileNamesQry,
+						new Object[] { Integer.parseInt(obj.getIssue_id()) }, new BeanPropertyRowMapper<>(Issue.class));
 
-	            if (fileNames != null) {
-	                iObj.setAttachments(fileNames.getAttachments());
-	            }
+				if (fileNames != null) {
+					iObj.setAttachments(fileNames.getAttachments());
+				}
 
-	            // ================= Readonly Logic =================
+				// ================= Readonly Logic =================
 
-	            if (!StringUtils.isEmpty(obj.getUser_id())) {
+				if (!StringUtils.isEmpty(obj.getUser_id())) {
 
-	                if (obj.getUser_id().equals(iObj.getResponsible_person())
-	                        || obj.getUser_id().equals(iObj.getEscalated_to())
-	                        || obj.getUser_id().equals(iObj.getHod_user_id_fk())
-	                        || obj.getUser_id().equals(iObj.getDy_hod_user_id_fk())
-	                        || CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
+					if (obj.getUser_id().equals(iObj.getResponsible_person())
+							|| obj.getUser_id().equals(iObj.getEscalated_to())
+							|| obj.getUser_id().equals(iObj.getHod_user_id_fk())
+							|| obj.getUser_id().equals(iObj.getDy_hod_user_id_fk())
+							|| CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
 
-	                    iObj.setReadonlyForm(false);
+						iObj.setReadonlyForm(false);
 
-	                } else {
-	                    iObj.setReadonlyForm(true);
-	                }
-	            }
+					} else {
+						iObj.setReadonlyForm(true);
+					}
+				}
 
-	            // ================= Mark Message Read =================
+				// ================= Mark Message Read =================
 
-	            if (!StringUtils.isEmpty(obj.getMessage_id())) {
+				if (!StringUtils.isEmpty(obj.getMessage_id())) {
 
-	                NamedParameterJdbcTemplate template =
-	                        new NamedParameterJdbcTemplate(jdbcTemplate.getDataSource());
+					NamedParameterJdbcTemplate template = new NamedParameterJdbcTemplate(jdbcTemplate.getDataSource());
 
-	                String msgUpdateQry =
-	                        "UPDATE messages SET read_time = CURRENT_TIMESTAMP WHERE message_id = :message_id";
+					String msgUpdateQry = "UPDATE messages SET read_time = CURRENT_TIMESTAMP WHERE message_id = :message_id";
 
-	                BeanPropertySqlParameterSource paramSource =
-	                        new BeanPropertySqlParameterSource(obj);
+					BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
 
-	                template.update(msgUpdateQry, paramSource);
-	            }
-	        }
+					template.update(msgUpdateQry, paramSource);
+				}
+			}
 
-	    } catch (Exception e) {
-	        e.printStackTrace();
-	        throw new Exception(e);
-	    }
+		} catch (Exception e) {
+			e.printStackTrace();
+			throw new Exception(e);
+		}
 
-	    return iObj;
+		return iObj;
 	}
 
 	@Override
@@ -2694,7 +2673,7 @@ public class IssueRepository implements IIssueRepo {
 					    project_id_fk = :project_id_fk,
 					    contract_id_fk = :contract_id_fk,
 					    title = :title,
-					    date = CAST(:date AS DATE),
+					    date = CAST(NULLIF(TRIM(:date), '') AS DATE),
 					    location = :location,
 					    reported_by = :reported_by,
 					    responsible_person = :responsible_person,
@@ -2702,15 +2681,15 @@ public class IssueRepository implements IIssueRepo {
 					    category_fk = :category_fk,
 					    status_fk = :status_fk,
 					    corrective_measure = :corrective_measure,
-					    resolved_date = CAST(:resolved_date AS DATE),
+					    resolved_date = CAST(NULLIF(TRIM(:resolved_date), '') AS DATE),
 					    escalated_to = :escalated_to,
 					    remarks = :remarks,
 					    zonal_railway_fk = :zonal_railway_fk,
 					    other_organization = :other_organization,
 					    other_org_resposible_person_name = :other_org_resposible_person_name,
 					    other_org_resposible_person_designation = :other_org_resposible_person_designation,
-					    escalation_date = CAST(:escalation_date AS DATE),
-					    assigned_date = CAST(:assigned_date AS DATE),
+					    escalation_date = CAST(NULLIF(TRIM(:escalation_date), '') AS DATE),
+					    assigned_date = CAST(NULLIF(TRIM(:assigned_date), '') AS DATE),
 					    description = :description,
 					    modified_by = :created_by_user_id_fk,
 					    modified_date = CURRENT_TIMESTAMP,
@@ -2759,30 +2738,27 @@ public class IssueRepository implements IIssueRepo {
 					placeholders = org.apache.commons.lang3.StringUtils.chop(placeholders);
 					issue_file_ids = org.apache.commons.lang3.StringUtils.chop(issue_file_ids);
 
-					String deleteFilesQry =
-							"DELETE FROM issue_files WHERE id NOT IN (" + issue_file_ids + ") AND issue_id_fk = :issue_id::INTEGER";
+					String deleteFilesQry = "DELETE FROM issue_files WHERE id NOT IN (" + issue_file_ids
+							+ ") AND issue_id_fk = :issue_id::INTEGER";
 					Issue fileObj = new Issue();
 					fileObj.setIssue_id(obj.getIssue_id());
 					paramSource = new BeanPropertySqlParameterSource(fileObj);
 					template.update(deleteFilesQry, paramSource);
 				} else {
-					String deleteFilesQry =
-							"DELETE FROM issue_files WHERE issue_id_fk = :issue_id::INTEGER";
+					String deleteFilesQry = "DELETE FROM issue_files WHERE issue_id_fk = :issue_id::INTEGER";
 					Issue fileObj = new Issue();
 					fileObj.setIssue_id(obj.getIssue_id());
 					paramSource = new BeanPropertySqlParameterSource(fileObj);
 					template.update(deleteFilesQry, paramSource);
 				}
 
-				String insertFileQry =
-						"""
+				String insertFileQry = """
 						INSERT INTO issue_files
 						(file_name, issue_id_fk, issue_file_type_fk, created_date)
 						VALUES
 						(:file_name, :issue_id::INTEGER, :issue_file_type_fk, CURRENT_TIMESTAMP)
 						""";
-				String updateFileQry =
-						"""
+				String updateFileQry = """
 						UPDATE issue_files
 						SET
 						    file_name = :file_name,
@@ -2831,7 +2807,8 @@ public class IssueRepository implements IIssueRepo {
 
 							fileObj.setIssue_file_type_fk(obj.getIssue_file_types()[i]);
 						}
-						fileObj.setIssue_file_id(String.valueOf(Integer.parseInt(issue_file_id)));						fileObj.setIssue_id(obj.getIssue_id());
+						fileObj.setIssue_file_id(String.valueOf(Integer.parseInt(issue_file_id)));
+						fileObj.setIssue_id(obj.getIssue_id());
 						paramSource = new BeanPropertySqlParameterSource(fileObj);
 						if (!StringUtils.isEmpty(issue_file_id)) {
 							template.update(updateFileQry, paramSource);
@@ -2864,9 +2841,7 @@ public class IssueRepository implements IIssueRepo {
 					issue.setResolved_date(DateParser.parse(issue.getResolved_date()));
 					issue.setEscalation_date(DateParser.parse(issue.getEscalation_date()));
 					issue.setAssigned_date(DateParser.parse(issue.getAssigned_date()));
-					count_old = issue.getIssueFilesList() == null
-					        ? 0
-					        : issue.getIssueFilesList().size();
+					count_old = issue.getIssueFilesList() == null ? 0 : issue.getIssueFilesList().size();
 					count_new = obj.getIssueFileNames() != null ? obj.getIssueFileNames().length : 0;
 					if (((!StringUtils.isEmpty(obj.getDescription()))
 							&& !obj.getDescription().equals(issue.getDescription()))
@@ -2897,9 +2872,9 @@ public class IssueRepository implements IIssueRepo {
 									&& !obj.getResponsible_person().equals(issue.getResponsible_person())))
 							|| newFileAdded == true) {
 						history_flag = addIssueInHistory(obj, template);
-						sendEmailWithIssueStatusAlert(issue_id, issue_status, reported_by_email_id, existing_status_fk,
+						/*sendEmailWithIssueStatusAlert(issue_id, issue_status, reported_by_email_id, existing_status_fk,
 								existing_responsible_person, existing_escalated_to, "1", obj.getDesignation(),
-								obj.getUser_name());
+								obj.getUser_name());*/
 					}
 				}
 			}
