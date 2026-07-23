@@ -131,8 +131,7 @@ export default function Dashboard({ title, data, children }) {
 
   return (
     <>
-	<div className={styles.containerFluid}>
-      <div className={styles.topBar}>
+	<div className={styles.topBar}>
 	  <nav className={styles.dashboardMenu} ref={menuRef}>
 	    <ul className={styles.menuList}>
 
@@ -197,6 +196,8 @@ export default function Dashboard({ title, data, children }) {
 	    </ul>
 	  </nav>
       </div>
+	<div className={styles.containerFluid}>
+      
 
       <div className={styles.container}>
         <h2>{title}</h2>

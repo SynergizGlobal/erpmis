@@ -3,7 +3,7 @@
 ========================= */
 .ministryStrip {
   height: 34px;
-  background: rgba(236, 31, 36, 0.8);
+  background: var(--railway-red);
   color: #fff;
   display: flex;
   align-items: center;
@@ -44,13 +44,18 @@
 
 .hamburger {
   font-size: 18px;
-  background: var(--grey-dark);
-  border: 1px solid rgb(209, 213, 219);
-  color: #fff;
+  background: #fff;
+  border: 1px solid var(--grey-dark);
+  color: #000;
   cursor: pointer;
   padding: 9px 13px;
   font-weight: 700;
   border-radius: 6px;
+}
+
+.hamburger:hover {
+  background: var(--grey-dark);
+  color: #fff;
 }
 
 /* =========================

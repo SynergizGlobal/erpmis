@@ -14,6 +14,36 @@
   --color-red: red;
   --grey-dark: rgb(107, 107, 107);
   --ligh-grey: rgb(244, 246, 248);
+
+  /* new codes */
+
+  --railway-red: #C1121F;
+  --primary-blue: #0B2F63;
+  --secondary-blue: #1E4F8A;
+  --accent-blue: #2563EB;
+  --background: #F7F9FC;
+  --white: #FFFFFF;
+  --border: #E6ECF5;
+  --primary-text: #0F172A;
+  --secondary-text: #475569;
+  --success: #22C55E;
+
+  --borders-cards: #E6ECF5;
+  --borders-inputs: #CBD5E1;
+
+  --shadows-cards: 0 8px 24px rgba(15,23,42,0.06);
+  --shadows-inputs: 0 4px 12px rgba(37,99,235,0.15);
+
+  --status-of: #111827;
+
+  --table-header-background: #1E4F8A;
+  --table-header-text: #FFFFFF;
+  --table-text: #334155;
+  --table-odd-rows: #FFFFFF;
+  --table-even-rows: #F8FAFC;
+  --table-hover: #EEF5FF;
+  --table-borders: #E5E7EB;
+ 
 }
 *{
   text-decoration: none;
@@ -512,15 +542,19 @@ input, select, textarea{
   border: 1px solid #ccc;
 }
 .dataTable thead tr{
-  background-color: var(--primary-color);
-  color: #fff;
+  background-color: var(--table-header-background);
+  color: var(--table-header-text);
   text-align: center;
 }
 .dataTable thead tr th{
   padding: 10px;
 }
 .dataTable tbody tr:nth-child(odd){
-  background-color: var(--table-altr-row);
+  background-color: var(--table-odd-rows);
+}
+
+.dataTable tbody tr:nth-child(odd){
+  background-color: var(--table-even-rows);
 }
 .table th,
 .table td {
@@ -528,6 +562,12 @@ input, select, textarea{
   text-align: center;
   padding: 8px;
 }
+
+.dataTable tbody tr:hover{
+  background-color: var(--table-hover);
+}
+
+
 .table input[type="text"],
 .table input[type="date"] {
   width: 100%;
