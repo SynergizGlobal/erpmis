@@ -10,7 +10,6 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,7 +21,6 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
-
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspection;
 import com.swr.swrbackend.DTO.QualityInspectionFilterDTO;
@@ -924,43 +922,51 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 
 					if (!StringUtils.isEmpty(qualityNcrIds)) {
 
-						qualityNcrId = Integer.parseInt(qualityNcrIds);
+					    qualityNcrId = Integer.parseInt(qualityNcrIds);
 
-						String updateNcrQry = "UPDATE Quality_ncr_master SET " + "parameter_id = ?, " + "result = ?, "
-								+ "pass_fail = ?, " + "is_ncr_required = ?, " + "revised_result = ?, "
-								+ "revised_pass_fail = ?, " + "re_inspected_on = ? " + "WHERE quality_ncr_id = ?";
+					    String updateNcrQry = "UPDATE Quality_ncr_master SET "
+					            + "parameter_id = ?, "
+					            + "result = ?, "
+					            + "pass_fail = ?, "
+					            + "is_ncr_required = ?, "
+					            + "revised_result = ?, "
+					            + "revised_pass_fail = ?, "
+					            + "re_inspected_on = ?, "
+					            + "category_id = ?, "
+					            + "sub_category_id = ? "
+					            + "WHERE quality_ncr_id = ?";
 
-						jdbcTemplate.update(updateNcrQry,
+					    jdbcTemplate.update(updateNcrQry,
 
-								obj.getParameter_ids() != null && obj.getParameter_ids().length > index
-										? obj.getParameter_ids()[index]
-										: null,
+					        obj.getParameter_ids() != null && obj.getParameter_ids().length > index
+					            ? obj.getParameter_ids()[index] : null,
 
-								obj.getResults() != null && obj.getResults().length > index ? obj.getResults()[index]
-										: null,
+					        obj.getResults() != null && obj.getResults().length > index
+					            ? obj.getResults()[index] : null,
 
-								obj.getPass_fails() != null && obj.getPass_fails().length > index
-										? obj.getPass_fails()[index]
-										: null,
+					        obj.getPass_fails() != null && obj.getPass_fails().length > index
+					            ? obj.getPass_fails()[index] : null,
 
-								obj.getIs_ncr_requireds() != null && obj.getIs_ncr_requireds().length > index
-										? obj.getIs_ncr_requireds()[index]
-										: null,
+					        obj.getIs_ncr_requireds() != null && obj.getIs_ncr_requireds().length > index
+					            ? obj.getIs_ncr_requireds()[index] : null,
 
-								obj.getRevised_results() != null && obj.getRevised_results().length > index
-										? obj.getRevised_results()[index]
-										: null,
+					        obj.getRevised_results() != null && obj.getRevised_results().length > index
+					            ? obj.getRevised_results()[index] : null,
 
-								obj.getRevised_pass_fails() != null && obj.getRevised_pass_fails().length > index
-										? obj.getRevised_pass_fails()[index]
-										: null,
+					        obj.getRevised_pass_fails() != null && obj.getRevised_pass_fails().length > index
+					            ? obj.getRevised_pass_fails()[index] : null,
 
-								obj.getRe_inspected_ons() != null && obj.getRe_inspected_ons().length > index
-										? obj.getRe_inspected_ons()[index]
-										: null,
+					        obj.getRe_inspected_ons() != null && obj.getRe_inspected_ons().length > index
+					            ? obj.getRe_inspected_ons()[index] : null,
 
-								qualityNcrId);
+					        obj.getParameter_category_ids() != null && obj.getParameter_category_ids().length > index
+					            ? obj.getParameter_category_ids()[index] : null,
 
+					        obj.getParameter_sub_category_ids() != null && obj.getParameter_sub_category_ids().length > index
+					            ? obj.getParameter_sub_category_ids()[index] : null,
+
+					        qualityNcrId  // always last — WHERE quality_ncr_id = ?
+					    );
 					}
 
 					// ==================================================
@@ -971,7 +977,7 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 
 						String insertNcrQry = "INSERT INTO Quality_ncr_master ( " + "inspection_id_fk, parameter_id, "
 								+ "result, pass_fail, is_ncr_required, " + "revised_result, revised_pass_fail, "
-								+ "re_inspected_on) " + "VALUES (?,?,?,?,?,?,?,?)";
+								+ "re_inspected_on, category_id, sub_category_id) " + "VALUES (?,?,?,?,?,?,?,?,?,?)";
 
 						KeyHolder keyHolder = new GeneratedKeyHolder();
 
@@ -1011,12 +1017,19 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 									obj.getRevised_pass_fails() != null && obj.getRevised_pass_fails().length > index
 											? obj.getRevised_pass_fails()[index]
 											: null);
-
-							ps.setObject(8,
+                      ps.setObject(8,
 									obj.getRe_inspected_ons() != null && obj.getRe_inspected_ons().length > index
 											? obj.getRe_inspected_ons()[index]
 											: null);
+							ps.setObject(9,
+								    obj.getParameter_category_ids() != null && obj.getParameter_category_ids().length > index
+								        ? obj.getParameter_category_ids()[index]
+								        : null);
 
+								ps.setObject(10,
+								    obj.getParameter_sub_category_ids() != null && obj.getParameter_sub_category_ids().length > index
+								        ? obj.getParameter_sub_category_ids()[index]
+								        : null);
 							return ps;
 
 						}, keyHolder);
@@ -2049,6 +2062,11 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 			                "    nm.re_inspected_on, " +
 			                "    nm.revised_result, " +
 			                "    nm.revised_pass_fail, " +
+                            // ── ADD THESE 4 ──────────────────────────────
+                            "    nm.category_id, " +
+                            "    ic.category, " +
+                            "    nm.sub_category_id, " +
+                            "    isc.sub_category, " +
 			 
 			                // Row-level attachment
 			                "    na.attachment_id, " +
@@ -2060,7 +2078,13 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 			 
 			                "LEFT JOIN Inspection_test_parameters tp " +
 			                "    ON nm.parameter_id = tp.insp_test_parameter_id " +
-			 
+			                
+			                "LEFT JOIN Inspection_category ic " +
+			                "    ON nm.category_id = ic.insp_category_id " +
+
+			                "LEFT JOIN Inspection_sub_category isc " +
+			                "    ON nm.sub_category_id = isc.insp_sub_category_id " +
+			                
 			                "LEFT JOIN quality_ncr_attachments na " +
 			                "    ON nm.attachment_id = na.attachment_id " +
 			 
@@ -2083,16 +2107,4 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 			        }
 			    }		 
 		 
-		 
-		 
-		 
-		 
-		 
-		 
-		 
-		 
-		 
-		 
-		 
-	
 }

@@ -59,7 +59,7 @@ public class QualityInspection {
     
     private LocalDate[] re_inspected_ons;
     private String[]  parameter_ids,parameter_names, quality_ncr_ids, results, pass_fails, is_ncr_requireds, attachment_ids, revised_results, revised_pass_fails;
-    private String[] ncr_requested_parameters, failed_parameters;
+    private String[] ncr_requested_parameters, failed_parameters ,parameter_category_ids,parameter_sub_category_ids;
 // parameters, acceptance_criteria, uom, freequency,
     private MultipartFile[] upload_files;
     private String[] upload_file_file_names;

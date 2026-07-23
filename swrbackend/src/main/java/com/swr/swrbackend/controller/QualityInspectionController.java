@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swr.swrbackend.DTO.ApiResponseDTO;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspection;
@@ -43,7 +44,7 @@ import jakarta.servlet.http.HttpSession;
 @RestController
 @RequestMapping("/quality-inspection")
 public class QualityInspectionController {
-	
+	 private final ObjectMapper objectMapper;
     private static final Logger logger = LoggerFactory.getLogger(QualityInspectionController.class);
     
     
@@ -52,6 +53,9 @@ public class QualityInspectionController {
 	
 	@Autowired
 	private IUserService userService;
+  	QualityInspectionController(ObjectMapper objectMapper) {
+		this.objectMapper = objectMapper;
+	}
 	
 
 	@PostMapping("/save-submit")
@@ -65,7 +69,14 @@ public class QualityInspectionController {
 	        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
 	                .body("login Session expired");
 	    }
-	    
+	    if (obj.getCategory_id_fk() != null && obj.getCategory_id_fk().contains(",")) {
+	        String firstCat = obj.getCategory_id_fk().split(",")[0].trim();
+	        obj.setCategory_id_fk(firstCat);
+	    }
+	    if (obj.getSub_category_id_fk() != null && obj.getSub_category_id_fk().contains(",")) {
+	        String firstSubCat = obj.getSub_category_id_fk().split(",")[0].trim();
+	        obj.setSub_category_id_fk(firstSubCat);
+	    }
 
         boolean isRectificationFlow =
                 obj.getFailed_parameters() != null
