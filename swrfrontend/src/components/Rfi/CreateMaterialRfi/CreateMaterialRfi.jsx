@@ -83,6 +83,12 @@ export default function CreateMaterialRfi() {
     setMaterialRows(updated);
   };
 
+    const handleUnitChange = (index, value) => {
+    const updated = [...materialRows];
+    updated[index].unit = value;
+    setMaterialRows(updated);
+  };
+
   return (
     <div className="card">
 
@@ -237,8 +243,11 @@ export default function CreateMaterialRfi() {
               <tr>
                 <th style={{ width: "80px" }}>S.No.</th>
                 <th style={{ width: "600px" }}>Material</th>
-                <th style={{ minWidth: "220px" }}>
+                <th style={{ minWidth: "100px" }}>
                   Inspection Quantity
+                </th>
+                <th style={{ minWidth: "100px" }}>
+                  Unit
                 </th>
               </tr>
 
@@ -272,6 +281,19 @@ export default function CreateMaterialRfi() {
                       value={row.quantity}
                       onChange={e =>
                         handleQtyChange(index, e.target.value)
+                      }
+                    />
+
+                  </td>
+
+                  <td>
+
+                    <input
+                      type="text"
+                      className={styles.unitInput}
+                      value={row.unit}
+                      onChange={e =>
+                        handleUnitChange(index, e.target.value)
                       }
                     />
 

@@ -3,6 +3,11 @@ import Xarrow, { Xwrapper } from "react-xarrows";
 import styles from "./Home.module.css";
 import { API_BASE_URL } from "../../config";
 
+import projectIcon from "../../assets/images/icons/briefcase.png";
+import lengthIcon from "../../assets/images/icons/ruler.png";
+import commissionedIcon from "../../assets/images/icons/badge.png";
+
+
 export default function Home() {
 
     const [usersByType, setUsersByType] = useState([]);
@@ -358,35 +363,50 @@ export default function Home() {
 
             <div className={styles.statsRow}>
                 <div className={styles.statCard}>
-                    <div className={styles.statAccent} style={{ background: "#1E3A5F" }} />
-                    <div className={styles.statLabel}>
-                        <i className="ti ti-briefcase" aria-hidden="true" /> TOTAL PROJECTS
+                    {/* <div className={styles.statAccent} style={{ background: "#1E3A5F" }} /> */}
+                    <div className={styles.statIcon}>
+                        <img src={projectIcon} alt="Project" width="50"/>
                     </div>
-                    <div className={styles.statValue}>
-                        {globalStats.total}{" "}
-                        <span className={styles.statUnit}>projects</span>
-                    </div>
-                </div>
-
-                <div className={styles.statCard}>
-                    <div className={styles.statAccent} style={{ background: "#EC1F24" }} />
-                    <div className={styles.statLabel}>
-                        <i className="ti ti-ruler" aria-hidden="true" /> TOTAL LENGTH
-                    </div>
-                    <div className={styles.statValue}>
-                        {globalStats.totalLength}{" "}
-                        <span className={styles.statUnit}>km</span>
+                    <div className={styles.statText}>
+                        <div className={styles.statLabel}>
+                             TOTAL PROJECTS
+                        </div>
+                        <div className={styles.statValue}>
+                            {globalStats.total}{" "}
+                            <span className={styles.statUnit}>projects</span>
+                        </div>
                     </div>
                 </div>
 
                 <div className={styles.statCard}>
-                    <div className={styles.statAccent} style={{ background: "#3B6D11" }} />
-                    <div className={styles.statLabel}>
-                        <i className="ti ti-check-circle" aria-hidden="true" /> COMMISSIONED
+                    {/* <div className={styles.statAccent} style={{ background: "#EC1F24" }} /> */}
+                    <div className={styles.statIcon}>
+                        <img src={lengthIcon} alt="Length" width="50"/>
                     </div>
-                    <div className={styles.statValue}>
-                        {globalStats.commissioned}{" "}
-                        <span className={styles.statUnit}>km</span>
+                    <div className={styles.statText}>
+                        <div className={styles.statLabel}>
+                             TOTAL LENGTH
+                        </div>
+                        <div className={styles.statValue}>
+                            {globalStats.totalLength}{" "}
+                            <span className={styles.statUnit}>km</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div className={styles.statCard}>
+                    {/* <div className={styles.statAccent} style={{ background: "#3B6D11" }} /> */}
+                    <div className={styles.statIcon}>
+                        <img src={commissionedIcon} alt="Commissioned" width="50"/>
+                    </div>
+                    <div className={styles.statText}>
+                        <div className={styles.statLabel}>
+                             COMMISSIONED
+                        </div>
+                        <div className={styles.statValue}>
+                            {globalStats.commissioned}{" "}
+                            <span className={styles.statUnit}>km</span>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -432,6 +452,8 @@ export default function Home() {
 					    path="grid"
 					    strokeWidth={2}
 					    color="#1e4d8b"
+                        headShape="circle"
+                        tailShape="circle"
 					/>
 
                     {dyHods.length > 0 && (
@@ -452,6 +474,8 @@ export default function Home() {
                 strokeWidth={2}
                 color="#1e4d8b"
                 headSize={5}
+                headShape="circle"
+                tailShape="circle"
             />
 
             <div id={dyId} className={styles.dyItem}>

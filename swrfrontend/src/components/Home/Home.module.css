@@ -450,7 +450,7 @@
 .card h3{
 
     margin:0;
-
+    word-break: break-all;
     font-size:24px;
 
 }
@@ -546,7 +546,7 @@
 /* ── stat cards ── */
 .statsRow {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 1.5rem;
 }
@@ -557,6 +557,9 @@
   margin-bottom: 1.5rem;
 }
 .statCard {
+  display: flex;
+  align-items: center;
+  gap: 20px;
   background: #fff;
   border: 1px solid #E5E7EB;
   border-radius: 12px;
@@ -564,6 +567,37 @@
   position: relative;
   overflow: hidden;
 }
+
+.statCard:nth-child(1){
+  border-left: 4px solid #426087;
+}
+
+.statCard:nth-child(2){
+  border-left: 4px solid #D05766;
+}
+
+.statCard:nth-child(3){
+  border-left: 4px solid #6D8F73;
+}
+
+.statCard:nth-child(1) .statIcon, .statCard:nth-child(2) .statIcon  {
+  border-radius: 10px;
+  background: #F9E3E5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+}
+
+.statCard:nth-child(3) .statIcon  {
+  border-radius: 10px;
+  background: #E5F1E7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+}
+
 .statAccent {
   position: absolute;
   left: 0;
@@ -595,10 +629,11 @@
 
 /* ── panels ── */
 .panel {
-  background: #fff;
-  border: 1px solid #E5E7EB;
+  /* background: #fff;
+  border: 1px solid #E5E7EB; */
   border-radius: 12px;
   overflow: hidden;
+  padding: 10px;
 }
 .panelHeader {
   display: flex;
@@ -811,7 +846,7 @@
 }
 .projCard {
   background: #fff;
-  border: 1px solid #E5E7EB;
+  border-left: 3px solid var(--inner-card-border);
   border-radius: 10px;
   padding: 12px 14px;
   cursor: pointer;
@@ -820,15 +855,14 @@
   font-weight: 500;
   line-height: 1.4;
   transition: all .15s;
+  box-shadow: 0 0px 5px 3px rgba(15,23,42,0.08);
 }
 .projCard:hover {
-  border-color: #1E3A5F;
   background: #F0F9FF;
 }
 .projCardActive {
-  background: #1E3A5F !important;
-  color: #fff !important;
-  border-color: #1E3A5F !important;
+  background: #fff;
+  color: var(--primary-blue);
 }
 .projCardSub {
   font-size: 11px;
@@ -842,6 +876,11 @@
 .innerTable {
   width: 100%;
   border-collapse: collapse;
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px;
+  margin: 0 0 20px;
+  overflow: hidden;
 }
 .innerTable thead tr { background: #1E3A5F; }
 .innerTable th {
