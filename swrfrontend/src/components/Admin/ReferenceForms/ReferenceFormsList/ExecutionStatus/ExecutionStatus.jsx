@@ -13,6 +13,9 @@ export default function ExecutionStatus() {
 	const [rows, setRows] = useState([]);
 	const [tables, setTables] = useState([]);
 	const [oldValue, setOldValue] = useState("");
+	const [errors, setErrors] = useState({
+		value: ""
+	});
 
 	/* ================= FILTER ================= */
 	const filteredData = rows.filter(row =>
@@ -20,6 +23,41 @@ export default function ExecutionStatus() {
 			.toLowerCase()
 			.includes(search.toLowerCase())
 	);
+
+	const validateExecutionStatus = () => {
+		const status = value.trim().toLowerCase();
+
+		if (!status) {
+			setErrors({
+				value: "Execution Status is required"
+			});
+			return false;
+		}
+
+		const exists = rows.some((row) => {
+			if (
+				mode === "edit" &&
+				row.execution_status.toLowerCase() === oldValue.toLowerCase()
+			) {
+				return false;
+			}
+
+			return row.execution_status.toLowerCase() === status;
+		});
+
+		if (exists) {
+			setErrors({
+				value: `"${value.trim()}" already exists`
+			});
+			return false;
+		}
+
+		setErrors({
+			value: ""
+		});
+
+		return true;
+	};
 
 	/* ================= ADD ================= */
 	const handleAddClick = () => {
@@ -83,6 +121,9 @@ export default function ExecutionStatus() {
 	/* ================= SAVE ================= */
 	const handleSave = async () => {
 		if (!value.trim()) return;
+		if (!validateExecutionStatus()) {
+			return;
+		}
 
 		try {
 			const params = new URLSearchParams();
@@ -97,6 +138,8 @@ export default function ExecutionStatus() {
 					},
 					body: params.toString()
 				});
+				alert("Execution Status added successfully.");
+
 
 			} else if (mode === "edit") {
 				params.append("value_old", oldValue);
@@ -109,6 +152,8 @@ export default function ExecutionStatus() {
 					},
 					body: params.toString()
 				});
+				alert("Execution Status updated successfully.");
+
 			}
 
 			await loadExecutionStatus();
@@ -118,6 +163,8 @@ export default function ExecutionStatus() {
 
 		} catch (err) {
 			console.error("Save failed", err);
+			alert("Operation failed.");
+
 		}
 	};
 
@@ -136,6 +183,8 @@ export default function ExecutionStatus() {
 				},
 				body: params.toString()
 			});
+			alert("Execution Status deleted successfully.");
+
 
 			await loadExecutionStatus();
 
@@ -257,8 +306,12 @@ export default function ExecutionStatus() {
 							</span>
 							<span
 								className={styles.close}
-								onClick={() => setShowModal(false)}
-							>
+								onClick={() => {
+									setShowModal(false);
+									setValue("");
+									setOldValue("");
+									setErrors({ value: "" });
+								}}							>
 								✕
 							</span>
 						</div>
@@ -268,8 +321,17 @@ export default function ExecutionStatus() {
 								type="text"
 								placeholder="Execution Status"
 								value={value}
-								onChange={(e) => setValue(e.target.value)}
+								onChange={(e) => {
+									setValue(e.target.value);
+									setErrors({ value: "" });
+								}}
 							/>
+
+							{errors.value && (
+								<span className={styles.errorText}>
+									{errors.value}
+								</span>
+							)}
 
 							<div className={styles.modalActions}>
 								<button
@@ -282,7 +344,12 @@ export default function ExecutionStatus() {
 
 								<button
 									className="btn btn-white"
-									onClick={() => setShowModal(false)}
+									onClick={() => {
+										setShowModal(false);
+										setValue("");
+										setOldValue("");
+										setErrors({ value: "" });
+									}}		
 								>
 									CANCEL
 								</button>

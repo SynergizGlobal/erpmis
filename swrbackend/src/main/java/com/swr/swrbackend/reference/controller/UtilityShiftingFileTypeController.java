@@ -231,7 +231,7 @@ public class UtilityShiftingFileTypeController {
 		        @RequestBody Safety obj) {
 
 		    Map<String, Object> response = new HashMap<>();
-
+		    System.out.println("Received: " + obj.getUtility_shifting_file_type());
 		    try {
 		        boolean flag = service.deleteUtilityShiftingFileType(obj);
 

@@ -41,22 +41,39 @@ public class StructureTypeDaoImpl implements StructureTypeDao{
 
 	@Override
 	public boolean addStructureType(Safety obj) throws Exception {
-		boolean flag = false;
-		try {
-			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
-			String insertQry = "INSERT INTO structure_type"
-					+ "( structure_type) VALUES (:structure_type)";
-			
-			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			int count = namedParamJdbcTemplate.update(insertQry, paramSource);			
-			if(count > 0) {
-				flag = true;
-			}
-		}catch(Exception e){ 
-			e.printStackTrace();
-			throw new Exception(e);
-		}
-		return flag;
+
+	    try {
+
+	        NamedParameterJdbcTemplate jdbcTemplate =
+	                new NamedParameterJdbcTemplate(dataSource);
+
+	        BeanPropertySqlParameterSource paramSource =
+	                new BeanPropertySqlParameterSource(obj);
+
+	        // Check duplicate
+	        String checkQry =
+	                "SELECT COUNT(*) FROM structure_type " +
+	                "WHERE LOWER(structure_type)=LOWER(:structure_type)";
+
+	        Integer count = jdbcTemplate.queryForObject(
+	                checkQry,
+	                paramSource,
+	                Integer.class);
+
+	        if (count != null && count > 0) {
+	            return false;
+	        }
+
+	        String insertQry =
+	                "INSERT INTO structure_type(structure_type) " +
+	                "VALUES(:structure_type)";
+
+	        return jdbcTemplate.update(insertQry, paramSource) > 0;
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        throw new Exception(e);
+	    }
 	}
 
 	@Override

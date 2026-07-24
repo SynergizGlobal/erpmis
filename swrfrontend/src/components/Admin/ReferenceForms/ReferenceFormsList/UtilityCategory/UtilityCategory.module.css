@@ -179,3 +179,10 @@ input:disabled {
   background-color: #f5f5f5;
   cursor: not-allowed;
 }
+
+.errorText {
+  color: red;
+  font-size: 13px;
+  margin-top: 5px;
+  display: block;
+}

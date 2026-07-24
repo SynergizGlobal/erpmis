@@ -52,6 +52,43 @@ export default function UtilityShiftingExecutives() {
 		fetchLandExecutives();
 	}, []);
 
+	const loadProjectUsers = async projectId => {
+		if (!projectId) {
+			setUsers([]);
+			return;
+		}
+
+		try {
+			const res = await fetch(
+				`${API_BASE_URL}/ajax/getProjectWiseDesignResponsibleUsers`,
+				{
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json"
+					},
+					credentials: "include",
+					body: JSON.stringify({
+						project_id_fk: projectId
+					})
+				}
+			);
+
+			const data = await res.json();
+
+			setUsers(
+				Array.isArray(data)
+					? data.filter(
+						u => u.user_id && u.user_name
+					)
+					: []
+			);
+
+		} catch (err) {
+			console.error(err);
+			setUsers([]);
+		}
+	};
+
 	/* ================= SEARCH ================= */
 	const filteredData = rows.filter(r => {
 		const term = search.toLowerCase();
@@ -92,7 +129,22 @@ export default function UtilityShiftingExecutives() {
 		);
 		setEditRow(row);
 		setShowModal(true);
+
+		loadProjectUsers(row.project_id_fk);
 	};
+
+	const assignedExecutives =
+		selectedProject && mode === "add"
+			? rows
+				.filter(
+					r => String(r.project_id_fk) === String(selectedProject)
+				)
+				.flatMap(r =>
+					r.user_id
+						? r.user_id.split(",").map(id => id.trim())
+						: []
+				)
+			: [];
 
 	/* ================= SAVE ================= */
 	const handleSave = async () => {
@@ -247,10 +299,9 @@ export default function UtilityShiftingExecutives() {
 									<select
 										value={selectedProject}
 										onChange={e => {
-											setSelectedProject(
-												e.target.value
-											);
+											setSelectedProject(e.target.value);
 											setExecutiveRows([""]);
+											loadProjectUsers(e.target.value);
 										}}
 									>
 										<option value="">
@@ -259,7 +310,7 @@ export default function UtilityShiftingExecutives() {
 										{projects.map(p => (
 											<option
 												key={p.project_id_fk}
-												value={p.project_id_fk} 
+												value={p.project_id_fk}
 											>
 												{p.project_id_fk} - {p.project_name}
 											</option>
@@ -283,20 +334,30 @@ export default function UtilityShiftingExecutives() {
 												<option value="">
 													Select Executive
 												</option>
-												{users.map(u => (
-													<option
-														key={u.user_id}
-														value={u.user_id}
-														disabled={
-															executiveRows.includes(
-																u.user_id
-															) &&
-															u.user_id !== v
-														}
-													>
-														{u.designation} - {u.user_name}
-													</option>
-												))}
+												{users.map(u => {
+
+													const selectedInCurrentForm =
+														executiveRows.includes(String(u.user_id)) &&
+														String(u.user_id) !== String(v);
+
+													const alreadyAssigned =
+														mode === "add" &&
+														assignedExecutives.includes(String(u.user_id));
+
+													return (
+														<option
+															key={u.user_id}
+															value={u.user_id}
+															disabled={
+																selectedInCurrentForm ||
+																alreadyAssigned
+															}
+														>
+															{u.designation} - {u.user_name}
+															{alreadyAssigned ? " (Already Assigned)" : ""}
+														</option>
+													);
+												})}
 											</select>
 
 											{executiveRows.length >

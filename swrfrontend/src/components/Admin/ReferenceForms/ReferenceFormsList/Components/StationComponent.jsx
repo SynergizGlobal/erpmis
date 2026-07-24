@@ -25,6 +25,7 @@ export default function StationComponent() {
   const [errors, setErrors] = useState({});
   const [updateErrors, setUpdateErrors] = useState({});
 
+
   // ---------------------- FETCH ALL COMPONENTS ----------------------
   const fetchComponents = async () => {
     setLoading(true);
@@ -54,7 +55,7 @@ export default function StationComponent() {
   }, []);
 
   // ---------------------- VALIDATION (local, avoids duplicate names) ----------------------
-  const validate = (values, isUpdate = false) => {
+  const validate = (values, isUpdate = false) => {	
     const obj = {};
     if (!values.componentName.trim()) {
       obj.componentName = "Component name is required";
@@ -93,7 +94,7 @@ export default function StationComponent() {
       await fetchComponents();
       setShowModal(false);
       setFormData({ componentName: "" });
-      Swal.fire("Success", "Component added successfully", "success");
+    alert("Component added successfully");
     } catch (error) {
       Swal.fire("Error", error.message, "error");
     } finally {
@@ -130,7 +131,7 @@ export default function StationComponent() {
       }
       await fetchComponents();
       setShowUpdateModal(false);
-      Swal.fire("Updated", "Component updated successfully", "success");
+    alert("Component updated successfully");
     } catch (error) {
       Swal.fire("Error", error.message, "error");
     } finally {
@@ -169,7 +170,7 @@ export default function StationComponent() {
         throw new Error(result.message || "Delete failed");
       }
       await fetchComponents();
-      Swal.fire("Deleted", "Component deleted successfully", "success");
+    alert("Component deleted successfully");
     } catch (error) {
       Swal.fire("Error", error.message, "error");
     }
@@ -289,7 +290,7 @@ export default function StationComponent() {
                     }
                   />
                   {errors.componentName && (
-                    <span className="error-msg">{errors.componentName}</span>
+                    <span className="errorText">{errors.componentName}</span>
                   )}
                 </div>
               </div>
@@ -336,7 +337,7 @@ export default function StationComponent() {
                     }
                   />
                   {updateErrors.componentName && (
-                    <span className="error-msg">{updateErrors.componentName}</span>
+                    <span className="errorText">{updateErrors.componentName}</span>
                   )}
                 </div>
               </div>

@@ -15,57 +15,80 @@ export default function Railway() {
 	const [railwayId, setRailwayId] = useState("");
 	const [railwayName, setRailwayName] = useState("");
 	const [railwayIdOld, setRailwayIdOld] = useState("");
-	
-	
+	const [errors, setErrors] = useState({
+		railwayId: "",
+		railwayName: ""
+	});
+
+
 	const validateInput = () => {
-	    const errors = {};
+		const errors = {};
 
-	    if (!railwayId.trim()) {
-	        errors.railwayId = "Railway ID is required";
-	    }
+		if (!railwayId.trim()) {
+			errors.railwayId = "Railway ID is required";
+		}
 
-	    if (!railwayName.trim()) {
-	        errors.railwayName = "Railway Name is required";
-	    }
+		if (!railwayName.trim()) {
+			errors.railwayName = "Railway Name is required";
+		}
 
-	    const exists = rows.some(
-	        r => r.railwayId.toLowerCase() === railwayId.trim().toLowerCase()
-	    );
+		const idExists = rows.some(
+			r =>
+				r.railwayId.trim().toLowerCase() ===
+				railwayId.trim().toLowerCase()
+		);
 
-	    if (mode === "add" && exists) {
-	        errors.railwayId = `${railwayId} already exists`;
-	    }
+		const nameExists = rows.some(
+			r =>
+				r.railwayName.trim().toLowerCase() ===
+				railwayName.trim().toLowerCase()
+		);
 
-	    return errors;
+		if (idExists) {
+			errors.railwayId = `${railwayId} already exists`;
+		}
+
+		if (nameExists) {
+			errors.railwayName = `${railwayName} already exists`;
+		}
+
+		return errors;
 	};
-	
-	
 	const validateEditInput = () => {
-	    const errors = {};
+		const errors = {};
 
-	    if (!railwayId.trim()) {
-	        errors.railwayId = "Railway ID is required";
-	    }
+		if (!railwayId.trim()) {
+			errors.railwayId = "Railway ID is required";
+		}
 
-	    if (!railwayName.trim()) {
-	        errors.railwayName = "Railway Name is required";
-	    }
+		if (!railwayName.trim()) {
+			errors.railwayName = "Railway Name is required";
+		}
 
-	    const exists = rows.some(
-	        r =>
-	            r.railwayId.toLowerCase() === railwayId.trim().toLowerCase() &&
-	            r.railwayId.toLowerCase() !== railwayIdOld.toLowerCase()
-	    );
+		const idExists = rows.some(
+			r =>
+				r.railwayId.trim().toLowerCase() ===
+				railwayId.trim().toLowerCase() &&
+				r.railwayId !== railwayIdOld
+		);
 
-	    if (exists) {
-	        errors.railwayId = `${railwayId} already exists`;
-	    }
+		const nameExists = rows.some(
+			r =>
+				r.railwayName.trim().toLowerCase() ===
+				railwayName.trim().toLowerCase() &&
+				r.railwayId !== railwayIdOld
+		);
 
-	    return errors;
+		if (idExists) {
+			errors.railwayId = `${railwayId} already exists`;
+		}
+
+		if (nameExists) {
+			errors.railwayName = `${railwayName} already exists`;
+		}
+
+		return errors;
 	};
-	
-	
-
 	/* ================= FETCH ================= */
 	const fetchData = async () => {
 		try {
@@ -138,78 +161,90 @@ export default function Railway() {
 		setRailwayId("");
 		setRailwayName("");
 		setRailwayIdOld("");
+		setErrors({
+			railwayId: "",
+			railwayName: ""
+		});
 		setShowModal(true);
 	};
-
 	/* ================= EDIT ================= */
 	const handleEdit = row => {
 		setMode("edit");
 		setRailwayId(row.railwayId);
 		setRailwayName(row.railwayName);
 		setRailwayIdOld(row.railwayId);
+
+		setErrors({
+			railwayId: "",
+			railwayName: ""
+		});
+
 		setShowModal(true);
 	};
 
 	/* ================= SAVE ================= */
 	const handleSave = async () => {
-		
-		let validationErrors = {};
+
+		const validationErrors =
+			mode === "add"
+				? validateInput()
+				: validateEditInput();
+
+		setErrors(validationErrors);
 
 		if (Object.keys(validationErrors).length > 0) {
-		    if (validationErrors.railwayId) {
-		        Swal.fire("Duplicate", validationErrors.railwayId, "warning");
-		    } else {
-		        Swal.fire("Validation", "Railway ID & Name are required", "warning");
-		    }
-		    return;
-		}	
-
-		if (mode === "add") {
-		    validationErrors = validateInput();
-		} else {
-		    validationErrors = validateEditInput();
-		}
-
-		if (Object.keys(validationErrors).length > 0) {
-		    Swal.fire(
-		        "Validation",
-		        validationErrors.railwayId || validationErrors.railwayName,
-		        "warning"
-		    );
-		    return;
-		}		
-		if (!railwayId.trim() || !railwayName.trim()) {
-			Swal.fire("Validation", "Railway Id & Name are required", "warning");
 			return;
 		}
 
 		const formData = new FormData();
 
 		try {
+
+			let url = "";
+
 			if (mode === "add") {
+
 				formData.append("railway_id", railwayId);
 				formData.append("railway_name", railwayName);
 
-				await fetch(`${API_BASE_URL}/add-railway`, {
-					method: "POST",
-					body: formData
-				});
+				url = `${API_BASE_URL}/add-railway`;
+
 			} else {
+
 				formData.append("value_old", railwayIdOld);
 				formData.append("value_new", railwayId);
 				formData.append("railway_name_new", railwayName);
 
-				await fetch(`${API_BASE_URL}/update-railway`, {
-					method: "POST",
-					body: formData
-				});
+				url = `${API_BASE_URL}/update-railway`;
 			}
 
+			const res = await fetch(url, {
+				method: "POST",
+				body: formData,
+				credentials: "include",
+				redirect: "follow"
+			});
+
+			if (!res.ok) {
+				throw new Error("Request failed");
+			}
+
+			// Don't use res.json()
+			await res.text();
+
+			await fetchData();
+
 			setShowModal(false);
-			fetchData();
-			Swal.fire("Success", "Saved successfully", "success");
+
+			alert(
+				mode === "add"
+					? "Railway Added Successfully."
+					: "Railway Updated Successfully."
+			);
+
 		} catch (err) {
-			Swal.fire("Error", "Something went wrong", "error");
+			console.error(err);
+			alert("Something went wrong.");
 		}
 	};
 
@@ -224,18 +259,22 @@ export default function Railway() {
 			icon: "warning",
 			showCancelButton: true,
 			confirmButtonText: "Yes, Delete"
-		}).then(async result => {
+		})
+		.then(async result => {
 			if (result.isConfirmed) {
 				const formData = new FormData();
 				formData.append("railway_id_val", row.railwayId);
-
-				await fetch(`${API_BASE_URL}/delete-railway`, {
+				const res = await fetch(`${API_BASE_URL}/delete-railway`, {
 					method: "POST",
-					body: formData
+					body: formData,
+					credentials: "include"
 				});
 
+				await res.text();
+
 				fetchData();
-				Swal.fire("Deleted", "Railway deleted successfully", "success");
+
+				alert("Railway Deleted Successfully.");
 			}
 		});
 	};
@@ -287,26 +326,26 @@ export default function Railway() {
 										))}
 
 										<td >
-										<div className={styles.actionButtons}>
-										<button
-										  className={styles.editBtn}
-										  onClick={() => handleEdit(r)}
-										  title="Edit"
-										>
-										  <FaEdit />
-										</button>
-
-
-											{!Object.values(r.counts).some(v => v > 0) && (
+											<div className={styles.actionButtons}>
 												<button
-												  className={styles.deleteBtn}
-												  onClick={() => handleDelete(r)}
-												  title="Delete"
+													className={styles.editBtn}
+													onClick={() => handleEdit(r)}
+													title="Edit"
 												>
-												  <FaTrash />
+													<FaEdit />
 												</button>
 
-											)}
+
+												{!Object.values(r.counts).some(v => v > 0) && (
+													<button
+														className={styles.deleteBtn}
+														onClick={() => handleDelete(r)}
+														title="Delete"
+													>
+														<FaTrash />
+													</button>
+
+												)}
 											</div>
 										</td>
 									</tr>
@@ -342,17 +381,48 @@ export default function Railway() {
 
 						<div className={styles.modalBody}>
 							<label>Railway ID</label>
+
 							<input
 								value={railwayId}
-								onChange={e => setRailwayId(e.target.value)}
+								onChange={e => {
+									setRailwayId(e.target.value);
+
+									if (errors.railwayId) {
+										setErrors(prev => ({
+											...prev,
+											railwayId: ""
+										}));
+									}
+								}}
 								disabled={mode === "edit"}
 							/>
+
+							{errors.railwayId && (
+								<div className={styles.errorText}>
+									{errors.railwayId}
+								</div>
+							)}
 
 							<label>Railway Name</label>
 							<input
 								value={railwayName}
-								onChange={e => setRailwayName(e.target.value)}
+								onChange={e => {
+									setRailwayName(e.target.value);
+
+									if (errors.railwayName) {
+										setErrors(prev => ({
+											...prev,
+											railwayName: ""
+										}));
+									}
+								}}
 							/>
+
+							{errors.railwayName && (
+								<span className={styles.errorText}>
+									{errors.railwayName}
+								</span>
+							)}
 
 							<div className={styles.modalActions}>
 								<button className="btn btn-primary" onClick={handleSave}>

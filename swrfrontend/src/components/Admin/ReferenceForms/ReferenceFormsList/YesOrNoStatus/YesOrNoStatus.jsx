@@ -16,6 +16,9 @@ export default function YesOrNoStatus() {
 	const [columns, setColumns] = useState([]);
 	const [counts, setCounts] = useState([])
 	const [oldValue, setOldValue] = useState("");
+	const [errors, setErrors] = useState({
+		yesOrNo: ""
+	});
 
 
 	/* ================= LOAD ================= */
@@ -53,6 +56,32 @@ export default function YesOrNoStatus() {
 		item.yesorno?.toLowerCase().includes(search.toLowerCase())
 	);
 
+	const validateYesOrNo = () => {
+		const value = yesOrNo.trim().toLowerCase();
+
+		let error = "";
+
+		const exists = rows.some(row => {
+			if (mode === "edit") {
+				return (
+					row.yesorno.toLowerCase() === value &&
+					row.yesorno.toLowerCase() !== oldValue.toLowerCase()
+				);
+			}
+			return row.yesorno.toLowerCase() === value;
+		});
+
+		if (exists) {
+			error = `${yesOrNo.trim()} already exists`;
+		}
+
+		setErrors({
+			yesOrNo: error
+		});
+
+		return !error;
+	};
+
 	/* ================= ADD ================= */
 	const handleAddClick = () => {
 		setMode("add");
@@ -72,8 +101,16 @@ export default function YesOrNoStatus() {
 
 	/* ================= SAVE ================= */
 	const handleSave = async () => {
-		if (!yesOrNo.trim()) return;
+		if (!yesOrNo.trim()) {
+			setErrors({
+				yesOrNo: "Yes / No is required"
+			});
+			return;
+		}
 
+		if (!validateYesOrNo()) {
+			return;
+		}
 		try {
 			const params = new URLSearchParams();
 
@@ -87,6 +124,7 @@ export default function YesOrNoStatus() {
 					},
 					body: params.toString()
 				});
+				alert("Yes / No added successfully.");
 
 			} else if (mode === "edit") {
 				params.append("value_old", oldValue);
@@ -99,6 +137,7 @@ export default function YesOrNoStatus() {
 					},
 					body: params.toString()
 				});
+				alert("Yes / No updated successfully.");
 			}
 
 			setShowModal(false);
@@ -131,6 +170,8 @@ export default function YesOrNoStatus() {
 			},
 			body: params.toString()
 		});
+		alert("Yes / No deleted successfully.");
+
 
 		loadYesOrNo();
 	};
@@ -232,7 +273,13 @@ export default function YesOrNoStatus() {
 					<div className={styles.modal}>
 						<div className={styles.modalHeader}>
 							<span>{mode === "add" ? "Add Yes Or No" : "Edit Yes Or No"}</span>
-							<span className={styles.close} onClick={() => setShowModal(false)}>✕</span>
+							<span className={styles.close}
+								onClick={() => {
+									setShowModal(false);
+									setYesOrNo("");
+									setOldValue("");
+									setErrors({ yesOrNo: "" });
+								}}>✕</span>
 						</div>
 
 						<div className={styles.modalBody}>
@@ -240,14 +287,29 @@ export default function YesOrNoStatus() {
 								type="text"
 								placeholder="Yes Or No"
 								value={yesOrNo}
-								onChange={(e) => setYesOrNo(e.target.value)}
+								onChange={(e) => {
+									setYesOrNo(e.target.value);
+									setErrors({ yesOrNo: "" });
+								}}
 							/>
+							{errors.yesOrNo && (
+								<span className={styles.errorText}>
+									{errors.yesOrNo}
+								</span>
+							)}
 
 							<div className={styles.modalActions}>
 								<button className="btn btn-primary" onClick={handleSave}>
 									{mode === "add" ? "ADD" : "UPDATE"}
 								</button>
-								<button className="btn btn-white" onClick={() => setShowModal(false)}>
+								<button className="btn btn-white"
+									onClick={() => {
+										setShowModal(false);
+										setYesOrNo("");
+										setOldValue("");
+										setErrors({ yesOrNo: "" });
+									}}	
+																>
 									CANCEL
 								</button>
 							</div>
