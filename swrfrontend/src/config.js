@@ -6,7 +6,7 @@ const getApiUrl = () => {
   }
 
   if (process.env.NODE_ENV === "production") {
-    return "http://203.153.40.44:90";
+    return "http://115.124.125.151:8444/swrpmis";
   } else {
     return "http://localhost:8080";
   }

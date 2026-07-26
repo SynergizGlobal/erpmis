@@ -28,6 +28,7 @@ public class UtilityCategoryDaoImpl implements UtilityCategoryDao{
 		boolean flag = false;
 		try {
 			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
+			// PostgreSQL: plain named-parameter INSERT, no MSSQL-specific syntax - unchanged
 			String insertQry = "INSERT INTO utility_category"
 					+ "( utility_category) VALUES (:utility_category)";
 			
@@ -46,6 +47,8 @@ public class UtilityCategoryDaoImpl implements UtilityCategoryDao{
 	private List<Safety> getTablesList(Safety obj) throws Exception {
 		List<Safety> tablesList = null;
 		try {
+			  // PostgreSQL: information_schema.table_constraints / key_column_usage / constraint_column_usage
+			  // are ANSI-standard views present with the same names in Postgres - unchanged
 			  String qry =
 			            "SELECT " +
 			            " tc.table_name, " +
@@ -72,6 +75,7 @@ public class UtilityCategoryDaoImpl implements UtilityCategoryDao{
 	private List<Safety> getDataDetails(Safety obj) throws Exception {
 		List<Safety> list = null;
 		try {
+			  // PostgreSQL: same ANSI information_schema views as above - unchanged
 			  String qry =
 			            "SELECT " +
 			            " tc.table_name, " +
@@ -255,4 +259,3 @@ public class UtilityCategoryDaoImpl implements UtilityCategoryDao{
 
 
 }
-

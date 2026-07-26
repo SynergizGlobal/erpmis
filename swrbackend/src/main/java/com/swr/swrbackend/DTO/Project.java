@@ -41,6 +41,8 @@ public class Project {
 	 private BigDecimal actual_for_the_day;
 	 private BigDecimal actual_for_day;
 	 private BigDecimal cum_actual;
+	 private BigDecimal cumulative_actual;
+
 	 private BigDecimal daily_progress_percent;
 	 private LocalDate tdc;
 	
@@ -50,6 +52,8 @@ public class Project {
 	 private String structure_type;
 	 private String section;
 	 private String activity_display;
+	 private String mp_deployment;
+	 private String manpower_deployment;
 	 
 	 
 	private MultipartFile[] projectGalleryFiles,projectFiles;

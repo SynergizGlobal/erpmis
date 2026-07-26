@@ -1,6 +1,7 @@
 package com.swr.swrbackend.DTO;
 
 import java.lang.reflect.Field;
+import java.math.BigDecimal;
 import java.util.List;
 
 import org.springframework.util.StringUtils;
@@ -22,14 +23,24 @@ public class StripChart {
 	progress,progress_date,component_id_color,remaining,issue_description,issue_priority_id,issue_category_id,is_there_issue,attachment_url,created_by_user_id_fk,
 	project_id_fk,project_name,work_id,work_name,contract_id,contract_name,unit,to_structure_id,from_structure_id,structure,section,strip_chart_structure_id,structure_type,status_name,work_short_name,contract_short_name,data_date,milestone_fk,reported_by
 	,user_role_code,p6_task_code,weightage,component_id,status,baseline_start,baseline_finish,finish,start,searchStr,
-	user_type_fk,user_id,user_name,designation,structure_type_fk,pending,modified_date,target_date_of_completion,structure_type_completed,structure_completed,component_completed,validation_pending;
+	user_type_fk,created_date,user_id,user_name,designation,structure_type_fk,pending,modified_date,target_date_of_completion,structure_type_completed,structure_completed,component_completed,validation_pending;
 
 	private MultipartFile stripChartFile,uploadFile;
 	
+	private Integer photos_count;
+
+	private List<String> photos;
+	
 	private String [] actualScopes,projects,strip_chart_ids,ids,completedScopes,totalScopes,actual_starts,actual_finishs,activity_ids,p6_task_codes,baseline_start_date, baseline_finish_date, start_date, finish_date;
+	
+	private String[] mpDeployments;
+	private String[] manpowerDeployments;
 	
 	private String reported_by_email_id,zonal_railway_fk,other_organization,department_fk,department_name,Division,WorkScope,Balance;
 	private String works,during_month,cumulative,wip;
+	
+	private String mpDeployment;
+	private String manpowerDeployment;
 	
 	private String cScope,	cCompleted,	cBalance,	cWIP,	wScope,	wCompleted,	wBalance,	wWIP, from_date, to_date;
 	
@@ -291,6 +302,22 @@ public class StripChart {
 	public void setActualScopes(String[] actualScopes) {
 		this.actualScopes = actualScopes;
 	}
+	
+	public String[] getMpDeployments() {
+		return mpDeployments;
+	}
+
+	public void setMpDeployments(String[] mpDeployments) {
+		this.mpDeployments = mpDeployments;
+	}
+
+	public String[] getManpowerDeployments() {
+		return manpowerDeployments;
+	}
+
+	public void setManpowerDeployments(String[] manpowerDeployments) {
+		this.manpowerDeployments = manpowerDeployments;
+	}	
 
 	public String getProject_name() {
 		return project_name;
@@ -835,6 +862,14 @@ public class StripChart {
 
 	public void setUser_id(String user_id) {
 		this.user_id = user_id;
+	}
+	
+	public String getCreated_date() {
+	    return created_date;
+	}
+
+	public void setCreated_date(String created_date) {
+	    this.created_date = created_date;
 	}
 
 	public String getUser_name() {

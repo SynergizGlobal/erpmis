@@ -1,14 +1,14 @@
 :root{
-  --primary-color: rgb(236, 31, 36);
-  --primary-fade-color: rgb(127, 29, 29);
+  --primary-color: #1E4F8A;          /* was rgb(236, 31, 36) — red */
+  --primary-fade-color: #0B2F63;     /* was rgb(127, 29, 29) — dark red */
   --navbar-color: #fff;
   --secondary-blue: #46B1E1;
   --ligh-blue: #CAEEFB;
-  --headings-blue: rgb(236, 31, 36, 0.8);
+  --headings-blue: rgba(30, 79, 138, 0.8);   /* was red-tinted rgba */
   --transparent-blue: #d1e5f4;
-  --heading-blue-bg: rgb(236, 194, 196);
-  --table-header-bg: rgb(236, 100, 104);
-  --table-altr-row: rgb(236, 171, 173);
+  --heading-blue-bg: #CBDCF0;        /* was rgb(236, 194, 196) — pink */
+  --table-header-bg: #1E4F8A;        /* was rgb(236, 100, 104) — red */
+  --table-altr-row: #DCE8F9;         /* was rgb(236, 171, 173) — pink */
   --heading-font: "Inter", "Roboto", Arial, sans-serif;
   --body-font: "Roboto", Arial, sans-serif;
   --color-red: red;

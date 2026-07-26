@@ -49,13 +49,14 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	public List<UtilityShifting> getImpactedContractsListForUtilityShifting(UtilityShifting obj) throws Exception{
 		List<UtilityShifting> objsList = null;
 		try {
+			// PostgreSQL: [user] -> "user"
 			String qry ="select distinct a.contract_id_fk,c.hod_user_id_fk,c.contract_name,c.contract_short_name,c.project_id_fk "
 					+ "from p6_activities a "
 					+ "left join contract c on c.contract_id = a.contract_id_fk "
 					+ "left join contract_executive c1 on c1.contract_id_fk = c.contract_id "
 					+ "left join utility_shifting u1 on u1.project_id_fk = c.project_id_fk  "
 					+ "left join utility_shifting_executives us on u1.project_id_fk = us.project_id_fk  "					
-					+ "LEFT JOIN [user] u ON c.hod_user_id_fk= u.user_id "
+					+ "LEFT JOIN \"user\" u ON c.hod_user_id_fk= u.user_id "
 					+ "where a.contract_id_fk is not null ";
 			
 			int arrSize = 0;			
@@ -104,10 +105,11 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	public List<UtilityShifting> getLocationListFilter(UtilityShifting obj) throws Exception {
 		List<UtilityShifting> objsList = null;
 		try {
+			// PostgreSQL: [user] -> "user"
 			String qry = "SELECT distinct location_name " + "from utility_shifting i "
 					+ "LEFT JOIN contract c on i.impacted_contract_id_fk = c.contract_id "
 					+ "left join utility_shifting_executives us on i.project_id_fk = us.project_id_fk  "
-					+ "LEFT JOIN [user] u on c.hod_user_id_fk = u.user_id "
+					+ "LEFT JOIN \"user\" u on c.hod_user_id_fk = u.user_id "
 					+ "where i.project_id_fk is not null and i.project_id_fk <> '' ";
 
 			int arrSize = 0;
@@ -176,11 +178,12 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	public List<UtilityShifting> getUtilityCategoryListFilter(UtilityShifting obj) throws Exception {
 		List<UtilityShifting> objsList = null;
 		try {
+			// PostgreSQL: [user] -> "user"
 			String qry = "SELECT utility_category_fk " + "from utility_shifting i "
 					+ "LEFT JOIN contract c on i.impacted_contract_id_fk = c.contract_id "
 					
 					+ "left join utility_shifting_executives us on c.project_id_fk = us.project_id_fk  "
-					+ "LEFT JOIN [user] u on c.hod_user_id_fk = u.user_id "
+					+ "LEFT JOIN \"user\" u on c.hod_user_id_fk = u.user_id "
 					+ "where i.project_id_fk is not null and i.project_id_fk <> '' ";
 
 			int arrSize = 0;
@@ -249,11 +252,12 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	public List<UtilityShifting> getUtilityTypeListFilter(UtilityShifting obj) throws Exception {
 		List<UtilityShifting> objsList = null;
 		try {
+			// PostgreSQL: [user] -> "user"
 			String qry = "SELECT utility_type_fk " + "from utility_shifting i "
 					+ "LEFT JOIN contract c on i.impacted_contract_id_fk = c.contract_id "
 					
 					+ "left join utility_shifting_executives us on i.project_id_fk = us.project_id_fk  "
-					+ "LEFT JOIN [user] u on c.hod_user_id_fk = u.user_id "
+					+ "LEFT JOIN \"user\" u on c.hod_user_id_fk = u.user_id "
 					+ "where i.project_id_fk is not null and i.project_id_fk <> '' ";
 
 			int arrSize = 0;
@@ -315,11 +319,12 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	public List<UtilityShifting> getUtilityStatusListFilter(UtilityShifting obj) throws Exception {
 		List<UtilityShifting> objsList = null;
 		try {
+			// PostgreSQL: [user] -> "user"
 			String qry = "SELECT shifting_status_fk " + "from utility_shifting i "
 					+ "LEFT JOIN contract c on i.impacted_contract_id_fk = c.contract_id "
 					
 					+ "left join utility_shifting_executives us on i.project_id_fk = us.project_id_fk  "
-					+ "LEFT JOIN [user] u on c.hod_user_id_fk = u.user_id "
+					+ "LEFT JOIN \"user\" u on c.hod_user_id_fk = u.user_id "
 					+ "where i.project_id_fk is not null and i.project_id_fk <> '' ";
 
 			int arrSize = 0;
@@ -389,9 +394,10 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	public List<UtilityShifting> getHodListForUtilityShifting(UtilityShifting obj) throws Exception {
 		List<UtilityShifting> objsList = null;
 		try {
+			// PostgreSQL: [user] -> "user"
 			String qry ="SELECT u.user_id as hod_user_id_fk,u.user_name,u.designation,u.department_fk,d.contract_id_code,u.reporting_to_id_srfk "
-					+ "FROM [user] u " 
-					+ "left join [user] u1 on u.reporting_to_id_srfk = u1.user_id "
+					+ "FROM \"user\" u " 
+					+ "left join \"user\" u1 on u.reporting_to_id_srfk = u1.user_id "
 					+ "LEFT JOIN department d on u.department_fk = d.department "
 					+ "where  u.user_type_fk = ?  ";
 			
@@ -480,13 +486,14 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	public List<UtilityShifting> getReqStageList(UtilityShifting obj) throws Exception {
 		List<UtilityShifting> objsList = null;
 		try {
+			// PostgreSQL: [user] -> "user"
 			String qry ="select distinct a.component as requirement_stage_fk "
 					+ "from p6_activities a "
 					+ "left join contract c on c.contract_id = a.contract_id_fk "
 					+ "left join contract_executive c1 on c1.contract_id_fk = c.contract_id "
 					+ "left join utility_shifting u1 on u1.project_id_fk = c.project_id_fk  "
 					+ "left join utility_shifting_executives us on u1.project_id_fk = us.project_id_fk  "					
-					+ "LEFT JOIN [user] u ON c.hod_user_id_fk= u.user_id "
+					+ "LEFT JOIN \"user\" u ON c.hod_user_id_fk= u.user_id "
 					+ "where a.component is not null ";
 			
 			int arrSize = 0;	
@@ -547,13 +554,14 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	public List<UtilityShifting> getImpactedElementList(UtilityShifting obj) throws Exception {
 		List<UtilityShifting> objsList = null;
 		try {
+			// PostgreSQL: [user] -> "user"
 			String qry ="select distinct a.component_id as impacted_element "
 					+ "from p6_activities a "
 					+ "left join contract c on c.contract_id = a.contract_id_fk "
 					+ "left join contract_executive c1 on c1.contract_id_fk = c.contract_id "
 					+ "left join utility_shifting u1 on u1.project_id_fk = c.project_id_fk  "
 					+ "left join utility_shifting_executives us on u1.project_id_fk = us.project_id_fk  "					
-					+ "LEFT JOIN [user] u ON c.hod_user_id_fk= u.user_id "
+					+ "LEFT JOIN \"user\" u ON c.hod_user_id_fk= u.user_id "
 					+ "where a.component_id is not null ";
 			
 			int arrSize = 0;	
@@ -662,12 +670,13 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	public List<UtilityShifting> getContractsListForUtilityShifting(UtilityShifting obj) throws Exception {
 		List<UtilityShifting> objsList = null;
 		try {
+			// PostgreSQL: [user] -> "user"
 			String qry ="select distinct c.contract_id as contract_id_fk,c.hod_user_id_fk,c.contract_name,c.contract_short_name,c.project_id_fk "
 					+ "from contract c "
 					+ "left join contract_executive c1 on c1.contract_id_fk = c.contract_id "
 					+ "left join utility_shifting u1 on u1.project_id_fk = c.project_id_fk  "
 					+ "left join utility_shifting_executives us on u1.project_id_fk = us.project_id_fk  "					
-					+ "LEFT JOIN [user] u ON c.hod_user_id_fk= u.user_id "
+					+ "LEFT JOIN \"user\" u ON c.hod_user_id_fk= u.user_id "
 					+ "where c.contract_id is not null ";
 			
 			int arrSize = 0;			
@@ -807,256 +816,237 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	}
 	@Override
 	public boolean addUtilityShifting(UtilityShifting obj) throws Exception {
-		boolean flag = false;
-		//TransactionDefinition def = new DefaultTransactionDefinition();
-		//TransactionStatus status = transactionManager.getTransaction(def);
-		String utility_shifting_id = null;		
-		try {
-			NamedParameterJdbcTemplate template = new NamedParameterJdbcTemplate(jdbcTemplate.getDataSource());
-			String USID = getAutoGeneratedUSId(obj);
-//			String qry = "INSERT INTO utility_shifting"
-//					+ "(utility_shifting_id, project_id_fk, identification, location_name, reference_number, utility_description, utility_type_fk, utility_category_fk, owner_name, "
-//					+ "execution_agency_fk, contract_id_fk, "
-//					+ "start_date, scope, completed, shifting_status_fk, shifting_completion_date, remarks, latitude,longitude, impacted_contract_id_fk, requirement_stage_fk, "
-//					+ "planned_completion_date, unit_fk,hod_user_id_fk,custodian,executed_by,impacted_element,affected_structures,chainage) "
-//					+ "VALUES "
-//					+ "('"+USID+"',:project_id_fk,:identification,:location_name,:reference_number,:utility_description,"
-//							+ ":utility_type_fk,"
-//							+ ":utility_category_fk,:owner_name,"
-//							+ ":execution_agency_fk,"
-//							+ ":contract_id_fk,:start_date,:scope,:completed,:shifting_status_fk,"
-//							+ ":shifting_completion_date,:remarks,:latitude,:longitude,"
-//							+ ":impacted_contract_id_fk,:requirement_stage_fk,:planned_completion_date,:unit_fk,"
-//							+ ":hod_user_id_fk,:custodian,:executed_by,:impacted_element,:affected_structures,:chainage"
-//							+ ")";	
-//			
-			
-			String qry =
-				    "INSERT INTO utility_shifting ( " +
-				    "utility_shifting_id, project_id_fk, identification, location_name, reference_number, " +
-				    "utility_description, utility_type_fk, utility_category_fk, owner_name, execution_agency_fk, " +
-				    "contract_id_fk, start_date, scope, completed, shifting_status_fk, shifting_completion_date, " +
-				    "remarks, latitude, longitude, impacted_contract_id_fk, requirement_stage_fk, " +
-				    "planned_completion_date, unit_fk, hod_user_id_fk, custodian, executed_by, " +
-				    "impacted_element, affected_structures, chainage, " +
-				    "created_by, created_date" +
-				    ") VALUES ( " +
-				    "'" + USID + "', :project_id_fk, :identification, :location_name, :reference_number, " +
-				    ":utility_description, :utility_type_fk, :utility_category_fk, :owner_name, :execution_agency_fk, " +
-				    ":contract_id_fk, :start_date, :scope, :completed, :shifting_status_fk, :shifting_completion_date, " +
-				    ":remarks, :latitude, :longitude, :impacted_contract_id_fk, :requirement_stage_fk, " +
-				    ":planned_completion_date, :unit_fk, :hod_user_id_fk, :custodian, :executed_by, " +
-				    ":impacted_element, :affected_structures, :chainage, " +
-				    ":created_by_user_id_fk, CURRENT_TIMESTAMP" +
-				    ")";
+	    boolean flag = false;
+	    String utility_shifting_id = null;		
+	    try {
+	        NamedParameterJdbcTemplate template = new NamedParameterJdbcTemplate(jdbcTemplate.getDataSource());
+	        String USID = getAutoGeneratedUSId(obj);
 
-			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			KeyHolder keyHolder = new GeneratedKeyHolder();
-		    int count = template.update(qry, paramSource, keyHolder);
-			if(count > 0) {
-				utility_shifting_id = String.valueOf(keyHolder.getKey().intValue());
-				obj.setUtility_shifting_id(utility_shifting_id);
-				flag = true;
-				if(flag) 
-				{
-					if(!StringUtils.isEmpty(obj.getProgress_dates()) && obj.getProgress_dates().length > 0) {
-						obj.setProgress_dates(CommonMethods.replaceEmptyByNullInSringArray(obj.getProgress_dates()));
-					}
-					if(!StringUtils.isEmpty(obj.getProgress_of_works()) && obj.getProgress_of_works().length > 0) {
-						obj.setProgress_of_works(CommonMethods.replaceEmptyByNullInSringArray(obj.getProgress_of_works()));
-					}
-					
-					String[] progressDates = obj.getProgress_dates();
-					String[] progressOfWorks = obj.getProgress_of_works();					
-					
-					String insertQry = "INSERT INTO utility_shifting_progress"
-							+ "(progress_date, progress_of_work, utility_shifting_id)"
-							+ "VALUES"
-							+ "(?,?,?)";
-					
-					int[] counts = jdbcTemplate.batchUpdate(insertQry,
-				            new BatchPreparedStatementSetter() {			                 
-				                @Override
-				                public void setValues(PreparedStatement ps, int i) throws SQLException {	
-				                	int k = 1;
-									ps.setString(k++, progressDates.length > 0 ?DateParser.parse(progressDates[i]):null);
-									ps.setString(k++, progressOfWorks.length > 0 ?progressOfWorks[i]:null);
-									ps.setString(k++, USID);
-				                }
-				                @Override  
-				                public int getBatchSize() {		                	
-				                	int arraySize = 0;
-				    				if(!StringUtils.isEmpty(obj.getProgress_dates()) && obj.getProgress_dates().length > 0) {
-				    					obj.setProgress_dates(CommonMethods.replaceEmptyByNullInSringArray(obj.getProgress_dates()));
-				    					if(arraySize < obj.getProgress_dates().length) {
-				    						arraySize = obj.getProgress_dates().length;
-				    					}
-				    				}
-				    				if(!StringUtils.isEmpty(obj.getProgress_of_works()) && obj.getProgress_of_works().length > 0) {
-				    					obj.setProgress_of_works(CommonMethods.replaceEmptyByNullInSringArray(obj.getProgress_of_works()));
-				    					if(arraySize < obj.getProgress_of_works().length) {
-				    						arraySize = obj.getProgress_of_works().length;
-				    					}
-				    				}
-				                    return arraySize;
-				                }
-				            });	
-			
-					
-					
-					if(obj.getAttachment_file_types() != null && obj.getAttachment_file_types().length > 0
-						    && obj.getAttachmentNames() != null && obj.getAttachmentNames().length > 0){
-						
-						String fileQry = "INSERT INTO utility_shifting_files (name,attachment,utility_shifting_id,utility_shifting_file_type_fk)VALUES(:name,:attachment,:utility_shifting_id,:utility_shifting_file_type)";
-						
-						List<MultipartFile> issueFiles = obj.getUtilityShiftingFiles();
+	        String qry =
+	                "INSERT INTO utility_shifting ( " +
+	                "utility_shifting_id, project_id_fk, identification, location_name, reference_number, " +
+	                "utility_description, utility_type_fk, utility_category_fk, owner_name, execution_agency_fk, " +
+	                "contract_id_fk, start_date, scope, completed, shifting_status_fk, shifting_completion_date, " +
+	                "remarks, latitude, longitude, impacted_contract_id_fk, requirement_stage_fk, " +
+	                "planned_completion_date, unit_fk, hod_user_id_fk, custodian, executed_by, " +
+	                "impacted_element, affected_structures, chainage, " +
+	                "created_by, created_date" +
+	                ") VALUES ( " +
+	                "'" + USID + "', :project_id_fk, NULLIF(:identification,'')::date, :location_name, :reference_number, " +
+	                ":utility_description, :utility_type_fk, :utility_category_fk, :owner_name, :execution_agency_fk, " +
+	                ":contract_id_fk, NULLIF(:start_date,'')::date, NULLIF(:scope,'')::double precision, NULLIF(:completed,'')::double precision, :shifting_status_fk, NULLIF(:shifting_completion_date,'')::date, " +
+	                ":remarks, NULLIF(:latitude,'')::double precision, NULLIF(:longitude,'')::double precision, :impacted_contract_id_fk, :requirement_stage_fk, " +
+	                "NULLIF(:planned_completion_date,'')::date, :unit_fk, :hod_user_id_fk, :custodian, :executed_by, " +
+	                ":impacted_element, :affected_structures, NULLIF(:chainage,'')::double precision, " +
+	                ":created_by_user_id_fk, CURRENT_TIMESTAMP" +
+	                ") RETURNING id";
 
-						String[] Attachmentfiletypes = obj.getAttachment_file_types();
-						String[] AttachmentNames = obj.getAttachmentNames();
-						
-						int m=0;
-						if (issueFiles != null) {
-						for (MultipartFile multipartFile : issueFiles) {
-							if (null != multipartFile && !multipartFile.isEmpty()){
-								String saveDirectory = CommonConstants2.UTILITY_SHIFTING_FILE_SAVING_PATH;
-								String fileName = multipartFile.getOriginalFilename();
-								DateFormat df = new SimpleDateFormat("ddMMYY-HHmm");
-								String fileName_new = "UtilityShifting-"+obj.getUtility_shifting_id() +"-"+ df.format(new Date()) +"."+ fileName.split("\\.")[1];
-								FileUploads.singleFileSaving(multipartFile, saveDirectory, fileName_new);
-								
-								UtilityShifting fileObj = new UtilityShifting();
-								fileObj.setName(AttachmentNames[m]);
-								fileObj.setAttachment(fileName_new);
-								fileObj.setUtility_shifting_id(obj.getUtility_shifting_id());
-								fileObj.setUtility_shifting_file_type(Attachmentfiletypes[m]);
-								paramSource = new BeanPropertySqlParameterSource(fileObj);	
-								template.update(fileQry, paramSource);
-							}
-							m++;
-						}
-					}}
-					FormHistory formHistory = new FormHistory();
-					formHistory.setCreated_by_user_id_fk(obj.getCreated_by_user_id_fk());
-					formHistory.setUser(obj.getDesignation()+" - "+obj.getUser_name());
-					formHistory.setModule_name_fk("Utility Shifting");
-					formHistory.setForm_name("Add Utility Shifting");
-					formHistory.setForm_action_type("Add");
-					formHistory.setForm_details("New Utility Shifting "+USID + " Created");
-					formHistory.setProject_id_fk(obj.getProject_id_fk());
-					formHistory.setContract_id_fk(obj.getContract_id_fk());
-					
-					boolean history_flag = formsHistoryDao.saveFormHistory(formHistory);
-					/********************************************************************************/
-					String messageQry = "INSERT INTO messages (message,user_id_fk,redirect_url,created_date,message_type)"
-							+ "VALUES" + "(:message,:user_id_fk,:redirect_url,CURRENT_TIMESTAMP,:message_type)";	
-					String executives=getUtilityExecutives(obj.getProject_id_fk());
-					String executivesEmail=getUtilityExecutivesEmail(obj.getProject_id_fk());
-					
-					if(!StringUtils.isEmpty(executives)) {
+	        BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
+	        KeyHolder keyHolder = new GeneratedKeyHolder();
+	        // PostgreSQL: no column-name array needed now that RETURNING id is explicit
+	        int count = template.update(qry, paramSource, keyHolder);
+	        if(count > 0) {
+	            // PostgreSQL: generated key can come back as Long/BigDecimal rather than Integer,
+	            // so read it defensively via Number instead of forcing .intValue() on a possibly-null Integer
+	            Number generatedId = (Number) keyHolder.getKeys().get("id");
+	            utility_shifting_id = String.valueOf(generatedId.intValue());
+	            obj.setUtility_shifting_id(utility_shifting_id);
+	            flag = true;
+	            if(flag) 
+	            {
+	                if(!StringUtils.isEmpty(obj.getProgress_dates()) && obj.getProgress_dates().length > 0) {
+	                    obj.setProgress_dates(CommonMethods.replaceEmptyByNullInSringArray(obj.getProgress_dates()));
+	                }
+	                if(!StringUtils.isEmpty(obj.getProgress_of_works()) && obj.getProgress_of_works().length > 0) {
+	                    obj.setProgress_of_works(CommonMethods.replaceEmptyByNullInSringArray(obj.getProgress_of_works()));
+	                }
+	                
+	                String[] progressDates = obj.getProgress_dates();
+	                String[] progressOfWorks = obj.getProgress_of_works();					
+	                
+	                String insertQry = "INSERT INTO utility_shifting_progress"
+	                        + "(progress_date, progress_of_work, utility_shifting_id)"
+	                        + "VALUES"
+	                        + "(?,?,?)";
+	                
+	                int[] counts = jdbcTemplate.batchUpdate(insertQry,
+	                        new BatchPreparedStatementSetter() {			                 
+	                            @Override
+	                            public void setValues(PreparedStatement ps, int i) throws SQLException {	
+	                                int k = 1;
+	                                ps.setString(k++, progressDates.length > 0 ? DateParser.parse(progressDates[i]) : null);
+	                                ps.setString(k++, progressOfWorks.length > 0 ? progressOfWorks[i] : null);
+	                                ps.setString(k++, USID);
+	                            }
+	                            @Override  
+	                            public int getBatchSize() {		                	
+	                                int arraySize = 0;
+	                                if(!StringUtils.isEmpty(obj.getProgress_dates()) && obj.getProgress_dates().length > 0) {
+	                                    obj.setProgress_dates(CommonMethods.replaceEmptyByNullInSringArray(obj.getProgress_dates()));
+	                                    if(arraySize < obj.getProgress_dates().length) {
+	                                        arraySize = obj.getProgress_dates().length;
+	                                    }
+	                                }
+	                                if(!StringUtils.isEmpty(obj.getProgress_of_works()) && obj.getProgress_of_works().length > 0) {
+	                                    obj.setProgress_of_works(CommonMethods.replaceEmptyByNullInSringArray(obj.getProgress_of_works()));
+	                                    if(arraySize < obj.getProgress_of_works().length) {
+	                                        arraySize = obj.getProgress_of_works().length;
+	                                    }
+	                                }
+	                                return arraySize;
+	                            }
+	                        });	
 
-						String [] SplitStr=executives.split(",");
-						String [] SplitEmail=executivesEmail.split(",");
-							
-						for(int i=0;i<SplitStr.length;i++)
-						{
-							Messages msgObj = new Messages();
-							msgObj.setUser_id_fk(SplitStr[i]);
-							msgObj.setMessage("A new Utility Shifting against "+obj.getProject_id_fk()+" has been added");
-							msgObj.setRedirect_url("/get-utility-shifting/"+USID);
-							msgObj.setMessage_type("Utility Shifting");	
-							BeanPropertySqlParameterSource paramSource1 = new BeanPropertySqlParameterSource(msgObj);
-							template.update(messageQry, paramSource1);						
-						}
-						
-						Messages msgObj = new Messages();
-						msgObj.setUser_id_fk(obj.getHod_user_id_fk());
-						msgObj.setMessage("A new Utility Shifting against "+obj.getProject_id_fk()+" has been added");
-						msgObj.setRedirect_url("/get-utility-shifting/"+USID);
-						msgObj.setMessage_type("Utility Shifting");	
-						BeanPropertySqlParameterSource paramSource1 = new BeanPropertySqlParameterSource(msgObj);
-						template.update(messageQry, paramSource1);							
-					
-					
-					
-					/*********************************************************************************************/
-					String mailTo = "";
-					String mailCC = "";
-					for(int i=0;i<SplitEmail.length;i++)
-					{
-						if (!StringUtils.isEmpty(SplitEmail[i])) {
-							mailTo = mailTo + SplitEmail[i] + ",";
-						}
-					}
+	                if(obj.getAttachment_file_types() != null && obj.getAttachment_file_types().length > 0
+	                        && obj.getAttachmentNames() != null && obj.getAttachmentNames().length > 0){
+	                    
+	                    String fileQry = "INSERT INTO utility_shifting_files (name,attachment,utility_shifting_id,utility_shifting_file_type_fk)VALUES(:name,:attachment,:utility_shifting_id,:utility_shifting_file_type)";
+	                    
+	                    List<MultipartFile> issueFiles = obj.getUtilityShiftingFiles();
 
-					if (!StringUtils.isEmpty(mailTo)) {
-						mailTo = org.apache.commons.lang3.StringUtils.chop(mailTo);
-					}
+	                    String[] Attachmentfiletypes = obj.getAttachment_file_types();
+	                    String[] AttachmentNames = obj.getAttachmentNames();
+	                    
+	                    int m=0;
+	                    if (issueFiles != null) {
+	                    for (MultipartFile multipartFile : issueFiles) {
+	                        if (null != multipartFile && !multipartFile.isEmpty()){
+	                            String saveDirectory = CommonConstants2.UTILITY_SHIFTING_FILE_SAVING_PATH;
+	                            String fileName = multipartFile.getOriginalFilename();
+	                            DateFormat df = new SimpleDateFormat("ddMMYY-HHmm");
+	                            String fileName_new = "UtilityShifting-"+obj.getUtility_shifting_id() +"-"+ df.format(new Date()) +"."+ fileName.split("\\.")[1];
+	                            FileUploads.singleFileSaving(multipartFile, saveDirectory, fileName_new);
+	                            
+	                            UtilityShifting fileObj = new UtilityShifting();
+	                            fileObj.setName(AttachmentNames[m]);
+	                            fileObj.setAttachment(fileName_new);
+	                            fileObj.setUtility_shifting_id(obj.getUtility_shifting_id());
+	                            fileObj.setUtility_shifting_file_type(Attachmentfiletypes[m]);
+	                            paramSource = new BeanPropertySqlParameterSource(fileObj);	
+	                            template.update(fileQry, paramSource);
+	                        }
+	                        m++;
+	                    }
+	                }}
+	                FormHistory formHistory = new FormHistory();
+	                formHistory.setCreated_by_user_id_fk(obj.getCreated_by_user_id_fk());
+	                formHistory.setUser(obj.getDesignation()+" - "+obj.getUser_name());
+	                formHistory.setModule_name_fk("Utility Shifting");
+	                formHistory.setForm_name("Add Utility Shifting");
+	                formHistory.setForm_action_type("Add");
+	                formHistory.setForm_details("New Utility Shifting "+USID + " Created");
+	                formHistory.setProject_id_fk(obj.getProject_id_fk());
+	                formHistory.setContract_id_fk(obj.getContract_id_fk());
+	                
+	                boolean history_flag = formsHistoryDao.saveFormHistory(formHistory);
+	                /********************************************************************************/
+	                String messageQry = "INSERT INTO messages (message,user_id_fk,redirect_url,created_date,message_type)"
+	                        + "VALUES" + "(:message,:user_id_fk,:redirect_url,CURRENT_TIMESTAMP,:message_type)";	
+	                String executives=getUtilityExecutives(obj.getProject_id_fk());
+	                String executivesEmail=getUtilityExecutivesEmail(obj.getProject_id_fk());
+	                
+	                if(!StringUtils.isEmpty(executives)) {
 
-					if (!StringUtils.isEmpty(mailCC)) {
-						mailCC = org.apache.commons.lang3.StringUtils.chop(mailCC);
-					}
+	                    String [] SplitStr=executives.split(",");
+	                    String [] SplitEmail=executivesEmail.split(",");
+	                        
+	                    for(int i=0;i<SplitStr.length;i++)
+	                    {
+	                        Messages msgObj = new Messages();
+	                        msgObj.setUser_id_fk(SplitStr[i]);
+	                        msgObj.setMessage("A new Utility Shifting against "+obj.getProject_id_fk()+" has been added");
+	                        msgObj.setRedirect_url("/get-utility-shifting/"+USID);
+	                        msgObj.setMessage_type("Utility Shifting");	
+	                        BeanPropertySqlParameterSource paramSource1 = new BeanPropertySqlParameterSource(msgObj);
+	                        template.update(messageQry, paramSource1);						
+	                    }
+	                    
+	                    Messages msgObj = new Messages();
+	                    msgObj.setUser_id_fk(obj.getHod_user_id_fk());
+	                    msgObj.setMessage("A new Utility Shifting against "+obj.getProject_id_fk()+" has been added");
+	                    msgObj.setRedirect_url("/get-utility-shifting/"+USID);
+	                    msgObj.setMessage_type("Utility Shifting");	
+	                    BeanPropertySqlParameterSource paramSource1 = new BeanPropertySqlParameterSource(msgObj);
+	                    template.update(messageQry, paramSource1);							
+	                
+	                /*********************************************************************************************/
+	                String mailTo = "";
+	                String mailCC = "";
+	                for(int i=0;i<SplitEmail.length;i++)
+	                {
+	                    if (!StringUtils.isEmpty(SplitEmail[i])) {
+	                        mailTo = mailTo + SplitEmail[i] + ",";
+	                    }
+	                }
 
-					String mailBodyHeader =  "A new Utility Shifting against "+obj.getProject_id_fk()+" has been added";
-					
-					
-					UtilityShifting sobj = null;
+	                if (!StringUtils.isEmpty(mailTo)) {
+	                    mailTo = org.apache.commons.lang3.StringUtils.chop(mailTo);
+	                }
 
-					String query = "SELECT distinct s.*,FORMAT(identification,'dd-MM-yyyy') as identification,FORMAT(start_date,'dd-MM-yyyy') as start_date,"
-							+ "FORMAT(planned_completion_date,'dd-MM-yyyy') as planned_completion_date,FORMAT(shifting_completion_date,'dd-MM-yyyy') as shifting_completion_date,"
-							+ "p.project_name,c.contract_short_name,p.project_id as project_id_fk "
-							+ "from utility_shifting s "
-							+ "LEFT JOIN contract c ON s.impacted_contract_id_fk  = c.contract_id "
-							+ "LEFT JOIN utility_shifting_executives us on s.project_id_fk = us.project_id_fk  "
-							+ "LEFT JOIN project p ON us.project_id_fk  = p.project_id "
-							+ "where utility_shifting_id = ? " ;
-					Object[] pValues = new Object[] { USID };
-							
-					sobj = (UtilityShifting)jdbcTemplate.queryForObject( query, pValues, new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class));						
+	                if (!StringUtils.isEmpty(mailCC)) {
+	                    mailCC = org.apache.commons.lang3.StringUtils.chop(mailCC);
+	                }
 
-					sobj.setMail_body_header(mailBodyHeader);
+	                String mailBodyHeader =  "A new Utility Shifting against "+obj.getProject_id_fk()+" has been added";
+	                
+	                UtilityShifting sobj = null;
 
-					String emailSubject = "PMIS Utility Shifting Notification - Utility Shifting ";
+	                // PostgreSQL: FORMAT() -> TO_CHAR() (already converted)
+	                String query = "SELECT distinct s.*,TO_CHAR(identification,'DD-MM-YYYY') as identification,TO_CHAR(start_date,'DD-MM-YYYY') as start_date,"
+	                        + "TO_CHAR(planned_completion_date,'DD-MM-YYYY') as planned_completion_date,TO_CHAR(shifting_completion_date,'DD-MM-YYYY') as shifting_completion_date,"
+	                        + "p.project_name,c.contract_short_name,p.project_id as project_id_fk "
+	                        + "from utility_shifting s "
+	                        + "LEFT JOIN contract c ON s.impacted_contract_id_fk  = c.contract_id "
+	                        + "LEFT JOIN utility_shifting_executives us on s.project_id_fk = us.project_id_fk  "
+	                        + "LEFT JOIN project p ON us.project_id_fk  = p.project_id "
+	                        + "where utility_shifting_id = ? " ;
+	                Object[] pValues = new Object[] { USID };
+	                        
+	                sobj = (UtilityShifting)jdbcTemplate.queryForObject( query, pValues, new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class));						
 
-					Mail mail = new Mail();
-					mail.setMailTo(mailTo);
-					mail.setMailCc(mailCC);
-					mail.setMailBcc(CommonConstants.BCC_MAIL);
-					mail.setMailSubject(emailSubject);
-					mail.setTemplateName("UtilityShiftingAlert.vm");
+	                sobj.setMail_body_header(mailBodyHeader);
 
-					SimpleDateFormat monthFormat = new SimpleDateFormat("dd-MMM-YYYY");
-					String today_date = monthFormat.format(new Date()).toUpperCase();
+	                String emailSubject = "PMIS Utility Shifting Notification - Utility Shifting ";
 
-					SimpleDateFormat yearFormat = new SimpleDateFormat("YYYY");
-					String current_year = yearFormat.format(new Date()).toUpperCase();
+	                Mail mail = new Mail();
+	                mail.setMailTo(mailTo);
+	                mail.setMailCc(mailCC);
+	                mail.setMailBcc(CommonConstants.BCC_MAIL);
+	                mail.setMailSubject(emailSubject);
+	                mail.setTemplateName("UtilityShiftingAlert.vm");
 
-					if (!StringUtils.isEmpty(mailTo)) {
-						EMailSender emailSender = new EMailSender();
-						logger.error("sendEmailWithUtilityShiftingAlert() >> Sending mail to " + mailTo + ": Start ");
-						logger.error("sendEmailWithUtilityShiftingAlert() >> Sending mail CC " + mailCC + ": Start ");
-						emailSender.sendEmailWithUtilityShiftingAlert(mail, sobj, today_date, current_year);
-						logger.error("sendEmailWithUtilityShiftingAlert() >> Sending mail to " + mailTo + ": end ");
-						logger.error("sendEmailWithUtilityShiftingAlert() >> Sending mail CC " + mailCC + ": end ");
-					}					
-					
-					
-				}
-			}
-			}
-			//transactionManager.commit(status);
-		}catch(Exception e){ 
-			//transactionManager.rollback(status);
-			throw new Exception(e);
-		}
-		return flag;
+	                SimpleDateFormat monthFormat = new SimpleDateFormat("dd-MMM-YYYY");
+	                String today_date = monthFormat.format(new Date()).toUpperCase();
+
+	                SimpleDateFormat yearFormat = new SimpleDateFormat("YYYY");
+	                String current_year = yearFormat.format(new Date()).toUpperCase();
+
+	                if (!StringUtils.isEmpty(mailTo)) {
+	                    EMailSender emailSender = new EMailSender();
+	                    logger.error("sendEmailWithUtilityShiftingAlert() >> Sending mail to " + mailTo + ": Start ");
+	                    logger.error("sendEmailWithUtilityShiftingAlert() >> Sending mail CC " + mailCC + ": Start ");
+	                    emailSender.sendEmailWithUtilityShiftingAlert(mail, sobj, today_date, current_year);
+	                    logger.error("sendEmailWithUtilityShiftingAlert() >> Sending mail to " + mailTo + ": end ");
+	                    logger.error("sendEmailWithUtilityShiftingAlert() >> Sending mail CC " + mailCC + ": end ");
+	                }					
+	            }
+	        }
+	        }
+	        //transactionManager.commit(status);
+	    }catch(Exception e){ 
+	        //transactionManager.rollback(status);
+	        throw new Exception(e);
+	    }
+	    return flag;
 	}
 	private String getUtilityExecutives(String project_id) throws Exception {
 	    if (StringUtils.isEmpty(project_id)) return "";
 
 	    try {
+	        // PostgreSQL: [user] -> "user"; STRING_AGG/CAST syntax already compatible
 	        String qry = "SELECT STRING_AGG(CAST(u.user_id AS varchar(100)), ',') AS user_id "
 	                   + "FROM utility_shifting_executives re "
-	                   + "LEFT JOIN [user] u ON re.executive_user_id_fk = u.user_id "
+	                   + "LEFT JOIN \"user\" u ON re.executive_user_id_fk = u.user_id "
 	                   + "WHERE re.project_id_fk = ?";
 
 	        String executives = jdbcTemplate.queryForObject(qry, new Object[]{ project_id }, String.class);
@@ -1072,9 +1062,10 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	    if (StringUtils.isEmpty(project_id)) return "";
 
 	    try {
+	        // PostgreSQL: [user] -> "user"
 	        String qry = "SELECT STRING_AGG(u.email_id, ',') AS email_id "
 	                   + "FROM utility_shifting_executives re "
-	                   + "LEFT JOIN [user] u ON re.executive_user_id_fk = u.user_id "
+	                   + "LEFT JOIN \"user\" u ON re.executive_user_id_fk = u.user_id "
 	                   + "WHERE re.project_id_fk = ?";
 
 	        String emails = jdbcTemplate.queryForObject(qry, new Object[]{ project_id }, String.class);
@@ -1172,7 +1163,8 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	public int getTotalRecords(UtilityShifting obj, String searchParameter) throws Exception {
 		int totalRecords = 0;
 		try {
-			String qry = "SELECT count(DISTINCT utility_shifting_id) as total_records "
+			// PostgreSQL: COUNT(*) returns bigint - cast to INTEGER so queryForObject(...,Integer.class) below still works
+			String qry = "SELECT CAST(count(DISTINCT utility_shifting_id) AS INTEGER) as total_records "
 					+ "from utility_shifting s "
 					+ "LEFT OUTER JOIN contract c ON s.impacted_contract_id_fk  = c.contract_id "
 					+ "left join utility_shifting_executives us on s.project_id_fk = us.project_id_fk  "
@@ -1272,17 +1264,18 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 //					+ "where utility_shifting_id is not null\r\n"
 //					+ "";
 //			
+			// PostgreSQL: FORMAT() -> TO_CHAR(), [user] -> "user"
 			String qry =
 				    "SELECT DISTINCT s.*, " +
 				    "       s.modified_by, " +
-				    "       FORMAT(s.modified_date,'dd-MM-yyyy') AS modified_date, " +
+				    "       TO_CHAR(s.modified_date,'DD-MM-YYYY') AS modified_date, " +
 				    "       s.hod_user_id_fk, u.user_name, u.designation, chainage, " +
 				    "       COALESCE(s.modified_date, s.created_date) AS progress_date " +
 				    "FROM utility_shifting s " +
 				    "LEFT JOIN contract c ON s.impacted_contract_id_fk = c.contract_id " +
 				    "LEFT JOIN utility_shifting_executives us ON c.project_id_fk = us.project_id_fk " +
 				    "LEFT JOIN project p ON us.project_id_fk = p.project_id " +
-				    "LEFT JOIN [user] u ON s.hod_user_id_fk = u.user_id " +
+				    "LEFT JOIN \"user\" u ON s.hod_user_id_fk = u.user_id " +
 				    "WHERE s.utility_shifting_id IS NOT NULL ";
 
 			
@@ -1325,6 +1318,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 				arrSize++;
 			}	
 			if(!StringUtils.isEmpty(startIndex) && !StringUtils.isEmpty(offset)) {
+				// PostgreSQL supports the same ANSI OFFSET ... FETCH NEXT ... ROWS ONLY syntax, no change needed here
 				qry = qry + "ORDER BY COALESCE(s.modified_date, s.created_date) DESC\r\n"
 						+ "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
 				arrSize++;
@@ -1378,16 +1372,17 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	public UtilityShifting getUtilityShifting(UtilityShifting obj) throws Exception{
 		UtilityShifting sobj = null;
 		try {
+			// PostgreSQL: FORMAT() -> TO_CHAR(), [USER] -> "user"
 			String qry = "SELECT DISTINCT " +
 				    "s.*, " +
 				    "(SELECT executive_user_id_fk " +
 				    " FROM utility_shifting_executives re " +
 				    " WHERE s.project_id_fk = re.project_id_fk " +
 				    " AND executive_user_id_fk = ?) as executive_user_id_fk, " +
-				    "FORMAT(identification, 'dd-MM-yyyy') as identification, " +
-				    "FORMAT(start_date, 'dd-MM-yyyy') as start_date, " +
-				    "FORMAT(planned_completion_date, 'dd-MM-yyyy') as planned_completion_date, " +
-				    "FORMAT(shifting_completion_date, 'dd-MM-yyyy') as shifting_completion_date, " +
+				    "TO_CHAR(identification, 'DD-MM-YYYY') as identification, " +
+				    "TO_CHAR(start_date, 'DD-MM-YYYY') as start_date, " +
+				    "TO_CHAR(planned_completion_date, 'DD-MM-YYYY') as planned_completion_date, " +
+				    "TO_CHAR(shifting_completion_date, 'DD-MM-YYYY') as shifting_completion_date, " +
 				    "p.project_name, " +
 				    "c.contract_short_name, " +
 				    "p.project_id as project_id_fk, " +
@@ -1401,7 +1396,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 				    "FROM utility_shifting s " +
 				    "LEFT OUTER JOIN contract c ON s.impacted_contract_id_fk = c.contract_id " +
 				    "LEFT OUTER JOIN project p ON s.project_id_fk = p.project_id " +
-				    "LEFT OUTER JOIN [USER] u ON u.user_id = s.hod_user_id_fk " +
+				    "LEFT OUTER JOIN \"user\" u ON u.user_id = s.hod_user_id_fk " +
 				    "LEFT OUTER JOIN utility_shifting_executives us ON c.project_id_fk = us.project_id_fk " +
 				    "WHERE utility_shifting_id = ?";
 			
@@ -1456,7 +1451,8 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 				if(!StringUtils.isEmpty(objsList)) {
 					sobj.setUtilityShiftingFilesList(objsList);
 				}
-				String filesCMQry ="select id, FORMAT(progress_date,'dd-MM-yyyy') as progress_date, progress_of_work from utility_shifting_progress where utility_shifting_id = ? ";					
+				// PostgreSQL: FORMAT() -> TO_CHAR()
+				String filesCMQry ="select id, TO_CHAR(progress_date,'DD-MM-YYYY') as progress_date, progress_of_work from utility_shifting_progress where utility_shifting_id = ? ";					
 				List<UtilityShifting> objsCMList = jdbcTemplate.query( filesCMQry,new Object[] {obj.getUtility_shifting_id()}, new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class));					
 				if(!StringUtils.isEmpty(objsCMList)) {
 					sobj.setUtilityShiftingProgressDetailsList(objsCMList);
@@ -1475,14 +1471,16 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	    int checkCnt = checkUtilityAnyColumnUpdate(obj);
 	    try {
 	        NamedParameterJdbcTemplate template = new NamedParameterJdbcTemplate(jdbcTemplate.getDataSource());
-	        String qry = "UPDATE utility_shifting SET project_id_fk=:project_id_fk, identification=:identification, location_name=:location_name,"
-	                + "reference_number=:reference_number, utility_description=:utility_description, utility_type_fk=:utility_type_fk, utility_category_fk=:utility_category_fk,"
-	                + " owner_name=:owner_name, execution_agency_fk=:execution_agency_fk, contract_id_fk=:contract_id_fk, start_date=:start_date, scope=:scope, completed=:completed,"
-	                + " shifting_status_fk=:shifting_status_fk, shifting_completion_date=:shifting_completion_date, remarks=:remarks, latitude=:latitude,longitude=:longitude,"
-	                + " impacted_contract_id_fk=:impacted_contract_id_fk, requirement_stage_fk=:requirement_stage_fk, planned_completion_date=:planned_completion_date, unit_fk=:unit_fk,"
-	                + "modified_by=:created_by_user_id_fk,modified_date=CURRENT_TIMESTAMP,"
-	                + "hod_user_id_fk=:hod_user_id_fk,custodian=:custodian,executed_by=:executed_by,impacted_element=:impacted_element,affected_structures=:affected_structures,chainage=:chainage "
-	                + " WHERE id = :id";
+	        String qry = "UPDATE utility_shifting SET project_id_fk=:project_id_fk, " +
+	                "identification=NULLIF(:identification,'')::date, location_name=:location_name, reference_number=:reference_number, " +
+	                "utility_description=:utility_description, utility_type_fk=:utility_type_fk, utility_category_fk=:utility_category_fk, owner_name=:owner_name, execution_agency_fk=:execution_agency_fk, " +
+	                "contract_id_fk=:contract_id_fk, start_date=NULLIF(:start_date,'')::date, scope=NULLIF(:scope,'')::double precision, completed=NULLIF(:completed,'')::double precision, " +
+	                "shifting_status_fk=:shifting_status_fk, shifting_completion_date=NULLIF(:shifting_completion_date,'')::date, remarks=:remarks, " +
+	                "latitude=NULLIF(:latitude,'')::double precision, longitude=NULLIF(:longitude,'')::double precision, " +
+	                "impacted_contract_id_fk=:impacted_contract_id_fk, requirement_stage_fk=:requirement_stage_fk, planned_completion_date=NULLIF(:planned_completion_date,'')::date, unit_fk=:unit_fk, " +
+	                "modified_by=:modified_by, modified_date=CURRENT_TIMESTAMP, hod_user_id_fk=:hod_user_id_fk, custodian=:custodian, executed_by=:executed_by, " +
+	                "impacted_element=:impacted_element, affected_structures=:affected_structures, chainage=NULLIF(:chainage,'')::double precision " +
+	                "WHERE id=:id::integer";
 
 	        BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
 	        int count = template.update(qry, paramSource);
@@ -1513,7 +1511,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	            String insertQry = "INSERT INTO utility_shifting_progress"
 	                    + "(progress_date, progress_of_work, utility_shifting_id)"
 	                    + "VALUES"
-	                    + "(?,?,?)";
+	                    + "(?::date,?,?)";
 
 	            int[] counts = jdbcTemplate.batchUpdate(insertQry,
 	                    new BatchPreparedStatementSetter() {
@@ -1778,9 +1776,10 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	public List<UtilityShifting> getUtilityShiftingUploadsList(UtilityShifting obj) throws Exception {
 		List<UtilityShifting> objsList = null;
 		try {
-			String qry = "SELECT utility_data_id, uploaded_file, us.status, us.remarks, uploaded_by_user_id_fk, FORMAT(uploaded_on,'dd-MMM-yyyy hh:mm tt') as uploaded_on "
+			// PostgreSQL: FORMAT() -> TO_CHAR(); [user] -> "user"
+			String qry = "SELECT utility_data_id, uploaded_file, us.status, us.remarks, uploaded_by_user_id_fk, TO_CHAR(uploaded_on,'DD-Mon-YYYY HH12:MI AM') as uploaded_on "
 					+ ",uploaded_on as date from utility_shifting_upload_data us " 
-					+ "LEFT JOIN [user] u ON us.uploaded_by_user_id_fk = u.user_id "
+					+ "LEFT JOIN \"user\" u ON us.uploaded_by_user_id_fk = u.user_id "
 					+ "where utility_data_id is not null order by utility_data_id desc ";
 			
 		    objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class));
@@ -1794,16 +1793,17 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	public List<UtilityShifting> getUtilityShiftingList(UtilityShifting obj) throws Exception {
 		List<UtilityShifting> objsList = null;
 		try {
-			String qry = "SELECT distinct s.*,s.id, s.utility_shifting_id, s.project_id_fk,us.project_id_fk,p.project_name,c.contract_short_name,FORMAT(s.identification ,'dd-MM-yyyy') AS  identification, s.location_name, reference_number, utility_description, utility_type_fk, "
-					+ "utility_category_fk, s.owner_name, execution_agency_fk, contract_id_fk,  FORMAT(s.start_date ,'dd-MM-yyyy') AS start_date, s.scope, s.completed, s.shifting_status_fk, FORMAT(shifting_completion_date ,'dd-MM-yyyy') AS shifting_completion_date, "
-					+ "s.remarks, s.latitude, s.longitude, impacted_contract_id_fk, requirement_stage_fk, FORMAT(s.planned_completion_date ,'dd-MM-yyyy') AS planned_completion_date, unit_fk, s.created_by, s.created_date, s.modified_by,"
+			// PostgreSQL: FORMAT() -> TO_CHAR(); [user] -> "user"
+			String qry = "SELECT distinct s.*,s.id, s.utility_shifting_id, s.project_id_fk,us.project_id_fk,p.project_name,c.contract_short_name,TO_CHAR(s.identification ,'DD-MM-YYYY') AS  identification, s.location_name, reference_number, utility_description, utility_type_fk, "
+					+ "utility_category_fk, s.owner_name, execution_agency_fk, contract_id_fk,  TO_CHAR(s.start_date ,'DD-MM-YYYY') AS start_date, s.scope, s.completed, s.shifting_status_fk, TO_CHAR(shifting_completion_date ,'DD-MM-YYYY') AS shifting_completion_date, "
+					+ "s.remarks, s.latitude, s.longitude, impacted_contract_id_fk, requirement_stage_fk, TO_CHAR(s.planned_completion_date ,'DD-MM-YYYY') AS planned_completion_date, unit_fk, s.created_by, s.created_date, s.modified_by,"
 					+ " s.modified_date,custodian,executed_by,impacted_element,affected_structures,c.contract_id,c.contract_name,c.contract_short_name,us.project_id_fk,p.project_name,"
 					+ "s.hod_user_id_fk,u.user_name,u.designation,chainage "
 					+ " from utility_shifting s "					
 					+ "LEFT OUTER JOIN contract c ON s.impacted_contract_id_fk  = c.contract_id "
 					+ "LEFT OUTER JOIN project p ON s.project_id_fk = p.project_id "
 					+ "LEFT OUTER JOIN utility_shifting_executives us on s.project_id_fk = us.project_id_fk "
-					+ "LEFT OUTER JOIN [user] u on s.hod_user_id_fk = u.user_id "
+					+ "LEFT OUTER JOIN \"user\" u on s.hod_user_id_fk = u.user_id "
 					+ "where utility_shifting_id is not null " ;
 			int arrSize = 0;
 		
@@ -1866,7 +1866,8 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	public List<UtilityShifting> getRDetailsList(String utility_shifting_id) throws Exception {
 		List<UtilityShifting> objsList = null;
 		try {
-			String qry ="select rc.id, FORMAT(progress_date ,'dd-MM-yyyy') AS progress_date, progress_of_work, r.utility_shifting_id as utility_shifting_id  "
+			// PostgreSQL: FORMAT() -> TO_CHAR()
+			String qry ="select rc.id, TO_CHAR(progress_date ,'DD-MM-YYYY') AS progress_date, progress_of_work, r.utility_shifting_id as utility_shifting_id  "
 					+ "from utility_shifting_progress rc "
 					+ "LEFT JOIN utility_shifting r on rc.utility_shifting_id = r.utility_shifting_id "
 					+ "WHERE rc.utility_shifting_id is not null ";
@@ -1901,7 +1902,8 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 					+ "( :uploaded_file, :status, :remarks, :uploaded_by_user_id_fk,CURRENT_TIMESTAMP)";	
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
 			KeyHolder keyHolder = new GeneratedKeyHolder();
-		    int count = template.update(qry, paramSource, keyHolder);
+			// PostgreSQL: driver requires the generated key column named explicitly (confirm PK column name is "utility_data_id" or "id")
+		    int count = template.update(qry, paramSource, keyHolder, new String[]{"utility_data_id"});
 			if(count > 0) {
 				utility_data_id = String.valueOf(keyHolder.getKey().intValue());
 				obj.setUtility_data_id(utility_data_id);
@@ -2203,7 +2205,8 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 		Connection connection = null;
 		try {
 			connection = jdbcTemplate.getDataSource().getConnection();
-			String qry = "select user_id from [user] where user_type_fk = 'HOD' and designation = ? ";
+			// PostgreSQL: [user] -> "user"
+			String qry = "select user_id from \"user\" where user_type_fk = 'HOD' and designation = ? ";
 			stmt = connection.prepareStatement(qry);
 			stmt.setString(1, obj.getDesignation());
 			
@@ -2222,7 +2225,8 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	@Override
 	public boolean checkUtilityIdExists(String utilityShiftingId) throws Exception {
 	    try {
-	        String qry = "SELECT COUNT(*) FROM utility_shifting WHERE utility_shifting_id = ?";
+	        // PostgreSQL: COUNT(*) returns bigint - cast to INTEGER so queryForObject(...,Integer.class) below still works
+	        String qry = "SELECT CAST(COUNT(*) AS INTEGER) FROM utility_shifting WHERE utility_shifting_id = ?";
 	        int count = jdbcTemplate.queryForObject(qry, Integer.class, utilityShiftingId);
 	        return count > 0;
 	    } catch (Exception e) {
@@ -2285,7 +2289,8 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	{
 		int count=0;
 		try {
-			String qry = "select count(*) from chainages_master where project_id='"+obj.getProject_id_fk()+"' and chainages='"+obj.getChainage()+"'";
+			// PostgreSQL: COUNT(*) returns bigint - cast to INTEGER so the (int) cast below still works
+			String qry = "select CAST(count(*) AS INTEGER) from chainages_master where project_id='"+obj.getProject_id_fk()+"' and chainages='"+obj.getChainage()+"'";
 			count = (int) jdbcTemplate.queryForObject(qry, int.class);
 		} catch (Exception e) {
 			throw new Exception(e);

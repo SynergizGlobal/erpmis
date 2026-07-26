@@ -24,7 +24,6 @@ import BGContractualLetters from "./components/Reports/BGContractualLetters/BGCo
 import InsuranceContractualLetters from "./components/Reports/InsuranceContractualLetters/InsuranceContractualLetters";
 import DateofCompletionLetters from "./components/Reports/DateofCompletionLetters/DateofCompletionLetters";
 import CodesAndManuals from "./components/Documents/CodesAndManuals/CodesAndManuals";
-import FAQ from "./components/Documents/FAQ/FAQ";
 import PoliciesAndCirculars from "./components/Documents/PoliciesAndCirculars/PoliciesAndCirculars";
 import Folders from "./components/UpdateForms/Dms/Folders/Folders";
 import IssuesDetailsReport from "./components/Reports/IssuesDetailsReport/IssuesDetailsReport";
@@ -158,6 +157,7 @@ import MonthwisePlan from "./components/Works/MonthwisePlan";
 import DailyProgress from "./components/Works/DailyProgress";
 import GISMap from "./components/Works/GISMap";
 import SitePhotos from "./components/Works/SitePhotos";
+import SitePhotosByProjectLevel from "./components/Works/SitePhotosByProjectLevel";
 import ExecutionOverview from "./components/Works/ExecutionOverview";
 import TimelineScheduleDashboard from "./components/Works/TimelineScheduleDashboard";
 import ProgressChart from "./components/Works/ProgressChart";
@@ -185,10 +185,24 @@ import ForgotPassword from './components/Login/ForgotPassword';
 import MyProfile from "./components/MyProfile/MyProfile";
 import Settings from "./components/Settings/Settings";
 import Viewer from "./components/Viewer/Viewer";
+
+
+import GisMap from "./components/Viewer/GisMap";
+import HelpandSupport from "./components/Admin/Users/HelpSupport";
+import ChatBox from "./components/ChatBox/ChatBox";
+import AssignedChats from "./components/ChatBox/AssignedChats";
+import TutorialVideos from "./components/TutorialVideos/TutorialVideos";
+import RFIDashboard from "./components/Rfi/RfiDashboard";
+import MaterialRFI from "./components/Rfi/CreateMaterialRfi/CreateMaterialRfi";
+import WorkRFI from "./components/Rfi/WorkRFI";
+import QualitySafetyRFI from "./components/Rfi/QualitySafetyRFI";
+
+
 import RfiItem from "./components/Admin/ReferenceForms/ReferenceFormsList/RfiItem/RfiItem";
 import RfiMaterial from "./components/Admin/ReferenceForms/ReferenceFormsList/RfiMaterial/RfiMaterial";
 import InspectionReferenceForm from './components/Rfi/InspectionReferenceForm/InspectionReferenceForm';
 
+import FAQ from "./components/Faq/FAQ";
 
 
 import Inspection from "./components/Rfi/Inspection/Inspection";
@@ -257,7 +271,7 @@ function App() {
 
                   <Route path="rfi-update" element={<CreatedRfi />} />
 
-
+		  
 
                   <Route path="/" element={isAuthenticated ? <Navigate to="/home" /> : <Navigate to="/login" />} />
                   <Route path="/" element={isAuthenticated ? <Layout /> : <Navigate to="/login" />}>
@@ -271,6 +285,7 @@ function App() {
                       <Route path="settings" element={<Settings />} />
 
                       <Route path="/3dviewer" element={<Viewer />} />
+					  <Route path="/gis-map" element={<GisMap />} />
 
                       <Route path="work-overview-dashboard" element={<WorkOverviewDashboard />} />
                       <Route path="project-overview-dashboard" element={<ProjectOverviewDashboard />} />
@@ -278,6 +293,7 @@ function App() {
                       <Route path="execution-overview-dashboard-contractlevel" element={<ExecutionOverviewDashboardContractLevel />} />
                       <Route path="contract-overview-dashboard" element={<ContractOverviewDashboard />} />
                       <Route path="progress-table-dashboard" element={<ProgressTableDashboard />} />
+					  <Route path="site-photos-by-project-level/:projectId" element={<SitePhotosByProjectLevel />} />
                       <Route path="timeline-schedule-dashboard" element={<TimelineScheduleDashboard />} />
                       <Route path="issues-overview-dashboard" element={<IssuesDashboard />} />
                       <Route path="monthwise-progress-dashboard" element={<MonthwiseProgress />} />
@@ -285,7 +301,21 @@ function App() {
                       <Route path="daily-progress-dashboard" element={<DailyProgress />} />
                       <Route path="gis-map-dashboard" element={<GISMap />} />
                       <Route path="site-photos-dashboard" element={<SitePhotos />} />
+					  
+					  <Route path="/chatbox" element={<ChatBox />} />
+					  <Route path="/support/chats" element={<AssignedChats />} />
+					  <Route path="/helpandsupport" element={<HelpandSupport />} />
 
+
+					  <Route path="/faq" element={<FAQ />} />
+					  <Route path="/tutorialvideos" element={<TutorialVideos />} />		
+					  
+					  <Route path="/rfi/material" element={<MaterialRFI />} />
+					  <Route path="/rfi/work" element={<WorkRFI />} />
+					  <Route path="/rfi/quality-safety" element={<QualitySafetyRFI />} />					  
+					  				  
+
+					  <Route path="/rfidashboard" element={<RFIDashboard />} />
 
 						<Route path="updateforms" element={<UpdateForms />}>
 							<Route path="project" element={<Project />}>
@@ -396,7 +426,6 @@ function App() {
 						{/* <Route path="modules/issues" element={<Issues />} /> */}						
 										<Route path="documents" element={<Documents />}>
 							<Route path="codes-and-manuals" element={<CodesAndManuals />} />
-							<Route path="faq" element={<FAQ />} />
 							<Route path="policiesandcirculars" element={<PoliciesAndCirculars />} />
 						</Route>
 						
@@ -411,6 +440,8 @@ function App() {
 							<Route path="reference-forms" element={<ReferenceForms />} />
 							<Route path="access-forms" element={<Forms />}>
 							<Route path="formsform" element={<FormsForm />} />
+							
+							
 						</Route>
 						<Route path="dashboards-menu-submenu" element={<DashboardsMenuSubMenu />} />
 						<Route path="custom-report" element={<CustomReport />} />

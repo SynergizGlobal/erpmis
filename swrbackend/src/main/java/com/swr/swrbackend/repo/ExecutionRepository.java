@@ -2,11 +2,14 @@ package com.swr.swrbackend.repo;
 
 import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.ExecutionProgress;
+import com.swr.swrbackend.DTO.StripChart;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.util.Arrays;
 import java.util.List;
 
 @Repository
@@ -113,6 +116,57 @@ public class ExecutionRepository implements IExecutionRepository {
             e.printStackTrace();
             return null;
         }
+	}
+
+
+	@Override
+	public List<StripChart> getSitePhotosDisplay(String projectId) {
+
+		  String sql = "SELECT * FROM dbo.fn_site_photos_display(?)";
+
+	    return jdbcTemplate.query(
+	            sql,
+	            new Object[]{projectId},
+	            (rs, rowNum) -> {
+
+	            	StripChart obj = new StripChart();
+	            	
+	            	obj.setCreated_date(
+	                        rs.getString("created_date"));
+
+	                obj.setSection(
+	                        rs.getString("section"));
+
+	                obj.setStructure_type(
+	                        rs.getString("structure_type"));
+
+	                obj.setStructure(
+	                        rs.getString("structure"));
+
+	                obj.setStrip_chart_component(rs.getString("component_fk"));
+
+	                obj.setStrip_chart_component_id(
+	                        rs.getString("component_id_fk"));
+
+	                obj.setPhotos_count(
+	                        rs.getInt("photos_count"));
+
+	                String photos =
+	                        rs.getString("photos");
+
+	                if (photos != null && !photos.trim().isEmpty()) {
+
+	                    List<String> imageList = Arrays.stream(photos.split(","))
+	                            .map(String::trim)
+	                            .filter(p -> !p.isEmpty())
+	                            .toList();
+
+	                    obj.setPhotos(imageList);
+	                }
+
+	                return obj;
+	            }
+	    );
 	}
 
 }

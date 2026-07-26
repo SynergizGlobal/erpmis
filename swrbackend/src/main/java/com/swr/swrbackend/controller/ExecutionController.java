@@ -6,6 +6,7 @@ import com.swr.swrbackend.DTO.ExecutionProgress;
 import com.swr.swrbackend.DTO.Project;
 import com.swr.swrbackend.service.IDashboardService;
 import com.swr.swrbackend.service.IExecutionService;
+import com.swr.swrbackend.DTO.StripChart;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -111,6 +112,26 @@ public class ExecutionController {
             e.printStackTrace();
             return ResponseEntity.internalServerError()
                     .body("Error fetching daily progress report");
+        }
+    }
+    
+    @GetMapping("/site-photos-display")
+    public ResponseEntity<?> getSitePhotosDisplay(
+            @RequestParam String projectId) {
+
+        try {
+
+            List<StripChart> photos =
+                    executionService.getSitePhotosDisplay(projectId);
+
+            return ResponseEntity.ok(photos);
+
+        } catch (Exception e) {
+
+            e.printStackTrace();
+
+            return ResponseEntity.internalServerError()
+                    .body("Error fetching site photos");
         }
     }
     

@@ -1,5 +1,6 @@
 package com.swr.swrbackend.repo;
 
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -258,10 +259,7 @@ public class DashboardRepository implements IDashboardRepository {
 	}
 	@Override
 	public List<Project> getDailyProgressReport(String date,String projectId) {
-		 String sql = "SELECT * FROM dbo.fn_daily_progress_report(?,?)  ORDER BY\n"
-		 		+ "    section,\n"
-		 		+ "    activity_display,\n"
-		 		+ "    structure";
+		 String sql = "SELECT * FROM dbo.fn_daily_progress_report(?,?)  ORDER By section_chainage desc ";
 
 		 return jdbcTemplate.query(sql, new Object[]{projectId, date}, (rs, rowNum) ->
 		    Project.builder()
@@ -275,9 +273,19 @@ public class DashboardRepository implements IDashboardRepository {
 		        .planned_till_date(rs.getBigDecimal("planned_till_date"))
 		        .actual_till_date(rs.getBigDecimal("actual_till_date"))
 		        .asking_rate_per_day(rs.getBigDecimal("asking_rate_per_day"))
-		        .actual_for_the_day(rs.getBigDecimal("actual_for_day"))
-		        .cum_actual(rs.getBigDecimal("cumulative_actual"))
-
+		        .actual_for_day(rs.getBigDecimal("actual_for_day"))
+		        .cumulative_actual(
+		        	    (rs.getBigDecimal("actual_till_date") != null
+		        	        ? rs.getBigDecimal("actual_till_date")
+		        	        : BigDecimal.ZERO)
+		        	    .add(
+		        	        rs.getBigDecimal("actual_for_day") != null
+		        	            ? rs.getBigDecimal("actual_for_day")
+		        	            : BigDecimal.ZERO
+		        	    )
+		        	)
+		        .mp_deployment(rs.getString("mp_deployment"))
+		        .manpower_deployment(rs.getString("manpower_deployment"))
 		        .tdc(rs.getObject("tdc", LocalDate.class))
 
 		        .build()

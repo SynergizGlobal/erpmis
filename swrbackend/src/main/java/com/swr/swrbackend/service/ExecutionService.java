@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.swr.swrbackend.DTO.ExecutionProgress;
+import com.swr.swrbackend.DTO.StripChart;
 import com.swr.swrbackend.repo.IExecutionRepository;
 
 @Service
@@ -37,6 +38,11 @@ public class ExecutionService implements IExecutionService {
 	@Override
 	public String getContractorName(String contractId) {
 		return executionRepository.getContractorName(contractId);
+	}
+
+	@Override
+	public List<StripChart> getSitePhotosDisplay(String projectId) {
+		return executionRepository.getSitePhotosDisplay(projectId);
 	}
 
 }

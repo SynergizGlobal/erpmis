@@ -21,7 +21,7 @@ import com.swr.swrbackend.reference.model.Safety;
 public class UtilityAlignmentDaoImpl implements UtilityAlignmentDao{
 	@Autowired
 	DataSource dataSource;
-	
+
 	@Autowired
 	JdbcTemplate jdbcTemplate ;
 
@@ -30,8 +30,8 @@ public class UtilityAlignmentDaoImpl implements UtilityAlignmentDao{
 		List<Safety> objsList = null;
 		try {
 			String qry ="select utility_alignment from utility_alignment ";
-			objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Safety>(Safety.class));	
-		}catch(Exception e){ 
+			objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Safety>(Safety.class));
+		}catch(Exception e){
 		throw new Exception(e);
 		}
 		return objsList;
@@ -44,13 +44,13 @@ public class UtilityAlignmentDaoImpl implements UtilityAlignmentDao{
 			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
 			String insertQry = "INSERT INTO utility_alignment"
 					+ "( utility_alignment) VALUES (:utility_alignment)";
-			
-			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			int count = namedParamJdbcTemplate.update(insertQry, paramSource);			
+
+			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
+			int count = namedParamJdbcTemplate.update(insertQry, paramSource);
 			if(count > 0) {
 				flag = true;
 			}
-		}catch(Exception e){ 
+		}catch(Exception e){
 			e.printStackTrace();
 			throw new Exception(e);
 		}
@@ -59,4 +59,3 @@ public class UtilityAlignmentDaoImpl implements UtilityAlignmentDao{
 
 
 }
-

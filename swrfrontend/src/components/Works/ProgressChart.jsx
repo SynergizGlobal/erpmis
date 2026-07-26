@@ -105,12 +105,12 @@ export default function ProgressChart() {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({
-          username: "SynTrack",
-          client_ip: "10.48.192.7",
+          username: "admin",
+          client_ip: "10.48.192.10",
         }),
       });
       const ticket = await res.text();
-      return `http://115.124.125.227:8000/trusted/${ticket}${encodeURI(view)}`;
+      return `http://115.124.125.151:8000/trusted/${ticket}${encodeURI(view)}`;
     } catch (err) {
       console.error(err);
       return "";

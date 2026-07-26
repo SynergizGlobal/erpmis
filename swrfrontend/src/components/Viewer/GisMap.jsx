@@ -61,11 +61,11 @@ export default function GisMap() {
     useEffect(() => {
         if (mapInstanceRef.current) return;
 
-        const map = L.map(mapContainerRef.current, {
-            center: [17.385, 78.4867], // Hyderabad — SCR HQ region, adjust as needed
-            zoom: 6,
-            zoomControl: true,
-        });
+		const map = L.map(mapContainerRef.current, {
+		    center: [15.3647, 75.1240], 
+		    zoom: 6,
+		    zoomControl: true,
+		});
 
         L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
             attribution: '&copy; OpenStreetMap contributors',

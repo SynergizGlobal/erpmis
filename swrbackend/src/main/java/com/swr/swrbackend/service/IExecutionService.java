@@ -3,6 +3,7 @@ package com.swr.swrbackend.service;
 import java.util.List;
 
 import com.swr.swrbackend.DTO.ExecutionProgress;
+import com.swr.swrbackend.DTO.StripChart;
 
 public interface IExecutionService {
 
@@ -15,4 +16,6 @@ public interface IExecutionService {
 	List<ExecutionProgress> getContractsList(String projectId) throws Exception;
 
 	String getContractorName(String contractId);
+
+	List<StripChart> getSitePhotosDisplay(String projectId);
 }

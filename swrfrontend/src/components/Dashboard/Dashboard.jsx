@@ -34,51 +34,67 @@ export default function Dashboard({ title, data, children }) {
 
   // ------------------- LOAD MENUS FROM API -------------------
   useEffect(() => {
-    const cachedMenus = sessionStorage.getItem("menus");
+     const cachedMenus = sessionStorage.getItem("menus");
+  const userRole = localStorage.getItem("userRoleNameFk");
 
-    if (cachedMenus) {
-      setMenuItems(JSON.parse(cachedMenus));
+  if (userRole !== "Contractor") {
+     if (cachedMenus) {
+       setMenuItems(JSON.parse(cachedMenus));
+       setLoadingMenus(false);
+       return;
+     }
+  }
+
+  const fetchMenus = async () => {
+    try {
+      const { data } = await axios.get(`${API_BASE_URL}/execution/menu`, {
+        withCredentials: true,
+      });
+	  console.log(data);
+
+      const formatted = data.map((m) => {
+        let url;
+
+        if (m.menuName === "Daily Progress") {
+          url = "daily-progress-by-project-level";
+        } 
+  	  else if (m.menuName === "Site Photos") {
+  	    url = "site-photos-by-project-level";
+  	  }		  
+  	  
+  	  else {
+          url = m.menuName.toLowerCase().replace(/\s+/g, "-");
+        }
+
+        return {
+          label: m.menuName,
+          url: url,
+          subItems:
+            m.subMenus?.map((s) => ({
+              label: s.subMenuName,
+              url: s.subMenuName.toLowerCase().replace(/\s+/g, "-"),
+            })) || [],
+        };
+      });
+
+      setMenuItems(formatted);
+      sessionStorage.setItem("menus", JSON.stringify(formatted));
+    } catch (err) {
+      console.error("Failed to load menus:", err);
+    } finally {
       setLoadingMenus(false);
-      return;
     }
+  };
 
-	const fetchMenus = async () => {
-	  try {
-	    const { data } = await axios.get(`${API_BASE_URL}/execution/menu`, {
-	      withCredentials: true,
-	    });
 
-	    const formatted = data.map((m) => {
-	      let url;
 
-	      if (m.menuName === "Daily Progress") {
-	        url = "daily-progress-by-project-level";
-	      } else {
-	        url = m.menuName.toLowerCase().replace(/\s+/g, "-");
-	      }
-
-	      return {
-	        label: m.menuName,
-	        url: url,
-	        subItems:
-	          m.subMenus?.map((s) => ({
-	            label: s.subMenuName,
-	            url: s.subMenuName.toLowerCase().replace(/\s+/g, "-"),
-	          })) || [],
-	      };
-	    });
-
-	    setMenuItems(formatted);
-	    sessionStorage.setItem("menus", JSON.stringify(formatted));
-	  } catch (err) {
-	    console.error("Failed to load menus:", err);
-	  } finally {
-	    setLoadingMenus(false);
-	  }
-	};
-
+  if (userRole !== "Contractor") {
     fetchMenus();
-  }, []);
+  } else {
+    setLoadingMenus(false);
+  }
+     
+   }, []);
 
   // ------------------- ACTIVE MENU HIGHLIGHT -------------------
   const getActiveClass = (item) => {

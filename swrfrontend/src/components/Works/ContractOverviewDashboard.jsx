@@ -143,8 +143,8 @@ export default function ContractnOverviewDashboard() {
           "Content-Type": "application/x-www-form-urlencoded",
         },
         body: new URLSearchParams({
-          username: "SynTrack",
-          client_ip: "10.48.192.7",
+          username: "admin",
+          client_ip: "10.48.192.10",
         }),
       });
 
@@ -160,7 +160,7 @@ export default function ContractnOverviewDashboard() {
       const joiner = urllink.includes("?") ? "&" : "?";
       const queryParams = params.length ? joiner + params.join("&") : "";
 
-      return `http://115.124.125.227:8000/trusted/${ticket}/${urllink}${queryParams}`;
+      return `http://115.124.125.151:8000/trusted/${ticket}/${urllink}${queryParams}`;
     } catch (err) {
       console.error("Error fetching trusted ticket:", err);
       return "";
