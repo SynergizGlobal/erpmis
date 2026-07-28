@@ -78,8 +78,8 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 			String prefix = "INSP/" + projectCode + "/" + structure + "/" + itemCode + "/" + year + "/";
 
 			// Generate Next Running Number
-			String qry = "SELECT CONCAT('" + prefix + "', " + "RIGHT('0000' + CAST( "
-					+ "ISNULL(MAX(CAST(RIGHT(inspection_no, 4) AS INT)), 0) + 1 " + "AS VARCHAR), 4)) "
+			String qry = "SELECT CONCAT('" + prefix + "', " + "RIGHT('0000' || CAST( "
+					+ "COALESCE(MAX(CAST(RIGHT(inspection_no, 4) AS INT)), 0) + 1 " + "AS VARCHAR), 4)) "
 					+ "FROM quality_inspection " + "WHERE inspection_no LIKE '" + prefix + "%'";
 
 			inspectionNo = jdbcTemplate.queryForObject(qry, String.class);
@@ -95,14 +95,14 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 
 		String qry = "select u.user_name, u.user_id, u.email_id " + "from contract c "
 				+ "join contractor cr on c.contractor_id_fk = cr.contractor_id "
-				+ "join [user] u on u.user_name = cr.contractor_name " + "where c.contract_id = ? " +
+				+ "join \"user\" u on u.user_name = cr.contractor_name " + "where c.contract_id = ? " +
 
 				"UNION " +
 
 				"select con_rep.user_name, con_rep.user_id, con_rep.email_id " + "from contract c "
 				+ "join contractor cr on c.contractor_id_fk = cr.contractor_id "
-				+ "join [user] con on cr.contractor_name = con.user_name "
-				+ "join [user] con_rep on con_rep.reporting_to_id_srfk = con.user_id "
+				+ "join \"user\"  con on cr.contractor_name = con.user_name "
+				+ "join \"user\" con_rep on con_rep.reporting_to_id_srfk = con.user_id "
 				+ "where con_rep.user_type_fk = 'Contractor Rep' " + "and c.contract_id = ?";
 
 		return jdbcTemplate.queryForList(qry, contractId, contractId);
@@ -115,7 +115,7 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 		// ENGINEERS
 
 		String engineerQry = "SELECT DISTINCT u.user_name, u.user_id, u.email_id " + "FROM contract c "
-				+ "LEFT JOIN contract_executive ce " + "ON c.contract_id = ce.contract_id_fk " + "LEFT JOIN [user] u "
+				+ "LEFT JOIN contract_executive ce " + "ON c.contract_id = ce.contract_id_fk " + "LEFT JOIN \"user\" u "
 				+ "ON ce.executive_user_id_fk = u.user_id " + "LEFT JOIN department d "
 				+ "ON u.department_fk = d.department " + "WHERE c.contract_id = ? "
 				+ "AND d.department_name = 'Engineering' " + "AND u.user_type_fk = 'Officers ( Jr./Sr. Scale )' ";
@@ -134,9 +134,9 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 
 				"FROM contract c " +
 
-				"LEFT JOIN [user] hod " + "ON hod.user_id = c.hod_user_id_fk " +
+				"LEFT JOIN \"user\" hod " + "ON hod.user_id = c.hod_user_id_fk " +
 
-				"LEFT JOIN [user] dyHod " + "ON dyHod.user_id = c.dy_hod_user_id_fk " +
+				"LEFT JOIN \"user\" dyHod " + "ON dyHod.user_id = c.dy_hod_user_id_fk " +
 
 				"WHERE c.contract_id = ?";
 
@@ -198,7 +198,7 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 
 		String qry = "INSERT INTO quality_ncr_notification ( " + "inspection_id_fk, "
 				+ "notification_to, notification_type, " + "notification_msg, redirect_url, created_on ) "
-				+ "VALUES (?,?,?,?,?, SYSDATETIME())";
+				+ "VALUES (?,?,?,?,?, NOW())";
 
 		jdbcTemplate.update(qry, inspectionId, userId, notificationType, message, redirectUrl);
 	}
@@ -208,7 +208,7 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 
 		String qry = "INSERT INTO quality_ncr_notification ( " + "inspection_id_fk,  "
 				+ "notification_to, notification_type, " + "notification_msg, redirect_url, created_on ) "
-				+ "VALUES (?,?,?,?, ?, SYSDATETIME())";
+				+ "VALUES (?,?,?,?, ?, NOW())";
 
 		jdbcTemplate.update(qry, inspectionId, userId, notificationType, message, redirectUrl);
 	}
@@ -666,6 +666,10 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 			e.printStackTrace();
 		}
 	}
+	
+	private Long toLong(String value) {
+	    return StringUtils.hasText(value) ? Long.valueOf(value.trim()) : null;
+	}
 
 	@Override
 	public String handleSaveAndSubmit(QualityInspection obj) {
@@ -692,15 +696,23 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 						+ "structure_type_fk, structure_id_fk, item_id_fk, category_id_fk, "
 						+ "sub_category_id_fk, type_id_fk, location, inspected_by_fk, "
 						+ "lot_no,corrective_action_reqd,action_target_date, inspection_date_time, ncr_compliance, inspection_status,is_correction_required, inspection_closed_on,inspection_step, submitted_via ) "
-						+ "OUTPUT INSERTED.inspection_id " + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
-
+						+ "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+				        + "RETURNING inspection_id";
+				
 				inspectionId = jdbcTemplate.queryForObject(insertQry, Long.class, obj.getInspection_no(),
-						obj.getProject_id_fk(), obj.getSection_id_fk(), obj.getContract_id_fk(),
-						obj.getStructure_type_fk(), obj.getStructure_id_fk(), obj.getItem_id_fk(), obj.getCategory_id_fk(),
-						obj.getSub_category_id_fk(), obj.getType_id_fk(), obj.getLocation(), obj.getInspected_by_fk(),
-						obj.getLot_no(), obj.getCorrective_action_reqd(), obj.getAction_target_date(),
-						obj.getInspection_date_time(), obj.getNcr_compliance(), obj.getInspection_status(),obj.getIs_correction_required(),
-						obj.getInspection_closed_on(),obj.getInspection_step(),obj.getSubmitted_via());
+					    obj.getProject_id_fk(),
+					    toLong(obj.getSection_id_fk()),
+					    obj.getContract_id_fk(),
+					    obj.getStructure_type_fk(),
+					    toLong(obj.getStructure_id_fk()),
+					    toLong(obj.getItem_id_fk()),
+					    toLong(obj.getCategory_id_fk()),
+					    toLong(obj.getSub_category_id_fk()),
+					    toLong(obj.getType_id_fk()),
+					    obj.getLocation(), obj.getInspected_by_fk(),
+					    obj.getLot_no(), obj.getCorrective_action_reqd(), obj.getAction_target_date(),
+					    obj.getInspection_date_time(), obj.getNcr_compliance(), obj.getInspection_status(), obj.getIs_correction_required(),
+					    obj.getInspection_closed_on(), obj.getInspection_step(), obj.getSubmitted_via());
 			}
 
 			// ======================================================
@@ -724,12 +736,19 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 							+ "inspection_status = ?, inspection_step =?, submitted_via =?  "
 							+ "WHERE inspection_id = ?";
 
-					jdbcTemplate.update(updateQry, obj.getProject_id_fk(), obj.getSection_id_fk(), obj.getContract_id_fk(),
-							obj.getStructure_type_fk(), obj.getStructure_id_fk(), obj.getItem_id_fk(), obj.getCategory_id_fk(),
-							obj.getSub_category_id_fk(), obj.getType_id_fk(), obj.getLocation(), obj.getLot_no(),
-							obj.getIs_correction_required(), obj.getCorrective_action_reqd(), obj.getAction_target_date(),
-							obj.getNcr_compliance(), obj.getInspection_status(), obj.getInspection_step(),
-							obj.getSubmitted_via(), inspectionId);
+					jdbcTemplate.update(updateQry, obj.getProject_id_fk(),
+						    toLong(obj.getSection_id_fk()),
+						    obj.getContract_id_fk(),
+						    obj.getStructure_type_fk(),
+						    toLong(obj.getStructure_id_fk()),
+						    toLong(obj.getItem_id_fk()),
+						    toLong(obj.getCategory_id_fk()),
+						    toLong(obj.getSub_category_id_fk()),
+						    toLong(obj.getType_id_fk()),
+						    obj.getLocation(), obj.getLot_no(),
+						    obj.getIs_correction_required(), obj.getCorrective_action_reqd(), obj.getAction_target_date(),
+						    obj.getNcr_compliance(), obj.getInspection_status(), obj.getInspection_step(),
+						    obj.getSubmitted_via(), inspectionId);
 					
 				}
 				
@@ -937,36 +956,35 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 					            + "WHERE quality_ncr_id = ?";
 
 					    jdbcTemplate.update(updateNcrQry,
+					    	    toLong(obj.getParameter_ids() != null && obj.getParameter_ids().length > index
+					    	        ? obj.getParameter_ids()[index] : null),
 
-					        obj.getParameter_ids() != null && obj.getParameter_ids().length > index
-					            ? obj.getParameter_ids()[index] : null,
+					    	    obj.getResults() != null && obj.getResults().length > index
+					    	        ? obj.getResults()[index] : null,
 
-					        obj.getResults() != null && obj.getResults().length > index
-					            ? obj.getResults()[index] : null,
+					    	    obj.getPass_fails() != null && obj.getPass_fails().length > index
+					    	        ? obj.getPass_fails()[index] : null,
 
-					        obj.getPass_fails() != null && obj.getPass_fails().length > index
-					            ? obj.getPass_fails()[index] : null,
+					    	    obj.getIs_ncr_requireds() != null && obj.getIs_ncr_requireds().length > index
+					    	        ? obj.getIs_ncr_requireds()[index] : null,
 
-					        obj.getIs_ncr_requireds() != null && obj.getIs_ncr_requireds().length > index
-					            ? obj.getIs_ncr_requireds()[index] : null,
+					    	    obj.getRevised_results() != null && obj.getRevised_results().length > index
+					    	        ? obj.getRevised_results()[index] : null,
 
-					        obj.getRevised_results() != null && obj.getRevised_results().length > index
-					            ? obj.getRevised_results()[index] : null,
+					    	    obj.getRevised_pass_fails() != null && obj.getRevised_pass_fails().length > index
+					    	        ? obj.getRevised_pass_fails()[index] : null,
 
-					        obj.getRevised_pass_fails() != null && obj.getRevised_pass_fails().length > index
-					            ? obj.getRevised_pass_fails()[index] : null,
+					    	    obj.getRe_inspected_ons() != null && obj.getRe_inspected_ons().length > index
+					    	        ? obj.getRe_inspected_ons()[index] : null,
 
-					        obj.getRe_inspected_ons() != null && obj.getRe_inspected_ons().length > index
-					            ? obj.getRe_inspected_ons()[index] : null,
+					    	    toLong(obj.getParameter_category_ids() != null && obj.getParameter_category_ids().length > index
+					    	        ? obj.getParameter_category_ids()[index] : null),
 
-					        obj.getParameter_category_ids() != null && obj.getParameter_category_ids().length > index
-					            ? obj.getParameter_category_ids()[index] : null,
+					    	    toLong(obj.getParameter_sub_category_ids() != null && obj.getParameter_sub_category_ids().length > index
+					    	        ? obj.getParameter_sub_category_ids()[index] : null),
 
-					        obj.getParameter_sub_category_ids() != null && obj.getParameter_sub_category_ids().length > index
-					            ? obj.getParameter_sub_category_ids()[index] : null,
-
-					        qualityNcrId  // always last — WHERE quality_ncr_id = ?
-					    );
+					    	    qualityNcrId
+					    	);
 					}
 
 					// ==================================================
@@ -983,16 +1001,14 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 
 						jdbcTemplate.update(connection -> {
 
-							PreparedStatement ps = connection.prepareStatement(insertNcrQry,
-									Statement.RETURN_GENERATED_KEYS);
-
+							PreparedStatement ps = connection.prepareStatement(insertNcrQry, new String[]{"quality_ncr_id"});
+							
 							ps.setObject(1, finalInspectionId);
 
 							ps.setObject(2,
-									obj.getParameter_ids() != null && obj.getParameter_ids().length > index
-											? obj.getParameter_ids()[index]
-											: null);
-
+								    toLong(obj.getParameter_ids() != null && obj.getParameter_ids().length > index
+								        ? obj.getParameter_ids()[index] : null));
+							
 							ps.setObject(3,
 									obj.getResults() != null && obj.getResults().length > index
 											? obj.getResults()[index]
@@ -1021,15 +1037,13 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 									obj.getRe_inspected_ons() != null && obj.getRe_inspected_ons().length > index
 											? obj.getRe_inspected_ons()[index]
 											: null);
-							ps.setObject(9,
-								    obj.getParameter_category_ids() != null && obj.getParameter_category_ids().length > index
-								        ? obj.getParameter_category_ids()[index]
-								        : null);
-
-								ps.setObject(10,
-								    obj.getParameter_sub_category_ids() != null && obj.getParameter_sub_category_ids().length > index
-								        ? obj.getParameter_sub_category_ids()[index]
-								        : null);
+                      ps.setObject(9,
+                    		    toLong(obj.getParameter_category_ids() != null && obj.getParameter_category_ids().length > index
+                    		        ? obj.getParameter_category_ids()[index] : null));
+                      
+                      ps.setObject(10,
+                    		    toLong(obj.getParameter_sub_category_ids() != null && obj.getParameter_sub_category_ids().length > index
+                    		        ? obj.getParameter_sub_category_ids()[index] : null));
 							return ps;
 
 						}, keyHolder);
@@ -1069,14 +1083,13 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 						String insertAttachmentQry = "INSERT INTO quality_ncr_attachments ( "
 								+ "inspection_id_fk, quality_ncr_id_fk, "
 								+ "inspection_step, file_name, file_type, file_path, " + "uploaded_by, uploaded_on ) "
-								+ "VALUES (?,?,?,?,?,?,?,GETDATE())";
+								+ "VALUES (?,?,?,?,?,?,?,NOW())";
 
 						KeyHolder attachmentKeyHolder = new GeneratedKeyHolder();
 
 						jdbcTemplate.update(connection -> {
 
-							PreparedStatement ps = connection.prepareStatement(insertAttachmentQry,
-									Statement.RETURN_GENERATED_KEYS);
+							PreparedStatement ps = connection.prepareStatement(insertAttachmentQry, new String[]{"attachment_id"});
 
 							ps.setObject(1, finalInspectionId);
 							ps.setObject(2, id);
@@ -1497,10 +1510,10 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 						            List<Object> params = new ArrayList<>();
 						 
 						        
-						            if (StringUtils.hasText(itemIdFk)) {
-						                qry.append("AND item_id_fk = ? ");
-						                params.add(itemIdFk);
-						            }
+//						            if (StringUtils.hasText(itemIdFk)) {
+//						                qry.append("AND item_id_fk = ? ");
+//						                params.add(itemIdFk);
+//						            }
 						 
 						            qry.append("ORDER BY category ASC");
 					
@@ -1532,15 +1545,12 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 						 
 						            List<Object> params = new ArrayList<>();
 						 
-						            // ── Filter by item (optional) ─────────────────────────────────────
 						            if (StringUtils.hasText(itemIdFk)) {
-						                qry.append("AND item_id_fk = ? ");
+						                qry.append("AND item_id_fk = ?::bigint ");
 						                params.add(itemIdFk);
 						            }
-						 
-						            // ── Filter by category (optional) ─────────────────────────────────
 						            if (StringUtils.hasText(categoryIdFk)) {
-						                qry.append("AND category_id_fk = ? ");
+						                qry.append("AND category_id_fk = ?::bigint ");
 						                params.add(categoryIdFk);
 						            }
 						 
@@ -1564,23 +1574,16 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 		 public List<TestParameterDTO> getTestParameters(String itemIdFk, String categoryIdFk,
 							String subCategoryIdFk) throws Exception {
 		      try {
-		    	    String qry =
-		                    "SELECT " +
-		                    "    insp_test_parameter_id, " +
-		                    "    test_description, " +
-		                    "    acceptance_criteria, " +
-		                    "    unit_of_measure, " +
-		                    "    frequency " +
-		                    "FROM inspection_test_parameters " +
-		                    "WHERE item_id_fk = ? " +
-		                    "AND   item_category_id_fk = ? " +
-		                    "AND   item_sub_category_id_fk = ? " +
-		                    "ORDER BY insp_test_parameter_id ASC";
+		    	  
+		    	  String qry =
+		    		        "SELECT insp_test_parameter_id, test_description, acceptance_criteria, unit_of_measure, frequency " +
+		    		        "FROM inspection_test_parameters " +
+		    		        "WHERE item_id_fk = ?::bigint " +
+		    		        "AND   item_category_id_fk = ?::bigint " +
+		    		        "AND   item_sub_category_id_fk = ?::bigint " +
+		    		        "ORDER BY insp_test_parameter_id ASC";
 		     
-		                System.out.println("getTestParameters | itemIdFk        : " + itemIdFk);
-		                System.out.println("getTestParameters | categoryIdFk    : " + categoryIdFk);
-		                System.out.println("getTestParameters | subCategoryIdFk : " + subCategoryIdFk);
-		     
+	
 		                return jdbcTemplate.query(
 		                        qry,
 		                        new Object[]{itemIdFk, categoryIdFk, subCategoryIdFk},
@@ -1668,13 +1671,10 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 		                params.add(obj.getProject_id_fk());
 		            }
 
-		            if (!StringUtils.isEmpty(obj)
-		                    && !StringUtils.isEmpty(obj.getSection_id_fk())) {
-
-		                qry += " and qi.section_id_fk = ? ";
+		            if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getSection_id_fk())) {
+		                qry += " and qi.section_id_fk = ?::integer ";
 		                params.add(obj.getSection_id_fk());
 		            }
-
 		            if (!StringUtils.isEmpty(obj)
 		                    && !StringUtils.isEmpty(obj.getContract_id_fk())) {
 
@@ -1689,10 +1689,8 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 		                params.add(obj.getStructure_type_fk());
 		            }
 
-		            if (!StringUtils.isEmpty(obj)
-		                    && !StringUtils.isEmpty(obj.getStructure())) {
-
-		                qry += " and qi.structure_id_fk = ? ";
+		            if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure())) {
+		                qry += " and qi.structure_id_fk = ?::integer ";
 		                params.add(obj.getStructure());
 		            }
 
@@ -1733,7 +1731,7 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 		     List<Object> params = new ArrayList<>();
 
 		     if (!StringUtils.isEmpty(obj.getSection_id_fk())) {
-		         qry += " and qi.section_id_fk = ? ";
+		         qry += " and qi.section_id_fk = ?::integer ";
 		         params.add(obj.getSection_id_fk());
 		     }
 
@@ -1748,7 +1746,7 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 		     }
 
 		     if (!StringUtils.isEmpty(obj.getStructure())) {
-		         qry += " and qi.structure_id_fk = ? ";
+		    	 qry += " and qi.structure_id_fk = ?::integer ";
 		         params.add(obj.getStructure());
 		     }
 
@@ -1790,7 +1788,7 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 		     }
 
 		     if (!StringUtils.isEmpty(obj.getStructure())) {
-		         qry += " and qi.structure_id_fk = ? ";
+		         qry += " and qi.structure_id_fk = ?::integer ";
 		         params.add(obj.getStructure());
 		     }
 
@@ -1822,7 +1820,7 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 		     }
 
 		     if (!StringUtils.isEmpty(obj.getSection_id_fk())) {
-		         qry += " and qi.section_id_fk = ? ";
+		         qry += " and qi.section_id_fk = ?::integer ";
 		         params.add(obj.getSection_id_fk());
 		     }
 
@@ -1832,7 +1830,7 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 		     }
 
 		     if (!StringUtils.isEmpty(obj.getStructure())) {
-		         qry += " and qi.structure_id_fk = ? ";
+		         qry += " and qi.structure_id_fk = ?::integer";
 		         params.add(obj.getStructure());
 		     }
 
@@ -1861,7 +1859,7 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 		     }
 
 		     if (!StringUtils.isEmpty(obj.getSection_id_fk())) {
-		         qry += " and qi.section_id_fk = ? ";
+		         qry += " and qi.section_id_fk = ?::integer ";
 		         params.add(obj.getSection_id_fk());
 		     }
 
@@ -1871,7 +1869,7 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 		     }
 
 		     if (!StringUtils.isEmpty(obj.getStructure())) {
-		         qry += " and qi.structure_id_fk = ? ";
+		         qry += " and qi.structure_id_fk = ?::integer ";
 		         params.add(obj.getStructure());
 		     }
 
@@ -1901,7 +1899,7 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 		     }
 
 		     if (!StringUtils.isEmpty(obj.getSection_id_fk())) {
-		         qry += " and qi.section_id_fk = ? ";
+		         qry += " and qi.section_id_fk = ?::integer ";
 		         params.add(obj.getSection_id_fk());
 		     }
 
@@ -2025,10 +2023,10 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 			                "LEFT JOIN Inspection_type it " +
 			                "    ON qi.type_id_fk = it.insp_type_id " +
 			 
-			                "LEFT JOIN [user] u " +
+			                "LEFT JOIN \"user\" u " +
 			                "    ON qi.inspected_by_fk = u.user_id " +
 			 
-			                "WHERE qi.inspection_id = ?";
+                            "WHERE qi.inspection_id = ?::bigint";
 			 
 			            List<QualityInspectionViewDTO> headerList = jdbcTemplate.query(
 			                    headerQry,
@@ -2080,15 +2078,15 @@ public class QualityInspectionRepositoryImpl implements IQualityInspectionReposi
 			                "    ON nm.parameter_id = tp.insp_test_parameter_id " +
 			                
 			                "LEFT JOIN Inspection_category ic " +
-			                "    ON nm.category_id = ic.insp_category_id " +
+			                "    ON nm.category_id::bigint = ic.insp_category_id " +
 
 			                "LEFT JOIN Inspection_sub_category isc " +
-			                "    ON nm.sub_category_id = isc.insp_sub_category_id " +
+			                "    ON nm.sub_category_id::bigint = isc.insp_sub_category_id " +
 			                
 			                "LEFT JOIN quality_ncr_attachments na " +
-			                "    ON nm.attachment_id = na.attachment_id " +
+			                "    ON nm.attachment_id::bigint = na.attachment_id " +
 			 
-			                "WHERE nm.inspection_id_fk = ? " +
+                            "WHERE nm.inspection_id_fk = ?::bigint " +
 			                "ORDER BY nm.quality_ncr_id ASC";
 			 
 			            List<QualityInspectionViewDTO.NcrRowDTO> ncrRows = jdbcTemplate.query(
