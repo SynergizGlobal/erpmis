@@ -1,3 +1,5 @@
+import OrganizationDepartment from "./components/Admin/ReferenceForms/ReferenceFormsList/OrganizationDepartment/OrganizationDepartment";
+import ApprovalMatrix from "./components/Admin/ReferenceForms/ReferenceFormsList/ApprovalMatrix/ApprovalMatrix";
 import CreateMaterialRfi from "./components/Rfi/CreateMaterialRfi/CreateMaterialRfi";
 import RfiHome from "./components/Rfi/RfiHome/RfiHome";
 import LACategory from "./components/Admin/ReferenceForms/ReferenceFormsList/LACategory/LACategory";
@@ -498,6 +500,8 @@ function App() {
 						<Route path="purposeOfSubmission" element={<PurposeOfSubmission />} />
 						<Route path="designExecutives" element={<DesignExecutives />} />
 						<Route path="designapprovalmatrix" element={<DesignApprovalMatrix />} />
+						<Route path="approvalMatrix" element={<ApprovalMatrix />} />
+						<Route path="organizationdepartment" element={<OrganizationDepartment />} />
 
 						<Route path="issueFileType" element={<IssueFileType />} />
 						<Route path="issuePriority" element={<IssuePriority />} />
