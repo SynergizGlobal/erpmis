@@ -3,6 +3,30 @@
   padding: 1.5rem;
   min-height: 100%;
   background: #F3F4F6;
+  background: url("../../assets/images/swr-map.png"); 
+  position: relative;
+}
+
+.db::before{
+
+    content:"";
+
+    position:absolute;
+
+    inset:0;
+
+    background:rgba(0,0,0,.25);
+
+    z-index:0;
+
+}
+
+.db > *{
+
+    position:relative;
+
+    z-index:1;
+
 }
 
 /* ── top bar ── */
@@ -13,6 +37,9 @@
   margin-bottom: 1.5rem;
   flex-wrap: wrap;
   gap: 12px;
+  background: #fff;
+  padding: 20px;
+  border-radius: 5px;
 }
 .topbarSub {
   font-size: 11px;
@@ -35,7 +62,7 @@
 
 .chart {
     width: 100%;
-    background: #ffffff;
+    /* background: #ffffff; */
     border-radius: 16px;
     padding: 40px 32px;
     box-shadow: 0 1px 3px rgba(16, 30, 54, 0.06);

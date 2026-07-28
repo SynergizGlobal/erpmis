@@ -1,11 +1,11 @@
-.container {
+/* .container {
   background-color: #f9f9f9;
   border-radius: 8px;
 }
 .loginSection{
   background: url("../../assets/images/login_background.jpg");
   /* background: url("../../assets/images/swr-bg.png"); */
-  background-size: cover;
+  /* background-size: cover;
   background-position: center;
   min-height: 100vh;
   display: flex;
@@ -40,4 +40,478 @@
     width: 80%;
     margin: 0 auto;
   }
+} */
+
+.page{
+    min-height:100vh;
+    background: var(--background);
+    display:flex;
+    flex-direction:column;
+}
+
+.header{
+    background:var(--primary-blue);
+    color:#fff;
+    text-align:center;
+    font-size:40px;
+    font-weight:500;
+    padding:18px;
+    letter-spacing:.5px;
+}
+
+.mainCard{
+    flex:1;
+    display:flex;
+    gap:40px;
+    padding:25px;
+    align-items:center;
+    justify-content:center;
+}
+
+/* ===========================
+            SLIDER
+=========================== */
+
+.sliderSection{
+
+    width:68%;
+    height:650px;
+
+    position:relative;
+
+    overflow:hidden;
+
+    border-radius:40px;
+
+    box-shadow:0 12px 35px rgba(0,0,0,.25);
+
+    background:#fff;
+
+}
+
+.sliderImage{
+
+    width:100%;
+    height:100%;
+    object-fit:cover;
+
+    animation:fade .8s;
+
+}
+
+@keyframes fade{
+
+    from{
+
+        opacity:.2;
+        transform:scale(1.04);
+
+    }
+
+    to{
+
+        opacity:1;
+        transform:scale(1);
+
+    }
+
+}
+
+.arrow{
+
+    position:absolute;
+
+    top:50%;
+
+    transform:translateY(-50%);
+
+    width:48px;
+
+    height:48px;
+
+    border:none;
+
+    border-radius:50%;
+
+    background:rgba(255,255,255,.65);
+
+    color:#222;
+
+    cursor:pointer;
+
+    font-size:26px;
+
+    transition:.3s;
+
+    z-index:5;
+
+}
+
+.arrow:hover{
+
+    background:white;
+
+    transform:translateY(-50%) scale(1.1);
+
+}
+
+.left{
+
+    left:20px;
+
+}
+
+.right{
+
+    right:20px;
+
+}
+
+.dots{
+
+    position:absolute;
+
+    bottom:18px;
+
+    left:50%;
+
+    transform:translateX(-50%);
+
+    display:flex;
+
+    gap:10px;
+
+}
+
+.dot{
+
+    width:12px;
+
+    height:12px;
+
+    border-radius:50%;
+
+    background:#ffffff88;
+
+    cursor:pointer;
+
+    transition:.3s;
+
+}
+
+.activeDot{
+
+    width:14px;
+
+    height:14px;
+
+    border-radius:50%;
+
+    background:white;
+
+    cursor:pointer;
+
+}
+
+/* ===========================
+        LOGIN PANEL
+=========================== */
+
+.loginSection{
+
+    width:400px;
+
+    min-height:650px;
+
+    background:var(--secondary-blue);
+
+    border-radius:30px;
+
+    position:relative;
+
+    display:flex;
+
+    flex-direction:column;
+
+    align-items:center;
+
+    padding:80px 40px 40px;
+
+    color:white;
+
+    box-shadow:0 10px 30px rgba(0,0,0,.25);
+
+}
+
+.logoCircle{
+
+    width:180px;
+
+    height:180px;
+
+    border-radius:50%;
+
+    overflow:hidden;
+
+    position:absolute;
+
+    top:-90px;
+
+    background:white;
+
+    display:flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+    box-shadow:0 8px 25px rgba(0,0,0,.3);
+
+}
+
+.logoCircle img{
+
+    width:170px;
+
+}
+
+.loginSection h2{
+
+    margin-top:45px;
+
+    font-size:40px;
+
+    text-align:center;
+
+    margin-bottom:10px;
+
+}
+
+.loginSection h3{
+
+    font-size:30px;
+    color:var(--borders-inputs);
+    margin-bottom:40px;
+    letter-spacing:1px;
+
+}
+
+.loginSection form{
+
+    width:100%;
+
+}
+
+.formGroup{
+
+    display:flex;
+
+    flex-direction:column;
+
+    margin-bottom:25px;
+
+}
+
+.formGroup label{
+
+    color:white;
+
+    margin-bottom:10px;
+
+    font-size:15px;
+
+}
+
+.formGroup input{
+
+    border:none;
+
+    border-bottom:2px solid white;
+
+    background:transparent;
+
+    color:white;
+
+    outline:none;
+
+    padding:10px 2px;
+
+    font-size:16px;
+
+}
+
+.formGroup input::placeholder{
+
+    color:#eee;
+
+}
+
+.checkboxRow{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:10px;
+
+    margin:10px 0 25px;
+
+}
+
+.loginBtn{
+
+    width:100%;
+
+    border:none;
+
+    padding:13px;
+
+    font-size:18px;
+
+    background:var(--railway-red);
+
+    color:#fff;
+
+    border-radius:8px;
+
+    cursor:pointer;
+
+    font-weight:700;
+
+    transition:.3s;
+
+}
+
+.loginBtn:hover{
+
+    background:var(--accent-blue);
+
+    transform:translateY(-2px);
+
+}
+
+.forgot{
+
+    display:block;
+
+    text-align:center;
+
+    color:white;
+
+    text-decoration:none;
+
+    margin-top:20px;
+
+    font-size:15px;
+
+}
+
+.forgot:hover{
+
+    text-decoration:underline;
+
+}
+
+.error{
+
+    background:#ffeded;
+
+    color:#d40000;
+
+    padding:10px;
+
+    border-radius:6px;
+
+    margin-bottom:15px;
+
+    text-align:center;
+
+}
+
+/* ===========================
+        RESPONSIVE
+=========================== */
+
+@media(max-width:1200px){
+
+    .mainCard{
+
+        flex-direction:column;
+
+    }
+
+    .sliderSection{
+
+        width:100%;
+
+        height:450px;
+
+    }
+
+    .loginSection{
+
+        width:100%;
+
+        max-width:500px;
+
+        margin-top:80px;
+
+    }
+
+}
+
+@media(max-width:768px){
+
+    .header{
+
+        font-size:28px;
+
+        padding:15px;
+
+    }
+
+    .sliderSection{
+
+        height:280px;
+
+        border-radius:20px;
+
+    }
+
+    .loginSection{
+
+        min-height:auto;
+
+        padding:70px 25px 30px;
+
+    }
+
+    .logoCircle{
+
+        width:130px;
+
+        height:130px;
+
+        top:-65px;
+
+    }
+
+    .logoCircle img{
+
+        width:120px;
+
+    }
+
+    .loginSection h2{
+
+        font-size:28px;
+
+    }
+
+    .loginSection h3{
+
+        font-size:22px;
+
+    }
+
 }
