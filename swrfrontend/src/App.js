@@ -263,7 +263,7 @@ function App() {
 
                   <Route path="rfi-log-List" element={<RfiLogList />} />
 
-                  <Route path="rfi-inspection-form" element={<InspectionForm />} />
+                  
 
                   <Route path="rfi-log" element={<RfiLog />} />
 
@@ -456,7 +456,10 @@ function App() {
 						</Route>
 						<Route path="rfi" element={<RfiHome />} >
   							<Route path="creatematerialrfi" element={<CreateMaterialRfi />} />
+  							<Route path="inspection" element={<Inspection />} />
+							<Route path="rfi-inspection-form" element={<InspectionForm />} />
 						</Route>
+						
 												<Route path="bank-guarantee-type" element={<BankGuaranteeType />} />
 						<Route path="dashboard-type" element={<DashboardType />} />
 				   
