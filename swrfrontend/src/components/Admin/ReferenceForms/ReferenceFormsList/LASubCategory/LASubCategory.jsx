@@ -15,6 +15,10 @@ export default function LASubCategory() {
 	const [category, setCategory] = useState("");
 	const [categoryOld, setCategoryOld] = useState("");
 	const [subRows, setSubRows] = useState([""]);
+	const [errors, setErrors] = useState({
+		category: "",
+		subCategory: ""
+	});
 
 	/* ================= FETCH ================= */
 	const fetchData = async () => {
@@ -79,33 +83,83 @@ export default function LASubCategory() {
 		setMode("add");
 		setCategory("");
 		setSubRows([""]);
+		setErrors({
+			category: "",
+			subCategory: ""
+		});
 		setShowModal(true);
 	};
-
 	/* ================= EDIT ================= */
 	const handleEdit = row => {
 		setMode("edit");
 		setCategory(row.la_category_fk);
 		setCategoryOld(row.la_category_fk);
 		setSubRows(row.la_sub_category.length ? row.la_sub_category : [""]);
+		setErrors({
+			category: "",
+			subCategory: ""
+		});
 		setShowModal(true);
+	};
+	const closeModal = () => {
+		setShowModal(false);
+		setErrors({
+			category: "",
+			subCategory: ""
+		});
+
+		setCategory("");
+		setCategoryOld("");
+		setSubRows([""]);
 	};
 
 	/* ================= SAVE ================= */
 	const handleSave = async () => {
+		const newErrors = {};
+
 		if (!category) {
-			Swal.fire("Error", "Category is required", "error");
-			return;
+			newErrors.category = "Category is required";
 		}
 
 		const cleanedSubs = subRows
-			.map(v => v.trim())
-			.filter(v => v);
+			.map(s => s.trim())
+			.filter(s => s !== "");
 
 		if (cleanedSubs.length === 0) {
-			Swal.fire("Error", "At least one Sub Category required", "error");
+			newErrors.subCategory = "At least one Sub Category is required";
+		}
+
+		// Check duplicate values entered in the modal
+		const uniqueSubs = cleanedSubs.map(s => s.toLowerCase());
+		if (new Set(uniqueSubs).size !== uniqueSubs.length) {
+			newErrors.subCategory = "Duplicate Sub Categories are not allowed";
+		}
+
+		// Check if already exists under selected category
+		const existingCategory = rows.find(
+			r =>
+				r.la_category_fk.toLowerCase() === category.toLowerCase()
+		);
+
+		if (existingCategory && mode === "add") {
+			const duplicates = cleanedSubs.filter(sub =>
+				existingCategory.la_sub_category.some(
+					s => s.toLowerCase() === sub.toLowerCase()
+				)
+			);
+
+			if (duplicates.length > 0) {
+				newErrors.subCategory =
+					`${duplicates.join(", ")} already exists under this category.`;
+			}
+		}
+
+		if (Object.keys(newErrors).length > 0) {
+			setErrors(newErrors);
 			return;
 		}
+
+		setErrors({});
 
 		const payload =
 			mode === "add"
@@ -121,23 +175,31 @@ export default function LASubCategory() {
 				};
 
 		try {
-			await fetch(
+			const response = await fetch(
 				`${API_BASE_URL}/${mode === "add"
 					? "add-la-sub-category"
 					: "update-la-sub-category"
 				}`,
 				{
 					method: "POST",
-					headers: { "Content-Type": "application/json" },
+					headers: {
+						"Content-Type": "application/json"
+					},
 					body: JSON.stringify(payload)
 				}
 			);
 
-			setShowModal(false);
-			fetchData();
+			const result = await response.json();
+
+			if (result.status) {
+				alert(result.message);
+				setShowModal(false);
+				fetchData();
+			} else {
+				alert(result.error);
+			}
 		} catch (err) {
-			console.error("Save failed", err);
-			Swal.fire("Error", "Server error", "error");
+			alert("Server Error");
 		}
 	};
 
@@ -251,7 +313,7 @@ export default function LASubCategory() {
 							</h4>
 							<span
 								className={styles.close}
-								onClick={() => setShowModal(false)}
+								onClick={closeModal}
 							>
 								✕
 							</span>
@@ -292,6 +354,7 @@ export default function LASubCategory() {
 												placeholder="Sub Category"
 											/>
 
+
 											{subRows.length > 1 && (
 												<button
 													className={styles.removeBtn}
@@ -302,6 +365,11 @@ export default function LASubCategory() {
 											)}
 										</div>
 									))}
+									{errors.subCategory && (
+										<div className={styles.errorText}>
+											{errors.subCategory}
+										</div>
+									)}
 
 									<button
 										className="btn btn-primary"
@@ -321,7 +389,7 @@ export default function LASubCategory() {
 								</button>
 								<button
 									className="btn btn-white"
-									onClick={() => setShowModal(false)}
+									onClick={closeModal}
 								>
 									CANCEL
 								</button>

@@ -35,67 +35,79 @@ public class LeftMenuDaoImpl implements LeftMenuDao {
 
 	@Override
 	public List<TrainingType> getLeftMenuList(TrainingType obj) throws Exception {
+
 	    List<TrainingType> objsList = null;
+
 	    try {
+
 	        String qry =
-	            "SELECT * FROM (" +
+	                "SELECT * FROM ( " +
 
-	            // ── PARENT MENUS (dashboard_menu) ──
-	            "  SELECT " +
-	            "    CAST(dm.menu_id AS VARCHAR(20))  AS dashboard_id, " +
-	            "    dm.menu_name                     AS dashboard_name, " +
-	            "    NULL                             AS parent_name, " +
-	            "    NULL                             AS parent_id, " +
-	            "    CASE WHEN dm.status = 1 THEN 'Active' ELSE 'Inactive' END AS status, " +
-	            "    dm.priority                      AS [order], " +
-	            "    dm.level_type                    AS level_type, " +  // ✅ added
-	            "    (SELECT STRING_AGG(access_value, ',') FROM dashboard_menu_access " +
-	            "     WHERE menu_id = dm.menu_id AND access_type = 'user_role') AS user_roles, " +
-	            "    (SELECT STRING_AGG(access_value, ',') FROM dashboard_menu_access " +
-	            "     WHERE menu_id = dm.menu_id AND access_type = 'user_type') AS user_types, " +
-	            "    (SELECT STRING_AGG(access_value, ',') FROM dashboard_menu_access " +
-	            "     WHERE menu_id = dm.menu_id AND access_type = 'user') AS users " +
-	            "  FROM dashboard_menu dm " +
+	                // Parent Menu
+	                "SELECT " +
+	                "CAST(dm.menu_id AS VARCHAR(20)) AS dashboard_id, " +
+	                "dm.menu_name AS dashboard_name, " +
+	                "NULL AS parent_name, " +
+	                "NULL AS parent_id, " +
+	                "CASE WHEN dm.status THEN 'Active' ELSE 'Inactive' END AS status, " +
+	                "dm.priority AS \"order\", " +
+	                "dm.level_type, " +
+	                "(SELECT STRING_AGG(access_value, ',') FROM dashboard_menu_access " +
+	                " WHERE menu_id = dm.menu_id AND access_type='user_role') AS user_roles, " +
+	                "(SELECT STRING_AGG(access_value, ',') FROM dashboard_menu_access " +
+	                " WHERE menu_id = dm.menu_id AND access_type='user_type') AS user_types, " +
+	                "(SELECT STRING_AGG(access_value, ',') FROM dashboard_menu_access " +
+	                " WHERE menu_id = dm.menu_id AND access_type='user') AS users " +
+	                "FROM dashboard_menu dm " +
 
-	            "  UNION ALL " +
+	                "UNION ALL " +
 
-	            // ── SUB MENUS (dashboard_sub_menu) ──
-	            "  SELECT " +
-	            "    CAST(dsm.sub_menu_id AS VARCHAR(20)) AS dashboard_id, " +
-	            "    dsm.sub_menu_name                    AS dashboard_name, " +
-	            "    dm.menu_name                         AS parent_name, " +
-	            "    CAST(dm.menu_id AS VARCHAR(20))      AS parent_id, " +
-	            "    CASE WHEN dsm.status = 1 THEN 'Active' ELSE 'Inactive' END AS status, " +
-	            "    dsm.priority                         AS [order], " +
-	            "    dsm.level_type                       AS level_type, " +  // ✅ added
-	            "    NULL AS user_roles, " +
-	            "    NULL AS user_types, " +
-	            "    NULL AS users " +
-	            "  FROM dashboard_sub_menu dsm " +
-	            "  JOIN dashboard_menu dm ON dm.menu_id = dsm.menu_id " +
+	                // Sub Menus
+	                "SELECT " +
+	                "CAST(dsm.sub_menu_id AS VARCHAR(20)) AS dashboard_id, " +
+	                "dsm.sub_menu_name AS dashboard_name, " +
+	                "dm.menu_name AS parent_name, " +
+	                "CAST(dm.menu_id AS VARCHAR(20)) AS parent_id, " +
+	                "CASE WHEN dsm.status THEN 'Active' ELSE 'Inactive' END AS status, " +
+	                "dsm.priority AS \"order\", " +
+	                "dsm.level_type, " +
+	                "NULL AS user_roles, " +
+	                "NULL AS user_types, " +
+	                "NULL AS users " +
+	                "FROM dashboard_sub_menu dsm " +
+	                "JOIN dashboard_menu dm ON dm.menu_id = dsm.menu_id " +
 
-	            ") AS combined WHERE 1=1 ";
+	                ") combined WHERE 1=1 ";
 
 	        List<Object> params = new ArrayList<>();
 
-	        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getParent_id())) {
-	        	 qry += " AND (parent_name = ? OR dashboard_name = ?) ";
-	        	    params.add(obj.getParent_id());  // matches sub menus
-	        	    params.add(obj.getParent_id());  // frontend sends parent_name as value
+	        if (!StringUtils.isEmpty(obj.getParent_id())) {
+	            qry += " AND (parent_name = ? OR dashboard_name = ?) ";
+	            params.add(obj.getParent_id());
+	            params.add(obj.getParent_id());
 	        }
-	        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStatus())) {
+
+	        if (!StringUtils.isEmpty(obj.getStatus())) {
 	            qry += " AND status = ? ";
 	            params.add(obj.getStatus());
 	        }
 
-	        qry += " ORDER BY [order] ASC";
+	        qry += " ORDER BY \"order\" ASC";
 
-	        objsList = jdbcTemplate.query(qry, params.toArray(),
-	                new BeanPropertyRowMapper<>(TrainingType.class));
+	        System.out.println(qry);
+	        System.out.println(params);
+
+	        objsList = jdbcTemplate.query(
+	                qry,
+	                params.toArray(),
+	                new BeanPropertyRowMapper<>(TrainingType.class)
+	        );
 
 	    } catch (Exception e) {
+	        e.printStackTrace();
 	        throw new Exception(e);
 	    }
+
 	    return objsList;
 	}
 
@@ -103,18 +115,19 @@ public class LeftMenuDaoImpl implements LeftMenuDao {
 	public List<TrainingType> getStatusFilterList(TrainingType obj) throws Exception {
 	    List<TrainingType> objsList = null;
 	    try {
-	        // Status is always 1/0 in both tables → return fixed Active/Inactive
+
 	        String qry =
 	            "SELECT DISTINCT " +
-	            "  CASE WHEN status = 1 THEN 'Active' ELSE 'Inactive' END AS status " +
+	            "CASE WHEN status = TRUE THEN 'Active' ELSE 'Inactive' END AS status " +
 	            "FROM dashboard_menu " +
 	            "UNION " +
 	            "SELECT DISTINCT " +
-	            "  CASE WHEN status = 1 THEN 'Active' ELSE 'Inactive' END AS status " +
+	            "CASE WHEN status = TRUE THEN 'Active' ELSE 'Inactive' END AS status " +
 	            "FROM dashboard_sub_menu " +
-	            "ORDER BY status ASC";
+	            "ORDER BY status";
 
-	        objsList = jdbcTemplate.query(qry,
+	        objsList = jdbcTemplate.query(
+	                qry,
 	                new BeanPropertyRowMapper<>(TrainingType.class));
 
 	    } catch (Exception e) {
@@ -130,13 +143,15 @@ public class LeftMenuDaoImpl implements LeftMenuDao {
 	        // Remove has_sub_menu = 1 — show ALL dashboard_menu items
 	    	String qry =
 	    		    "SELECT DISTINCT " +
-	    		    "       menu_name AS parent_name " +   // ← DISTINCT by name, remove id
+	    		    "menu_name AS parent_name " +
 	    		    "FROM dashboard_menu " +
-	    		    "WHERE status = 1 " +
-	    		    "ORDER BY menu_name ASC";     
+	    		    "WHERE status = TRUE " +
+	    		    "ORDER BY menu_name ASC"; 
 
 	        objsList = jdbcTemplate.query(qry,
 	                new BeanPropertyRowMapper<>(TrainingType.class));
+	        System.out.println("Size = " + objsList.size());
+
 
 	    } catch (Exception e) {
 	        throw new Exception(e);
@@ -154,12 +169,23 @@ public class LeftMenuDaoImpl implements LeftMenuDao {
 			connection = dataSource.getConnection();
 			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
 			String insertQry = "INSERT INTO left_menu"
-			        + "(dashboard_name,[order], parent_id,dashboard_url,status,source_field_name,show_left_menu) VALUES (?,?,?,?,?,?,?)";
+			        + "(dashboard_name,\"order\", parent_id,dashboard_url,status,source_field_name,show_left_menu) VALUES (?,?,?,?,?,?,?)";
 
 			stmt = connection.prepareStatement(insertQry, Statement.RETURN_GENERATED_KEYS);
 			stmt.setString(1, obj.getDashboard_name());
-			stmt.setString(2, obj.getOrder());
-			stmt.setString(3, obj.getParent_id());
+			stmt.setInt(
+				    2,
+				    (obj.getOrder() != null && !obj.getOrder().trim().isEmpty())
+				        ? Integer.parseInt(obj.getOrder())
+				        : 0
+				);
+
+				stmt.setInt(
+				    3,
+				    (obj.getParent_id() != null && !obj.getParent_id().trim().isEmpty())
+				        ? Integer.parseInt(obj.getParent_id())
+				        : 0
+				);
 			stmt.setString(4, obj.getDashboard_url());
 			stmt.setString(5, obj.getStatus());
 			stmt.setString(6, obj.getSource_field_name());
@@ -181,8 +207,10 @@ public class LeftMenuDaoImpl implements LeftMenuDao {
 					String[] user_role_access = asccess_user_roles.split(",");
 					int user_role_access_count = user_role_access.length;
 					SqlParameterSource[] source = new SqlParameterSource[user_role_access_count];
-					String messageQry = "INSERT INTO left_menu_access (dashboard_id,access_type,access_value)"
-							+ "VALUES" + "(:form_id,:access_type,:access_value)";
+					String messageQry =
+						    "INSERT INTO left_menu_access " +
+						    "(dashboard_id, access_type, access_value) " +
+						    "VALUES (CAST(:form_id AS INTEGER), :access_type, :access_value)";
 					
 					for (int j = 0; j < user_role_access_count; j++) {
 						Form msgObj = new Form();
@@ -202,8 +230,11 @@ public class LeftMenuDaoImpl implements LeftMenuDao {
 					String[] user_type_access = asccess_user_types.split(",");
 					int user_type_access_count = user_type_access.length;
 					SqlParameterSource[] source = new SqlParameterSource[user_type_access_count];
-					String messageQry = "INSERT INTO left_menu_access (dashboard_id,access_type,access_value)"
-							+ "VALUES" + "(:form_id,:access_type,:access_value)";
+					String messageQry =
+						    "INSERT INTO left_menu_access " +
+						    "(dashboard_id, access_type, access_value) " +
+						    "VALUES (CAST(:form_id AS INTEGER), :access_type, :access_value)";
+					
 					
 					for (int j = 0; j < user_type_access_count; j++) {
 						Form msgObj = new Form();
@@ -223,8 +254,13 @@ public class LeftMenuDaoImpl implements LeftMenuDao {
 					String[] user_access = asccess_users.split(",");
 					int user_access_count = user_access.length;
 					SqlParameterSource[] source = new SqlParameterSource[user_access_count];
-					String messageQry = "INSERT INTO left_menu_access (dashboard_id,access_type,access_value)"
-							+ "VALUES" + "(:form_id,:access_type,:access_value)";
+//					String messageQry = "INSERT INTO left_menu_access (dashboard_id,access_type,access_value)"
+//							+ "VALUES" + "(:form_id,:access_type,:access_value)";
+					
+					String messageQry =
+						    "INSERT INTO left_menu_access " +
+						    "(dashboard_id, access_type, access_value) " +
+						    "VALUES (CAST(:form_id AS INTEGER), :access_type, :access_value)";
 					
 					for (int j = 0; j < user_access_count; j++) {
 						Form msgObj = new Form();
@@ -286,16 +322,35 @@ public class LeftMenuDaoImpl implements LeftMenuDao {
 			List<TrainingType> list = getDataDetails(obj);
 			obj.setdList(list);
 
-			String disableQry = "Alter Table left_menu\r\n" + 
-					"    NOCHECK Constraint All";
+//			String disableQry = "Alter Table left_menu\r\n" + 
+//					"    NOCHECK Constraint All";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			namedParamJdbcTemplate.update(disableQry, paramSource);	
+//			namedParamJdbcTemplate.update(disableQry, paramSource);	
+			System.out.println("Status from UI = [" + obj.getStatus() + "]");
+			System.out.println("Status class = " + obj.getStatus().getClass().getName());
 			
-			String  updatereferenceTableQry = "UPDATE left_menu SET dashboard_name= :value_new,[order]= :order,"
-					+ "parent_id= :parent_id, dashboard_url= :dashboard_url, status= :status,source_field_name = :source_field_name WHERE dashboard_id= :dashboard_id " ;
-			paramSource = new BeanPropertySqlParameterSource(obj);		 
+			String updatereferenceTableQry =
+				    "UPDATE left_menu SET " +
+				    "dashboard_name = :value_new, " +
+				    "\"order\" = CAST(:order AS INTEGER), " +
+				    "parent_id = CAST(:parent_id AS INTEGER), " +
+				    "dashboard_url = :dashboard_url, " +
+				    "status = :status, " +
+				    "source_field_name = :source_field_name " +
+				    "WHERE dashboard_id = CAST(:dashboard_id AS INTEGER)";
+			paramSource = new BeanPropertySqlParameterSource(obj);		
+			System.out.println("===== UPDATE PARAMETERS =====");
+			System.out.println("dashboard_id      = " + obj.getDashboard_id());
+			System.out.println("value_new         = " + obj.getValue_new());
+			System.out.println("dashboard_url     = " + obj.getDashboard_url());
+			System.out.println("order             = " + obj.getOrder());
+			System.out.println("parent_id         = " + obj.getParent_id());
+			System.out.println("status            = " + obj.getStatus());
+			System.out.println("source_field_name = " + obj.getSource_field_name());
+			System.out.println("=============================");
+			
 			count = namedParamJdbcTemplate.update(updatereferenceTableQry, paramSource);	
-			
+			System.out.println("Update Count = " + count);
 			for (TrainingType bObj : obj.getdList()) {
 				
 				String updateTableQry = "UPDATE "+bObj.getTable_name()+" SET "+bObj.getColumn_name()+" =:value_new WHERE "+bObj.getColumn_name()+"= :value_old " ;
@@ -303,14 +358,14 @@ public class LeftMenuDaoImpl implements LeftMenuDao {
 				 paramSource = new BeanPropertySqlParameterSource(obj);		 
 				 namedParamJdbcTemplate.update(updateTableQry, paramSource);	
 			}
-			String  enableQry =	"Alter Table left_menu\r\n" + 
-					"    CHECK Constraint ALL";
+//			String  enableQry =	"Alter Table left_menu\r\n" + 
+//					"    CHECK Constraint ALL";
 			paramSource = new BeanPropertySqlParameterSource(obj);	
-			namedParamJdbcTemplate.update(enableQry, paramSource);
+//			namedParamJdbcTemplate.update(enableQry, paramSource);
 			if(count > 0) 
 			{
 				flag = true;
-				String deleteQry ="delete from left_menu_access where dashboard_id = :dashboard_id ";
+				String deleteQry ="delete from left_menu_access WHERE dashboard_id = CAST(:dashboard_id AS INTEGER) ";
 				paramSource = new BeanPropertySqlParameterSource(obj);		 
 				count = namedParamJdbcTemplate.update(deleteQry, paramSource);
 				
@@ -323,9 +378,9 @@ public class LeftMenuDaoImpl implements LeftMenuDao {
 					String[] user_role_access = asccess_user_roles.split(",");
 					int user_role_access_count = user_role_access.length;
 					SqlParameterSource[] source = new SqlParameterSource[user_role_access_count];
-					String messageQry = "INSERT INTO left_menu_access (dashboard_id,access_type,access_value)"
-							+ "VALUES" + "(:form_id,:access_type,:access_value)";
-					
+					String messageQry =
+						    "INSERT INTO left_menu_access (dashboard_id, access_type, access_value) " +
+						    "VALUES (CAST(:form_id AS INTEGER), :access_type, :access_value)";
 					for (int j = 0; j < user_role_access_count; j++) {
 						Form msgObj = new Form();
 						msgObj.setForm_id(obj.getDashboard_id());
@@ -344,9 +399,9 @@ public class LeftMenuDaoImpl implements LeftMenuDao {
 					String[] user_type_access = asccess_user_types.split(",");
 					int user_type_access_count = user_type_access.length;
 					SqlParameterSource[] source = new SqlParameterSource[user_type_access_count];
-					String messageQry = "INSERT INTO left_menu_access (dashboard_id,access_type,access_value)"
-							+ "VALUES" + "(:form_id,:access_type,:access_value)";
-					
+					String messageQry =
+						    "INSERT INTO left_menu_access (dashboard_id, access_type, access_value) " +
+						    "VALUES (CAST(:form_id AS INTEGER), :access_type, :access_value)";
 					for (int j = 0; j < user_type_access_count; j++) {
 						Form msgObj = new Form();
 						msgObj.setForm_id(obj.getDashboard_id());
@@ -365,9 +420,9 @@ public class LeftMenuDaoImpl implements LeftMenuDao {
 					String[] user_access = asccess_users.split(",");
 					int user_access_count = user_access.length;
 					SqlParameterSource[] source = new SqlParameterSource[user_access_count];
-					String messageQry = "INSERT INTO left_menu_access (dashboard_id,access_type,access_value)"
-							+ "VALUES" + "(:form_id,:access_type,:access_value)";
-					
+					String messageQry =
+						    "INSERT INTO left_menu_access (dashboard_id, access_type, access_value) " +
+						    "VALUES (CAST(:form_id AS INTEGER), :access_type, :access_value)";
 					for (int j = 0; j < user_access_count; j++) {
 						Form msgObj = new Form();
 						msgObj.setForm_id(obj.getDashboard_id());
@@ -410,9 +465,28 @@ public class LeftMenuDaoImpl implements LeftMenuDao {
 				}
 				
 			}
-		}catch(Exception e){ 
-			e.printStackTrace();
-			throw new Exception(e);
+			
+		}catch (Exception e) {
+
+		    System.out.println("========== updateLeftMenu ERROR ==========");
+		    System.out.println("Dashboard Id   : " + obj.getDashboard_id());
+		    System.out.println("Dashboard Name : " + obj.getDashboard_name());
+		    System.out.println("Order          : " + obj.getOrder());
+		    System.out.println("Parent Id      : " + obj.getParent_id());
+		    System.out.println("Dashboard URL  : " + obj.getDashboard_url());
+		    System.out.println("Status         : " + obj.getStatus());
+		    System.out.println("Source Field   : " + obj.getSource_field_name());
+
+		    Throwable cause = e;
+		    while (cause != null) {
+		        System.out.println("Exception : " + cause.getClass().getName());
+		        System.out.println("Message   : " + cause.getMessage());
+		        cause = cause.getCause();
+		    }
+
+		    e.printStackTrace();
+
+		    throw e;
 		}
 		return flag;
 	}
@@ -422,11 +496,15 @@ public class LeftMenuDaoImpl implements LeftMenuDao {
 		boolean flag = false;
 		int count = 0;
 		try {
+	        System.out.println("Dashboard Id = " + obj.getDashboard_id());
+
 			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
 
-			String deleteQry ="DELETE FROM left_menu WHERE dashboard_id= :dashboard_id";
+			String deleteQry ="DELETE FROM left_menu WHERE dashboard_id = CAST(:dashboard_id AS INTEGER)";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
 			 count = namedParamJdbcTemplate.update(deleteQry, paramSource);
+		        System.out.println("Delete Count = " + count);
+
 			if(count > 0) {
 				flag = true;
 			}
@@ -438,53 +516,103 @@ public class LeftMenuDaoImpl implements LeftMenuDao {
 	
 	
 	private List<TrainingType> getTablesList(TrainingType obj) throws Exception {
-		List<TrainingType> tablesList = null;
-		try {
-			String qry = "select distinct t.name as  tName,'' as CONSTRAINT_NAME,t.name as REFERENCED_TABLE_NAME,c.name as REFERENCED_COLUMN_NAME  \r\n" + 
-					"from sys.schemas s \r\n" + 
-					"inner join sys.tables t on s.schema_id=t.schema_id\r\n" + 
-					"inner join sys.columns c on c.object_id=t.object_id \r\n" + 
-					"where t.name='left_menu' and s.name='dbo'";
-			
-			tablesList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
-		}catch(Exception e){ 
-			e.printStackTrace();
-			throw new Exception(e);
-		}
-		return tablesList;
+	    List<TrainingType> tablesList = null;
+	    try {
+
+	        String qry =
+	                "SELECT " +
+	                "table_name AS table_name, " +
+	                "column_name AS column_name, " +
+	                "table_name AS referenced_table_name, " +
+	                "'' AS constraint_name, " +
+	                "column_name AS referenced_column_name " +
+	                "FROM information_schema.columns " +
+	                "WHERE table_schema='public' " +
+	                "AND table_name='left_menu'";
+
+	        tablesList = jdbcTemplate.query(
+	                qry,
+	                new BeanPropertyRowMapper<>(TrainingType.class)
+	        );
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        throw new Exception(e);
+	    }
+	    return tablesList;
 	}
 
 
 	private List<TrainingType> getDataDetails(TrainingType obj) throws Exception {
-		List<TrainingType> list = null;
-		try {
-			String qry = "select distinct t.name as  tName,'' as CONSTRAINT_NAME,t.name as REFERENCED_TABLE_NAME,c.name as REFERENCED_COLUMN_NAME  \r\n" + 
-					"from sys.schemas s \r\n" + 
-					"inner join sys.tables t on s.schema_id=t.schema_id\r\n" + 
-					"inner join sys.columns c on c.object_id=t.object_id \r\n" + 
-					"where t.name='left_menu' and s.name='pmis'";
-			
-			 list = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
-		}catch(Exception e){ 
-			e.printStackTrace();
-			throw new Exception(e);
-		}
-		return list;
+
+	    List<TrainingType> list = null;
+
+	    try {
+
+	        String qry =
+	                "SELECT DISTINCT " +
+	                "tc.table_name AS table_name, " +
+	                "kcu.column_name AS column_name, " +
+	                "tc.constraint_name AS constraint_name, " +
+	                "ccu.table_name AS referenced_table_name, " +
+	                "ccu.column_name AS referenced_column_name " +
+	                "FROM information_schema.table_constraints tc " +
+	                "JOIN information_schema.key_column_usage kcu " +
+	                "ON tc.constraint_name = kcu.constraint_name " +
+	                "AND tc.table_schema = kcu.table_schema " +
+	                "JOIN information_schema.constraint_column_usage ccu " +
+	                "ON ccu.constraint_name = tc.constraint_name " +
+	                "AND ccu.table_schema = tc.table_schema " +
+	                "WHERE tc.constraint_type = 'FOREIGN KEY' " +
+	                "AND ccu.table_name = 'left_menu' " +
+	                "ORDER BY tc.table_name";
+
+	        System.out.println("Query = " + qry);
+
+	        list = jdbcTemplate.query(
+	                qry,
+	                new BeanPropertyRowMapper<>(TrainingType.class));
+
+	        System.out.println("DataDetails Size = " + list.size());
+
+	        for (TrainingType t : list) {
+	            System.out.println(
+	                    t.getTable_name() + " | " +
+	                    t.getColumn_name() + " | " +
+	                    t.getConstraint_name());
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        throw e;
+	    }
+
+	    return list;
 	}
 
 	@Override
 	public List<TrainingType> getParentList() throws Exception {
-		List<TrainingType> list = null;
-		try {
-			String qry = "SELECT dashboard_id,dashboard_name from left_menu WHERE parent_id = ? and show_left_menu = ? GROUP BY dashboard_id,dashboard_name";
-			 list = jdbcTemplate.query( qry,new Object[]{"0","Yes"}, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
-		}catch(Exception e){ 
-			e.printStackTrace();
-			throw new Exception(e);
-		}
-		return list;
-	}
+	    List<TrainingType> list = null;
+	    try {
+	        String qry =
+	            "SELECT dashboard_id, dashboard_name " +
+	            "FROM left_menu " +
+	            "WHERE parent_id = ? " +
+	            "AND show_left_menu = ? " +
+	            "GROUP BY dashboard_id, dashboard_name";
 
+	        list = jdbcTemplate.query(
+	            qry,
+	            new Object[]{0, "Yes"},
+	            new BeanPropertyRowMapper<>(TrainingType.class)
+	        );
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        throw new Exception(e);
+	    }
+	    return list;
+	}
 	@Override
 	public List<TrainingType> getStatusList() throws Exception {
 		List<TrainingType> list = null;
@@ -501,57 +629,64 @@ public class LeftMenuDaoImpl implements LeftMenuDao {
 	
 	
 	// GET filters
+	@Override
 	public List<TrainingType> getLeftMenuFilters(String menuId, String subMenuId) throws Exception {
 
-	    String qry = "SELECT filter_id, dashboard_menu_id_fk, dashboard_sub_menu_id_fk, " +
-	                 "filter_label_name, query_for_filter_options, query_type " +
-	                 "FROM left_menu_filters " +
-	                 "WHERE status = 'Active' " +
-	                 "AND ( " +
-	                 "   (dashboard_sub_menu_id_fk = ?) " +
-	                 "   OR " +
-	                 "   (? IS NULL AND dashboard_sub_menu_id_fk IS NULL AND dashboard_menu_id_fk = ?) " +
-	                 ") " +
-	                 "ORDER BY priority ASC";
+	    String qry =
+	            "SELECT filter_id, dashboard_menu_id_fk, dashboard_sub_menu_id_fk, " +
+	            "filter_label_name, query_for_filter_options, query_type " +
+	            "FROM left_menu_filters " +
+	            "WHERE status = 'Active' ";
 
-	    return jdbcTemplate.query(qry,
-	        new Object[]{
-	            subMenuId != null && !subMenuId.isEmpty() ? Integer.parseInt(subMenuId) : null,
-	            subMenuId != null && !subMenuId.isEmpty() ? Integer.parseInt(subMenuId) : null,
-	            menuId != null && !menuId.isEmpty() ? Integer.parseInt(menuId) : null
-	        },
-	        new BeanPropertyRowMapper<>(TrainingType.class));
+	    List<Object> params = new ArrayList<>();
+
+	    if (subMenuId != null && !subMenuId.trim().isEmpty()) {
+	        qry += "AND dashboard_sub_menu_id_fk = ? ";
+	        params.add(Integer.parseInt(subMenuId));
+	    } else if (menuId != null && !menuId.trim().isEmpty()) {
+	        qry += "AND dashboard_sub_menu_id_fk IS NULL ";
+	        qry += "AND dashboard_menu_id_fk = ? ";
+	        params.add(Integer.parseInt(menuId));
+	    }
+
+	    qry += "ORDER BY priority ASC";
+
+	    System.out.println("Query = " + qry);
+	    System.out.println("Params = " + params);
+
+	    return jdbcTemplate.query(
+	            qry,
+	            params.toArray(),
+	            new BeanPropertyRowMapper<>(TrainingType.class)
+	    );
 	}
-
 	
 	@Override
 	public boolean saveLeftMenuFilters(List<TrainingType> filters, String userId) throws Exception {
 
-	    if (filters == null || filters.isEmpty()) return false;
+	    if (filters == null || filters.isEmpty()) {
+	        return false;
+	    }
 
-	    // 🔹 Get menu & submenu from first item
 	    String menuId = filters.get(0).getDashboard_menu_id_fk();
 	    String subMenuId = filters.get(0).getDashboard_sub_menu_id_fk();
 
-	    // 🔹 STEP 1: Get existing filter IDs (based on menu/submenu)
 	    String selectQry =
-	        "SELECT filter_id FROM left_menu_filters " +
-	        "WHERE status = 'Active' AND (" +
-	        " (dashboard_sub_menu_id_fk = ?) " +
-	        " OR " +
-	        " (dashboard_sub_menu_id_fk IS NULL AND dashboard_menu_id_fk = ?) " +
-	        ")";
+	            "SELECT filter_id FROM left_menu_filters " +
+	            "WHERE status = 'Active' AND ( " +
+	            " (dashboard_sub_menu_id_fk = ?) " +
+	            " OR (dashboard_sub_menu_id_fk IS NULL AND dashboard_menu_id_fk = ?) " +
+	            ")";
 
 	    List<Integer> existingIds = jdbcTemplate.queryForList(
-	        selectQry,
-	        new Object[]{
-	            (subMenuId != null && !subMenuId.isEmpty()) ? Integer.parseInt(subMenuId) : null,
-	            (menuId != null && !menuId.isEmpty()) ? Integer.parseInt(menuId) : null
-	        },
-	        Integer.class
+	            selectQry,
+	            new Object[]{
+	                    (subMenuId != null && !subMenuId.isEmpty()) ? Integer.parseInt(subMenuId) : null,
+	                    (menuId != null && !menuId.isEmpty()) ? Integer.parseInt(menuId) : null
+	            },
+	            Integer.class
 	    );
 
-	    // 🔹 STEP 2: Collect incoming IDs
 	    Set<Integer> incomingIds = new HashSet<>();
 
 	    for (TrainingType f : filters) {
@@ -559,64 +694,71 @@ public class LeftMenuDaoImpl implements LeftMenuDao {
 	        Integer filterId = f.getFilter_id();
 
 	        if (filterId != null) {
+
 	            incomingIds.add(filterId);
 
-	            // 🔹 UPDATE
 	            String updateQry =
-	                "UPDATE left_menu_filters SET " +
-	                "filter_label_name = ?, " +
-	                "query_for_filter_options = ?, " +
-	                "priority = ?, " +
-	                "status = ?, " +
-	                "query_type = ?, " +
-	                "dashboard_menu_id_fk = ?, " +
-	                "dashboard_sub_menu_id_fk = ? " +
-	                "WHERE filter_id = ?";
+	                    "UPDATE left_menu_filters SET " +
+	                    "filter_label_name = ?, " +
+	                    "query_for_filter_options = ?, " +
+	                    "priority = CAST(? AS INTEGER), " +
+	                    "status = ?, " +
+	                    "query_type = ?, " +
+	                    "dashboard_menu_id_fk = CAST(? AS INTEGER), " +
+	                    "dashboard_sub_menu_id_fk = CAST(? AS INTEGER) " +
+	                    "WHERE filter_id = ?";
 
 	            jdbcTemplate.update(
-	                updateQry,
-	                f.getFilter_label_name(),
-	                f.getQuery_for_filter_options(),
-	                f.getPriority(),
-	                f.getStatus(),
-	                f.getQuery_type(),
-	                (f.getDashboard_menu_id_fk() != null && !f.getDashboard_menu_id_fk().isEmpty())
-	                    ? Integer.parseInt(f.getDashboard_menu_id_fk()) : null,
-	                (f.getDashboard_sub_menu_id_fk() != null && !f.getDashboard_sub_menu_id_fk().isEmpty())
-	                    ? Integer.parseInt(f.getDashboard_sub_menu_id_fk()) : null,
-	                filterId
+	                    updateQry,
+	                    f.getFilter_label_name(),
+	                    f.getQuery_for_filter_options(),
+	                    f.getPriority(),                  // String
+	                    f.getStatus(),
+	                    f.getQuery_type(),
+	                    f.getDashboard_menu_id_fk(),      // String
+	                    (f.getDashboard_sub_menu_id_fk() == null || f.getDashboard_sub_menu_id_fk().isEmpty())
+	                            ? null
+	                            : f.getDashboard_sub_menu_id_fk(),
+	                    filterId
 	            );
 
 	        } else {
 
-	            // 🔹 INSERT
 	            String insertQry =
-	                "INSERT INTO left_menu_filters " +
-	                "(dashboard_menu_id_fk, dashboard_sub_menu_id_fk, filter_label_name, " +
-	                "query_for_filter_options, priority, status, query_type) " +
-	                "VALUES (?, ?, ?, ?, ?, ?, ?)";
+	                    "INSERT INTO left_menu_filters " +
+	                    "(dashboard_menu_id_fk, dashboard_sub_menu_id_fk, " +
+	                    "filter_label_name, query_for_filter_options, " +
+	                    "priority, status, query_type) " +
+	                    "VALUES (CAST(? AS INTEGER), CAST(? AS INTEGER), ?, ?, CAST(? AS INTEGER), ?, ?)";
+
+	            System.out.println("dashboard_menu_id_fk : " + f.getDashboard_menu_id_fk());
+	            System.out.println("dashboard_sub_menu_id_fk : " + f.getDashboard_sub_menu_id_fk());
+	            System.out.println("filter_label_name : " + f.getFilter_label_name());
+	            System.out.println("query_for_filter_options : " + f.getQuery_for_filter_options());
+	            System.out.println("priority : " + f.getPriority());
+	            System.out.println("status : " + f.getStatus());
+	            System.out.println("query_type : " + f.getQuery_type());
 
 	            jdbcTemplate.update(
-	                insertQry,
-	                (f.getDashboard_menu_id_fk() != null && !f.getDashboard_menu_id_fk().isEmpty())
-	                    ? Integer.parseInt(f.getDashboard_menu_id_fk()) : null,
-	                (f.getDashboard_sub_menu_id_fk() != null && !f.getDashboard_sub_menu_id_fk().isEmpty())
-	                    ? Integer.parseInt(f.getDashboard_sub_menu_id_fk()) : null,
-	                f.getFilter_label_name(),
-	                f.getQuery_for_filter_options(),
-	                f.getPriority(),
-	                f.getStatus(),
-	                f.getQuery_type()
+	                    insertQry,
+	                    f.getDashboard_menu_id_fk(),      // String
+	                    (f.getDashboard_sub_menu_id_fk() == null || f.getDashboard_sub_menu_id_fk().isEmpty())
+	                            ? null
+	                            : f.getDashboard_sub_menu_id_fk(),
+	                    f.getFilter_label_name(),
+	                    f.getQuery_for_filter_options(),
+	                    f.getPriority(),                  // String
+	                    f.getStatus(),
+	                    f.getQuery_type()
 	            );
 	        }
 	    }
 
-	    // 🔹 STEP 3: DELETE removed filters
 	    for (Integer id : existingIds) {
 	        if (!incomingIds.contains(id)) {
 	            jdbcTemplate.update(
-	                "DELETE FROM left_menu_filters WHERE filter_id = ?",
-	                id
+	                    "DELETE FROM left_menu_filters WHERE filter_id = ?",
+	                    id
 	            );
 	        }
 	    }

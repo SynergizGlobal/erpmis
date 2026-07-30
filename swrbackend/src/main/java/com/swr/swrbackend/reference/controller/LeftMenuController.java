@@ -7,6 +7,7 @@ import java.util.Map;
 import org.apache.log4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.propertyeditors.StringTrimmerEditor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.WebDataBinder;
@@ -118,8 +119,12 @@ public class LeftMenuController {
 		    )
 		    public ResponseEntity<List<TrainingType>> getParentFilterList(@ModelAttribute TrainingType obj) {
 		        List<TrainingType> dataList = null;
+		        
 		        try {
 		            dataList = service.getParentFilterList(obj);
+		            for (TrainingType t : dataList) {
+		                System.out.println("Parent Name = " + t.getParent_name());
+		            }
 		        } catch (Exception e) {
 		            e.printStackTrace();
 		            logger.error("getParentFilterList : " + e.getMessage());
@@ -165,33 +170,54 @@ public class LeftMenuController {
 		        value = "/update-left-menu",
 		        method = RequestMethod.POST,
 		        produces = MediaType.APPLICATION_JSON_VALUE
-		    )
-		    public ResponseEntity<Map<String, Object>> updateLeftMenu(
-		            HttpSession session,
-		            @ModelAttribute TrainingType obj) {
-		 
-		        Map<String, Object> response = new HashMap<>();
-		        try {
-		            String userId = (String) session.getAttribute("USER_ID");
-		            obj.setCreated_by_user_id_fk(userId);
-		 
-		            boolean flag = service.updateLeftMenu(obj);
-		            if (flag) {
-		                response.put("success", true);
-		                response.put("message", "Left Menu Updated Successfully.");
-		            } else {
-		                response.put("success", false);
-		                response.put("message", "Updating Left Menu failed. Try again.");
-		            }
-		        } catch (Exception e) {
-		            e.printStackTrace();
-		            logger.error("updateLeftMenu : " + e.getMessage());
+		)
+		public ResponseEntity<Map<String, Object>> updateLeftMenu(
+		        HttpSession session,
+		        @ModelAttribute TrainingType obj) {
+
+		    Map<String, Object> response = new HashMap<>();
+
+		    try {
+		        System.out.println("========== CONTROLLER ==========");
+		        System.out.println("Dashboard Id : " + obj.getDashboard_id());
+		        System.out.println("Status       : " + obj.getStatus());
+
+		        String userId = (String) session.getAttribute("USER_ID");
+		        obj.setCreated_by_user_id_fk(userId);
+
+		        boolean flag = service.updateLeftMenu(obj);
+
+		        System.out.println("Service Returned : " + flag);
+
+		        if (flag) {
+		            response.put("success", true);
+		            response.put("message", "Left Menu Updated Successfully.");
+		        } else {
+		            System.out.println("updateLeftMenu() returned FALSE");
 		            response.put("success", false);
-		            response.put("message", "Updating Left Menu failed. Try again.");
-		            return ResponseEntity.internalServerError().body(response);
+		            response.put("message", "Updating Left Menu failed.");
 		        }
-		        return ResponseEntity.ok(response);
+
+		    } catch (Exception e) {
+
+		        System.out.println("========== CONTROLLER EXCEPTION ==========");
+		        e.printStackTrace();
+
+		        Throwable t = e;
+		        while (t.getCause() != null) {
+		            t = t.getCause();
+		        }
+
+		        System.out.println("Root Cause : " + t.getMessage());
+
+		        response.put("success", false);
+		        response.put("message", t.getMessage());
+
+		        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
 		    }
+
+		    return ResponseEntity.ok(response);
+		}
 		 
 	
 	  @RequestMapping(

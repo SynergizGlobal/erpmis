@@ -2244,7 +2244,16 @@ public class ContractRepository implements IContractRepo {
 								stmt.setString(k++,(contract.getAgency_addresss().length > 0)?contract.getAgency_addresss()[i]:null);
 								stmt.setString(k++,(contract.getInsurance_numbers().length > 0)?contract.getInsurance_numbers()[i]:null);
 								stmt.setString(k++,(contract.getInsurance_values().length > 0)?contract.getInsurance_values()[i]:null);
-								stmt.setString(k++,DateParser.parse((contract.getInsurence_valid_uptos().length > 0)?contract.getInsurence_valid_uptos()[i]:null));
+								String insuranceValidUpto =
+								        (contract.getInsurence_valid_uptos().length > i)
+								            ? DateParser.parse(contract.getInsurence_valid_uptos()[i])
+								            : null;
+
+								if (insuranceValidUpto == null || insuranceValidUpto.isBlank()) {
+								    stmt.setNull(k++, java.sql.Types.DATE);
+								} else {
+								    stmt.setDate(k++, java.sql.Date.valueOf(insuranceValidUpto));
+								}
 								//stmt.setString(k++,(contract.getInsurence_remarks().length > 0)?contract.getInsurence_remarks()[i]:null);
 								stmt.setString(k++,contract.getContract_id());
 								//stmt.setString(k++,(contract.getInsurance_revisions().length > 0)?contract.getInsurance_revisions()[i]:null);
@@ -3487,13 +3496,54 @@ public class ContractRepository implements IContractRepo {
 									stmt.setString(k++,(contract.getBg_type_fks().length > 0)?contract.getBg_type_fks()[i]:null);
 									stmt.setString(k++,(contract.getIssuing_banks().length > 0)?contract.getIssuing_banks()[i]:null);
 									stmt.setString(k++,(contract.getBg_numbers().length > 0)?contract.getBg_numbers()[i]:null);
-									stmt.setString(k++,(contract.getBg_values().length > 0)?contract.getBg_values()[i]:null);
-									stmt.setString(k++,DateParser.parse((contract.getBg_valid_uptos().length > 0)?contract.getBg_valid_uptos()[i]:null));
+									String bgValue = (contract.getBg_values().length > i)
+									        ? contract.getBg_values()[i]
+									        : null;
+
+									if (bgValue == null || bgValue.trim().isEmpty()) {
+									    stmt.setNull(k++, java.sql.Types.NUMERIC);
+									} else {
+									    stmt.setBigDecimal(k++, new java.math.BigDecimal(bgValue));
+									}	
+									String validUpto = (contract.getBg_valid_uptos().length > i)
+									        ? DateParser.parse(contract.getBg_valid_uptos()[i])
+									        : null;
+
+									if (validUpto == null || validUpto.isBlank()) {
+									    stmt.setNull(k++, java.sql.Types.DATE);
+									} else {
+									    stmt.setDate(k++, java.sql.Date.valueOf(validUpto));
+									}	
 									stmt.setString(k++,contract.getContract_id());
 									//stmt.setString(k++,(contract.getCodes().length > 0)?contract.getCodes()[i]:null);
-									stmt.setString(k++,DateParser.parse((contract.getBg_dates().length > 0)?contract.getBg_dates()[i]:null));
-									stmt.setString(k++,DateParser.parse((contract.getRelease_dates().length > 0)?contract.getRelease_dates()[i]:null));
-									stmt.setString(k++,(contract.getBg_value_unitss().length > 0)?contract.getBg_value_unitss()[i]:null);
+									String bgDate = (contract.getBg_dates().length > i)
+									        ? DateParser.parse(contract.getBg_dates()[i])
+									        : null;
+
+									if (bgDate == null || bgDate.isBlank()) {
+									    stmt.setNull(k++, java.sql.Types.DATE);
+									} else {
+									    stmt.setDate(k++, java.sql.Date.valueOf(bgDate));
+									}	
+									String releaseDate = (contract.getRelease_dates().length > i)
+									        ? DateParser.parse(contract.getRelease_dates()[i])
+									        : null;
+
+									if (releaseDate == null || releaseDate.isBlank()) {
+									    stmt.setNull(k++, java.sql.Types.DATE);
+									} else {
+									    stmt.setDate(k++, java.sql.Date.valueOf(releaseDate));
+									}	
+									String bgValueUnits =
+									        (contract.getBg_value_unitss().length > i)
+									                ? contract.getBg_value_unitss()[i]
+									                : null;
+
+									if (bgValueUnits == null || bgValueUnits.trim().isEmpty()) {
+									    stmt.setNull(k++, java.sql.Types.BIGINT);
+									} else {
+									    stmt.setLong(k++, Long.parseLong(bgValueUnits));
+									}
 									stmt.addBatch();
 									//stmt.executeUpdate();
 								}
@@ -3581,13 +3631,47 @@ public class ContractRepository implements IContractRepo {
 									stmt.setString(k++,(contract.getIssuing_agencys().length > 0)?contract.getIssuing_agencys()[i]:null);
 									stmt.setString(k++,(contract.getAgency_addresss().length > 0)?contract.getAgency_addresss()[i]:null);
 									stmt.setString(k++,(contract.getInsurance_numbers().length > 0)?contract.getInsurance_numbers()[i]:null);
-									stmt.setString(k++,(contract.getInsurance_values().length > 0)?contract.getInsurance_values()[i]:null);
-									stmt.setString(k++,DateParser.parse((contract.getInsurence_valid_uptos().length > 0)?contract.getInsurence_valid_uptos()[i]:null));
+									String insuranceValue = (contract.getInsurance_values().length > i)
+									        ? contract.getInsurance_values()[i]
+									        : null;
+
+									if (insuranceValue == null || insuranceValue.trim().isEmpty()) {
+									    stmt.setNull(k++, java.sql.Types.NUMERIC);
+									} else {
+									    stmt.setBigDecimal(k++, new java.math.BigDecimal(insuranceValue));
+									}
+									String insuranceValidUpto =
+									        (contract.getInsurence_valid_uptos().length > i)
+									            ? DateParser.parse(contract.getInsurence_valid_uptos()[i])
+									            : null;
+
+									if (insuranceValidUpto == null || insuranceValidUpto.isBlank()) {
+									    stmt.setNull(k++, java.sql.Types.DATE);
+									} else {
+									    stmt.setDate(k++, java.sql.Date.valueOf(insuranceValidUpto));
+									}
 									//stmt.setString(k++,(contract.getInsurence_remarks().length > 0)?contract.getInsurence_remarks()[i]:null);
 									stmt.setString(k++,contract.getContract_id());
 									//stmt.setString(k++,(contract.getInsurance_revisions().length > 0)?contract.getInsurance_revisions()[i]:null);
-									stmt.setString(k++,(contract.getInsuranceStatus().length > 0)?contract.getInsuranceStatus()[i]:null);
-									stmt.setString(k++,(contract.getInsurance_value_unitss().length > 0)?contract.getInsurance_value_unitss()[i]:null);
+									String status =
+									        (contract.getInsuranceStatus().length > i)
+									                ? contract.getInsuranceStatus()[i]
+									                : null;
+
+									if (status == null || status.trim().isEmpty()) {
+									    stmt.setNull(k++, java.sql.Types.VARCHAR);
+									} else {
+									    stmt.setString(k++, status.trim().toLowerCase());
+									}									String insuranceValueUnits =
+									        (contract.getInsurance_value_unitss().length > i)
+									                ? contract.getInsurance_value_unitss()[i]
+									                : null;
+
+									if (insuranceValueUnits == null || insuranceValueUnits.trim().isEmpty()) {
+									    stmt.setNull(k++, java.sql.Types.BIGINT);
+									} else {
+									    stmt.setLong(k++, Long.parseLong(insuranceValueUnits));
+									}
 									stmt.addBatch();
 									//stmt.executeUpdate();
 									

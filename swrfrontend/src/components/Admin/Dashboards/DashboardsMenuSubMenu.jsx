@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef} from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Select from "react-select";
 import { useNavigate, useLocation } from "react-router-dom";
 import api from "../../../api/axiosInstance";
@@ -6,560 +6,602 @@ import styles from "./Dashboards.module.css";
 import { API_BASE_URL } from "../../../config";
 
 export default function DashboardsMenuSubMenu() {
-  const navigate = useNavigate();
-  const location = useLocation();
+	const navigate = useNavigate();
+	const location = useLocation();
 
-  const [menuList, setMenuList] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [editingId, setEditingId] = useState(null);
-  const [search, setSearch] = useState("");
-  const [levelFilter, setLevelFilter] = useState("");
+	const [menuList, setMenuList] = useState([]);
+	const [loading, setLoading] = useState(false);
+	const [editingId, setEditingId] = useState(null);
+	const [search, setSearch] = useState("");
+	const [levelFilter, setLevelFilter] = useState("");
 
-  const [parentOptions, setParentOptions] = useState([]);
-  
-  const [roleOptions, setRoleOptions] = useState([]);
-  const [typeOptions, setTypeOptions] = useState([]);
-  const [userOptions, setUserOptions] = useState([]);
+	const [parentOptions, setParentOptions] = useState([]);
 
-  // ✅ Pagination
-  const [page, setPage] = useState(1);
-  const [perPage, setPerPage] = useState(10);
+	const [roleOptions, setRoleOptions] = useState([]);
+	const [typeOptions, setTypeOptions] = useState([]);
+	const [userOptions, setUserOptions] = useState([]);
 
-  const [form, setForm] = useState({
-    dashboard_name: "",
-    level_type: "Project",
-    url: "",
-    priority: "",
-    status: 1,
-    is_parent: 1,
-    parent_menu_id: null,
-	userRole: [],
-	 userType: [],
-	 user: []
-  });
-  
-  const formRef = useRef(null);
-  
-  // ✅ NEW — Fetch role, type, user options (reuse same API as FormsForm)
-  useEffect(() => {
-    const loadUserDropdowns = async () => {
-      try {
-        const res = await api.post(
-          `${API_BASE_URL}/form-access/ajax/form/add-form-access`,
-          {}
-        );
-        const d = res.data;
+	// ✅ Pagination
+	const [page, setPage] = useState(1);
+	const [perPage, setPerPage] = useState(10);
 
-        setRoleOptions(d.user_roles.map(r => ({
-          label: r.access_value_id,
-          value: r.access_value_id
-        })));
+	const [form, setForm] = useState({
+		dashboard_name: "",
+		level_type: "Project",
+		url: "",
+		priority: "",
+		status: 1,
+		is_parent: 1,
+		parent_menu_id: null,
+		userRole: [],
+		userType: [],
+		user: []
+	});
 
-        setTypeOptions(d.user_types.map(t => ({
-          label: t.access_value_id,
-          value: t.access_value_id
-        })));
+	const formRef = useRef(null);
 
-        setUserOptions(d.users.map(u => ({
-          label: `${u.access_value_id} - ${u.access_value_name}`,
-          value: u.access_value_id
-        })));
-      } catch (err) {
-        console.error("User dropdown load error", err);
-      }
-    };
+	// ✅ NEW — Fetch role, type, user options (reuse same API as FormsForm)
+	useEffect(() => {
+		const loadUserDropdowns = async () => {
+			try {
+				const res = await api.post(
+					`${API_BASE_URL}/form-access/ajax/form/add-form-access`,
+					{}
+				);
+				const d = res.data;
 
-    loadUserDropdowns();
-  }, []);
+				setRoleOptions(d.user_roles.map(r => ({
+					label: r.access_value_id,
+					value: r.access_value_id
+				})));
 
-  // ✅ Fetch list
-  const fetchMenus = async () => {
-    try {
-      setLoading(true);
-      const res = await api.get(`${API_BASE_URL}/api/dashboard/list`);
-      setMenuList(res.data);
-    } catch (err) {
-      console.error("List fetch error", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+				setTypeOptions(d.user_types.map(t => ({
+					label: t.access_value_id,
+					value: t.access_value_id
+				})));
 
-  useEffect(() => {
-    fetchMenus();
-  }, []);
+				setUserOptions(d.users.map(u => ({
+					label: `${u.access_value_id} - ${u.access_value_name}`,
+					value: u.access_value_id
+				})));
+			} catch (err) {
+				console.error("User dropdown load error", err);
+			}
+		};
 
-  // ✅ Fetch parent menus
-  useEffect(() => {
-    api.get(`${API_BASE_URL}/api/dashboard/parent-menus?level_type=${form.level_type}`)
-      .then(res => {
-        setParentOptions(
-          res.data.map(m => ({
-            value: Number(m.menu_id),
-            label: m.menu_name
-          }))
-        );
-      })
-      .catch(err => console.error(err));
-  }, [form.level_type]);
+		loadUserDropdowns();
+	}, []);
 
-  // ✅ Edit
-  const handleEdit = async (row) => {
-	formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+	// ✅ Fetch list
+	const fetchMenus = async () => {
+		try {
+			setLoading(true);
+			const res = await api.get(`${API_BASE_URL}/api/dashboard/list`);
+			console.log(res.data);
 
-      setEditingId(row.dashboard_id);
+			setMenuList(res.data);
+		} catch (err) {
+			console.error("List fetch error", err);
+		} finally {
+			setLoading(false);
+		}
+	};
 
-      // ✅ Set basic fields from list (already working)
-      setForm({
-          dashboard_name: row.sub_menu_name || row.menu_name || "",
-          level_type:     row.level_type || "Project",
-          url:            row.url || "",
-          priority:       row.priority || "",
-          status:         row.status === "1" ? 1 : 0,
-          is_parent:      row.is_parent === "PARENT" ? 1 : 0,
-          parent_menu_id: row.parent_menu_id || null,
-          userRole: [],
-          userType: [],
-          user: []
-      });
+	useEffect(() => {
+		fetchMenus();
+	}, []);
 
-      // ✅ Separately fetch ONLY access data
-      try {
-          const res = await api.get(
-              `${API_BASE_URL}/api/dashboard/menuAccess/${row.dashboard_id}`
-          );
-          const access = res.data;
+	// ✅ Fetch parent menus
+	useEffect(() => {
+		console.log("Selected Level Type:", form.level_type);
 
-          setForm(prev => ({
-              ...prev,
-              userRole: access.user_role_access
-                  ? access.user_role_access.split(",")
-                      .filter(v => v && v.trim())
-                      .map(v => ({ label: v.trim(), value: v.trim() }))
-                  : [],
-              userType: access.user_type_access
-                  ? access.user_type_access.split(",")
-                      .filter(v => v && v.trim())
-                      .map(v => ({ label: v.trim(), value: v.trim() }))
-                  : [],
-              user: access.user_access
-                  ? access.user_access.split(",")
-                      .filter(v => v && v.trim())
-                      .map(id => {
-                          const u = userOptions.find(x => x.value === id.trim());
-                          return u || { label: id.trim(), value: id.trim() };
-                      })
-                  : []
-          }));
-      } catch (err) {
-          console.error("Access fetch error", err);
-      }
-  };
+		if (!form.level_type) {
+			return;
+		}
 
-  // ✅ Reset
-  const handleAddNew = () => {
-    setEditingId(null);
-    setForm({
-      dashboard_name: "",
-      level_type: "Project",
-      url: "",
-      priority: "",
-      status: 1,
-      is_parent: 1,
-      parent_menu_id: null,
-	  userRole: [],   // ✅ NEW
-	  userType: [],   // ✅ NEW
-	  user: []
-    });
-  };
+		api.get(`${API_BASE_URL}/api/dashboard/parent-menus`, {
+			params: {
+				level_type: form.level_type
+			}
+		})
+			.then(res => {
+				console.log(res.data);
 
-  // Input
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setForm(prev => ({ ...prev, [name]: value }));
-  };
+				setParentOptions(
+					res.data.map(m => ({
+						value: Number(m.dashboard_id),
+						label: m.menu_name
+					}))
+				);
+			})
+			.catch(console.error);
 
-  // Select
-  const handleSelectChange = (name, option) => {
-    setForm(prev => {
-      const updated = { ...prev, [name]: Number(option?.value) }; // numeric
-      
-      return updated;
-    });
-  };
-  
-  // ✅ NEW — multi-select handler for userRole/userType/user
-  const handleMultiChange = (name, selected) => {
-    setForm(prev => ({ ...prev, [name]: selected || [] }));
-  };
+	}, [form.level_type]);
 
-  // Submit
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+	// ✅ Edit
+	const handleEdit = async (row) => {
+		formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
 
-    if (!form.dashboard_name.trim()) {
-      alert("Dashboard name required");
-      return;
-    }
+		setEditingId(row.dashboard_id);
 
-    if (form.is_parent === 0 && !form.parent_menu_id) {
-      alert("Select parent menu");
-      return;
-    }
+		// ✅ Set basic fields from list (already working)
+		setForm({
+			dashboard_name: row.sub_menu_name || row.menu_name || "",
+			level_type: row.level_type || "Project",
+			url: row.url || "",
+			priority: row.priority || "",
+			status:
+				row.status === true || row.status === "true"
+					? 1
+					: 0,
+			is_parent: row.is_parent === "PARENT" ? 1 : 0,
+			parent_menu_id: row.parent_menu_id || null,
+			userRole: [],
+			userType: [],
+			user: []
+		});
 
-    const payload = {
-      menu_name: form.dashboard_name,
-      level_type: form.level_type,
-      url: form.url,
-      priority: form.priority,
-      status: form.status,
-      is_parent: form.is_parent,
-      parent_menu_id: form.is_parent === 0 ? form.parent_menu_id : null,
-	  // ✅ NEW — join multi-select values as comma-separated
-	        user_role_access: form.userRole.map(r => r.value).join(","),
-	        user_type_access: form.userType.map(t => t.value).join(","),
-	        user_access:      form.user.map(u => u.value).join(",")
-    };
+		// ✅ Separately fetch ONLY access data
+		try {
+			const res = await api.get(
+				`${API_BASE_URL}/api/dashboard/menuAccess/${row.dashboard_id}`
+			);
+			const access = res.data;
 
-    try {
-      if (editingId) {
-        await api.put(`${API_BASE_URL}/api/dashboard/updateMenu/${editingId}`, payload);
-      } else {
-        await api.post(`${API_BASE_URL}/api/dashboard/menuCreate`, payload);
-      }
-	  
-	  const alertObj = { type: "success", message: "Saved Successfully", visible: true };
-	  console.log("Alert Object:", alertObj);
+			setForm(prev => ({
+				...prev,
+				userRole: access.user_role_access
+					? access.user_role_access.split(",")
+						.filter(v => v && v.trim())
+						.map(v => ({ label: v.trim(), value: v.trim() }))
+					: [],
+				userType: access.user_type_access
+					? access.user_type_access.split(",")
+						.filter(v => v && v.trim())
+						.map(v => ({ label: v.trim(), value: v.trim() }))
+					: [],
+				user: access.user_access
+					? access.user_access.split(",")
+						.filter(v => v && v.trim())
+						.map(id => {
+							const u = userOptions.find(x => x.value === id.trim());
+							return u || { label: id.trim(), value: id.trim() };
+						})
+					: []
+			}));
+		} catch (err) {
+			console.error("Access fetch error", err);
+		}
+	};
 
-      alert("Saved Successfully");
+	// ✅ Reset
+	const handleAddNew = () => {
+		setEditingId(null);
+		setForm({
+			dashboard_name: "",
+			level_type: "Project",
+			url: "",
+			priority: "",
+			status: 1,
+			is_parent: 1,
+			parent_menu_id: null,
+			userRole: [],   // ✅ NEW
+			userType: [],   // ✅ NEW
+			user: []
+		});
+	};
 
-      fetchMenus();
-      handleAddNew();
+	// Input
+	const handleChange = (e) => {
+		const { name, value } = e.target;
+		setForm(prev => ({ ...prev, [name]: value }));
+	};
 
-    } catch (err) {
-      alert(err?.response?.data?.message || "Error saving");
-    }
-  };
-  
-  const filteredRows = menuList.filter((row) => {
-    const searchText = search.toLowerCase();
+	// Select
+	const handleSelectChange = (name, option) => {
+		console.log(name, option);
 
-    const matchesSearch =
-      (row.menu_name || "")
-        .toLowerCase()
-        .includes(searchText) ||
-      (row.parent_name || "")
-        .toLowerCase()
-        .includes(searchText);
+		setForm(prev => ({
+			...prev,
+			[name]:
+				name === "parent_menu_id"
+					? Number(option?.value)
+					: option?.value
+		}));
+	};
 
-    const matchesLevel =
-      !levelFilter || row.level_type === levelFilter;
+	// ✅ NEW — multi-select handler for userRole/userType/user
+	const handleMultiChange = (name, selected) => {
+		setForm(prev => ({ ...prev, [name]: selected || [] }));
+	};
 
-    return matchesSearch && matchesLevel;
-  });
+	// Submit
+	const handleSubmit = async (e) => {
+		e.preventDefault();
+		console.log("is_parent:", form.is_parent);
+		console.log("parent_menu_id:", form.parent_menu_id);
+		console.log("typeof parent_menu_id:", typeof form.parent_menu_id);
 
-  const totalRecords = filteredRows.length;
+		if (
+			form.is_parent === 0 &&
+			(form.parent_menu_id === null ||
+				form.parent_menu_id === undefined ||
+				form.parent_menu_id === "")
+		) {
+			alert("Select parent menu");
+			return;
+		}
+		console.log(form);
+
+		if (form.is_parent === 0 && !form.parent_menu_id) {
+			alert("Select parent menu");
+			return;
+		}
+
+		const payload = {
+			menu_name: form.dashboard_name,
+			level_type: form.level_type,
+			url: form.url,
+			priority: form.priority,
+			status: form.status,
+			is_parent: form.is_parent,
+			parent_menu_id: form.is_parent === 0 ? form.parent_menu_id : null,
+			// ✅ NEW — join multi-select values as comma-separated
+			user_role_access: form.userRole.map(r => r.value).join(","),
+			user_type_access: form.userType.map(t => t.value).join(","),
+			user_access: form.user.map(u => u.value).join(",")
+		};
+		console.log("Payload:", payload);
+
+		try {
+			if (editingId) {
+				await api.put(`${API_BASE_URL}/api/dashboard/updateMenu/${editingId}`, payload);
+			} else {
+				await api.post(`${API_BASE_URL}/api/dashboard/menuCreate`, payload);
+			}
+
+			const alertObj = { type: "success", message: "Saved Successfully", visible: true };
+			console.log("Alert Object:", alertObj);
+
+			alert("Saved Successfully");
+
+			fetchMenus();
+			handleAddNew();
+
+		} catch (err) {
+			alert(err?.response?.data?.message || "Error saving");
+		}
+	};
+
+	const filteredRows = menuList.filter((row) => {
+		const searchText = search.toLowerCase();
+
+		const matchesSearch =
+			(row.menu_name || "")
+				.toLowerCase()
+				.includes(searchText) ||
+			(row.parent_name || "")
+				.toLowerCase()
+				.includes(searchText);
+
+		const matchesLevel =
+			!levelFilter || row.level_type === levelFilter;
+
+		return matchesSearch && matchesLevel;
+	});
+
+	const totalRecords = filteredRows.length;
 
 
-  const totalPages = Math.ceil(totalRecords / perPage);
+	const totalPages = Math.ceil(totalRecords / perPage);
 
 
-  const paginatedRows = filteredRows.slice(
-    (page - 1) * perPage,
-    page * perPage
-  );
-  
+	const paginatedRows = filteredRows.slice(
+		(page - 1) * perPage,
+		page * perPage
+	);
 
-  return (
-    <div className={styles.container}>
 
-      {/* 🔥 FORM FIRST */}
-      <div className={styles.formContainer} ref={formRef}>
-        <h2 className={styles.formTitle}>
-          {editingId ? "Edit Dashboard" : "Add Dashboard"}
-        </h2>
+	return (
+		<div className={styles.container}>
 
-        <form onSubmit={handleSubmit} className={styles.formGrid}>
+			{/* 🔥 FORM FIRST */}
+			<div className={styles.formContainer} ref={formRef}>
+				<h2 className={styles.formTitle}>
+					{editingId ? "Edit Dashboard" : "Add Dashboard"}
+				</h2>
 
-          <div className={styles.formGroup}>
-            <label>Dashboard Name</label>
-            <input
-              type="text"
-              name="dashboard_name"
-              value={form.dashboard_name}
-              onChange={handleChange}
-              required
-            />
-          </div>
+				<form onSubmit={handleSubmit} className={styles.formGrid}>
 
-          <div className={styles.formGroup}>
-            <label>Menu Type</label>
-            <Select
-              options={[
-                { value: 1, label: "Parent" },
-                { value: 0, label: "Sub" }
-              ]}
-              value={{
-                value: form.is_parent,
-                label: form.is_parent ? "Parent" : "Sub"
-              }}
-              onChange={(opt) => handleSelectChange("is_parent", opt)}
-            />
-          </div>
+					<div className={styles.formGroup}>
+						<label>Dashboard Name</label>
+						<input
+							type="text"
+							name="dashboard_name"
+							value={form.dashboard_name}
+							onChange={handleChange}
+							required
+						/>
+					</div>
 
-          {form.is_parent === 0 && (
-            <div className={styles.formGroup}>
-              <label>Parent Menu</label>
-              <Select
-                options={parentOptions}
-                value={parentOptions.find(p => p.value === form.parent_menu_id)}
-                onChange={(opt) => handleSelectChange("parent_menu_id", opt)}
-              />
-            </div>
-          )}
+					<div className={styles.formGroup}>
+						<label>Menu Type</label>
+						<Select
+							options={[
+								{ value: 1, label: "Parent" },
+								{ value: 0, label: "Sub" }
+							]}
+							value={{
+								value: form.is_parent,
+								label: form.is_parent ? "Parent" : "Sub"
+							}}
+							onChange={(opt) => handleSelectChange("is_parent", opt)}
+						/>
+					</div>
 
-          <div className={styles.formGroup}>
-            <label>Level Type</label>
-            <Select
-              options={[
-                { value: "Project", label: "Project" },
-                { value: "Contract", label: "Contract" }
-              ]}
-              value={{ value: form.level_type, label: form.level_type }}
-              onChange={(opt) => {
-                handleSelectChange("level_type", opt);
-                setForm(prev => ({ ...prev, parent_menu_id: null }));
-              }}
-            />
-          </div>
+					{form.is_parent === 0 && (
+						<div className={styles.formGroup}>
+							<label>Parent Menu</label>
+							<Select
+								options={parentOptions}
+								value={parentOptions.find(p => p.value === form.parent_menu_id)}
+								onChange={(opt) => {
+									console.log("Selected Parent:", opt);
+									handleSelectChange("parent_menu_id", opt);
+								}}
+							/>
+						</div>
+					)}
 
-          <div className={`${styles.formGroup} ${styles.fullWidth}`}>
-            <label>URL</label>
-            <input
-              type="text"
-              name="url"
-              value={form.url}
-              onChange={handleChange}
-            />
-          </div>
+					<div className={styles.formGroup}>
+						<label>Level Type</label>
+						<Select
+							options={[
+								{ value: "Project", label: "Project" },
+								{ value: "Contract", label: "Contract" }
+							]}
+							value={{ value: form.level_type, label: form.level_type }}
+							onChange={(opt) => {
+								handleSelectChange("level_type", opt);
+								setForm(prev => ({ ...prev, parent_menu_id: null }));
+							}}
+						/>
+					</div>
 
-          <div className={styles.formGroup}>
-            <label>Priority</label>
-            <input
-              type="number"
-              name="priority"
-              value={form.priority}
-              onChange={handleChange}
-            />
-          </div>
+					<div className={`${styles.formGroup} ${styles.fullWidth}`}>
+						<label>URL</label>
+						<input
+							type="text"
+							name="url"
+							value={form.url}
+							onChange={handleChange}
+						/>
+					</div>
 
-          <div className={styles.formGroup}>
-            <label>Status</label>
-            <Select
-              options={[
-                { value: 1, label: "Active" },
-                { value: 0, label: "Inactive" }
-              ]}
-              value={{
-                value: form.status,
-                label: form.status ? "Active" : "Inactive"
-              }}
-              onChange={(opt) => handleSelectChange("status", opt)}
-            />
-          </div>
-		  {/* ✅ NEW — User Details Section */}
-		  {/* ✅ User Details Section */}
-		  <div className={`${styles.formGroup} ${styles.fullWidth}`}>
-		    <h6 className="d-flex justify-content-center mt-1 mb-2">
-		      User Details
-		    </h6>
-		    <div className="dataTable">
-		      <table className="user-table">
-		        <thead>
-		          <tr>
-		            <th>User Role</th>
-		            <th>User Type</th>
-		            <th>User</th>
-		          </tr>
-		        </thead>
-		        <tbody>
-		          <tr>
-		            <td>
-		              <Select
-		                isMulti
-		                options={roleOptions}
-		                value={form.userRole}
-		                onChange={(selected) => handleMultiChange("userRole", selected)}
-		                placeholder="Select Role..."
-		              />
-		            </td>
-		            <td>
-		              <Select
-		                isMulti
-		                options={typeOptions}
-		                value={form.userType}
-		                onChange={(selected) => handleMultiChange("userType", selected)}
-		                placeholder="Select Type..."
-		              />
-		            </td>
-		            <td>
-		              <Select
-		                isMulti
-		                options={userOptions}
-		                value={form.user}
-		                onChange={(selected) => handleMultiChange("user", selected)}
-		                placeholder="Select User..."
-		              />
-		            </td>
-		          </tr>
-		        </tbody>
-		      </table>
-		    </div>  {/* close dataTable */}
-		  </div>  {/* close formGroup fullWidth */}
-		  {/* ✅ END User Details */}
+					<div className={styles.formGroup}>
+						<label>Priority</label>
+						<input
+							type="number"
+							name="priority"
+							value={form.priority}
+							onChange={handleChange}
+						/>
+					</div>
 
-		  <div className={styles.formActions}>
-		    <button className={styles.saveBtn}>
-		      {editingId ? "Update" : "Save"} {/* ✅ Change text */}
-		    </button>
-		    <button type="button" onClick={handleAddNew} className={styles.cancelBtn}>
-		      Clear
-		    </button>
-		  </div>
-        </form>
-      </div>
+					<div className={styles.formGroup}>
+						<label>Status</label>
+						<Select
+							options={[
+								{ value: 1, label: "Active" },
+								{ value: 0, label: "Inactive" }
+							]}
+							value={{
+								value: form.status,
+								label: form.status ? "Active" : "Inactive"
+							}}
+							onChange={(opt) => handleSelectChange("status", opt)}
+						/>
+					</div>
+					{/* ✅ NEW — User Details Section */}
+					{/* ✅ User Details Section */}
+					<div className={`${styles.formGroup} ${styles.fullWidth}`}>
+						<h6 className="d-flex justify-content-center mt-1 mb-2">
+							User Details
+						</h6>
+						<div className="dataTable">
+							<table className="user-table">
+								<thead>
+									<tr>
+										<th>User Role</th>
+										<th>User Type</th>
+										<th>User</th>
+									</tr>
+								</thead>
+								<tbody>
+									<tr>
+										<td>
+											<Select
+												isMulti
+												options={roleOptions}
+												value={form.userRole}
+												onChange={(selected) => handleMultiChange("userRole", selected)}
+												placeholder="Select Role..."
+											/>
+										</td>
+										<td>
+											<Select
+												isMulti
+												options={typeOptions}
+												value={form.userType}
+												onChange={(selected) => handleMultiChange("userType", selected)}
+												placeholder="Select Type..."
+											/>
+										</td>
+										<td>
+											<Select
+												isMulti
+												options={userOptions}
+												value={form.user}
+												onChange={(selected) => handleMultiChange("user", selected)}
+												placeholder="Select User..."
+											/>
+										</td>
+									</tr>
+								</tbody>
+							</table>
+						</div>  {/* close dataTable */}
+					</div>  {/* close formGroup fullWidth */}
+					{/* ✅ END User Details */}
 
-      {/* 🔥 LIST BELOW */}
-      <div className={styles.tableWrapper}>
+					<div className={styles.formActions}>
+						<button className={styles.saveBtn}>
+							{editingId ? "Update" : "Save"} {/* ✅ Change text */}
+						</button>
+						<button type="button" onClick={handleAddNew} className={styles.cancelBtn}>
+							Clear
+						</button>
+					</div>
+				</form>
+			</div>
 
-        {/* Top row */}
-        <div className={styles.tableTopRow}>
-          <div>
-            Show
-            <select
-              value={perPage}
-              onChange={(e) => {
-                setPerPage(Number(e.target.value));
-                setPage(1);
-              }}
-            >
-              {[5, 10, 20, 50].map(s => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-            entries
-          </div>
-        </div>
-		<div className={styles.tableTopRow}>
+			{/* 🔥 LIST BELOW */}
+			<div className={styles.tableWrapper}>
 
-		  {/* Empty left side (optional) */}
-		  <div></div>
+				{/* Top row */}
+				<div className={styles.tableTopRow}>
+					<div>
+						Show
+						<select
+							value={perPage}
+							onChange={(e) => {
+								setPerPage(Number(e.target.value));
+								setPage(1);
+							}}
+						>
+							{[5, 10, 20, 50].map(s => (
+								<option key={s}>{s}</option>
+							))}
+						</select>
+						entries
+					</div>
+				</div>
+				<div className={styles.tableTopRow}>
 
-		  {/* ✅ Right side controls */}
-		  <div className={styles.rightControls}>
+					{/* Empty left side (optional) */}
+					<div></div>
 
-		    {/* 🔍 Search */}
-		    <div className={styles.searchWrapper}>
-		      <input
-		        type="text"
-		        placeholder="Search dashboard..."
-		        value={search}
-		        onChange={(e) => setSearch(e.target.value)}
-		        className={styles.searchInput}
-		      />
-		    </div>
+					{/* ✅ Right side controls */}
+					<div className={styles.rightControls}>
 
-		    {/* 🎯 Level Type Filter */}
-		    <div className={styles.filterSelect}>
-		      <Select
-		        options={[
-		          { value: "", label: "All Levels" },
-		          { value: "Project", label: "Project" },
-		          { value: "Contract", label: "Contract" }
-		        ]}
-		        value={
-		          levelFilter
-		            ? { value: levelFilter, label: levelFilter }
-		            : { value: "", label: "All Levels" }
-		        }
-		        onChange={(opt) => setLevelFilter(opt?.value || "")}
-		        placeholder="Filter by Level"
-		      />
-		    </div>
+						{/* 🔍 Search */}
+						<div className={styles.searchWrapper}>
+							<input
+								type="text"
+								placeholder="Search dashboard..."
+								value={search}
+								onChange={(e) => setSearch(e.target.value)}
+								className={styles.searchInput}
+							/>
+						</div>
 
-		  </div>
+						{/* 🎯 Level Type Filter */}
+						<div className={styles.filterSelect}>
+							<Select
+								options={[
+									{ value: "", label: "All Levels" },
+									{ value: "Project", label: "Project" },
+									{ value: "Contract", label: "Contract" }
+								]}
+								value={
+									levelFilter
+										? { value: levelFilter, label: levelFilter }
+										: { value: "", label: "All Levels" }
+								}
+								onChange={(opt) => setLevelFilter(opt?.value || "")}
+								placeholder="Filter by Level"
+							/>
+						</div>
+
+					</div>
+				</div>
+				<table className={styles.projectTable}>
+					<thead>
+						<tr>
+							<th>Name</th>
+							<th>Level</th>
+							<th>Type</th>
+							<th>Parent</th>
+							<th>Status</th>
+							<th>Action</th>
+						</tr>
+					</thead>
+
+					<tbody>
+						{paginatedRows.map((row, i) => (
+							<tr key={i}>
+
+								{/* Name */}
+								<td>{row.sub_menu_name || row.menu_name}</td>
+
+								{/* Level */}
+								<td>
+									{JSON.stringify(row.level_type)}
+								</td>
+								{/* Type */}
+								<td>{row.is_parent === "PARENT" ? "Parent" : "Sub"}</td>
+
+								{/* Parent */}
+								<td>
+									{row.is_parent === "SUBMENU" ? row.menu_name : "-"}
+								</td>
+
+								{/* Status */}
+								<td>
+									{row.status === true ||
+										row.status === "true" ||
+										row.status === 1 ||
+										row.status === "1"
+										? "Active"
+										: "Inactive"}
+								</td>
+								{/* Action */}
+								<td>
+									<button
+										className={styles.saveBtn}
+										onClick={() => handleEdit(row)}
+									>
+										Edit
+									</button>
+								</td>
+
+							</tr>
+						))}
+					</tbody>
+				</table>
+
+				{/* Pagination */}
+				<div className={styles.paginationBar}>
+					<span>
+						{(page - 1) * perPage + 1} -{" "}
+						{Math.min(page * perPage, totalRecords)} of {totalRecords}
+					</span>
+
+					<div className={styles.paginationBtns}>
+						<button disabled={page === 1} onClick={() => setPage(page - 1)}>
+							{"<"}
+						</button>
+
+						<button className={styles.activePage}>{page}</button>
+
+						<button
+							disabled={page === totalPages}
+							onClick={() => setPage(page + 1)}
+						>
+							{">"}
+						</button>
+					</div>
+				</div>
+			</div>
 		</div>
-        <table className={styles.projectTable}>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Level</th>
-              <th>Type</th>
-              <th>Parent</th>
-              <th>Status</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-
-		  <tbody>
-		    {paginatedRows.map((row, i) => (
-		      <tr key={i}>
-		        
-		        {/* Name */}
-		        <td>{row.sub_menu_name || row.menu_name}</td>
-
-		        {/* Level */}
-		        <td>{row.level_type}</td>
-
-		        {/* Type */}
-		        <td>{row.is_parent === "PARENT" ? "Parent" : "Sub"}</td>
-
-		        {/* Parent */}
-		        <td>
-		          {row.is_parent === "SUBMENU" ? row.menu_name : "-"}
-		        </td>
-
-		        {/* Status */}
-		        <td>{row.status === "1" ? "Active" : "Inactive"}</td>
-
-		        {/* Action */}
-				<td>
-				  <button 
-				    className={styles.saveBtn} 
-				    onClick={() => handleEdit(row)}
-				  >
-				    Edit
-				  </button>
-				</td>
-
-		      </tr>
-		    ))}
-		  </tbody>
-        </table>
-
-        {/* Pagination */}
-        <div className={styles.paginationBar}>
-          <span>
-            {(page - 1) * perPage + 1} -{" "}
-            {Math.min(page * perPage, totalRecords)} of {totalRecords}
-          </span>
-
-          <div className={styles.paginationBtns}>
-            <button disabled={page === 1} onClick={() => setPage(page - 1)}>
-              {"<"}
-            </button>
-
-            <button className={styles.activePage}>{page}</button>
-
-            <button
-              disabled={page === totalPages}
-              onClick={() => setPage(page + 1)}
-            >
-              {">"}
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+	);
 }
