@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import javax.sql.DataSource;
 
@@ -55,6 +56,7 @@ import com.swr.swrbackend.DTO.GovernmentLand;
 import com.swr.swrbackend.DTO.LandAcquisitionProcess;
 import com.swr.swrbackend.DTO.PrivateLand;
 import com.swr.swrbackend.common.DateParser;
+import com.swr.swrbackend.entity.Project;
 
 
 @Repository
@@ -1193,5 +1195,23 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	        }
 
 	        return result;
+	    }
+	    
+	    @Override
+	    public List<Map<String, Object>> getBlockSectionsByProject(String projectId) throws Exception {
+	        List<Map<String, Object>> list = new ArrayList<>();
+	        try {
+	            String qry = "select section, from_chainage, to_chainage "
+	                    + "from block_section "
+	                    + "where project_id_fk = ? "
+	                    + "order by from_chainage";
+
+	            list = jdbcTemplate.queryForList(qry, projectId);
+
+	        } catch (Exception e) {
+	            e.printStackTrace();
+	            throw new Exception(e);
+	        }
+	        return list;
 	    }
 }

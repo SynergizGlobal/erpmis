@@ -135,9 +135,54 @@ export default function LandAcquisitionProcessForm() {
       if (res.data === true || res.data === "true") {
         alert("Record already exists for this project");
         setValue("project", null);
+        return;
+      }
+
+      if (!isEditMode) {
+        await loadBlockSections(selected.value);
       }
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  // returns true if sections table is still at its untouched default state
+  const isSectionsDefault = () => {
+    const current = watch("sections") || [];
+    if (current.length !== 1) return false;
+    const row = current[0];
+    return (
+      !row.section && !row.tdc && !row.length &&
+      !row.stationStart && !row.stationEnd
+    );
+  };
+
+  const loadBlockSections = async (projectId) => {
+    if (!isSectionsDefault()) return;
+
+    try {
+      const res = await api.get(
+        `${API_BASE_URL}/land-acquisition/get-block-sections/${projectId}`
+      );
+	  console.log("BLOCK SECTIONS RAW:", res.data); 
+      const blockSections = res.data?.blockSections || [];
+
+      if (blockSections.length > 0) {
+        const mapped = blockSections.map((bs) => ({
+          section: bs.section || "",
+          tdc: bs.tdc || "",
+          /*length:
+            bs.from_chainage != null && bs.to_chainage != null
+              ? ((bs.to_chainage - bs.from_chainage) / 1000).toFixed(3)
+              : "",*/
+			 length : "",
+          stationStart: bs.from_chainage ?? "",
+          stationEnd: bs.to_chainage ?? "",
+        }));
+        sectionArr.replace(mapped);
+      }
+    } catch (err) {
+      console.error("Error loading block sections:", err);
     }
   };
 
