@@ -259,7 +259,7 @@ function App() {
 
                   <Route path="rfi-inspection" element={<Inspection />} />
 
-                  <Route path="rfi-validation" element={<Validation />} />
+                  
 
                   <Route path="rfi-log-List" element={<RfiLogList />} />
 
@@ -458,6 +458,7 @@ function App() {
   							<Route path="creatematerialrfi" element={<CreateMaterialRfi />} />
   							<Route path="inspection" element={<Inspection />} />
 							<Route path="rfi-inspection-form" element={<InspectionForm />} />
+							<Route path="rfi-validation" element={<Validation />} />
 						</Route>
 						
 												<Route path="bank-guarantee-type" element={<BankGuaranteeType />} />

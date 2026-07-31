@@ -5,6 +5,8 @@
   background: #F3F4F6;
   background: url("../../assets/images/swr-map.png"); 
   position: relative;
+  background-position: bottom;
+  background-size: contain;
 }
 
 .db::before{
