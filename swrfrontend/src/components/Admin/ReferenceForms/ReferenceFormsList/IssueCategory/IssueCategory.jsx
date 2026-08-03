@@ -15,10 +15,12 @@ export default function IssueCategory() {
 	const [issueCategoryOld, setIssueCategoryOld] = useState("");
 	const [columns, setColumns] = useState([]);
 	const [selectedRow, setSelectedRow] = useState(null);
-
+	const [errors, setErrors] = useState({
+		category: ""
+	});
 
 	const fetchData = async () => {
-		    console.log("fetchData called");
+		console.log("fetchData called");
 
 		setLoading(true);
 		try {
@@ -28,54 +30,54 @@ export default function IssueCategory() {
 				body: JSON.stringify({})
 			});
 
-const text = await res.text();
-console.log(text);
+			const text = await res.text();
+			console.log(text);
 
-const json = JSON.parse(text);
-console.log(json);
+			const json = JSON.parse(text);
+			console.log(json);
 			console.log(json);
 			console.log(json.issueCategoryDetails);
 			console.log(json.issueCategoryDetails.countList);
 			if (json.status !== "success") return;
 
 			const categoryList = json.issueCategoryList || [];
-const tablesList = json.issueCategoryDetails?.tablesList || [];
-const countList = json.issueCategoryDetails?.countList || [];
+			const tablesList = json.issueCategoryDetails?.tablesList || [];
+			const countList = json.issueCategoryDetails?.countList || [];
 
-console.log(json.issueCategoryDetails.countList);
-console.log("COUNT LIST");
-console.table(countList);
-// Dynamic columns
-const colList = [...new Set(tablesList.map(t => t.tName).filter(Boolean))];
-setColumns(colList);
+			console.log(json.issueCategoryDetails.countList);
+			console.log("COUNT LIST");
+			console.table(countList);
+			// Dynamic columns
+			const colList = [...new Set(tablesList.map(t => t.tName).filter(Boolean))];
+			setColumns(colList);
 
-// Create count map
-const countMap = {};
-countList.forEach(c => {
-    countMap[`${c.category}|${c.tName}`] = Number(c.count || 0);
-});
+			// Create count map
+			const countMap = {};
+			countList.forEach(c => {
+				countMap[`${c.category}|${c.tName}`] = Number(c.count || 0);
+			});
 
-// Merge category + counts
-const merged = categoryList.map(c => {
+			// Merge category + counts
+			const merged = categoryList.map(c => {
 
-    const row = {
-        category: c.category
-    };
+				const row = {
+					category: c.category
+				};
 
-    let total = 0;
+				let total = 0;
 
-    colList.forEach(col => {
-        const cnt = countMap[`${c.category}|${col}`] || 0;
-        row[col] = cnt;
-        total += cnt;
-    });
+				colList.forEach(col => {
+					const cnt = countMap[`${c.category}|${col}`] || 0;
+					row[col] = cnt;
+					total += cnt;
+				});
 
-    row.totalCount = total;
+				row.totalCount = total;
 
-    return row;
-});
+				return row;
+			});
 
-setRows(merged);
+			setRows(merged);
 		}
 		catch (error) {
 			console.error("Failed to load data", error);
@@ -100,21 +102,57 @@ setRows(merged);
 	const handleAdd = () => {
 		setMode("add");
 		setIssueCategory("");
+		setErrors({ category: "" });
 		setShowModal(true);
 	};
-
 	/* ================= EDIT ================= */
 	const handleEdit = (row) => {
 		setMode("edit");
 		setIssueCategory(row.category);
 		setIssueCategoryOld(row.category);
 		setSelectedRow(row);
+		setErrors({ category: "" });
 		setShowModal(true);
 	};
+	const validateIssueCategory = () => {
+		const value = issueCategory.trim().toLowerCase();
+
+		if (!value) {
+			setErrors({
+				category: "Issue Category is required"
+			});
+			return false;
+		}
+
+		const exists = rows.some((item) => {
+			// Ignore current row while editing
+			if (
+				mode === "edit" &&
+				item.category.toLowerCase() === issueCategoryOld.toLowerCase()
+			) {
+				return false;
+			}
+
+			return item.category.trim().toLowerCase() === value;
+		});
+
+		if (exists) {
+			setErrors({
+				category: `"${issueCategory.trim()}" already exists`
+			});
+			return false;
+		}
+
+		setErrors({
+			category: ""
+		});
+
+		return true;
+	};
+
 	/* ================= SAVE ================= */
 	const handleSave = async () => {
-		if (!issueCategory.trim()) {
-			window.alert("Category is required");
+		if (!validateIssueCategory()) {
 			return;
 		}
 
@@ -235,7 +273,7 @@ setRows(merged);
 										{filteredRows.map(r => {
 											// ✅ can delete only if all dynamic counts are 0
 
-										const canDelete = r.totalCount === 0;
+											const canDelete = r.totalCount === 0;
 
 											return (
 												<tr key={r.id}>
@@ -301,8 +339,12 @@ setRows(merged);
 							<span>{mode === "add" ? "Add" : "Update"} Category</span>
 							<span
 								className={styles.close}
-								onClick={() => setShowModal(false)}
-							>
+								onClick={() => {
+									setShowModal(false);
+									setIssueCategory("");
+									setIssueCategoryOld("");
+									setErrors({ category: "" });
+								}}							>
 								✕
 							</span>
 						</div>
@@ -313,9 +355,17 @@ setRows(merged);
 								type="text"
 								className={styles.input}
 								value={issueCategory}
-								onChange={e => setIssueCategory(e.target.value)}
+								onChange={(e) => {
+									setIssueCategory(e.target.value);
+									setErrors({ category: "" });
+								}}
 								placeholder="Enter Category"
 							/>
+							{errors.category && (
+								<span className={styles.errorText}>
+									{errors.category}
+								</span>
+							)}
 
 							<div className={styles.modalActions}>
 								<button className="btn btn-primary" onClick={handleSave}>
@@ -323,8 +373,12 @@ setRows(merged);
 								</button>
 								<button
 									className="btn btn-white"
-									onClick={() => setShowModal(false)}
-								>
+									onClick={() => {
+										setShowModal(false);
+										setIssueCategory("");
+										setIssueCategoryOld("");
+										setErrors({ category: "" });
+									}}								>
 									CANCEL
 								</button>
 							</div>

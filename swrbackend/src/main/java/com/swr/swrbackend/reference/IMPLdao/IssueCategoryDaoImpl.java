@@ -37,24 +37,45 @@ public class IssueCategoryDaoImpl implements IssueCategoryDao{
 
 	@Override
 	public boolean addIssueCategory(Safety obj) throws Exception {
-		boolean flag = false;
-		try {
-			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
-			String insertQry = "INSERT INTO issue_category"
-					+ "( category) VALUES (:category)";
-			
-			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			int count = namedParamJdbcTemplate.update(insertQry, paramSource);			
-			if(count > 0) {
-				flag = true;
-			}
-		}catch(Exception e){ 
-			e.printStackTrace();
-			throw new Exception(e);
-		}
-		return flag;
-	}
+	    boolean flag = false;
+	    try {
 
+	        // Check duplicate (case-insensitive)
+	        String checkQry =
+	                "SELECT COUNT(*) FROM issue_category " +
+	                "WHERE LOWER(TRIM(category)) = LOWER(TRIM(?))";
+
+	        Integer exists = jdbcTemplate.queryForObject(
+	                checkQry,
+	                Integer.class,
+	                obj.getCategory()
+	        );
+
+	        if (exists != null && exists > 0) {
+	            throw new Exception("Issue Category already exists.");
+	        }
+
+	        NamedParameterJdbcTemplate namedParamJdbcTemplate =
+	                new NamedParameterJdbcTemplate(dataSource);
+
+	        String insertQry =
+	                "INSERT INTO issue_category(category) VALUES(:category)";
+
+	        BeanPropertySqlParameterSource paramSource =
+	                new BeanPropertySqlParameterSource(obj);
+
+	        int count = namedParamJdbcTemplate.update(insertQry, paramSource);
+
+	        if (count > 0) {
+	            flag = true;
+	        }
+
+	    } catch (Exception e) {
+	        throw e;
+	    }
+
+	    return flag;
+	}
 	@Override
 	public TrainingType getIssueCategoryDetails(TrainingType obj) throws Exception {
 
@@ -198,7 +219,7 @@ public class IssueCategoryDaoImpl implements IssueCategoryDao{
 				    "AND tc.table_schema = kcu.table_schema " +
 				    "JOIN information_schema.constraint_column_usage ccu " +
 				    "ON ccu.constraint_name = tc.constraint_name " +
-				    "AND ccu.table_schema = tc.table_schema " +
+				    "AND ccu.table_schema = tc.table_schema " +	
 				    "WHERE tc.constraint_type = 'FOREIGN KEY' " +
 				    "AND ccu.table_name = 'issue_category' " +
 				    "AND tc.table_schema = 'public' " +

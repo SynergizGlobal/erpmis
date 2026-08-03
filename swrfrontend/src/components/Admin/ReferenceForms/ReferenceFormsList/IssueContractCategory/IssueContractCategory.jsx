@@ -16,7 +16,12 @@ export default function IssueContractCategory() {
 	const [issueCategory, setIssueCategory] = useState("");
 	const [issueCategoryOld, setIssueCategoryOld] = useState("");
 	const [contractRows, setContractRows] = useState([""]);
-	
+
+	const [errors, setErrors] = useState({
+		issueCategory: "",
+		contractRows: ""
+	});
+
 	/* ================= FETCH ================= */
 	const fetchData = async () => {
 		const res = await fetch(`${API_BASE_URL}/issue-contract-category`, {
@@ -57,12 +62,12 @@ export default function IssueContractCategory() {
 	useEffect(() => {
 		fetchData();
 	}, []);
-	
+
 	const filteredRows = rows.filter(r =>
-	  r.issueCategory.toLowerCase().includes(search.toLowerCase()) ||
-	  r.contractCategories.join(", ").toLowerCase().includes(search.toLowerCase())
+		r.issueCategory.toLowerCase().includes(search.toLowerCase()) ||
+		r.contractCategories.join(", ").toLowerCase().includes(search.toLowerCase())
 	);
-	
+
 
 	/* ================= ROW HANDLERS ================= */
 	const addContractRow = () => setContractRows([...contractRows, ""]);
@@ -79,25 +84,97 @@ export default function IssueContractCategory() {
 	const handleAdd = () => {
 		setMode("add");
 		setIssueCategory("");
+		setIssueCategoryOld("");
 		setContractRows([""]);
+		setErrors({
+			issueCategory: "",
+			contractRows: ""
+		});
 		setShowModal(true);
 	};
-
 	/* ================= EDIT ================= */
 	const handleEdit = row => {
 		setMode("edit");
 		setIssueCategory(row.issueCategory);
 		setIssueCategoryOld(row.issueCategory);
-		setContractRows(row.contractCategories.length ? row.contractCategories : [""]);
+
+		setContractRows(
+			row.contractCategories.length
+				? row.contractCategories
+				: [""]
+		);
+
+		setErrors({
+			issueCategory: "",
+			contractRows: ""
+		});
+
 		setShowModal(true);
 	};
 
-	const handleSave = async () => {
-		if (!issueCategory || contractRows.length === 0) {
-			alert("All fields required");
-			return;
+	const validateContractRows = () => {
+		const contracts = contractRows
+			.map(c => c.trim())
+			.filter(Boolean);
+
+		if (contracts.length === 0) {
+			setErrors({
+				...errors,
+				contractRows: "At least one Contract Category is required"
+			});
+			return false;
 		}
 
+		// Duplicate in the modal
+		const lowerContracts = contracts.map(c => c.toLowerCase());
+
+		const duplicate = lowerContracts.find(
+			(item, index) => lowerContracts.indexOf(item) !== index
+		);
+
+		if (duplicate) {
+			setErrors({
+				...errors,
+				contractRows: `"${duplicate}" already exists`
+			});
+			return false;
+		}
+
+		// Duplicate against existing records
+		const existingContracts = rows
+			.filter(r =>
+				mode === "add"
+					? r.issueCategory === issueCategory
+					: r.issueCategory === issueCategory &&
+					r.issueCategory !== issueCategoryOld
+			)
+			.flatMap(r => r.contractCategories)
+			.map(c => c.trim().toLowerCase());
+
+		const duplicateExisting = contracts.find(contract =>
+			existingContracts.includes(contract.toLowerCase())
+		);
+
+		if (duplicateExisting) {
+			setErrors({
+				...errors,
+				contractRows: `"${duplicateExisting}" already exists`
+			});
+			return false;
+		}
+
+		setErrors({
+			...errors,
+			contractRows: ""
+		});
+
+		return true;
+	};
+
+	const handleSave = async () => {
+		if (!validateContractRows()) {
+			return;
+		}
 		// ✅ CLEAN DATA
 		const cleanedContracts = contractRows
 			.map(v => v.trim())
@@ -200,7 +277,19 @@ export default function IssueContractCategory() {
 							onChange={e => setSearch(e.target.value)}
 						/>
 						{search && (
-							<span className={styles.clear} onClick={() => setSearch("")}>
+							<span
+								className={styles.close}
+								onClick={() => {
+									setShowModal(false);
+									setIssueCategory("");
+									setIssueCategoryOld("");
+									setContractRows([""]);
+									setErrors({
+										issueCategory: "",
+										contractRows: ""
+									});
+								}}
+							>
 								✕
 							</span>
 						)}
@@ -216,140 +305,163 @@ export default function IssueContractCategory() {
 								</tr>
 							</thead>
 							<tbody>
-							  {filteredRows.map(r => (
-							    <tr key={r.id}>
-							      {/* ISSUE CATEGORY */}
-							      <td>{r.issueCategory}</td>
+								{filteredRows.map(r => (
+									<tr key={r.id}>
+										{/* ISSUE CATEGORY */}
+										<td>{r.issueCategory}</td>
 
-							      {/* CONTRACT CATEGORIES → vertical like Responsible Executives */}
-							      <td>
-							        {Array.isArray(r.contractCategories) &&
-							        r.contractCategories.length > 0 ? (
-							          r.contractCategories.map((cat, idx) => (
-							            <div key={idx}>
-							              &#9656; {cat}
-							            </div>
-							          ))
-							        ) : (
-							          <span>-</span>
-							        )}
-							      </td>
+										{/* CONTRACT CATEGORIES → vertical like Responsible Executives */}
+										<td>
+											{Array.isArray(r.contractCategories) &&
+												r.contractCategories.length > 0 ? (
+												r.contractCategories.map((cat, idx) => (
+													<div key={idx}>
+														&#9656; {cat}
+													</div>
+												))
+											) : (
+												<span>-</span>
+											)}
+										</td>
 
-							      {/* ACTIONS */}
-							      <td className={styles.actionCol}>
-							        <button
-							          className={styles.editBtn}
-							          onClick={() => handleEdit(r)}
-							          title="Edit"
-							        >
-							          <FaEdit />
-							        </button>
+										{/* ACTIONS */}
+										<td className={styles.actionCol}>
+											<button
+												className={styles.editBtn}
+												onClick={() => handleEdit(r)}
+												title="Edit"
+											>
+												<FaEdit />
+											</button>
 
-							        <button
-							          className={styles.deleteBtn}
-							          onClick={() => handleDelete(r)}
-							          title="Delete"
-							        >
-							          <FaTrash />
-							        </button>
-							      </td>
-							    </tr>
-							  ))}
+											<button
+												className={styles.deleteBtn}
+												onClick={() => handleDelete(r)}
+												title="Delete"
+											>
+												<FaTrash />
+											</button>
+										</td>
+									</tr>
+								))}
 
-							  {filteredRows.length === 0 && (
-							    <tr>
-							      <td colSpan={3} className="center-align">
-							        No records found
-							      </td>
-							    </tr>
-							  )}
+								{filteredRows.length === 0 && (
+									<tr>
+										<td colSpan={3} className="center-align">
+											No records found
+										</td>
+									</tr>
+								)}
 							</tbody>
 
 						</table>
+					</div>
+					<div className={styles.footerText}>
+						Showing {filteredRows.length} of {filteredRows.length} entries
+					</div>
+				</div>
+			</div>
+
+			{/* ================= MODAL ================= */}
+			{showModal && (
+				<div className={styles.modalOverlay}>
+					<div className={styles.modal}>
+						<div className={styles.modalHeader}>
+							<h4>{mode === "add" ? "Add" : "Update"} Contract Category</h4>
+							<span className={styles.close} onClick={() => setShowModal(false)}>
+								✕
+							</span>
 						</div>
-						<div className={styles.footerText}>
-							Showing {filteredRows.length} of {filteredRows.length} entries
+
+						<div className={styles.modalBody}>
+							<div className={styles.row}>
+								<div className={styles.col}>
+									<p className={styles.searchableLabel}>Category</p>
+									<select
+										className={styles.select}
+										value={issueCategory}
+										onChange={e => setIssueCategory(e.target.value)}
+									>
+										<option value="">Select</option>
+										{issueCategories.map(i => (
+											<option key={i.value} value={i.value}>
+												{i.label}
+											</option>
+										))}
+									</select>
+								</div>
+
+								<div className={`${styles.col} ${styles.boxGrey}`}>
+									{contractRows.map((v, i) => (
+										<div key={i} className={styles.contractRow}>
+											<select
+												className={styles.select}
+												value={v}
+												onChange={e => {
+													updateContractRow(i, e.target.value);
+													setErrors({
+														...errors,
+														contractRows: ""
+													});
+												}}
+											>
+												<option value="">
+													Select Contract
+												</option>
+
+												{contractTypes.map(c => (
+													<option key={c.value} value={c.value}>
+														{c.label}
+													</option>
+												))}
+											</select>
+
+											{contractRows.length > 1 && (
+												<button
+													className={styles.removeBtn}
+													onClick={() => removeContractRow(i)}
+												>
+													<FaTimes />
+												</button>
+											)}
+										</div>
+									))}
+									{errors.contractRows && (
+										<span className={styles.errorText}>
+											{errors.contractRows}
+										</span>
+									)}
+
+									<button className="btn btn-primary" onClick={addContractRow}>
+										<FaPlus /> Add
+									</button>
+								</div>
+							</div>
+
+							<div className={styles.modalActions}>
+								<button className="btn btn-primary" onClick={handleSave}>
+									{mode === "add" ? "ADD" : "UPDATE"}
+								</button>
+								<button
+									className="btn btn-white"
+									onClick={() => {
+										setShowModal(false);
+										setIssueCategory("");
+										setIssueCategoryOld("");
+										setContractRows([""]);
+										setErrors({
+											issueCategory: "",
+											contractRows: ""
+										});
+									}}
+								>
+									CANCEL
+								</button>
+							</div>
 						</div>
 					</div>
 				</div>
-
-				{/* ================= MODAL ================= */}
-				{showModal && (
-					<div className={styles.modalOverlay}>
-						<div className={styles.modal}>
-							<div className={styles.modalHeader}>
-								<h4>{mode === "add" ? "Add" : "Update"} Contract Category</h4>
-								<span className={styles.close} onClick={() => setShowModal(false)}>
-									✕
-								</span>
-							</div>
-
-							<div className={styles.modalBody}>
-								<div className={styles.row}>
-									<div className={styles.col}>
-										<p className={styles.searchableLabel}>Category</p>
-										<select
-											className={styles.select}
-											value={issueCategory}
-											onChange={e => setIssueCategory(e.target.value)}
-										>
-											<option value="">Select</option>
-											{issueCategories.map(i => (
-												<option key={i.value} value={i.value}>
-													{i.label}
-												</option>
-											))}
-										</select>
-									</div>
-
-									<div className={`${styles.col} ${styles.boxGrey}`}>
-										{contractRows.map((v, i) => (
-											<div key={i} className={styles.contractRow}>
-												<select
-													className={styles.select}
-													value={v}
-													onChange={e => updateContractRow(i, e.target.value)}
-												>
-													<option value="">Select Contract</option>
-													{contractTypes.map(c => (
-														<option key={c.value} value={c.value}>
-															{c.label}
-														</option>
-													))}
-												</select>
-
-												{contractRows.length > 1 && (
-													<button
-														className={styles.removeBtn}
-														onClick={() => removeContractRow(i)}
-													>
-														<FaTimes />
-													</button>
-												)}
-											</div>
-										))}
-
-										<button className="btn btn-primary" onClick={addContractRow}>
-											<FaPlus /> Add
-										</button>
-									</div>
-								</div>
-
-								<div className={styles.modalActions}>
-									<button className="btn btn-primary" onClick={handleSave}>
-										{mode === "add" ? "ADD" : "UPDATE"}
-									</button>
-									<button
-										className="btn btn-white"
-										onClick={() => setShowModal(false)}
-									>
-										CANCEL
-									</button>
-								</div>
-							</div>
-						</div>
-					</div>
-				)}
-			</div>
-			);
+			)}
+		</div>
+	);
 }

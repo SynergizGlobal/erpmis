@@ -10,6 +10,9 @@ export default function IssueStatus() {
 	const [value, setValue] = useState("");
 	const [mode, setMode] = useState("add");
 	const [editIndex, setEditIndex] = useState(null);
+	const [errors, setErrors] = useState({
+		status: ""
+	});
 
 	/* ================= FETCH STATUS + COUNT ================= */
 	const fetchIssueStatus = async () => {
@@ -57,21 +60,64 @@ export default function IssueStatus() {
 		setMode("add");
 		setValue("");
 		setEditIndex(null);
+
+		setErrors({
+			status: ""
+		});
+
 		setShowModal(true);
 	};
-
 	/* ================= EDIT ================= */
 	const handleEditClick = (item, index) => {
 		setMode("edit");
 		setValue(item.status);
 		setEditIndex(index);
+
+		setErrors({
+			status: ""
+		});
+
 		setShowModal(true);
+	};
+	const validateStatus = () => {
+		const status = value.trim();
+
+		if (!status) {
+			setErrors({
+				status: "Status is required"
+			});
+			return false;
+		}
+
+		// Duplicate check
+		const duplicate = data.some((item, index) => {
+			// Ignore current record while editing
+			if (mode === "edit" && index === editIndex) {
+				return false;
+			}
+
+			return item.status.toLowerCase() === status.toLowerCase();
+		});
+
+		if (duplicate) {
+			setErrors({
+				status: `"${status}" already exists`
+			});
+			return false;
+		}
+
+		setErrors({
+			status: ""
+		});
+
+		return true;
 	};
 
 	/* ================= SAVE ================= */
 	const handleSave = async () => {
-		if (!value.trim()) return;
-
+		if (!validateStatus()) {
+			return;
+		}
 		const formData = new FormData();
 
 		if (mode === "add") {
@@ -204,7 +250,16 @@ export default function IssueStatus() {
 					<div className={styles.modal}>
 						<div className={styles.modalHeader}>
 							<span>{mode === "add" ? "Add Status" : "Edit Status"}</span>
-							<span className={styles.close} onClick={() => setShowModal(false)}>
+							<span className={styles.close}
+								onClick={() => {
+									setShowModal(false);
+									setValue("");
+									setEditIndex(null);
+
+									setErrors({
+										status: ""
+									});
+								}}							>
 								✕
 							</span>
 						</div>
@@ -214,8 +269,22 @@ export default function IssueStatus() {
 								type="text"
 								placeholder="Status"
 								value={value}
-								onChange={e => setValue(e.target.value)}
+								onChange={e => {
+									setValue(e.target.value);
+
+									if (errors.status) {
+										setErrors({
+											status: ""
+										});
+									}
+								}}
 							/>
+
+							{errors.status && (
+								<span className={styles.errorText}>
+									{errors.status}
+								</span>
+							)}
 
 							<div className={styles.modalActions}>
 								<button className="btn btn-primary" onClick={handleSave}>
@@ -223,8 +292,15 @@ export default function IssueStatus() {
 								</button>
 								<button
 									className="btn btn-white"
-									onClick={() => setShowModal(false)}
-								>
+									onClick={() => {
+										setShowModal(false);
+										setValue("");
+										setEditIndex(null);
+
+										setErrors({
+											status: ""
+										});
+									}}								>
 									CANCEL
 								</button>
 							</div>
