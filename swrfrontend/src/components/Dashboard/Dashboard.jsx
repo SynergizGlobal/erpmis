@@ -165,28 +165,26 @@ export default function Dashboard({ title, data, children }) {
 	            >
 
 				<div
-          className={`${styles.menuButton} ${
-            getActiveClass(item) ? styles.active : ""
-          }`}
-          onClick={() => {
-            if (hasSubmenu) {
-              toggleSubMenu(item.label);
-            } else {
-              handleMainMenuClick(item, index);
-            }
-          }}
-        >
-          <span>{item.label}</span>
+				  className={`${styles.menuButton} ${
+				    getActiveClass(item) ? styles.active : ""
+				  }`}
+				  onClick={() => handleMainMenuClick(item, index)}
+				>
+				    <span>{item.label}</span>
 
-          {hasSubmenu && (
-            <ChevronDown
-              size={13}
-              className={`${styles.arrow} ${
-                isOpen ? styles.rotate : ""
-              }`}
-            />
-          )}
-        </div>
+				    {hasSubmenu && (
+				        <ChevronDown
+				            size={13}
+				            className={`${styles.arrow} ${
+				                isOpen ? styles.rotate : ""
+				            }`}
+				            onClick={(e)=>{
+				                e.stopPropagation();
+				                toggleSubMenu(item.label);
+				            }}
+				        />
+				    )}
+				</div>
 
 	              {/* SUB MENU (FLOATING CARD STYLE) */}
 	              {hasSubmenu && isOpen && (
