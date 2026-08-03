@@ -62,6 +62,7 @@ public class IssueCategoryDaoImpl implements IssueCategoryDao{
 	    List<TrainingType> countList = null;
 
 	    try {
+	    	
 
 	        // Category List
 	        String qry = "SELECT category FROM issue_category";
