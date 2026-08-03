@@ -59,7 +59,6 @@ public class IssueCategoryDaoImpl implements IssueCategoryDao{
 	public TrainingType getIssueCategoryDetails(TrainingType obj) throws Exception {
 		List<TrainingType> objsList = null;
 		List<TrainingType> objsList1 = null;
-		TrainingType sObj =null;
 		try {
 			String qry ="select category from issue_category ";
 			
@@ -135,9 +134,13 @@ public class IssueCategoryDaoImpl implements IssueCategoryDao{
 				    "AND tc.table_schema = 'public' " +
 				    "ORDER BY tc.table_name, kcu.ordinal_position";
 			
-			tablesList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
+			tablesList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));
+		    System.out.println("tablesList size = " + tablesList.size());
+
 			for(TrainingType tName : tablesList) {
+				
 				 String name = tName.gettName();
+				
 				 if(!name.equals("issue")) {
 					 String result = name.split("issue_")[1];
 					 name = result.replaceAll("[_]", " ");  

@@ -1236,9 +1236,17 @@ public class ContractRepository implements IContractRepo {
 					BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
 					template.update(msgUpdateqry, paramSource);
 				}
-			}catch(Exception e){ 
-				e.printStackTrace();
-				throw new Exception(e);
+			}catch(Exception e){
+			    e.printStackTrace();
+
+			    Throwable t = e;
+			    while(t != null){
+			        System.out.println("Exception = " + t.getClass().getName());
+			        System.out.println("Message   = " + t.getMessage());
+			        t = t.getCause();
+			    }
+
+			    throw e;
 			}
 			finally {
 				DBConnectionHandler.closeJDBCResoucrs(con, stmt, null);
@@ -1575,22 +1583,23 @@ public class ContractRepository implements IContractRepo {
 		
 		
 		private List<Contract> getContractGstDetails(String contract_id, Connection con) throws Exception {
-		       String qry = "SELECT [includes_gst], " +
-	                   "      [gst_rate], " +
-	                   "      [is_composite], " +
-	                   "      [is_varying_price], " +
-	                   "      TO_CHAR(base_month,'dd-MM-yyyy') as [base_month], " +
-	                   "      [retention_amount], " +
-	                   "      [retention_deduction_rate], " +
-	                   "      TO_CHAR(retention_validity,'dd-MM-yyyy') as [retention_validity], " +
-	                   "      [mobilization_advance], " +
-	                   "      [mob_deduction_rate], " +
-	                   "      TO_CHAR(applicable_date,'dd-MM-yyyy') as [applicable_date], " +
-	                   "      [created_at], " +
-	                   "      [updated_at], " +
-	                   "      [contract_id_fk] " +
-	                   "  FROM [pmis].[dbo].[contract_gst_details] " +
-	                   "WHERE contract_id_fk = ?";
+			String qry =
+				    "SELECT includes_gst, " +
+				    "gst_rate, " +
+				    "is_composite, " +
+				    "is_varying_price, " +
+				    "TO_CHAR(base_month,'dd-MM-yyyy') AS base_month, " +
+				    "retention_amount, " +
+				    "retention_deduction_rate, " +
+				    "TO_CHAR(retention_validity,'dd-MM-yyyy') AS retention_validity, " +
+				    "mobilization_advance, " +
+				    "mob_deduction_rate, " +
+				    "TO_CHAR(applicable_date,'dd-MM-yyyy') AS applicable_date, " +
+				    "created_at, " +
+				    "updated_at, " +
+				    "contract_id_fk " +
+				    "FROM contract_gst_details " +
+				    "WHERE contract_id_fk = ?";
 
 	      List<Contract> contractGstDetails = new ArrayList<>();
 	      Contract obj = null;
