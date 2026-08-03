@@ -115,9 +115,14 @@ public class LandAcquisitionProcessController {
 
             ObjectMapper mapper = new ObjectMapper();
             if (privateJson != null && !privateJson.isBlank() && !privateJson.equals("[]")) {
+                System.out.println("RAW privateJson = " + privateJson);   // ← add this
                 landAcqProcess.setPrivateLands(
                     Arrays.asList(mapper.readValue(privateJson, PrivateLand[].class)));
-            }
+                for (PrivateLand pl : landAcqProcess.getPrivateLands()) {
+                    System.out.println("DEBUG actType=" + pl.getPrivateActType()
+                        + " stage11Date=" + pl.getStage11Date());
+                }
+            }      
             if (govtJson != null && !govtJson.isBlank() && !govtJson.equals("[]")) {
                 landAcqProcess.setGovernmentLands(
                     Arrays.asList(mapper.readValue(govtJson, GovernmentLand[].class)));

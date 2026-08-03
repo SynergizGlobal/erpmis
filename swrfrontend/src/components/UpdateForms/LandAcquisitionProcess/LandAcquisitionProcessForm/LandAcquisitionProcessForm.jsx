@@ -51,6 +51,47 @@ export default function LandAcquisitionProcessForm() {
       }))
     );
   };
+  
+  // Indian Railway Act stages
+  const IRA_STAGES = [
+    { stage: "20A", df: "issuance20a", sf: "status20a", rf: "remarks20a" },
+    { stage: "20B", df: "issuance20b", sf: "status20b", rf: "remarks20b" },
+    { stage: "20C", df: "issuance20c", sf: "status20c", rf: "remarks20c" },
+    { stage: "20D", df: "issuance20d", sf: "status20d", rf: "remarks20d" },
+    { stage: "20E", df: "issuance20e", sf: "status20e", rf: "remarks20e" },
+    { stage: "20F", df: "issuance20f", sf: "status20f", rf: "remarks20f" },
+    { stage: "20H", df: "issuance20h", sf: "status20h", rf: "remarks20h" },
+  ];
+
+  // RFCTLARR Act, 2013 stages
+  const RFCTLARR_STAGES = [
+    { stage: "11", df: "stage11Date", sf: "stage11Status", rf: "stage11Remarks" },
+    { stage: "15", df: "stage15Date", sf: "stage15Status", rf: "stage15Remarks" },
+    { stage: "19", df: "stage19Date", sf: "stage19Status", rf: "stage19Remarks" },
+    { stage: "21", df: "stage21Date", sf: "stage21Status", rf: "stage21Remarks" },
+    { stage: "23", df: "stage23Date", sf: "stage23Status", rf: "stage23Remarks" },
+    { stage: "25", df: "stage25Date", sf: "stage25Status", rf: "stage25Remarks" },
+  ];
+  
+  const [stageStatusOptions, setStageStatusOptions] = useState([]);
+
+  useEffect(() => {
+    const fetchStageStatusList = async () => {
+      try {
+        const res = await api.get(
+          `${API_BASE_URL}/land-acquisition/form/ajax/getStatusList`,
+          { withCredentials: true }
+        );
+        const options = (res.data || [])
+          .filter(s => s.status)
+          .map(s => ({ value: s.status, label: s.status }));
+        setStageStatusOptions(options);
+      } catch (err) {
+        console.error("Stage status list error:", err);
+      }
+    };
+    fetchStageStatusList();
+  }, []);
 
   const loadedIdRef = useRef(null);
 
@@ -558,52 +599,125 @@ export default function LandAcquisitionProcessForm() {
 	                              </div>
 	                            </div>
 
-	                            {/* STAGES */}
-	                            <div className={styles.detailsBlock}>
-	                              <div className={styles.detailsBlockTitle}>Stages Details</div>
-	                              <table className={styles.stagesTable}>
-	                                <thead>
-	                                  <tr>
-	                                    <th>Stage</th>
-	                                    <th>Date</th>
-	                                    <th>Status</th>
-	                                    <th>Remarks</th>
-	                                  </tr>
-	                                </thead>
-	                                <tbody>
-	                                  {[
-	                                    { stage: "20A", df: "issuance20a", sf: "status20a", rf: "remarks20a" },
-	                                    { stage: "20B", df: "issuance20b", sf: "status20b", rf: "remarks20b" },
-	                                    { stage: "20C", df: "issuance20c", sf: "status20c", rf: "remarks20c" },
-	                                    { stage: "20D", df: "issuance20d", sf: "status20d", rf: "remarks20d" },
-	                                    { stage: "20E", df: "issuance20e", sf: "status20e", rf: "remarks20e" },
-	                                    { stage: "20F", df: "issuance20f", sf: "status20f", rf: "remarks20f" },
-	                                    { stage: "20H", df: "issuance20h", sf: "status20h", rf: "remarks20h" },
-	                                    { stage: "Final Handover", df: "finalHandoverDate", sf: "statusFinalHandover", rf: "remarksFinalHandover" },
-	                                  ].map(({ stage, df, sf, rf }) => (
-	                                    <tr key={stage}>
-	                                      <td>{stage}</td>
-	                                      <td>
-	                                        <input type="date" value={row[df] || ""}
-	                                          onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, df, e.target.value)} />
-	                                      </td>
-	                                      <td>
-	                                        <select value={row[sf] || "Pending"}
-	                                          onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, sf, e.target.value)}>
-	                                          <option value="Pending">Pending</option>
-	                                          <option value="In progress">In progress</option>
-	                                          <option value="Issued">Issued</option>
-	                                        </select>
-	                                      </td>
-	                                      <td>
-	                                        <input value={row[rf] || ""} placeholder="Remarks"
-	                                          onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, rf, e.target.value)} />
-	                                      </td>
-	                                    </tr>
-	                                  ))}
-	                                </tbody>
-	                              </table>
-	                            </div>
+								{/* STAGES DETAILS — heading, then act radios, then table */}
+								<div className={styles.detailsBlock}>
+								  <div className={styles.detailsBlockTitle}>Stages Details</div>
+
+								  {/* Act radio buttons — directly under the heading */}
+								  <div
+								    className="d-flex justify-content-center align-items-center"
+								    style={{ gap: "40px", padding: "6px 0" }}
+								  >
+								    <label
+								      style={{
+								        cursor: "pointer",
+								        display: "inline-flex",
+								        alignItems: "center",
+								        gap: "6px",
+								        whiteSpace: "nowrap",
+								      }}
+								    >
+										<input
+										  type="radio"
+										  name={`act-type-${ri}`}
+										  checked={(row.privateActType || "IRA") === "IRA"}
+										  onChange={() => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, "privateActType", "IRA")}
+										/>
+										Indian Railway Act
+								    </label>
+								    <label
+								      style={{
+								        cursor: "pointer",
+								        display: "inline-flex",
+								        alignItems: "center",
+								        gap: "6px",
+								        whiteSpace: "nowrap",
+								      }}
+								    >
+									<input
+									  type="radio"
+									  name={`act-type-${ri}`}
+									  checked={row.privateActType === "RFCTLARR"}
+									  onChange={() => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, "privateActType", "RFCTLARR")}
+									/>
+									RFCTLARR Act, 2013
+								    </label>
+								  </div>
+
+								  {/* Stages table — switches based on selected act */}
+								  <table className={styles.stagesTable}>
+								    <thead>
+								      <tr>
+								        <th>Stage</th>
+								        <th>Date</th>
+								        <th>Status</th>
+								        <th>Remarks</th>
+								      </tr>
+								    </thead>
+								    <tbody>
+								     {(row.privateActType === "RFCTLARR" ? RFCTLARR_STAGES : IRA_STAGES).map(({ stage, df, sf, rf }) => (
+								        <tr key={stage}>
+								          <td>{stage}</td>
+								          <td>
+								            <input
+								              type="date"
+								              value={row[df] || ""}
+								              onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, df, e.target.value)}
+								            />
+								          </td>
+								          <td>
+								            <select
+								              value={row[sf] || ""}
+								              onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, sf, e.target.value)}
+								            >
+								              <option value="">Select</option>
+								              {stageStatusOptions.map(o => (
+								                <option key={o.value} value={o.value}>{o.label}</option>
+								              ))}
+								            </select>
+								          </td>
+								          <td>
+								            <input
+								              value={row[rf] || ""}
+								              placeholder="Remarks"
+								              onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, rf, e.target.value)}
+								            />
+								          </td>
+								        </tr>
+								      ))}
+
+								      {/* Final Handover — constant regardless of act */}
+								      <tr key="finalHandover">
+								        <td>Final Handover</td>
+								        <td>
+								          <input
+								            type="date"
+								            value={row.finalHandoverDate || ""}
+								            onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, "finalHandoverDate", e.target.value)}
+								          />
+								        </td>
+								        <td>
+								          <select
+								            value={row.statusFinalHandover || ""}
+								            onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, "statusFinalHandover", e.target.value)}
+								          >
+								            <option value="">Select</option>
+								            {stageStatusOptions.map(o => (
+								              <option key={o.value} value={o.value}>{o.label}</option>
+								            ))}
+								          </select>
+								        </td>
+								        <td>
+								          <input
+								            value={row.remarksFinalHandover || ""}
+								            placeholder="Remarks"
+								            onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, "remarksFinalHandover", e.target.value)}
+								          />
+								        </td>
+								      </tr>
+								    </tbody>
+								  </table>
+								</div>
 
 	                          </td>
 	                        </tr>

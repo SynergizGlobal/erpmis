@@ -91,9 +91,38 @@ public class PrivateLand {
  private String status20h;
  private String remarks20h;
 
- // Final Handover
+//Final Handover
  private String finalHandoverDate;
  private String statusFinalHandover;
  private String remarksFinalHandover;
 
+ // Act type toggle: "IRA" or "RFCTLARR"
+ private String privateActType;
+
+ // RFCTLARR Act, 2013 stages
+ private String stage11Date;
+ private String stage11Status;
+ private String stage11Remarks;
+
+ private String stage15Date;
+ private String stage15Status;
+ private String stage15Remarks;
+
+ private String stage19Date;
+ private String stage19Status;
+ private String stage19Remarks;
+
+ private String stage21Date;
+ private String stage21Status;
+ private String stage21Remarks;
+
+ private String stage23Date;
+ private String stage23Status;
+ private String stage23Remarks;
+
+ private String stage25Date;
+ private String stage25Status;
+ private String stage25Remarks;
+ 
+ 
 }
