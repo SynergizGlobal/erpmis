@@ -2110,13 +2110,9 @@ private CellStyle cellFormating(XSSFWorkbook workBook, byte[] rgb,
 	        return "Row " + rowNum + ": Requirement Stage is required";
 	    }
 
-	    // 9. Chainage - must be numeric
+	 // 9. Chainage - accepts any string
 	    if (!StringUtils.isEmpty(us.getChainage())) {
-	        try {
-	            Double.parseDouble(us.getChainage());
-	        } catch (NumberFormatException e) {
-	            return "Row " + rowNum + ": Chainage '" + us.getChainage() + "' must be numeric";
-	        }
+	        us.setChainage(us.getChainage().trim());
 	    }
 
 	    // 10. Scope - must be numeric

@@ -212,6 +212,8 @@ public class UserController {
 			List<User> pmisKeys = userService.getPmisKeys();
 			map.put("pmisKeys", pmisKeys);
 			
+			map.put("contractsList", userService.getContractors());
+			
 			
 			
 			List<User> moduleList = userService.getModuleSList(obj);
@@ -330,7 +332,14 @@ public class UserController {
 	}
 	
 	@PostMapping(value="/add-user")
-	public ResponseEntity<?> addUser(@ModelAttribute User obj,HttpSession session) {
+	public ResponseEntity<?> addUser(@ModelAttribute User obj,HttpSession session,
+	        @RequestParam(value = "rfi_type", required = false) String[] rfiTypes,
+	        @RequestParam(value = "rfi_create", required = false) String[] rfiCreate,
+	        @RequestParam(value = "rfi_inspect", required = false) String[] rfiInspect,
+	        @RequestParam(value = "rfi_verify", required = false) String[] rfiVerify,
+	        @RequestParam(value = "rfi_validate", required = false) String[] rfiValidate,
+	        @RequestParam(value = "rfi_view", required = false) String[] rfiView,
+	        @RequestParam(value = "rfi_contract_scope", required = false) String[] rfiContractScope) {
 		//ModelAndView model = new ModelAndView();
 		String attributeMsg = null;
 		String attributeKey = null;
@@ -351,6 +360,34 @@ public class UserController {
 				obj.setUser_image(fileName);
 			}
 			String userId = userService.addUser(obj);
+			
+	        if (!StringUtils.isEmpty(userId)) {
+
+	            // Save RFI Permissions
+	            userService.saveRfiPermissions(
+	                    userId,
+	                    rfiTypes,
+	                    rfiCreate,
+	                    rfiInspect,
+	                    rfiVerify,
+	                    rfiValidate,
+	                    rfiView,
+	                    rfiContractScope);
+
+	            // Save Image
+	            if (file != null && !file.isEmpty()) {
+	                String fileName = file.getOriginalFilename();
+	                FileUploads.singleFileSaving(file, fileDirectory, fileName);
+	            }
+
+	            attributeKey = "success";
+	            attributeMsg = "User added successfully";
+
+	        } else {
+	            attributeKey = "error";
+	            attributeMsg = "Adding user failed. Try again.";
+	        }			
+			
 			if(!StringUtils.isEmpty(userId)) {
 				if (null != file && !file.isEmpty()){
 					String fileName = file.getOriginalFilename();

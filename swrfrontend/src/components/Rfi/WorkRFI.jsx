@@ -1,6 +1,37 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import styles from "./WorkRFI.module.css";
 import { API_BASE_URL } from "../../config";
+// Adjust this path to wherever Formation/services/rfiContextStore.js actually
+// sits relative to this file - this assumes a sibling "Formation" folder.
+import { getRfiContext, clearRfiContext } from "../Formation/services/rfiContextStore";
+
+// ── name-matching helpers for auto-filling cascading dropdowns ──────────
+// We only get NAMES from the 3D viewer (structure name, element name), not
+// the master-data IDs this form's <select> values actually use, so every
+// auto-fill step below re-resolves by name against whatever each endpoint
+// returns - exact match first, then a loose contains-either-way fallback.
+// If nothing matches, the field is left on "Select..." rather than guessed.
+function norm(s) {
+    return (s || "").toString().trim().toLowerCase();
+}
+function findByName(list, name, keys) {
+    const target = norm(name);
+    if (!target || !Array.isArray(list) || !list.length) return null;
+    let hit = list.find(item => keys.some(k => norm(item[k]) === target));
+    if (hit) return hit;
+    hit = list.find(item =>
+        keys.some(k => {
+            const v = norm(item[k]);
+            return v && (v.includes(target) || target.includes(v));
+        })
+    );
+    return hit || null;
+}
+function idOf(item, keys) {
+    if (!item) return "";
+    for (const k of keys) if (item[k] != null) return String(item[k]);
+    return "";
+}
 
 export default function WorkRFI() {
 
@@ -39,6 +70,26 @@ export default function WorkRFI() {
 
     const [activityRows, setActivityRows] = useState([]); // [{id, activity, unit, scope, completed, inspectionQty}]
     const [saving, setSaving] = useState(false);
+
+    // ── right-click-from-3D-viewer context, read once and consumed as each
+    // cascading list arrives (project/contract by id, the rest by name) ──
+    // IMPORTANT: the read here must stay side-effect-free. React 18
+    // StrictMode calls useState initializer functions TWICE on mount to
+    // surface impure code - if this initializer also cleared sessionStorage,
+    // the first call would read the real context and clear it, then the
+    // second call would read nothing and React would keep THAT result,
+    // silently breaking every auto-fill in development. The clear is done
+    // separately below in a useEffect instead, where running twice is
+    // harmless (clearing an already-cleared key is a no-op).
+    const hadContext = useRef(false);
+    const [pendingCtx, setPendingCtx] = useState(() => {
+        const ctx = getRfiContext(); // pure read only - no clearRfiContext() here
+        if (ctx) hadContext.current = true;
+        return ctx;
+    });
+    useEffect(() => {
+        clearRfiContext();
+    }, []);
 
     useEffect(() => {
         Promise.all([
@@ -129,6 +180,83 @@ export default function WorkRFI() {
             .then(data => setBoqItems(Array.isArray(data) ? data : []))
             .catch(() => setBoqItems([]));
     }, [form.boqItemRequired, form.contract]);
+
+    // ── auto-fill step 1: Project, by id, once /rfi/api/projects resolves ──
+    useEffect(() => {
+        if (!pendingCtx || !pendingCtx.project || !projects.length || form.project) return;
+        const hit = projects.find(p => String(p.project_id ?? p.id) === String(pendingCtx.project));
+        if (hit) handleChange("project", String(hit.project_id ?? hit.id));
+        setPendingCtx(prev => (prev ? { ...prev, project: null } : prev));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [projects]);
+
+    // ── auto-fill step 2: Contract, by id if the backend ever populates it ──
+    useEffect(() => {
+        if (!pendingCtx || !pendingCtx.contract || !contracts.length || form.contract) return;
+        const hit =
+            contracts.find(c => String(c.contract_id ?? c.id) === String(pendingCtx.contract)) ||
+            findByName(contracts, pendingCtx.contract, ["name", "contract_name"]);
+        if (hit) handleChange("contract", idOf(hit, ["contract_id", "id"]));
+        setPendingCtx(prev => (prev ? { ...prev, contract: null } : prev));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [contracts]);
+
+    // ── auto-fill step 3: Structure Type, by name (best-effort - see note above) ──
+    useEffect(() => {
+        if (!pendingCtx || !pendingCtx.structureType || !structureTypes.length || form.structureType) return;
+        const hit = findByName(structureTypes, pendingCtx.structureType, ["name", "structure_type_name"]);
+        if (hit) handleChange("structureType", idOf(hit, ["id", "structure_type_id"]));
+        setPendingCtx(prev => (prev ? { ...prev, structureType: null } : prev));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [structureTypes]);
+
+    // ── auto-fill step 4: Structure, by name (high-confidence - same DB field on both sides) ──
+    useEffect(() => {
+        if (!pendingCtx || !pendingCtx.structure || !structures.length || form.structure) return;
+        const hit = findByName(structures, pendingCtx.structure, ["name", "structure_name"]);
+        if (hit) handleChange("structure", idOf(hit, ["id", "structure_id"]));
+        setPendingCtx(prev => (prev ? { ...prev, structure: null } : prev));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [structures]);
+
+    // ── auto-fill step 5: Component, resolved indirectly - we only have an
+    // Element name from the viewer, so search each component's own element
+    // list and pick the first component whose elements contain a match ──
+    useEffect(() => {
+        if (!pendingCtx || !pendingCtx.element || !components.length || form.component) return;
+        let cancelled = false;
+        (async () => {
+            for (const c of components) {
+                const cid = idOf(c, ["id", "component_id"]);
+                if (!cid) continue;
+                try {
+                    const res = await fetch(`${API_BASE_URL}/rfi/api/elements?componentId=${cid}`);
+                    const list = await res.json();
+                    const hit = findByName(Array.isArray(list) ? list : [], pendingCtx.element, ["name", "element_name"]);
+                    if (hit && !cancelled) {
+                        handleChange("component", cid);
+                        break;
+                    }
+                } catch {
+                    // try the next component
+                }
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [components]);
+
+    // ── auto-fill step 6: Element, by name, once the real cascading effect
+    // above has fetched the elements for the component step 5 landed on ──
+    useEffect(() => {
+        if (!pendingCtx || !pendingCtx.element || !elements.length || form.element) return;
+        const hit = findByName(elements, pendingCtx.element, ["name", "element_name"]);
+        if (hit) handleChange("element", idOf(hit, ["id", "element_id"]));
+        setPendingCtx(prev => (prev ? { ...prev, element: null } : prev));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [elements]);
 
     const handleChange = (field, value) => {
         setForm(prev => {
@@ -293,6 +421,12 @@ export default function WorkRFI() {
             </div>
 
             <div className="innerPage">
+
+                {hadContext.current && (
+                    <div className={styles.prefillNote}>
+                        Pre-filled from the 3D bridge viewer — please double-check the selections below before submitting.
+                    </div>
+                )}
 
                 {/* ── Row 1: Project / Contract / Structure Type ── */}
                 <div className="form-row">
