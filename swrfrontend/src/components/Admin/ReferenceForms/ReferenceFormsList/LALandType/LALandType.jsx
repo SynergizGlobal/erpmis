@@ -12,6 +12,10 @@ export default function LALandType() {
 	const [value, setValue] = useState("");
 	const [oldValue, setOldValue] = useState("");
 
+	const [errors, setErrors] = useState({
+		value: ""
+	});
+
 	/* ================= LOAD LA CATEGORY ================= */
 	const fetchLALandType = async () => {
 		try {
@@ -92,21 +96,64 @@ export default function LALandType() {
 		setMode("add");
 		setValue("");
 		setOldValue("");
+		setErrors({ value: "" });
 		setShowModal(true);
 	};
-
 	/* ================= EDIT ================= */
 	const handleEditClick = item => {
 		setMode("edit");
 		setValue(item.la_category);
 		setOldValue(item.la_category);
+		setErrors({ value: "" });
 		setShowModal(true);
 	};
 
+	const validateForm = () => {
+		let isValid = true;
+
+		const newErrors = {
+			value: ""
+		};
+
+		const newValue = value.trim();
+
+		// Required validation
+		if (!newValue) {
+			newErrors.value = "Type of Land is required";
+			isValid = false;
+		}
+
+		// Duplicate validation (case-insensitive)
+		else {
+			const duplicate = data.some(item => {
+				// Ignore current record while editing
+				if (
+					mode === "edit" &&
+					item.la_category.toLowerCase() === oldValue.toLowerCase()
+				) {
+					return false;
+				}
+
+				return (
+					item.la_category.toLowerCase() ===
+					newValue.toLowerCase()
+				);
+			});
+
+			if (duplicate) {
+				newErrors.value = "Type of Land already exists";
+				isValid = false;
+			}
+		}
+
+		setErrors(newErrors);
+		return isValid;
+	};
 	/* ================= SAVE ================= */
 	const handleSave = async () => {
-		if (!value.trim()) return;
-
+		if (!validateForm()) {
+			return;
+		}
 		const url =
 			mode === "add"
 				? "/add-la-category"
@@ -275,7 +322,7 @@ export default function LALandType() {
 					</div>
 
 					<div className={styles.footerText}>
-					Showing {filteredData.length} entries of {filteredData.length} entries
+						Showing {filteredData.length} entries of {filteredData.length} entries
 					</div>
 				</div>
 			</div>
@@ -292,8 +339,12 @@ export default function LALandType() {
 							</span>
 							<span
 								className={styles.close}
-								onClick={() => setShowModal(false)}
-							>
+								onClick={() => {
+									setShowModal(false);
+									setValue("");
+									setOldValue("");
+									setErrors({ value: "" });
+								}}							>
 								✕
 							</span>
 						</div>
@@ -303,10 +354,17 @@ export default function LALandType() {
 								type="text"
 								placeholder="Type of Land"
 								value={value}
-								onChange={e =>
-									setValue(e.target.value)
-								}
+								onChange={e => {
+									setValue(e.target.value);
+									setErrors({ value: "" });
+								}}
 							/>
+
+							{errors.value && (
+								<span className={styles.errorText}>
+									{errors.value}
+								</span>
+							)}
 
 							<div className={styles.modalActions}>
 								<button
@@ -317,9 +375,12 @@ export default function LALandType() {
 								</button>
 								<button
 									className="btn btn-white"
-									onClick={() =>
-										setShowModal(false)
-									}
+									onClick={() => {
+										setShowModal(false);
+										setValue("");
+										setOldValue("");
+										setErrors({ value: "" });
+									}}
 								>
 									CANCEL
 								</button>

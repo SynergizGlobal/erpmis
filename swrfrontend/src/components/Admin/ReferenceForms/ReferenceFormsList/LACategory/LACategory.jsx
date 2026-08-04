@@ -13,6 +13,10 @@ export default function LACategory() {
 	const [value, setValue] = useState("");
 	const [oldValue, setOldValue] = useState("");
 
+	const [errors, setErrors] = useState({
+		category: ""
+	});
+
 	/* ================= LOAD ================= */
 
 	const fetchCategories = async () => {
@@ -56,35 +60,75 @@ export default function LACategory() {
 	/* ================= ADD ================= */
 
 	const handleAddClick = () => {
-
 		setMode("add");
 		setValue("");
 		setOldValue("");
-		setShowModal(true);
 
+		setErrors({
+			category: ""
+		});
+
+		setShowModal(true);
 	};
 
 	/* ================= EDIT ================= */
 
 	const handleEditClick = item => {
-
 		setMode("edit");
 		setValue(item.land_Type);
 		setOldValue(item.land_Type);
-		setShowModal(true);
 
+		setErrors({
+			category: ""
+		});
+
+		setShowModal(true);
+	};
+
+	const validateCategory = () => {
+		const category = value.trim();
+
+		// Required validation
+		if (!category) {
+			setErrors({
+				category: "Category is required"
+			});
+			return false;
+		}
+
+		// Duplicate validation
+		const duplicate = data.some(item => {
+			// Ignore current record while editing
+			if (
+				mode === "edit" &&
+				item.land_Type.toLowerCase() === oldValue.toLowerCase()
+			) {
+				return false;
+			}
+
+			return item.land_Type.toLowerCase() === category.toLowerCase();
+		});
+
+		if (duplicate) {
+			setErrors({
+				category: `"${category}" already exists`
+			});
+			return false;
+		}
+
+		setErrors({
+			category: ""
+		});
+
+		return true;
 	};
 
 	/* ================= SAVE ================= */
 
 	const handleSave = async () => {
 
-		if (!value.trim()) {
-
-			alert("Category is required");
-
+		if (!validateCategory()) {
 			return;
-
 		}
 
 		try {
@@ -369,8 +413,15 @@ export default function LACategory() {
 
 							<span
 								className={styles.close}
-								onClick={() => setShowModal(false)}
-							>
+								onClick={() => {
+									setShowModal(false);
+									setValue("");
+									setOldValue("");
+
+									setErrors({
+										category: ""
+									});
+								}}							>
 
 								✕
 
@@ -384,10 +435,22 @@ export default function LACategory() {
 								type="text"
 								placeholder="Category"
 								value={value}
-								onChange={(e) =>
-									setValue(e.target.value)
-								}
+								onChange={(e) => {
+									setValue(e.target.value);
+
+									if (errors.category) {
+										setErrors({
+											category: ""
+										});
+									}
+								}}
 							/>
+
+							{errors.category && (
+								<span className={styles.errorText}>
+									{errors.category}
+								</span>
+							)}
 
 							<div className={styles.modalActions}>
 
@@ -404,9 +467,15 @@ export default function LACategory() {
 
 								<button
 									className="btn btn-white"
-									onClick={() =>
-										setShowModal(false)
-									}
+									onClick={() => {
+										setShowModal(false);
+										setValue("");
+										setOldValue("");
+
+										setErrors({
+											category: ""
+										});
+									}}
 								>
 
 									CANCEL

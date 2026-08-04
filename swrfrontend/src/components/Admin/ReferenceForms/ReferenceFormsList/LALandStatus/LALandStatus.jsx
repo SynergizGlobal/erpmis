@@ -11,6 +11,9 @@ export default function LALandStatus() {
 	const [mode, setMode] = useState("add");
 	const [value, setValue] = useState("");
 	const [oldValue, setOldValue] = useState("");
+	const [errors, setErrors] = useState({
+		status: ""
+	});
 
 	/* ================= LOAD STATUS + COUNT ================= */
 	const fetchLALandStatus = async () => {
@@ -56,7 +59,7 @@ export default function LALandStatus() {
 
 	/* ================= FILTER ================= */
 	const filteredData = data.filter(item =>
-		item.la_land_status
+		(item.la_land_status || "")
 			.toLowerCase()
 			.includes(search.toLowerCase())
 	);
@@ -66,6 +69,11 @@ export default function LALandStatus() {
 		setMode("add");
 		setValue("");
 		setOldValue("");
+
+		setErrors({
+			status: ""
+		});
+
 		setShowModal(true);
 	};
 
@@ -74,13 +82,55 @@ export default function LALandStatus() {
 		setMode("edit");
 		setValue(item.la_land_status);
 		setOldValue(item.la_land_status);
+
+		setErrors({
+			status: ""
+		});
+
 		setShowModal(true);
 	};
 
+	const validateStatus = () => {
+	const newValue = value.trim().toLowerCase();
+	const old = oldValue.trim().toLowerCase();
+
+	if (!newValue) {
+		setErrors({
+			status: "Status is required"
+		});
+		return false;
+	}
+
+	const duplicate = data.some(item => {
+		const existing = (item.la_land_status || "")
+			.trim()
+			.toLowerCase();
+
+		// Ignore the current record while editing
+		if (mode === "edit" && existing === old) {
+			return false;
+		}
+
+		return existing === newValue;
+	});
+
+	if (duplicate) {
+		setErrors({
+			status: `"${value.trim()}" already exists`
+		});
+		return false;
+	}
+
+	setErrors({
+		status: ""
+	});
+	return true;
+};
 	/* ================= SAVE ================= */
 	const handleSave = async () => {
-		if (!value.trim()) return;
-
+		if (!validateStatus()) {
+			return;
+		}
 		try {
 			const url =
 				mode === "add"
@@ -111,13 +161,13 @@ export default function LALandStatus() {
 			const json = await res.json();
 			console.log(json);
 
-				if (json.status === "SUCCESS") {
-					alert(json.message);
-					setShowModal(false);
-					fetchLALandStatus();
-				} else {
-					alert(json.message || "Operation failed");
-				}
+			if (json.status === "SUCCESS") {
+				alert(json.message);
+				setShowModal(false);
+				fetchLALandStatus();
+			} else {
+				alert(json.message || "Operation failed");
+			}
 		} catch (err) {
 			console.error("Save failed", err);
 			alert("Server error. Try again.");
@@ -252,8 +302,15 @@ export default function LALandStatus() {
 							</span>
 							<span
 								className={styles.close}
-								onClick={() => setShowModal(false)}
-							>
+								onClick={() => {
+									setShowModal(false);
+									setValue("");
+									setOldValue("");
+
+									setErrors({
+										status: ""
+									});
+								}}							>
 								✕
 							</span>
 						</div>
@@ -263,17 +320,36 @@ export default function LALandStatus() {
 								type="text"
 								placeholder="Status"
 								value={value}
-								onChange={e => setValue(e.target.value)}
-							/>
+								onChange={e => {
+									setValue(e.target.value);
 
+									if (errors.status) {
+										setErrors({
+											status: ""
+										});
+									}
+								}}
+							/>
+							{errors.status && (
+								<span className={styles.errorText}>
+									{errors.status}
+								</span>
+							)}
 							<div className={styles.modalActions}>
 								<button className="btn btn-primary" onClick={handleSave}>
 									{mode === "add" ? "ADD" : "UPDATE"}
 								</button>
 								<button
 									className="btn btn-white"
-									onClick={() => setShowModal(false)}
-								>
+									onClick={() => {
+										setShowModal(false);
+										setValue("");
+										setOldValue("");
+
+										setErrors({
+											status: ""
+										});
+									}}								>
 									CANCEL
 								</button>
 							</div>

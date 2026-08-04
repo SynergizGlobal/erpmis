@@ -36,22 +36,37 @@ public class LACategoryDaoImpl implements LACategoryDao{
 
 	@Override
 	public boolean addLACategory(TrainingType obj) throws Exception {
-		boolean flag = false;
-		try {
-			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
-			String insertQry = "INSERT INTO la_category"
-					+ "( la_category) VALUES (:la_category)";
-			
-			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			int count = namedParamJdbcTemplate.update(insertQry, paramSource);			
-			if(count > 0) {
-				flag = true;
-			}
-		}catch(Exception e){ 
-			e.printStackTrace();
-			throw new Exception(e);
-		}
-		return flag;
+	    boolean flag = false;
+
+	    try {
+	        NamedParameterJdbcTemplate jdbc = new NamedParameterJdbcTemplate(dataSource);
+
+	        // Check duplicate (case-insensitive)
+	        String checkQuery =
+	            "SELECT COUNT(*) FROM la_category WHERE LOWER(la_category) = LOWER(:la_category)";
+
+	        BeanPropertySqlParameterSource params =
+	                new BeanPropertySqlParameterSource(obj);
+
+	        Integer count = jdbc.queryForObject(checkQuery, params, Integer.class);
+
+	        if (count != null && count > 0) {
+	            throw new Exception("Category already exists");
+	        }
+
+	        String insertQry =
+	            "INSERT INTO la_category (la_category) VALUES (:la_category)";
+
+	        int rows = jdbc.update(insertQry, params);
+
+	        flag = rows > 0;
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        throw e;
+	    }
+
+	    return flag;
 	}
 
 	@Override

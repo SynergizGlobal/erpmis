@@ -62,6 +62,18 @@ export default function LandAcquisitionExecutives() {
 		setExecutiveRows(updated);
 	};
 
+	const assignedExecutives =
+		selectedProject && mode === "add"
+			? rows
+				.filter(
+					r => String(r.project_id_fk) === String(selectedProject)
+				)
+				.flatMap(r =>
+					r.user_id
+						? r.user_id.split(",").map(id => id.trim())
+						: []
+				)
+			: [];
 	/* ================= ADD ================= */
 	const handleAdd = () => {
 		setMode("add");
@@ -84,14 +96,38 @@ export default function LandAcquisitionExecutives() {
 
 	/* ================= SAVE ================= */
 	const handleSave = async () => {
-		const cleanedExecutives = [...new Set(executiveRows.filter(Boolean))];
+		const cleanedExecutives = [
+			...new Set(executiveRows.filter(v => v))
+		];
 
 		if (!selectedProject || cleanedExecutives.length === 0) {
 			alert("Please select Project and at least one Executive");
 			return;
 		}
 
-		// ✅ DAO EXPECTS ARRAYS
+		// Check already assigned executives
+		const existingExecutives = rows
+			.filter(r => String(r.project_id_fk) === String(selectedProject))
+			.flatMap(r =>
+				r.user_id
+					? r.user_id.split(",").map(id => id.trim())
+					: []
+			);
+
+		const duplicateExecutives = cleanedExecutives.filter(id =>
+			existingExecutives.includes(id)
+		);
+
+		if (duplicateExecutives.length > 0) {
+			const names = duplicateExecutives.map(id => {
+				const user = users.find(u => String(u.user_id) === id);
+				return user ? user.user_name : id;
+			});
+
+			alert(`${names.join(", ")} already assigned to this project.`);
+			return;
+		}
+
 		const payload = {
 			project_id_fks: [selectedProject],
 			executive_user_id_fks: [cleanedExecutives.join(",")]
@@ -109,7 +145,9 @@ export default function LandAcquisitionExecutives() {
 		try {
 			const res = await fetch(`${API_BASE_URL}${url}`, {
 				method: "POST",
-				headers: { "Content-Type": "application/json" },
+				headers: {
+					"Content-Type": "application/json"
+				},
 				body: JSON.stringify(payload)
 			});
 
@@ -123,11 +161,10 @@ export default function LandAcquisitionExecutives() {
 				alert(json.message || "Operation failed");
 			}
 		} catch (err) {
-			console.error("Save failed", err);
-			alert("Server error. Please try again.");
+			console.error(err);
+			alert("Server error");
 		}
 	};
-
 
 	/* ================= JSX ================= */
 	return (
@@ -263,20 +300,26 @@ export default function LandAcquisitionExecutives() {
 												<option value="">
 													Select Executive
 												</option>
-												{users.map(u => (
-													<option
-														key={u.user_id}
-														value={u.user_id}
-														disabled={
-															executiveRows.includes(
-																u.user_id
-															) &&
-															u.user_id !== v
-														}
-													>
-														{u.designation} - {u.user_name}
-													</option>
-												))}
+												{users.map(u => {
+													const selectedInCurrentForm =
+														executiveRows.includes(String(u.user_id)) &&
+														String(u.user_id) !== String(v);
+
+													const alreadyAssigned =
+														mode === "add" &&
+														assignedExecutives.includes(String(u.user_id));
+
+													return (
+														<option
+															key={u.user_id}
+															value={u.user_id}
+															disabled={selectedInCurrentForm || alreadyAssigned}
+														>
+															{u.designation} - {u.user_name}
+															{alreadyAssigned ? " (Already Assigned)" : ""}
+														</option>
+													);
+												})}
 											</select>
 
 											{executiveRows.length > 1 && (
