@@ -16,7 +16,9 @@ export default function CameraCapture({
 	// Start camera
 	const startCamera = async () => {
 		try {
-			stopCamera();
+			// stopCamera();
+
+			 if (streamRef.current) return;
 
 			const mediaStream = await navigator.mediaDevices.getUserMedia({
 				video: { facingMode }
@@ -26,28 +28,44 @@ export default function CameraCapture({
 
 			if (videoRef.current) {
 				videoRef.current.srcObject = mediaStream;
-				await videoRef.current.play();
+
+				videoRef.current.onloadedmetadata = async () => {
+					try {
+						await videoRef.current.play();
+					} catch (e) {
+						console.error("Video play error", e);
+					}
+				};
 			}
 		} catch (err) {
-			console.error('Camera error:', err);
-			alert('Camera access denied or not supported.');
+			console.error(err);
 
-			handleCancel();
+			if (
+				err.name === "NotAllowedError" ||
+				err.name === "PermissionDeniedError"
+			) {
+				alert("Camera permission denied.");
+			} else {
+				console.error("Camera startup error", err);
+			}
 		}
 	};
 
 	// Stop camera completely
 	const stopCamera = () => {
-		if (streamRef.current) {
-			streamRef.current.getTracks().forEach((track) => {
-				track.stop();
-			});
-
-			streamRef.current = null;
-		}
 
 		if (videoRef.current) {
+			videoRef.current.pause();
+
 			videoRef.current.srcObject = null;
+
+			videoRef.current.onloadedmetadata = null;
+		}
+
+		if (streamRef.current) {
+			streamRef.current.getTracks().forEach(track => track.stop());
+
+			streamRef.current = null;
 		}
 	};
 
@@ -112,6 +130,7 @@ export default function CameraCapture({
 						<video
 							ref={videoRef}
 							autoPlay
+							muted
 							playsInline
 							className="camera-video"
 						/>

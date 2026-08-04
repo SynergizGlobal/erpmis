@@ -118,18 +118,23 @@ export default function QualitySafetyRFI() {
     };
 
     return (
-        <div className={styles.pageWrapper}>
-            <div className={styles.formCard}>
+        <div className="card">
 
-                <h2 className={styles.title}>Quality/Safety RFI</h2>
+            <div className="formHeading">
+                <h2 className="center-align">
+                    Quality/Safety RFI
+                </h2>
+            </div>
+
+            <div className="innerPage">
 
                 {/* ── Row 1: Project / Contract / Structure Type ── */}
-                <div className={styles.grid}>
+                <div className="form-row">
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Project *</label>
+                    <div className="form-field">
+                        <label>Project *</label>
                         <select
-                            className={styles.select}
+                            className="form-control"
                             value={form.project}
                             onChange={e => handleChange("project", e.target.value)}
                         >
@@ -142,10 +147,10 @@ export default function QualitySafetyRFI() {
                         </select>
                     </div>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Contract *</label>
+                    <div className="form-field">
+                        <label>Contract *</label>
                         <select
-                            className={styles.select}
+                            className="form-control"
                             value={form.contract}
                             onChange={e => handleChange("contract", e.target.value)}
                         >
@@ -158,10 +163,10 @@ export default function QualitySafetyRFI() {
                         </select>
                     </div>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Structure Type *</label>
+                    <div className="form-field">
+                        <label>Structure Type *</label>
                         <select
-                            className={styles.select}
+                            className="form-control"
                             value={form.structureType}
                             onChange={e => handleChange("structureType", e.target.value)}
                         >
@@ -174,14 +179,12 @@ export default function QualitySafetyRFI() {
                         </select>
                     </div>
 
-                </div>
 
                 {/* ── RFI Description ── */}
-                <div className={styles.gridSingle}>
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>RFI Description *</label>
+                    <div className="form-field">
+                        <label>RFI Description *</label>
                         <select
-                            className={styles.select}
+                            className="form-control"
                             value={form.rfiDescription}
                             onChange={e => handleChange("rfiDescription", e.target.value)}
                             disabled={!form.structureType}
@@ -194,15 +197,14 @@ export default function QualitySafetyRFI() {
                             ))}
                         </select>
                     </div>
-                </div>
 
                 {/* ── Action / Type of RFI / Contractor Representative ── */}
-                <div className={styles.grid}>
+                
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Action *</label>
+                    <div className="form-field">
+                        <label>Action *</label>
                         <input
-                            className={styles.input}
+                            className="form-control"
                             type="text"
                             placeholder="Action"
                             value={form.action}
@@ -210,10 +212,10 @@ export default function QualitySafetyRFI() {
                         />
                     </div>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Type of RFI</label>
+                    <div className="form-field">
+                        <label>Type of RFI</label>
                         <select
-                            className={styles.select}
+                            className="form-control"
                             value={form.typeOfRfi}
                             onChange={e => handleChange("typeOfRfi", e.target.value)}
                         >
@@ -226,10 +228,10 @@ export default function QualitySafetyRFI() {
                         </select>
                     </div>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Name of Contractor's Representative *</label>
+                    <div className="form-field">
+                        <label>Name of Contractor's Representative *</label>
                         <select
-                            className={styles.select}
+                            className="form-control"
                             value={form.contractorRepresentative}
                             onChange={e => handleChange("contractorRepresentative", e.target.value)}
                         >
@@ -242,47 +244,50 @@ export default function QualitySafetyRFI() {
                         </select>
                     </div>
 
-                </div>
 
                 {/* ── Date of Submission / Time / Date of Inspection ── */}
-                <div className={styles.grid}>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Date of Submission of RFI *</label>
+                    <div className="form-field">
+                        <label>Date of Submission of RFI *</label>
                         <input
-                            className={styles.input}
+                            className="form-control"
                             type="date"
                             value={form.dateOfSubmission}
                             onChange={e => handleChange("dateOfSubmission", e.target.value)}
                         />
                     </div>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Time of Inspection *</label>
+                    <div className="form-field">
+                        <label>Time of Inspection *</label>
                         <input
-                            className={styles.input}
+                            className="form-control"
                             type="time"
                             value={form.timeOfInspection}
                             onChange={e => handleChange("timeOfInspection", e.target.value)}
                         />
                     </div>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Date of Inspection *</label>
+                    <div className="form-field">
+                        <label>Date of Inspection *</label>
                         <input
-                            className={styles.input}
+                            className="form-control"
                             type="date"
                             value={form.dateOfInspection}
                             onChange={e => handleChange("dateOfInspection", e.target.value)}
                         />
                     </div>
 
+                    <div className="form-field"></div>
+
+                    <div className="form-field"></div>
+
                 </div>
 
                 {/* ── Description ── */}
-                <div className={styles.descriptionWrap}>
+                <div className="form-field">
+                    <label>Description</label>
                     <textarea
-                        className={styles.descriptionBox}
+                        className="form-control"
                         placeholder="Add Description"
                         value={form.description}
                         onChange={e => handleChange("description", e.target.value)}
@@ -307,7 +312,6 @@ export default function QualitySafetyRFI() {
                         Cancel
                     </button>
                 </div>
-
             </div>
         </div>
     );

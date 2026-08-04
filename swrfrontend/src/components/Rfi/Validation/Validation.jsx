@@ -4,10 +4,13 @@ import jsPDF from 'jspdf';
 import { PDFDocument } from 'pdf-lib';
 import autoTable from 'jspdf-autotable';
 import "jspdf-autotable";
-import './Validation.css';
+import styles from './Validation.css';
 import Select from "react-select";
 
 import { API_BASE_URL } from "../../../config";
+
+import viewIcon from "../../../assets/images/rfi/view.png";
+import downloadIcon from "../../../assets/images/rfi/download-arrow.png"
 
 
 const getExtension = (filename) => {
@@ -34,12 +37,14 @@ export default function Validation() {
 	const [commentsList, setCommentList] = useState({});
 	const [submittingList, setSubmittingList] = useState({});
 
+	const [rfiTypeOptions, setRfiTypeOptions] = useState([]);
 	const [projectOptions, setProjectOptions] = useState([]);
 	const [contractOptions, setContractOptions] = useState([]);
 
 	const [formState, setFormState] = useState({
+		rfiType: "",
 		project: "",
-		contract: ""
+		contract: "",
 	});
 
 	const canValidate = isITAdmin || isDyHOD;
@@ -104,6 +109,27 @@ export default function Validation() {
 	}, []);
 
 	
+	const loadRfiType = async (project = "") => {
+		try {
+			const res = await axios.get(
+				`${API_BASE_URL}/api/validation/filter-rfi-type`,
+				{
+					params: { project },
+					withCredentials: true
+				}
+			);
+
+			setRfiTypeOptions(
+				(res.data || []).map(item => ({
+					value: item,
+					label: item
+				}))
+			);
+		} catch (err) {
+			console.error("Error loading Rfi Type:", err);
+		}
+	};
+	
 	const loadProjects = async (contract = "") => {
 		try {
 			const res = await axios.get(
@@ -149,6 +175,7 @@ export default function Validation() {
 	};
 	
 	useEffect(() => {
+		loadRfiType("");
 		loadProjects("");
 		loadContracts("");
 	}, []);
@@ -157,6 +184,7 @@ export default function Validation() {
 
 		setFormState(prev => ({
 			...prev,
+			rfiType: "",
 			project: "",
 			contract: ""
 		}));
@@ -164,6 +192,7 @@ export default function Validation() {
 		setSearchText('');
 
 		await Promise.all([
+			loadRfiType(""),
 			loadProjects(""),
 			loadContracts("")
 		]);
@@ -340,7 +369,7 @@ export default function Validation() {
 		
 		
 		
-		const logoUrl = "/images/wcrlogo.png";
+		const logoUrl = "../../../assets/images/rfi/swrlogo.png";
 
 		let logo = null;
 
@@ -1042,6 +1071,7 @@ export default function Validation() {
 			const comments = (commentsList[originalIndex] || "").toLowerCase();
 			const rfiId = (rfi.stringRfiId || "").toLowerCase();
 
+			const rfiType = (rfi.rfiType || "").toLowerCase();
 			const projectName = (rfi.projectName || "").toLowerCase();
 			const contractName = (rfi.contractName || "").toLowerCase();
 
@@ -1054,7 +1084,11 @@ export default function Validation() {
 				status.includes(search) ||
 				comments.includes(search);
 
-			const matchesProject =
+			const matchesRfiType =
+				!formState.rfiType ||
+				rfiType === formState.rfiType.toLowerCase();
+
+				const matchesProject =
 				!formState.project ||
 				projectName === formState.project.toLowerCase();
 
@@ -1064,6 +1098,7 @@ export default function Validation() {
 
 			return (
 				matchesSearch &&
+				matchesRfiType &&
 				matchesProject &&
 				matchesContract
 			);
@@ -1081,20 +1116,55 @@ export default function Validation() {
 
 
 	return (
-		<div className="dashboard validation">
+			<div className={`validation ${styles.container}`}>
 
-			<div className="right">
-				<div className="dashboard-main">
-					<div>
-						<h2 className="validation-heading">
-							{canValidate ? "RFI VALIDATION" : "RFI LIST"}
-						</h2>
+				<div className="pageHeading">
+					<h2 className="validation-heading">
+						{canValidate ? "RFI VALIDATION" : "RFI LIST"}
+					</h2>
 
-							<div className="filters">
-								<div className="form-row">
+					<div className="rightBtns">
+						&nbsp;
+					</div>
+				</div>
+
+						<div className="innerPage">
+							<div className="filterRow">
+
+									<div className="filterOptions">
+										<label>Rfi Type:</label>
+
+										<Select
+											options={rfiTypeOptions}
+											isClearable
+											placeholder="Select Rfi Type"
+											value={
+												formState.rfiType
+													? {
+															value: formState.rfiType,
+															label: formState.rfiType,
+													  }
+													: null
+											}
+											onChange={async (selected) => {
+												const rfiType = selected?.value || "";
+
+												setFormState((prev) => ({
+													...prev,
+													rfiType,
+												}));
+
+												if (rfiType) {
+													await loadProjects(rfiType);
+												} else {
+													await loadProjects("");
+												}
+											}}
+										/>
+									</div>
 
 									{/* Project */}
-									<div className="form-fields flex-2">
+									<div className="filterOptions">
 										<label>Project:</label>
 
 										<Select
@@ -1127,7 +1197,7 @@ export default function Validation() {
 									</div>
 
 									{/* Contract */}
-									<div className="form-fields flex-2">
+									<div className="filterOptions">
 										<label>Contract:</label>
 
 										<Select
@@ -1159,17 +1229,14 @@ export default function Validation() {
 										/>
 									</div>
 
-									<div className="reset-button-wrapper">
 										<button
 											type="button"
-											className="reset-button"
+											className="btn btn-2 btn-primary"
 											onClick={handleClearFilters}
 										>
 											Clear Filters
 										</button>
-									</div>
 
-								</div>
 							</div>
 
 						<div className="table-header">
@@ -1211,6 +1278,7 @@ export default function Validation() {
 						<table className="validation-table datatable" border={1} >
 							<thead>
 								<tr>
+									<th>Rfi Type</th>
 									<th>RFI ID</th>
 									<th>Preview</th>
 									<th>Download</th>
@@ -1239,11 +1307,12 @@ export default function Validation() {
 
 											return (
 												<tr key={globalIndex}>
+													<td>{rfi.rfiType}</td>
 													<td>{rfi.stringRfiId}</td>
 
 													<td>
 														<button
-															className="icon-btn"
+															className="btn btn-transparent"
 															onClick={() =>
 																fetchPreview(
 																	rfi.longRfiId
@@ -1251,7 +1320,7 @@ export default function Validation() {
 															}
 														>
 															<img
-																src="/images/view.png"
+																src={viewIcon}
 																alt="View"
 																className="view-icon"
 															/>
@@ -1260,7 +1329,7 @@ export default function Validation() {
 
 													<td>
 														<button
-															className="icon-btn"
+															className="btn btn-transparent"
 															onClick={() =>
 																downloadPDFWithDetails(
 																	rfi.longRfiId,
@@ -1269,7 +1338,7 @@ export default function Validation() {
 															}
 														>
 															<img
-																src="/images/download-arrow.png"
+																src={downloadIcon}
 																alt="Download"
 																className="download-icon"
 															/>
@@ -2151,8 +2220,6 @@ export default function Validation() {
 				</div>
 			)}
 
-		</div>
-								</div >
 							</div >
 						);
 }

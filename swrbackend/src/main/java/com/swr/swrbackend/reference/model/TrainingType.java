@@ -60,6 +60,31 @@ public class TrainingType {
 	private List<String> access_user_types, access_user_roles, access_users;
 	private String drawing_code_new;
 	private String drawing_code_old;
+	
+	private List<TrainingType> approvalAuthorityList,departmentList;
+	 
+	private String old_approval_authority;
+	private String old_department;
+
+	private int approval_order;
+	
+	public int getApproval_order() {
+		return approval_order;
+	}
+
+	public void setApproval_order(int approval_order) {
+		this.approval_order = approval_order;
+	}
+
+	public int getMatrix_id() {
+		return matrix_id;
+	}
+
+	public void setMatrix_id(int matrix_id) {
+		this.matrix_id = matrix_id;
+	}
+
+	private int matrix_id;
 
 	@JsonProperty("oldValue")
 	@JsonAlias({"old_value","value_old"})
@@ -119,6 +144,38 @@ public class TrainingType {
 
 	public void setDashboard_sub_menu_id_fk(String dashboard_sub_menu_id_fk) {
 		this.dashboard_sub_menu_id_fk = dashboard_sub_menu_id_fk;
+	}
+	
+	public List<TrainingType> getApprovalAuthorityList() {
+		return approvalAuthorityList;
+	}
+
+	public void setApprovalAuthorityList(List<TrainingType> approvalAuthorityList) {
+		this.approvalAuthorityList = approvalAuthorityList;
+	}
+
+	public List<TrainingType> getDepartmentList() {
+		return departmentList;
+	}
+
+	public void setDepartmentList(List<TrainingType> departmentList) {
+		this.departmentList = departmentList;
+	}
+
+	public String getOld_approval_authority() {
+	    return old_approval_authority;
+	}
+
+	public void setOld_approval_authority(String old_approval_authority) {
+	    this.old_approval_authority = old_approval_authority;
+	}
+
+	public String getOld_department() {
+	    return old_department;
+	}
+
+	public void setOld_department(String old_department) {
+	    this.old_department = old_department;
 	}
 
 	public String getRow_type() {

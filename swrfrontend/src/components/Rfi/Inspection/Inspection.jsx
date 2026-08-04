@@ -52,9 +52,14 @@ const Inspection = () => {
 	
 	const [isFetchingEngineer, setIsFetchingEngineers] = useState(false);
 
-	
+	const [rfiTypeOptions, setRfiTypeOptions] = useState([]);
 	const [projectOptions, setProjectOptions] = useState([]);
 	const [contractOptions, setContractOptions] = useState([]);
+	const [structureTypeOptions, setStructureTypeOptions] = useState([]);
+	const [structureOptions, setStructureOptions] = useState([]);
+	const [itemOptions, setItemOptions] = useState([]);
+	const [materialOptions, setMaterialOptions] = useState([]);
+	const [qualitySafetyOptions, setQualitySafetyOptions] = useState([]);
 	const [searchText, setSearchText] = useState("");
 	
 	const isITAdmin = userRole === "it admin";
@@ -65,8 +70,14 @@ const Inspection = () => {
 	const accessToAssignExecutive = isITAdmin || isDataAdmin || isDyHOD ;
 
 	const [formState, setFormState] = useState({
+		rfiType: "",
 		project: "",
-		contract: ""
+		contract: "",
+		structureType: "",
+		structure: "",
+		item: "",
+		material: "",
+		qualitySafety: ""
 	});
 	
 
@@ -423,7 +434,26 @@ const Inspection = () => {
 
 	
 	
-	
+	const loadRfiType = async (project = "") => {
+	    try {
+	        const res = await axios.get(
+	            `${API_BASE_URL}/rfi/rfi-type`,
+	            {
+	                params: { project, requestedFormName: "Inspection" },
+	                withCredentials: true,
+	            }
+	        );
+
+	        setRfiTypeOptions(
+	            (res.data || []).map((p) => ({
+	                value: p,
+	                label: p,
+	            }))
+	        );
+	    } catch (err) {
+	        console.error("RFI type filter error", err);
+	    }
+	};
 	
 	const loadProjects = async (contract = "") => {
 	    try {
@@ -468,11 +498,122 @@ const Inspection = () => {
 	        console.error("Contract filter error", err);
 	    }
 	};
+
+	const loadStructureType = async (project = "") => {
+	    try {
+	        const res = await axios.get(
+	            `${API_BASE_URL}/rfi/filter-structure-type`,
+	            {
+	                params: { project, requestedFormName: "Inspection" },
+	                withCredentials: true,
+	            }
+	        );
+
+	        setStructureTypeOptions(
+	            (res.data || []).map((c) => ({
+	                value: c,
+	                label: c,
+	            }))
+	        );
+	    } catch (err) {
+	        console.error("Structure type filter error", err);
+	    }
+	};
+
+	const loadStructure = async (project = "") => {
+	    try {
+	        const res = await axios.get(
+	            `${API_BASE_URL}/rfi/filter-structure`,
+	            {
+	                params: { project, requestedFormName: "Inspection" },
+	                withCredentials: true,
+	            }
+	        );
+
+	        setStructureOptions(
+	            (res.data || []).map((c) => ({
+	                value: c,
+	                label: c,
+	            }))
+	        );
+	    } catch (err) {
+	        console.error("Structure filter error", err);
+	    }
+	};
+
+	const loadItem = async (project = "") => {
+	    try {
+	        const res = await axios.get(
+	            `${API_BASE_URL}/rfi/filter-item`,
+	            {
+	                params: { project, requestedFormName: "Inspection" },
+	                withCredentials: true,
+	            }
+	        );
+
+	        setItemOptions(
+	            (res.data || []).map((c) => ({
+	                value: c,
+	                label: c,
+	            }))
+	        );
+	    } catch (err) {
+	        console.error("Item filter error", err);
+	    }
+	};
+
+	const loadMaterial = async (project = "") => {
+	    try {
+	        const res = await axios.get(
+	            `${API_BASE_URL}/rfi/filter-material`,
+	            {
+	                params: { project, requestedFormName: "Inspection" },
+	                withCredentials: true,
+	            }
+	        );
+
+	        setMaterialOptions(
+	            (res.data || []).map((c) => ({
+	                value: c,
+	                label: c,
+	            }))
+	        );
+	    } catch (err) {
+	        console.error("Material filter error", err);
+	    }
+	};
+
+	const loadQualitySafety = async (project = "") => {
+	    try {
+	        const res = await axios.get(
+	            `${API_BASE_URL}/rfi/filter-quality-safety`,
+	            {
+	                params: { project, requestedFormName: "Inspection" },
+	                withCredentials: true,
+	            }
+	        );
+
+	        setQualitySafetyOptions(
+	            (res.data || []).map((c) => ({
+	                value: c,
+	                label: c,
+	            }))
+	        );
+	    } catch (err) {
+	        console.error("Quality/Safety filter error", err);
+	    }
+	};
 	
 	useEffect(() => {
 		if (!(filterStatus && filterStatus.length > 0)) {
 		    loadProjects("");
 		    loadContracts("");
+			loadRfiType("");
+			loadStructureType("");
+			loadStructure("");
+			loadItem("");
+			loadMaterial("");
+			loadQualitySafety("");
 		}
 	}, []);
 	
@@ -481,8 +622,16 @@ const Inspection = () => {
 	const handleClearFilters = async () => {
 
 		setFormState({
+
 			project: "",
-			contract: ""
+			contract: "",
+			rfiType: "",
+			structureType: "",
+			structure: "",
+			item: "",
+			material: "",
+			qualitySafety: ""
+
 		});
 
 		setSearchText("");
@@ -492,6 +641,12 @@ const Inspection = () => {
 
 			await loadProjects();
 			await loadContracts();
+			await loadRfiType();
+			await loadStructureType();
+			await loadStructure();
+			await loadItem();
+			await loadMaterial();
+			await loadQualitySafety();
 		}
 
 	};
@@ -655,7 +810,7 @@ const Inspection = () => {
 				return;
 			}
 		}
-		navigate(`/rfi-inspection-form`, { state: { rfi } });
+		navigate(`/rfi/rfi-inspection-form`, { state: { rfi } });
 	};
 
 
@@ -1073,6 +1228,7 @@ const Inspection = () => {
 
 
 	const columns = useMemo(() => [
+		{ Header: 'RFI Type', accessor: 'rfi_type' },
 		{ Header: 'RFI ID', accessor: 'rfi_Id' },
 		{ Header: 'Raised Date', accessor: 'dateOfSubmission' },
 		{
@@ -1085,14 +1241,12 @@ const Inspection = () => {
 		    accessor: 'contractorSubmittedOn',
 		    Cell: ({ value }) => value || '-'
 		},	
-		{ Header: 'Structure', accessor: 'structure' },
-		{ Header: 'Element', accessor: 'element' },
-		{ Header: 'Activity', accessor: 'activity' },
 		{
 			Header: 'RFI Description',
 			accessor: 'rfiDescription',
 			Cell: ({ value }) => <RfiDescCell value={value} />
 		},
+		
 		{ Header: 'Assigned Contractor', accessor: 'nameOfRepresentative' },
 		{
 			Header: "Assigned Employer's Engineer",
@@ -1108,8 +1262,8 @@ const Inspection = () => {
 		    Cell: ({ value }) => value || '-'
 		},
 		{
-		    Header: 'Total Qty',
-		    accessor: 'totalQty',
+		    Header: 'Inspection Qty',
+		    accessor: 'inspectionQty',
 		    Cell: ({ value }) => value ?? '-'
 		},
 		{
@@ -1157,7 +1311,6 @@ const Inspection = () => {
 							>
 								<button
 									onClick={() => {
-
 
 										console.log("Full Row Data:", row.original);
 
@@ -1685,6 +1838,10 @@ const Inspection = () => {
 
 	    return data.filter(item => {
 
+			const rfiTypeMatch =
+	            !formState.rfiType ||
+	            item.rfiTypeName === formState.rfiType;
+
 	        const projectMatch =
 	            !formState.project ||
 	            item.projectName === formState.project;
@@ -1692,6 +1849,26 @@ const Inspection = () => {
 	        const contractMatch =
 	            !formState.contract ||
 	            item.contractName === formState.contract;
+			
+			const structureTypeMatch =
+	            !formState.structureType ||
+	            item.structureTypeName === formState.structureType;
+			
+			const structureMatch =
+	            !formState.structure ||
+	            item.structureName === formState.structure;
+			
+			const itemMatch =
+	            !formState.item ||
+	            item.itemName === formState.item;
+
+			const materialMatch =
+	            !formState.material ||
+	            item.materialName === formState.material;
+
+			const qualitySafetyMatch =
+	            !formState.qualitySafety ||
+	            item.qualitySafetyName === formState.qualitySafety;
 
 	        const searchMatch =
 	            !searchText ||
@@ -1699,7 +1876,7 @@ const Inspection = () => {
 	                .toLowerCase()
 	                .includes(searchText.toLowerCase());
 
-	        return projectMatch && contractMatch && searchMatch;
+	        return rfiTypeMatch && projectMatch && contractMatch && structureTypeMatch && structureMatch && itemMatch && materialMatch && qualitySafetyMatch && searchMatch;
 	    });
 
 	}, [data, formState, searchText]);
@@ -1744,10 +1921,58 @@ const Inspection = () => {
 					<div className="rfi-table-container">
 						<h2 className="section-heading">INSPECTION LIST</h2>
 						
-						<div className="filters">
-							<div className="form-row">
+						<div className="filterRow">
 
-								<div className="form-fields flex-2">
+								<div className="filterOptions">
+									<label>RFI Type:</label>
+
+									<Select
+										options={rfiTypeOptions}
+										isClearable
+										value={
+											formState.rfiType
+												? {
+													value: formState.rfiType,
+													label: formState.rfiType
+												}
+												: null
+										}
+										onChange={async (selected) => {
+
+											const rfiType = selected?.value || "";
+
+											setFormState(prev => ({
+												...prev,
+												rfiType
+											}));
+
+
+											if (filterStatus && filterStatus.length > 0) {
+
+											    const contracts = [
+											        ...new Set(
+											            data
+											                .filter(r => !rfiType || r.rfiTypeName === rfiType)
+											                .map(r => r.projectName)
+											                .filter(Boolean)
+											        ),
+											    ];
+
+											    setContractOptions(
+											        contracts.map(contract => ({
+											            value: contract,
+											            label: contract,
+											        }))
+											    );
+
+											} else {
+											    await loadProjects(rfiType);
+											}
+										}}
+									/>
+								</div>
+
+								<div className="filterOptions">
 									<label>Project:</label>
 
 									<Select
@@ -1796,7 +2021,7 @@ const Inspection = () => {
 									/>
 								</div>
 
-								<div className="form-fields flex-2">
+								<div className="filterOptions">
 									<label>Contract:</label>
 
 									<Select
@@ -1844,17 +2069,253 @@ const Inspection = () => {
 									/>
 								</div>
 
-								<div className="reset-button-wrapper">
+								<div className="filterOptions">
+									<label>Structure Type:</label>
+
+									<Select
+										options={structureTypeOptions}
+										isClearable
+										value={
+											formState.structureType
+												? {
+													value: formState.structureType,
+													label: formState.structureType
+												}
+												: null
+										}
+										onChange={async (selected) => {
+
+											const structureType = selected?.value || "";
+
+											setFormState(prev => ({
+												...prev,
+												structureType
+											}));
+
+											if (filterStatus && filterStatus.length > 0) {
+
+												const projects = [
+													...new Set(
+														data
+															.filter(r => !structureType || r.structureTypeName === structureType)
+															.map(r => r.projectName)
+															.filter(Boolean)
+													),
+												];
+
+												setProjectOptions(
+													projects.map(project => ({
+														value: project,
+														label: project,
+													}))
+												);
+
+											} else {
+												await loadProjects(structureType);
+											}
+										}}
+									/>
+								</div>
+
+								<div className="filterOptions">
+									<label>Structure:</label>
+
+									<Select
+										options={structureOptions}
+										isClearable
+										value={
+											formState.structure
+												? {
+													value: formState.structure,
+													label: formState.structure
+												}
+												: null
+										}
+										onChange={async (selected) => {
+
+											const structure = selected?.value || "";
+
+											setFormState(prev => ({
+												...prev,
+												structure
+											}));
+
+											if (filterStatus && filterStatus.length > 0) {
+
+												const projects = [
+													...new Set(
+														data
+															.filter(r => !structure || r.structureName === structure)
+															.map(r => r.projectName)
+															.filter(Boolean)
+													),
+												];
+
+												setProjectOptions(
+													projects.map(project => ({
+														value: project,
+														label: project,
+													}))
+												);
+
+											} else {
+												await loadProjects(structure);
+											}
+										}}
+									/>
+								</div>
+
+								<div className="filterOptions">
+									<label>Item:</label>
+
+									<Select
+										options={itemOptions}
+										isClearable
+										value={
+											formState.item
+												? {
+													value: formState.item,
+													label: formState.item
+												}
+												: null
+										}
+										onChange={async (selected) => {
+
+											const item = selected?.value || "";
+
+											setFormState(prev => ({
+												...prev,
+												item
+											}));
+
+											if (filterStatus && filterStatus.length > 0) {
+
+												const projects = [
+													...new Set(
+														data
+															.filter(r => !item || r.itemName === item)
+															.map(r => r.projectName)
+															.filter(Boolean)
+													),
+												];
+
+												setProjectOptions(
+													projects.map(project => ({
+														value: project,
+														label: project,
+													}))
+												);
+
+											} else {
+												await loadProjects(item);
+											}
+										}}
+									/>
+								</div>
+
+								<div className="filterOptions">
+									<label>Material:</label>
+
+									<Select
+										options={materialOptions}
+										isClearable
+										value={
+											formState.material
+												? {
+													value: formState.material,
+													label: formState.material
+												}
+												: null
+										}
+										onChange={async (selected) => {
+
+											const material = selected?.value || "";
+
+											setFormState(prev => ({
+												...prev,
+												material
+											}));
+
+											if (filterStatus && filterStatus.length > 0) {
+
+												const projects = [
+													...new Set(
+														data
+															.filter(r => !material || r.materialName === material)
+															.map(r => r.projectName)
+															.filter(Boolean)
+													),
+												];
+
+												setProjectOptions(
+													projects.map(project => ({
+														value: project,
+														label: project,
+													}))
+												);
+
+											} else {
+												await loadProjects(material);
+											}
+										}}
+									/>
+								</div>
+
+								<div className="filterOptions">
+									<label>Quality/Safety:</label>
+
+									<Select
+										options={qualitySafetyOptions}
+										isClearable
+										value={
+											formState.qualitySafety
+												? {
+													value: formState.qualitySafety,
+													label: formState.qualitySafety
+												}
+												: null
+										}
+										onChange={async (selected) => {
+
+											const qualitySafety = selected?.value || "";
+
+											setFormState(prev => ({
+												...prev,
+												qualitySafety
+											}));
+
+											if (filterStatus && filterStatus.length > 0) {
+
+												const projects = [
+													...new Set(
+														data
+															.filter(r => !qualitySafety || r.qualitySafetyName === qualitySafety)
+															.map(r => r.projectName)
+															.filter(Boolean)
+													),
+												];
+
+												setProjectOptions(
+													projects.map(project => ({
+														value: project,
+														label: project,
+													}))
+												);
+
+											} else {
+												await loadProjects(qualitySafety);
+											}
+										}}
+									/>
+								</div>
+
 									<button
 										type="button"
-										className="reset-button"
+										className="btn btn-2 btn-primary"
 										onClick={handleClearFilters}
 									>
 										Clear Filters
 									</button>
-								</div>
-
-							</div>
 						</div>
 
 						<div className="table-top-bar d-flex justify-content-between align-items-center">
@@ -1939,13 +2400,13 @@ const Inspection = () => {
 							</div>
 						</div>
 
-						<div className="d-flex align-items-center justify-content-between">
+						<div className="paginationBar">
 							<span>
 								Showing {rows.length === 0 ? 0 : pageIndex * pageSize + 1} to{" "}
 								{Math.min((pageIndex + 1) * pageSize, rows.length)} of {rows.length} entries
 							</span>
 
-							<div className="pagination">
+							<div className="paginationBtns">
 								<button onClick={previousPage} disabled={!canPreviousPage}>
 								&laquo;
 								</button>
@@ -1961,7 +2422,6 @@ const Inspection = () => {
 								&raquo;
 								</button>
 							</div>
-							<div></div>
 						</div>
 					</div>
 				</div>

@@ -1,9 +1,11 @@
 package com.swr.swrbackend.service;
 
 import java.util.List;
+import java.util.Map;
 
 import com.swr.swrbackend.DTO.LandAcquisition;
 import com.swr.swrbackend.DTO.LandAcquisitionProcess;
+import com.swr.swrbackend.entity.Project;
 
 public interface LandAcquisitionProcessService {
 
@@ -19,4 +21,5 @@ public interface LandAcquisitionProcessService {
 	
 	LandAcquisitionProcess getLandAcquisitionById(Long id) throws Exception;
 	
+	List<Map<String, Object>> getBlockSectionsByProject(String projectId) throws Exception;
 }

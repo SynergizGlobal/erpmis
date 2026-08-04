@@ -317,7 +317,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 		      </li>
 
 		      <li>
-		        <NavLink to="/rfi/validation">
+		        <NavLink to="/rfi/rfi-validation">
 		          Validation
 		        </NavLink>
 		      </li>

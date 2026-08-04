@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import javax.sql.DataSource;
 
@@ -55,6 +56,7 @@ import com.swr.swrbackend.DTO.GovernmentLand;
 import com.swr.swrbackend.DTO.LandAcquisitionProcess;
 import com.swr.swrbackend.DTO.PrivateLand;
 import com.swr.swrbackend.common.DateParser;
+import com.swr.swrbackend.entity.Project;
 
 
 @Repository
@@ -263,130 +265,165 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	        // are DATE columns. All were being bound as raw strings via setString() with a plain "?",
 	        // which Postgres refuses to implicitly cast. Wrapped each in CAST(NULLIF(?, '') AS TYPE).
 	        String sql =
-	            "INSERT INTO private_land (" +
-	            "  lap_id_fk," +
-	            "  section, section_length_km, section_tdc, station_start, station_end," +
-	            "  state, sub_division, district, taluka, village, collector," +
-	            "  area_required, area_acquired, length_required_km, length_acquired," +
-	            "  chainage_from, chainage_to, proposal_submission_length, proposal_submission_area, survey_numbers," +
-	            "  cala_name, cala_designation, cala_appointment_date," +
-	            "  issuance_20a, status_20a, remarks_20a," +
-	            "  issuance_20b, status_20b, remarks_20b," +
-	            "  issuance_20c, status_20c, remarks_20c," +
-	            "  issuance_20d, status_20d, remarks_20d," +
-	            "  issuance_20e, status_20e, remarks_20e," +
-	            "  issuance_20f, status_20f, remarks_20f," +
-	            "  issuance_20h, status_20h, remarks_20h," +
-	            "  final_handover_date, status_final_handover, remarks_final_handover," +
-	            "  grievance_survey_nos" +
-	            ") VALUES (" +
-	            "  ?," +                                              // lap_id_fk
-	            "  ?,CAST(NULLIF(?, '') AS DOUBLE PRECISION),CAST(NULLIF(?, '') AS DATE),?,?," + // section, section_length_km, section_tdc, station_start, station_end
-	            "  ?,?,?,?,?,?," +                                    // state to collector
-	            "  ?,?,?,?," +                                        // area/length required & acquired
-	            "  ?,?,?,?,?," +                                      // chainage_from, chainage_to, proposal_submission_length/area, survey_numbers
-	            "  ?,?,CAST(NULLIF(?, '') AS DATE)," +                // CALA
-	            "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20a
-	            "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20b
-	            "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20c
-	            "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20d
-	            "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20e
-	            "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20f
-	            "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20h
-	            "  CAST(NULLIF(?, '') AS DATE),?,?," +                // final handover
-	            "  ?" +                                               // grievance_survey_nos
-	            ")";
+	        	    "INSERT INTO private_land (" +
+	        	    "  lap_id_fk," +
+	        	    "  section, section_length_km, section_tdc, station_start, station_end," +
+	        	    "  state, sub_division, district, taluka, village, collector," +
+	        	    "  area_required, area_acquired, length_required_km, length_acquired," +
+	        	    "  chainage_from, chainage_to, proposal_submission_length, proposal_submission_area, survey_numbers," +
+	        	    "  cala_name, cala_designation, cala_appointment_date," +
+	        	    "  issuance_20a, status_20a, remarks_20a," +
+	        	    "  issuance_20b, status_20b, remarks_20b," +
+	        	    "  issuance_20c, status_20c, remarks_20c," +
+	        	    "  issuance_20d, status_20d, remarks_20d," +
+	        	    "  issuance_20e, status_20e, remarks_20e," +
+	        	    "  issuance_20f, status_20f, remarks_20f," +
+	        	    "  issuance_20h, status_20h, remarks_20h," +
+	        	    "  final_handover_date, status_final_handover, remarks_final_handover," +
+	        	    "  grievance_survey_nos," +
+	        	    "  private_act_type," +                                          // NEW
+	        	    "  stage_11_date, stage_11_status, stage_11_remarks," +          // NEW
+	        	    "  stage_15_date, stage_15_status, stage_15_remarks," +          // NEW
+	        	    "  stage_19_date, stage_19_status, stage_19_remarks," +          // NEW
+	        	    "  stage_21_date, stage_21_status, stage_21_remarks," +          // NEW
+	        	    "  stage_23_date, stage_23_status, stage_23_remarks," +          // NEW
+	        	    "  stage_25_date, stage_25_status, stage_25_remarks" +           // NEW
+	        	    ") VALUES (" +
+	        	    "  ?," +                                              // lap_id_fk
+	        	    "  ?,CAST(NULLIF(?, '') AS DOUBLE PRECISION),CAST(NULLIF(?, '') AS DATE),?,?," +
+	        	    "  ?,?,?,?,?,?," +
+	        	    "  ?,?,?,?," +
+	        	    "  ?,?,?,?,?," +
+	        	    "  ?,?,CAST(NULLIF(?, '') AS DATE)," +
+	        	    "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20a
+	        	    "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20b
+	        	    "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20c
+	        	    "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20d
+	        	    "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20e
+	        	    "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20f
+	        	    "  CAST(NULLIF(?, '') AS DATE),?,?," +                // 20h
+	        	    "  CAST(NULLIF(?, '') AS DATE),?,?," +                // final handover
+	        	    "  ?," +                                               // grievance_survey_nos
+	        	    "  ?," +                                               // private_act_type
+	        	    "  CAST(NULLIF(?, '') AS DATE),?,?," +                // stage_11
+	        	    "  CAST(NULLIF(?, '') AS DATE),?,?," +                // stage_15
+	        	    "  CAST(NULLIF(?, '') AS DATE),?,?," +                // stage_19
+	        	    "  CAST(NULLIF(?, '') AS DATE),?,?," +                // stage_21
+	        	    "  CAST(NULLIF(?, '') AS DATE),?,?," +                // stage_23
+	        	    "  CAST(NULLIF(?, '') AS DATE),?,?" +                 // stage_25
+	        	    ")";
 
-	        try (PreparedStatement ps = con.prepareStatement(sql)) {
+	        	try (PreparedStatement ps = con.prepareStatement(sql)) {
 
-	            for (PrivateLand pl : process.getPrivateLands()) {
+	        	    for (PrivateLand pl : process.getPrivateLands()) {
 
-	                int i = 1;
+	        	        int i = 1;
 
-	                ps.setString(i++, process.getLapId());                          // lap_id_fk
+	        	        ps.setString(i++, process.getLapId());
+	        	        ps.setString(i++, pl.getSection());
+	        	        ps.setString(i++, pl.getSectionLengthKm() != null ? pl.getSectionLengthKm().toString() : null);
+	        	        ps.setString(i++, convertDate(pl.getSectionTdc()));
+	        	        ps.setString(i++, pl.getStationStart());
+	        	        ps.setString(i++, pl.getStationEnd());
+	        	        ps.setString(i++, pl.getState());
+	        	        ps.setString(i++, pl.getSubDivision());
+	        	        ps.setString(i++, pl.getDistrict());
+	        	        ps.setString(i++, pl.getTaluka());
+	        	        ps.setString(i++, pl.getVillage());
+	        	        ps.setString(i++, pl.getCollector());
 
-	                ps.setString(i++, pl.getSection());                            // section
-	                ps.setString(i++, pl.getSectionLengthKm() != null             // section_length_km (cast in SQL)
-	                        ? pl.getSectionLengthKm().toString() : null);
-	                ps.setString(i++, convertDate(pl.getSectionTdc()));            // section_tdc (cast in SQL)
-	                ps.setString(i++, pl.getStationStart());                       // station_start
-	                ps.setString(i++, pl.getStationEnd());                         // station_end
+	        	        if (pl.getAreaRequired() != null && !pl.getAreaRequired().isEmpty()) {
+	        	            try { ps.setDouble(i, Double.parseDouble(pl.getAreaRequired())); }
+	        	            catch (NumberFormatException e) { ps.setNull(i, java.sql.Types.DOUBLE); }
+	        	        } else { ps.setNull(i, java.sql.Types.DOUBLE); }
+	        	        i++;
 
-	                ps.setString(i++, pl.getState());                              // state
-	                ps.setString(i++, pl.getSubDivision());                        // sub_division
-	                ps.setString(i++, pl.getDistrict());                           // district
-	                ps.setString(i++, pl.getTaluka());                             // taluka
-	                ps.setString(i++, pl.getVillage());                            // village
-	                ps.setString(i++, pl.getCollector());                          // collector
+	        	        if (pl.getAreaAcquired() != null) ps.setFloat(i++, pl.getAreaAcquired());
+	        	        else ps.setNull(i++, java.sql.Types.FLOAT);
 
-	                // area_required (String → Double)
-	                if (pl.getAreaRequired() != null && !pl.getAreaRequired().isEmpty()) {
-	                    try { ps.setDouble(i, Double.parseDouble(pl.getAreaRequired())); }
-	                    catch (NumberFormatException e) { ps.setNull(i, java.sql.Types.DOUBLE); }
-	                } else { ps.setNull(i, java.sql.Types.DOUBLE); }
-	                i++;
+	        	        if (pl.getLengthRequiredKm() != null) ps.setFloat(i++, pl.getLengthRequiredKm());
+	        	        else ps.setNull(i++, java.sql.Types.FLOAT);
 
-	                // area_acquired (Float)
-	                if (pl.getAreaAcquired() != null) ps.setFloat(i++, pl.getAreaAcquired());
-	                else ps.setNull(i++, java.sql.Types.FLOAT);
+	        	        if (pl.getLengthAcquired() != null) ps.setFloat(i++, pl.getLengthAcquired());
+	        	        else ps.setNull(i++, java.sql.Types.FLOAT);
 
-	                // length_required_km (Float)
-	                if (pl.getLengthRequiredKm() != null) ps.setFloat(i++, pl.getLengthRequiredKm());
-	                else ps.setNull(i++, java.sql.Types.FLOAT);
+	        	        ps.setString(i++, pl.getChainageFrom());
+	        	        ps.setString(i++, pl.getChainageTo());
+	        	        ps.setString(i++, pl.getProposalSubmissionLength());
+	        	        ps.setString(i++, pl.getProposalSubmissionArea());
+	        	        ps.setString(i++, pl.getSurveyNumbers());
 
-	                // length_acquired (Float)
-	                if (pl.getLengthAcquired() != null) ps.setFloat(i++, pl.getLengthAcquired());
-	                else ps.setNull(i++, java.sql.Types.FLOAT);
+	        	        ps.setString(i++, pl.getCalaName());
+	        	        ps.setString(i++, pl.getCalaDesignation());
+	        	        ps.setString(i++, convertDate(pl.getCalaAppointmentDate()));
 
-	                ps.setString(i++, pl.getChainageFrom());                       // chainage_from
-	                ps.setString(i++, pl.getChainageTo());                         // chainage_to
-	                ps.setString(i++, pl.getProposalSubmissionLength()); 
-	                ps.setString(i++, pl.getProposalSubmissionArea());   
-	                ps.setString(i++, pl.getSurveyNumbers());                      // survey_numbers
+	        	        ps.setString(i++, convertDate(pl.getIssuance20a()));
+	        	        ps.setString(i++, pl.getStatus20a());
+	        	        ps.setString(i++, pl.getRemarks20a());
 
-	                ps.setString(i++, pl.getCalaName());                           // CALA_Name
-	                ps.setString(i++, pl.getCalaDesignation());                    // CALA_Designation
-	                ps.setString(i++, convertDate(pl.getCalaAppointmentDate()));    // CALA_Appointment_Date (cast in SQL)
+	        	        ps.setString(i++, convertDate(pl.getIssuance20b()));
+	        	        ps.setString(i++, pl.getStatus20b());
+	        	        ps.setString(i++, pl.getRemarks20b());
 
-	                ps.setString(i++, convertDate(pl.getIssuance20a()));            // issuance_20a (cast in SQL)
-	                ps.setString(i++, pl.getStatus20a() != null ? pl.getStatus20a().toLowerCase() : null);
-	                ps.setString(i++, pl.getRemarks20a());
+	        	        ps.setString(i++, convertDate(pl.getIssuance20c()));
+	        	        ps.setString(i++, pl.getStatus20c());
+	        	        ps.setString(i++, pl.getRemarks20c());
 
-	                ps.setString(i++, convertDate(pl.getIssuance20b()));            // issuance_20b (cast in SQL)
-	                ps.setString(i++, pl.getStatus20b() != null ? pl.getStatus20b().toLowerCase() : null);
-	                ps.setString(i++, pl.getRemarks20b());
+	        	        ps.setString(i++, convertDate(pl.getIssuance20d()));
+	        	        ps.setString(i++, pl.getStatus20d());
+	        	        ps.setString(i++, pl.getRemarks20d());
 
-	                ps.setString(i++, convertDate(pl.getIssuance20c()));
-	                ps.setString(i++, pl.getStatus20c() != null ? pl.getStatus20c().toLowerCase() : null);
-	                ps.setString(i++, pl.getRemarks20c());
+	        	        ps.setString(i++, convertDate(pl.getIssuance20e()));
+	        	        ps.setString(i++, pl.getStatus20e());
+	        	        ps.setString(i++, pl.getRemarks20e());
 
-	                ps.setString(i++, convertDate(pl.getIssuance20d()));
-	                ps.setString(i++, pl.getStatus20d() !=  null ? pl.getStatus20d().toLowerCase() : null);
-	                ps.setString(i++, pl.getRemarks20d());
+	        	        ps.setString(i++, convertDate(pl.getIssuance20f()));
+	        	        ps.setString(i++, pl.getStatus20f());
+	        	        ps.setString(i++, pl.getRemarks20f());
 
-	                ps.setString(i++, convertDate(pl.getIssuance20e()));
-	                ps.setString(i++, pl.getStatus20e() != null ? pl.getStatus20e().toLowerCase() : null);
-	                ps.setString(i++, pl.getRemarks20e());
+	        	        ps.setString(i++, convertDate(pl.getIssuance20h()));
+	        	        ps.setString(i++, pl.getStatus20h());
+	        	        ps.setString(i++, pl.getRemarks20h());
 
-	                ps.setString(i++, convertDate(pl.getIssuance20f()));
-	                ps.setString(i++, pl.getStatus20f() != null ? pl.getStatus20f().toLowerCase() : null);
-	                ps.setString(i++, pl.getRemarks20f());
+	        	        ps.setString(i++, convertDate(pl.getFinalHandoverDate()));
+	        	        ps.setString(i++, pl.getStatusFinalHandover());
+	        	        ps.setString(i++, pl.getRemarksFinalHandover());
+	        	        ps.setString(i++, pl.getGrievanceSurveyNos());
 
-	                ps.setString(i++, convertDate(pl.getIssuance20h()));
-	                ps.setString(i++, pl.getStatus20h() != null ? pl.getStatus20h().toLowerCase() : null);
-	                ps.setString(i++, pl.getRemarks20h());
+	        	        // NEW — act type
+	        	        ps.setString(i++, pl.getPrivateActType());
 
-	                ps.setString(i++, convertDate(pl.getFinalHandoverDate()));      // final_handover_date (cast in SQL)
-	                ps.setString(i++, pl.getStatusFinalHandover() != null ? pl.getStatusFinalHandover().toLowerCase() : null);
-	                ps.setString(i++, pl.getRemarksFinalHandover());
-	                ps.setString(i++, pl.getGrievanceSurveyNos());                // grievance_survey_nos
+	        	        // NEW — RFCTLARR stages
+	        	        ps.setString(i++, convertDate(pl.getStage11Date()));
+	        	        ps.setString(i++, pl.getStage11Status()); 
+	        	        ps.setString(i++, pl.getStage11Remarks());
 
-	                ps.addBatch();
-	            }
+	        	        ps.setString(i++, convertDate(pl.getStage15Date()));
+	        	        ps.setString(i++, pl.getStage15Status());
+	        	        ps.setString(i++, pl.getStage15Remarks());
 
-	            ps.executeBatch();
-	            System.out.println("Private lands inserted: " + process.getPrivateLands().size());
-	        }
+	        	        ps.setString(i++, convertDate(pl.getStage19Date()));
+	        	        ps.setString(i++, pl.getStage19Status());
+	        	        ps.setString(i++, pl.getStage19Remarks());
+
+	        	        ps.setString(i++, convertDate(pl.getStage21Date()));
+	        	        ps.setString(i++, pl.getStage21Status());
+	        	        ps.setString(i++, pl.getStage21Remarks());
+
+	        	        ps.setString(i++, convertDate(pl.getStage23Date()));
+	        	        ps.setString(i++, pl.getStage23Status());
+	        	        ps.setString(i++, pl.getStage23Remarks());
+
+	        	        ps.setString(i++, convertDate(pl.getStage25Date()));
+	        	        ps.setString(i++, pl.getStage25Status());
+	        	        ps.setString(i++, pl.getStage25Remarks());
+
+	        	        ps.addBatch();
+	        	    }
+
+	        	    ps.executeBatch();
+	        	    System.out.println("Private lands inserted: " + process.getPrivateLands().size());
+	        	}
 	    }
 
 	    private void insertGovernmentLands(Connection con, LandAcquisitionProcess process) throws Exception {
@@ -1070,30 +1107,55 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	                        pl.setCalaDesignation(rs2.getString("CALA_Designation"));
 	                        pl.setCalaAppointmentDate(rs2.getString("CALA_Appointment_Date"));
 	                        pl.setIssuance20a(rs2.getString("issuance_20a"));
-	                        pl.setStatus20a(capitalizeFirst(rs2.getString("status_20a")));
+	                        pl.setStatus20a(rs2.getString("status_20a")); 
 	                        pl.setRemarks20a(rs2.getString("remarks_20a"));
 	                        pl.setIssuance20b(rs2.getString("issuance_20b"));
-	                        pl.setStatus20b(capitalizeFirst(rs2.getString("status_20b")));
+	                        pl.setStatus20b(rs2.getString("status_20b")); 
 	                        pl.setRemarks20b(rs2.getString("remarks_20b"));
 	                        pl.setIssuance20c(rs2.getString("issuance_20c"));
-	                        pl.setStatus20c(capitalizeFirst(rs2.getString("status_20c")));
+	                        pl.setStatus20c(rs2.getString("status_20c")); 
 	                        pl.setRemarks20c(rs2.getString("remarks_20c"));
 	                        pl.setIssuance20d(rs2.getString("issuance_20d"));
-	                        pl.setStatus20d(capitalizeFirst(rs2.getString("status_20d")));
+	                        pl.setStatus20d(rs2.getString("status_20d")); 
 	                        pl.setRemarks20d(rs2.getString("remarks_20d"));
 	                        pl.setIssuance20e(rs2.getString("issuance_20e"));
-	                        pl.setStatus20e(capitalizeFirst(rs2.getString("status_20e")));
+	                        pl.setStatus20e(rs2.getString("status_20e")); 
 	                        pl.setRemarks20e(rs2.getString("remarks_20e"));
 	                        pl.setIssuance20f(rs2.getString("issuance_20f"));
-	                        pl.setStatus20f(capitalizeFirst(rs2.getString("status_20f")));
+	                        pl.setStatus20f(rs2.getString("status_20f")); 
 	                        pl.setRemarks20f(rs2.getString("remarks_20f"));
 	                        pl.setIssuance20h(rs2.getString("issuance_20h"));
-	                        pl.setStatus20h(capitalizeFirst(rs2.getString("status_20h")));
+	                        pl.setStatus20h(rs2.getString("status_20h")); 
 	                        pl.setRemarks20h(rs2.getString("remarks_20h"));
 	                        pl.setFinalHandoverDate(capitalizeFirst(rs2.getString("final_handover_date")));
 	                        pl.setStatusFinalHandover(rs2.getString("status_final_handover"));
 	                        pl.setRemarksFinalHandover(rs2.getString("remarks_final_handover"));
 	                        pl.setGrievanceSurveyNos(rs2.getString("grievance_survey_nos"));
+	                        pl.setPrivateActType(rs2.getString("private_act_type"));
+
+	                        pl.setStage11Date(rs2.getString("stage_11_date"));
+	                        pl.setStage11Status(rs2.getString("stage_11_status"));
+	                        pl.setStage11Remarks(rs2.getString("stage_11_remarks"));
+
+	                        pl.setStage15Date(rs2.getString("stage_15_date"));
+	                        pl.setStage15Status(rs2.getString("stage_15_status"));
+	                        pl.setStage15Remarks(rs2.getString("stage_15_remarks"));
+
+	                        pl.setStage19Date(rs2.getString("stage_19_date"));
+	                        pl.setStage19Status(rs2.getString("stage_19_status"));
+	                        pl.setStage19Remarks(rs2.getString("stage_19_remarks"));
+
+	                        pl.setStage21Date(rs2.getString("stage_21_date"));
+	                        pl.setStage21Status(rs2.getString("stage_21_status"));
+	                        pl.setStage21Remarks(rs2.getString("stage_21_remarks"));
+
+	                        pl.setStage23Date(rs2.getString("stage_23_date"));
+	                        pl.setStage23Status(rs2.getString("stage_23_status"));
+	                        pl.setStage23Remarks(rs2.getString("stage_23_remarks"));
+
+	                        pl.setStage25Date(rs2.getString("stage_25_date"));
+	                        pl.setStage25Status(rs2.getString("stage_25_status"));
+	                        pl.setStage25Remarks(rs2.getString("stage_25_remarks"));
 	                        privateList.add(pl);
 	                    }
 	                }
@@ -1193,5 +1255,23 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	        }
 
 	        return result;
+	    }
+	    
+	    @Override
+	    public List<Map<String, Object>> getBlockSectionsByProject(String projectId) throws Exception {
+	        List<Map<String, Object>> list = new ArrayList<>();
+	        try {
+	            String qry = "select section, from_chainage, to_chainage "
+	                    + "from block_section "
+	                    + "where project_id_fk = ? "
+	                    + "order by from_chainage";
+
+	            list = jdbcTemplate.queryForList(qry, projectId);
+
+	        } catch (Exception e) {
+	            e.printStackTrace();
+	            throw new Exception(e);
+	        }
+	        return list;
 	    }
 }

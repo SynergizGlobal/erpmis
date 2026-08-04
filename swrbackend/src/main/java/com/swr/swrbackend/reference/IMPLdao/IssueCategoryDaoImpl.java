@@ -37,107 +37,153 @@ public class IssueCategoryDaoImpl implements IssueCategoryDao{
 
 	@Override
 	public boolean addIssueCategory(Safety obj) throws Exception {
-		boolean flag = false;
-		try {
-			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
-			String insertQry = "INSERT INTO issue_category"
-					+ "( category) VALUES (:category)";
-			
-			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			int count = namedParamJdbcTemplate.update(insertQry, paramSource);			
-			if(count > 0) {
-				flag = true;
-			}
-		}catch(Exception e){ 
-			e.printStackTrace();
-			throw new Exception(e);
-		}
-		return flag;
-	}
+	    boolean flag = false;
+	    try {
 
+	        // Check duplicate (case-insensitive)
+	        String checkQry =
+	                "SELECT COUNT(*) FROM issue_category " +
+	                "WHERE LOWER(TRIM(category)) = LOWER(TRIM(?))";
+
+	        Integer exists = jdbcTemplate.queryForObject(
+	                checkQry,
+	                Integer.class,
+	                obj.getCategory()
+	        );
+
+	        if (exists != null && exists > 0) {
+	            throw new Exception("Issue Category already exists.");
+	        }
+
+	        NamedParameterJdbcTemplate namedParamJdbcTemplate =
+	                new NamedParameterJdbcTemplate(dataSource);
+
+	        String insertQry =
+	                "INSERT INTO issue_category(category) VALUES(:category)";
+
+	        BeanPropertySqlParameterSource paramSource =
+	                new BeanPropertySqlParameterSource(obj);
+
+	        int count = namedParamJdbcTemplate.update(insertQry, paramSource);
+
+	        if (count > 0) {
+	            flag = true;
+	        }
+
+	    } catch (Exception e) {
+	        throw e;
+	    }
+
+	    return flag;
+	}
 	@Override
 	public TrainingType getIssueCategoryDetails(TrainingType obj) throws Exception {
-		List<TrainingType> objsList = null;
-		List<TrainingType> objsList1 = null;
-		TrainingType sObj =null;
-		try {
-			String qry ="select category from issue_category ";
-			
-			objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
-			obj.setdList1(objsList);
-			
-			List<TrainingType> tablesList = getTablesList(obj);
-			obj.setTablesList(tablesList);
-			if(tablesList.size() > 0) {
-				List<TrainingType> list = getDataDetails( obj);
-				obj.setdList(list);
-				String qry1 = "";
-				int i = 1;
-				for (TrainingType bObj : obj.getdList()) {
-					
-					qry1 = qry1 +"select "+bObj.getColumn_name()+" as category,count("+bObj.getColumn_name()+") as count,'"+bObj.getTable_name()+"' as tName from "+bObj.getTable_name()+" where "+bObj.getColumn_name()+" <> '' group by "+bObj.getColumn_name()+"  ";
-					if( list.size() >  i) {
-						qry1 = qry1 + " UNION ";
-						i++;
-					}
-				}
-				objsList1 = jdbcTemplate.query( qry1, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));
-				obj.setdList(objsList1);
-				obj.setCountList(objsList1);
-				if(objsList1.size() > 0) {
-					Object[] pValues  = new Object[objsList1.size()];
-					  String qry2 = "select category from issue_category where category NOT IN (?";
-	
-						int j =0, p=1;
-						for (TrainingType aObj : obj.getdList()) {
-							pValues[j++] = aObj.getCategory();
-							if( objsList1.size() >  p) {
-								qry2 = qry2 + ",?";
-								p++;
-							}
-						}
-						qry2 = qry2 + ")";
-						objsList1 = jdbcTemplate.query( qry2,pValues, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));
-						obj.setdList(objsList1);
-						
-				}else {
-					 obj.setdList(objsList);
-				}
-			}else {
-				obj.setdList(objsList);
-			}
-		}catch(Exception e){ 
-			e.printStackTrace();
-			throw new Exception(e);
-		}
-		return obj;
+
+	    List<TrainingType> categoryList = null;
+	    List<TrainingType> countList = null;
+
+	    try {
+	    	
+
+	        // Category List
+	        String qry = "SELECT category FROM issue_category";
+	        categoryList = jdbcTemplate.query(qry,
+	                new BeanPropertyRowMapper<>(TrainingType.class));
+
+	        obj.setdList1(categoryList);
+
+	        // Foreign key tables
+	        List<TrainingType> tablesList = getTablesList(obj);
+
+	        obj.setTablesList(tablesList);
+
+	        System.out.println("tablesList size = " + tablesList.size());
+
+	        if (!tablesList.isEmpty()) {
+
+	            StringBuilder qry1 = new StringBuilder();
+
+	            for (int i = 0; i < tablesList.size(); i++) {
+
+	                TrainingType t = tablesList.get(i);
+
+	                qry1.append("SELECT ")
+	                        .append(t.getColumn_name())
+	                        .append(" AS category, ")
+	                        .append("COUNT(")
+	                        .append(t.getColumn_name())
+	                        .append(") AS count, '")
+	                        .append(t.gettName())
+	                        .append("' AS tName ")
+	                        .append("FROM ")
+	                        .append(t.gettName())
+	                        .append(" WHERE ")
+	                        .append(t.getColumn_name())
+	                        .append(" <> '' ")
+	                        .append("GROUP BY ")
+	                        .append(t.getColumn_name());
+
+	                if (i < tablesList.size() - 1) {
+	                    qry1.append(" UNION ALL ");
+	                }
+	            }
+
+	            System.out.println("Generated Query:");
+	            System.out.println(qry1.toString());
+
+	            countList = jdbcTemplate.query(
+	                    qry1.toString(),
+	                    new BeanPropertyRowMapper<>(TrainingType.class));
+
+	            System.out.println("Count List Size = " + countList.size());
+
+	            for (TrainingType t : countList) {
+	                System.out.println(
+	                        t.getCategory() + " | " +
+	                        t.getCount() + " | " +
+	                        t.gettName());
+	            }
+
+	            obj.setCountList(countList);
+	        } else {
+
+	            obj.setCountList(java.util.Collections.emptyList());
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        throw new Exception(e);
+	    }
+
+	    return obj;
 	}
 	
 	private List<TrainingType> getTablesList(TrainingType obj) throws Exception {
 		List<TrainingType> tablesList = null;
 		try {
-			String qry =
-				    "SELECT " +
-				    "tc.table_name AS tName, " +
-				    "kcu.column_name AS column_name, " +
-				    "tc.constraint_name, " +
-				    "ccu.table_name AS referenced_table_name, " +
-				    "ccu.column_name AS referenced_column_name " +
-				    "FROM information_schema.table_constraints tc " +
-				    "JOIN information_schema.key_column_usage kcu " +
-				    "ON tc.constraint_name = kcu.constraint_name " +
-				    "AND tc.table_schema = kcu.table_schema " +
-				    "JOIN information_schema.constraint_column_usage ccu " +
-				    "ON ccu.constraint_name = tc.constraint_name " +
-				    "AND ccu.table_schema = tc.table_schema " +
-				    "WHERE tc.constraint_type = 'FOREIGN KEY' " +
-				    "AND ccu.table_name = 'issue_category' " +
-				    "AND tc.table_schema = 'public' " +
-				    "ORDER BY tc.table_name, kcu.ordinal_position";
+			  String qry =
+			            "SELECT " +
+			            "tc.table_name AS tName, " +
+			            "kcu.column_name AS column_name, " +
+			            "ccu.table_name AS referenced_table_name, " +
+			            "ccu.column_name AS referenced_column_name " +
+			            "FROM information_schema.table_constraints tc " +
+			            "JOIN information_schema.key_column_usage kcu " +
+			            "ON tc.constraint_name = kcu.constraint_name " +
+			            "AND tc.table_schema = kcu.table_schema " +
+			            "JOIN information_schema.constraint_column_usage ccu " +
+			            "ON ccu.constraint_name = tc.constraint_name " +
+			            "AND ccu.table_schema = tc.table_schema " +
+			            "WHERE tc.constraint_type = 'FOREIGN KEY' " +
+			            "AND ccu.table_name = 'issue_category'";
 			
-			tablesList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
+			tablesList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));
+		    System.out.println("tablesList size = " + tablesList.size());
+
 			for(TrainingType tName : tablesList) {
+				
 				 String name = tName.gettName();
+				
 				 if(!name.equals("issue")) {
 					 String result = name.split("issue_")[1];
 					 name = result.replaceAll("[_]", " ");  
@@ -173,14 +219,24 @@ public class IssueCategoryDaoImpl implements IssueCategoryDao{
 				    "AND tc.table_schema = kcu.table_schema " +
 				    "JOIN information_schema.constraint_column_usage ccu " +
 				    "ON ccu.constraint_name = tc.constraint_name " +
-				    "AND ccu.table_schema = tc.table_schema " +
+				    "AND ccu.table_schema = tc.table_schema " +	
 				    "WHERE tc.constraint_type = 'FOREIGN KEY' " +
 				    "AND ccu.table_name = 'issue_category' " +
 				    "AND tc.table_schema = 'public' " +
 				    "ORDER BY tc.table_name, kcu.ordinal_position";
 			
-			 list = jdbcTemplate.query( qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));		
-		}catch(Exception e){ 
+			list = jdbcTemplate.query(qry,
+			        new BeanPropertyRowMapper<>(TrainingType.class));
+
+			System.out.println("DataDetails Size = " + list.size());
+
+			for (TrainingType t : list) {
+			    System.out.println(
+			        "table=" + t.getTable_name() +
+			        " tName=" + t.gettName() +
+			        " column=" + t.getColumn_name()
+			    );
+			}		}catch(Exception e){ 
 			e.printStackTrace();
 			throw new Exception(e);
 		}

@@ -1,12 +1,14 @@
 package com.swr.swrbackend.service;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.swr.swrbackend.DTO.LandAcquisition;
 import com.swr.swrbackend.DTO.LandAcquisitionProcess;
+import com.swr.swrbackend.entity.Project;
 import com.swr.swrbackend.repo.LandAcquisitionProcessDAO;
 
 @Service
@@ -44,6 +46,11 @@ public class LandAcquisitionProcessServiceImpl implements LandAcquisitionProcess
 	@Override
 	public LandAcquisitionProcess getLandAcquisitionById(Long id) throws Exception {
 	    return dao.getLandAcquisitionById(id);
+	}
+	
+	@Override
+	public List<Map<String, Object>> getBlockSectionsByProject(String projectId) throws Exception {
+	    return dao.getBlockSectionsByProject(projectId);
 	}
 
 }

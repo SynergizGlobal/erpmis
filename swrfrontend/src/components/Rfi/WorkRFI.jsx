@@ -155,6 +155,25 @@ export default function WorkRFI() {
             if (field === "boqItemRequired" && value !== "Yes") {
                 next.boqItem = "";
             }
+            if (field === "rfiRequired") {
+
+                if (value === "No") {
+
+                    next.action = "";
+                    next.typeOfRfi = "";
+                    next.contractorRepresentative = "";
+                    next.dateOfSubmission = "";
+                    next.timeOfInspection = "";
+                    next.dateOfInspection = "";
+                    next.boqItemRequired = "";
+                    next.boqItem = "";
+                    next.description = "";
+                }
+
+            }
+            if (field === "boqItemRequired" && value === "No") {
+                next.boqItem = "";
+            }
             return next;
         });
     };
@@ -265,18 +284,22 @@ export default function WorkRFI() {
     };
 
     return (
-        <div className={styles.pageWrapper}>
-            <div className={styles.formCard}>
+        <div className="card">
 
-                <h2 className={styles.title}>Works RFI</h2>
+            <div className="formHeading">
+                <h2 className="center-align">
+                Create Works RFI
+                </h2>
+            </div>
+
+            <div className="innerPage">
 
                 {/* ── Row 1: Project / Contract / Structure Type ── */}
-                <div className={styles.grid}>
+                <div className="form-row">
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Project *</label>
+                    <div className="form-field">
+                        <label>Project *</label>
                         <select
-                            className={styles.select}
                             value={form.project}
                             onChange={e => handleChange("project", e.target.value)}
                         >
@@ -289,10 +312,9 @@ export default function WorkRFI() {
                         </select>
                     </div>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Contract *</label>
+                    <div className="form-field">
+                        <label>Contract *</label>
                         <select
-                            className={styles.select}
                             value={form.contract}
                             onChange={e => handleChange("contract", e.target.value)}
                         >
@@ -305,10 +327,9 @@ export default function WorkRFI() {
                         </select>
                     </div>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Structure Type *</label>
+                    <div className="form-field">
+                        <label>Structure Type *</label>
                         <select
-                            className={styles.select}
                             value={form.structureType}
                             onChange={e => handleChange("structureType", e.target.value)}
                         >
@@ -324,12 +345,12 @@ export default function WorkRFI() {
                 </div>
 
                 {/* ── Row 2: Structure / Component / Element (cascading) ── */}
-                <div className={styles.grid}>
+                <div className="form-row">
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Structure *</label>
+                    <div className="form-field">
+                        <label>Structure *</label>
                         <select
-                            className={styles.select}
+                            className="form-control"
                             value={form.structure}
                             onChange={e => handleChange("structure", e.target.value)}
                             disabled={!form.structureType}
@@ -343,10 +364,10 @@ export default function WorkRFI() {
                         </select>
                     </div>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Component *</label>
+                    <div className="form-field">
+                        <label>Component *</label>
                         <select
-                            className={styles.select}
+                            className="form-control"
                             value={form.component}
                             onChange={e => handleChange("component", e.target.value)}
                             disabled={!form.structure}
@@ -360,10 +381,10 @@ export default function WorkRFI() {
                         </select>
                     </div>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Element *</label>
+                    <div className="form-field">
+                        <label>Element *</label>
                         <select
-                            className={styles.select}
+                            className="form-control"
                             value={form.element}
                             onChange={e => handleChange("element", e.target.value)}
                             disabled={!form.component}
@@ -380,12 +401,12 @@ export default function WorkRFI() {
                 </div>
 
                 {/* ── Row 3: Activity / RFI Description ── */}
-                <div className={styles.gridTwo}>
+                <div className="form-row">
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Activity *</label>
+                    <div className="form-field">
+                        <label>Activity *</label>
                         <select
-                            className={styles.select}
+                            className="form-control"
                             value={form.activity}
                             onChange={e => {
                                 handleChange("activity", e.target.value);
@@ -401,10 +422,10 @@ export default function WorkRFI() {
                         </select>
                     </div>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>RFI Description *</label>
+                    <div className="form-field">
+                        <label>RFI Description *</label>
                         <select
-                            className={styles.select}
+                            className="form-control"
                             value={form.rfiDescription}
                             onChange={e => handleChange("rfiDescription", e.target.value)}
                             disabled={!form.activity}
@@ -421,10 +442,10 @@ export default function WorkRFI() {
                 </div>
 
                 {/* Add button for the activity row (add-to-table) */}
-                <div className={styles.addRowWrap}>
+                <div className="d-flex align-center">
                     <button
                         type="button"
-                        className={styles.btnAddRow}
+                        className="btn btn-2 btn-green"
                         onClick={addActivityRow}
                         disabled={!form.activity}
                     >
@@ -457,13 +478,15 @@ export default function WorkRFI() {
                     </div>
                 </div>
 
-                {/* ── Action / Type of RFI / Contractor Representative ── */}
-                <div className={styles.grid}>
+            {form.rfiRequired === "Yes" && (
+                <>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Action *</label>
+                {/* ── Action / Type of RFI / Contractor Representative ── */}
+                <div className="form-row">
+
+                    <div className="form-field">
+                        <label>Action *</label>
                         <input
-                            className={styles.input}
                             type="text"
                             placeholder="Action"
                             value={form.action}
@@ -471,10 +494,10 @@ export default function WorkRFI() {
                         />
                     </div>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Type of RFI</label>
+                    <div className="form-field">
+                        <label>Type of RFI</label>
                         <select
-                            className={styles.select}
+                            className="form-control"
                             value={form.typeOfRfi}
                             onChange={e => handleChange("typeOfRfi", e.target.value)}
                         >
@@ -487,10 +510,10 @@ export default function WorkRFI() {
                         </select>
                     </div>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Name of Contractor's Representative *</label>
+                    <div className="form-field">
+                        <label>Name of Contractor's Representative *</label>
                         <select
-                            className={styles.select}
+                            className="form-control"
                             value={form.contractorRepresentative}
                             onChange={e => handleChange("contractorRepresentative", e.target.value)}
                         >
@@ -506,32 +529,29 @@ export default function WorkRFI() {
                 </div>
 
                 {/* ── Date of Submission / Time / Date of Inspection ── */}
-                <div className={styles.grid}>
+                <div className="form-row">
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Date of Submission of RFI *</label>
+                    <div className="form-field">
+                        <label>Date of Submission of RFI *</label>
                         <input
-                            className={styles.input}
                             type="date"
                             value={form.dateOfSubmission}
                             onChange={e => handleChange("dateOfSubmission", e.target.value)}
                         />
                     </div>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Time of Inspection *</label>
+                    <div className="form-field">
+                        <label>Time of Inspection *</label>
                         <input
-                            className={styles.input}
                             type="time"
                             value={form.timeOfInspection}
                             onChange={e => handleChange("timeOfInspection", e.target.value)}
                         />
                     </div>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Date of Inspection *</label>
+                    <div className="form-field">
+                        <label>Date of Inspection *</label>
                         <input
-                            className={styles.input}
                             type="date"
                             value={form.dateOfInspection}
                             onChange={e => handleChange("dateOfInspection", e.target.value)}
@@ -539,6 +559,9 @@ export default function WorkRFI() {
                     </div>
 
                 </div>
+
+                </>
+            )}
 
                 {/* ── BOQ Item toggle + select ── */}
                 <div className={styles.boqRow}>
@@ -567,29 +590,41 @@ export default function WorkRFI() {
                         </div>
                     </div>
 
-                    <div className={styles.field}>
-                        <label className={styles.fieldLabel}>Select BOQ Item</label>
-                        <select
-                            className={styles.select}
-                            value={form.boqItem}
-                            onChange={e => handleChange("boqItem", e.target.value)}
-                            disabled={form.boqItemRequired !== "Yes"}
-                        >
-                            <option value="">Select BOQ Item...</option>
-                            {boqItems.map(b => (
-                                <option key={b.id} value={b.id}>
-                                    {b.name ?? b.boq_item_name}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
+                    {form.boqItemRequired === "Yes" && (
+
+                        <div className="form-field">
+
+                            <label>Select BOQ Item</label>
+
+                            <select
+                                value={form.boqItem}
+                                onChange={e=>handleChange("boqItem",e.target.value)}
+                            >
+
+                                <option value="">Select BOQ Item</option>
+
+                                {boqItems.map(b=>(
+                                    <option
+                                        key={b.id}
+                                        value={b.id}
+                                    >
+                                        {b.name ?? b.boq_item_name}
+                                    </option>
+                                ))}
+
+                            </select>
+
+                        </div>
+
+                        )}
 
                 </div>
 
                 {/* ── Description ── */}
-                <div className={styles.descriptionWrap}>
+                <div className="form-field">
+                    <label>Description</label>
                     <textarea
-                        className={styles.descriptionBox}
+                        className="form-control"
                         placeholder="Add Description"
                         value={form.description}
                         onChange={e => handleChange("description", e.target.value)}
@@ -598,57 +633,60 @@ export default function WorkRFI() {
                 </div>
 
                 {/* ── Activity table ── */}
-                <table className={styles.activityTable}>
-                    <thead>
-                        <tr>
-                            <th className={styles.colSNo}>S. No.</th>
-                            <th>Activity</th>
-                            <th>Unit</th>
-                            <th>Scope</th>
-                            <th>Completed till date</th>
-                            <th>Inspection Qty</th>
-                            <th className={styles.colAction}></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {activityRows.length === 0 && (
+                <div className={`dataTable table-responsive ${styles.tableWrapper}`}>
+                    <table className={styles.activityTable}>
+                        <thead>
                             <tr>
-                                <td colSpan={7} className={styles.emptyRow}>
-                                    Select an activity above and click "Add Activity to Table"
-                                </td>
+                                <th className={styles.colSNo}>S. No.</th>
+                                <th>Activity</th>
+                                <th>Unit</th>
+                                <th>Scope</th>
+                                <th>Completed till date</th>
+                                <th>Inspection Qty</th>
+                                <th className={styles.colAction}></th>
                             </tr>
-                        )}
-                        {activityRows.map((row, idx) => (
-                            <tr key={row.id}>
-                                <td className={styles.colSNo}>{idx + 1}</td>
-                                <td>{row.activity}</td>
-                                <td>{row.unit}</td>
-                                <td>{row.scope}</td>
-                                <td>{row.completed}</td>
-                                <td>
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        className={styles.qtyInput}
-                                        value={row.inspectionQty}
-                                        onChange={e => handleInspectionQtyChange(row.id, e.target.value)}
-                                        placeholder="Enter qty"
-                                    />
-                                </td>
-                                <td className={styles.colAction}>
-                                    <button
-                                        type="button"
-                                        className={styles.removeRowBtn}
-                                        onClick={() => removeActivityRow(row.id)}
-                                        title="Remove row"
-                                    >
-                                        ✕
-                                    </button>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            {activityRows.length === 0 && (
+                                <tr>
+                                    <td colSpan={7} className={styles.emptyRow}>
+                                        Select an activity above and click "Add Activity to Table"
+                                    </td>
+                                </tr>
+                            )}
+                            {activityRows.map((row, idx) => (
+                                <tr key={row.id}>
+                                    <td className={styles.colSNo}>{idx + 1}</td>
+                                    <td>{row.activity}</td>
+                                    <td>{row.unit}</td>
+                                    <td>{row.scope}</td>
+                                    <td>{row.completed}</td>
+                                    <td>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            className={styles.qtyInput}
+                                            value={row.inspectionQty}
+                                            onChange={e => handleInspectionQtyChange(row.id, e.target.value)}
+                                            placeholder="Enter qty"
+                                        />
+                                    </td>
+                                    <td className={styles.colAction}>
+                                        <button
+                                            type="button"
+                                            className={styles.removeRowBtn}
+                                            onClick={() => removeActivityRow(row.id)}
+                                            title="Remove row"
+                                        >
+                                            ✕
+                                        </button>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+
+                </div>
 
                 {/* ── Actions ── */}
                 <div className={styles.actionsRow}>

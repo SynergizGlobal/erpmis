@@ -199,7 +199,7 @@ public class FormAccessRepository implements IFormAccessRepository {
 	public List<Form> getUsersInFormAccess(Form obj) throws Exception {
 		List<Form> objsList = null;
 		try {
-			String qry = "select user_id as access_value_id,user_name as access_value_name FROM [user]";
+			String qry = "select user_id as access_value_id,user_name as access_value_name FROM \"user\"";
 			
 			objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<Form>(Form.class));			
 		}catch(Exception e){ 

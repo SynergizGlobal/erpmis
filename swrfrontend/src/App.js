@@ -1,3 +1,5 @@
+import OrganizationDepartment from "./components/Admin/ReferenceForms/ReferenceFormsList/OrganizationDepartment/OrganizationDepartment";
+import ApprovalMatrix from "./components/Admin/ReferenceForms/ReferenceFormsList/ApprovalMatrix/ApprovalMatrix";
 import CreateMaterialRfi from "./components/Rfi/CreateMaterialRfi/CreateMaterialRfi";
 import RfiHome from "./components/Rfi/RfiHome/RfiHome";
 import LACategory from "./components/Admin/ReferenceForms/ReferenceFormsList/LACategory/LACategory";
@@ -257,11 +259,11 @@ function App() {
 
                   <Route path="rfi-inspection" element={<Inspection />} />
 
-                  <Route path="rfi-validation" element={<Validation />} />
+                  
 
                   <Route path="rfi-log-List" element={<RfiLogList />} />
 
-                  <Route path="rfi-inspection-form" element={<InspectionForm />} />
+                  
 
                   <Route path="rfi-log" element={<RfiLog />} />
 
@@ -454,7 +456,11 @@ function App() {
 						</Route>
 						<Route path="rfi" element={<RfiHome />} >
   							<Route path="creatematerialrfi" element={<CreateMaterialRfi />} />
+  							<Route path="inspection" element={<Inspection />} />
+							<Route path="rfi-inspection-form" element={<InspectionForm />} />
+							<Route path="rfi-validation" element={<Validation />} />
 						</Route>
+						
 												<Route path="bank-guarantee-type" element={<BankGuaranteeType />} />
 						<Route path="dashboard-type" element={<DashboardType />} />
 				   
@@ -498,6 +504,8 @@ function App() {
 						<Route path="purposeOfSubmission" element={<PurposeOfSubmission />} />
 						<Route path="designExecutives" element={<DesignExecutives />} />
 						<Route path="designapprovalmatrix" element={<DesignApprovalMatrix />} />
+						<Route path="approvalMatrix" element={<ApprovalMatrix />} />
+						<Route path="organizationdepartment" element={<OrganizationDepartment />} />
 
 						<Route path="issueFileType" element={<IssueFileType />} />
 						<Route path="issuePriority" element={<IssuePriority />} />

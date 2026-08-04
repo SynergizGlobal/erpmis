@@ -204,9 +204,9 @@ public class RevisionStatusDaoImpl implements RevisionStatusDao{
 			List<TrainingType> list = getDataDetails(obj);
 			obj.setdList(list);
 
-			String disableQry = "Alter Table revision_status NOCHECK Constraint All ";
+//			String disableQry = "Alter Table revision_status NOCHECK Constraint All ";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			namedParamJdbcTemplate.update(disableQry, paramSource);	
+//			namedParamJdbcTemplate.update(disableQry, paramSource);	
 			
 			String  updatereferenceTableQry = "UPDATE revision_status SET revision_status= :value_new WHERE revision_status= :value_old " ;
 			paramSource = new BeanPropertySqlParameterSource(obj);		 
@@ -219,9 +219,9 @@ public class RevisionStatusDaoImpl implements RevisionStatusDao{
 				 paramSource = new BeanPropertySqlParameterSource(obj);		 
 				 namedParamJdbcTemplate.update(updateTableQry, paramSource);	
 			}
-			String  enableQry =	"Alter Table revision_status CHECK Constraint All";
+//			String  enableQry =	"Alter Table revision_status CHECK Constraint All";
 			paramSource = new BeanPropertySqlParameterSource(obj);	
-			namedParamJdbcTemplate.update(enableQry, paramSource);
+//			namedParamJdbcTemplate.update(enableQry, paramSource);
 			if(count > 0) {
 				flag = true;
 			}

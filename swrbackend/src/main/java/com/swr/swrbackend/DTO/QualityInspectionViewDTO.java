@@ -105,5 +105,11 @@ public class QualityInspectionViewDTO {
         private String attachment_id;
         private String file_name;
         private String file_path;
+        
+        
+        private Integer category_id;
+        private String category;
+        private Integer sub_category_id;
+        private String sub_category;
     }
 }

@@ -1,4 +1,4 @@
-package com.swr.swrbackend.controller;
+ package com.swr.swrbackend.controller;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,6 +28,7 @@ import com.swr.swrbackend.DTO.LandAcquisition;
 import com.swr.swrbackend.DTO.LandAcquisitionProcess;
 import com.swr.swrbackend.DTO.LandAcquisitionRequestDTO;
 import com.swr.swrbackend.DTO.PrivateLand;
+import com.swr.swrbackend.entity.Project;
 import com.swr.swrbackend.entity.User;
 import com.swr.swrbackend.service.ILandAquisitionService;
 import com.swr.swrbackend.service.IUserService;
@@ -114,9 +115,14 @@ public class LandAcquisitionProcessController {
 
             ObjectMapper mapper = new ObjectMapper();
             if (privateJson != null && !privateJson.isBlank() && !privateJson.equals("[]")) {
+                System.out.println("RAW privateJson = " + privateJson);   // ← add this
                 landAcqProcess.setPrivateLands(
                     Arrays.asList(mapper.readValue(privateJson, PrivateLand[].class)));
-            }
+                for (PrivateLand pl : landAcqProcess.getPrivateLands()) {
+                    System.out.println("DEBUG actType=" + pl.getPrivateActType()
+                        + " stage11Date=" + pl.getStage11Date());
+                }
+            }      
             if (govtJson != null && !govtJson.isBlank() && !govtJson.equals("[]")) {
                 landAcqProcess.setGovernmentLands(
                     Arrays.asList(mapper.readValue(govtJson, GovernmentLand[].class)));
@@ -351,7 +357,19 @@ public class LandAcquisitionProcessController {
 	}
 	
 	
-
+	@GetMapping("/get-block-sections/{projectId}")
+	public ResponseEntity<?> getBlockSections(@PathVariable String projectId) {
+	    Map<String, Object> response = new HashMap<>();
+	    try {
+	        List<Map<String, Object>> blockSections = landAcquisitionProcessService.getBlockSectionsByProject(projectId);
+	        response.put("blockSections", blockSections);
+	        return ResponseEntity.ok(response);
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        response.put("error", "Failed to fetch block sections");
+	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+	    }
+	}
 	
 	
 
