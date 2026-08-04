@@ -164,7 +164,7 @@ public class DashboardRepository implements IDashboardRepository {
 	               has_sub_menu
 	        FROM dashboard_menu
 	        WHERE status = TRUE
-	          AND level_type = 'Project'
+	          AND level_type = 'project'
 	        ORDER BY priority
 	        """;
 
@@ -184,7 +184,7 @@ public class DashboardRepository implements IDashboardRepository {
 	               url
 	        FROM dashboard_sub_menu
 	        WHERE status = TRUE
-	          AND level_type = 'Project'
+	          AND level_type = 'project'
 	          AND menu_id = ?
 	        ORDER BY priority
 	        """;
