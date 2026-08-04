@@ -31,6 +31,7 @@ export default function UserForm() {
         utilityList: [],
         rrList: [],
         structuresList: [],
+		organizations: [],
     });
 
     const [loading, setLoading] = useState(false);
@@ -64,6 +65,7 @@ export default function UserForm() {
           user_name: "",
           designation: "",
           department_fk: "",
+		  organization_id_fk: "",
           user_type_fk: "",
           reporting_to_id_srfk: "",
           user_role_name_fk: "",
@@ -82,8 +84,29 @@ export default function UserForm() {
           land_work: [], // for Land Acquisition module
           us_work: [], // for Utility Shifting module
           rr_work: [], // for R&R module
-      
-          // Structure permissions (Execution & Monitoring) - ALWAYS start with ONE empty row
+		  rfiPermissions: {
+		    material: {
+		      create: false,
+		      inspect: false,
+		      verify: false,
+		      validate: false,
+		      view: false,
+		    },
+		    work: {
+		      create: false,
+		      inspect: false,
+		      verify: false,
+		      validate: false,
+		      view: false,
+		    },
+		    quality: {
+		      create: false,
+		      inspect: false,
+		      verify: false,
+		      validate: false,
+		      view: false,
+		    }
+		  },
           executionMonitoringRows: [{
             contract_id: null,
             structures: [],
@@ -98,6 +121,8 @@ export default function UserForm() {
   const watchUserType = watch("user_type_fk");
   const watchPmisKey = watch("pmis_key_fk");
   const watchFileName = watch("fileName");
+  const watchRfi = watch("rfiPermissions");
+
 
   // UseFieldArray for dynamic rows
   const { fields: structureRows, append: appendStructureRow, remove: removeStructureRow } = useFieldArray({
@@ -122,6 +147,13 @@ export default function UserForm() {
       label: dept.department_name
     }));
   }, [dropdownOptions.departments]);
+  
+  const organizationOptions = useMemo(() => {
+    return (dropdownOptions.organizations || []).map(org => ({
+      value: org.user_id,
+      label: org.user_name
+    }));
+  }, [dropdownOptions.organizations]); 
 
   const userTypeOptions = useMemo(() => {
     return (dropdownOptions.types || []).map(type => ({
@@ -283,6 +315,43 @@ export default function UserForm() {
       }
     };
   }, [imagePreview]);
+  
+  useEffect(() => {
+      if (!watchRfi) return;
+
+      const types = ["material", "work", "quality"];
+
+      types.forEach(type => {
+
+          const permission = watchRfi[type];
+
+          // Create OR Inspect
+          if (permission.create || permission.inspect) {
+
+              setValue(`rfiPermissions.${type}.verify`, false);
+              setValue(`rfiPermissions.${type}.validate`, false);
+          }
+
+          // Verify
+          if (permission.verify) {
+
+              setValue(`rfiPermissions.${type}.create`, false);
+              setValue(`rfiPermissions.${type}.inspect`, false);
+              setValue(`rfiPermissions.${type}.validate`, false);
+          }
+
+          // Validate
+          if (permission.validate) {
+
+              setValue(`rfiPermissions.${type}.create`, false);
+              setValue(`rfiPermissions.${type}.inspect`, false);
+              setValue(`rfiPermissions.${type}.verify`, false);
+          }
+
+      });
+
+  }, [watchRfi, setValue]);
+  
 
   // Watch for file changes to update preview
   useEffect(() => {
@@ -326,6 +395,30 @@ export default function UserForm() {
       randomDigits(2)
     );
   }, []);
+  
+  const isDisabled = (type, permission) => {
+
+      const p = watchRfi?.[type];
+
+      switch(permission){
+
+          case "create":
+          case "inspect":
+              return p?.verify || p?.validate;
+
+          case "verify":
+              return p?.create || p?.inspect || p?.validate;
+
+          case "validate":
+              return p?.create || p?.inspect || p?.verify;
+
+          case "view":
+              return false;
+
+          default:
+              return false;
+      }
+  }
 
   const checkPMISKeyAvailability = async (pmisKey) => {
     try {
@@ -527,6 +620,7 @@ export default function UserForm() {
           roles: response.data.roles || [],
           types: response.data.types || [],
           departments: response.data.departments || [],
+		  organizations: response.data.contractsList || [],
           reportingToList: response.data.reportingToList || [],
           pmisKeys: response.data.pmisKeys || [],
           moduleList: freshModuleList,
@@ -535,6 +629,7 @@ export default function UserForm() {
           utilityList: [],
           rrList: [],
           structuresList: response.data.structuresList || [],
+		  
         };
 
         setDropdownOptions(updatedOptions);
@@ -558,6 +653,7 @@ export default function UserForm() {
         return {
           moduleList: freshModuleList,
           departments: response.data.departments || [],
+		  organizations: response.data.contractsList || [],
           types: response.data.types || [],
           roles: response.data.roles || [],
           reportingToList: response.data.reportingToList || [],
@@ -669,6 +765,7 @@ export default function UserForm() {
       rrOptions: freshRROptions = [],
       // ✅ FIX: Destructure raw arrays passed directly from fetchDropdownData
       departments: freshDepartments = [],
+	  organizations: freshOrganizations = [],
       types: freshTypes = [],
       roles: freshRoles = [],
       reportingToList: freshReportingToList = [],
@@ -680,6 +777,10 @@ export default function UserForm() {
       value: dept.department,
       label: dept.department_name
     }));
+	const freshOrganizationOptions = freshOrganizations.map(org => ({
+	    value: org.user_id,
+	    label: org.user_name
+	}));
 
     const freshUserTypeOptions = freshTypes.map(type => ({
       value: type.user_type_fk,
@@ -706,7 +807,15 @@ export default function UserForm() {
         const dept = freshDepartmentOptions.find(d => d.value === value)
                   || freshDepartmentOptions.find(d => d.label === value);
         setValue(key, dept || null);
-      } else if (key === 'user_type_fk') {
+      }		else if (key === "organization_id_fk") {
+		    const org = freshOrganizationOptions.find(
+		        o => o.value === value
+		    ) || freshOrganizationOptions.find(
+		        o => o.label === value
+		    );
+
+		    setValue(key, org || null);
+		} else if (key === 'user_type_fk') {
         // ✅ FIX: Use freshUserTypeOptions instead of userTypeOptions (useMemo)
         const type = freshUserTypeOptions.find(t => t.value === value)
                   || freshUserTypeOptions.find(t => t.label === value);
@@ -1058,6 +1167,27 @@ export default function UserForm() {
         else if (key === 'rr_work' && Array.isArray(value)) {
           formData.append('rr_work', value.map(v => v.value).join(','));
         }
+		else if (key === "rfiPermissions") {
+
+		    Object.entries(value).forEach(([rfiType, permission]) => {
+
+		        formData.append(`rfiPermissions[${rfiType}][create]`, permission.create);
+		        formData.append(`rfiPermissions[${rfiType}][inspect]`, permission.inspect);
+		        formData.append(`rfiPermissions[${rfiType}][verify]`, permission.verify);
+		        formData.append(`rfiPermissions[${rfiType}][validate]`, permission.validate);
+		        formData.append(`rfiPermissions[${rfiType}][view]`, permission.view);
+
+		        const contracts =
+		            permission.contractScope?.map(c => c.value).join(",") || "";
+
+		        formData.append(
+		            `rfiPermissions[${rfiType}][contractScope]`,
+		            contracts
+		        );
+
+		    });
+
+		}		
 		else if (key === 'executionMonitoringRows' && Array.isArray(value)) {
 
 		    value.forEach((row) => {
@@ -1119,6 +1249,56 @@ export default function UserForm() {
       const endpoint = isEdit 
         ? `${API_BASE_URL}/users/update-user`
         : `${API_BASE_URL}/users/add-user`;
+		
+		// -----------------------------
+		// Append RFI Permissions
+		// -----------------------------
+		if (data.rfiPermissions) {
+
+		    Object.keys(data.rfiPermissions).forEach(rfiType => {
+
+		        const permission = data.rfiPermissions[rfiType];
+
+		        formData.append("rfi_type", rfiType);
+
+		        formData.append(
+		            "rfi_create",
+		            permission.create ? "Y" : "N"
+		        );
+
+		        formData.append(
+		            "rfi_inspect",
+		            permission.inspect ? "Y" : "N"
+		        );
+
+		        formData.append(
+		            "rfi_verify",
+		            permission.verify ? "Y" : "N"
+		        );
+
+		        formData.append(
+		            "rfi_validate",
+		            permission.validate ? "Y" : "N"
+		        );
+
+		        formData.append(
+		            "rfi_view",
+		            permission.view ? "Y" : "N"
+		        );
+
+		        const contracts =
+		            (permission.contractScope || [])
+		                .map(c => c.value)
+		                .join(",");
+
+		        formData.append(
+		            "rfi_contract_scope",
+		            contracts
+		        );
+
+		    });
+
+		}		
 
       const response = await api.post(endpoint, formData, {
         headers: {
@@ -1224,6 +1404,28 @@ export default function UserForm() {
                 />
                 {errors.department_fk && <span className="text-danger">Required</span>}
               </div>
+			  
+			  <div className="form-field">
+			    <label>Organization <span className="red">*</span></label>
+			    <Controller
+			      name="organization_id_fk"
+			      control={control}
+			      rules={{ required: true }}
+			      render={({ field }) => (
+			        <Select
+			          {...field}
+			          classNamePrefix="react-select"
+			          placeholder="Select Organization"
+			          isSearchable
+			          options={organizationOptions}
+			          isLoading={dropdownLoading}
+			        />
+			      )}
+			    />
+			    {errors.organization_id_fk && (
+			      <span className="text-danger">Required</span>
+			    )}
+			  </div>			  
 
               <div className="form-field">
                 <label>User Type <span className="red">*</span></label>
@@ -1449,24 +1651,103 @@ export default function UserForm() {
             </div>
 
             {/* ============================ MODULE CHECKBOXES ============================ */}
-            <div className={styles.moduleCheckboxRow}>
-              {moduleOptions.map((module) => {
-                const moduleKey = module.module_name.replace(/&/g, '').replace(/ /g, '_');
-                return (
-                  <label key={module.module_name} className={styles.moduleCheckbox}>
-                    <input
-                      type="checkbox"
-                      checked={enabledModules.includes(module.module_name)}
-                      onChange={() => toggleModule(module.module_name)}
-                      id={moduleKey}
-                      className={`${moduleKey}-ch`}
-                    />
-                    {module.module_name}
-                  </label>
-                );
-              })}
-            </div>
+			<div className={styles.moduleCheckboxRow}>
+			  {moduleOptions.map((module) => {
+			    const moduleKey = module.module_name.replace(/&/g, "").replace(/ /g, "_");
 
+			    return (
+			      <label key={module.module_name} className={styles.moduleCheckbox}>
+			        <input
+			          type="checkbox"
+			          checked={enabledModules.includes(module.module_name)}
+			          onChange={() => toggleModule(module.module_name)}
+			          id={moduleKey}
+			          className={`${moduleKey}-ch`}
+			        />
+			        {module.module_name}
+			      </label>
+			    );
+			  })}
+
+			  <label key="RFI" className={styles.moduleCheckbox}>
+			    <input
+			      type="checkbox"
+			      checked={enabledModules.includes("RFI")}
+			      onChange={() => toggleModule("RFI")}
+			      id="RFI"
+			      className="RFI-ch"
+			    />
+			    RFI
+			  </label>
+			</div>
+			{enabledModules.includes("RFI") && (
+
+			<div className={styles.permissionCard}>
+
+			<h3>RFI Permissions</h3>
+
+			<table className="table table-bordered">
+
+			<thead>
+			<tr>
+			    <th>RFI Item</th>
+			    <th>Create</th>
+			    <th>Inspect</th>
+			    <th>Verify</th>
+			    <th>Validate</th>
+			    <th>View</th>
+			</tr>
+			</thead>
+
+			<tbody>
+
+			{[
+			   { key:"material", label:"Material RFI"},
+			   { key:"work", label:"Work RFI"},
+			   { key:"quality", label:"Quality / Safety RFI"}
+			].map(item => (
+
+			<tr key={item.key}>
+
+			   <td>{item.label}</td>
+
+			   {["create","inspect","verify","validate","view"].map(permission => (
+
+			      <td key={permission}>
+
+			         <Controller
+			            control={control}
+			            name={`rfiPermissions.${item.key}.${permission}`}
+			            render={({field}) => (
+
+			               <input
+			                  type="checkbox"
+			                  checked={field.value}
+			                  onChange={e=>field.onChange(e.target.checked)}
+			                  disabled={isDisabled(item.key,permission)}
+			               />
+
+			            )}
+			         />
+
+			      </td>
+
+			   ))}
+
+
+
+
+			</tr>
+
+			))}
+
+			</tbody>
+
+			</table>
+
+			</div>
+
+			)}
             {/* ============================ MODULE PERMISSION SECTIONS ============================ */}
             <div className={styles.tablesContainer}>
               {/* Contracts Permission */}
