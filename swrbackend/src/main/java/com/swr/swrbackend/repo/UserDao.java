@@ -21,6 +21,7 @@ import org.springframework.util.StringUtils;
 import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.LandAcquisition;
 import com.swr.swrbackend.DTO.RandRMain;
+import com.swr.swrbackend.DTO.RfiPermissionDTO;
 import com.swr.swrbackend.DTO.Risk;
 import com.swr.swrbackend.DTO.Structure;
 import com.swr.swrbackend.DTO.User;
@@ -30,6 +31,8 @@ import com.swr.swrbackend.common.CommonConstants;
 import com.swr.swrbackend.common.CommonMethods;
 import com.swr.swrbackend.common.DBConnectionHandler;
 import com.swr.swrbackend.config.EncryptDecrypt;
+import com.swr.swrbackend.entity.Contractor;
+import java.sql.Types;
 
 @Repository
 public class UserDao implements IUserDao {
@@ -1462,4 +1465,107 @@ public class UserDao implements IUserDao {
 		}
 		return objsList;
 	}
+
+	@Override
+	public List<User> getContractors() {
+
+	    String sql = """
+	        SELECT contractor_id,
+	               contractor_name
+	        FROM contractor
+	        ORDER BY contractor_name
+	    """;
+
+	    return jdbcTemplate.query(sql, (rs, rowNum) -> {
+
+	        User obj = new User();
+
+	        obj.setUser_id(rs.getString("contractor_id"));
+	        obj.setUser_name(rs.getString("contractor_name"));
+
+	        return obj;
+	    });
+	}
+
+	@Override
+	public void saveRfiPermissions(
+	        String userId,
+	        String[] rfiTypes,
+	        String[] rfiCreate,
+	        String[] rfiInspect,
+	        String[] rfiVerify,
+	        String[] rfiValidate,
+	        String[] rfiView,
+	        String[] rfiContractScope) throws Exception {
+
+	    // Delete existing RFI permissions
+	    String deleteSql =
+	            "DELETE FROM user_permissions WHERE user_id = ? AND module_name = 'RFI'";
+
+	    jdbcTemplate.update(deleteSql, userId);
+
+	    if (rfiTypes == null || rfiTypes.length == 0) {
+	        return;
+	    }
+
+	    String insertSql =
+	            "INSERT INTO user_permissions (" +
+	            "user_id," +
+	            "module_name," +
+	            "permission_type," +
+	            "contract_id," +
+	            "can_create," +
+	            "can_inspect," +
+	            "can_verify," +
+	            "can_validate," +
+	            "can_view" +
+	            ") VALUES (?,?,?,?,?,?,?,?,?)";
+
+	    List<Object[]> batchArgs = new ArrayList<>();
+
+	    for (int i = 0; i < rfiTypes.length; i++) {
+
+	        String permissionType = rfiTypes[i];
+
+	        String contractId = null;
+	        if (rfiContractScope != null && rfiContractScope.length > i) {
+	            contractId = rfiContractScope[i];
+	        }
+
+	        boolean canCreate = contains(rfiCreate, permissionType);
+	        boolean canInspect = contains(rfiInspect, permissionType);
+	        boolean canVerify = contains(rfiVerify, permissionType);
+	        boolean canValidate = contains(rfiValidate, permissionType);
+	        boolean canView = contains(rfiView, permissionType);
+
+	        batchArgs.add(new Object[]{
+	                userId,
+	                "RFI",            // module_name
+	                permissionType,   // permission_type
+	                contractId,
+	                canCreate,
+	                canInspect,
+	                canVerify,
+	                canValidate,
+	                canView
+	        });
+	    }
+
+	    jdbcTemplate.batchUpdate(insertSql, batchArgs);
+	}
+
+	private boolean contains(String[] arr, String value) {
+	    if (arr == null || value == null) {
+	        return false;
+	    }
+
+	    for (String s : arr) {
+	        if (value.equals(s)) {
+	            return true;
+	        }
+	    }
+
+	    return false;
+	}
+
 }

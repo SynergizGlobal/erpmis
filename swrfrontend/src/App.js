@@ -224,8 +224,9 @@ import CreatedRfi from "./components/Rfi/CreatedRfi/CreatedRfi";
 
 import AssignExecutive from "./components/Rfi/AssignExecutive/AssignExecutive";
 
-
-
+import BridgeViewer from "./components/Formation/BridgeViewer";
+import BridgeList from "./components/Formation/BridgeList";
+import FormationDashboard from "./components/Formation/FormationDashboard";
 
 
 /*import ProjectPerformance from "./components/Modules/ProjectPerformance";
@@ -269,6 +270,7 @@ function App() {
 
 
                   <Route path="rfi-assign-executive" element={<AssignExecutive />} />
+				  
 
 
                   <Route path="rfi-update" element={<CreatedRfi />} />
@@ -288,6 +290,11 @@ function App() {
 
                       <Route path="/3dviewer" element={<Viewer />} />
 					  <Route path="/gis-map" element={<GisMap />} />
+					  
+					  <Route path="/formation" element={<FormationDashboard />} />
+					  <Route path="/bridges" element={<BridgeList />} />
+					  <Route path="/bridge-viewer" element={<BridgeViewer />} />
+				  
 
                       <Route path="work-overview-dashboard" element={<WorkOverviewDashboard />} />
                       <Route path="project-overview-dashboard" element={<ProjectOverviewDashboard />} />
@@ -331,6 +338,8 @@ function App() {
 							<Route path="land-acquisition" element={<LandAcquisition />}>
 							  <Route path="landacquisitionform" element={<LandAcquisitionForm />} />
 						  </Route>
+						  
+						  
 
 						  <Route path="landacquisitionprocess" element={<LandAcquisitionProcess />} />
 
