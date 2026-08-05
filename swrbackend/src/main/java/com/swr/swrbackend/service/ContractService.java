@@ -25,10 +25,17 @@ public class ContractService implements IContractService {
 	private UserDao userRepository;
 	
 	@Override
+	public List<Contract> getProjectsListForFilter(Contract obj) throws Exception {
+	
+		return contractRepo.getProjectsListForFilter(obj);
+	}
+	
+	@Override
 	public List<Contract> getDepartmentList() throws Exception{
 	
 		return contractRepo.getDepartmentList();
 	}
+	
 
 	@Override
 	public List<Contract> getDesignationsFilterList(Contract obj) throws Exception {

@@ -6,7 +6,7 @@ import java.util.Optional;
 import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.LandAcquisition;
 import com.swr.swrbackend.DTO.RandRMain;
-import com.swr.swrbackend.DTO.RfiPermissionDTO;
+//import com.swr.swrbackend.DTO.RfiPermissionDTO;
 import com.swr.swrbackend.DTO.Risk;
 import com.swr.swrbackend.DTO.Structure;
 import com.swr.swrbackend.DTO.User;
