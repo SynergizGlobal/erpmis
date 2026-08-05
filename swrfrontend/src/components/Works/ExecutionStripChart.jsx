@@ -4,6 +4,7 @@ import Dashboard from "../Dashboard/Dashboard";
 import { usePageTitle } from "../../context/PageTitleContext";
 import { API_BASE_URL } from "../../config";
 import axios from "axios";
+import FormationDashboard from "../Formation/FormationDashboard";
 
 
 export default function ExecutionStripChart() {
@@ -38,103 +39,13 @@ export default function ExecutionStripChart() {
     );
   }, [location.pathname, saveRouteTitle]);
 
-   /* ---------- TRUSTED TICKET ---------- */
-  const fetchTrustedTicketUrl = async (projectId, view) => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/tableau/ticket`, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          username: "admin",
-          client_ip: "10.48.192.10",
-        }),
-      });
 
-      const ticket = await res.text();
-      return `http://115.124.125.151:8000/trusted/${ticket}/${view}`;
-    } catch (err) {
-      console.error("Trusted ticket error:", err);
-      return "";
-    }
-  };
-
-  /* ---------- LOAD TABLEAU DASHBOARD ---------- */
-  useEffect(() => {
-    const loadDashboard = async () => {
-      if (!projectId) return; // optional
-      setLoading(true);
-      try {
-        const response = await axios.get(`${API_BASE_URL}/execution/link`, {
-          params: { level_type: "project", menu_name: "Execution Strip Chart" },
-          withCredentials: true,
-        });
-
-        const dbPath = response.data[0]?.url;
-        if (!dbPath) {
-          console.error("No dashboard link found in DB");
-          setLoading(false);
-          return;
-        }
-		const cleanDbPath = dbPath.split("?")[0];
-
-		// keep separator logic (not removed)
-		const separator = cleanDbPath.includes("?") ? "&" : "?";
-
-		// ✅ FIX: build clean URL
-		const vizUrl = `${cleanDbPath}?:embed=yes&:toolbar=no&:tabs=no&:showVizHome=no&:display_count=n&project_id=${projectId}`;
-
-		// ❗ FIX: correct argument order
-		const url = await fetchTrustedTicketUrl(projectId, vizUrl);
-
-		setIframeSrc(url);
-      } catch (err) {
-        console.error("Failed to load dashboard URL from DB:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadDashboard();
-  }, [projectId]);
 
   return (
-    <Dashboard>
-      <div style={{ marginTop: 20, height: "80vh", position: "relative" }}>
-        
-        {/* ---------- BACK BUTTON ---------- */}
-        <button
-          onClick={() => navigate(`/Works?project_id=${projectId}`)}
-          style={{
-            position: "absolute",
-            top: 0,
-            right: 10,
-            zIndex: 9999,
-            padding: "6px 12px",
-            borderRadius: "4px",
-            border: "none",
-            background: "#007bff",
-            color: "#fff",
-            cursor: "pointer",
-          }}
-        >
-          Back
-        </button>
-
-        {/* ---------- IFRAME ---------- */}
-		{iframeSrc && (
-		  <iframe
-		    title="Execution Strip Chart"
-		    src={iframeSrc}
-		    style={{
-		      width: "100%",
-		      height: "100%",
-		      borderRadius: "10px",
-		    }}
-		    frameBorder="0"
-		    allowFullScreen
-		  />
-		)}
-      </div>
-    </Dashboard>
+	<Dashboard>
+	  <div style={{ marginTop: 20 }}>
+	    <FormationDashboard projectId={projectId} />
+	  </div>
+	</Dashboard>
   );
 }

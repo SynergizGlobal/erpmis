@@ -17,6 +17,7 @@ export default function UserForm() {
     const { id: userId } = useParams();
     const { state } = useLocation();
     const isEdit = Boolean(state?.user) || Boolean(userId);
+	const [rfiPermissions, setRfiPermissions] = useState([]);
 
     
     const [dropdownOptions, setDropdownOptions] = useState({
@@ -195,6 +196,7 @@ export default function UserForm() {
         `${API_BASE_URL}/users/ajax/form/get-user/getUser`,
         requestBody
       );
+	  
 
       if (response.data?.usrObj) {
         const userData = response.data.usrObj;
