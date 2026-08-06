@@ -255,13 +255,25 @@ public class LandAcquisitionReportRepository implements ILandAcquisitionReportRe
 	public LandAcquisition getLandAcquisitionData(LandAcquisition obj) throws Exception {
 		List<LandAcquisition> objsList = null;
 		try {
-			String qry = "select project_id_fk,project_name,category_fk ,la_sub_category,sum(area_to_be_acquired) as area_to_be_acquired,sum(area_acquired) as area_acquired,sum(balance_area) as balance_area from(SELECT distinct la.project_id_fk,project_name,category_fk ,la_sub_category,CAST(sum(ISNULL(area_to_be_acquired,0))AS DECIMAL(10,2))" + 
-					"					area_to_be_acquired,CAST(sum(ISNULL(area_acquired,0))AS DECIMAL(10,2))area_acquired," + 
-					"					(CAST(sum(ISNULL(area_to_be_acquired,0)) - sum(ISNULL(area_acquired,0))AS DECIMAL(10,2))) as balance_area " + 
-					"					from la_land_identification la " + 
-					"					left join project p on la.project_id_fk = p.project_id  " + 
-					"					left join la_sub_category sc on la.la_sub_category_fk = sc.id  " + 
-					"					 where category_fk is not null and category_fk <> '' ";
+			String qry =
+				    "SELECT project_id_fk, project_name, category_fk, la_sub_category, " +
+				    "SUM(area_to_be_acquired) AS area_to_be_acquired, " +
+				    "SUM(area_acquired) AS area_acquired, " +
+				    "SUM(balance_area) AS balance_area " +
+				    "FROM ( " +
+				    "SELECT DISTINCT " +
+				    "la.project_id_fk, " +
+				    "project_name, " +
+				    "category_fk, " +
+				    "la_sub_category, " +
+				    "CAST(SUM(COALESCE(area_to_be_acquired,0)) AS DECIMAL(10,2)) AS area_to_be_acquired, " +
+				    "CAST(SUM(COALESCE(area_acquired,0)) AS DECIMAL(10,2)) AS area_acquired, " +
+				    "CAST(SUM(COALESCE(area_to_be_acquired,0)) - SUM(COALESCE(area_acquired,0)) AS DECIMAL(10,2)) AS balance_area " +
+				    "FROM la_land_identification la " +
+				    "LEFT JOIN project p ON la.project_id_fk = p.project_id " +
+				    "LEFT JOIN la_sub_category sc ON la.la_sub_category_fk = sc.id " +
+				    "WHERE category_fk IS NOT NULL " +
+				    "AND category_fk <> '' ";
 			
 			int arrSize = 0;
 			
@@ -275,7 +287,7 @@ public class LandAcquisitionReportRepository implements ILandAcquisitionReportRe
 				arrSize++;
 			}
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getLa_sub_category_fk())) {
-				qry = qry + " and la_sub_category_fk = ?";
+				qry = qry + " and la_sub_category_fk = CAST(? AS INTEGER)";
 				arrSize++;
 			}
 			qry = qry + " GROUP BY project_id_fk,project_name,category_fk,la_sub_category_fk,la_sub_category) as a group by  project_id_fk,project_name,category_fk,la_sub_category order by category_fk ";
@@ -290,23 +302,42 @@ public class LandAcquisitionReportRepository implements ILandAcquisitionReportRe
 				pValues[i++] = obj.getProject_id_fk();
 			}
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getLa_sub_category_fk())) {
-				pValues[i++] = obj.getLa_sub_category_fk();
-			}
+				pValues[i++] = Integer.parseInt(obj.getLa_sub_category_fk());
+				}
 			objsList = jdbcTemplate.query( qry,pValues, new BeanPropertyRowMapper<LandAcquisition>(LandAcquisition.class));
 			obj.setReport1List(objsList);
 			if(objsList.size() > 0) {
 					
-				String qry2 = "SELECT distinct la_id,category_fk,la.project_id_fk,project_name,survey_number,la_sub_category,village,village_id," + 
-						"CAST(ISNULL(area_to_be_acquired,0)AS DECIMAL(10,2))area_to_be_acquired," + 
-						"CAST(ISNULL(area_acquired,0)AS DECIMAL(10,2))area_acquired," + 
-						"(CAST(ISNULL(area_to_be_acquired,0) - ISNULL(area_acquired,0)AS DECIMAL(10,2))) as balance_area " + 
-						",la_land_status_fk,(select string_agg(value,',') as issue_id from(" + 
-						"SELECT distinct value  FROM STRING_SPLIT((select string_agg(title,',') from issue where la_id=la.la_id), ',') where value!='') as issue_id) as issue_id " + 
-						"from la_land_identification la "+
-						"left join project p on la.project_id_fk = p.project_id " + 
-						"left join la_sub_category sc on la.la_sub_category_fk = sc.id " 
-						+ " where category_fk is not null and category_fk <> '' ";
-				
+				String qry2 =
+					    "SELECT DISTINCT " +
+					    "la.la_id, " +
+					    "category_fk, " +
+					    "la.project_id_fk, " +
+					    "project_name, " +
+					    "survey_number, " +
+					    "la_sub_category, " +
+					    "village, " +
+					    "village_id, " +
+					    "CAST(COALESCE(area_to_be_acquired,0) AS DECIMAL(10,2)) AS area_to_be_acquired, " +
+					    "CAST(COALESCE(area_acquired,0) AS DECIMAL(10,2)) AS area_acquired, " +
+					    "CAST(COALESCE(area_to_be_acquired,0) - COALESCE(area_acquired,0) AS DECIMAL(10,2)) AS balance_area, " +
+					    "la_land_status_fk, " +
+
+					    "(SELECT string_agg(DISTINCT val, ',') " +
+					    " FROM unnest(string_to_array( " +
+					    "      COALESCE((SELECT string_agg(title, ',') " +
+					    "                FROM issue i " +
+					    "                WHERE i.la_id = la.la_id), ''), ',')) AS val " +
+					    " WHERE val <> '') AS issue_id, " +
+
+					    "la.section, " +
+					    "la.remarks " +
+
+					    "FROM la_land_identification la " +
+					    "LEFT JOIN project p ON la.project_id_fk = p.project_id " +
+					    "LEFT JOIN la_sub_category sc ON la.la_sub_category_fk = sc.id " +
+					    "WHERE category_fk IS NOT NULL " +
+					    "AND category_fk <> '' ";
 				int arrSize1 = 0;
 				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getCategory_fk())) {
 					qry2 = qry2 + " and category_fk = ?";
@@ -318,7 +349,7 @@ public class LandAcquisitionReportRepository implements ILandAcquisitionReportRe
 					arrSize1++;
 				}
 				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getLa_sub_category_fk())) {
-					qry2 = qry2 + " and la_sub_category_fk = ?";
+					qry2 = qry2 + " and la_sub_category_fk = CAST(? AS INTEGER)";
 					arrSize1++;
 				}
 				//qry = qry + " GROUP BY la.la_id ";
@@ -334,8 +365,8 @@ public class LandAcquisitionReportRepository implements ILandAcquisitionReportRe
 					pValues1[j++] = obj.getProject_id_fk();
 				}
 				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getLa_sub_category_fk())) {
-					pValues1[j++] = obj.getLa_sub_category_fk();
-				}
+					pValues1[j++] = Integer.parseInt(obj.getLa_sub_category_fk());
+					}
 				List<LandAcquisition>  objsList1 = jdbcTemplate.query( qry2,pValues1, new BeanPropertyRowMapper<LandAcquisition>(LandAcquisition.class));
 				obj.setReport2List(objsList1);
 			}

@@ -10,6 +10,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigInteger;
+import java.nio.file.Paths;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -177,6 +178,8 @@ public class ContractReportController {
 	@Value("${record.dataexport.nodata}")
 	public String dataExportNoData;
 	
+	@Value("${storage.base.path}")
+	private String storageBasePath;
 	
 	@GetMapping("/api/getProjectList")
 	public ResponseEntity<List<Contract>> getProjectList() throws Exception{
@@ -2422,7 +2425,13 @@ public class ContractReportController {
 			
 			
 			
-			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_swrpmis.png";
+//			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_swrpmis.png";
+			String imagePath = Paths.get(storageBasePath,
+                    "resources",
+                    "images",
+                    "report_logo_swrpmis.png").toString();
+			System.out.println("base_path = " + imagePath);
+			System.out.println("DOCX_LOGO = " + CommonConstants2.DOCX_LOGO);
 
 			JcEnumeration imageAlignment = JcEnumeration.CENTER;
 			
@@ -4058,8 +4067,10 @@ public class ContractReportController {
 			
 			
 			
-			String imagePath = CommonConstants2.DOCX_LOGO + "/" + "report_logo_swrpmis.png";
-
+			String imagePath = Paths.get(storageBasePath,
+                    "resources",
+                    "images",
+                    "report_logo_swrpmis.png").toString();			
 			JcEnumeration imageAlignment = JcEnumeration.CENTER;
 			
 			String headerTextMiddle = "List of Contractors";

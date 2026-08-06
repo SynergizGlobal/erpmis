@@ -122,7 +122,7 @@ public class IssuesReportRepository implements IIssuesReportRepository {
 			String qry = "SELECT hod_user_id_fk,u.designation,u.user_name as hod_name "
 					+ "from issue i "
 					+ "LEFT OUTER JOIN contract c ON i.contract_id_fk  = c.contract_id "
-					+ "left outer join [user] u ON c.hod_user_id_fk= u.user_id "
+					+ "left outer join \"user\" u ON c.hod_user_id_fk= u.user_id "
 					+ "where hod_user_id_fk is not null and hod_user_id_fk <> '' ";
 					
 			int arrSize = 0;
@@ -457,7 +457,7 @@ public class IssuesReportRepository implements IIssuesReportRepository {
 			String hodQry = "SELECT contract_id_fk,c.contract_id,contract_name,contract_short_name,hod_user_id_fk,u.designation,u.user_name as hod_name "
 					+ "from issue i "
 					+ "LEFT OUTER JOIN contract c ON i.contract_id_fk  = c.contract_id "
-					+ "left outer join [user] u ON c.hod_user_id_fk= u.user_id "
+					+ "left outer join \"user\" u ON c.hod_user_id_fk= u.user_id "
 					+ "where hod_user_id_fk is not null and hod_user_id_fk <> '' ";
 					
 			int arrSize = 0;
@@ -596,22 +596,58 @@ public class IssuesReportRepository implements IIssuesReportRepository {
 				
 				List<Issue> worksList = jdbcTemplate.query( workQry,pValues, new BeanPropertyRowMapper<Issue>(Issue.class));
 				for (Issue work : worksList) {
-					String qry = "select issue_id,contract_id_fk,d.department_name,c.contract_short_name,i.title,i.description,FORMAT(date,'dd-MM-yyyy') AS date,location,reported_by,responsible_person,other_organization,c.department_fk," 
-							+ "priority_fk,category_fk,status_fk,corrective_measure,FORMAT(resolved_date,'dd-MM-yyyy') AS resolved_date,escalated_to,i.remarks,contract_name,work_id_fk,work_name,work_short_name,project_id_fk,project_name,"
-							+ "i.zonal_railway_fk,r.railway_name,c.contractor_id_fk,ctr.contractor_id,ctr.contractor_name,"
-							+ "d.department_name,hod_user_id_fk,u.designation,u.user_name as hod_name,DATEDIFF(day,CONVERT(date, getdate()), date) as pending_since,FORMAT(date,'dd-MM-yyyy') AS date, "
-							+ "u2.designation as responsible_person_designation,u3.designation as escalated_to_designation,"
-							+ "c.hod_user_id_fk,c.dy_hod_user_id_fk,other_org_resposible_person_name,other_org_resposible_person_designation "
-							+ "from issue i "
-							+ "left outer join [user] u2 on i.responsible_person = u2.user_id "
-							+ "left outer join [user] u3 on i.escalated_to = u3.user_id "
-							+ "LEFT OUTER JOIN contract c ON i.contract_id_fk  = c.contract_id "
-							+ "LEFT OUTER JOIN contractor ctr ON c.contractor_id_fk= ctr.contractor_id "
-							+ "left outer join [user] u ON c.hod_user_id_fk= u.user_id "
-							+ "LEFT OUTER JOIN project p ON i.project_id_fk  = p.project_id "
-							+ "LEFT OUTER JOIN department d ON c.department_fk  = d.department "
-							+ "LEFT OUTER JOIN railway r ON i.zonal_railway_fk  = r.railway_id "
-							+ "where issue_id is not null " ;
+					String qry =
+							"SELECT " +
+							"issue_id, contract_id_fk, " +
+							"d.department_name, " +
+							"c.contract_short_name, " +
+							"i.title, " +
+							"i.description, " +
+							"TO_CHAR(i.date,'DD-MM-YYYY') AS date, " +
+							"location, " +
+							"reported_by, " +
+							"responsible_person, " +
+							"other_organization, " +
+							"c.department_fk, " +
+							"priority_fk, " +
+							"category_fk, " +
+							"status_fk, " +
+							"corrective_measure, " +
+							"TO_CHAR(i.resolved_date,'DD-MM-YYYY') AS resolved_date, " +
+							"escalated_to, " +
+							"i.remarks, " +
+							"contract_name, " +
+							"work_id_fk, " +
+							"work_name, " +
+							"work_short_name, " +
+							"project_id_fk, " +
+							"project_name, " +
+							"i.zonal_railway_fk, " +
+							"r.railway_name, " +
+							"c.contractor_id_fk, " +
+							"ctr.contractor_id, " +
+							"ctr.contractor_name, " +
+							"d.department_name, " +
+							"hod_user_id_fk, " +
+							"u.designation, " +
+							"u.user_name AS hod_name, " +
+							"(CURRENT_DATE - CAST(i.date AS DATE)) AS pending_since, " +
+							"u2.designation AS responsible_person_designation, " +
+							"u3.designation AS escalated_to_designation, " +
+							"c.hod_user_id_fk, " +
+							"c.dy_hod_user_id_fk, " +
+							"other_org_resposible_person_name, " +
+							"other_org_resposible_person_designation " +
+							"FROM issue i " +
+							"LEFT JOIN \"user\" u2 ON i.responsible_person = u2.user_id " +
+							"LEFT JOIN \"user\" u3 ON i.escalated_to = u3.user_id " +
+							"LEFT JOIN contract c ON i.contract_id_fk = c.contract_id " +
+							"LEFT JOIN contractor ctr ON c.contractor_id_fk = ctr.contractor_id " +
+							"LEFT JOIN \"user\" u ON c.hod_user_id_fk = u.user_id " +
+							"LEFT JOIN project p ON i.project_id_fk = p.project_id " +
+							"LEFT JOIN department d ON c.department_fk = d.department " +
+							"LEFT JOIN railway r ON i.zonal_railway_fk = r.railway_id " +
+							"WHERE issue_id IS NOT NULL ";
 					arrSize = 0;
 					if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
 						qry = qry + " and contract_id_fk = ?";
@@ -656,7 +692,7 @@ public class IssuesReportRepository implements IIssuesReportRepository {
 	public String getEmailIdsOfHodDyHodManagement() throws Exception {
 		String email_ids = null;
 		try {
-			String qry = "select email_id FROM [user] where user_type_fk in ('HOD','DyHOD','Management') and email_id is not null and email_id <> ''";
+			String qry = "select email_id FROM \"user\" where user_type_fk in ('HOD','DyHOD','Management') and email_id is not null and email_id <> ''";
 			
 			List<String> list = jdbcTemplate.queryForList( qry, String.class);	
 			if(!StringUtils.isEmpty(list) && list.size() > 0) {
@@ -679,7 +715,7 @@ public class IssuesReportRepository implements IIssuesReportRepository {
 					+ "(select count(*) from issue left join contract on contract_id_fk = contract_id where hod_user_id_fk = c.hod_user_id_fk and status_fk <> 'Closed') as open_issues "
 					+ "from contract c "
 					//+ "LEFT OUTER JOIN contract c ON i.contract_id_fk  = c.contract_id "
-					+ "left outer join [user] u ON c.hod_user_id_fk= u.user_id "
+					+ "left outer join \"user\" u ON c.hod_user_id_fk= u.user_id "
 					+ "where hod_user_id_fk is not null and hod_user_id_fk <> '' ";
 					
 			int arrSize = 0;
@@ -780,7 +816,7 @@ public class IssuesReportRepository implements IIssuesReportRepository {
 					+ "(select count(*) from issue left join contract on contract_id_fk = contract_id where hod_user_id_fk = c.hod_user_id_fk and status_fk <> 'Closed') as open_issues "
 					+ "from contract c "
 					//+ "LEFT OUTER JOIN contract c ON i.contract_id_fk  = c.contract_id "
-					+ "left outer join [user] u ON c.hod_user_id_fk= u.user_id "
+					+ "left outer join \"user\" u ON c.hod_user_id_fk= u.user_id "
 					+ "where hod_user_id_fk is not null and hod_user_id_fk <> '' ";
 					
 			int arrSize = 0;
@@ -878,7 +914,7 @@ public class IssuesReportRepository implements IIssuesReportRepository {
 		String qry = "select i.issue_id,zonal_railway_fk,description,date,contractor_name,w.work_short_name,i.contract_id_fk,i.status_fk,i.reported_by,c.contract_short_name,w.work_name,c.contract_name,i.category_fk,i.priority_fk,i.title,i.location,i.corrective_measure,i.remarks,u2.designation as responsible_person_designation,u3.designation as escalated_to_designation,u2.email_id as responsible_person_email_id,u3.email_id as escalated_to_email_id,u4.email_id as contract_hod_email_id,u5.email_id as contract_dyhod_email_id,u5.user_name as dyhod_name,i.responsible_person as responsible_person_user_id,i.escalated_to as escalated_to_user_id,c.hod_user_id_fk as contract_hod_user_id,c.dy_hod_user_id_fk as contract_dyhod_user_id,u1.email_id as created_by_email_id,i.created_by_user_id_fk,other_org_resposible_person_name,other_org_resposible_person_designation,(select top 1 email_id from issue i\r\n" + 
 				"\r\n" + 
 				"inner join (select contract_id_fk, department_id_fk,executive_user_id_fk,user_name,\r\n" + 
-				"designation, department_fk,user_type_fk,user_role_name_fk,email_id from contract_executive a left join [user] b\r\n" + 
+				"designation, department_fk,user_type_fk,user_role_name_fk,email_id from contract_executive a left join \"user\" b\r\n" + 
 				"on a.executive_user_id_fk = b.user_id\r\n" + 
 				"where department_fk not in('Fin','Plan')) m on m.contract_id_fk=i.contract_id_fk\r\n" + 
 				"\r\n" + 
@@ -886,7 +922,7 @@ public class IssuesReportRepository implements IIssuesReportRepository {
 				"\r\n" + 
 				"(select  distinct top 1 email_id from contract_executive c1\r\n" + 
 				"\r\n" + 
-				"left join [user] u on u.user_id=c1.executive_user_id_fk\r\n" + 
+				"left join \"user\" u on u.user_id=c1.executive_user_id_fk\r\n" + 
 				"\r\n" + 
 				"where user_id is not null and contract_id_fk=c.contract_id and designation like '%Project Engineer%') as pe_email,\r\n" + 
 				"	\r\n" + 
@@ -894,7 +930,7 @@ public class IssuesReportRepository implements IIssuesReportRepository {
 				"(select top 1 email_id from issue i\r\n" + 
 				"\r\n" + 
 				"inner join (select contract_id_fk, department_id_fk,executive_user_id_fk,user_name,\r\n" + 
-				"designation, department_fk,user_type_fk,user_role_name_fk,email_id from contract_executive a left join [user] b\r\n" + 
+				"designation, department_fk,user_type_fk,user_role_name_fk,email_id from contract_executive a left join \"user\" b\r\n" + 
 				"on a.executive_user_id_fk = b.user_id\r\n" + 
 				"where department_fk not in('Fin','Plan')) m on m.contract_id_fk=i.contract_id_fk\r\n" + 
 				"\r\n" + 
@@ -902,7 +938,7 @@ public class IssuesReportRepository implements IIssuesReportRepository {
 				"(select top 1 user_name from issue i\r\n" + 
 				"\r\n" + 
 				"inner join (select contract_id_fk, department_id_fk,executive_user_id_fk,user_name,\r\n" + 
-				"designation, department_fk,user_type_fk,user_role_name_fk,email_id from contract_executive a left join [user] b\r\n" + 
+				"designation, department_fk,user_type_fk,user_role_name_fk,email_id from contract_executive a left join \"user\" b\r\n" + 
 				"on a.executive_user_id_fk = b.user_id\r\n" + 
 				"where department_fk not in('Fin','Plan')) m on m.contract_id_fk=i.contract_id_fk\r\n" + 
 				"\r\n" + 
@@ -910,7 +946,7 @@ public class IssuesReportRepository implements IIssuesReportRepository {
 				"\r\n" + 
 				"(select  distinct top 1 user_name from contract_executive c1\r\n" + 
 				"\r\n" + 
-				"left join [user] u on u.user_id=c1.executive_user_id_fk\r\n" + 
+				"left join \"user\" u on u.user_id=c1.executive_user_id_fk\r\n" + 
 				"\r\n" + 
 				"where user_id is not null and contract_id_fk=c.contract_id and designation like '%Project Engineer%') as pe_name,\r\n" + 
 				"	\r\n" + 
@@ -918,27 +954,27 @@ public class IssuesReportRepository implements IIssuesReportRepository {
 				"(select top 1 user_name from issue i\r\n" + 
 				"\r\n" + 
 				"inner join (select contract_id_fk, department_id_fk,executive_user_id_fk,user_name,\r\n" + 
-				"designation, department_fk,user_type_fk,user_role_name_fk,email_id from contract_executive a left join [user] b\r\n" + 
+				"designation, department_fk,user_type_fk,user_role_name_fk,email_id from contract_executive a left join \"user\" b\r\n" + 
 				"on a.executive_user_id_fk = b.user_id\r\n" + 
 				"where department_fk not in('Fin','Plan')) m on m.contract_id_fk=i.contract_id_fk\r\n" + 
 				"\r\n" + 
 				"where i.contract_id_fk = c.contract_id  and issue_id=i.issue_id  and designation in('SSE')) as sse_name,\r\n" + 
 				"\r\n" + 
 				"\r\n" + 
-				"(select top 1 email_id as dt_email from [user] where designation like '%Director Technical%') as dt_email,\r\n" + 
+				"(select top 1 email_id as dt_email from \"user\" where designation like '%Director Technical%') as dt_email,\r\n" + 
 				"\r\n" + 
-				"(select top 1 email_id as dp_email from [user] where designation like '%DIR Project%') as dp_email,\r\n" + 
+				"(select top 1 email_id as dp_email from \"user\" where designation like '%DIR Project%') as dp_email,\r\n" + 
 				"\r\n" + 
-				"(select top 1 email_id as cmd_email from [user] where designation like '%CMD%') as cmd_email,\r\n" + 
+				"(select top 1 email_id as cmd_email from \"user\" where designation like '%CMD%') as cmd_email,\r\n" + 
 				"\r\n" + 
-				"(select top 1 user_name as dt_name from [user] where designation like '%Director Technical%') as dt_name,\r\n" + 
+				"(select top 1 user_name as dt_name from \"user\" where designation like '%Director Technical%') as dt_name,\r\n" + 
 				"\r\n" + 
-				"(select top 1 user_name as dp_name from [user] where designation like '%DIR Project%') as dp_name,\r\n" + 
-				"(select top 1 user_name as cmd_name from [user] where designation like '%CMD%') as cmd_name  \r\n" + 
+				"(select top 1 user_name as dp_name from \"user\" where designation like '%DIR Project%') as dp_name,\r\n" + 
+				"(select top 1 user_name as cmd_name from \"user\" where designation like '%CMD%') as cmd_name  \r\n" + 
 				"\r\n" + 
 				"\r\n" + 
 				"\r\n" + 
-				"from issue i left outer join [user] u1 on i.created_by_user_id_fk = u1.user_id left outer join [user] u2 on i.responsible_person = u2.user_id left outer join [user] u3 on i.escalated_to = u3.user_id LEFT OUTER JOIN contract c ON i.contract_id_fk  = c.contract_id left outer join [user] u4 on c.hod_user_id_fk = u4.user_id left outer join [user] u5 on c.dy_hod_user_id_fk = u5.user_id  left outer join contractor c1 on c1.contractor_id = c.contractor_id_fk WHERE status_fk = 'Raised' ";   	
+				"from issue i left outer join \"user\" u1 on i.created_by_user_id_fk = u1.user_id left outer join \"user\" u2 on i.responsible_person = u2.user_id left outer join \"user\" u3 on i.escalated_to = u3.user_id LEFT OUTER JOIN contract c ON i.contract_id_fk  = c.contract_id left outer join \"user\" u4 on c.hod_user_id_fk = u4.user_id left outer join \"user\" u5 on c.dy_hod_user_id_fk = u5.user_id  left outer join contractor c1 on c1.contractor_id = c.contractor_id_fk WHERE status_fk = 'Raised' ";   	
     	
         issuesList = jdbcTemplate.query(qry, new BeanPropertyRowMapper<>(Issue.class));
         return issuesList;

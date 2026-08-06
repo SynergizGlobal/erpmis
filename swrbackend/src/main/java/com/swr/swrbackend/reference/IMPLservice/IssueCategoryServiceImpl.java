@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.swr.swrbackend.DTO.Safety;
 import com.swr.swrbackend.reference.Idao.IssueCategoryDao;
@@ -30,7 +31,8 @@ public class IssueCategoryServiceImpl implements IssueCategoryService{
 	public TrainingType getIssueCategoryDetails(TrainingType obj) throws Exception {
 		return dao.getIssueCategoryDetails(obj);
 	}
-
+	
+    @Transactional(rollbackFor = Exception.class)
 	@Override
 	public boolean updateIssueCategory(TrainingType obj) throws Exception {
 		return dao.updateIssueCategory(obj);
