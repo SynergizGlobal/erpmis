@@ -1,0 +1,657 @@
+.container{
+    background: var(--background);
+    padding:24px;
+    border-radius:14px;
+    border:1px solid var(--borders-cards);
+    box-shadow:var(--shadows-cards);
+}
+
+/* ================= PAGE HEADER ================= */
+
+.pageHeader{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:22px;
+}
+
+.pageHeader h2{
+    font-size:30px;
+    color:var(--primary-blue);
+    font-weight:700;
+}
+
+.headerButtons{
+    display:flex;
+    gap:12px;
+}
+
+.secondaryBtn{
+    background:var(--white);
+    color:var(--primary-blue);
+    border:1px solid var(--borders-inputs);
+    border-radius:10px;
+    padding:11px 22px;
+    font-size:14px;
+    font-weight:600;
+    cursor:pointer;
+    transition:.25s;
+}
+
+.secondaryBtn:hover{
+    background:var(--background);
+}
+
+.iconBtn{
+    width:44px;
+    height:44px;
+    border-radius:10px;
+    border:1px solid var(--borders-inputs);
+    background:var(--white);
+    cursor:pointer;
+    font-size:18px;
+    transition:.25s;
+}
+
+.iconBtn:hover{
+    background:var(--background);
+}
+
+/* ================= FORM GRID ================= */
+
+.formGrid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:18px 20px;
+    margin-bottom:18px;
+}
+
+.formField{
+    display:flex;
+    flex-direction:column;
+}
+
+.formField label{
+    margin-bottom:8px;
+    font-size:14px;
+    font-weight:600;
+    color:var(--primary-text);
+}
+
+.formField label span{
+    color:var(--railway-red);
+}
+
+.formField input,
+.formField select{
+    width:100%;
+    height:48px;
+    border:1px solid var(--borders-inputs);
+    border-radius:10px;
+    background:var(--white);
+    color:var(--primary-text);
+    font-size:14px;
+    padding:0 14px;
+    outline:none;
+    transition:.25s;
+}
+
+.formField input:focus,
+.formField select:focus{
+    border-color:var(--accent-blue);
+    box-shadow:var(--shadows-inputs);
+}
+
+/* ================= REFERENCE ================= */
+
+.referenceBox{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    background:var(--white);
+    border:1px solid var(--borders-cards);
+    border-radius:12px;
+    padding:14px 18px;
+    margin-bottom:22px;
+}
+
+.referenceBox span{
+    color:var(--secondary-text);
+    font-size:14px;
+}
+
+.referenceBox strong{
+    color:var(--accent-blue);
+    font-size:15px;
+    font-weight:700;
+}
+
+/* ================= OPTION GRID ================= */
+
+.optionGrid{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:18px;
+    margin-bottom:24px;
+}
+
+.optionCard{
+    background:var(--white);
+    border:1px solid var(--borders-cards);
+    border-radius:14px;
+    padding:18px;
+    display:flex;
+    flex-direction:column;
+}
+
+.optionCard label{
+    font-size:14px;
+    font-weight:600;
+    color:var(--primary-text);
+    margin-bottom:12px;
+}
+
+.optionCard label span{
+    color:var(--railway-red);
+}
+
+.optionCard select{
+    height:46px;
+    border:1px solid var(--borders-inputs);
+    border-radius:10px;
+    padding:0 14px;
+    background:var(--white);
+    color:var(--primary-text);
+}
+
+/* ================= CATEGORY ================= */
+
+.linkButton{
+    margin-top:14px;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    border:none;
+    background:none;
+    color:var(--accent-blue);
+    cursor:pointer;
+    font-size:14px;
+    font-weight:600;
+}
+
+.linkButton:hover{
+    text-decoration:underline;
+}
+
+/* ================= RADIO ================= */
+
+.radioRow{
+    display:flex;
+    gap:28px;
+    margin-top:8px;
+}
+
+.radioRow label{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:14px;
+    margin:0;
+    cursor:pointer;
+}
+
+.radioRow input{
+    accent-color:var(--accent-blue);
+}
+
+/* ================= DATE ================= */
+
+.dateInput{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    border:1px solid var(--borders-inputs);
+    border-radius:10px;
+    padding:0 14px;
+    height:46px;
+}
+
+.dateInput svg{
+    color:var(--secondary-blue);
+}
+
+.dateInput input{
+    flex:1;
+    border:none;
+    outline:none;
+    background:transparent;
+    font-size:14px;
+}
+
+.optionCard small{
+    margin-top:10px;
+    color:var(--secondary-text);
+    font-size:12px;
+}
+
+/* ================= PRIORITY ================= */
+
+.priorityRow{
+    display:flex;
+    flex-wrap:wrap;
+    gap:18px;
+    margin-top:8px;
+}
+
+.priorityRow label{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    margin:0;
+    cursor:pointer;
+    font-size:14px;
+}
+
+.priorityRow input{
+    accent-color:var(--accent-blue);
+}
+
+.low{
+    color:#16a34a;
+}
+
+.normal{
+    color:#2563eb;
+}
+
+.high{
+    color:#ea580c;
+}
+
+.urgent{
+    color:#dc2626;
+}
+
+/* ================= COMMON SECTION ================= */
+
+.section{
+    margin-top:24px;
+}
+
+.sectionTitle,
+.editorLabel{
+    display:block;
+    margin-bottom:12px;
+    font-size:15px;
+    font-weight:700;
+    color:var(--primary-text);
+}
+
+.editorLabel span{
+    color:var(--railway-red);
+}
+
+/* ===========================
+   ATTACHMENTS
+=========================== */
+
+.attachmentActions{
+    display:flex;
+    gap:14px;
+    flex-wrap:wrap;
+}
+
+.attachmentBtn{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:12px 18px;
+    border:1px dashed var(--accent-blue);
+    background:var(--white);
+    color:var(--accent-blue);
+    border-radius:10px;
+    cursor:pointer;
+    font-size:14px;
+    font-weight:600;
+    transition:.25s;
+}
+
+.attachmentBtn:hover{
+    background:var(--accent-blue);
+    color:var(--white);
+}
+
+/* ===========================
+   RICH TEXT EDITOR
+=========================== */
+
+.editorToolbar{
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:8px;
+    padding:12px;
+    background:var(--white);
+    border:1px solid var(--borders-cards);
+    border-bottom:none;
+    border-radius:12px 12px 0 0;
+}
+
+.toolbarSelect,
+.toolbarSize{
+    height:38px;
+    border:1px solid var(--borders-inputs);
+    border-radius:8px;
+    padding:0 10px;
+    background:var(--white);
+    color:var(--primary-text);
+}
+
+.toolbarSelect{
+    min-width:150px;
+}
+
+.toolbarSize{
+    width:70px;
+}
+
+.toolBtn{
+    width:38px;
+    height:38px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    border:1px solid var(--borders-inputs);
+    background:var(--white);
+    border-radius:8px;
+    cursor:pointer;
+    color:var(--secondary-text);
+    transition:.25s;
+}
+
+.toolBtn:hover{
+    background:var(--accent-blue);
+    color:var(--white);
+}
+
+.messageEditor{
+    width:100%;
+    min-height:350px;
+    border:1px solid var(--borders-cards);
+    border-top:none;
+    border-radius:0 0 12px 12px;
+    padding:18px;
+    resize:vertical;
+    outline:none;
+    font-size:15px;
+    color:var(--primary-text);
+    background:var(--white);
+    line-height:1.7;
+}
+
+.messageEditor:focus{
+    border-color:var(--accent-blue);
+    box-shadow:var(--shadows-inputs);
+}
+
+/* ===========================
+   TAGS
+=========================== */
+
+.tagSection{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:20px;
+}
+
+.tagSuggestionPanel,
+.selectedTagPanel{
+    background:var(--white);
+    border:1px solid var(--borders-cards);
+    border-radius:12px;
+    padding:18px;
+}
+
+.tagInput{
+    width:100%;
+    height:46px;
+    border:1px solid var(--borders-inputs);
+    border-radius:10px;
+    padding:0 14px;
+    margin-bottom:15px;
+    outline:none;
+}
+
+.tagInput:focus{
+    border-color:var(--accent-blue);
+}
+
+.tagSuggestionList{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+}
+
+.tagSuggestionItem,
+.createTag{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:10px 12px;
+    border-radius:8px;
+    cursor:pointer;
+    transition:.25s;
+}
+
+.tagSuggestionItem:hover,
+.createTag:hover{
+    background:var(--background);
+}
+
+.existingTag{
+    background:var(--success);
+    color:var(--white);
+    font-size:11px;
+    padding:2px 8px;
+    border-radius:20px;
+}
+
+.newTag{
+    background:var(--accent-blue);
+    color:var(--white);
+    font-size:11px;
+    padding:2px 8px;
+    border-radius:20px;
+}
+
+/* ===========================
+   SELECTED TAGS
+=========================== */
+
+.selectedTags{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    margin-bottom:18px;
+}
+
+.tagChip{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:8px 12px;
+    border-radius:25px;
+    color:var(--white);
+    font-size:13px;
+    font-weight:600;
+}
+
+.tagChip button{
+    border:none;
+    background:none;
+    color:inherit;
+    cursor:pointer;
+    font-size:16px;
+}
+
+.blue{
+    background:var(--accent-blue);
+}
+
+.green{
+    background:var(--success);
+}
+
+.red{
+    background:var(--railway-red);
+}
+
+/* ===========================
+   INFO BOX
+=========================== */
+
+.infoBox{
+    display:flex;
+    gap:14px;
+    background:var(--background);
+    border:1px solid var(--borders-cards);
+    border-radius:10px;
+    padding:15px;
+}
+
+.infoIcon{
+    width:38px;
+    height:38px;
+    border-radius:50%;
+    background:var(--accent-blue);
+    color:var(--white);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-weight:700;
+    flex-shrink:0;
+}
+
+.infoBox strong{
+    color:var(--primary-text);
+}
+
+.infoBox p{
+    margin-top:6px;
+    color:var(--secondary-text);
+    line-height:1.6;
+    font-size:13px;
+}
+
+/* ===========================
+   FOOTER BUTTONS
+=========================== */
+
+.footerButtons{
+    margin-top:28px;
+    display:flex;
+    justify-content:flex-end;
+    gap:14px;
+}
+
+.previewBtn,
+.draftBtn,
+.sendBtn{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:12px 24px;
+    border-radius:10px;
+    font-size:14px;
+    font-weight:600;
+    cursor:pointer;
+    transition:.25s;
+}
+
+.previewBtn{
+    background:var(--white);
+    color:var(--primary-blue);
+    border:1px solid var(--borders-inputs);
+}
+
+.previewBtn:hover{
+    background:var(--background);
+}
+
+.draftBtn{
+    background:var(--secondary-blue);
+    color:var(--white);
+    border:none;
+}
+
+.draftBtn:hover{
+    background:var(--primary-blue);
+}
+
+.sendBtn{
+    background:var(--railway-red);
+    color:var(--white);
+    border:none;
+}
+
+.sendBtn:hover{
+    filter:brightness(.95);
+}
+
+/* ===========================
+   RESPONSIVE
+=========================== */
+
+@media(max-width:1200px){
+
+    .optionGrid{
+        grid-template-columns:repeat(2,1fr);
+    }
+
+    .tagSection{
+        grid-template-columns:1fr;
+    }
+
+}
+
+@media(max-width:768px){
+
+    .container{
+        padding:16px;
+    }
+
+    .pageHeader{
+        flex-direction:column;
+        align-items:flex-start;
+        gap:16px;
+    }
+
+    .formGrid{
+        grid-template-columns:1fr;
+    }
+
+    .optionGrid{
+        grid-template-columns:1fr;
+    }
+
+    .attachmentActions{
+        flex-direction:column;
+    }
+
+    .editorToolbar{
+        overflow-x:auto;
+        flex-wrap:nowrap;
+    }
+
+    .footerButtons{
+        flex-direction:column;
+    }
+
+    .previewBtn,
+    .draftBtn,
+    .sendBtn{
+        width:100%;
+        justify-content:center;
+    }
+
+}
