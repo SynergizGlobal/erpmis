@@ -4,6 +4,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.io.File;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -1962,286 +1963,300 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	    return flag;
 	}
 
+
+	private static final Pattern CHAINAGE_PATTERN =
+	        Pattern.compile("^\\d+(\\.\\d+)?(\\s*-\\s*\\d+(\\.\\d+)?)?$");
+
+	private void validateChainageFormat(String chainage) {
+	    if (StringUtils.hasText(chainage) && !CHAINAGE_PATTERN.matcher(chainage.trim()).matches()) {
+	        throw new IllegalArgumentException(
+	                "Invalid Chainage value: '" + chainage + "'. Only numeric values are allowed (e.g. 130220.12 or 130220.12 - 130250.12).");
+	    }
+	}
+	private Double parseNumericOrNull(String value, String fieldName) {
+	    if (!StringUtils.hasText(value) || "null".equalsIgnoreCase(value.trim())) {
+	        return null;
+	    }
+	    try {
+	        return Double.valueOf(value.trim());
+	    } catch (NumberFormatException e) {
+	        throw new IllegalArgumentException(
+	                "Invalid " + fieldName + " value: '" + value + "'. Only numeric values are allowed.");
+	    }
+	}
+
 	@Transactional
 	@Override
 	public String[] uploadUtilityShiftingData(List<UtilityShifting> ussList, UtilityShifting us) throws Exception {
-		boolean flag = false;
-		int count = 0, row = 1, sheet = 1, subRow = 1;
-		int sheet1 = 1;
-		String errMsg = null;
-		// TransactionDefinition def = new DefaultTransactionDefinition();
-		// TransactionStatus status = transactionManager.getTransaction(def);
-		try {
-			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(
-					jdbcTemplate.getDataSource());
-			String insertQry =
-					"INSERT INTO utility_shifting " +
-					"(utility_shifting_id, project_id_fk, execution_agency_fk, hod_user_id_fk, utility_type_fk, utility_description, " +
-					"location_name, custodian, identification, reference_number, chainage, executed_by, impacted_contract_id_fk, requirement_stage_fk, " +
-					"impacted_element, affected_structures, planned_completion_date, scope, completed, unit_fk, start_date, shifting_status_fk, " +
-					"shifting_completion_date, remarks, created_by, created_date, latitude, longitude) " +
-					"VALUES (" +
-					":utility_shifting_id, :project_id_fk, :execution_agency_fk, :hod_user_id_fk, :utility_type_fk, :utility_description, " +
-					":location_name, :custodian, CAST(NULLIF(:identification,'') AS DATE), :reference_number, :chainage, :executed_by, :impacted_contract_id_fk, :requirement_stage_fk, " +
-					":impacted_element, :affected_structures, " +
-					"CAST(NULLIF(:planned_completion_date,'') AS DATE), " +
-					"CAST(NULLIF(:scope,'') AS DOUBLE PRECISION), CAST(NULLIF(:completed,'') AS DOUBLE PRECISION), :unit_fk, " +
-					"CAST(NULLIF(:start_date,'') AS DATE), " +
-					":shifting_status_fk, " +
-					"CAST(NULLIF(:shifting_completion_date,'') AS DATE), " +
-					":remarks, :created_by_user_id_fk, CURRENT_TIMESTAMP, :latitude, :longitude)";
+	    boolean flag = false;
+	    int count = 0, row = 1, sheet = 1, subRow = 1;
+	    int sheet1 = 1;
+	    String errMsg = null;
 
-			String updatetQry = "UPDATE utility_shifting SET project_id_fk = :project_id_fk, execution_agency_fk = :execution_agency_fk, "
-					+ "hod_user_id_fk = :hod_user_id_fk, utility_type_fk = :utility_type_fk, utility_description = :utility_description, location_name = :location_name, "
-					+ "custodian = :custodian, identification = CAST(NULLIF(:identification,'') AS DATE), reference_number = :reference_number, chainage = :chainage, executed_by = :executed_by, "
-					+ "impacted_contract_id_fk = :impacted_contract_id_fk, requirement_stage_fk = :requirement_stage_fk, impacted_element = :impacted_element, "
-					+ "affected_structures = :affected_structures, planned_completion_date = CAST(NULLIF(:planned_completion_date,'') AS DATE), scope = CAST(NULLIF(:scope,'') AS DOUBLE PRECISION), completed = CAST(NULLIF(:completed,'') AS DOUBLE PRECISION), "
-					+ "unit_fk = :unit_fk, start_date = CAST(NULLIF(:start_date,'') AS DATE), shifting_status_fk = :shifting_status_fk, shifting_completion_date = CAST(NULLIF(:shifting_completion_date,'') AS DATE), "
-					+ "remarks = :remarks, modified_by = :created_by_user_id_fk, modified_date = CURRENT_TIMESTAMP, latitude = :latitude, longitude = :longitude "
-					+ "WHERE utility_shifting_id = :utility_shifting_id";
+	    try {
+	        NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(
+	                jdbcTemplate.getDataSource());
 
-			for (UtilityShifting obj : ussList) {
+	        String insertQry =
+	                "INSERT INTO utility_shifting " +
+	                "(utility_shifting_id, project_id_fk, execution_agency_fk, hod_user_id_fk, utility_type_fk, utility_description, " +
+	                "location_name, custodian, identification, reference_number, chainage, executed_by, impacted_contract_id_fk, requirement_stage_fk, " +
+	                "impacted_element, affected_structures, planned_completion_date, scope, completed, unit_fk, start_date, shifting_status_fk, " +
+	                "shifting_completion_date, remarks, created_by, created_date, latitude, longitude) " +
+	                "VALUES (" +
+	                ":utility_shifting_id, :project_id_fk, :execution_agency_fk, :hod_user_id_fk, :utility_type_fk, :utility_description, " +
+	                ":location_name, :custodian, CAST(NULLIF(:identification,'') AS DATE), :reference_number, :chainage, :executed_by, :impacted_contract_id_fk, :requirement_stage_fk, " +
+	                ":impacted_element, :affected_structures, " +
+	                "CAST(NULLIF(:planned_completion_date,'') AS DATE), " +
+	                ":scope, :completed, :unit_fk, " +
+	                "CAST(NULLIF(:start_date,'') AS DATE), " +
+	                ":shifting_status_fk, " +
+	                "CAST(NULLIF(:shifting_completion_date,'') AS DATE), " +
+	                ":remarks, :created_by_user_id_fk, CURRENT_TIMESTAMP, :latitude, :longitude)";
 
-				String project_id = getProjectIdFromName(obj);
-				String contract_id = getContractId(obj);
-				String hod_user_id = getHodUserId(obj);
+	        String updatetQry = "UPDATE utility_shifting SET project_id_fk = :project_id_fk, execution_agency_fk = :execution_agency_fk, "
+	                + "hod_user_id_fk = :hod_user_id_fk, utility_type_fk = :utility_type_fk, utility_description = :utility_description, location_name = :location_name, "
+	                + "custodian = :custodian, identification = CAST(NULLIF(:identification,'') AS DATE), reference_number = :reference_number, chainage = :chainage, executed_by = :executed_by, "
+	                + "impacted_contract_id_fk = :impacted_contract_id_fk, requirement_stage_fk = :requirement_stage_fk, impacted_element = :impacted_element, "
+	                + "affected_structures = :affected_structures, planned_completion_date = CAST(NULLIF(:planned_completion_date,'') AS DATE), scope = :scope, completed = :completed, "
+	                + "unit_fk = :unit_fk, start_date = CAST(NULLIF(:start_date,'') AS DATE), shifting_status_fk = :shifting_status_fk, shifting_completion_date = CAST(NULLIF(:shifting_completion_date,'') AS DATE), "
+	                + "remarks = :remarks, modified_by = :created_by_user_id_fk, modified_date = CURRENT_TIMESTAMP, latitude = :latitude, longitude = :longitude "
+	                + "WHERE utility_shifting_id = :utility_shifting_id";
 
-				 obj.setProject_id_fk(project_id);
-				obj.setImpacted_contract_id_fk(contract_id);
-				obj.setHod_user_id_fk(hod_user_id);
+	        for (UtilityShifting obj : ussList) {
 
-				if (!StringUtils.isEmpty(obj.getChainage())) {
-					String c1 = obj.getChainage();
-					obj.setProject_id_fk(obj.getProject_id_fk());
+	            String project_id = getProjectIdFromName(obj);
+	            String contract_id = getContractId(obj);
+	            String hod_user_id = getHodUserId(obj);
 
-					List<UtilityShifting> getChainageCoordinates = getRRCoordinates(obj);
+	            obj.setProject_id_fk(project_id);
+	            obj.setImpacted_contract_id_fk(contract_id);
+	            obj.setHod_user_id_fk(hod_user_id);
 
-					if (!StringUtils.isEmpty(getChainageCoordinates.get(0).getChainage())) {
+	            if (!StringUtils.isEmpty(obj.getChainage())) {
 
-					    String splitChainage = getChainageCoordinates.get(0).getChainage();
-					    String[] splitChainage2 = splitChainage.split(",");
+	               validateChainageFormat(obj.getChainage());
 
-					    String splitLatitude = getChainageCoordinates.get(0).getLatitude();
-					    String[] splitLatitude2 = splitLatitude.split(",");
+	                String c1 = obj.getChainage();
+	                obj.setProject_id_fk(obj.getProject_id_fk());
 
-					    String splitLongitude = getChainageCoordinates.get(0).getLongitude();
-					    String[] splitLongitude2 = splitLongitude.split(",");
+	                List<UtilityShifting> getChainageCoordinates = getRRCoordinates(obj);
 
-					    // ← ADD THIS CHECK
-					    if (splitChainage2.length < 2 || splitLatitude2.length < 2 || splitLongitude2.length < 2) {
-					        // only 1 chainage point returned → use directly
-					        obj.setLatitude(splitLatitude2[0]);
-					        obj.setLongitude(splitLongitude2[0]);
-					    } else {
-					        // 2 points returned → interpolate coordinates
-					    	String a1 = splitChainage2[0];
-					    	String x1 = splitLatitude2[0];
-					    	String y1 = splitLongitude2[0];
-					    	String b1 = splitChainage2[1];
-					    	String x2 = splitLatitude2[1];
-					    	String y2 = splitLongitude2[1];
+	                if (getChainageCoordinates != null && !getChainageCoordinates.isEmpty()
+	                        && !StringUtils.isEmpty(getChainageCoordinates.get(0).getChainage())) {
 
-					    	double x3 = 0;
-					    	double y3 = 0;
+	                    String splitChainage = getChainageCoordinates.get(0).getChainage();
+	                    String[] splitChainage2 = splitChainage.split(",");
 
-					    	try {
-					    	    double c = Double.parseDouble(c1);
+	                    String splitLatitude = getChainageCoordinates.get(0).getLatitude();
+	                    String[] splitLatitude2 = splitLatitude.split(",");
 
-					    	    x3 = Double.parseDouble(x2)
-					    	            + (((c - Double.parseDouble(b1))
-					    	                    / (Double.parseDouble(b1) - Double.parseDouble(a1)))
-					    	                    * (Double.parseDouble(x2) - Double.parseDouble(x1)));
+	                    String splitLongitude = getChainageCoordinates.get(0).getLongitude();
+	                    String[] splitLongitude2 = splitLongitude.split(",");
 
-					    	    y3 = Double.parseDouble(y2)
-					    	            + (((c - Double.parseDouble(b1))
-					    	                    / (Double.parseDouble(b1) - Double.parseDouble(a1)))
-					    	                    * (Double.parseDouble(y2) - Double.parseDouble(y1)));
+	                    if (splitChainage2.length < 2 || splitLatitude2.length < 2 || splitLongitude2.length < 2) {
+	                        // only 1 chainage point returned → use directly
+	                        obj.setLatitude(splitLatitude2[0]);
+	                        obj.setLongitude(splitLongitude2[0]);
+	                    } else {
+	                        // 2 points returned → interpolate coordinates
+	                        String a1 = splitChainage2[0];
+	                        String x1 = splitLatitude2[0];
+	                        String y1 = splitLongitude2[0];
+	                        String b1 = splitChainage2[1];
+	                        String x2 = splitLatitude2[1];
+	                        String y2 = splitLongitude2[1];
 
-					    	    obj.setLatitude(String.valueOf(x3));
-					    	    obj.setLongitude(String.valueOf(y3));
+	                        double x3 = 0;
+	                        double y3 = 0;
 
-					    	} catch (NumberFormatException e) {
-					    	    // Chainage is not numeric. Skip latitude/longitude calculation.
-					    	}
-					    }
+	                        try {
+	                            double c = Double.parseDouble(c1);
 
-					} else {
-					    // chainage is empty → use lat/lng directly
-					    String splitLatitude = getChainageCoordinates.get(0).getLatitude();
-					    String splitLongitude = getChainageCoordinates.get(0).getLongitude();
+	                            x3 = Double.parseDouble(x2)
+	                                    + (((c - Double.parseDouble(b1))
+	                                            / (Double.parseDouble(b1) - Double.parseDouble(a1)))
+	                                            * (Double.parseDouble(x2) - Double.parseDouble(x1)));
 
-					    obj.setLatitude(String.valueOf(splitLatitude));
-					    obj.setLongitude(String.valueOf(splitLongitude));
-					}
-				}
+	                            y3 = Double.parseDouble(y2)
+	                                    + (((c - Double.parseDouble(b1))
+	                                            / (Double.parseDouble(b1) - Double.parseDouble(a1)))
+	                                            * (Double.parseDouble(y2) - Double.parseDouble(y1)));
 
-				String table_name = "utility_shifting";
-				String utility_shifting_id = checkLAIdMethod(obj, table_name);
-				row++;
-				sheet = 1;
-				if (StringUtils.hasText(utility_shifting_id)) {
-					obj.setUtility_shifting_id(utility_shifting_id);
-					/*
-					 * if(!StringUtils.isEmpty(obj) &&
-					 * !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
-					 * if(checkWorkinUtility(obj.getProject_id_fk(),obj.getCreated_by_user_id_fk())>
-					 * 0){ SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
-					 * count = namedParamJdbcTemplate.update(updatetQry, paramSource); } }else{
-					 */
-					MapSqlParameterSource paramSource = new MapSqlParameterSource();
+	                            obj.setLatitude(String.valueOf(x3));
+	                            obj.setLongitude(String.valueOf(y3));
 
-					paramSource.addValue("utility_shifting_id", obj.getUtility_shifting_id());
-					paramSource.addValue("project_id_fk", obj.getProject_id_fk());
-					paramSource.addValue("execution_agency_fk", obj.getExecution_agency_fk());
-					paramSource.addValue("hod_user_id_fk", obj.getHod_user_id_fk());
-					paramSource.addValue("utility_type_fk", obj.getUtility_type_fk());
-					paramSource.addValue("utility_description", obj.getUtility_description());
-					paramSource.addValue("location_name", obj.getLocation_name());
-					paramSource.addValue("custodian", obj.getCustodian());
-					paramSource.addValue("identification", obj.getIdentification());
-					paramSource.addValue("reference_number", obj.getReference_number());
-					paramSource.addValue("chainage", obj.getChainage());
-					paramSource.addValue("executed_by", obj.getExecuted_by());
-					paramSource.addValue("impacted_contract_id_fk", obj.getImpacted_contract_id_fk());
-					paramSource.addValue("requirement_stage_fk", obj.getRequirement_stage_fk());
-					paramSource.addValue("impacted_element", obj.getImpacted_element());
-					paramSource.addValue("affected_structures", obj.getAffected_structures());
-					paramSource.addValue("planned_completion_date", obj.getPlanned_completion_date());
+	                        } catch (NumberFormatException e) {
+	                            // Chainage is not numeric. Skip latitude/longitude calculation.
+	                        }
+	                    }
 
-					paramSource.addValue("scope",
-					        StringUtils.hasText(obj.getScope()) ? Double.valueOf(obj.getScope()) : null);
+	                } else if (getChainageCoordinates != null && !getChainageCoordinates.isEmpty()) {
+	                    // chainage lookup empty → use lat/lng directly (fixed: no String.valueOf on nullable String)
+	                    obj.setLatitude(getChainageCoordinates.get(0).getLatitude());
+	                    obj.setLongitude(getChainageCoordinates.get(0).getLongitude());
+	                }
+	            }
 
-					paramSource.addValue("completed",
-					        StringUtils.hasText(obj.getCompleted()) ? Double.valueOf(obj.getCompleted()) : null);
+	            String table_name = "utility_shifting";
+	            String utility_shifting_id = checkLAIdMethod(obj, table_name);
+	            row++;
+	            sheet = 1;
 
-					paramSource.addValue("unit_fk", obj.getUnit_fk());
+	            MapSqlParameterSource paramSource = new MapSqlParameterSource();
+	            paramSource.addValue("project_id_fk", obj.getProject_id_fk());
+	            paramSource.addValue("execution_agency_fk", obj.getExecution_agency_fk());
+	            paramSource.addValue("hod_user_id_fk", obj.getHod_user_id_fk());
+	            paramSource.addValue("utility_type_fk", obj.getUtility_type_fk());
+	            paramSource.addValue("utility_description", obj.getUtility_description());
+	            paramSource.addValue("location_name", obj.getLocation_name());
+	            paramSource.addValue("custodian", obj.getCustodian());
+	            paramSource.addValue("identification", obj.getIdentification());
+	            paramSource.addValue("reference_number", obj.getReference_number());
+	            paramSource.addValue("chainage", obj.getChainage());
+	            paramSource.addValue("executed_by", obj.getExecuted_by());
+	            paramSource.addValue("impacted_contract_id_fk", obj.getImpacted_contract_id_fk());
+	            paramSource.addValue("requirement_stage_fk", obj.getRequirement_stage_fk());
+	            paramSource.addValue("impacted_element", obj.getImpacted_element());
+	            paramSource.addValue("affected_structures", obj.getAffected_structures());
+	            paramSource.addValue("planned_completion_date", obj.getPlanned_completion_date());
+	            paramSource.addValue("scope", parseNumericOrNull(obj.getScope(), "Scope"));
+	            paramSource.addValue("completed", parseNumericOrNull(obj.getCompleted(), "Completed"));
+	            paramSource.addValue("unit_fk", obj.getUnit_fk());
+	            paramSource.addValue("start_date", obj.getStart_date());
+	            paramSource.addValue("shifting_status_fk", obj.getShifting_status_fk());
+	            paramSource.addValue("shifting_completion_date", obj.getShifting_completion_date());
+	            paramSource.addValue("remarks", obj.getRemarks());
+	            paramSource.addValue("created_by_user_id_fk", obj.getCreated_by_user_id_fk());
+	            paramSource.addValue("latitude", parseNumericOrNull(obj.getLatitude(), "Latitude"));
+	            paramSource.addValue("longitude", parseNumericOrNull(obj.getLongitude(), "Longitude"));
 
-					paramSource.addValue("start_date", obj.getStart_date());
-					paramSource.addValue("shifting_status_fk", obj.getShifting_status_fk());
-					paramSource.addValue("shifting_completion_date", obj.getShifting_completion_date());
-					paramSource.addValue("remarks", obj.getRemarks());
-					paramSource.addValue("created_by_user_id_fk", obj.getCreated_by_user_id_fk());
+	            if (StringUtils.hasText(utility_shifting_id)) {
+	                // ✅ Record already exists → UPDATE
+	                obj.setUtility_shifting_id(utility_shifting_id);
+	                paramSource.addValue("utility_shifting_id", obj.getUtility_shifting_id());
 
-					paramSource.addValue("latitude",
-					        StringUtils.hasText(obj.getLatitude()) ? Double.valueOf(obj.getLatitude()) : null);
+	                count = namedParamJdbcTemplate.update(updatetQry, paramSource);
 
-					paramSource.addValue("longitude",
-					        StringUtils.hasText(obj.getLongitude()) ? Double.valueOf(obj.getLongitude()) : null);
+	                if (count == 0) {
+	                    throw new IllegalStateException(
+	                            "Update failed: no row found for utility_shifting_id " + obj.getUtility_shifting_id());
+	                }
 
-					count = namedParamJdbcTemplate.update(insertQry, paramSource);
-					System.out.println("Repo count size after Update: " + count);
+	            } else {
+	                // ✅ New record → INSERT with freshly generated ID
+	                String usId = getAutoGeneratedUSId(obj);
+	                obj.setUtility_shifting_id(usId);
+	                paramSource.addValue("utility_shifting_id", obj.getUtility_shifting_id());
 
-					// }
-				} else {
-					String usId = getAutoGeneratedUSId(obj);
-					obj.setUtility_shifting_id(usId);
-					/*
-					 * if(!StringUtils.isEmpty(obj) &&
-					 * !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())){
-					 * if(checkWorkinUtility(obj.getProject_id_fk(),obj.getCreated_by_user_id_fk())>
-					 * 0){ SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
-					 * count = namedParamJdbcTemplate.update(insertQry, paramSource); } }else{
-					 */
-					SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
-					count = namedParamJdbcTemplate.update(updatetQry, paramSource);
-					// }
+	                count = namedParamJdbcTemplate.update(insertQry, paramSource);
 
-				}
+	                if (count == 0) {
+	                    throw new IllegalStateException(
+	                            "Insert failed for utility_shifting_id " + obj.getUtility_shifting_id());
+	                }
+	            }
 
-				if (!StringUtils.isEmpty(obj.getProcessList()) && obj.getProcessList().size() > 0) {
-					subRow = sheet1;
-					String comInsertQry = "INSERT INTO utility_shifting_progress"
-							+ "( utility_shifting_id, progress_date, progress_of_work) " + "VALUES"
-							+ "(:utility_shifting_id, :progress_date, :progress_of_work)";
+	            if (!StringUtils.isEmpty(obj.getProcessList()) && obj.getProcessList().size() > 0) {
+	                subRow = sheet1;
 
-					String comUpdateQry = "UPDATE utility_shifting_progress SET "
-							+ " progress_date= :progress_date, progress_of_work= :progress_of_work Where utility_shifting_id = :utility_shifting_id";
+	                
+	                String comInsertQry = "INSERT INTO utility_shifting_progress"
+	                        + "( utility_shifting_id, progress_date, progress_of_work) " + "VALUES"
+	                        + "(:utility_shifting_id, CAST(NULLIF(:progress_date,'') AS DATE), :progress_of_work)";
 
-					for (UtilityShifting obj1 : obj.getProcessList()) {
-						String table_name1 = "utility_shifting_progress";
-						String rr_id1 = checkLAIdMethod(obj1, table_name1);
-						sheet = 2;
-						subRow++;
-						if (!StringUtils.isEmpty(rr_id1)) {
-							obj.setUtility_shifting_id(rr_id1);
-							SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj1);
-							count = namedParamJdbcTemplate.update(comUpdateQry, paramSource);
-						} else {
-							SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj1);
-							count = namedParamJdbcTemplate.update(comInsertQry, paramSource);
+	                String comUpdateQry = "UPDATE utility_shifting_progress SET "
+	                        + " progress_date = CAST(NULLIF(:progress_date,'') AS DATE), progress_of_work = :progress_of_work "
+	                        + "WHERE utility_shifting_id = :utility_shifting_id";
+	                
+	                for (UtilityShifting obj1 : obj.getProcessList()) {
+	                    // ensure the progress row is linked to the correct parent id
+	                    obj1.setUtility_shifting_id(obj.getUtility_shifting_id());
 
-						}
-					}
-					sheet1 = sheet1 + obj.getProcessList().size();
-				}
-			}
-			count = ussList.size();
-			// transactionManager.commit(status);
-		} catch (Exception e) {
-			errMsg = "Something went wrong. Please try with correct data ";
-		    e.printStackTrace(); // ← ADD THIS
-		    logger.error("uploadUtilityShiftingData() failed: " + e.getMessage(), e); 
-		}
+	                    String table_name1 = "utility_shifting_progress";
+	                    String rr_id1 = checkLAIdMethod(obj1, table_name1);
+	                    sheet = 2;
+	                    subRow++;
 
-		String arr[] = new String[5];
-		arr[0] = errMsg;
-		arr[1] = String.valueOf(count);
-		arr[2] = String.valueOf(row);
-		arr[3] = String.valueOf(sheet);
-		arr[4] = String.valueOf(subRow);
-		return arr;
+	                    SqlParameterSource progressParamSource = new BeanPropertySqlParameterSource(obj1);
+
+	                    if (!StringUtils.isEmpty(rr_id1)) {
+	                        count = namedParamJdbcTemplate.update(comUpdateQry, progressParamSource);
+	                    } else {
+	                        count = namedParamJdbcTemplate.update(comInsertQry, progressParamSource);
+	                    }
+	                }
+	                sheet1 = sheet1 + obj.getProcessList().size();
+	            }
+	        }
+	        count = ussList.size();
+
+	    } catch (Exception e) {
+	        errMsg = "Something went wrong. Please try with correct data ";
+	        e.printStackTrace();
+	        logger.error("uploadUtilityShiftingData() failed: " + e.getMessage(), e);
+	    }
+
+	    String arr[] = new String[5];
+	    arr[0] = errMsg;
+	    arr[1] = String.valueOf(count);
+	    arr[2] = String.valueOf(row);
+	    arr[3] = String.valueOf(sheet);
+	    arr[4] = String.valueOf(subRow);
+	    return arr;
 	}
 
 	private String checkLAIdMethod(UtilityShifting obj, String table_name) throws Exception {
-		String usId = null;
-		String column_name = "utility_shifting_id";
-		try {
-			String qry = "select " + column_name + " as utility_shifting_id from " + table_name + " where "
-					+ column_name + " = ? ";
-			List<UtilityShifting> dObjList = jdbcTemplate.query(qry, new Object[] { obj.getUtility_shifting_id() },
-					new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class));
-			if (dObjList != null && dObjList.size() > 0) {
-				usId = dObjList.get(0).getUtility_shifting_id();
-				if (!StringUtils.isEmpty(obj.getProject_id_fk()) && table_name.equals("utility_shifting")) {
-					qry = qry + " and project_id_fk = ? ";
-					dObjList = jdbcTemplate.query(qry,
-							new Object[] { obj.getUtility_shifting_id(), obj.getProject_id_fk() },
-							new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class));
-					if (dObjList != null && dObjList.size() > 0) {
-						usId = dObjList.get(0).getUtility_shifting_id();
-					}
-				}
-			}
-		} catch (Exception e) {
-			usId = null;
-			throw new Exception(e);
-		}
-		return usId;
+	    String usId = null;
+	    String column_name = "utility_shifting_id";
+	    try {
+	        String qry = "select " + column_name + " as utility_shifting_id from " + table_name + " where "
+	                + column_name + " = ? ";
+	        List<UtilityShifting> dObjList = jdbcTemplate.query(qry, new Object[] { obj.getUtility_shifting_id() },
+	                new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class));
+	        if (dObjList != null && dObjList.size() > 0) {
+	            usId = dObjList.get(0).getUtility_shifting_id();
+	            if (!StringUtils.isEmpty(obj.getProject_id_fk()) && table_name.equals("utility_shifting")) {
+	                qry = qry + " and project_id_fk = ? ";
+	                dObjList = jdbcTemplate.query(qry,
+	                        new Object[] { obj.getUtility_shifting_id(), obj.getProject_id_fk() },
+	                        new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class));
+	                // fixed: if the project-scoped query finds no match, usId must be reset to null
+	                // instead of keeping the stale value from the ID-only match above
+	                usId = (dObjList != null && dObjList.size() > 0) ? dObjList.get(0).getUtility_shifting_id() : null;
+	            }
+	        }
+	    } catch (Exception e) {
+	        usId = null;
+	        throw new Exception(e);
+	    }
+	    return usId;
 	}
-	private String getWorkId(UtilityShifting obj)throws Exception {
-		PreparedStatement stmt = null;
-		ResultSet rs = null;
-		String val = null;
-		Connection connection = null;
-		try {
-			connection = jdbcTemplate.getDataSource().getConnection();
-			String qry = "select project_id from project where project_name = ? or project_name = ? ";
-			stmt = connection.prepareStatement(qry);
-			stmt.setString(1, obj.getProject_name());
-			stmt.setString(2, obj.getProject_name());
-			
-			rs = stmt.executeQuery();  
-			if(rs.next()) {
-				val = rs.getString("work_id");
-			}
-		}catch(Exception e){ 
-			throw new Exception(e);
-		}finally {
-			DBConnectionHandler.closeJDBCResoucrs(connection, stmt, rs);
-		}
-		return val;
+
+	private String getWorkId(UtilityShifting obj) throws Exception {
+	    PreparedStatement stmt = null;
+	    ResultSet rs = null;
+	    String val = null;
+	    Connection connection = null;
+	    try {
+	        connection = jdbcTemplate.getDataSource().getConnection();
+	        String qry = "select project_id from project where project_name = ? or project_name = ? ";
+	        stmt = connection.prepareStatement(qry);
+	        stmt.setString(1, obj.getProject_name());
+	        stmt.setString(2, obj.getProject_name());
+
+	        rs = stmt.executeQuery();
+	        if (rs.next()) {
+	            val = rs.getString("work_id");
+	        }
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    } finally {
+	        DBConnectionHandler.closeJDBCResoucrs(connection, stmt, rs);
+	    }
+	    return val;
 	}
-	
+
 	private String getProjectIdFromName(UtilityShifting obj) throws Exception {
 	    PreparedStatement stmt = null;
 	    ResultSet rs = null;
@@ -2263,52 +2278,53 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	    }
 	    return val;
 	}
-	private String getContractId(UtilityShifting obj)throws Exception {
-		PreparedStatement stmt = null;
-		ResultSet rs = null;
-		String val = null;
-		Connection connection = null;
-		try {
-			connection = jdbcTemplate.getDataSource().getConnection();
-			String qry = "select contract_id from contract where contract_name = ? or contract_short_name = ? ";
-			stmt = connection.prepareStatement(qry);
-			stmt.setString(1, obj.getContract_short_name());
-			stmt.setString(2, obj.getContract_short_name());
-			
-			rs = stmt.executeQuery();  
-			if(rs.next()) {
-				val = rs.getString("contract_id");
-			}
-		}catch(Exception e){ 
-			throw new Exception(e);
-		}finally {
-			DBConnectionHandler.closeJDBCResoucrs(connection, stmt, rs);
-		}
-		return val;
+
+	private String getContractId(UtilityShifting obj) throws Exception {
+	    PreparedStatement stmt = null;
+	    ResultSet rs = null;
+	    String val = null;
+	    Connection connection = null;
+	    try {
+	        connection = jdbcTemplate.getDataSource().getConnection();
+	        String qry = "select contract_id from contract where contract_name = ? or contract_short_name = ? ";
+	        stmt = connection.prepareStatement(qry);
+	        stmt.setString(1, obj.getContract_short_name());
+	        stmt.setString(2, obj.getContract_short_name());
+
+	        rs = stmt.executeQuery();
+	        if (rs.next()) {
+	            val = rs.getString("contract_id");
+	        }
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    } finally {
+	        DBConnectionHandler.closeJDBCResoucrs(connection, stmt, rs);
+	    }
+	    return val;
 	}
-	
-	private String getHodUserId(UtilityShifting obj)throws Exception {
-		PreparedStatement stmt = null;
-		ResultSet rs = null;
-		String val = null;
-		Connection connection = null;
-		try {
-			connection = jdbcTemplate.getDataSource().getConnection();
-			// PostgreSQL: [user] -> "user"
-			String qry = "select user_id from \"user\" where user_type_fk = 'HOD' and designation = ? ";
-			stmt = connection.prepareStatement(qry);
-			stmt.setString(1, obj.getDesignation());
-			
-			rs = stmt.executeQuery();  
-			if(rs.next()) {
-				val = rs.getString("user_id");
-			}
-		}catch(Exception e){ 
-			throw new Exception(e);
-		}finally {
-			DBConnectionHandler.closeJDBCResoucrs(connection, stmt, rs);
-		}
-		return val;
+
+	private String getHodUserId(UtilityShifting obj) throws Exception {
+	    PreparedStatement stmt = null;
+	    ResultSet rs = null;
+	    String val = null;
+	    Connection connection = null;
+	    try {
+	        connection = jdbcTemplate.getDataSource().getConnection();
+	        // PostgreSQL: [user] -> "user"
+	        String qry = "select user_id from \"user\" where user_type_fk = 'HOD' and designation = ? ";
+	        stmt = connection.prepareStatement(qry);
+	        stmt.setString(1, obj.getDesignation());
+
+	        rs = stmt.executeQuery();
+	        if (rs.next()) {
+	            val = rs.getString("user_id");
+	        }
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    } finally {
+	        DBConnectionHandler.closeJDBCResoucrs(connection, stmt, rs);
+	    }
+	    return val;
 	}
 	
 	@Override
