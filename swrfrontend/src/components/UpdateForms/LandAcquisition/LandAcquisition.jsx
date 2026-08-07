@@ -16,16 +16,16 @@ export default function LandAcquisition() {
   const navigate = useNavigate();
     const { refresh } = useContext(RefreshContext);
 
-  // Filters
-  const [village, setVillage] = useState(null);
+  // Filters — new order/set: project, type of land, sub category, village
+  const [project, setProject] = useState(null);
   const [typeOfLand, setTypeOfLand] = useState(null);
   const [subCategory, setSubCategory] = useState(null);
-  const [landStatus, setLandStatus] = useState(null);
+  const [village, setVillage] = useState(null);
 
-  const [villageOptions, setVillageOptions] = useState([]);
+  const [projectOptions, setProjectOptions] = useState([]);
   const [typeOptions, setTypeOptions] = useState([]);
   const [subOptions, setSubOptions] = useState([]);
-  const [statusOptions, setStatusOptions] = useState([]);
+  const [villageOptions, setVillageOptions] = useState([]);
 
   // Data and pagination
   const [data, setData] = useState([]);
@@ -127,8 +127,8 @@ export default function LandAcquisition() {
 	              // ✅ Actual success
 	              alert("✅ " + res.data.success);
 	              closeModal();
-	              fetchData(1, perPage, village, typeOfLand, subCategory, landStatus, search);
-	              fetchFilters(village, typeOfLand, subCategory, landStatus);
+	              fetchData(1, perPage, project, typeOfLand, subCategory, village, search);
+	              fetchFilters(project, typeOfLand, subCategory, village);
 	            }
 	          }
 	        } else {
@@ -143,36 +143,41 @@ export default function LandAcquisition() {
   };
 
   // Filters linking
+  // NOTE: assumes the LandAcquisition model field for project filtering is
+  // "project_id_fk" (matching the field used elsewhere in the backend for
+  // project). If the getProjectsList response / model field is named
+  // differently, update this key (and the fetchFilters/fetchData/exportLA
+  // params below) to match.
   const filterParams = {
-    village: village?.value || "",
+    project_id_fk: project?.value || "",
     type_of_land: typeOfLand?.value || "",
     sub_category_of_land: subCategory?.value || "",
-    la_land_status_fk: landStatus?.value || "",
+    village: village?.value || "",
   };
 
   //  Fetch filter options
  
   const fetchFilters = async (
-    currentVillage = village,
+    currentProject = project,
     currentType = typeOfLand,
     currentSub = subCategory,
-    currentStatus = landStatus
+    currentVillage = village
   ) => {
     try {
       const params = {
-        village:              currentVillage?.value || "",
+        project_id_fk:        currentProject?.value || "",
         type_of_land:         currentType?.value    || "",
         sub_category_of_land: currentSub?.value     || "",
-        la_land_status_fk:    currentStatus?.value  || "",
+        village:              currentVillage?.value || "",
       };
 
       const calls = {};
 
       // Guard: only refetch a dropdown if it has no active selection
       // This prevents wiping the user's chosen value
-      if (!params.village) {
-        calls.village = api.post(
-          `${API_BASE_URL}/land-acquisition/ajax/getVillagesFilterListInLandAcquisition`,
+      if (!params.project_id_fk) {
+        calls.project = api.post(
+          `${API_BASE_URL}/land-acquisition/form/ajax/getProjectsList`,
           params, { withCredentials: true }
         );
       }
@@ -191,9 +196,9 @@ export default function LandAcquisition() {
         );
       }
 
-      if (!params.la_land_status_fk) {
-        calls.status = api.post(
-          `${API_BASE_URL}/land-acquisition/ajax/getStatussFilterListInLandAcquisition`,
+      if (!params.village) {
+        calls.village = api.post(
+          `${API_BASE_URL}/land-acquisition/ajax/getVillagesFilterListInLandAcquisition`,
           params, { withCredentials: true }
         );
       }
@@ -203,9 +208,9 @@ export default function LandAcquisition() {
       const results = await Promise.all(Object.values(calls));
       const resolved = Object.fromEntries(keys.map((k, i) => [k, results[i]]));
 
-      if (resolved.village) {
-        setVillageOptions(
-          resolved.village.data.map((v) => ({ label: v.village, value: v.village }))
+      if (resolved.project) {
+        setProjectOptions(
+          resolved.project.data.map((p) => ({ label: p.project_name, value: p.project_id }))
         );
       }
       if (resolved.type) {
@@ -218,9 +223,9 @@ export default function LandAcquisition() {
           resolved.sub.data.map((s) => ({ label: s.sub_category_of_land, value: s.sub_category_of_land }))
         );
       }
-      if (resolved.status) {
-        setStatusOptions(
-          resolved.status.data.map((s) => ({ label: s.la_land_status_fk, value: s.la_land_status_fk }))
+      if (resolved.village) {
+        setVillageOptions(
+          resolved.village.data.map((v) => ({ label: v.village, value: v.village }))
         );
       }
     } catch (err) {
@@ -231,23 +236,26 @@ export default function LandAcquisition() {
   const fetchData = async (
     pageNum = page,
     length = perPage,
-    currentVillage = village,
+    currentProject = project,
     currentType = typeOfLand,
     currentSub = subCategory,
-    currentStatus = landStatus,
+    currentVillage = village,
     currentSearch = search
   ) => {
     setLoading(true);
     try {
       const params = {
-        village:              currentVillage?.value || "",
+        project_id_fk:        currentProject?.value || "",
         type_of_land:         currentType?.value    || "",
         sub_category_of_land: currentSub?.value     || "",
-        la_land_status_fk:    currentStatus?.value  || "",
+        village:              currentVillage?.value || "",
       };
 
       const res = await api.post(
-        `${API_BASE_URL}/land-acquisition/ajax/get-land-acquisition?iDisplayStart=${(pageNum - 1) * length}&iDisplayLength=${length}&sSearch=${currentSearch || ""}`,
+        // FIX: sSearch is now URL-encoded — an un-encoded search term with
+        // spaces/special characters (e.g. a project name) was silently
+        // breaking the query string, which is why search looked "broken".
+        `${API_BASE_URL}/land-acquisition/ajax/get-land-acquisition?iDisplayStart=${(pageNum - 1) * length}&iDisplayLength=${length}&sSearch=${encodeURIComponent(currentSearch || "")}`,
         params,
         { withCredentials: true }
       );
@@ -269,43 +277,42 @@ export default function LandAcquisition() {
 
   
   useEffect(() => {
-    fetchFilters(village, typeOfLand, subCategory, landStatus);
-    fetchData(1, perPage, village, typeOfLand, subCategory, landStatus, search);
-  }, [village, typeOfLand, subCategory, landStatus]);
+    fetchFilters(project, typeOfLand, subCategory, village);
+    fetchData(1, perPage, project, typeOfLand, subCategory, village, search);
+  }, [project, typeOfLand, subCategory, village]);
 
  
   // Debounced search — fires 400ms after typing pauses, no length restriction
   useEffect(() => {
     const timer = setTimeout(() => {
-      fetchData(1, perPage, village, typeOfLand, subCategory, landStatus, search);
+      fetchData(1, perPage, project, typeOfLand, subCategory, village, search);
     }, 400);
     return () => clearTimeout(timer);
   }, [search]);
 
   // Pagination stays separate — no debounce needed
   useEffect(() => {
-    fetchData(page, perPage, village, typeOfLand, subCategory, landStatus, search);
+    fetchData(page, perPage, project, typeOfLand, subCategory, village, search);
   }, [page, perPage]);
   
   useEffect(() => {
     if (typeOfLand === null) return;
     setSubCategory(null);
-    setLandStatus(null);
   }, [typeOfLand]);
 
  
   useEffect(() => {
-    fetchFilters(village, typeOfLand, subCategory, landStatus);
-    fetchData(page, perPage, village, typeOfLand, subCategory, landStatus, search);
+    fetchFilters(project, typeOfLand, subCategory, village);
+    fetchData(page, perPage, project, typeOfLand, subCategory, village, search);
   }, [refresh, location]);
 
  
 
   const clearFilters = () => {
-    setVillage(null);
+    setProject(null);
     setTypeOfLand(null);
     setSubCategory(null);
-    setLandStatus(null);
+    setVillage(null);
     setSearch("");
     setPage(1);
 
@@ -319,16 +326,25 @@ export default function LandAcquisition() {
 
   // another storgae file Download code
 
-  const handleSampleDownload = () => {
-    const fileUrl = `${API_BASE_URL}/files/Template-upload/Land_Acquisition_Template.xlsx`; // or any URL
-    const fileName = "Land_Acquisition_Template.xlsx";
-
-    const link = document.createElement("a");
-    link.href = fileUrl;
-    link.setAttribute("download", fileName);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+  // Replace handleSampleDownload with this:
+  const handleDownloadTemplate = async () => {
+    try {
+      const res = await api.get(
+        `${API_BASE_URL}/land-acquisition/download-la-template`,
+        { responseType: "blob", withCredentials: true }
+      );
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", "Land_Acquisition_Template.xlsx");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("Template download failed:", err);
+      showMessage("error", "Failed to download template. Please try again.");
+    }
   };
 
   // data export function
@@ -338,7 +354,7 @@ export default function LandAcquisition() {
       setLoading(true);
 
       const params = {
-        la_land_status_fk: landStatus?.value || "",
+        project_id_fk: project?.value || "",
         village: village?.value || "",
         type_of_land: typeOfLand?.value || "",
         sub_category_of_land: subCategory?.value || "",
@@ -394,25 +410,9 @@ export default function LandAcquisition() {
         <div className="pageHeading">
           <h2>Land Acquisition</h2>
           <div className="rightBtns">
-		  <div className={styles.templateDownloadSection}>
-		    <div className={`btn btn-primary ${styles.templateDownloadBtn}`}>
-		      <LuDownload size={14} /> Select Download Template
-			  	<div className={styles.templateDownloadSectionPopup}>
-			      <ul className={styles.templateDownloadList}>
-			        <li>
-			       <a href="/files/Template-upload/Land_Acquisition_Template.xlsx" download>
-			            Step 1: Initial Upload Template
-			          </a>
-			        </li>
-			        <li>
-			           <a href="/files/Template-upload/Land_Acquisition_Template1.xlsx" download>
-			            Step 2: Revisions Template
-			          </a>
-			        </li>
-			      </ul>
-				</div>
-		    </div>
-		  </div>
+		  <button className="btn btn-primary" onClick={handleDownloadTemplate}>
+		    <LuDownload size={16} /> Download Template
+		  </button>
             <button className="btn btn-primary" onClick={openModal}>
               <LuUpload size={16} /> Upload
             </button>
@@ -441,7 +441,7 @@ export default function LandAcquisition() {
             target="_blank"
             style={{ display: "none" }}
           >
-            <input type="hidden" name="la_land_status_fk" id="exportLa_land_status_fk" />
+            <input type="hidden" name="project_id_fk" id="exportProject_id_fk" />
             <input type="hidden" name="village" id="exportVillage" />
             <input type="hidden" name="type_of_land" id="exportType_of_land" />
             <input type="hidden" name="sub_category_of_land" id="exportSub_category_of_land" />
@@ -452,13 +452,13 @@ export default function LandAcquisition() {
           
           <div className="filterRow">
             <div className="filterOptions">
-              <Select 
-                value={village} 
-                onChange={setVillage} 
-                options={villageOptions} 
-                placeholder="Select Village" 
-                isClearable 
-                isSearchable 
+              <Select
+                value={project}
+                onChange={setProject}
+                options={projectOptions}
+                placeholder="Select Project"
+                isClearable
+                isSearchable
               />
             </div>
             <div className="filterOptions">
@@ -480,13 +480,13 @@ export default function LandAcquisition() {
             />
             </div>
             <div className="filterOptions">
-              <Select 
-                value={landStatus} 
-                onChange={setLandStatus} 
-                options={statusOptions} 
-                placeholder="Select Land Status" 
-                isClearable 
-                isSearchable 
+              <Select
+                value={village}
+                onChange={setVillage}
+                options={villageOptions}
+                placeholder="Select Village"
+                isClearable
+                isSearchable
               />
             </div>
               <button className="btn btn-2 btn-primary" onClick={clearFilters}>Clear Filters</button>
@@ -502,7 +502,7 @@ export default function LandAcquisition() {
 			      const newPerPage = Number(e.target.value);
 			      setPerPage(newPerPage);
 			      setPage(1);
-			      fetchData(1, newPerPage, village, typeOfLand, subCategory, landStatus, search);
+			      fetchData(1, newPerPage, project, typeOfLand, subCategory, village, search);
 			    }}
 			  >
                 {[5, 10, 20, 50, 100].map((size) => (
@@ -519,12 +519,13 @@ export default function LandAcquisition() {
 			    value={search}
 			    onChange={(e) => setSearch(e.target.value)}
 			    onKeyDown={(e) => {
-			      if (e.key === "Enter") fetchData(1, perPage, village, typeOfLand, subCategory, landStatus, search);
+			      if (e.key === "Enter") fetchData(1, perPage, project, typeOfLand, subCategory, village, search);
 			    }}
 			  />
 			  <button
+			    type="button"
 			    className="transparent-btn search-btn"
-			    onClick={() => fetchData(1, perPage, village, typeOfLand, subCategory, landStatus, search)}
+			    onClick={() => fetchData(1, perPage, project, typeOfLand, subCategory, village, search)}
 			  >
 			    <FaSearch size="14" />
 			  </button>
@@ -792,7 +793,7 @@ export default function LandAcquisition() {
 	              margin: "0 auto",
 	            }}>
 	              <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-	                <circle cx="12" cy="12" r="12" fill="#f59e0b"/>
+	                <circle cx="12" cy="16" r="1.2" fill="#fff"/>
 	                <path d="M12 7v5" stroke="#fff" strokeWidth="2.2" strokeLinecap="round"/>
 	                <circle cx="12" cy="16" r="1.2" fill="#fff"/>
 	              </svg>
