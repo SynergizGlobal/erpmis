@@ -178,7 +178,22 @@ public class ContractController {
 		return res;
 	}
 
-	
+	@RequestMapping(value = "/ajax/getProjectsFilterListInContract", method = {RequestMethod.GET, RequestMethod.POST}, produces = MediaType.APPLICATION_JSON_VALUE)
+	@ResponseBody
+	public List<Contract> getProjectsListForFilter(@ModelAttribute Contract obj, HttpSession session) {
+	    List<Contract> projectsList = null;
+	    try {
+	        User uObj = (User) session.getAttribute("user");
+	        obj.setUser_type_fk(uObj.getUserTypeFk());
+	        obj.setUser_role_code(userService.getRoleCode(uObj.getUserRoleNameFk()));
+	        obj.setUser_id(uObj.getUserId());
+	        projectsList = contractService.getProjectsListForFilter(obj);
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        logger.error("getProjectsListForFilter : " + e.getMessage());
+	    }
+	    return projectsList;
+	}
 	
 	@RequestMapping(value = "/ajax/getDesignationsFilterListInContract", method = {RequestMethod.GET,RequestMethod.POST},produces=MediaType.APPLICATION_JSON_VALUE)
 	public List<Contract> getDesignationsFilterList(@ModelAttribute Contract obj,HttpSession session) {

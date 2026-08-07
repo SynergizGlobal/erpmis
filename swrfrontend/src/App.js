@@ -1,3 +1,8 @@
+import ComposeMail from "./components/Mail/ComposeMail/ComposeMail";
+import MailTopbar from "./components/Mail/MailTopbar/MailTopbar";
+import MailSidebar from "./components/Mail/MailSidebar/MailSidebar";
+import Inbox from "./components/Mail/Inbox/Inbox";
+import Mail from "./components/Mail/Mail";
 import OrganizationDepartment from "./components/Admin/ReferenceForms/ReferenceFormsList/OrganizationDepartment/OrganizationDepartment";
 import ApprovalMatrix from "./components/Admin/ReferenceForms/ReferenceFormsList/ApprovalMatrix/ApprovalMatrix";
 import CreateMaterialRfi from "./components/Rfi/CreateMaterialRfi/CreateMaterialRfi";
@@ -469,8 +474,15 @@ function App() {
 							<Route path="rfi-inspection-form" element={<InspectionForm />} />
 							<Route path="rfi-validation" element={<Validation />} />
 						</Route>
+
+						<Route path="mailsidebar" element={<MailSidebar />} />
+						<Route path="mailtopbar" element={<MailTopbar />} />
+						<Route path="mail" element={<Mail />}>
+		  					<Route path="inbox" element={<Inbox />} />
+							<Route path="composemail" element={<ComposeMail />} />
+						</Route>
 						
-												<Route path="bank-guarantee-type" element={<BankGuaranteeType />} />
+						<Route path="bank-guarantee-type" element={<BankGuaranteeType />} />
 						<Route path="dashboard-type" element={<DashboardType />} />
 				   
 						<Route path="user-type" element={<UserType />} />

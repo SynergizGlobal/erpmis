@@ -26,7 +26,7 @@ public class StructureDTO {
    /** element name -> highest progress % seen for it (0..1) */
    public Map<String, Double> elements = new LinkedHashMap<>();
    /** one row per (element, component, pct) progress reading */
-   public List<PartRow> parts = new ArrayList<>();
+//   public List<PartRow> parts = new ArrayList<>();
    public int spans;
    public int piers;
    public int supports;

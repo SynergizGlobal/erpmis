@@ -142,18 +142,17 @@ public class UtilityReportDaoImpl implements UtilityReportDao{
 	public UtilityShifting getUtilityShiftingData(UtilityShifting obj) throws Exception {
 		List<UtilityShifting> objsList = null;
 		try {
-			String qry = "SELECT project_name,project_id_fk,count(*) as utilities,execution_agency_fk, (select count(*)\r\n" + 
-					"FROM utility_shifting u \r\n" + 
-					"left join project p on u.project_id_fk = p.project_id \r\n" + 
-					"	where execution_agency_fk is not null and execution_agency_fk <> '' and shifting_status_fk='Completed') as remaining,\r\n" + 
-					"count(*)-(select count(*)\r\n" + 
-					"FROM utility_shifting u \r\n" + 
-					"left join project p on u.project_id_fk = p.project_id \r\n" + 
-					"	where execution_agency_fk is not null and execution_agency_fk <> '' and shifting_status_fk='Completed') as balance \r\n" + 
-					"FROM utility_shifting u \r\n" + 
-					"left join project p on u.project_id_fk = p.project_id \r\n" + 
-					"	where execution_agency_fk is not null and execution_agency_fk <> '' ";
-			
+			String qry =
+				    "SELECT p.project_name, " +
+				    "u.project_id_fk, " +
+				    "COUNT(*) AS utilities, " +
+				    "u.execution_agency_fk, " +
+				    "SUM(CASE WHEN u.shifting_status_fk = 'Completed' THEN 1 ELSE 0 END) AS remaining, " +
+				    "(COUNT(*) - SUM(CASE WHEN u.shifting_status_fk = 'Completed' THEN 1 ELSE 0 END)) AS balance " +
+				    "FROM utility_shifting u " +
+				    "LEFT JOIN project p ON u.project_id_fk = p.project_id " +
+				    "WHERE u.execution_agency_fk IS NOT NULL " +
+				    "AND u.execution_agency_fk <> '' ";
 			int arrSize = 0;
 
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getExecution_agency_fk())) {
@@ -189,20 +188,40 @@ public class UtilityReportDaoImpl implements UtilityReportDao{
 						+ "left join project p on us.project_id_fk = p.project_id "
 						+ " where utility_shifting_id is not null and utility_shifting_id <> '' ";*/
 				
-				String qry2 = "SELECT distinct s.*,s.id, s.utility_shifting_id, s.project_id_fk,p.project_name,c.contract_short_name,FORMAT(s.identification ,'dd-MM-yyyy') AS  identification, s.location_name, reference_number, utility_description, utility_type_fk, "
-						+ "utility_category_fk, s.owner_name, execution_agency_fk, contract_id_fk,  FORMAT(s.start_date ,'dd-MM-yyyy') AS start_date, s.scope, s.completed, s.shifting_status_fk, FORMAT(shifting_completion_date ,'dd-MM-yyyy') AS shifting_completion_date, "
-						+ "s.remarks, s.latitude, s.longitude, impacted_contract_id_fk, requirement_stage_fk, FORMAT(s.planned_completion_date ,'dd-MM-yyyy') AS planned_completion_date, unit_fk, s.created_by, s.created_date, s.modified_by,"
-						+ " s.modified_date,custodian,executed_by,impacted_element,affected_structures,c.contract_id,c.contract_name,c.contract_short_name,w.work_name,us.project_id_fk,p.project_name,"
-						+ "w.work_short_name,s.hod_user_id_fk,u.user_name,u.designation,chainage,"
-						+ "(SELECT s1.progress_date FROM utility_shifting_progress s1 where s1.progress_date = (select max(s2.progress_date) from utility_shifting_progress s2 where s2.utility_shifting_id = s.utility_shifting_id group by s2.utility_shifting_id) and s1.utility_shifting_id = s.utility_shifting_id) as latest_progress_date, "
-						+ "(SELECT s1.progress_of_work FROM utility_shifting_progress s1 where s1.progress_date = (select max(s2.progress_date) from utility_shifting_progress s2 where s2.utility_shifting_id = s.utility_shifting_id group by s2.utility_shifting_id) and s1.utility_shifting_id = s.utility_shifting_id) as latest_progress_update "
-						+ " from utility_shifting s "					
-						+ "LEFT OUTER JOIN contract c ON s.impacted_contract_id_fk  = c.contract_id "
-						+ "LEFT OUTER JOIN project p ON s.project_id_fk = p.project_id "
-						+ "LEFT OUTER JOIN utility_shifting_executives us on w.project_id_fk = us.project_id_fk "
-						+ "LEFT OUTER JOIN [user] u on s.hod_user_id_fk = u.user_id "
-						+ " where utility_shifting_id is not null and utility_shifting_id <> '' ";
-				
+				String qry2 =
+					    "SELECT DISTINCT " +
+					    "s.*, " +
+					    "p.project_name, " +
+					    "c.contract_id, " +
+					    "c.contract_name, " +
+					    "c.contract_short_name, " +
+					    "TO_CHAR(s.identification,'DD-MM-YYYY') AS identification, " +
+					    "TO_CHAR(s.start_date,'DD-MM-YYYY') AS start_date, " +
+					    "TO_CHAR(s.shifting_completion_date,'DD-MM-YYYY') AS shifting_completion_date, " +
+					    "TO_CHAR(s.planned_completion_date,'DD-MM-YYYY') AS planned_completion_date, " +
+					    "u.user_name, " +
+					    "u.designation, " +
+
+					    "(SELECT s1.progress_date " +
+					    " FROM utility_shifting_progress s1 " +
+					    " WHERE s1.utility_shifting_id = s.utility_shifting_id " +
+					    " ORDER BY s1.progress_date DESC " +
+					    " LIMIT 1) AS latest_progress_date, " +
+
+					    "(SELECT s1.progress_of_work " +
+					    " FROM utility_shifting_progress s1 " +
+					    " WHERE s1.utility_shifting_id = s.utility_shifting_id " +
+					    " ORDER BY s1.progress_date DESC " +
+					    " LIMIT 1) AS latest_progress_update " +
+
+					    "FROM utility_shifting s " +
+
+					    "LEFT JOIN contract c ON s.impacted_contract_id_fk = c.contract_id " +
+					    "LEFT JOIN project p ON s.project_id_fk = p.project_id " +
+					    "LEFT JOIN \"user\" u ON s.hod_user_id_fk = u.user_id " +
+
+					    "WHERE s.utility_shifting_id IS NOT NULL " +
+					    "AND s.utility_shifting_id <> '' ";
 				
 				
 				int arrSize1 = 0;
@@ -244,32 +263,38 @@ public class UtilityReportDaoImpl implements UtilityReportDao{
 
 	    try {
 
-	        String qry2 =
-	                "SELECT DISTINCT us.*, " +
-	                "ISNULL(p.project_name, (SELECT project_name FROM project WHERE project_id = us.project_id_fk)) AS project_name, " +
-	                "c.contract_short_name, " +
-	                "FORMAT(us.identification, 'dd-MM-yyyy') AS identification, " +
-	                "FORMAT(us.start_date, 'dd-MM-yyyy') AS start_date, " +
-	                "FORMAT(us.shifting_completion_date, 'dd-MM-yyyy') AS shifting_completion_date, " +
-	                "FORMAT(us.planned_completion_date, 'dd-MM-yyyy') AS planned_completion_date, " +
-	                "u.user_name, u.designation, " +
+	    	String qry2 =
+	    		    "SELECT DISTINCT us.*, " +
+	    		    "COALESCE(p.project_name, " +
+	    		    "    (SELECT project_name FROM project WHERE project_id = us.project_id_fk LIMIT 1)) AS project_name, " +
+	    		    "c.contract_short_name, " +
 
-	                "(SELECT TOP 1 s1.progress_date FROM utility_shifting_progress s1 " +
-	                " WHERE s1.utility_shifting_id = us.utility_shifting_id " +
-	                " ORDER BY s1.progress_date DESC) AS latest_progress_date, " +
+	    		    "TO_CHAR(us.identification,'DD-MM-YYYY') AS identification, " +
+	    		    "TO_CHAR(us.start_date,'DD-MM-YYYY') AS start_date, " +
+	    		    "TO_CHAR(us.shifting_completion_date,'DD-MM-YYYY') AS shifting_completion_date, " +
+	    		    "TO_CHAR(us.planned_completion_date,'DD-MM-YYYY') AS planned_completion_date, " +
 
-	                "(SELECT TOP 1 s1.progress_of_work FROM utility_shifting_progress s1 " +
-	                " WHERE s1.utility_shifting_id = us.utility_shifting_id " +
-	                " ORDER BY s1.progress_date DESC) AS latest_progress_update " +
+	    		    "u.user_name, " +
+	    		    "u.designation, " +
 
-	                "FROM utility_shifting us " +
+	    		    "(SELECT s1.progress_date " +
+	    		    " FROM utility_shifting_progress s1 " +
+	    		    " WHERE s1.utility_shifting_id = us.utility_shifting_id " +
+	    		    " ORDER BY s1.progress_date DESC " +
+	    		    " LIMIT 1) AS latest_progress_date, " +
 
-	                "LEFT JOIN contract c ON us.impacted_contract_id_fk = c.contract_id " +
-	                "LEFT JOIN project p ON us.project_id_fk = p.project_id " +
-	                "LEFT JOIN utility_shifting_executives usex ON us.project_id_fk = usex.project_id_fk " +
-	                "LEFT JOIN [user] u ON us.hod_user_id_fk = u.user_id " +
+	    		    "(SELECT s1.progress_of_work " +
+	    		    " FROM utility_shifting_progress s1 " +
+	    		    " WHERE s1.utility_shifting_id = us.utility_shifting_id " +
+	    		    " ORDER BY s1.progress_date DESC " +
+	    		    " LIMIT 1) AS latest_progress_update " +
 
-	                "WHERE us.utility_shifting_id IS NOT NULL AND us.utility_shifting_id <> '' ";
+	    		    "FROM utility_shifting us " +
+	    		    "LEFT JOIN contract c ON us.impacted_contract_id_fk = c.contract_id " +
+	    		    "LEFT JOIN project p ON us.project_id_fk = p.project_id " +
+	    		    "LEFT JOIN utility_shifting_executives usex ON us.project_id_fk = usex.project_id_fk " +
+	    		    "LEFT JOIN \"user\" u ON us.hod_user_id_fk = u.user_id " +
+	    		    "WHERE us.utility_shifting_id IS NOT NULL ";
 
 	        List<Object> params = new ArrayList<>();
 

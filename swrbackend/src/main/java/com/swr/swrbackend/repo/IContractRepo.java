@@ -82,6 +82,8 @@ public interface IContractRepo {
 	   
 		public String updateContract(Contract contract)throws Exception;
 
+		List<Contract> getProjectsListForFilter(Contract obj) throws Exception;
+
 
 }
 

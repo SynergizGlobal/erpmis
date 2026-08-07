@@ -4378,4 +4378,62 @@ public class ContractRepository implements IContractRepo {
 		
 		}
 
+		@Override
+		public List<Contract> getProjectsListForFilter(Contract obj) throws Exception {
+		    List<Contract> objsList = null;
+		    try {
+		        String qry = "SELECT DISTINCT c.project_id_fk, p.project_name " +
+		                     "FROM contract c " +
+		                     "LEFT JOIN project p ON p.project_id = c.project_id_fk " +
+		                     "WHERE c.project_id_fk IS NOT NULL AND c.project_id_fk <> '' ";
+
+		        int arrSize = 0;
+
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContractor_id_fk())) {
+		            String formatted = formatMultiSelect(obj.getContractor_id_fk());
+		            qry += " AND c.contractor_id_fk IN (" + formatted + ")";
+		        }
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDesignation())) {
+		            String formatted = formatMultiSelect(obj.getDesignation());
+		            qry += " AND c.hod_user_id_fk IN (" + formatted + ")";
+		        }
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDy_hod_designation())) {
+		            String formatted = formatMultiSelect(obj.getDy_hod_designation());
+		            qry += " AND c.dy_hod_user_id_fk IN (" + formatted + ")";
+		        }
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_status())) {
+		            String formatted = formatMultiSelect(obj.getContract_status());
+		            qry += " AND c.status IN (" + formatted + ")";
+		        }
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_status_fk())) {
+		            String formatted = formatMultiSelect(obj.getContract_status_fk());
+		            qry += " AND c.contract_status_fk IN (" + formatted + ")";
+		        }
+		        if (!StringUtils.isEmpty(obj) && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
+		            qry += " AND (c.hod_user_id_fk = ? OR c.dy_hod_user_id_fk = ? OR " +
+		                   "c.contract_id IN (SELECT contract_id_fk FROM contract_executive WHERE executive_user_id_fk = ? GROUP BY contract_id_fk)) ";
+		            arrSize++;
+		            arrSize++;
+		            arrSize++;
+		        }
+
+		        qry += " ORDER BY c.project_id_fk ";
+
+		        Object[] pValues = new Object[arrSize];
+		        int i = 0;
+
+		        if (!StringUtils.isEmpty(obj) && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
+		            pValues[i++] = obj.getUser_id();
+		            pValues[i++] = obj.getUser_id();
+		            pValues[i++] = obj.getUser_id();
+		        }
+
+		        objsList = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<>(Contract.class));
+
+		    } catch (Exception e) {
+		        throw new Exception(e);
+		    }
+		    return objsList;
+		}
+
 }

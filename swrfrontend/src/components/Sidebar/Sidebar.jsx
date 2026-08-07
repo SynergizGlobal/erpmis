@@ -22,6 +22,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
   const [projects, setProjects] = useState([]);
   const [openType, setOpenType] = useState(null);
   const [rfiOpen, setRfiOpen] = useState(false);
+  const [mailOpen, setMailOpen] = useState(false);
   
   const userRole = localStorage.getItem("userRoleNameFk")?.toLowerCase();
 
@@ -323,7 +324,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 		      </li>
 
 		      <li>
-		        <NavLink to="/rfi/log">
+		        <NavLink to="/rfi/rfi-log-List">
 		          RFI Log
 		        </NavLink>
 		      </li>
@@ -337,6 +338,56 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 		      <li>
 		        <NavLink to="/rfi/reference-form">
 		          Inspection Reference Form
+		        </NavLink>
+		      </li>
+
+		    </ul>
+		  )}
+		</li>
+
+    {/* Mail */}
+		<li>
+		  <div
+		    className={styles.dropdownHeader}
+		    onClick={() => setMailOpen(!mailOpen)}
+		  >
+		    <span className={styles.navIcon}>📋</span>
+		    <div className={styles.navName}>Mail</div>
+		    <span className={styles.arrow}>
+		      {mailOpen ? "▲" : "▼"}
+		    </span>
+		  </div>
+
+		  {mailOpen && (
+		    <ul className={styles.submenu}>
+
+          <li>
+		        <NavLink to="mail/inbox">
+		          Inbox
+		        </NavLink>
+		      </li>
+
+		      <li>
+		        <NavLink to="mail/composemail">
+		          Compose mail
+		        </NavLink>
+		      </li>
+
+		      <li>
+		        <NavLink to="mail/draft">
+		          Draft
+		        </NavLink>
+		      </li>
+
+		      <li>
+		        <NavLink to="mail/trash">
+		          Trash
+		        </NavLink>
+		      </li>
+
+		      <li>
+		        <NavLink to="mail/important">
+		          Important
 		        </NavLink>
 		      </li>
 

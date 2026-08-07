@@ -609,12 +609,12 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	                ps.setString(i++, fl.getSurveyNumbers());
 	                
 
-	                ps.setString(i++, fl.getCalaName());                           // CALA_Name
-	                ps.setString(i++, fl.getCalaDesignation());                    // CALA_Designation
-	                ps.setString(i++, convertDate(fl.getCalaAppointmentDate()));       // CALA_Appointment_Date (cast in SQL)
-	                ps.setString(i++, convertDate(fl.getSubmissionOfProposal()));      // submission_of_proposal (cast in SQL)
-	                ps.setString(i++, convertDate(fl.getPhysicalVerification()));      // physical_verification (cast in SQL)
-	                ps.setString(i++, convertDate(fl.getFirstStageClearance()));       // first_stage_clearance (cast in SQL)
+	                ps.setString(i++, fl.getCalaName());                           
+	                ps.setString(i++, fl.getCalaDesignation());                   
+	                ps.setString(i++, convertDate(fl.getCalaAppointmentDate()));    
+	                ps.setString(i++, convertDate(fl.getSubmissionOfProposal()));      
+	                ps.setString(i++, convertDate(fl.getPhysicalVerification()));     
+	                ps.setString(i++, convertDate(fl.getFirstStageClearance()));      
 	                // valuation (Double)
 	                if (fl.getValuation() != null) ps.setDouble(i++, fl.getValuation());
 	                else ps.setNull(i++, java.sql.Types.DOUBLE);
@@ -623,8 +623,8 @@ public class LandAcquisitionProcessDaoImpl implements LandAcquisitionProcessDAO 
 	                if (fl.getPayment() != null) ps.setDouble(i++, fl.getPayment());
 	                else ps.setNull(i++, java.sql.Types.DOUBLE);
 
-	                ps.setString(i++, convertDate(fl.getPaymentDate()));               // payment_date (cast in SQL)
-	                ps.setString(i++, convertDate(fl.getPossession()));                // possession (cast in SQL)
+	                ps.setString(i++, convertDate(fl.getPaymentDate()));               
+	                ps.setString(i++, convertDate(fl.getPossession()));                
 
 	                ps.addBatch();
 	            }

@@ -128,6 +128,32 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 	}
 	
 	@Override
+	public List<LandAcquisition> getAllLandSectionDetailsForTemplate() throws Exception {
+	    List<LandAcquisition> objsList = new ArrayList<LandAcquisition>();
+	    try {
+	        String qry =
+	            "SELECT DISTINCT lap.project_id AS project_id_fk, pl.section, pl.district, pl.sub_division, pl.taluka, pl.village "
+	            + "FROM private_land pl INNER JOIN land_acquisition_process lap ON pl.lap_id_fk = lap.lap_id "
+	            + "WHERE pl.section IS NOT NULL AND pl.section <> '' "
+	            + "UNION "
+	            + "SELECT DISTINCT lap.project_id AS project_id_fk, gl.section, gl.district, gl.sub_division, gl.taluka, gl.village "
+	            + "FROM government_land gl INNER JOIN land_acquisition_process lap ON gl.lap_id_fk = lap.lap_id "
+	            + "WHERE gl.section IS NOT NULL AND gl.section <> '' "
+	            + "UNION "
+	            + "SELECT DISTINCT lap.project_id AS project_id_fk, fl.section, fl.district, fl.sub_division, fl.taluka, fl.village "
+	            + "FROM forest_land fl INNER JOIN land_acquisition_process lap ON fl.lap_id_fk = lap.lap_id "
+	            + "WHERE fl.section IS NOT NULL AND fl.section <> '' "
+	            + "ORDER BY project_id_fk, section";
+
+	        objsList = jdbcTemplate.query(qry, new BeanPropertyRowMapper<LandAcquisition>(LandAcquisition.class));
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        throw new Exception(e);
+	    }
+	    return objsList;
+	}
+	
+	@Override
 	public List<LandAcquisition> getLandAcquisitionList(LandAcquisition obj, int startIndex, int offset, String searchParameter) throws Exception {
 		List<LandAcquisition> objsList = null;
 		try {
@@ -169,15 +195,15 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 				arrSize++;
 			}
 			if(!StringUtils.isEmpty(searchParameter)) {
-				qry = qry + " and (li.project_id_fk like ? or  survey_number like ? or village like ?"
-						+ " or c.la_category like ? or sc.la_sub_category like ? or area_of_plot like ?)";
-				arrSize++;
-				arrSize++;
-				arrSize++;
-				arrSize++;
-				arrSize++;
-				arrSize++;
-			}	
+			    qry = qry + " and (p.project_name ilike ? or survey_number ilike ? or village ilike ?"
+			            + " or c.la_category ilike ? or sc.la_sub_category ilike ? or area_of_plot::text ilike ?)";
+			    arrSize++;
+			    arrSize++;
+			    arrSize++;
+			    arrSize++;
+			    arrSize++;
+			    arrSize++;
+			}
 			
 			if(!StringUtils.isEmpty(startIndex) && !StringUtils.isEmpty(offset)) {
 				qry = qry + " ORDER BY la_id ASC offset ? rows  fetch next ? rows only";
@@ -265,15 +291,15 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 				arrSize++;
 			}
 			if(!StringUtils.isEmpty(searchParameter)) {
-				qry = qry + " and (li.project_id_fk like ? or survey_number like ? or village like ?"
-						+ " or c.la_category like ? or sc.la_sub_category like ? or area_of_plot like ?)";
-				arrSize++;
-				arrSize++;
-				arrSize++;
-				arrSize++;
-				arrSize++;
-				arrSize++;
-			}	
+			    qry = qry + " and (p.project_name ilike ? or survey_number ilike ? or village ilike ?"
+			            + " or c.la_category ilike ? or sc.la_sub_category ilike ? or area_of_plot::text ilike ?)";
+			    arrSize++;
+			    arrSize++;
+			    arrSize++;
+			    arrSize++;
+			    arrSize++;
+			    arrSize++;
+			}
 			
 			Object[] pValues = new Object[arrSize];
 			int i = 0;
@@ -543,7 +569,7 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 			        + "lg2.payment_amount AS Amount_Paid_govt, "
 			        + "TO_CHAR(lg2.transfer,'DD-MM-YYYY') AS Transfer_date, "
 
-			        // Forest
+			     // Forest
 			        + "lf2.proposal_submission AS Proposal_Submission_date, "
 			        + "lf2.submission_to_dy_cfo AS STD_date, "
 			        + "lf2.submission_to_ccf AS Stc_date, "
@@ -556,8 +582,10 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 			        + "lf2.valuation_amount AS valuation_amount_forest, "
 			        + "lf2.verification AS verification_date, "
 			        + "lf2.clearance AS Clearance_date, "
+			        + "lf2.payment_approval AS payment_approval, "
 			        + "lf2.payment_date AS Payment_date_forest, "
 			        + "lf2.Payment AS payment_amount_forest, "
+			        + "lf2.demanded_amount AS demanded_amount_forest, "
 			        + "lf2.Possession AS Possession_date_forest, "
 
 			        // Private
@@ -638,12 +666,15 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 					
 					if ("Private".equalsIgnoreCase(LADetails.getType_of_land())) {
 					    System.out.println("=== Fetching trees for la_id: " + obj.getLa_id());
-					    String treeQry = "SELECT tree_type, "
-					    	    + "TO_CHAR(tree_survey,'DD-MM-YYYY') AS tree_survey, "
-					    	    + "TO_CHAR(tree_valuation,'DD-MM-YYYY') AS tree_valuation, "
-					    	    + "no_of_trees, tree_valuation_status, unit_rate_of_trees, trees_compensation "
-					    	    + "FROM private_land_trees "
-					    	    + "WHERE private_land_fk = (SELECT id FROM la_private_land_acquisition WHERE la_id_fk = ?)";
+					    String treeQry = "SELECT pt.tree_type, "
+					            + "TO_CHAR(pt.tree_survey,'DD-MM-YYYY') AS tree_survey, "
+					            + "TO_CHAR(pt.tree_valuation,'DD-MM-YYYY') AS tree_valuation, "
+					            + "pt.no_of_trees, pt.tree_valuation_status, pt.unit_rate_of_trees, pt.trees_compensation "
+					            + "FROM private_land_trees pt "
+					            + "INNER JOIN la_private_land_acquisition lpa ON lpa.id = pt.private_land_fk "
+					            + "WHERE lpa.la_id_fk = ? "
+					            + "ORDER BY lpa.id DESC "
+					            + "LIMIT 100";
 					    try {
 					        List<TreeRow> treeList = jdbcTemplate.query(treeQry,
 					            new Object[]{obj.getLa_id()},
@@ -766,8 +797,8 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 	            	        + "(la_id_fk, proposal_submission, submission_to_dy_cfo, submission_to_ccf, "
 	            	        + "submission_to_nodal_officer, submission_to_revenue_secretary_mantralaya, "
 	            	        + "transfer, regional_office_submission, regional_office_approval, "
-	            	        + "valuation_by_cfo, valuation_amount, verification, clearance, "
-	            	        + "payment_approval, payment_date, Payment, Possession) "
+	            	        + "valuation_by_cfo, valuation_amount, verification, demanded_amount, clearance, "
+	            	        + "payment_approval, payment_date, payment, possession) "
 	            	        + "VALUES "
 	            	        + "(:la_id, "
 	            	        + "CAST(NULLIF(:proposal_submission_date, '') AS DATE), "
@@ -777,12 +808,14 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 	            	        + ":ROB_date, :RO_date, "
 	            	        + ":CFO_valuation_date, "
 	            	        + "CAST(NULLIF(:valuation_amount_forest, '') AS DOUBLE PRECISION), "
-	            	        + ":verification_date, :clearance_date, "
+	            	        + ":verification_date, "
+	            	        + "CAST(NULLIF(:demanded_amount_forest, '') AS NUMERIC), "
+	            	        + ":clearance_date, "
 	            	        + ":payment_approval, "
 	            	        + "CAST(NULLIF(:payment_date_forest, '') AS DATE), "
 	            	        + ":payment_amount_forest, :Possession_date_forest)";
-	                paramSource = new BeanPropertySqlParameterSource(obj);
-	                namedParamJdbcTemplate.update(forestQry, paramSource);
+	            	paramSource = new BeanPropertySqlParameterSource(obj);
+	            	namedParamJdbcTemplate.update(forestQry, paramSource);
 
 	            } else if ("Government".equalsIgnoreCase(typeOfLand)) {
 	                // ── GOVERNMENT ──
@@ -1464,46 +1497,51 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 
 	            } else if ("Forest".equalsIgnoreCase(typeOfLand)) {
 	            	String forestUpdate = "UPDATE la_forest_land_acquisition SET "
-	            		    + "proposal_submission=CAST(NULLIF(:Proposal_Submission_date, '') AS DATE), "
-	            		    + "submission_to_dy_cfo=:STD_date, "
-	            		    + "submission_to_ccf=:STC_date, "
-	            		    + "submission_to_nodal_officer=:STN_date, "
-	            		    + "submission_to_revenue_secretary_mantralaya=:STR_date, "
-	            		    + "transfer=CAST(NULLIF(:TR_date, '') AS DATE), "
-	            		    + "regional_office_submission=:ROB_date, "
-	            		    + "regional_office_approval=:RO_date, "
-	            		    + "valuation_by_cfo=:CFO_valuation_date, "
-	            		    + "valuation_amount=CAST(NULLIF(:valuation_amount_forest, '') AS DOUBLE PRECISION), "
-	            		    + "verification=:verification_date, "
-	            		    + "clearance=:Clearance_date, "
-	            		    + "payment_date=CAST(NULLIF(:Payment_date_forest, '') AS DATE), "
-	            		    + "Payment=:payment_amount_forest, "
-	            		    + "Possession=:Possession_date_forest "
-	            		    + "WHERE la_id_fk=:la_id";
-	                paramSource = new BeanPropertySqlParameterSource(obj);
-	                int forestCount = namedParamJdbcTemplate.update(forestUpdate, paramSource);
+	            	        + "proposal_submission=CAST(NULLIF(:proposal_submission_date, '') AS DATE), "
+	            	        + "submission_to_dy_cfo=:STD_date, "
+	            	        + "submission_to_ccf=:stc_date, "
+	            	        + "submission_to_nodal_officer=:STN_date, "
+	            	        + "submission_to_revenue_secretary_mantralaya=:STR_date, "
+	            	        + "transfer=CAST(NULLIF(:TR_date, '') AS DATE), "
+	            	        + "regional_office_submission=:ROB_date, "
+	            	        + "regional_office_approval=:RO_date, "
+	            	        + "valuation_by_cfo=:CFO_valuation_date, "
+	            	        + "valuation_amount=CAST(NULLIF(:valuation_amount_forest, '') AS DOUBLE PRECISION), "
+	            	        + "verification=:verification_date, "
+	            	        + "demanded_amount=CAST(NULLIF(:demanded_amount_forest, '') AS NUMERIC), "
+	            	        + "clearance=:clearance_date, "
+	            	        + "payment_approval=:payment_approval, "
+	            	        + "payment_date=CAST(NULLIF(:payment_date_forest, '') AS DATE), "
+	            	        + "payment=:payment_amount_forest, "
+	            	        + "possession=:Possession_date_forest "
+	            	        + "WHERE la_id_fk=:la_id";
+	            	paramSource = new BeanPropertySqlParameterSource(obj);
+	            	int forestCount = namedParamJdbcTemplate.update(forestUpdate, paramSource);
 
-	                if (forestCount == 0) {
-	                	String forestInsert = "INSERT INTO la_forest_land_acquisition "
-	                		    + "(la_id_fk, proposal_submission, submission_to_dy_cfo, submission_to_ccf, "
-	                		    + "submission_to_nodal_officer, submission_to_revenue_secretary_mantralaya, "
-	                		    + "transfer, regional_office_submission, regional_office_approval, "
-	                		    + "valuation_by_cfo, valuation_amount, verification, clearance, "
-	                		    + "payment_date, Payment, Possession) "
-	                		    + "VALUES (:la_id, "
-	                		    + "CAST(NULLIF(:Proposal_Submission_date, '') AS DATE), "
-	                		    + ":STD_date, :STC_date, "
-	                		    + ":STN_date, :STR_date, "
-	                		    + "CAST(NULLIF(:TR_date, '') AS DATE), "
-	                		    + ":ROB_date, :RO_date, "
-	                		    + ":CFO_valuation_date, "
-	                		    + "CAST(NULLIF(:valuation_amount_forest, '') AS DOUBLE PRECISION), "
-	                		    + ":verification_date, :Clearance_date, "
-	                		    + "CAST(NULLIF(:Payment_date_forest, '') AS DATE), "
-	                		    + ":payment_amount_forest, :Possession_date_forest)";
-	                    namedParamJdbcTemplate.update(forestInsert, paramSource);
-	                }
-
+	            	if (forestCount == 0) {
+	            	    String forestInsert = "INSERT INTO la_forest_land_acquisition "
+	            	            + "(la_id_fk, proposal_submission, submission_to_dy_cfo, submission_to_ccf, "
+	            	            + "submission_to_nodal_officer, submission_to_revenue_secretary_mantralaya, "
+	            	            + "transfer, regional_office_submission, regional_office_approval, "
+	            	            + "valuation_by_cfo, valuation_amount, verification, demanded_amount, clearance, "
+	            	            + "payment_approval, payment_date, payment, possession) "
+	            	            + "VALUES "
+	            	            + "(:la_id, "
+	            	            + "CAST(NULLIF(:proposal_submission_date, '') AS DATE), "
+	            	            + ":STD_date, :stc_date, "
+	            	            + ":STN_date, :STR_date, "
+	            	            + "CAST(NULLIF(:TR_date, '') AS DATE), "
+	            	            + ":ROB_date, :RO_date, "
+	            	            + ":CFO_valuation_date, "
+	            	            + "CAST(NULLIF(:valuation_amount_forest, '') AS DOUBLE PRECISION), "
+	            	            + ":verification_date, "
+	            	            + "CAST(NULLIF(:demanded_amount_forest, '') AS NUMERIC), "
+	            	            + ":clearance_date, "
+	            	            + ":payment_approval, "
+	            	            + "CAST(NULLIF(:payment_date_forest, '') AS DATE), "
+	            	            + ":payment_amount_forest, :Possession_date_forest)";
+	            	    namedParamJdbcTemplate.update(forestInsert, paramSource);
+	            	}
 	            } else if ("Private".equalsIgnoreCase(typeOfLand)) {
 
 	                MapSqlParameterSource privateParams = new MapSqlParameterSource();
@@ -1958,468 +1996,241 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 	    }
 	    return 0.0; // default if null/empty/invalid
 	}	
-
-	@Override
-	public String[] uploadLAData(List<LandAcquisition> lasList, LandAcquisition la) throws Exception {
-		boolean flag = false;
-		String errMsg = null;
-		int count = 0,row =2,sheet = 2,subRow = 3;
-		int sheet1 =2,sheet2=2,sheet3=2,sheet4=2,sheet5=2,sheet6=2;
-		TransactionDefinition def = new DefaultTransactionDefinition();
-		TransactionStatus status = transactionManager.getTransaction(def);
-		try {
-			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
-			
-			String insertQry = "INSERT INTO la_land_identification"
-					+ "( la_id, project_id_fk, survey_number, village_id, la_sub_category_fk, village, taluka, dy_slr, sdo, collector, proposal_submission_date_to_collector,"
-					+ "area_of_plot, jm_fee_amount, chainage_from, chainage_to, jm_fee_letter_received_date, jm_fee_paid_date, jm_start_date, jm_completion_date, "
-					+ "jm_sheet_date_to_sdo, jm_remarks, jm_approval, issues, jm_fee_amount_units,special_feature,"
-					+ "area_acquired,private_land_process,la_land_status_fk,category_fk,area_to_be_acquired,remarks,latitude,longitude)"
-					+ "VALUES"
-					+ "(:la_id, :project_id_fk, :survey_number, :village_id, :la_sub_category_fk, :village, :taluka, :dy_slr, :sdo, :collector, :proposal_submission_date_to_collector, "
-					+ ":area_of_plot, :jm_fee_amount, :chainage_from, :chainage_to, :jm_fee_letter_received_date, :jm_fee_paid_date, :jm_start_date, :jm_completion_date, "
-					+ ":jm_sheet_date_to_sdo, :jm_remarks, :jm_approval, :issues, :jm_fee_amount_units , :special_feature, :area_acquired, :private_land_process, "
-					+ ":la_land_status_fk, :category_fk, :area_to_be_acquired, :remarks,:latitude,:longitude)";
-			
-			String updatetQry = "UPDATE la_land_identification SET "
-					+ "survey_number= :survey_number, village_id= :village_id,la_sub_category_fk= :la_sub_category_fk, village= :village, taluka= :taluka, dy_slr= :dy_slr, sdo= :sdo, collector= :collector, proposal_submission_date_to_collector= :proposal_submission_date_to_collector,"
-					+ "area_of_plot= :area_of_plot, jm_fee_amount = :jm_fee_amount, chainage_from= :chainage_from, chainage_to= :chainage_to, jm_fee_letter_received_date= :jm_fee_letter_received_date, jm_fee_paid_date= :jm_fee_paid_date, jm_start_date= :jm_start_date, jm_completion_date= :jm_completion_date, "
-					+ "jm_sheet_date_to_sdo= :jm_sheet_date_to_sdo, jm_remarks= :jm_remarks, jm_approval= :jm_approval, issues= :issues,  jm_fee_amount_units= :jm_fee_amount_units,"
-					+ "la_land_status_fk= :la_land_status_fk, special_feature= :special_feature,private_land_process= :private_land_process,area_acquired= :area_acquired,"
-					+ "category_fk= :category_fk,area_to_be_acquired= :area_to_be_acquired,remarks= :remarks,modified_by=:created_by_user_id_fk,modified_date=CURRENT_TIMESTAMP,latitude=:latitude,longitude=:longitude    "
-					+ "where la_id= :la_id ";
-		//	int rNo = 0;
-			for (LandAcquisition obj : lasList) {
-				
-				if (obj == null || obj.getProject_id_fk() == null) {
-			        continue; 
-			    }
-			
-				if(!StringUtils.isEmpty(obj.getJm_approval()))
-				{
-					if(obj.getJm_approval().compareTo("Accept")==0)
-					{
-						obj.setJm_approval("Accept");
-					}
-					else if(obj.getJm_approval().compareTo("Reject")==0)
-					{
-						obj.setJm_approval("Reject");
-					}	
-				}
-				
-				
-				double r1 = safeDoubleParse(obj.getChainage_from());
-				double r2 = safeDoubleParse(obj.getChainage_to());
-				
-				double c1=(r1+r2)/2;
-				
-				if (obj != null && obj.getProject_id_fk() != null) {
-				    String checkWorkID = obj.getProject_id_fk();
-
-				    if (checkWorkID.indexOf("-") != -1) {
-				        // If '-' exists, split and update project_id_fk
-				        String[] workidval = checkWorkID.split("-");
-				        if (workidval.length > 0) {
-				            obj.setProject_id_fk(workidval[0]);
-				        }
-				    }
-				    // else do nothing if '-' not present
-				} else {
-				    // Optionally handle null obj or null project_id_fk
-				    System.out.println("Warning: LandAcquisition object or project_id_fk is null");
-				}
-
-				
-				List<LandAcquisition> getChainageCoordinates = getCoordinates(obj);
-				
-				String[] splitChainage2 = new String[0];
-				String[] splitLatitude2 = new String[0];
-				String[] splitLongitude2 = new String[0];
-				
-				if (getChainageCoordinates != null && !getChainageCoordinates.isEmpty()) {
-				    LandAcquisition first = getChainageCoordinates.get(0);
-
-				    // Chainage
-				    String chainageFrom = first.getChainage_from();
-				    if (chainageFrom != null && !chainageFrom.isEmpty()) {
-				        splitChainage2 = chainageFrom.split(",");
-				    }
-
-				    // Latitude
-				    String splitLatitude = first.getLatitude();
-				    if (splitLatitude != null && !splitLatitude.isEmpty()) {
-				        splitLatitude2 = splitLatitude.split(",");
-				    }
-
-				    // Longitude
-				    String splitLongitude = first.getLongitude();
-				    if (splitLongitude != null && !splitLongitude.isEmpty()) {
-				        splitLongitude2 = splitLongitude.split(",");
-				    }
-				}
-                    	
-            	
-            	
-				String a1 = safeGet(splitChainage2, 0);
-				String b1 = safeGet(splitChainage2, 1);
-
-				String x1 = safeGet(splitLatitude2, 0);
-				String x2 = safeGet(splitLatitude2, 1);
-
-				String y1 = safeGet(splitLongitude2, 0);
-				String y2 = safeGet(splitLongitude2, 1);
-
-				// --- Safe calculations ---
-				double x3 = 0;
-				double y3 = 0;
-
-				try {
-				    double a1d = Double.parseDouble(a1);
-				    double b1d = Double.parseDouble(b1);
-				    double x1d = Double.parseDouble(x1);
-				    double x2d = Double.parseDouble(x2);
-				    double y1d = Double.parseDouble(y1);
-				    double y2d = Double.parseDouble(y2);
-
-				    if (b1d != a1d) { // avoid division by zero
-				        x3 = x2d + (((c1 - b1d) / (b1d - a1d)) * (x2d - x1d));
-				        y3 = y2d + (((c1 - b1d) / (b1d - a1d)) * (y2d - y1d));
-				    }
-				} catch (NumberFormatException e) {
-				    // Log warning if values are not numbers
-				    System.out.println("Invalid numeric values in latitude/longitude/chainage: " + e.getMessage());
-				}
-
-				// --- Save values back ---
-				obj.setLatitude(String.valueOf(x3));
-				obj.setLongitude(String.valueOf(y3));
-				
-
-				if(obj.getLa_land_status_fk().compareTo("Acquired")==0)
-				{
-					
-					obj.setJm_approval("Accept");
-					obj.setArea_acquired(obj.getArea_to_be_acquired());
-				}
-				else
-				{
-
-					obj.setArea_acquired(obj.getArea_acquired());
-				}					
-				
-				
-				String table_name = "la_land_identification";
-				String la_id = checkLAIdMethod(obj,table_name);
-				String sub_category_no = getSubCategoryNo(obj);
-				obj.setLa_sub_category_fk(sub_category_no);
-				row++;sheet = 1;
-				if(!StringUtils.isEmpty(obj.getLa_id())) {
-					obj.setLa_id(la_id);
-					//System.out.println(rNo++);
-					if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
-						if(checkWorkinLA(obj.getProject_id_fk(),obj.getCreated_by_user_id_fk())>0)
-						{
-							SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
-						    count = namedParamJdbcTemplate.update(updatetQry, paramSource);						
-						}
-					}					
-					else
-					{
-						//SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
-					    //count = namedParamJdbcTemplate.update(updatetQry, paramSource);
-						String checkQuery = "SELECT COUNT(1) FROM la_land_identification WHERE la_id = :la_id";
-						SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
-
-						int exists = namedParamJdbcTemplate.queryForObject(checkQuery, paramSource, Integer.class);
-
-						if (exists > 0) {
-						    // Update if record exists
-						    count = namedParamJdbcTemplate.update(updatetQry, paramSource);
-						} else {
-						    // Insert if record does not exist
-						    count = namedParamJdbcTemplate.update(insertQry, paramSource);
-						}						
-					}
-				}else {
-					obj.setLa_id(getAutoGeneratedLAId(obj));
-					if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
-						if(checkWorkinLA(obj.getProject_id_fk(),obj.getCreated_by_user_id_fk())>0)
-						{
-							SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
-						    count = namedParamJdbcTemplate.update(insertQry, paramSource);						
-						}
-					}					
-					else
-					{
-						SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
-					    count = namedParamJdbcTemplate.update(insertQry, paramSource);
-					}
-				}
-				if(!StringUtils.isEmpty(obj.getPrivateIRAList())) {
-					subRow = sheet1;
-					String  privateInsertQry = "INSERT INTO la_private_ira "
-							+ " (la_id_fk, collector, submission_of_proposal_to_GM, approval_of_GM, draft_letter_to_con_for_approval_rp, date_of_approval_of_construction_rp, date_of_uploading_of_gazette_notification_rp, "
-							+ "publication_in_gazette_rp, date_of_proposal_to_DC_for_nomination, date_of_nomination_of_competenta_authority, draft_letter_to_con_for_approval_ca, date_of_approval_of_construction_ca, "
-							+ "date_of_uploading_of_gazette_notification_ca, publication_in_gazette_ca, date_of_submission_of_draft_notification_to_CALA, approval_of_CALA_20a, draft_letter_to_con_for_approval_20a,"
-							+ " date_of_approval_of_construction_20a, date_of_uploading_of_gazette_notification_20a, publication_in_gazette_20a, publication_in_2_local_news_papers_20a, pasting_of_notification_in_villages_20a,"
-							+ " receipt_of_grievances, disposal_of_grievances, date_of_submission_of_draft_notification_to_CALA_20e, approval_of_CALA_20e, draft_letter_to_con_for_approval_20e, date_of_approval_of_construction_20e, "
-							+ "date_of_uploading_of_gazette_notification_20e, publication_in_gazette_20e, publication_of_notice_in_2_local_news_papers_20e, date_of_submission_of_draft_notification_to_CALA_20f, approval_of_CALA_20f,"
-							+ " draft_letter_to_con_for_approval_20f, date_of_approval_of_construction_20f, date_of_uploading_of_gazette_notification_20f, publication_in_gazette_20f, publication_of_notice_in_2_local_news_papers_20f)"
-							+ "VALUES"
-							+ "(:la_id, :private_ira_collector, :submission_of_proposal_to_GM, :approval_of_GM, :draft_letter_to_con_for_approval_rp, :date_of_approval_of_construction_rp, :date_of_uploading_of_gazette_notification_rp,"
-							+ ":publication_in_gazette_rp, :date_of_proposal_to_DC_for_nomination, :date_of_nomination_of_competenta_authority, :draft_letter_to_con_for_approval_ca, :date_of_approval_of_construction_ca,"
-							+ " :date_of_uploading_of_gazette_notification_ca, :publication_in_gazette_ca, :date_of_submission_of_draft_notification_to_CALA, :approval_of_CALA_20a, :draft_letter_to_con_for_approval_20a,"
-							+ "	:date_of_approval_of_construction_20a, :date_of_uploading_of_gazette_notification_20a, :publication_in_gazette_20a, :publication_in_2_local_news_papers_20a, :pasting_of_notification_in_villages_20a,"
-							+ " :receipt_of_grievances, :disposal_of_grievances, :date_of_submission_of_draft_notification_to_CALA_20e, :approval_of_CALA_20e, :draft_letter_to_con_for_approval_20e, :date_of_approval_of_construction_20e,"
-							+ " :date_of_uploading_of_gazette_notification_20e, :publication_in_gazette_20e, :publication_of_notice_in_2_local_news_papers_20e, :date_of_submission_of_draft_notification_to_CALA_20f, :approval_of_CALA_20f, :draft_letter_to_con_for_approval_20f,"
-							+ " :date_of_approval_of_construction_20f, :date_of_uploading_of_gazette_notification_20f, :publication_in_gazette_20f, :publication_of_notice_in_2_local_news_papers_20f)";
-					
-					String  privateUpdateQry = "UPDATE la_private_ira set "
-							+ "collector= :private_ira_collector, submission_of_proposal_to_GM= :submission_of_proposal_to_GM, approval_of_GM= :approval_of_GM, draft_letter_to_con_for_approval_rp= :draft_letter_to_con_for_approval_rp, date_of_approval_of_construction_rp= :date_of_approval_of_construction_rp,"
-							+ " date_of_uploading_of_gazette_notification_rp= :date_of_uploading_of_gazette_notification_rp,publication_in_gazette_rp= :publication_in_gazette_rp, date_of_proposal_to_DC_for_nomination= :date_of_proposal_to_DC_for_nomination,"
-							+ " date_of_nomination_of_competenta_authority= :date_of_nomination_of_competenta_authority, draft_letter_to_con_for_approval_ca= :draft_letter_to_con_for_approval_ca,date_of_approval_of_construction_ca= :date_of_approval_of_construction_ca, "
-							+ "date_of_uploading_of_gazette_notification_ca= :date_of_uploading_of_gazette_notification_ca, publication_in_gazette_ca= :publication_in_gazette_ca, date_of_submission_of_draft_notification_to_CALA= :date_of_submission_of_draft_notification_to_CALA, "
-							+ "approval_of_CALA_20a= :approval_of_CALA_20a, draft_letter_to_con_for_approval_20a= :draft_letter_to_con_for_approval_20a,"
-							+ " date_of_approval_of_construction_20a= :date_of_approval_of_construction_20a, date_of_uploading_of_gazette_notification_20a= :date_of_uploading_of_gazette_notification_20a, publication_in_gazette_20a= :publication_in_gazette_20a, "
-							+ "publication_in_2_local_news_papers_20a= :publication_in_2_local_news_papers_20a, pasting_of_notification_in_villages_20a= :pasting_of_notification_in_villages_20a,"
-							+ " receipt_of_grievances= :receipt_of_grievances, disposal_of_grievances= :disposal_of_grievances, date_of_submission_of_draft_notification_to_CALA_20e= :date_of_submission_of_draft_notification_to_CALA_20e, approval_of_CALA_20e= :approval_of_CALA_20e,"
-							+ " draft_letter_to_con_for_approval_20e= :draft_letter_to_con_for_approval_20e, date_of_approval_of_construction_20e= :date_of_approval_of_construction_20e, "
-							+ "date_of_uploading_of_gazette_notification_20e= :date_of_uploading_of_gazette_notification_20e, publication_in_gazette_20e= :publication_in_gazette_20e, publication_of_notice_in_2_local_news_papers_20e= :publication_of_notice_in_2_local_news_papers_20e,"
-							+ " date_of_submission_of_draft_notification_to_CALA_20f= :date_of_submission_of_draft_notification_to_CALA_20f, approval_of_CALA_20f= :approval_of_CALA_20f,"
-							+ " draft_letter_to_con_for_approval_20f= :draft_letter_to_con_for_approval_20f, date_of_approval_of_construction_20f= :date_of_approval_of_construction_20f, date_of_uploading_of_gazette_notification_20f= :date_of_uploading_of_gazette_notification_20f, "
-							+ "publication_in_gazette_20f= :publication_in_gazette_20f, publication_of_notice_in_2_local_news_papers_20f= :publication_of_notice_in_2_local_news_papers_20f "
-							+ "where la_id_fk= :la_id";
-					
-					String upLandQry = "UPDATE la_land_identification set private_land_process = 'Private IRA',modified_by=:created_by_user_id_fk,modified_date=CURRENT_TIMESTAMP where la_id= :la_id";
-					
-					for (LandAcquisition obj1 : obj.getPrivateIRAList()) {
-						String table_name1 = "la_private_ira";
-						String la_id1 = checkLAIdMethod(obj1,table_name1);
-						sheet = 2;subRow++;
-						if(!StringUtils.isEmpty(la_id1)) {
-							obj.setLa_id(la_id1);
-							SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj1);
-						    count = namedParamJdbcTemplate.update(privateUpdateQry, paramSource);
-						    
-						    paramSource = new BeanPropertySqlParameterSource(obj1);
-						    namedParamJdbcTemplate.update(upLandQry, paramSource);
-						}else {
-							SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj1);
-						    count = namedParamJdbcTemplate.update(privateInsertQry, paramSource);
-						    
-						    paramSource = new BeanPropertySqlParameterSource(obj1);
-						    namedParamJdbcTemplate.update(upLandQry, paramSource);
-						}
-					}
-					sheet1 = sheet1 + obj.getPrivateIRAList().size();
-				}
-				if(!StringUtils.isEmpty(obj.getPrivateLAList())) {
-					subRow = sheet2;
-					String  privateLAInsertQry = "INSERT INTO la_private_land_acquisition "
-					 		+ "(la_id_fk, name_of_the_owner, basic_rate, agriculture_tree_nos,agriculture_tree_rate, forest_tree_nos,"
-					 		+ " forest_tree_rate, consent_from_owner, legal_search_report, date_of_registration, date_of_possession,  "
-					 		+ " hundred_percent_Solatium, extra_25_percent, total_rate_divide_m2,"
-					 		+ " land_compensation, agriculture_tree_compensation, forest_tree_compensation, structure_compensation, borewell_compensation, total_compensation,"
-					 		+ " basic_rate_units, agriculture_tree_rate_units, forest_tree_rate_units)"
-					 		+ "VALUES"
-					 		+ "(:la_id, :name_of_the_owner, :basic_rate,  :agriculture_tree_nos, :agriculture_tree_rate, :forest_tree_nos,"
-					 		+ " :forest_tree_rate, :consent_from_owner, :legal_search_report, :date_of_registration, :date_of_possession, "//:private_special_feature, 
-					 		+ "  :hundred_percent_Solatium, :extra_25_percent, :total_rate_divide_m2,"
-					 		+ " :land_compensation, :agriculture_tree_compensation, :forest_tree_compensation, :structure_compensation, :borewell_compensation, :total_compensation,"
-					 		+ "  :basic_rate_units, :agriculture_tree_rate_units, :forest_tree_rate_units)";
-					 
-					String  privateLAUpdateQry = "UPDATE la_private_land_acquisition SET "
-					 		+ " name_of_the_owner= :name_of_the_owner, basic_rate= :basic_rate,  agriculture_tree_nos= :agriculture_tree_nos, agriculture_tree_rate= :agriculture_tree_rate, forest_tree_nos= :forest_tree_nos,"
-					 		+ "forest_tree_rate= :forest_tree_rate, consent_from_owner= :consent_from_owner, legal_search_report= :legal_search_report, date_of_registration= :date_of_registration, date_of_possession= :date_of_possession,  "//special_feature= :private_special_feature, 
-					 		+ " hundred_percent_Solatium= :hundred_percent_Solatium, extra_25_percent= :extra_25_percent, total_rate_divide_m2= :total_rate_divide_m2,"
-					 		+ "land_compensation= :land_compensation, agriculture_tree_compensation= :agriculture_tree_compensation, forest_tree_compensation= :forest_tree_compensation, structure_compensation= :structure_compensation, borewell_compensation= :borewell_compensation, "
-					 		+ "total_compensation= :total_compensation,basic_rate_units= :basic_rate_units,agriculture_tree_rate_units= :agriculture_tree_rate_units,forest_tree_rate_units= :forest_tree_rate_units  "
-					 		+ "where la_id_fk= :la_id";
-					
-					String upLandQry = "UPDATE la_land_identification set private_land_process = 'Private DPM',modified_by=:created_by_user_id_fk,modified_date=CURRENT_TIMESTAMP where la_id= :la_id";
-					for (LandAcquisition obj2 : obj.getPrivateLAList()) {
-						sheet = 4;subRow++;
-						String table_name2 = "la_private_land_acquisition";
-						String la_id2 = checkLAIdMethod(obj2,table_name2);
-						obj.setType_of_land("Private");
-						if(!StringUtils.isEmpty(la_id2)) {
-							obj.setLa_id(la_id2);
-							SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj2);
-						    count = namedParamJdbcTemplate.update(privateLAUpdateQry, paramSource);
-						    
-						    paramSource = new BeanPropertySqlParameterSource(obj2);
-						    namedParamJdbcTemplate.update(upLandQry, paramSource);
-						}else {
-							SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj2);
-						    count = namedParamJdbcTemplate.update(privateLAInsertQry, paramSource);
-						    
-						    paramSource = new BeanPropertySqlParameterSource(obj2);
-						    namedParamJdbcTemplate.update(upLandQry, paramSource);
-						}
-					}
-					sheet2 = sheet2 + obj.getPrivateLAList().size();
-				}
-				if(!StringUtils.isEmpty(obj.getPrivateLVList())) {
-					subRow = sheet3;
-					String privateInsertSubQry = "INSERT INTO la_private_land_valuation "
-					 		+ "(la_id_fk, forest_tree_survey, forest_tree_valuation, forest_tree_valuation_status_fk, horticulture_tree_survey, horticulture_tree_valuation, "
-					 		+ "structure_survey, structure_valuation, borewell_survey, borewell_valuation, horticulture_tree_valuation_status_fk, structure_valuation_status_fk, "
-					 		+ "borewell_valuation_status_fk,  date_of_rfp_to_adtp, date_of_rate_fixation_of_land, sdo_demand_for_payment, "
-					 		+ "date_of_approval_for_payment, payment_amount, payment_date, payment_amount_units)"
-					 		+ "VALUES"
-					 		+ "(:la_id, :forest_tree_survey, :forest_tree_valuation, :forest_tree_valuation_status_fk, :horticulture_tree_survey, :horticulture_tree_valuation,"
-					 		+ " :structure_survey, :structure_valuation, :borewell_survey, :borewell_valuation, :horticulture_tree_valuation_status_fk, :structure_valuation_status_fk,"
-					 		+ " :borewell_valuation_status_fk, :date_of_rfp_to_adtp, :date_of_rate_fixation_of_land, :sdo_demand_for_payment,"
-					 		+ " :date_of_approval_for_payment, :payment_amount, :private_payment_date, :payment_amount_units)";
-					 
-					String privateUpdateSubQry = "UPDATE la_private_land_valuation SET "
-					 		+ " forest_tree_survey=:forest_tree_survey, forest_tree_valuation= :forest_tree_valuation, forest_tree_valuation_status_fk= :forest_tree_valuation_status_fk, horticulture_tree_survey= :horticulture_tree_survey, horticulture_tree_valuation= :horticulture_tree_valuation, "
-					 		+ "structure_survey= :structure_survey, structure_valuation= :structure_valuation, borewell_survey= :borewell_survey, borewell_valuation= :borewell_valuation, horticulture_tree_valuation_status_fk= :horticulture_tree_valuation_status_fk, structure_valuation_status_fk= :structure_valuation_status_fk, "
-					 		+ "borewell_valuation_status_fk=:borewell_valuation_status_fk, date_of_rfp_to_adtp= :date_of_rfp_to_adtp, date_of_rate_fixation_of_land= :date_of_rate_fixation_of_land, sdo_demand_for_payment= :sdo_demand_for_payment, "
-					 		+ "date_of_approval_for_payment= :date_of_approval_for_payment, payment_amount= :payment_amount, payment_date= :private_payment_date,payment_amount_units= :payment_amount_units  "
-					 		+ "where la_id_fk= :la_id";
-					
-					for (LandAcquisition obj3 : obj.getPrivateLVList()) {
-						sheet = 3;subRow++;
-						String table_name3 = "la_private_land_valuation";
-						String la_id3 = checkLAIdMethod(obj3,table_name3);
-						obj.setType_of_land("Private");
-						if(!StringUtils.isEmpty(la_id3)) {
-							obj.setLa_id(la_id3);
-							SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj3);
-						    count = namedParamJdbcTemplate.update(privateUpdateSubQry, paramSource);
-						}else {
-							SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj3);
-						    count = namedParamJdbcTemplate.update(privateInsertSubQry, paramSource);
-						}
-					}
-					sheet3 = sheet3 + obj.getPrivateLVList().size();
-				}
-				if(!StringUtils.isEmpty(obj.getGovList())) {
-					subRow = sheet4;
-					String govInsertQry = "INSERT INTO la_government_land_acquisition"
-							+ "( la_id_fk, proposal_submission,  valuation_date, letter_for_payment, amount_demanded, "
-							+ " approval_for_payment, payment_date, amount_paid,  possession_date,"//special_feature
-							+ "amount_demanded_units, amount_paid_units)"
-							+ "VALUES"
-							+ "(:la_id, :proposal_submission,  :valuation_date, :letter_for_payment,:amount_demanded, "
-							+ "  :approval_for_payment, :payment_date, :amount_paid,  :possession_date, " // :special_feature, 
-							+ "  :amount_demanded_units, :amount_paid_units)";
-					
-					String govUpdateQry = "UPDATE  la_government_land_acquisition SET "
-							+ "  valuation_date= :valuation_date, letter_for_payment= :letter_for_payment, amount_demanded= :amount_demanded, "
-							+ " approval_for_payment= :approval_for_payment, payment_date= :payment_date, amount_paid= :amount_paid,  possession_date= :possession_date, "
-							+ "amount_demanded_units= :amount_demanded_units, amount_paid_units= :amount_paid_units "
-							+ "where  la_id_fk= :la_id";
-					for (LandAcquisition obj4 : obj.getGovList()) {
-						sheet = 5;subRow++;
-						String table_name4 = "la_government_land_acquisition";
-						String la_id4 = checkLAIdMethod(obj4,table_name4);
-						obj.setType_of_land("Government");
-						if(!StringUtils.isEmpty(la_id4)) {
-							obj.setLa_id(la_id4);
-							SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj4);
-						    count = namedParamJdbcTemplate.update(govUpdateQry, paramSource);
-						}else {
-							SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj4);
-						    count = namedParamJdbcTemplate.update(govInsertQry, paramSource);
-						} 
-					}
-					sheet4 = sheet4 + obj.getGovList().size();
-				}
-				if(!StringUtils.isEmpty(obj.getForestList())) {
-					subRow = sheet5;
-					String forestInsertSubQry = "INSERT INTO la_forest_land_acquisition "
-					 		+ "( la_id_fk, on_line_submission, submission_date_to_dycfo, submission_date_to_ccf_thane, submission_date_to_nodal_officer, "
-					 		+ "submission_date_to_revenue_secretary_mantralaya, submission_date_to_regional_office_nagpur, date_of_approval_by_regional_office_nagpur, valuation_by_dycfo, "
-					 		+ "demanded_amount, payment_amount, approval_for_payment, payment_date, possession_date, survey_number,"//, special_feature
-					 		+ " demanded_amount_units, payment_amount_units)"
-					 		+ "VALUES"
-					 		+ "( :la_id, :forest_online_submission, :forest_submission_date_to_dycfo, :forest_submission_date_to_ccf_thane, :forest_submission_date_to_nodal_officer, "
-					 		+ ":forest_submission_date_to_revenue_secretary_mantralaya, :forest_submission_date_to_regional_office_nagpur, :forest_date_of_approval_by_regional_office_nagpur, :forest_valuation_by_dycfo,"
-					 		+ ":forest_demanded_amount, :forest_payment_amount, :forest_approval_for_payment, :forest_payment_date, :forest_possession_date, :survey_number, "// :forest_special_feature,
-					 		+ ":demanded_amount_units_forest, :payment_amount_units_forest)";
-					
-					String forestUpdateSubQry = "UPDATE la_forest_land_acquisition SET "
-					 		+ " on_line_submission= :forest_online_submission, submission_date_to_dycfo= :forest_submission_date_to_dycfo, submission_date_to_ccf_thane= :forest_submission_date_to_ccf_thane, submission_date_to_nodal_officer= :forest_submission_date_to_nodal_officer, "
-					 		+ "submission_date_to_revenue_secretary_mantralaya= :forest_submission_date_to_revenue_secretary_mantralaya, submission_date_to_regional_office_nagpur= :forest_submission_date_to_regional_office_nagpur, date_of_approval_by_regional_office_nagpur= :forest_date_of_approval_by_regional_office_nagpur, valuation_by_dycfo= :forest_valuation_by_dycfo, "
-					 		+ "demanded_amount= :forest_demanded_amount, payment_amount= :forest_payment_amount, approval_for_payment= :forest_approval_for_payment, payment_date= :forest_payment_date, possession_date= :forest_possession_date,  "//, special_feature= :forest_special_feature
-					 		+ " demanded_amount_units= :demanded_amount_units_forest,payment_amount_units= :payment_amount_units_forest   "
-					 		+ " where la_id_fk= :la_id ";
-
-					for (LandAcquisition obj5 : obj.getForestList()) {
-						sheet = 6;subRow++;
-						String table_name5 = "la_forest_land_acquisition";
-						String la_id5 = checkLAIdMethod(obj5,table_name5);
-						obj.setType_of_land("Forest");
-						if(!StringUtils.isEmpty(la_id5)) {
-							obj.setLa_id(la_id5);
-							SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj5);
-						    count = namedParamJdbcTemplate.update(forestUpdateSubQry, paramSource);
-						}else {
-							SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj5);
-						    count = namedParamJdbcTemplate.update(forestInsertSubQry, paramSource);
-						}
-					}
-					sheet5 = sheet5 + obj.getForestList().size();
-				}
-				if(!StringUtils.isEmpty(obj.getRailwayList())) {
-					subRow = sheet6;
-					String railwayInsertSubQry = " INSERT INTO la_railway_land_acquisition"
-					 		+ "(la_id_fk, online_submission, submission_date_to_DyCFO, "
-					 		+ "submission_date_to_CCF_Thane, [submission_date_to_nodal_officer/CCF Nagpur], submission_date_to_revenue_secretary_mantralaya, "
-					 		+ "submission_date_to_regional_office_nagpur, date_of_approval_by_Rregional_Office_agpur, valuation_by_DyCFO, demanded_amount, "
-					 		+ "approval_for_payment, payment_date, payment_amount, possession_date, "
-					 		+ "  demanded_amount_units, payment_amount_units)"
-					 		+ "VALUES"
-					 		+ "(:la_id, :railway_online_submission, :railway_submission_date_to_DyCFO, "
-					 		+ ":railway_submission_date_to_CCF_Thane, :railway_submission_date_to_nodal_officer_CCF_Nagpur, :railway_submission_date_to_revenue_secretary_mantralaya, "
-					 		+ ":railway_submission_date_to_regional_office_nagpur, :railway_date_of_approval_by_Rregional_Office_agpur, :railway_valuation_by_DyCFO, :railway_demanded_amount, "
-					 		+ ":railway_approval_for_payment, :railway_payment_date, :railway_payment_amount,  :railway_possession_date, "//, :railway_special_feature
-					 		+ "  :demanded_amount_units, :payment_amount_units_railway)";
-					
-					String railwayUpdateSubQry = " UPDATE la_railway_land_acquisition SET "
-					 		+ "survey_number= :survey_number, online_submission= :railway_online_submission, submission_date_to_DyCFO= :railway_submission_date_to_DyCFO, "
-					 		+ "submission_date_to_CCF_Thane= :railway_submission_date_to_CCF_Thane, [submission_date_to_nodal_officer/CCF Nagpur]= :railway_submission_date_to_nodal_officer_CCF_Nagpur, submission_date_to_revenue_secretary_mantralaya= :railway_submission_date_to_revenue_secretary_mantralaya,  "
-					 		+ "submission_date_to_regional_office_nagpur= :railway_submission_date_to_regional_office_nagpur,date_of_approval_by_Rregional_Office_agpur= :railway_date_of_approval_by_Rregional_Office_agpur, valuation_by_DyCFO= :railway_valuation_by_DyCFO, demanded_amount= :railway_demanded_amount, "
-					 		+ "approval_for_payment= :railway_approval_for_payment, payment_date= :railway_payment_date, payment_amount= :railway_payment_amount,  possession_date= :railway_possession_date,  "//special_feature= :railway_special_feature, 
-					 		+ "demanded_amount_units= :demanded_amount_units, payment_amount_units= :payment_amount_units_railway   "
-					 		+ "where la_id_fk= :la_id ";
-					for (LandAcquisition obj6 : obj.getRailwayList()) {
-						sheet = 7;subRow++;
-						String table_name6 = "la_railway_land_acquisition";
-						String la_id6 = checkLAIdMethod(obj6,table_name6);
-						obj.setType_of_land("Railway");
-						if(!StringUtils.isEmpty(la_id6)) {
-							obj.setLa_id(la_id6);
-							SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj6);
-						    count = namedParamJdbcTemplate.update(railwayUpdateSubQry, paramSource);
-						}else {
-							SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj6);
-						    count = namedParamJdbcTemplate.update(railwayInsertSubQry, paramSource);
-						}
-					}
-					sheet6 = sheet6 + obj.getRailwayList().size();
-				}
-				count = lasList.size();
-			   
-			}
-		   
-		   transactionManager.commit(status);
-		}catch(Exception e){ 
-			transactionManager.rollback(status);
-			e.printStackTrace();
-			errMsg = e.getMessage();
-		}
-		String arr[] = new String[5];
-		arr[0] = errMsg;
-	    arr[1] = String.valueOf(count);
-	    arr[2] = String.valueOf(row);
-	    arr[3] = String.valueOf(sheet);
-	    arr[4] = String.valueOf(subRow);
-		return arr;
+	
+	private Map<String, Integer> buildSubCategoryLookup() {
+	    Map<String, Integer> lookup = new HashMap<String, Integer>();
+	    String sql = "SELECT id, la_sub_category, la_category_fk FROM la_sub_category";
+	    try {
+	        jdbcTemplate.query(sql, (rs, rowNum) -> {
+	            String category = rs.getString("la_category_fk");
+	            String subCategory = rs.getString("la_sub_category");
+	            int id = rs.getInt("id");
+	            if (category != null && subCategory != null) {
+	                String key = category.trim().toUpperCase() + "|" + subCategory.trim().toUpperCase();
+	                lookup.put(key, id);
+	            }
+	            return null;
+	        });
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    }
+	    return lookup;
 	}
 
+	//uploadLA data from template 
+	@Override
+	public String[] uploadLAData(List<LandAcquisition> lasList, LandAcquisition la) throws Exception {
+	    String errMsg = null;
+	    int count = 0;
+	    TransactionDefinition def = new DefaultTransactionDefinition();
+	    TransactionStatus status = transactionManager.getTransaction(def);
+	    try {
+	        NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
+
+	        // ---- la_land_identification (common fields, all 3 types) ----
+	        String insertIdentificationQry = "INSERT INTO la_land_identification "
+	                + "(la_id, project_id_fk, survey_number, special_feature, section, district, sub_division, "
+	                + "village, taluka, la_sub_category_fk, chainage_from, chainage_to, area_of_plot, "
+	                + "area_to_be_acquired, area_acquired, length_to_be_acquired, length_acquired, "
+	                + "width_to_be_acquired, width_acquired, row_width, final_handover_date, issue_id, category_fk, "
+	                + "land_category, "                                          
+	                + "created_by, created_date) "
+	                + "VALUES (:la_id, :project_id_fk, :survey_number, :special_feature, :section, :district, "
+	                + ":sub_division, :village, :taluka, CAST(NULLIF(:sub_category, '') AS INTEGER), "
+	                + "CAST(NULLIF(:chainage_from, '') AS REAL), CAST(NULLIF(:chainage_to, '') AS REAL), "
+	                + "CAST(NULLIF(:area_of_plot, '') AS REAL), CAST(NULLIF(:area_to_be_acquired, '') AS REAL), "
+	                + "CAST(NULLIF(:area_acquired, '') AS REAL), :length_to_be_acquired, :length_acquired, "
+	                + ":width_to_be_acquired, :width_acquired, :row_width, "
+	                + "CAST(NULLIF(:final_handover_date, '') AS DATE), CAST(NULLIF(:issue_id, '') AS INTEGER), "
+	                + ":type_of_land, "
+	                + ":category, "                                              
+	                + ":created_by_user_id_fk, CURRENT_TIMESTAMP)";
+	        
+	        // ---- la_forest_land_acquisition — no addons, same as reference project ----
+	        String forestInsertQry = "INSERT INTO la_forest_land_acquisition "
+	                + "(la_id_fk, proposal_submission, submission_to_dy_cfo, submission_to_ccf, submission_to_nodal_officer, "
+	                + "submission_to_revenue_secretary_mantralaya, transfer, regional_office_submission, regional_office_approval, "
+	                + "valuation_by_cfo, valuation_amount, verification, demanded_amount, clearance, "
+	                + "payment_approval_date, payment_date, payment, possession) VALUES "
+	                + "(:la_id, CAST(NULLIF(:proposal_submission_date, '') AS DATE), :STD_date, :stc_date, :STN_date, :STR_date, "
+	                + "CAST(NULLIF(:TR_date, '') AS DATE), :ROB_date, :RO_date, "
+	                + ":CFO_valuation_date, CAST(NULLIF(:valuation_amount_forest, '') AS DOUBLE PRECISION), :verification_date, "
+	                + "CAST(NULLIF(:demanded_amount_forest, '') AS NUMERIC), :clearance_date, "
+	                + ":payment_approval, CAST(NULLIF(:payment_date_forest, '') AS DATE), "
+	                + ":payment_amount_forest, :Possession_date_forest)";
+	        
+	        // ---- la_government_land_acquisition — no addons, same as reference project ----
+	        String govInsertQry = "INSERT INTO la_government_land_acquisition "
+	                + "(la_id_fk, proposal_submission, noc, valuation_date, valuation_amount, approval_for_payment, "
+	                + "payment_date, Amount_Paid_govt, transfer) VALUES "
+	                + "(:la_id, CAST(NULLIF(:ProposalSubmission_date, '') AS DATE), CAST(NULLIF(:NOC_date, '') AS DATE), "
+	                + "CAST(NULLIF(:valuation_date_govt, '') AS DATE), CAST(NULLIF(:valuation_amount_govt, '') AS NUMERIC), "
+	                + "CAST(NULLIF(:Payment_Approval_date, '') AS DATE), CAST(NULLIF(:Payment_date_govt, '') AS DATE), "
+	                + "CAST(NULLIF(:Amount_Paid_govt, '') AS DOUBLE PRECISION), CAST(NULLIF(:Transfer_date, '') AS DATE))";
+
+	        // ---- la_private_land_acquisition — ONLY this table gets the addons:
+	        // private_act_type + Railway Act stages (20A-20H) + RFCTLARR Act stages (11/15/19/21/23/25) ----
+	        String privateInsertQry = "INSERT INTO la_private_land_acquisition "
+	                + "(la_id_fk, proposal_submission, date_of_mutation, date_of_possession, final_handover_date, "
+	                + "private_act_type, "
+	                + "stage_20a_date, stage_20a_status, stage_20a_remarks, stage_20b_date, stage_20b_status, stage_20b_remarks, "
+	                + "stage_20c_date, stage_20c_status, stage_20c_remarks, stage_20d_date, stage_20d_status, stage_20d_remarks, "
+	                + "stage_20e_date, stage_20e_status, stage_20e_remarks, stage_20f_date, stage_20f_status, stage_20f_remarks, "
+	                + "stage_20h_date, stage_20h_status, stage_20h_remarks, "
+	                + "stage_11_date, stage_11_status, stage_11_remarks, stage_15_date, stage_15_status, stage_15_remarks, "
+	                + "stage_19_date, stage_19_status, stage_19_remarks, stage_21_date, stage_21_status, stage_21_remarks, "
+	                + "stage_23_date, stage_23_status, stage_23_remarks, stage_25_date, stage_25_status, stage_25_remarks, "
+	                + "jm_fee_letter_received_date, jm_fee_paid_date, "
+	                + "jm_start_date, jm_completion_date, jm_sheet_date_to_cala, jm_remarks, jm_approval, structure_survey, "
+	                + "structure_valuation, structure_valuation_status, borewell_survey, borewell_valuation, "
+	                + "borewell_valuation_status, rfp_to_adtp, date_of_rate_fixation_of_land, cala_demand_for_payment, "
+	                + "date_of_payment_approval, valuation_remarks, valuation_issues, name_of_the_owner, unit_land_rate, "
+	                + "structures_compensation, borewell_compensation, land_compensation, land_interest, interest, multiplier, "
+	                + "combined_compensation, solatium, total_compensation, registration, consent_from_owner, "
+	                + "legal_search_report, compensation_remarks) VALUES "
+	                + "(:la_id, "
+	                + "CAST(NULLIF(:proposal_submission_private, '') AS DATE), "
+	                + "CAST(NULLIF(:date_of_mutation, '') AS DATE), "
+	                + "CAST(NULLIF(:date_of_possession_private, '') AS DATE), "
+	                + "CAST(NULLIF(:final_handover_date_private, '') AS DATE), "
+	                + ":private_act_type, "
+	                + "CAST(NULLIF(:stage_20a_date, '') AS DATE), :stage_20a_status, :stage_20a_remarks, "
+	                + "CAST(NULLIF(:stage_20b_date, '') AS DATE), :stage_20b_status, :stage_20b_remarks, "
+	                + "CAST(NULLIF(:stage_20c_date, '') AS DATE), :stage_20c_status, :stage_20c_remarks, "
+	                + "CAST(NULLIF(:stage_20d_date, '') AS DATE), :stage_20d_status, :stage_20d_remarks, "
+	                + "CAST(NULLIF(:stage_20e_date, '') AS DATE), :stage_20e_status, :stage_20e_remarks, "
+	                + "CAST(NULLIF(:stage_20f_date, '') AS DATE), :stage_20f_status, :stage_20f_remarks, "
+	                + "CAST(NULLIF(:stage_20h_date, '') AS DATE), :stage_20h_status, :stage_20h_remarks, "
+	                + "CAST(NULLIF(:stage_11_date, '') AS DATE), :stage_11_status, :stage_11_remarks, "
+	                + "CAST(NULLIF(:stage_15_date, '') AS DATE), :stage_15_status, :stage_15_remarks, "
+	                + "CAST(NULLIF(:stage_19_date, '') AS DATE), :stage_19_status, :stage_19_remarks, "
+	                + "CAST(NULLIF(:stage_21_date, '') AS DATE), :stage_21_status, :stage_21_remarks, "
+	                + "CAST(NULLIF(:stage_23_date, '') AS DATE), :stage_23_status, :stage_23_remarks, "
+	                + "CAST(NULLIF(:stage_25_date, '') AS DATE), :stage_25_status, :stage_25_remarks, "
+	                + "CAST(NULLIF(:JMFL_valuation_date, '') AS DATE), CAST(NULLIF(:JMFee_valuation_date, '') AS DATE), "
+	                + "CAST(NULLIF(:JMS_valuation_date, '') AS DATE), CAST(NULLIF(:JMC_valuation_date, '') AS DATE), "
+	                + "CAST(NULLIF(:JMCA_valuation_date, '') AS DATE), :jm_remarks, :jm_approval, "
+	                + "CAST(NULLIF(:SS_valuation_date, '') AS DATE), CAST(NULLIF(:SV_Structure_Valuation_date, '') AS DATE), "
+	                + ":Structure_Valuation_Status, "
+	                + "CAST(NULLIF(:BSvaluation_date, '') AS DATE), CAST(NULLIF(:BVvaluation_date, '') AS DATE), "
+	                + ":Borewell_Valuation_Status, "
+	                + "CAST(NULLIF(:RFP_to_ADTP_date, '') AS DATE), CAST(NULLIF(:DT_valuation_date, '') AS DATE), "
+	                + "CAST(NULLIF(:CALA_Demand_For_Payment_date, '') AS DATE), CAST(NULLIF(:DAP_valuation_date, '') AS DATE), "
+	                + ":valuation_remarks, :valuation_issues, "
+	                + ":name_of_the_owner, :unit_land_rate, "
+	                + "CAST(NULLIF(:structure_compensation, '') AS DOUBLE PRECISION), "
+	                + "CAST(NULLIF(:borewell_compensation, '') AS NUMERIC), "
+	                + "CAST(NULLIF(:land_compensation, '') AS NUMERIC), "
+	                + "CAST(NULLIF(:land_interest, '') AS DOUBLE PRECISION), "
+	                + "CAST(NULLIF(:interest, '') AS DOUBLE PRECISION), "
+	                + ":multiplier, :combined_compensation, "
+	                + "CAST(NULLIF(:solatium, '') AS DOUBLE PRECISION), "
+	                + "CAST(NULLIF(:total_compensation, '') AS NUMERIC), "
+	                + "CAST(NULLIF(:rt_valuation_date, '') AS DATE), "
+	                + "CAST(NULLIF(:co_valuation_date, '') AS DATE), "
+	                + "CAST(NULLIF(:lg_valuation_date, '') AS DATE), "
+	                + ":compensation_remarks)";
+
+	        String treeInsertQry = "INSERT INTO private_land_trees "
+	                + "(private_land_fk, tree_type, tree_survey, tree_valuation, no_of_trees, tree_valuation_status, "
+	                + "unit_rate_of_trees, trees_compensation) VALUES "
+	                + "(?, ?, CAST(NULLIF(?, '') AS DATE), CAST(NULLIF(?, '') AS DATE), ?, ?, ?, ?)";
+
+	        Map<String, Integer> projectSeqCache = new HashMap<String, Integer>();
+	        Map<String, Integer> subCategoryLookup = buildSubCategoryLookup();
+
+	        for (LandAcquisition obj0 : lasList) {
+	            if (obj0 == null || StringUtils.isEmpty(obj0.getSurvey_number())) continue;
+	            if (StringUtils.isEmpty(obj0.getProject_id_fk())) continue;
+
+	            // ---- generate la_id as {project_id_fk}-LA-{4-digit sequence} ----
+	            String generatedLaId = generateLaId(obj0.getProject_id_fk(), projectSeqCache, jdbcTemplate);
+	            obj0.setLa_id(generatedLaId);
+
+	            // ---- resolve sub_category name -> id, scoped by type_of_land ----
+	            String subCategoryName = obj0.getSub_category();
+	            String typeOfLand = obj0.getType_of_land();
+	            if (!StringUtils.isEmpty(subCategoryName) && !StringUtils.isEmpty(typeOfLand)) {
+	                String lookupKey = typeOfLand.trim().toUpperCase() + "|" + subCategoryName.trim().toUpperCase();
+	                Integer subCategoryId = subCategoryLookup.get(lookupKey);
+	                obj0.setSub_category(subCategoryId != null ? String.valueOf(subCategoryId) : null);
+	            } else {
+	                obj0.setSub_category(null);
+	            }
+
+	            // ---- insert into la_land_identification (row_width included, common to all types) ----
+	            SqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj0);
+	            namedParamJdbcTemplate.update(insertIdentificationQry, paramSource);
+	            count++;
+
+	            // ---- child table insert, keyed by type_of_land ----
+	            paramSource = new BeanPropertySqlParameterSource(obj0);
+
+	            if ("Forest".equalsIgnoreCase(typeOfLand)) {
+	                namedParamJdbcTemplate.update(forestInsertQry, paramSource);
+
+	            } else if ("Government".equalsIgnoreCase(typeOfLand)) {
+	                namedParamJdbcTemplate.update(govInsertQry, paramSource);
+
+	            } else if ("Private".equalsIgnoreCase(typeOfLand)) {
+	            	KeyHolder privateKeyHolder = new GeneratedKeyHolder();
+	            	namedParamJdbcTemplate.update(privateInsertQry, paramSource, privateKeyHolder, new String[]{"id"});
+	            	Number generatedId = privateKeyHolder.getKey();
+	                int privateLandId = (generatedId != null) ? generatedId.intValue() : 0;
+
+	                if (privateLandId > 0 && obj0.getTree_type() != null && obj0.getTree_type().length > 0) {
+	                    for (int t = 0; t < obj0.getTree_type().length; t++) {
+	                        String treeSurveyDate = (obj0.getTree_survey_date() != null && t < obj0.getTree_survey_date().length)
+	                                ? DateParser.parse(obj0.getTree_survey_date()[t]) : null;
+	                        String treeValDate = (obj0.getTree_valuation_date() != null && t < obj0.getTree_valuation_date().length)
+	                                ? DateParser.parse(obj0.getTree_valuation_date()[t]) : null;
+	                        jdbcTemplate.update(treeInsertQry,
+	                                privateLandId,
+	                                obj0.getTree_type()[t],
+	                                treeSurveyDate,
+	                                treeValDate,
+	                                (obj0.getNo_of_trees() != null && t < obj0.getNo_of_trees().length) ? obj0.getNo_of_trees()[t] : null,
+	                                (obj0.getTree_valuation_status() != null && t < obj0.getTree_valuation_status().length) ? obj0.getTree_valuation_status()[t] : null,
+	                                (obj0.getUnit_rate_of_trees() != null && t < obj0.getUnit_rate_of_trees().length) ? toDouble(obj0.getUnit_rate_of_trees()[t]) : null,
+	                                (obj0.getTrees_compensation() != null && t < obj0.getTrees_compensation().length) ? toDouble(obj0.getTrees_compensation()[t]) : null
+	                        );
+	                    }
+	                }
+	            }
+	        }
+
+	        transactionManager.commit(status);
+	    } catch (Exception e) {
+	        transactionManager.rollback(status);
+	        e.printStackTrace();
+	        errMsg = e.getMessage();
+	    }
+
+	    String[] arr = new String[5];
+	    arr[0] = errMsg;
+	    arr[1] = String.valueOf(count);
+	    arr[2] = "0";
+	    arr[3] = "0";
+	    arr[4] = "0";
+	    return arr;
+	}
+	
+	private String generateLaId(String projectIdFk, Map<String, Integer> projectSeqCache, JdbcTemplate jdbcTemplate) {
+	    String key = projectIdFk.trim().toUpperCase();
+	    Integer nextSeq = projectSeqCache.get(key);
+	    if (nextSeq == null) {
+	        String prefix = key + "-LA-";
+	     // PostgreSQL: LEN() -> LENGTH()
+	        String qry = "SELECT MAX(CAST(SUBSTRING(la_id, LENGTH(?) + 1, 10) AS INT)) FROM la_land_identification WHERE la_id LIKE ?";
+	        Integer maxSeq = jdbcTemplate.queryForObject(qry, Integer.class, prefix, prefix + "%");
+	        nextSeq = (maxSeq == null ? 0 : maxSeq) + 1;
+	    } else {
+	        nextSeq = nextSeq + 1;
+	    }
+	    projectSeqCache.put(key, nextSeq);
+	    return key + "-LA-" + String.format("%04d", nextSeq);
+	}
+	
 	// checking if given id is alredy in table or not 
 	
 	private String getSubCategoryNo(LandAcquisition obj) {
