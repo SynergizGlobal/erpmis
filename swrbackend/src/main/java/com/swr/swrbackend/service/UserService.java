@@ -212,4 +212,9 @@ public class UserService implements IUserService {
 	            rfiView,
 	            rfiContractScope);
 	}
+	@Override
+	public List<RfiPermissionDTO> getRfiPermissions(String user_id) {
+		return userDoaService.getRfiPermissions(user_id);
+	}
+	
 }

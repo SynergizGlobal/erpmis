@@ -66,7 +66,7 @@ export default function UserForm() {
           user_name: "",
           designation: "",
           department_fk: "",
-		  organization_id_fk: "",
+		  organization: "",
           user_type_fk: "",
           reporting_to_id_srfk: "",
           user_role_name_fk: "",
@@ -150,11 +150,11 @@ export default function UserForm() {
   }, [dropdownOptions.departments]);
   
   const organizationOptions = useMemo(() => {
-    return (dropdownOptions.organizations || []).map(org => ({
-      value: org.user_id,
-      label: org.user_name
-    }));
-  }, [dropdownOptions.organizations]); 
+      return (dropdownOptions.organizations || []).map(org => ({
+          value: org.user_id,
+          label: org.user_name
+      }));
+  }, [dropdownOptions.organizations]);
 
   const userTypeOptions = useMemo(() => {
     return (dropdownOptions.types || []).map(type => ({
@@ -192,26 +192,38 @@ export default function UserForm() {
         user_id: userId,
       };
 
-      const response = await api.post(
-        `${API_BASE_URL}/users/ajax/form/get-user/getUser`,
-        requestBody
-      );
-	  
+	  const response = await api.post(
+	      `${API_BASE_URL}/users/ajax/form/get-user/getUser`,
+	      requestBody
+	  );
 
-      if (response.data?.usrObj) {
-        const userData = response.data.usrObj;
-        const moduleList = response.data.moduleList || [];
-        console.log("Fetched user data:", userData);
-        console.log("Fetched moduleList:", moduleList);
+	  console.log("Complete Response:", response.data);
 
-        // ✅ FIX 1: Attach user_permissions to userData before returning
-        userData.user_permissions = moduleList;
+	  if (response.data?.usrObj) {
 
-        setUserData(userData);
+	      const userData = response.data.usrObj;
+	      const moduleList = response.data.moduleList || [];
+	      const rfiPermissionsList = response.data.rfiPermissions || [];
 
-        // ✅ FIX 3: Return both so initializeForm can override freshDropdowns.moduleList
-        return { userData, moduleList };
-      } else {
+	      console.log("usrObj =", userData);
+	      console.log("moduleList =", moduleList);
+	      console.log("rfiPermissionsList =", rfiPermissionsList);
+		  
+		  console.log(
+		    "RFI Permissions JSON:",
+		    JSON.stringify(response.data.rfiPermissions, null, 2)
+		  );		  
+
+	      userData.user_permissions = moduleList;
+	      userData.rfiPermissionsList = rfiPermissionsList;
+
+	      setUserData(userData);
+
+	      return {
+	          userData,
+	          moduleList
+	      };
+	  } else {
         console.error("No user data found in response");
         alert("User data not found");
         navigate("/admin/users");
@@ -319,40 +331,102 @@ export default function UserForm() {
   }, [imagePreview]);
   
   useEffect(() => {
-      if (!watchRfi) return;
+
+      if (!watchRfi || !userDataLoaded) return;
 
       const types = ["material", "work", "quality"];
 
       types.forEach(type => {
 
-          const permission = watchRfi[type];
+          const permission = watchRfi?.[type];
 
-          // Create OR Inspect
+          if (!permission) return;
+
+          // -------------------------------
+          // Create / Inspect selected
+          // -------------------------------
           if (permission.create || permission.inspect) {
 
-              setValue(`rfiPermissions.${type}.verify`, false);
-              setValue(`rfiPermissions.${type}.validate`, false);
+              if (permission.verify) {
+                  setValue(
+                      `rfiPermissions.${type}.verify`,
+                      false,
+                      { shouldDirty: false }
+                  );
+              }
+
+              if (permission.validate) {
+                  setValue(
+                      `rfiPermissions.${type}.validate`,
+                      false,
+                      { shouldDirty: false }
+                  );
+              }
           }
 
-          // Verify
+          // -------------------------------
+          // Verify selected
+          // -------------------------------
           if (permission.verify) {
 
-              setValue(`rfiPermissions.${type}.create`, false);
-              setValue(`rfiPermissions.${type}.inspect`, false);
-              setValue(`rfiPermissions.${type}.validate`, false);
+              if (permission.create) {
+                  setValue(
+                      `rfiPermissions.${type}.create`,
+                      false,
+                      { shouldDirty: false }
+                  );
+              }
+
+              if (permission.inspect) {
+                  setValue(
+                      `rfiPermissions.${type}.inspect`,
+                      false,
+                      { shouldDirty: false }
+                  );
+              }
+
+              if (permission.validate) {
+                  setValue(
+                      `rfiPermissions.${type}.validate`,
+                      false,
+                      { shouldDirty: false }
+                  );
+              }
           }
 
-          // Validate
+          // -------------------------------
+          // Validate selected
+          // -------------------------------
           if (permission.validate) {
 
-              setValue(`rfiPermissions.${type}.create`, false);
-              setValue(`rfiPermissions.${type}.inspect`, false);
-              setValue(`rfiPermissions.${type}.verify`, false);
+              if (permission.create) {
+                  setValue(
+                      `rfiPermissions.${type}.create`,
+                      false,
+                      { shouldDirty: false }
+                  );
+              }
+
+              if (permission.inspect) {
+                  setValue(
+                      `rfiPermissions.${type}.inspect`,
+                      false,
+                      { shouldDirty: false }
+                  );
+              }
+
+              if (permission.verify) {
+                  setValue(
+                      `rfiPermissions.${type}.verify`,
+                      false,
+                      { shouldDirty: false }
+                  );
+              }
           }
 
       });
 
-  }, [watchRfi, setValue]);
+  }, [watchRfi, userDataLoaded, setValue]);
   
 
   // Watch for file changes to update preview
@@ -809,7 +883,7 @@ export default function UserForm() {
         const dept = freshDepartmentOptions.find(d => d.value === value)
                   || freshDepartmentOptions.find(d => d.label === value);
         setValue(key, dept || null);
-      }		else if (key === "organization_id_fk") {
+      }		else if (key === "organization") {
 		    const org = freshOrganizationOptions.find(
 		        o => o.value === value
 		    ) || freshOrganizationOptions.find(
@@ -896,6 +970,86 @@ export default function UserForm() {
         const rrValues = userData.rrExecutivesList.map(re => re.project_id_fk);
         setValue("rr_work", freshRROptions.filter(opt => rrValues.includes(opt.value)));
       }
+	  
+	  // ─────────────────────────────────────────────────────────────
+	  // RFI Module
+	  // If DB has any RFI permission rows,
+	  // automatically enable the RFI checkbox.
+	  // ─────────────────────────────────────────────────────────────
+
+	  const rfiRows = userData.rfiPermissionsList || [];
+
+	  if (rfiRows.length > 0) {
+
+	      // Check RFI module checkbox
+	      if (!enabledModules.includes("RFI")) {
+	          setEnabledModules(prev => [...prev, "RFI"]);
+	      }
+
+	      // also update permissions_check
+	      const currentPermissions = getValues("permissions_check") || [];
+
+	      const alreadyExists = currentPermissions.some(
+	          p => p.moduleName === "RFI"
+	      );
+
+	      if (!alreadyExists) {
+
+	          currentPermissions.push({
+	              moduleName: "RFI",
+	              value: "RFI_Active"
+	          });
+
+	          setValue("permissions_check", currentPermissions);
+	      }
+
+	      const truthy = (v) =>
+	          v === true ||
+	          v === "true" ||
+	          v === "Y" ||
+	          v === "y" ||
+	          v === 1 ||
+	          v === "1";
+
+	      rfiRows.forEach(row => {
+
+	          const type = (
+	              row.permission_type ??
+	              row.permissionType ??
+	              ""
+	          ).toLowerCase();
+
+	          if (!["material","work","quality"].includes(type))
+	              return;
+
+	          setValue(
+	              `rfiPermissions.${type}.create`,
+	              truthy(row.can_create ?? row.canCreate)
+	          );
+
+	          setValue(
+	              `rfiPermissions.${type}.inspect`,
+	              truthy(row.can_inspect ?? row.canInspect)
+	          );
+
+	          setValue(
+	              `rfiPermissions.${type}.verify`,
+	              truthy(row.can_verify ?? row.canVerify)
+	          );
+
+	          setValue(
+	              `rfiPermissions.${type}.validate`,
+	              truthy(row.can_validate ?? row.canValidate)
+	          );
+
+	          setValue(
+	              `rfiPermissions.${type}.view`,
+	              truthy(row.can_view ?? row.canView)
+	          );
+
+	      });
+
+	  }	  
 
       // ── Execution & Monitoring structure permissions ──
       const execModuleName = freshModuleList.find(m => m.module_name.includes('Execution'))?.module_name || 'Execution & Monitoring';
@@ -922,6 +1076,38 @@ export default function UserForm() {
       }
     } else {
       console.warn("⚠️ freshModuleList is empty — module checkboxes will not populate!");
+    }
+
+    // ── RFI permissions ──────────────────────────────────────────────
+    // userData.rfiPermissionsList is the raw array from
+    // GET /ajax/form/get-user/getUser's "rfiPermissions" field - one row
+    // per permission_type (material/work/quality), matching the CSV
+    // columns can_create/can_inspect/can_verify/can_validate/can_view.
+    // Checked against both snake_case (raw column name, if the DTO is
+    // serialized as-is) and camelCase (Jackson's default for a
+    // conventionally-named Java field) since I can't see RfiPermissionDTO's
+    // actual field names from here - if neither matches your real JSON,
+    // open Network tab on the getUser call and tell me the real key names.
+    if (Array.isArray(userData.rfiPermissionsList) && userData.rfiPermissionsList.length > 0) {
+      const rfiFieldMap = {
+        create: ["can_create", "canCreate"],
+        inspect: ["can_inspect", "canInspect"],
+        verify: ["can_verify", "canVerify"],
+        validate: ["can_validate", "canValidate"],
+        view: ["can_view", "canView"],
+      };
+      const truthy = (v) => v === true || v === "true" || v === "Y" || v === "y" || v === 1 || v === "1";
+
+      userData.rfiPermissionsList.forEach((row) => {
+        const rawType = row.permission_type ?? row.permissionType ?? "";
+        const type = String(rawType).toLowerCase();
+        if (!["material", "work", "quality"].includes(type)) return;
+
+        Object.entries(rfiFieldMap).forEach(([formField, dbKeys]) => {
+          const raw = dbKeys.map((k) => row[k]).find((v) => v !== undefined);
+          setValue(`rfiPermissions.${type}.${formField}`, truthy(raw));
+        });
+      });
     }
 
     setUserDataLoaded(true);
@@ -1160,6 +1346,9 @@ export default function UserForm() {
         else if (key === 'contract_id' && Array.isArray(value)) {
           formData.append('contract_id', value.map(v => v.value).join(','));
         }
+		else if (key === 'organization' && Array.isArray(value)) {
+		  formData.append('organization', value.map(v => v.value).join(','));
+		}		
         else if (key === 'land_work' && Array.isArray(value)) {
           formData.append('land_work', value.map(v => v.value).join(','));
         }
@@ -1219,11 +1408,11 @@ export default function UserForm() {
 		        }
 		    });
 		}
-        else if (typeof value === 'object' && value !== null) {
-          if (value.value !== undefined) {
-            formData.append(key, value.value);
-          }
-        }
+		else if (typeof value === 'object' && value !== null) {
+		    if (value.value !== undefined) {
+		        formData.append(key, value.value);
+		    }
+		}
         else if (value !== null && value !== undefined && key !== 'fileName') {
           formData.append(key, value);
         }
@@ -1410,7 +1599,7 @@ export default function UserForm() {
 			  <div className="form-field">
 			    <label>Organization <span className="red">*</span></label>
 			    <Controller
-			      name="organization_id_fk"
+			      name="organization"
 			      control={control}
 			      rules={{ required: true }}
 			      render={({ field }) => (
@@ -1424,7 +1613,7 @@ export default function UserForm() {
 			        />
 			      )}
 			    />
-			    {errors.organization_id_fk && (
+			    {errors.organization && (
 			      <span className="text-danger">Required</span>
 			    )}
 			  </div>			  
@@ -1717,20 +1906,18 @@ export default function UserForm() {
 
 			      <td key={permission}>
 
-			         <Controller
-			            control={control}
-			            name={`rfiPermissions.${item.key}.${permission}`}
-			            render={({field}) => (
-
-			               <input
-			                  type="checkbox"
-			                  checked={field.value}
-			                  onChange={e=>field.onChange(e.target.checked)}
-			                  disabled={isDisabled(item.key,permission)}
-			               />
-
-			            )}
-			         />
+				  <Controller
+				      control={control}
+				      name={`rfiPermissions.${item.key}.${permission}`}
+				      render={({ field }) => (
+				          <input
+				              type="checkbox"
+				              checked={!!field.value}
+				              onChange={(e) => field.onChange(e.target.checked)}
+				              disabled={isDisabled(item.key, permission)}
+				          />
+				      )}
+				  />
 
 			      </td>
 

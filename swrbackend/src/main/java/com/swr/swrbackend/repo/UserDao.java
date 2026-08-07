@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
@@ -327,6 +328,7 @@ public class UserDao implements IUserDao {
 					    u.password,
 					    u.designation,
 					    u.email_id,
+					    u.organization,
 					    u.mobile_number,
 					    u.personal_contact_number,
 					    u.landline,
@@ -647,9 +649,9 @@ public class UserDao implements IUserDao {
 			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(
 					jdbcTemplate.getDataSource());
 			String qry = "INSERT INTO \"user\""
-					+ "(user_id,user_name,password,designation,email_id,mobile_number,personal_contact_number,landline,extension,department_fk,reporting_to_id_srfk,user_type_fk,pmis_key_fk,user_role_name_fk,remarks,user_image,is_password_encrypted,is_test_env_enabled) "
+					+ "(user_id,user_name,password,designation,email_id,organization,mobile_number,personal_contact_number,landline,extension,department_fk,reporting_to_id_srfk,user_type_fk,pmis_key_fk,user_role_name_fk,remarks,user_image,is_password_encrypted,is_test_env_enabled) "
 					+ "VALUES "
-					+ "(:user_id,:user_name,:password,:designation,:email_id,:mobile_number,:personal_contact_number,:landline,:extension,:department_fk,:reporting_to_id_srfk,:user_type_fk,:pmis_key_fk,:user_role_name_fk,:remarks,:user_image,:is_password_encrypted,:is_test_env_enabled)";
+					+ "(:user_id,:user_name,:password,:designation,:email_id,:organization,:mobile_number,:personal_contact_number,:landline,:extension,:department_fk,:reporting_to_id_srfk,:user_type_fk,:pmis_key_fk,:user_role_name_fk,:remarks,:user_image,:is_password_encrypted,:is_test_env_enabled)";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
 			int count = namedParamJdbcTemplate.update(qry, paramSource);
 			if (count > 0) {
@@ -932,7 +934,7 @@ public class UserDao implements IUserDao {
 	public User getUser(User obj) throws Exception {
 		User uobj = null;
 		try {
-			String qry = "select u.user_id,u.user_name,u.password,u.designation,u.email_id,u.mobile_number as mobile_number,u.personal_contact_number as personal_contact_number,u.landline as landline,u.extension as extension,u.department_fk,"
+			String qry = "select u.user_id,u.user_name,u.password,u.designation,u.email_id,u.organization,u.mobile_number as mobile_number,u.personal_contact_number as personal_contact_number,u.landline as landline,u.extension as extension,u.department_fk,"
 					+ "u.reporting_to_id_srfk,u.pmis_key_fk,u.user_role_name_fk,u.remarks,u.user_type_fk,u.user_image,department_name,usr.user_name as reporting_to_name "
 					+ "FROM \"user\" u " + "LEFT OUTER JOIN department d ON u.department_fk = d.department "
 					+ "left outer join \"user\" usr ON u.reporting_to_id_srfk = usr.user_id " + "where u.user_id = ? ";
@@ -1048,7 +1050,7 @@ public class UserDao implements IUserDao {
 		try {
 			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(
 					jdbcTemplate.getDataSource());
-			String qry = "UPDATE \"user\" SET user_name=:user_name,designation=:designation,email_id=:email_id,user_type_fk= :user_type_fk,mobile_number=:mobile_number,personal_contact_number=:personal_contact_number,landline=:landline,extension=:extension,department_fk=:department_fk,reporting_to_id_srfk=:reporting_to_id_srfk,pmis_key_fk=:pmis_key_fk,user_role_name_fk=:user_role_name_fk,user_image=:user_image "
+			String qry = "UPDATE \"user\" SET user_name=:user_name,designation=:designation,organization=:organization,email_id=:email_id,user_type_fk= :user_type_fk,mobile_number=:mobile_number,personal_contact_number=:personal_contact_number,landline=:landline,extension=:extension,department_fk=:department_fk,reporting_to_id_srfk=:reporting_to_id_srfk,pmis_key_fk=:pmis_key_fk,user_role_name_fk=:user_role_name_fk,user_image=:user_image "
 					+ "WHERE user_id = :user_id";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
 			int count = namedParamJdbcTemplate.update(qry, paramSource);
@@ -1532,16 +1534,17 @@ public class UserDao implements IUserDao {
 	            contractId = rfiContractScope[i];
 	        }
 
-	        boolean canCreate = contains(rfiCreate, permissionType);
-	        boolean canInspect = contains(rfiInspect, permissionType);
-	        boolean canVerify = contains(rfiVerify, permissionType);
-	        boolean canValidate = contains(rfiValidate, permissionType);
-	        boolean canView = contains(rfiView, permissionType);
+	        // FIX: read the value AT THIS ROW'S INDEX, not a name-based lookup
+	        boolean canCreate = isYes(rfiCreate, i);
+	        boolean canInspect = isYes(rfiInspect, i);
+	        boolean canVerify = isYes(rfiVerify, i);
+	        boolean canValidate = isYes(rfiValidate, i);
+	        boolean canView = isYes(rfiView, i);
 
 	        batchArgs.add(new Object[]{
 	                userId,
-	                "RFI",            // module_name
-	                permissionType,   // permission_type
+	                "RFI",            
+	                permissionType,  
 	                contractId,
 	                canCreate,
 	                canInspect,
@@ -1552,6 +1555,11 @@ public class UserDao implements IUserDao {
 	    }
 
 	    jdbcTemplate.batchUpdate(insertSql, batchArgs);
+	}
+
+	private boolean isYes(String[] arr, int i) {
+	    if (arr == null || i >= arr.length || arr[i] == null) return false;
+	    return "Y".equalsIgnoreCase(arr[i].trim());
 	}
 
 	private boolean contains(String[] arr, String value) {
@@ -1566,6 +1574,37 @@ public class UserDao implements IUserDao {
 	    }
 
 	    return false;
+	}
+
+	@Override
+	public List<RfiPermissionDTO> getRfiPermissions(String user_id) {
+
+	    NamedParameterJdbcTemplate template =
+	            new NamedParameterJdbcTemplate(jdbcTemplate.getDataSource());
+
+	    String sql =
+	            "SELECT permission_id, " +
+	            "       user_id, " +
+	            "       module_name, " +
+	            "       permission_type, " +
+	            "       contract_id, " +
+	            "       can_create, " +
+	            "       can_inspect, " +
+	            "       can_verify, " +
+	            "       can_validate, " +
+	            "       can_view " +
+	            "FROM user_permissions " +
+	            "WHERE user_id = :user_id " +
+	            "AND module_name = 'RFI'";
+
+	    MapSqlParameterSource params = new MapSqlParameterSource();
+	    params.addValue("user_id", user_id);
+
+	    return template.query(
+	            sql,
+	            params,
+	            new BeanPropertyRowMapper<>(RfiPermissionDTO.class)
+	    );
 	}
 
 }
