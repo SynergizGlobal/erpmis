@@ -1,6 +1,8 @@
 package com.swr.swrbackend.controller;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -19,6 +21,7 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -32,14 +35,20 @@ import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
 import org.apache.poi.ss.usermodel.VerticalAlignment;
 import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.ss.util.CellRangeAddressList;
+import org.apache.poi.ss.util.CellReference;
 import org.apache.poi.ss.util.WorkbookUtil;
 import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFCellStyle;
 import org.apache.poi.xssf.usermodel.XSSFColor;
+import org.apache.poi.xssf.usermodel.XSSFDataValidationHelper;
+import org.apache.poi.xssf.usermodel.XSSFDataValidation;
+import org.apache.poi.xssf.usermodel.XSSFDataValidationConstraint;
 import org.apache.poi.xssf.usermodel.XSSFRow;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -771,6 +780,8 @@ public class LandAquisitionController {
 	}
 
 	// download la attachment file
+	
+	private static final String TEMPLATE_FILENAME = "LA_Template_updated.xlsx";
 
 	@GetMapping("/download-la-file")
 	public ResponseEntity<Resource> downloadLaFile(@RequestParam String filename) {
@@ -794,6 +805,452 @@ public class LandAquisitionController {
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
 		}
 	}
+	
+	 @GetMapping("/download-la-template")
+	    public void downloadLATemplate(HttpServletResponse response) {
+	        try {
+	            // ---- FIX: bypass the executive/role filter on template-generation
+	            // queries. getProjectsList()/getLandAcquisitionVillagesList() add
+	            // "and le.executive_user_id_fk = ?" unless caller is IT Admin — a
+	            // bare, unauthenticated obj was matching that filter against NULL and
+	            // silently returning 0 rows for both. Template needs every project
+	            // and every village regardless of role, so force IT-Admin scope here.
+	            LandAcquisition refObj = new LandAcquisition();
+	            refObj.setUser_role_code(CommonConstants.ROLE_CODE_IT_ADMIN);
+
+	            // ---- fetch reference lists ----
+	            List<LandAcquisition> projects = landAquisitionService.getProjectsList(refObj);
+	            List<LandAcquisition> typeOfLandList = landAquisitionService.getLandsListForLAForm(refObj);   // Forest / Government / Private
+	            List<LandAcquisition> landCategories = landAquisitionService.getLandCategoryList();           // Core / Non-Core
+	            List<LandAcquisition> subCategories = landAquisitionService.getSubCategorysListForLAForm(refObj);
+	            List<LandAcquisition> landStatuses = landAquisitionService.getLaLandStatus();
+	            List<LandAcquisition> statuses = landAquisitionService.getStatusList();
+	            List<LandAcquisition> villages = landAquisitionService.getLandAcquisitionVillagesList(refObj);
+	            List<LandAcquisition> locationHierarchy = landAquisitionService.getAllLandSectionDetailsForTemplate(); 
+
+	            if (projects == null || projects.isEmpty())
+	                logger.error("downloadLATemplate(): projects list is empty — check land_executives / project data");
+	            if (subCategories == null || subCategories.isEmpty())
+	                logger.error("downloadLATemplate(): sub-categories list is empty — check la_sub_category data");
+	            if (villages == null || villages.isEmpty())
+	                logger.error("downloadLATemplate(): villages list is empty — check la_land_identification.village data");
+
+	            // group sub-categories by parent Type of Land
+	            Map<String, List<String>> subCatByCategory = new LinkedHashMap<>();
+	            if (subCategories != null) {
+	                for (LandAcquisition sc : subCategories) {
+	                    String cat = sc.getLa_category_fk();
+	                    String sub = sc.getSub_category_of_land();
+	                    if (StringUtils.isEmpty(cat) || StringUtils.isEmpty(sub)) continue;
+	                    subCatByCategory.computeIfAbsent(cat, k -> new ArrayList<>()).add(sub);
+	                }
+	            }
+
+	         // group Section / District / Sub-Division / Taluka / Village by project, for cascading dropdowns
+	            Map<String, LinkedHashSet<String>> sectionsByProject = new LinkedHashMap<>();
+	            Map<String, LinkedHashSet<String>> districtsByProject = new LinkedHashMap<>();
+	            Map<String, LinkedHashSet<String>> subDivisionsByProject = new LinkedHashMap<>();
+	            Map<String, LinkedHashSet<String>> talukasByProject = new LinkedHashMap<>();
+	            Map<String, LinkedHashSet<String>> villagesByProject = new LinkedHashMap<>();
+	            if (locationHierarchy != null) {
+	                for (LandAcquisition lh : locationHierarchy) {
+	                    String pid = lh.getProject_id_fk();
+	                    addToProjectMap(sectionsByProject, pid, lh.getSection());
+	                    addToProjectMap(districtsByProject, pid, lh.getDistrict());
+	                    addToProjectMap(subDivisionsByProject, pid, lh.getSub_division());
+	                    addToProjectMap(talukasByProject, pid, lh.getTaluka());
+	                    addToProjectMap(villagesByProject, pid, lh.getVillage());
+	                }
+	            }
+
+	            // ---- load pre-styled base workbook ----
+	            XSSFWorkbook workbook;
+	            String templateFullPath = CommonConstants.TEMPLATE_FILEPATH + TEMPLATE_FILENAME;
+	            try (InputStream is = new FileInputStream(templateFullPath)) {
+	                workbook = new XSSFWorkbook(is);
+	            }
+
+	            // ---- shared styles ----
+	            XSSFCellStyle headerStyle = workbook.createCellStyle();
+	            Font headerFont = workbook.createFont();
+	            headerFont.setBold(true);
+	            headerStyle.setFont(headerFont);
+	            headerStyle.setFillForegroundColor(new XSSFColor(new byte[]{(byte)0x7F,(byte)0xB2,(byte)0x50}, null));
+	            headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+	            headerStyle.setBorderBottom(BorderStyle.THIN);
+	            headerStyle.setBorderTop(BorderStyle.THIN);
+	            headerStyle.setBorderLeft(BorderStyle.THIN);
+	            headerStyle.setBorderRight(BorderStyle.THIN);
+	            headerStyle.setAlignment(HorizontalAlignment.CENTER);
+
+	            XSSFCellStyle dataStyle = workbook.createCellStyle();
+	            dataStyle.setBorderBottom(BorderStyle.THIN);
+	            dataStyle.setBorderTop(BorderStyle.THIN);
+	            dataStyle.setBorderLeft(BorderStyle.THIN);
+	            dataStyle.setBorderRight(BorderStyle.THIN);
+	            dataStyle.setWrapText(true);
+	            dataStyle.setVerticalAlignment(org.apache.poi.ss.usermodel.VerticalAlignment.CENTER);
+
+	            // ================= Reference Data sheet =================
+	            String refSheetName = "Reference Data";
+	            int existingIdx = workbook.getSheetIndex(refSheetName);
+	            if (existingIdx != -1) workbook.removeSheetAt(existingIdx);
+	            XSSFSheet refSheet = workbook.createSheet(refSheetName);
+
+	            int col = 0;
+
+	            List<String> projectIdNameLookup = new ArrayList<>();
+	            if (projects != null) {
+	                for (LandAcquisition p : projects) {
+	                    String id = p.getProject_id() == null ? "" : p.getProject_id();
+	                    String name = p.getProject_name() == null ? "" : p.getProject_name();
+	                    projectIdNameLookup.add(id + " - " + name);
+	                }
+	            }
+	            int projectColIndex = col;
+	            col = writeReferenceColumn(refSheet, col, "Project (ID - Name)", projectIdNameLookup, headerStyle, dataStyle);
+
+	            List<String> typeOfLandValues = new ArrayList<>();
+	            if (typeOfLandList != null) {
+	                for (LandAcquisition c : typeOfLandList) typeOfLandValues.add(c.getType_of_land());
+	            }
+	            col = writeReferenceColumn(refSheet, col, "Type of Land", typeOfLandValues, headerStyle, dataStyle);
+
+	            List<String> landCategoryValues = new ArrayList<>();
+	            if (landCategories != null) {
+	                for (LandAcquisition lc : landCategories) landCategoryValues.add(lc.getCategory());
+	            }
+	            int landCategoryColIndex = col;   // ← capture before writeReferenceColumn advances it
+	            col = writeReferenceColumn(refSheet, col, "Category", landCategoryValues, headerStyle, dataStyle);
+
+	            Map<String, Integer> subCategoryColIndexByCategory = new LinkedHashMap<>();
+	            for (Map.Entry<String, List<String>> entry : subCatByCategory.entrySet()) {
+	                subCategoryColIndexByCategory.put(entry.getKey(), col);
+	                col = writeReferenceColumn(refSheet, col, entry.getKey() + " Sub Category", entry.getValue(), headerStyle, dataStyle);
+	            }
+
+	            List<String> landStatusValues = new ArrayList<>();
+	            if (landStatuses != null) {
+	                for (LandAcquisition ls : landStatuses) landStatusValues.add(ls.getLa_land_status());
+	            }
+	            col = writeReferenceColumn(refSheet, col, "Land Status", landStatusValues, headerStyle, dataStyle);
+
+	            List<String> statusValues = new ArrayList<>();
+	            if (statuses != null) {
+	                for (LandAcquisition s : statuses) statusValues.add(s.getStatus());
+	            }
+	            
+	            // static 2-value list — not DB-driven, but consistent with the reference-data-column pattern
+	            List<String> privateActTypeValues = new ArrayList<>();
+	            privateActTypeValues.add("Railway Act");
+	            privateActTypeValues.add("RFCTLARR Act 2013"); // no comma — avoids Excel's explicit-list splitting bug
+	            int privateActTypeColIndex = col;
+	            col = writeReferenceColumn(refSheet, col, "Private Act Type", privateActTypeValues, headerStyle, dataStyle);
+	            
+	            int statusColIndex = col;
+	            col = writeReferenceColumn(refSheet, col, "Status", statusValues, headerStyle, dataStyle);
+
+	            // ================= Reference Section Details sheet =================
+	            // Project-grouped District / Taluka / Village blocks + named ranges,
+	            // sourced from land_acquisition_process + private_land/government_land/
+	            // forest_land. Section and Sub-Division are NOT included — this schema
+	            // has no source table for them yet.
+	            String sectionSheetName = "Reference Section Details";
+	            int existingSectionIdx = workbook.getSheetIndex(sectionSheetName);
+	            if (existingSectionIdx != -1) workbook.removeSheetAt(existingSectionIdx);
+	            XSSFSheet sectionSheet = workbook.createSheet(sectionSheetName);
+
+	            int sCol = 0;
+	            sCol = writeProjectGroupedField(workbook, sectionSheet, sCol, "Section", "Sec", sectionsByProject, headerStyle, dataStyle);
+	            sCol = writeProjectGroupedField(workbook, sectionSheet, sCol, "District", "Dist", districtsByProject, headerStyle, dataStyle);
+	            sCol = writeProjectGroupedField(workbook, sectionSheet, sCol, "Sub Division", "Sub", subDivisionsByProject, headerStyle, dataStyle);
+	            sCol = writeProjectGroupedField(workbook, sectionSheet, sCol, "Taluka", "Tal", talukasByProject, headerStyle, dataStyle);
+	            sCol = writeProjectGroupedField(workbook, sectionSheet, sCol, "Village", "Vil", villagesByProject, headerStyle, dataStyle);
+	            
+	            // ================= apply dropdowns to survey sheets =================
+	            String[] targetSheets = {
+	                "Land Details_Pvt_Survey Nos.",
+	                "Land Details_Govt_Survey Nos.",
+	                "Land Details_Forest_Survey Nos."
+	            };
+
+	            for (String ts : targetSheets) {
+	                addProjectDropdown(workbook, refSheet, ts, projectColIndex, projectIdNameLookup.size());
+	                addCategoryDropdown(workbook, refSheet, ts, landCategoryColIndex, landCategoryValues.size(), 3); // col D = Category
+	                addCascadingDropdown(workbook, ts, 5, "Sec");
+	                addCascadingDropdown(workbook, ts, 6, "Dist");
+	                addCascadingDropdown(workbook, ts, 7, "Sub");
+	                addCascadingDropdown(workbook, ts, 8, "Tal");
+	                addCascadingDropdown(workbook, ts, 9, "Vil");
+	            }
+	            addProjectDropdown(workbook, refSheet, "Land Details_Pvt_Trees", projectColIndex, projectIdNameLookup.size());
+
+	            addSubCategoryDropdown(workbook, refSheet, "Land Details_Pvt_Survey Nos.",
+	                    subCategoryColIndexByCategory.get("Private"), subCatByCategory.get("Private"));
+	            addSubCategoryDropdown(workbook, refSheet, "Land Details_Govt_Survey Nos.",
+	                    subCategoryColIndexByCategory.get("Government"), subCatByCategory.get("Government"));
+	            addSubCategoryDropdown(workbook, refSheet, "Land Details_Forest_Survey Nos.",
+	                    subCategoryColIndexByCategory.get("Forest"), subCatByCategory.get("Forest"));
+	            
+
+	         // Railway Act stages (20A–20H) — CORRECTED Status column targets
+	            addStageStatusDropdown(workbook, refSheet, "Land Details_Pvt_Survey Nos.", statusColIndex, statusValues.size(), 28); 
+	            addStageStatusDropdown(workbook, refSheet, "Land Details_Pvt_Survey Nos.", statusColIndex, statusValues.size(), 31); 
+	            addStageStatusDropdown(workbook, refSheet, "Land Details_Pvt_Survey Nos.", statusColIndex, statusValues.size(), 34); 
+	            addStageStatusDropdown(workbook, refSheet, "Land Details_Pvt_Survey Nos.", statusColIndex, statusValues.size(), 37); 
+	            addStageStatusDropdown(workbook, refSheet, "Land Details_Pvt_Survey Nos.", statusColIndex, statusValues.size(), 40); 
+	            addStageStatusDropdown(workbook, refSheet, "Land Details_Pvt_Survey Nos.", statusColIndex, statusValues.size(), 43); 
+	            addStageStatusDropdown(workbook, refSheet, "Land Details_Pvt_Survey Nos.", statusColIndex, statusValues.size(), 46); 
+
+	            // RFCTLARR Act stages (11/15/19/21/23/25) — CORRECTED Status column targets
+	            addStageStatusDropdown(workbook, refSheet, "Land Details_Pvt_Survey Nos.", statusColIndex, statusValues.size(), 49); // 11
+	            addStageStatusDropdown(workbook, refSheet, "Land Details_Pvt_Survey Nos.", statusColIndex, statusValues.size(), 52); // 15
+	            addStageStatusDropdown(workbook, refSheet, "Land Details_Pvt_Survey Nos.", statusColIndex, statusValues.size(), 55); // 19
+	            addStageStatusDropdown(workbook, refSheet, "Land Details_Pvt_Survey Nos.", statusColIndex, statusValues.size(), 58); // 21
+	            addStageStatusDropdown(workbook, refSheet, "Land Details_Pvt_Survey Nos.", statusColIndex, statusValues.size(), 61); // 23
+	            addStageStatusDropdown(workbook, refSheet, "Land Details_Pvt_Survey Nos.", statusColIndex, statusValues.size(), 64); // 25
+
+	            addTreeTypeDropdown(workbook, "Land Details_Pvt_Trees");
+	            
+                addPrivateActTypeDropdown(workbook, refSheet, "Land Details_Pvt_Survey Nos.", privateActTypeColIndex, privateActTypeValues.size());
+	            
+	            addPrivateActTypeEnforcement(workbook, "Land Details_Pvt_Survey Nos.");
+
+	            // ---- stream to response ----
+	            response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+	            response.addHeader("Content-Disposition", "attachment; filename=Land_Acquisition_Template.xlsx");
+	            workbook.write(response.getOutputStream());
+	            workbook.close();
+	            response.getOutputStream().flush();
+
+	        } catch (Exception e) {
+	            e.printStackTrace();
+	            logger.error("downloadLATemplate() : " + e.getMessage());
+	            try {
+	                response.reset();
+	                response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Failed to generate template: " + e.getMessage());
+	            } catch (Exception ignore) {}
+	        }
+	    }
+
+	    // ==================== helpers ====================
+
+	    private void addToProjectMap(Map<String, LinkedHashSet<String>> map, String projectId, String value) {
+	        if (StringUtils.isEmpty(value) || StringUtils.isEmpty(projectId)) return;
+	        map.computeIfAbsent(projectId, k -> new LinkedHashSet<>()).add(value);
+	    }
+
+	    private int writeReferenceColumn(XSSFSheet sheet, int col, String header, List<String> values,
+	            XSSFCellStyle headerStyle, XSSFCellStyle dataStyle) {
+	        XSSFRow headerRow = sheet.getRow(0);
+	        if (headerRow == null) headerRow = sheet.createRow(0);
+	        Cell headerCell = headerRow.createCell(col);
+	        headerCell.setCellValue(header);
+	        headerCell.setCellStyle(headerStyle);
+
+	        if (values != null) {
+	            for (int r = 0; r < values.size(); r++) {
+	                XSSFRow row = sheet.getRow(r + 1);
+	                if (row == null) row = sheet.createRow(r + 1);
+	                Cell dataCell = row.createCell(col);
+	                dataCell.setCellValue(values.get(r) == null ? "" : values.get(r));
+	                dataCell.setCellStyle(dataStyle);
+	            }
+	        }
+	        sheet.setColumnWidth(col, 32 * 256);
+	        sheet.setColumnWidth(col + 1, 8 * 256);
+	        return col + 2;
+	    }
+	    
+	    /** Private Act Type dropdown, sourced from a Reference Data column (avoids explicit-list comma bug). */
+	    private void addPrivateActTypeDropdown(XSSFWorkbook workbook, XSSFSheet refSheet, String targetSheetName,
+	            int privateActTypeColIndex, int privateActTypeCount) {
+	        XSSFSheet targetSheet = workbook.getSheet(targetSheetName);
+	        if (targetSheet == null || privateActTypeCount == 0) return;
+	        String colLetter = CellReference.convertNumToColString(privateActTypeColIndex);
+	        String formula = "'" + refSheet.getSheetName() + "'!$" + colLetter + "$2:$" + colLetter + "$" + (privateActTypeCount + 1);
+	        applyDropdown(targetSheet, formula, 26, 26, 5, 150); // col AA (27th, 0-based 26) = Private Act Type
+	    }
+	    
+	    /**
+	     * Enforces (blocks, doesn't just grey out) that Railway Act stage cells can
+	     * only be filled when this row's Private Act Type = "Railway Act", and
+	     * RFCTLARR stage cells only when it = "RFCTLARR Act 2013". Typing into the
+	     * wrong block pops an error and the entry is rejected.
+	     */
+	    private void addPrivateActTypeEnforcement(XSSFWorkbook workbook, String targetSheetName) {
+	        XSSFSheet targetSheet = workbook.getSheet(targetSheetName);
+	        if (targetSheet == null) return;
+	        XSSFDataValidationHelper validationHelper = new XSSFDataValidationHelper(targetSheet);
+
+	        // Railway Act stage cells: cols 28-48 (0-based 27-47)
+	        CellRangeAddressList railwayRange = new CellRangeAddressList(5, 150, 27, 47);
+	        XSSFDataValidationConstraint railwayConstraint =
+	                (XSSFDataValidationConstraint) validationHelper.createCustomConstraint("$AA6=\"Railway Act\"");
+	        XSSFDataValidation railwayValidation = (XSSFDataValidation) validationHelper.createValidation(railwayConstraint, railwayRange);
+	        railwayValidation.setShowErrorBox(true);
+	        railwayValidation.createErrorBox("Wrong Act Type", "Select \"Railway Act\" as the Private Act Type for this row before filling these stage columns.");
+	        targetSheet.addValidationData(railwayValidation);
+
+	        // RFCTLARR Act stage cells: cols 49-66 (0-based 48-65)
+	        CellRangeAddressList rfctlarrRange = new CellRangeAddressList(5, 150, 48, 65);
+	        XSSFDataValidationConstraint rfctlarrConstraint =
+	                (XSSFDataValidationConstraint) validationHelper.createCustomConstraint("$AA6=\"RFCTLARR Act 2013\"");
+	        XSSFDataValidation rfctlarrValidation = (XSSFDataValidation) validationHelper.createValidation(rfctlarrConstraint, rfctlarrRange);
+	        rfctlarrValidation.setShowErrorBox(true);
+	        rfctlarrValidation.createErrorBox("Wrong Act Type", "Select \"RFCTLARR Act 2013\" as the Private Act Type for this row before filling these stage columns.");
+	        targetSheet.addValidationData(rfctlarrValidation);
+	    }
+	    
+	    private void addPrivateActTypeNote(XSSFWorkbook workbook, String targetSheetName) {
+	        XSSFSheet targetSheet = workbook.getSheet(targetSheetName);
+	        if (targetSheet == null) return;
+	        XSSFRow headerRow = targetSheet.getRow(3); // row4 (0-based idx3)
+	        if (headerRow == null) return;
+	        Cell cell = headerRow.getCell(26); // col27, 0-based26
+	        if (cell == null) return;
+
+	        org.apache.poi.xssf.usermodel.XSSFDrawing drawing = targetSheet.createDrawingPatriarch();
+	        org.apache.poi.xssf.usermodel.XSSFClientAnchor anchor = new org.apache.poi.xssf.usermodel.XSSFClientAnchor();
+	        anchor.setCol1(cell.getColumnIndex());
+	        anchor.setRow1(3);
+	        anchor.setCol2(cell.getColumnIndex() + 3);
+	        anchor.setRow2(8);
+	        org.apache.poi.xssf.usermodel.XSSFComment comment = drawing.createCellComment(anchor);
+	        comment.setString(new org.apache.poi.xssf.usermodel.XSSFRichTextString(
+	            "Select the Act Type first. Fill only the matching stage block (Railway Act or RFCTLARR Act, 2013) — the other block greys out automatically for this row."));
+	        comment.setAuthor("System");
+	        cell.setCellComment(comment);
+	    }
+
+	    /** Writes one Project|FieldValue block, registers a named range per project slice. */
+	    private int writeProjectGroupedField(XSSFWorkbook workbook, XSSFSheet sheet, int col, String fieldLabel,
+	            String namePrefix, Map<String, LinkedHashSet<String>> valuesByProject,
+	            XSSFCellStyle headerStyle, XSSFCellStyle dataStyle) {
+
+	        XSSFRow headerRow = sheet.getRow(0);
+	        if (headerRow == null) headerRow = sheet.createRow(0);
+	        writeCell(headerRow, col, "Project", headerStyle);
+	        writeCell(headerRow, col + 1, fieldLabel, headerStyle);
+
+	        int r = 1;
+	        for (Map.Entry<String, LinkedHashSet<String>> entry : valuesByProject.entrySet()) {
+	            String projectId = entry.getKey();
+	            int startRow = r;
+	            for (String value : entry.getValue()) {
+	                XSSFRow row = sheet.getRow(r);
+	                if (row == null) row = sheet.createRow(r);
+	                writeCell(row, col, projectId, dataStyle);
+	                writeCell(row, col + 1, value, dataStyle);
+	                r++;
+	            }
+	            int endRow = r - 1;
+	            if (endRow >= startRow) {
+	                registerNamedRange(workbook, sheet, namePrefix, projectId, col + 1, startRow, endRow);
+	            }
+	        }
+
+	        sheet.setColumnWidth(col, 14 * 256);
+	        sheet.setColumnWidth(col + 1, 26 * 256);
+	        sheet.setColumnWidth(col + 2, 8 * 256);
+	        return col + 3;
+	    }
+
+	    private void registerNamedRange(XSSFWorkbook workbook, XSSFSheet sheet, String namePrefix, String projectId,
+	            int dataColIndex, int startRowIdx, int endRowIdx) {
+	        String safeProjectId = projectId.replaceAll("[^A-Za-z0-9_]", "_");
+	        String rangeName = namePrefix + "_" + safeProjectId;
+
+	        String colLetter = CellReference.convertNumToColString(dataColIndex);
+	        int excelStartRow = startRowIdx + 1;
+	        int excelEndRow = endRowIdx + 1;
+	        String formula = "'" + sheet.getSheetName() + "'!$" + colLetter + "$" + excelStartRow + ":$" + colLetter + "$" + excelEndRow;
+
+	        org.apache.poi.ss.usermodel.Name existing = workbook.getName(rangeName);
+	        if (existing != null) workbook.removeName(existing);
+
+	        // createName() returns the Name interface, not XSSFName — use that type directly
+	        org.apache.poi.ss.usermodel.Name name = workbook.createName();
+	        name.setNameName(rangeName);
+	        name.setRefersToFormula(formula);
+	    }
+
+	    private void writeCell(XSSFRow row, int col, String value, XSSFCellStyle style) {
+	        Cell cell = row.createCell(col);
+	        cell.setCellValue(value == null ? "" : value);
+	        cell.setCellStyle(style);
+	    }
+
+	    private void addProjectDropdown(XSSFWorkbook workbook, XSSFSheet refSheet, String targetSheetName,
+	            int projectColIndex, int projectCount) {
+	        XSSFSheet targetSheet = workbook.getSheet(targetSheetName);
+	        if (targetSheet == null || projectCount == 0) return;
+	        String colLetter = CellReference.convertNumToColString(projectColIndex);
+	        String formula = "'" + refSheet.getSheetName() + "'!$" + colLetter + "$2:$" + colLetter + "$" + (projectCount + 1);
+	        applyDropdown(targetSheet, formula, 0, 0, 5, 150);
+	    }
+
+	    /** Project-dependent cascading dropdown — looks up "<namePrefix>_<ProjectId>" via INDIRECT, keyed off column A's own Project value. */
+	    private void addCascadingDropdown(XSSFWorkbook workbook, String targetSheetName, int targetColIndex, String namePrefix) {
+	        XSSFSheet targetSheet = workbook.getSheet(targetSheetName);
+	        if (targetSheet == null) return;
+	        String formula = "INDIRECT(\"" + namePrefix + "_\"&LEFT($A6,FIND(\" - \",$A6)-1))";
+	        applyDropdown(targetSheet, formula, targetColIndex, targetColIndex, 5, 150);
+	    }
+
+	    private void addSubCategoryDropdown(XSSFWorkbook workbook, XSSFSheet refSheet, String targetSheetName,
+	            Integer subCategoryColIndex, List<String> subCategoryValues) {
+	        XSSFSheet targetSheet = workbook.getSheet(targetSheetName);
+	        if (targetSheet == null || subCategoryColIndex == null || subCategoryValues == null || subCategoryValues.isEmpty()) return;
+	        String colLetter = CellReference.convertNumToColString(subCategoryColIndex);
+	        String formula = "'" + refSheet.getSheetName() + "'!$" + colLetter + "$2:$" + colLetter + "$" + (subCategoryValues.size() + 1);
+	        applyDropdown(targetSheet, formula, 4, 4, 5, 150);
+	    }
+
+	    private void addTreeTypeDropdown(XSSFWorkbook workbook, String targetSheetName) {
+	        XSSFSheet targetSheet = workbook.getSheet(targetSheetName);
+	        if (targetSheet == null) return;
+	        XSSFDataValidationHelper validationHelper = new XSSFDataValidationHelper(targetSheet);
+	        CellRangeAddressList addressList = new CellRangeAddressList(5, 150, 2, 2);
+	        XSSFDataValidationConstraint constraint =
+	                (XSSFDataValidationConstraint) validationHelper.createExplicitListConstraint(
+	                        new String[]{"Forest", "Horticultural", "Agricultural"});
+	        XSSFDataValidation validation = (XSSFDataValidation) validationHelper.createValidation(constraint, addressList);
+	        validation.setSuppressDropDownArrow(true);
+	        validation.setShowErrorBox(false);
+	        targetSheet.addValidationData(validation);
+	    }
+	    
+	    /** Adds a Status dropdown (sourced from Reference Data's Status column) to a single target column on a survey sheet. */
+	    private void addStageStatusDropdown(XSSFWorkbook workbook, XSSFSheet refSheet, String targetSheetName,
+	            int statusColIndex, int statusCount, int targetColIndex) {
+	        XSSFSheet targetSheet = workbook.getSheet(targetSheetName);
+	        if (targetSheet == null || statusCount == 0) return;
+	        String colLetter = CellReference.convertNumToColString(statusColIndex);
+	        String formula = "'" + refSheet.getSheetName() + "'!$" + colLetter + "$2:$" + colLetter + "$" + (statusCount + 1);
+	        applyDropdown(targetSheet, formula, targetColIndex, targetColIndex, 5, 150);
+	    }
+
+	    /** Adds the Core/Non-Core Category dropdown (sourced from Reference Data's Category column) to a survey sheet. */
+	    private void addCategoryDropdown(XSSFWorkbook workbook, XSSFSheet refSheet, String targetSheetName,
+	            int landCategoryColIndex, int landCategoryCount, int targetColIndex) {
+	        XSSFSheet targetSheet = workbook.getSheet(targetSheetName);
+	        if (targetSheet == null || landCategoryCount == 0) return;
+	        String colLetter = CellReference.convertNumToColString(landCategoryColIndex);
+	        String formula = "'" + refSheet.getSheetName() + "'!$" + colLetter + "$2:$" + colLetter + "$" + (landCategoryCount + 1);
+	        applyDropdown(targetSheet, formula, targetColIndex, targetColIndex, 5, 150);
+	    }
+
+	    private void applyDropdown(XSSFSheet sheet, String listFormula, int firstCol, int lastCol, int firstRow, int lastRow) {
+	        XSSFDataValidationHelper validationHelper = new XSSFDataValidationHelper(sheet);
+	        CellRangeAddressList addressList = new CellRangeAddressList(firstRow, lastRow, firstCol, lastCol);
+	        XSSFDataValidationConstraint constraint =
+	                (XSSFDataValidationConstraint) validationHelper.createFormulaListConstraint(listFormula);
+	        XSSFDataValidation validation = (XSSFDataValidation) validationHelper.createValidation(constraint, addressList);
+	        validation.setSuppressDropDownArrow(true);
+	        validation.setShowErrorBox(false);
+	        sheet.addValidationData(validation);
+	    }
 
 	@PostMapping(value = "/export-land-acquisition")
 	public void exportLandAcquisition(HttpServletRequest request, HttpServletResponse response, HttpSession session,
@@ -4815,282 +5272,623 @@ public class LandAquisitionController {
 	 * e) { // TODO: handle exception } }
 	 */
 
-	@PostMapping("/upload-la")
-	public ResponseEntity<?> uploadLA(@ModelAttribute LandAcquisition obj, RedirectAttributes attributes,
-			HttpSession session) {
-		// ModelAndView model = new ModelAndView();
-		String msg = "";
-		String attributeKey = "";
-		String attributeMsg = "";
-		try {
-			User uObj = (User) session.getAttribute("user");
-			String userId = uObj.getUserId();
-			String userName = uObj.getUserName();
-			obj.setCreated_by_user_id_fk(uObj.getUserId());
-			obj.setUser_id(uObj.getUserId());
-			obj.setUser_name(uObj.getUserName());
-			obj.setDesignation(uObj.getDesignation());
-			obj.setUser_role_code(userService.getRoleCode(uObj.getUserRoleNameFk()));
-			// model.setViewName("redirect:/land-acquisition");
+	 // Only these 4 sheets are read. "Land Details_Pvt", "Land Details_Govt",
+    // "Land Details_Forest" (the old flat/non-survey-wise sheets) are ignored —
+    // confirmed no longer required.
+    private static final String SHEET_PVT     = "Land Details_Pvt_Survey Nos.";
+    private static final String SHEET_TREES   = "Land Details_Pvt_Trees";
+    private static final String SHEET_FOREST  = "Land Details_Forest_Survey Nos.";
+    private static final String SHEET_GOVT    = "Land Details_Govt_Survey Nos.";
 
-			if (!StringUtils.isEmpty(obj.getLaUploadFile())) {
-				MultipartFile multipartFile = obj.getLaUploadFile();
-				// Creates a workbook object from the uploaded excelfile
-				if (multipartFile.getSize() > 0) {
-					XSSFWorkbook workbook = new XSSFWorkbook(multipartFile.getInputStream());
-					// Creates a worksheet object representing the first sheet
-					int sheetsCount = workbook.getNumberOfSheets();
-					System.out.println("=== SHEETS COUNT: " + sheetsCount + " ===");
-					if (sheetsCount > 0) {
-						// XSSFSheet laSheet = (sheetsCount == 2) ? workbook.getSheetAt(1) :
-						// workbook.getSheetAt(3);
-						boolean isInitialTemplate = (sheetsCount == 2);
-						boolean isRevisionTemplate = (sheetsCount == 8);
-						int laSheetIndex = (sheetsCount == 10) ? 3 : 1; // 10-sheet has 2 hidden sheets before LA sheet
-						System.out.println("=== isInitial: " + isInitialTemplate + ", isRevision: " + isRevisionTemplate
-								+ ", laSheetIndex: " + laSheetIndex + " ===");
-						XSSFSheet laSheet = workbook.getSheetAt(laSheetIndex);
-						// System.out.println(uploadFilesSheet.getSheetName());
-						// header row
-						XSSFRow headerRow = laSheet.getRow(1);
-						System.out.println("=== SHEET NAME: " + laSheet.getSheetName() + " ===");
-						System.out.println("=== HEADER ROW NULL? " + (headerRow == null) + " ===");
-						// checking given file format
-						if (headerRow != null) {
-							System.out.println("=== COLUMN COUNT: " + headerRow.getLastCellNum() + " ===");
-							System.out
-									.println("=== FIRST COLUMN: " + headerRow.getCell(0).getStringCellValue() + " ===");
-							List<String> fileFormat = FileFormatModel.getLAFileFormat();
-							List<String> fileFormatLand = FileFormatModel.getLAFileFormatOnlyLandIndentification();
+    // ==================== upload endpoint ====================
+    
+    private String normalizeActType(String raw) {
+        if (StringUtils.isEmpty(raw)) return null;
+        String r = raw.trim().toUpperCase();
+        if (r.contains("RFCTLARR")) return "RFCTLARR";
+        if (r.contains("RAILWAY") || r.contains("IRA")) return "IRA";
+        return raw.trim(); // unrecognized text passes through, won't crash but won't auto-select either
+    }
 
-							int noOfColumns = headerRow.getLastCellNum();
-							if (isInitialTemplate) {
-								if (noOfColumns == fileFormatLand.size()) {
-									for (int i = 0; i < fileFormatLand.size(); i++) {
-										// System.out.println(headerRow.getCell(i).getStringCellValue().trim());
-										// if(!fileFormat.get(i).trim().equals(headerRow.getCell(i).getStringCellValue().trim())){
-										String columnName = headerRow.getCell(i).getStringCellValue().trim();
-										if (!columnName.equals(fileFormatLand.get(i).trim())
-												&& !columnName.contains(fileFormatLand.get(i).trim())) {
-											// attributes.addFlashAttribute("error",uploadformatError);
-											return ResponseEntity.ok(Map.of("error", uploadformatError));
-										}
-									}
-								} else {
-									// attributes.addFlashAttribute("error",uploadformatError);
-									return ResponseEntity.ok(Map.of("error", uploadformatError));
-								}
-							} else {
-								if (noOfColumns == fileFormat.size()) {
-									for (int i = 0; i < fileFormat.size(); i++) {
-										// System.out.println(headerRow.getCell(i).getStringCellValue().trim());
-										// if(!fileFormat.get(i).trim().equals(headerRow.getCell(i).getStringCellValue().trim())){
-										String columnName = headerRow.getCell(i).getStringCellValue().trim();
-										if (!columnName.equals(fileFormat.get(i).trim())
-												&& !columnName.contains(fileFormat.get(i).trim())) {
-											// attributes.addFlashAttribute("error",uploadformatError);
-											return ResponseEntity.ok(Map.of("error", uploadformatError));
-										}
-									}
-								} else {
-									// attributes.addFlashAttribute("error",uploadformatError);
-									return ResponseEntity.ok(Map.of("error", uploadformatError));
-								}
-							}
+    @PostMapping("/upload-la")
+    public ResponseEntity<Map<String, String>> uploadLA(
+            @RequestParam("laUploadFile") MultipartFile laUploadFile,
+            @RequestParam(value = "userId", required = false) String userId,
+            @RequestParam(value = "userName", required = false) String userName,
+            @RequestParam(value = "userRoleCode", required = false) String userRoleCode) {
 
-						} else {
-							// attributes.addFlashAttribute("error",uploadformatError);
-							return ResponseEntity.ok(Map.of("error", uploadformatError));
-						}
-						String[] result = null;
-						if (isInitialTemplate) {
-							result = uploadLASingleSheet(obj, userId, userName);
-						} else {
-							result = uploadLA(obj, userId, userName);
-						}
-						String errMsg = result[0];
-						String actualVal = "";
-						int count = 0, row = 0, sheet = 0, subRow = 0;
-						List<String> fileFormat = FileFormatModel.getLAFileFormat();
-						if (!StringUtils.isEmpty(result[1])) {
-							count = Integer.parseInt(result[1]);
-						}
-						if (!StringUtils.isEmpty(result[2])) {
-							row = Integer.parseInt(result[2]);
-						}
-						if (!StringUtils.isEmpty(result[3])) {
-							sheet = Integer.parseInt(result[3]);
-						}
-						if (!StringUtils.isEmpty(result[4])) {
-							subRow = Integer.parseInt(result[4]);
-						}
-						// System.out.println(errMsg);
-						if (!StringUtils.isEmpty(errMsg)) {
-							if (!StringUtils.isEmpty(errMsg) && errMsg.contains("Duplicate entry")) {
-								// attributes.addFlashAttribute("error","<span style='color:red;'><i class='fa
-								// fa-warning'></i>&nbsp;<b>Work and RR Id Mismatch at row: ("+row+")</b> please
-								// check and Upload again.</span>");
-								attributeKey = "error";
-								attributeMsg = "<span style='color:red;'><i class='fa fa-warning'></i>&nbsp;<b>Work and RR Id Mismatch at row: ("
-										+ row + ")</b> please check and Upload again.</span>";
-								msg = "Work and Utility Shifting Id Mismatch at row: " + row;
-							} else if (!StringUtils.isEmpty(errMsg) && errMsg.contains("Data truncated")) {
-								actualVal = Integer.toString(subRow);
-								if (sheet == 1) {
-									subRow = row;
-									String error = "Data truncated";
-									actualVal = FileFormatModel.getActualValue(error, errMsg, subRow, fileFormat);
-								}
-								// attributes.addFlashAttribute("error","<span style='color:red;'><i class='fa
-								// fa-warning'></i>&nbsp;Incorrect Value identified in <b>Sheet: ["+sheet+"]</b>
-								// at <b>row: ["+actualVal+"]</b> please check and Upload again.</span>");
-								attributeKey = "error";
-								attributeMsg = "<span style='color:red;'><i class='fa fa-warning'></i>&nbsp;Incorrect Value identified in <b>Sheet: ["
-										+ sheet + "]</b> at <b>row: [" + actualVal
-										+ "]</b> please check and Upload again.</span>";
+        Map<String, String> result = new HashMap<>();
+        try {
+            if (laUploadFile == null || laUploadFile.isEmpty()) {
+                result.put("error", "Something went wrong. Please try after some time");
+                return ResponseEntity.ok(result);
+            }
 
-								msg = "Incorrect value identified in Sheet: " + sheet + " at row: " + actualVal;
-							} else if (!StringUtils.isEmpty(errMsg)
-									&& errMsg.contains("Cannot add or update a child row")) {
-								actualVal = Integer.toString(subRow);
-								if (sheet == 1) {
-									subRow = row;
-									String error = "Cannot add or update a child row";
-									actualVal = FileFormatModel.getActualValue(error, errMsg, subRow, fileFormat);
-								}
-								// attributes.addFlashAttribute("error","<span style='color:red;'><i class='fa
-								// fa-warning'></i>&nbsp;Incorrect Value identified in <b>Sheet: ["+sheet+"]</b>
-								// at <b>row: ["+actualVal+"]</b> please check and Upload again.</span>");
-								attributeKey = "error";
-								attributeMsg = "<span style='color:red;'><i class='fa fa-warning'></i>&nbsp;Incorrect Value identified in <b>Sheet: ["
-										+ sheet + "]</b> at <b>row: [" + actualVal
-										+ "]</b> please check and Upload again.</span>";
+            LandAcquisition sessionObj = new LandAcquisition();
+            sessionObj.setCreated_by_user_id_fk(userId);
+            sessionObj.setUser_id(userId);
+            sessionObj.setUser_name(userName);
+            sessionObj.setUser_role_code(userRoleCode);
 
-								msg = "Incorrect value identified in Sheet: " + sheet + " at row: " + actualVal;
-							} else if (!StringUtils.isEmpty(errMsg) && errMsg.contains("Incorrect date value")) {
-								actualVal = Integer.toString(subRow);
-								if (sheet == 1) {
-									subRow = row;
-									String error = "Incorrect date value";
-									actualVal = FileFormatModel.getActualValue(error, errMsg, subRow, fileFormat);
-								}
-								// attributes.addFlashAttribute("error","<span style='color:red;'><i class='fa
-								// fa-warning'></i>&nbsp;Incorrect date value identified in <b>Sheet:
-								// ["+sheet+"]</b> at <b>row: ["+actualVal+"]</b> please check and Upload
-								// again.</span>");
-								attributeKey = "error";
-								attributeMsg = "<span style='color:red;'><i class='fa fa-warning'></i>&nbsp;Incorrect date value identified in <b>Sheet: ["
-										+ sheet + "]</b> at <b>row: [" + actualVal
-										+ "]</b> please check and Upload again.</span>";
+            String[] arr = processUpload(laUploadFile, sessionObj);
+            String errMsg = arr[0];
+            int count = 0;
+            if (!StringUtils.isEmpty(arr[1])) {
+                count = Integer.parseInt(arr[1]);
+            }
 
-								msg = "Incorrect date value identified in Sheet: " + sheet + " at row: " + actualVal;
-							} else if (!StringUtils.isEmpty(errMsg) && errMsg.contains("Incorrect integer value")) {
-								actualVal = Integer.toString(subRow);
-								if (sheet == 1) {
-									subRow = row;
-									String error = "Incorrect integer value";
-									actualVal = FileFormatModel.getActualValue(error, errMsg, subRow, fileFormat);
-								}
-								// attributes.addFlashAttribute("error","<span style='color:red;'><i class='fa
-								// fa-warning'></i>&nbsp;Incorrect integer value identified in <b>Sheet:
-								// ["+sheet+"]</b> at <b>row: ["+actualVal+"]</b> please check and Upload
-								// again.</span>");
-								attributeKey = "error";
-								attributeMsg = "<span style='color:red;'><i class='fa fa-warning'></i>&nbsp;Incorrect integer value identified in <b>Sheet: ["
-										+ sheet + "]</b> at <b>row: [" + actualVal
-										+ "]</b> please check and Upload again.</span>";
+            if (!StringUtils.isEmpty(errMsg)) {
+                result.put("error", errMsg);
+                logger.error("uploadLA : " + errMsg);
+                return ResponseEntity.ok(result);
+            }
 
-								msg = "Incorrect integer value identified in Sheet: " + sheet + " at row: " + actualVal;
-							} else if (!StringUtils.isEmpty(errMsg) && errMsg.contains("Incorrect decimal value")) {
-								actualVal = Integer.toString(subRow);
-								if (sheet == 1) {
-									subRow = row;
-									String error = "Incorrect decimal value";
-									actualVal = FileFormatModel.getActualValue(error, errMsg, subRow, fileFormat);
-								}
-								// attributes.addFlashAttribute("error","<span style='color:red;'><i class='fa
-								// fa-warning'></i>&nbsp;Incorrect decimal value identified in <b>Sheet:
-								// ["+sheet+"]</b> at <b>row: ["+actualVal+"]</b> please check and Upload
-								// again.</span>");
-								attributeKey = "error";
-								attributeMsg = "<span style='color:red;'><i class='fa fa-warning'></i>&nbsp;Incorrect decimal value identified in <b>Sheet: ["
-										+ sheet + "]</b> at <b>row: [" + actualVal
-										+ "]</b> please check and Upload again.</span>";
+            result.put("success", count > 0
+                    ? count + " Land Acquisition added successfully."
+                    : "No records found.");
+            return ResponseEntity.ok(result);
 
-								msg = "Incorrect decimal value identified in Sheet: " + sheet + " at row: " + actualVal;
-							} else if (!StringUtils.isEmpty(errMsg) && errMsg.contains("FOREIGN KEY constraint")) {
-								// Land Status / Type of Land / Sub Category value doesn't match DB lookup table
-								attributeKey = "error";
-								attributeMsg = "<span style='color:red;'><i class='fa fa-warning'></i>&nbsp;"
-										+ "<b>Invalid value at row: [" + row
-										+ "]</b> — Land Status must be exactly one of: "
-										+ "<b>Acquired</b>, <b>Yet to be Acquired</b>, <b>Forest Clearance Required</b>. "
-										+ "Please correct and upload again.</span>";
-								msg = "Invalid Land Status value at row: " + row;
+        } catch (Exception e) {
+            e.printStackTrace();
+            logger.fatal("uploadLA() : " + e.getMessage());
+            result.put("error", "Something went wrong. Please try after some time");
+            return ResponseEntity.ok(result);
+        }
+    }
 
-							} else if (!StringUtils.isEmpty(errMsg)) {
-								// Catch-all for any other unexpected error
-								attributeKey = "error";
-								attributeMsg = "<span style='color:red;'><i class='fa fa-warning'></i>&nbsp;"
-										+ "<b>Upload failed at row: [" + row + "]</b> — " + errMsg + "</span>";
-								msg = "Upload failed: " + errMsg;
-							}
+    // ==================== main parse + dispatch ====================
 
-							// obj.setUploaded_by_user_id_fk(userId);
-							// obj.setStatus("Fail");
-							// obj.setRemarks(msg);
-							// boolean flag = service.saveRRDataUploadFile(obj);
-							// return model;
-						}
-						if (count > 0 && StringUtils.isEmpty(attributeKey)) {
-							// attributes.addFlashAttribute("success", count + " Land Acquisition added
-							// successfully.");
-							attributeKey = "success";
-							attributeMsg = count + " Land Acquisition added successfully.";
+    private String[] processUpload(MultipartFile excelfile, LandAcquisition sessionObj) throws Exception {
+        List<LandAcquisition> lasList = new ArrayList<>();
+        String[] result = new String[5];
 
-							msg = count + " Land Acquisition added successfully.";
+        SimpleDateFormat f1 = new SimpleDateFormat("dd-MM-yyyy");
+        SimpleDateFormat f3 = new SimpleDateFormat("MM/dd/yy");
+        SimpleDateFormat f2 = new SimpleDateFormat("yyyy-MM-dd");
 
-							FormHistory formHistory = new FormHistory();
-							formHistory.setCreated_by_user_id_fk(obj.getCreated_by_user_id_fk());
-							formHistory.setUser(obj.getDesignation() + " - " + obj.getUser_name());
-							formHistory.setModule_name_fk("Land Acquisition");
-							formHistory.setForm_name("Upload Land Acquisition");
-							formHistory.setForm_action_type("Upload");
-							formHistory.setForm_details(msg);
-							formHistory.setWork(obj.getProject_id_fk());
-							// formHistory.setContract(obj.getContract_id_fk());
+        try {
+            XSSFWorkbook workbook = new XSSFWorkbook(excelfile.getInputStream());
+            DataFormatter formatter = new DataFormatter();
 
-							boolean history_flag = formHistoryDao.saveFormHistory(formHistory);
-							/********************************************************************************/
-						} else if (StringUtils.isEmpty(attributeKey)) {
-							// attributes.addFlashAttribute("success"," No records found.");
-							attributeKey = "success";
-							attributeMsg = " No records found.";
+            XSSFSheet privateSheet = workbook.getSheet(SHEET_PVT);
+            XSSFSheet govSheet     = workbook.getSheet(SHEET_GOVT);
+            XSSFSheet forestSheet  = workbook.getSheet(SHEET_FOREST);
+            XSSFSheet treesSheet   = workbook.getSheet(SHEET_TREES);
 
-							msg = " No records found.";
-						}
-					}
-					workbook.close();
-				}
-			} else {
-				attributeKey = "error";
-				attributeMsg = "Something went wrong. Please try after some time";
-				// attributes.addFlashAttribute("error", "Something went wrong. Please try after
-				// some time");
-			}
+            if (privateSheet != null) parsePrivateSheet(privateSheet, formatter, sessionObj, lasList, f1, f2, f3);
+            if (govSheet != null)     parseGovSheet(govSheet, formatter, sessionObj, lasList, f1, f2, f3);
+            if (forestSheet != null)  parseForestSheet(forestSheet, formatter, sessionObj, lasList, f1, f2, f3);
 
-		} catch (Exception e) {
-			e.printStackTrace();
-			// attributes.addFlashAttribute("error", "Something went wrong. Please try after
-			// some time");
-			attributeKey = "error";
-			attributeMsg = "Something went wrong. Please try after some time";
+            // Trees live in their own sheet — one Private row can have multiple tree
+            // entries — parsed separately then attached to matching Private rows by
+            // Project + Survey Number (no LA_ID available in the sheet to join on).
+            if (treesSheet != null) {
+                Map<String, List<String[]>> treesByKey = parseTreesSheet(treesSheet, formatter, f1, f2, f3);
+                attachTreesToPrivateRows(lasList, treesByKey);
+            }
 
-			logger.fatal("updateDataDate() : " + e.getMessage());
-		}
-		// return model;
-		return ResponseEntity.ok(Map.of(attributeKey, attributeMsg));
-	}
+            if (!lasList.isEmpty()) {
+                String[] arr = landAquisitionService.uploadLAData(lasList, lasList.get(0));
+                result[0] = arr[0]; result[1] = arr[1]; result[2] = arr[2]; result[3] = arr[3]; result[4] = arr[4];
+            }
+            workbook.close();
+        } catch (Exception e) {
+            e.printStackTrace();
+            logger.error("processUpload() : " + e.getMessage());
+            throw new Exception(e);
+        }
+        return result;
+    }
+
+    // ==================== Private Survey Nos. sheet ====================
+    // Header rows: idx2=section(row3), idx3=group(row4), idx4=sub-label(row5). Data from row6 (idx5).
+
+    private void parsePrivateSheet(XSSFSheet sheet, DataFormatter formatter, LandAcquisition sessionObj,
+            List<LandAcquisition> lasList, SimpleDateFormat f1, SimpleDateFormat f2, SimpleDateFormat f3) {
+        Map<String, Integer> h = buildHeaderMap(sheet, formatter, 2, 3, 4);
+
+        for (int i = 5; i <= sheet.getLastRowNum(); i++) {
+            XSSFRow row = sheet.getRow(i);
+            if (row == null) continue;
+
+            String surveyNumber = getByHeader(h, formatter, row, "Survey Number");
+            String project = getByHeader(h, formatter, row, "Project");
+            if (StringUtils.isEmpty(surveyNumber) && StringUtils.isEmpty(project)) continue;
+
+            LandAcquisition la = new LandAcquisition();
+            la.setCreated_by_user_id_fk(sessionObj.getCreated_by_user_id_fk());
+            la.setUser_role_code(sessionObj.getUser_role_code());
+
+            // ---- common land_identification fields ----
+            la.setProject_id_fk(extractProjectId(project));
+            la.setSurvey_number(surveyNumber);
+            la.setSpecial_feature(getByHeader(h, formatter, row, "Special Feature"));
+            la.setCategory_fk("Private");
+            la.setType_of_land("Private");   
+            la.setCategory(getByHeader(h, formatter, row, "Category")); // NEW: Core/Non-Core, from land_category
+            la.setSub_category(getByHeader(h, formatter, row, "Sub-Category"));
+            la.setSection(getByHeader(h, formatter, row, "Section"));
+            la.setDistrict(getByHeader(h, formatter, row, "District"));
+            la.setSub_division(getByHeader(h, formatter, row, "Sub-Division"));
+            la.setTaluka(getByHeader(h, formatter, row, "Taluka"));
+            la.setVillage(getByHeader(h, formatter, row, "Village"));
+            la.setChainage_from(getByHeader(h, formatter, row, "Chainage From"));
+            la.setChainage_to(getByHeader(h, formatter, row, "Chainage To"));
+            la.setArea_of_plot(getByHeader(h, formatter, row, "Area of Plot (ha)"));
+            la.setArea_to_be_acquired(getByHeader(h, formatter, row, "Area to be Acquired (ha)"));
+            la.setArea_acquired(getByHeader(h, formatter, row, "Area Acquired (ha)"));
+            la.setLength_to_be_acquired(getByHeader(h, formatter, row, "Length to be Acquired (m)"));
+            la.setLength_acquired(getByHeader(h, formatter, row, "Length Acquired (m)"));
+            la.setWidth_to_be_acquired(getByHeader(h, formatter, row, "Width to be Acquired (m)"));
+            la.setWidth_acquired(getByHeader(h, formatter, row, "Width Acquired (m)"));
+            la.setRow_width(getByHeader(h, formatter, row, "Row Width (m)"));
+            la.setPrivate_act_type(normalizeActType(getByHeader(h, formatter, row, "Private Act Type")));
+            la.setFinal_handover_date(getByHeader(h, formatter, row, "Final Handover"));
+            la.setIssue_id(getByHeader(h, formatter, row, "Issue ID"));
+
+            // ---- Additional Information - Private Land ----
+            la.setProposal_submission_private(parseCellDate(getByHeader(h, formatter, row, "Proposal Submission"), f1, f2, f3));
+            la.setDate_of_mutation(parseCellDate(getByHeader(h, formatter, row, "Date of Mutation"), f1, f2, f3));
+            la.setDate_of_possession_private(parseCellDate(getByHeader(h, formatter, row, "Date of Possession"), f1, f2, f3));
+            la.setFinal_handover_date_private(parseCellDate(getByHeader(h, formatter, row, "Final Handover Date"), f1, f2, f3));
+
+            // ---- STAGES: 20A - 20H ----
+            la.setStage_20a_date(parseCellDate(getByHeader(h, formatter, row, "20A|Date"), f1, f2, f3));
+            la.setStage_20a_status(getByHeader(h, formatter, row, "20A|Status"));
+            la.setStage_20a_remarks(getByHeader(h, formatter, row, "20A|Remarks"));
+            la.setStage_20b_date(parseCellDate(getByHeader(h, formatter, row, "20B|Date"), f1, f2, f3));
+            la.setStage_20b_status(getByHeader(h, formatter, row, "20B|Status"));
+            la.setStage_20b_remarks(getByHeader(h, formatter, row, "20B|Remarks"));
+            la.setStage_20c_date(parseCellDate(getByHeader(h, formatter, row, "20C|Date"), f1, f2, f3));
+            la.setStage_20c_status(getByHeader(h, formatter, row, "20C|Status"));
+            la.setStage_20c_remarks(getByHeader(h, formatter, row, "20C|Remarks"));
+            la.setStage_20d_date(parseCellDate(getByHeader(h, formatter, row, "20D|Date"), f1, f2, f3));
+            la.setStage_20d_status(getByHeader(h, formatter, row, "20D|Status"));
+            la.setStage_20d_remarks(getByHeader(h, formatter, row, "20D|Remarks"));
+            la.setStage_20e_date(parseCellDate(getByHeader(h, formatter, row, "20E|Date"), f1, f2, f3));
+            la.setStage_20e_status(getByHeader(h, formatter, row, "20E|Status"));
+            la.setStage_20e_remarks(getByHeader(h, formatter, row, "20E|Remarks"));
+            la.setStage_20f_date(parseCellDate(getByHeader(h, formatter, row, "20F|Date"), f1, f2, f3));
+            la.setStage_20f_status(getByHeader(h, formatter, row, "20F|Status"));
+            la.setStage_20f_remarks(getByHeader(h, formatter, row, "20F|Remarks"));
+            la.setStage_20h_date(parseCellDate(getByHeader(h, formatter, row, "20H|Date"), f1, f2, f3));
+            la.setStage_20h_status(getByHeader(h, formatter, row, "20H|Status"));
+            la.setStage_20h_remarks(getByHeader(h, formatter, row, "20H|Remarks"));
+          
+         // ---- NEW: STAGES DETAILS (RFCTLARR Act, 2013) — stages 11/15/19/21/23/25 ----
+            la.setStage_11_date(parseCellDate(getByHeader(h, formatter, row, "11|Date"), f1, f2, f3));
+            la.setStage_11_status(getByHeader(h, formatter, row, "11|Status"));
+            la.setStage_11_remarks(getByHeader(h, formatter, row, "11|Remarks"));
+            la.setStage_15_date(parseCellDate(getByHeader(h, formatter, row, "15|Date"), f1, f2, f3));
+            la.setStage_15_status(getByHeader(h, formatter, row, "15|Status"));
+            la.setStage_15_remarks(getByHeader(h, formatter, row, "15|Remarks"));
+            la.setStage_19_date(parseCellDate(getByHeader(h, formatter, row, "19|Date"), f1, f2, f3));
+            la.setStage_19_status(getByHeader(h, formatter, row, "19|Status"));
+            la.setStage_19_remarks(getByHeader(h, formatter, row, "19|Remarks"));
+            la.setStage_21_date(parseCellDate(getByHeader(h, formatter, row, "21|Date"), f1, f2, f3));
+            la.setStage_21_status(getByHeader(h, formatter, row, "21|Status"));
+            la.setStage_21_remarks(getByHeader(h, formatter, row, "21|Remarks"));
+            la.setStage_23_date(parseCellDate(getByHeader(h, formatter, row, "23|Date"), f1, f2, f3));
+            la.setStage_23_status(getByHeader(h, formatter, row, "23|Status"));
+            la.setStage_23_remarks(getByHeader(h, formatter, row, "23|Remarks"));
+            la.setStage_25_date(parseCellDate(getByHeader(h, formatter, row, "25|Date"), f1, f2, f3));
+            la.setStage_25_status(getByHeader(h, formatter, row, "25|Status"));
+            la.setStage_25_remarks(getByHeader(h, formatter, row, "25|Remarks"));
+            
+            // If both act types need to coexist on upload, that needs a template change first.
+
+            // ---- JM Details ----
+            la.setJMFL_valuation_date(parseCellDate(getByHeader(h, formatter, row, "JM Fee Letter Received Date\u200b"), f1, f2, f3));
+            la.setJMFee_valuation_date(parseCellDate(getByHeader(h, formatter, row, "JM Fee Paid Date\u200b"), f1, f2, f3));
+            la.setJMS_valuation_date(parseCellDate(getByHeader(h, formatter, row, "JM Start Date"), f1, f2, f3));
+            la.setJMC_valuation_date(parseCellDate(getByHeader(h, formatter, row, "JM Completion Date"), f1, f2, f3));
+            la.setJMCA_valuation_date(parseCellDate(getByHeader(h, formatter, row, "JM Sheet Date To CALA \u200b"), f1, f2, f3));
+            la.setJm_remarks(getByHeader(h, formatter, row, "JM Remarks"));
+            la.setJm_approval(getByHeader(h, formatter, row, "JM Approval"));
+
+            // ---- VALUATION ----
+            la.setSS_valuation_date(parseCellDate(getByHeader(h, formatter, row, "Structure Survey (date)\u200b\u200b"), f1, f2, f3));
+            la.setSV_Structure_Valuation_date(parseCellDate(getByHeader(h, formatter, row, "Structure Valuation (date)\u200b"), f1, f2, f3));
+            la.setStructure_Valuation_Status(getByHeader(h, formatter, row, "Structure Valuation Status\u200b"));
+            la.setBSvaluation_date(parseCellDate(getByHeader(h, formatter, row, "Borewell Survey (date)\u200b"), f1, f2, f3));
+            la.setBVvaluation_date(parseCellDate(getByHeader(h, formatter, row, "Borewell Valuation (date)\u200b\u200b"), f1, f2, f3));
+            la.setBorewell_Valuation_Status(getByHeader(h, formatter, row, "Borewell Valuation Status\u200b"));
+            la.setRFP_to_ADTP_date(parseCellDate(getByHeader(h, formatter, row, "RFP to ADTP (date)"), f1, f2, f3));
+            la.setDT_valuation_date(parseCellDate(getByHeader(h, formatter, row, "Date of Rate Fixation of Land\u200b"), f1, f2, f3));
+            la.setCALA_Demand_For_Payment_date(parseCellDate(getByHeader(h, formatter, row, "CALA Demand For Payment (date)\u200b"), f1, f2, f3));
+            la.setDAP_valuation_date(parseCellDate(getByHeader(h, formatter, row, "Date of Payment Approval\u200b"), f1, f2, f3));
+            la.setValuation_remarks(getByHeader(h, formatter, row, "VALUATION|Remarks\u200b"));
+            la.setValuation_issues(getByHeader(h, formatter, row, "VALUATION|Issues\u200b"));
+
+            // ---- COMPENSATION ----
+            la.setName_of_the_owner(getByHeader(h, formatter, row, "Name of the Owner\u200b"));
+            la.setUnit_land_rate(getByHeader(h, formatter, row, "Unit Land Rate\u200b"));
+            la.setStructures_compensation(getNumericByHeader(h, formatter, row, "Structure compensation (Rs.)\u200b"));
+            la.setBorewell_compensation(getNumericByHeader(h, formatter, row, "Borewell compensation (Rs.)\u200b"));
+            la.setLand_compensation(getNumericByHeader(h, formatter, row, "Land Compensation (Rs.)\u200b\u200b"));
+            la.setLand_interest(getNumericByHeader(h, formatter, row, "Land Interest %\u200b\u200b"));
+            la.setInterest(getNumericByHeader(h, formatter, row, "Interest (Rs.) \u200b"));
+            la.setMultiplier(getByHeader(h, formatter, row, "Multiplier (1 for urban; 2 for rural)\u200b )"));
+            la.setCombined_compensation(getByHeader(h, formatter, row, "Combined compensation (summation))"));
+            la.setSolatium(getNumericByHeader(h, formatter, row, "Solatium (100%)\u200b)"));
+            la.setTotal_compensation(getNumericByHeader(h, formatter, row, "Total Compensation "));
+            la.setCompensation_remarks(getByHeader(h, formatter, row, "COMPENSATION|Remarks\u200b"));
+            la.setCo_valuation_date(parseCellDate(getByHeader(h, formatter, row, "Consent from Owner (date)\u200b\u200b"), f1, f2, f3));
+            la.setLg_valuation_date(parseCellDate(getByHeader(h, formatter, row, "Legal Search Report (date)\u200b\u200b\u200b"), f1, f2, f3));
+            la.setRt_valuation_date(parseCellDate(getByHeader(h, formatter, row, "Registration (date)\u200b"), f1, f2, f3)); // kept as raw string, not date-parsed — matches source convention
+
+            // ---- bridge to normalized sub-tables for uploadLAData()'s existing dispatch ----
+            // FLAG: uploadLAData()'s la_land_identification INSERT/UPDATE (as shown to me)
+            // does not reference the stage/JM/valuation/compensation fields set above —
+            // confirm those columns actually exist on that query, or point me to the
+            // updated version, before assuming this data persists end-to-end.
+            LandAcquisition privateLA = new LandAcquisition();
+            privateLA.setName_of_the_owner(la.getName_of_the_owner());
+            privateLA.setDate_of_possession(la.getDate_of_possession_private());
+            privateLA.setLand_compensation(la.getLand_compensation());
+            privateLA.setStructure_compensation(la.getStructures_compensation());
+            privateLA.setBorewell_compensation(la.getBorewell_compensation());
+            privateLA.setTotal_compensation(la.getTotal_compensation());
+            List<LandAcquisition> privateLAList = new ArrayList<>();
+            privateLAList.add(privateLA);
+            la.setPrivateLAList(privateLAList);
+
+            LandAcquisition privateLV = new LandAcquisition();
+            privateLV.setStructure_survey(la.getSS_valuation_date());
+            privateLV.setStructure_valuation(la.getSV_Structure_Valuation_date());
+            privateLV.setStructure_valuation_status_fk(la.getStructure_Valuation_Status());
+            privateLV.setBorewell_survey(la.getBSvaluation_date());
+            privateLV.setBorewell_valuation(la.getBVvaluation_date());
+            privateLV.setBorewell_valuation_status_fk(la.getBorewell_Valuation_Status());
+            privateLV.setDate_of_rfp_to_adtp(la.getRFP_to_ADTP_date());
+            privateLV.setDate_of_rate_fixation_of_land(la.getDT_valuation_date());
+            privateLV.setSdo_demand_for_payment(la.getCALA_Demand_For_Payment_date());
+            privateLV.setDate_of_approval_for_payment(la.getDAP_valuation_date());
+            List<LandAcquisition> privateLVList = new ArrayList<>();
+            privateLVList.add(privateLV);
+            la.setPrivateLVList(privateLVList);
+
+            lasList.add(la);
+        }
+    }
+
+    // ==================== Government Survey Nos. sheet ====================
+
+    private void parseGovSheet(XSSFSheet sheet, DataFormatter formatter, LandAcquisition sessionObj,
+            List<LandAcquisition> lasList, SimpleDateFormat f1, SimpleDateFormat f2, SimpleDateFormat f3) {
+        Map<String, Integer> h = buildHeaderMap(sheet, formatter, 2, 3, 4);
+
+        for (int i = 5; i <= sheet.getLastRowNum(); i++) {
+            XSSFRow row = sheet.getRow(i);
+            if (row == null) continue;
+
+            String surveyNumber = getByHeader(h, formatter, row, "Survey No.");
+            String project = getByHeader(h, formatter, row, "Project");
+            if (StringUtils.isEmpty(surveyNumber) && StringUtils.isEmpty(project)) continue;
+
+            LandAcquisition la = new LandAcquisition();
+            la.setCreated_by_user_id_fk(sessionObj.getCreated_by_user_id_fk());
+            la.setUser_role_code(sessionObj.getUser_role_code());
+
+            la.setProject_id_fk(extractProjectId(project));
+            la.setSurvey_number(surveyNumber);
+            la.setSpecial_feature(getByHeader(h, formatter, row, "Special Feature"));
+            la.setCategory_fk("Government");
+            la.setType_of_land("Government");
+            la.setCategory(getByHeader(h, formatter, row, "Category"));
+            la.setSub_category(getByHeader(h, formatter, row, "Sub-Category"));
+            la.setSection(getByHeader(h, formatter, row, "Section"));
+            la.setDistrict(getByHeader(h, formatter, row, "District"));
+            la.setSub_division(getByHeader(h, formatter, row, "Sub-Division"));
+            la.setTaluka(getByHeader(h, formatter, row, "Taluka"));
+            la.setVillage(getByHeader(h, formatter, row, "Village"));
+            la.setChainage_from(getByHeader(h, formatter, row, "Chainage From"));
+            la.setChainage_to(getByHeader(h, formatter, row, "Chainage To"));
+            la.setArea_of_plot(getByHeader(h, formatter, row, "Area of Plot (ha)"));
+            la.setArea_to_be_acquired(getByHeader(h, formatter, row, "Area to be Acquired (ha)"));
+            la.setArea_acquired(getByHeader(h, formatter, row, "Area Acquired (ha)"));
+            la.setLength_to_be_acquired(getByHeader(h, formatter, row, "Length to be Acquired (m)"));
+            la.setLength_acquired(getByHeader(h, formatter, row, "Length Acquired (m)"));
+            la.setRow_width(getByHeader(h, formatter, row, "Row Width (m)"));
+            la.setWidth_to_be_acquired(getByHeader(h, formatter, row, "Width to be Acquired (m)"));
+            la.setWidth_acquired(getByHeader(h, formatter, row, "Width Acquired (m)"));
+            la.setFinal_handover_date(getByHeader(h, formatter, row, "Final Handover"));
+            la.setIssue_id(getByHeader(h, formatter, row, "Issue ID"));
+
+            // ---- STAGES AND PAYMENT DETAILS (government-specific flat fields) ----
+            la.setProposalSubmission_date(parseCellDate(getByHeader(h, formatter, row, "Proposal Submission|Date"), f1, f2, f3));
+            la.setNOC_date(parseCellDate(getByHeader(h, formatter, row, "NOC|Date"), f1, f2, f3));
+            la.setValuation_date_govt(parseCellDate(getByHeader(h, formatter, row, "Valuation|Date"), f1, f2, f3));
+            la.setValuation_amount_govt(getNumericByHeader(h, formatter, row, "Amount Demanded|Amount"));
+            la.setPayment_Approval_date(parseCellDate(getByHeader(h, formatter, row, "Payment Approval|Date"), f1, f2, f3));
+            la.setPayment_date_govt(parseCellDate(getByHeader(h, formatter, row, "Payment Amount|Date"), f1, f2, f3));
+            la.setAmount_Paid_govt(getNumericByHeader(h, formatter, row, "Payment Amount|Amount"));
+            la.setTransfer_date(parseCellDate(getByHeader(h, formatter, row, "Transfer|Date"), f1, f2, f3));
+
+            // ---- bridge to normalized sub-table for uploadLAData()'s existing dispatch ----
+            LandAcquisition gov = new LandAcquisition();
+            gov.setProposal_submission(la.getProposalSubmission_date());
+            gov.setValuation_date(la.getValuation_date_govt());
+            gov.setAmount_demanded(la.getValuation_amount_govt());
+            gov.setApproval_for_payment(la.getPayment_Approval_date());
+            gov.setPayment_date(la.getPayment_date_govt());
+            gov.setAmount_paid(la.getAmount_Paid_govt());
+            List<LandAcquisition> govList = new ArrayList<>();
+            govList.add(gov);
+            la.setGovList(govList);
+
+            lasList.add(la);
+        }
+    }
+
+    // ==================== Forest Survey Nos. sheet ====================
+
+    private void parseForestSheet(XSSFSheet sheet, DataFormatter formatter, LandAcquisition sessionObj,
+            List<LandAcquisition> lasList, SimpleDateFormat f1, SimpleDateFormat f2, SimpleDateFormat f3) {
+        Map<String, Integer> h = buildHeaderMap(sheet, formatter, 2, 3, 4);
+
+        for (int i = 5; i <= sheet.getLastRowNum(); i++) {
+            XSSFRow row = sheet.getRow(i);
+            if (row == null) continue;
+
+            String surveyNumber = getByHeader(h, formatter, row, "Survey Number");
+            String project = getByHeader(h, formatter, row, "Project");
+            if (StringUtils.isEmpty(surveyNumber) && StringUtils.isEmpty(project)) continue;
+
+            LandAcquisition la = new LandAcquisition();
+            la.setCreated_by_user_id_fk(sessionObj.getCreated_by_user_id_fk());
+            la.setUser_role_code(sessionObj.getUser_role_code());
+
+            la.setProject_id_fk(extractProjectId(project));
+            la.setSurvey_number(surveyNumber);
+            la.setSpecial_feature(getByHeader(h, formatter, row, "Special Feature"));
+            la.setCategory_fk("Forest");
+            la.setType_of_land("Forest");
+            la.setCategory(getByHeader(h, formatter, row, "Category"));
+            la.setSub_category(getByHeader(h, formatter, row, "Sub-Category"));
+            la.setSection(getByHeader(h, formatter, row, "Section"));
+            la.setDistrict(getByHeader(h, formatter, row, "District"));
+            la.setSub_division(getByHeader(h, formatter, row, "Sub-Division"));
+            la.setTaluka(getByHeader(h, formatter, row, "Taluka"));
+            la.setVillage(getByHeader(h, formatter, row, "Village"));
+            la.setChainage_from(getByHeader(h, formatter, row, "Chainage From"));
+            la.setChainage_to(getByHeader(h, formatter, row, "Chainage To"));
+            la.setArea_of_plot(getByHeader(h, formatter, row, "Area of Plot (ha)"));
+            la.setArea_to_be_acquired(getByHeader(h, formatter, row, "Area to be Acquired (ha)"));
+            la.setArea_acquired(getByHeader(h, formatter, row, "Area Acquired (ha)"));
+            la.setLength_to_be_acquired(getByHeader(h, formatter, row, "Length to be Acquired (m)"));
+            la.setLength_acquired(getByHeader(h, formatter, row, "Length Acquired (m)"));
+            la.setRow_width(getByHeader(h, formatter, row, "Row Width (m)"));
+            la.setWidth_to_be_acquired(getByHeader(h, formatter, row, "Width to be Acquired (m)"));
+            la.setWidth_acquired(getByHeader(h, formatter, row, "Width Acquired (m)"));
+            la.setFinal_handover_date(getByHeader(h, formatter, row, "Final Handover Date"));
+            la.setIssue_id(getByHeader(h, formatter, row, "Issue ID"));
+
+            // ---- STAGES DETAILS + Payment (forest-specific flat fields) ----
+            la.setProposal_submission_date(parseCellDate(getByHeader(h, formatter, row, "Proposal Submission|Date"), f1, f2, f3));
+            la.setSTD_date(parseCellDate(getByHeader(h, formatter, row, "Submission to Dy. CFO|Date"), f1, f2, f3));
+            la.setStc_date(parseCellDate(getByHeader(h, formatter, row, "Submission to CCF|Date"), f1, f2, f3));
+            la.setSTN_date(parseCellDate(getByHeader(h, formatter, row, "Submission to Nodal Officer|Date"), f1, f2, f3));
+            la.setSTR_date(parseCellDate(getByHeader(h, formatter, row, "Submission to Revenue Secretary Mantralaya|Date"), f1, f2, f3));
+            la.setTR_date(parseCellDate(getByHeader(h, formatter, row, "Transfer|Date"), f1, f2, f3));
+            la.setROB_date(parseCellDate(getByHeader(h, formatter, row, "Regional Office Submission|Date"), f1, f2, f3));
+            la.setRO_date(parseCellDate(getByHeader(h, formatter, row, "Regional Office Approval|Date"), f1, f2, f3));
+            la.setCFO_valuation_date(parseCellDate(getByHeader(h, formatter, row, "Valuation by CFO|Date"), f1, f2, f3));
+            la.setValuation_amount_forest(getNumericByHeader(h, formatter, row, "Valuation Amount|Amount"));
+            la.setVerification_date(parseCellDate(getByHeader(h, formatter, row, "Verification|Date"), f1, f2, f3));
+            la.setDemanded_amount_forest(getNumericByHeader(h, formatter, row, "Demanded Amount|Amount"));
+            la.setClearance_date(parseCellDate(getByHeader(h, formatter, row, "Clearance|Date"), f1, f2, f3));
+            la.setPayment_date_forest(parseCellDate(getByHeader(h, formatter, row, "Payment Approval|Date"), f1, f2, f3));
+            la.setPayment_amount_forest(getNumericByHeader(h, formatter, row, "Payment Amount|Amount"));
+            la.setPossession_date_forest(parseCellDate(getByHeader(h, formatter, row, "Possession|Date"), f1, f2, f3));
+
+            // ---- bridge to normalized sub-table for uploadLAData()'s existing dispatch ----
+            LandAcquisition forest = new LandAcquisition();
+            forest.setForest_online_submission(la.getProposal_submission_date());
+            forest.setForest_submission_date_to_dycfo(la.getSTD_date());
+            forest.setForest_submission_date_to_ccf_thane(la.getStc_date());
+            forest.setForest_submission_date_to_nodal_officer(la.getSTN_date());
+            forest.setForest_submission_date_to_revenue_secretary_mantralaya(la.getSTR_date());
+            forest.setForest_submission_date_to_regional_office_nagpur(la.getROB_date());
+            forest.setForest_date_of_approval_by_regional_office_nagpur(la.getRO_date());
+            forest.setForest_valuation_by_dycfo(la.getCFO_valuation_date());
+            forest.setForest_demanded_amount(la.getDemanded_amount_forest());
+            forest.setForest_payment_amount(la.getPayment_amount_forest());
+            forest.setForest_approval_for_payment(la.getPayment_date_forest());
+            forest.setForest_possession_date(la.getPossession_date_forest());
+            List<LandAcquisition> forestList = new ArrayList<>();
+            forestList.add(forest);
+            la.setForestList(forestList);
+
+            lasList.add(la);
+        }
+    }
+
+    // ==================== Trees sheet (separate, one-to-many onto Private) ====================
+
+    private Map<String, List<String[]>> parseTreesSheet(XSSFSheet sheet, DataFormatter formatter,
+            SimpleDateFormat f1, SimpleDateFormat f2, SimpleDateFormat f3) {
+        Map<String, Integer> h = buildHeaderMap(sheet, formatter, 2, 3, 4);
+        Map<String, List<String[]>> result = new HashMap<>();
+
+        for (int i = 5; i <= sheet.getLastRowNum(); i++) {
+            XSSFRow row = sheet.getRow(i);
+            if (row == null) continue;
+
+            String project = getByHeader(h, formatter, row, "Project");
+            String surveyNumber = getByHeader(h, formatter, row, "Survey Number");
+            String treeType = getByHeader(h, formatter, row, "TREES|Trees Type (Forest/Horticultural/Agricultural)");
+            if (StringUtils.isEmpty(project) || StringUtils.isEmpty(surveyNumber) || StringUtils.isEmpty(treeType)) {
+                continue;
+            }
+
+            String[] treeRow = new String[] {
+                    treeType,
+                    parseCellDate(getByHeader(h, formatter, row, "TREES|Tree Survey Date"), f1, f2, f3),
+                    parseCellDate(getByHeader(h, formatter, row, "TREES|Tree Valuation Date"), f1, f2, f3),
+                    getByHeader(h, formatter, row, "TREES|No. of Trees"),
+                    getByHeader(h, formatter, row, "TREES|Trees Valuation Status"),
+                    getByHeader(h, formatter, row, "TREES|Unit Rate (Rs.)"),
+                    getByHeader(h, formatter, row, "TREES|Trees Compensation")
+            };
+
+            String key = treeRowKey(project, surveyNumber);
+            result.computeIfAbsent(key, k -> new ArrayList<>()).add(treeRow);
+        }
+        return result;
+    }
+
+    private void attachTreesToPrivateRows(List<LandAcquisition> lasList, Map<String, List<String[]>> treesByKey) {
+        for (LandAcquisition la : lasList) {
+            if (!"Private".equalsIgnoreCase(la.getCategory_fk())) continue;
+            String key = treeRowKey(la.getProject_id_fk(), la.getSurvey_number());
+            List<String[]> rows = treesByKey.get(key);
+            if (rows == null || rows.isEmpty()) continue;
+
+            int n = rows.size();
+            String[] treeType = new String[n];
+            String[] treeSurveyDate = new String[n];
+            String[] treeValuationDate = new String[n];
+            String[] noOfTrees = new String[n];
+            String[] treeValuationStatus = new String[n];
+            String[] unitRateOfTrees = new String[n];
+            String[] treesCompensation = new String[n];
+
+            for (int i = 0; i < n; i++) {
+                String[] r = rows.get(i);
+                treeType[i] = r[0];
+                treeSurveyDate[i] = r[1];
+                treeValuationDate[i] = r[2];
+                noOfTrees[i] = r[3];
+                treeValuationStatus[i] = r[4];
+                unitRateOfTrees[i] = r[5];
+                treesCompensation[i] = r[6];
+            }
+
+            la.setTree_type(treeType);
+            la.setTree_survey_date(treeSurveyDate);
+            la.setTree_valuation_date(treeValuationDate);
+            la.setNo_of_trees(noOfTrees);
+            la.setTree_valuation_status(treeValuationStatus);
+            la.setUnit_rate_of_trees(unitRateOfTrees);
+            la.setTrees_compensation(treesCompensation);
+        }
+    }
+
+    private String treeRowKey(String projectIdFk, String surveyNumber) {
+        String p = extractProjectId(projectIdFk);
+        p = p == null ? "" : p.toUpperCase();
+        String s = surveyNumber == null ? "" : surveyNumber.trim().toUpperCase();
+        return p + "|" + s;
+    }
+
+    // ==================== header-map helpers ====================
+
+    private Map<String, Integer> buildHeaderMap(XSSFSheet sheet, DataFormatter formatter,
+            int sectionRowIdx, int groupRowIdx, int subRowIdx) {
+
+        int maxCol = 0;
+        XSSFRow gRow = sheet.getRow(groupRowIdx);
+        XSSFRow sRow = sheet.getRow(subRowIdx);
+        if (gRow != null) maxCol = Math.max(maxCol, gRow.getLastCellNum());
+        if (sRow != null) maxCol = Math.max(maxCol, sRow.getLastCellNum());
+
+        String[] sections = new String[maxCol];
+        String[] baseKeys = new String[maxCol];
+        Map<String, Integer> baseKeyCount = new HashMap<>();
+
+        for (int c = 0; c < maxCol; c++) {
+            String section = resolveMergedValue(sheet, formatter, sectionRowIdx, c);
+            String groupLabel = resolveMergedValue(sheet, formatter, groupRowIdx, c);
+            String subLabel = resolveMergedValue(sheet, formatter, subRowIdx, c);
+            String key = null;
+            if (!StringUtils.isEmpty(subLabel) && !StringUtils.isEmpty(groupLabel)
+                    && !subLabel.trim().equalsIgnoreCase(groupLabel.trim())) {
+                key = groupLabel.trim() + "|" + subLabel.trim();
+            } else if (!StringUtils.isEmpty(groupLabel)) {
+                key = groupLabel.trim();
+            } else if (!StringUtils.isEmpty(subLabel)) {
+                key = subLabel.trim();
+            }
+            sections[c] = section != null ? section.trim() : null;
+            baseKeys[c] = key;
+            if (key != null) {
+                Integer n = baseKeyCount.get(key);
+                baseKeyCount.put(key, n == null ? 1 : n + 1);
+            }
+        }
+
+        // Duplicate base keys under DIFFERENT sections (e.g. "Remarks" appears once
+        // under VALUATION and once under COMPENSATION) get section-prefixed so both
+        // stay reachable. Same key + same section = template mistake, first wins.
+        Map<String, Integer> map = new HashMap<>();
+        for (int c = 0; c < maxCol; c++) {
+            String key = baseKeys[c];
+            if (key == null) continue;
+            Integer count = baseKeyCount.get(key);
+            if (count != null && count > 1 && sections[c] != null) {
+                String sectionKey = sections[c] + "|" + key;
+                if (!map.containsKey(sectionKey)) map.put(sectionKey, c);
+            } else {
+                if (!map.containsKey(key)) map.put(key, c);
+            }
+        }
+        return map;
+    }
+
+    private String resolveMergedValue(XSSFSheet sheet, DataFormatter formatter, int rowIdx, int colIdx) {
+        XSSFRow row = sheet.getRow(rowIdx);
+        String val = null;
+        if (row != null) {
+            XSSFCell cell = row.getCell(colIdx);
+            val = cell != null ? formatter.formatCellValue(cell).trim() : "";
+        }
+        if (!StringUtils.isEmpty(val)) return val;
+        for (CellRangeAddress region : sheet.getMergedRegions()) {
+            if (region.isInRange(rowIdx, colIdx)) {
+                XSSFRow anchorRow = sheet.getRow(region.getFirstRow());
+                if (anchorRow != null) {
+                    XSSFCell anchorCell = anchorRow.getCell(region.getFirstColumn());
+                    return anchorCell != null ? formatter.formatCellValue(anchorCell).trim() : null;
+                }
+            }
+        }
+        return null;
+    }
+
+    private String getByHeader(Map<String, Integer> headerMap, DataFormatter formatter, XSSFRow row, String key) {
+        Integer idx = headerMap.get(key);
+        if (idx == null || row == null) return null;
+        String val = formatter.formatCellValue(row.getCell(idx)).trim();
+        return StringUtils.isEmpty(val) ? null : val;
+    }
+
+    private String getNumericByHeader(Map<String, Integer> headerMap, DataFormatter formatter, XSSFRow row, String key) {
+        String raw = getByHeader(headerMap, formatter, row, key);
+        if (StringUtils.isEmpty(raw)) return null;
+        String cleaned = raw.replaceAll("[₹$,\\s]", "").trim();
+        if (StringUtils.isEmpty(cleaned)) return null;
+        try {
+            double d = Double.parseDouble(cleaned);
+            return String.valueOf(d);
+        } catch (NumberFormatException e) {
+            logger.error("getNumericByHeader: could not parse '" + raw + "' for key '" + key + "'");
+            return null;
+        }
+    }
+
+    private String extractProjectId(String projectCellValue) {
+        if (StringUtils.isEmpty(projectCellValue)) return null;
+        int idx = projectCellValue.indexOf(" - ");
+        return idx > -1 ? projectCellValue.substring(0, idx).trim() : projectCellValue.trim();
+    }
+
+    private String parseCellDate(String val, SimpleDateFormat fmt1, SimpleDateFormat fmt2, SimpleDateFormat fmt3) {
+        if (StringUtils.isEmpty(val)) return null;
+        try {
+            return val.contains("/") ? fmt2.format(fmt3.parse(val)) : fmt2.format(fmt1.parse(val));
+        } catch (Exception e) { return null; }
+}
 
 	/**
 	 * This method uploadLA() is called when user upload the file

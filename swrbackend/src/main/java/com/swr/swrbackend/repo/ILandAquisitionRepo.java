@@ -9,6 +9,8 @@ import com.swr.swrbackend.reference.model.LandAcquisitionProcess;
 public interface ILandAquisitionRepo {
 
 	public List<LandAcquisition> getLandSectionDetails(LandAcquisition obj) throws Exception;
+	
+	public List<LandAcquisition> getAllLandSectionDetailsForTemplate() throws Exception;
 
 	public List<LandAcquisition> getLandAcquisitionList(LandAcquisition obj, int startIndex, int offset, String searchParameter) throws Exception;
 

@@ -83,6 +83,8 @@ public interface LandAcquisitionDao {
 	LandAcquisitionProcess getLandAcquisitionProcessForm(LandAcquisitionProcess obj);
 
 	List<LandAcquisitionProcess> getLandProcessProjectsList(LandAcquisitionProcess obj) throws Exception;
+	
+	List<LandAcquisition> getLandCategoryList() throws Exception;
 
 
 }

@@ -901,6 +901,36 @@ export default function LandAcquisitionForm() {
   }, [talukaWatch, villageWatch, landSectionData]);
 
   const { fields: attachmentsFields, append: appendAttachments, remove: removeAttachments } = useFieldArray({ control, name: "attachments" });
+  
+  // Backend JSON keys don't always match this form's registered field names
+  // (Jackson's default serializer collapses leading-capital runs to lowercase,
+  // e.g. STD_date -> std_date; a few fields also have genuinely different names
+  // between the two sides). This maps backend-key -> form-field-name explicitly
+  // rather than relying on a global serialization change.
+  const FIELD_KEY_REMAP = {
+    // Forest
+    std_date: "STD_date",
+    stc_date: "STC_date",
+    stn_date: "STN_date",
+    str_date: "STR_date",
+    tr_date: "TR_date",
+    rob_date: "ROB_date",
+    ro_date: "RO_date",
+    cfo_valuation_date: "CFO_valuation_date",
+    valuation_amount_forest: "Valuation_Amount",
+    verification_date: "Verification_date",
+    clearance_date: "Clearance_date",
+    payment_date_forest: "Payment_date",
+    possession_date_forest: "Possession_date",
+
+    // Government
+    noc_date: "NOC_date",
+    transfer_date: "Transfer_date",
+    payment_date_govt: "Payment_date_govt",
+    amount_Paid_govt: "Amount_Paid_govt",
+    proposalSubmission_date: "ProposalSubmission_date",
+    payment_Approval_date: "Payment_Approval_date",
+  };
 
   const formatDate = (dateStr) => {
     if (!dateStr) return "";
@@ -956,7 +986,8 @@ export default function LandAcquisitionForm() {
 		Object.entries(record).forEach(([key, value]) => {
 		  if (NON_FORM_KEYS.has(key)) return;
 		  if (value !== null && value !== undefined && value !== "" && typeof value !== "object") {
-		    setValue(key, typeof value === "string" && value.match(/^\d{2}-\d{2}-\d{4}$/) ? formatDate(value) : value);
+		    const formKey = FIELD_KEY_REMAP[key] || key;
+		    setValue(formKey, typeof value === "string" && value.match(/^\d{2}-\d{2}-\d{4}$/) ? formatDate(value) : value);
 		  }
 		});
         const proj   = projectOptions.find(p => p.value === record.project_id_fk);
