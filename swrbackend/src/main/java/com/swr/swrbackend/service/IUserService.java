@@ -87,5 +87,7 @@ public interface IUserService {
 	            String[] rfiValidate,
 	            String[] rfiView,
 	            String[] rfiContractScope) throws Exception;
+
+		List<RfiPermissionDTO> getRfiPermissions(String user_id);
 	 
 }
