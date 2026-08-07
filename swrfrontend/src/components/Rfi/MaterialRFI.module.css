@@ -1,0 +1,271 @@
+/* MaterialRFI.module.css — matches dashboard theme */
+
+.pageWrapper {
+    padding: 24px 32px;
+    background: #F3F4F6;
+    min-height: 100%;
+}
+
+.formCard {
+    background: #ffffff;
+    border: 1px solid #E5E7EB;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(16, 30, 54, 0.06);
+    padding: 32px 40px;
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+.title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #111827;
+    margin: 0 0 28px;
+    padding-bottom: 14px;
+    border-bottom: 2px solid #1E3A5F;
+    display: inline-block;
+}
+
+/* ── grid of fields ── */
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    column-gap: 32px;
+    row-gap: 22px;
+    margin-bottom: 24px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+}
+
+.fieldLabel {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: #6B7280;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+}
+
+.underlineInput,
+.underlineSelect {
+    border: 1px solid #D1D5DB;
+    border-radius: 8px;
+    background: #ffffff;
+    padding: 9px 12px;
+    font-size: 13px;
+    color: #111827;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.underlineSelect {
+    cursor: pointer;
+}
+
+.underlineInput:focus,
+.underlineSelect:focus {
+    border-color: #1E3A5F;
+    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
+}
+
+/* ── multi-select material box ── */
+
+.multiSelectBox {
+    border: 1px solid #D1D5DB;
+    border-radius: 8px;
+    background: #F9FAFB;
+    padding: 10px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    max-height: 90px;
+    overflow-y: auto;
+}
+
+.multiSelectOption {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: #374151;
+    cursor: pointer;
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+.multiSelectOption input {
+    accent-color: #1E3A5F;
+    cursor: pointer;
+}
+
+.multiSelectPlaceholder {
+    font-size: 12px;
+    color: #9CA3AF;
+}
+
+/* ── description ── */
+
+.descriptionWrap {
+    margin-bottom: 28px;
+}
+
+.descriptionBox {
+    width: 100%;
+    max-width: 420px;
+    border: 1px solid #D1D5DB;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #111827;
+    resize: vertical;
+    font-family: inherit;
+    background: #ffffff;
+}
+
+.descriptionBox:focus {
+    outline: none;
+    border-color: #1E3A5F;
+    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
+}
+
+/* ── material table ── */
+
+.materialTable {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 28px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #E5E7EB;
+}
+
+.materialTable thead tr {
+    background: #1E3A5F;
+}
+
+.materialTable th {
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    padding: 11px 16px;
+    text-align: left;
+}
+
+.colSNo {
+    width: 70px;
+    text-align: center;
+}
+
+.materialTable td {
+    padding: 12px 16px;
+    font-size: 13px;
+    color: #111827;
+    background: #ffffff;
+    border-bottom: 1px solid #F3F4F6;
+}
+
+.materialTable tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.materialTable tbody tr:hover td {
+    background: #F0F9FF;
+}
+
+.qtyInput {
+    width: 100%;
+    border: 1px solid #D1D5DB;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    background: #ffffff;
+}
+
+.qtyInput:focus {
+    outline: none;
+    border-color: #1E3A5F;
+    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
+}
+
+.emptyRow {
+    text-align: center;
+    color: #9CA3AF;
+    font-style: italic;
+    padding: 22px !important;
+    background: #F9FAFB !important;
+    font-size: 13px !important;
+}
+
+/* ── action buttons ── */
+
+.actionsRow {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.btnCreate {
+    background: #1E3A5F;
+    color: #fff;
+    border: none;
+    padding: 9px 26px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.btnCreate:hover {
+    background: #162d4a;
+}
+
+.btnCancel {
+    background: #fff;
+    color: #374151;
+    border: 1px solid #D1D5DB;
+    padding: 9px 26px;
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.btnCancel:hover {
+    background: #F9FAFB;
+}
+
+.btnCreate:disabled,
+.btnCancel:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* ── responsive ── */
+
+@media (max-width: 900px) {
+    .grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 560px) {
+    .grid {
+        grid-template-columns: 1fr;
+    }
+    .formCard {
+        padding: 24px 20px;
+    }
+    .actionsRow {
+        justify-content: stretch;
+    }
+    .btnCreate,
+    .btnCancel {
+        flex: 1;
+    }
+}
