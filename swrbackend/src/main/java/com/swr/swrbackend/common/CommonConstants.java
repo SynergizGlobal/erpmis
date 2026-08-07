@@ -95,7 +95,7 @@ public class CommonConstants {
 	public final static String RR_UPLOADED_FILE_SAVING_PATH = base_path+"/RR_UPLOADED_FILES/";
 	public final static String WORK_CHAINAGES_UPLOADED_FILE_SAVING_PATH = base_path+"/PROJECTS/UPLOADS/";
 	
-	public final static String UTILITY_UPLOADED_FILE_SAVING_PATH = base_path+"/UTILITY_UPLOADED_FILES/";
+	public final static String UTILITY_UPLOADED_FILE_SAVING_PATH = "C:/Development/nginx-1.9.9/html/swrpmis"+"/UTILITY_UPLOADED_FILES/";
 
 	/*********** LOCAL ****************************************************/	
 	/*public static String DIRECTORY_PATH = "E:";

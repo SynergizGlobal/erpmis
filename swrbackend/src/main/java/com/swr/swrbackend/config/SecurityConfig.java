@@ -16,13 +16,16 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
         http
-            // Enable CORS using WebConfig
             .cors(Customizer.withDefaults())
 
-            // Disable CSRF
             .csrf(csrf -> csrf.disable())
 
-            // Authorization
+            .headers(headers ->
+                headers.frameOptions(frameOptions ->
+                    frameOptions.disable()
+                )
+            )
+
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
                     "/login",
@@ -30,8 +33,6 @@ public class SecurityConfig {
                     "/api/test",
                     "/api/public/**"
                 ).permitAll()
-
-                // TEMPORARY: allow all requests while developing
                 .anyRequest().permitAll()
             )
 

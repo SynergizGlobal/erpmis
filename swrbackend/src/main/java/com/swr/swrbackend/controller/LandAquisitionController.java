@@ -4857,9 +4857,7 @@ public class LandAquisitionController {
 						System.out.println("=== HEADER ROW NULL? " + (headerRow == null) + " ===");
 						// checking given file format
 						if (headerRow != null) {
-							System.out.println("=== COLUMN COUNT: " + headerRow.getLastCellNum() + " ===");
-							System.out
-									.println("=== FIRST COLUMN: " + headerRow.getCell(0).getStringCellValue() + " ===");
+
 							List<String> fileFormat = FileFormatModel.getLAFileFormat();
 							List<String> fileFormatLand = FileFormatModel.getLAFileFormatOnlyLandIndentification();
 

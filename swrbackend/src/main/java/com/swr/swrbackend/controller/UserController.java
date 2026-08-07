@@ -45,6 +45,7 @@ import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.FileFormatModel;
 import com.swr.swrbackend.DTO.LandAcquisition;
 import com.swr.swrbackend.DTO.RandRMain;
+import com.swr.swrbackend.DTO.RfiPermissionDTO;
 import com.swr.swrbackend.DTO.Risk;
 import com.swr.swrbackend.DTO.Structure;
 import com.swr.swrbackend.DTO.User;
@@ -411,22 +412,30 @@ public class UserController {
 	}
 	
 	@RequestMapping(value="/ajax/form/get-user/getUser")
-	public Map<String,Object> getUser(@RequestBody User obj,HttpSession session) {
-		Map<String,Object> map = new HashMap<>();
-		try {			
-			User user = userService.getUser(obj);			
-			map.put("usrObj", user);
-			
-			List<User> moduleList = userService.getModuleList(obj);
-			map.put("moduleList", moduleList);
-			
-			
-		} catch (Exception e) {
-			e.printStackTrace();
-			//attributes.addFlashAttribute("error", commonError);
-			logger.error("getUser : " + e.getMessage());
-		}
-		return map;
+	public Map<String,Object> getUser(@RequestBody User obj, HttpSession session) {
+
+	    Map<String,Object> map = new HashMap<>();
+
+	    try {
+
+	        User user = userService.getUser(obj);
+	        map.put("usrObj", user);
+
+	        List<User> moduleList = userService.getModuleList(obj);
+	        map.put("moduleList", moduleList);
+
+	        // Add this
+	        List<RfiPermissionDTO> rfiPermissions =
+	                userService.getRfiPermissions(user.getUser_id());
+
+	        map.put("rfiPermissions", rfiPermissions);
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        logger.error("getUser : " + e.getMessage());
+	    }
+
+	    return map;
 	}
 	
 	@RequestMapping(value="/ajax/form/get-user/getUserReportingToList")
@@ -447,45 +456,67 @@ public class UserController {
 		return map;
 	}
 	
-	@PostMapping(value="/update-user")
-	public ResponseEntity<?> updateUser(@ModelAttribute User obj,HttpSession session) {
-		//ModelAndView model = new ModelAndView();
-		String attributeMsg = null;
-		String attributeKey = null;
-		String user_Id = null;String userName = null;
-		try {
-			//model.setViewName("redirect:/users");
-			com.swr.swrbackend.entity.User uObj = (com.swr.swrbackend.entity.User) session.getAttribute("user");
-			user_Id = uObj.getUserId();
-			userName = uObj.getUserName();
-			
-			String fileDirectory = CommonConstants2.USER_IMAGE_SAVING_PATH ;
-			MultipartFile file = obj.getFileName();
-			if (null != file && !file.isEmpty()){
-				String fileName = file.getOriginalFilename();
-				obj.setUser_image(fileName);
-			}
-			
-			boolean flag = userService.updateUser(obj);
-			if(flag) {
-				if (null != file && !file.isEmpty()){
-					String fileName = file.getOriginalFilename();
-					FileUploads.singleFileSaving(file, fileDirectory, fileName);
-				}
-				attributeKey = "success";
-				attributeMsg = "User updated successfully";
-			}else {
-				attributeKey = "error";
-				attributeMsg = "Updating user is failed. Try again.";
-			}
-		} catch (Exception e) {
-			e.printStackTrace();
-			//attributes.addFlashAttribute("error", commonError);
-			attributeKey = "error";
-			attributeMsg = commonError;
-			logger.error("updateUser : " + e.getMessage());
-		}
-		return ResponseEntity.ok(Map.of(attributeKey,attributeMsg));
+	@PostMapping(value = "/update-user")
+	public ResponseEntity<?> updateUser(
+	        @ModelAttribute User obj,
+	        HttpSession session,
+	        @RequestParam(value = "rfi_type", required = false) String[] rfiTypes,
+	        @RequestParam(value = "rfi_create", required = false) String[] rfiCreate,
+	        @RequestParam(value = "rfi_inspect", required = false) String[] rfiInspect,
+	        @RequestParam(value = "rfi_verify", required = false) String[] rfiVerify,
+	        @RequestParam(value = "rfi_validate", required = false) String[] rfiValidate,
+	        @RequestParam(value = "rfi_view", required = false) String[] rfiView,
+	        @RequestParam(value = "rfi_contract_scope", required = false) String[] rfiContractScope) {
+
+	    String attributeMsg = null;
+	    String attributeKey = null;
+	    String user_Id = null;
+	    String userName = null;
+
+	    try {
+	        com.swr.swrbackend.entity.User uObj =
+	                (com.swr.swrbackend.entity.User) session.getAttribute("user");
+	        user_Id = uObj.getUserId();
+	        userName = uObj.getUserName();
+
+	        String fileDirectory = CommonConstants2.USER_IMAGE_SAVING_PATH;
+	        MultipartFile file = obj.getFileName();
+	        if (null != file && !file.isEmpty()) {
+	            String fileName = file.getOriginalFilename();
+	            obj.setUser_image(fileName);
+	        }
+
+	        boolean flag = userService.updateUser(obj);
+	        if (flag) {
+
+	            // FIX: save RFI permissions on update too, same call addUser makes
+	            userService.saveRfiPermissions(
+	                    obj.getUser_id(),
+	                    rfiTypes,
+	                    rfiCreate,
+	                    rfiInspect,
+	                    rfiVerify,
+	                    rfiValidate,
+	                    rfiView,
+	                    rfiContractScope);
+
+	            if (null != file && !file.isEmpty()) {
+	                String fileName = file.getOriginalFilename();
+	                FileUploads.singleFileSaving(file, fileDirectory, fileName);
+	            }
+	            attributeKey = "success";
+	            attributeMsg = "User updated successfully";
+	        } else {
+	            attributeKey = "error";
+	            attributeMsg = "Updating user is failed. Try again.";
+	        }
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        attributeKey = "error";
+	        attributeMsg = commonError;
+	        logger.error("updateUser : " + e.getMessage());
+	    }
+	    return ResponseEntity.ok(Map.of(attributeKey, attributeMsg));
 	}
 	
 
@@ -528,11 +559,15 @@ public class UserController {
 	    String attributeKey = "";
 	    String attributeMsg = "";
 	    try {
-	        //userId = (String) session.getAttribute("USER_ID");userName = (String) session.getAttribute("USER_NAME");
-	        //view.setViewName("redirect:/users");
-	        com.swr.swrbackend.entity.User uObj = (com.swr.swrbackend.entity.User) session.getAttribute("user");
-	        userId = uObj.getUserId();
-	        userName = uObj.getUserName();
+	    	com.swr.swrbackend.entity.User uObj = (com.swr.swrbackend.entity.User) session.getAttribute("user");
+
+	    	if (uObj == null) {
+	    	    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+	    	    return;
+	    	}
+
+	    	userId = uObj.getUserId();
+	    	userName = uObj.getUserName();
 	        dataList = userService.getUsersExportList(user);  
 	        if(dataList != null && dataList.size() > 0){
 	            XSSFWorkbook  workBook = new XSSFWorkbook ();
@@ -565,23 +600,23 @@ public class UserController {
 	                cell.setCellStyle(yellowStyle);
 	                cell.setCellValue(firstHeaderStringArr[i]);
 	            }
-	            short rowNo = 1;
+	            int rowNo = 1;
 	            for (User obj : dataList) {
 	                XSSFRow row = sheet.createRow(rowNo);
-	                row.createCell((short)0).setCellValue(obj.getUser_id());
-	                row.createCell((short)1).setCellValue(obj.getUser_name());
-	                row.createCell((short)2).setCellValue(obj.getDesignation());
-	                row.createCell((short)3).setCellValue(obj.getDepartment_name());
-	                row.createCell((short)4).setCellValue(obj.getReporting_to_designation());
+	                row.createCell(0).setCellValue(obj.getUser_id() != null ? obj.getUser_id() : "");
+	                row.createCell(1).setCellValue(obj.getUser_name() != null ? obj.getUser_name() : "");
+	                row.createCell(2).setCellValue(obj.getDesignation() != null ? obj.getDesignation() : "");
+	                row.createCell(3).setCellValue(obj.getDepartment_name() != null ? obj.getDepartment_name() : "");
+	                row.createCell(4).setCellValue(obj.getReporting_to_designation() != null ? obj.getReporting_to_designation() : "");
 	                
-	                row.createCell((short)5).setCellValue(obj.getEmail_id());
-	                row.createCell((short)6).setCellValue(obj.getMobile_number());
-	                row.createCell((short)7).setCellValue(obj.getUser_type_fk());
-	                row.createCell((short)8).setCellValue(obj.getUser_role_name_fk());
+	                row.createCell(5).setCellValue(obj.getEmail_id() != null ? obj.getEmail_id() : "");
+	                row.createCell(6).setCellValue(obj.getMobile_number() != null ? obj.getMobile_number() : 0);
+	                row.createCell(7).setCellValue(obj.getUser_type_fk() != null ? obj.getUser_type_fk() : "");
+	                row.createCell(8).setCellValue(obj.getUser_role_name_fk() != null ? obj.getUser_role_name_fk() : "");
 	                
 	                rowNo++;
 	            }
-	            for(int columnIndex = 0; columnIndex < dataList.size(); columnIndex++) {
+	            for(int columnIndex = 0; columnIndex < firstHeaderStringArr.length; columnIndex++) {
 	                sheet.setColumnWidth(columnIndex, 25 * 200);
 	            }
 	            DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd-HHmmss");
@@ -590,7 +625,6 @@ public class UserController {
 	            
 	            try{
 	                response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-	                response.setContentType("application/vnd.ms-excel");
 	                // add response header
 	                response.addHeader("Content-Disposition", "attachment; filename=" + fileName+".xlsx");
 	                
@@ -644,16 +678,16 @@ public class UserController {
 		style.setWrapText(isWrapText);
 		
 		Font font = workBook.createFont();
-        //font.setColor(HSSFColor.HSSFColorPredefined.WHITE.getIndex());
-        font.setFontHeightInPoints((short)fontSize);  
-        font.setFontName(fontName);  //"Times New Roman"
-        
-        font.setItalic(isItalicText); 
-        font.setBold(isBoldText);
-        // Applying font to the style  
-        style.setFont(font); 
-        
-        return style;
+	    //font.setColor(HSSFColor.HSSFColorPredefined.WHITE.getIndex());
+	    font.setFontHeightInPoints((short)fontSize);  
+	    font.setFontName(fontName);  //"Times New Roman"
+	    
+	    font.setItalic(isItalicText); 
+	    font.setBold(isBoldText);
+	    // Applying font to the style  
+	    style.setFont(font); 
+	    
+	    return style;
 	}
 	
 	@PostMapping(value = "/upload-users")

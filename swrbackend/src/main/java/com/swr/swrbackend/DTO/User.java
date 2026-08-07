@@ -22,7 +22,7 @@ public class User {
 	private String confirmPassword;
 	private String is_password_encrypted,is_test_env_enabled,current_url,decrypted_password;
 	
-	private String reporting_to_name,project_id_fk,reporting_to_designation,department,department_name,user_access_type,responsible_people_id_fk,user_access_table,user_id_fk,user_type_fk,loginCount,Structure,
+	private String reporting_to_name,organization,project_id_fk,reporting_to_designation,department,department_name,user_access_type,responsible_people_id_fk,user_access_table,user_id_fk,user_type_fk,loginCount,Structure,
 	last_login,number_of_logins,user_role_name,user_access_type_fk,access_value,contract_id,contract_name,module_name,work_id,work_id_fk,work_name,
 	access_value_id,access_value_name,user_role_code,last7DaysLogins,last30DaysLogins,login_event_date,login_event_type,login_event_type_fk,single_login_session_id,OTP,
 	from_date,to_date,Created_by_user_id_fk,contract_short_name,contract_id_fk,contract_permission_checkbox,execution_permission_checkbox,risk_permission_checkbox
