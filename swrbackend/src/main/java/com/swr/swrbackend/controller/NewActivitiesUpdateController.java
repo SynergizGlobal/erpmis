@@ -747,17 +747,36 @@ public class NewActivitiesUpdateController {
 	}	
 	
 	
-	@RequestMapping(value = "/ajax/getNewActivitiesUpdateActivitiesList", method = {RequestMethod.GET,RequestMethod.POST},produces=MediaType.APPLICATION_JSON_VALUE)
+	@RequestMapping(
+	        value = "/ajax/getNewActivitiesUpdateActivitiesList",
+	        method = RequestMethod.POST,
+	        produces = MediaType.APPLICATION_JSON_VALUE
+	)
 	@ResponseBody
-	public List<StripChart> getAcivitiesBulkActivitiesList(@ModelAttribute StripChart obj){
-		List<StripChart> activities = null;
-		try{
-			activities = newActivitiesUpdateService.getAcivitiesBulkActivitiesList(obj);	
-		}catch(Exception e){
-			e.printStackTrace();
-			logger.error("getAcivitiesBulkActivitiesList() : "+e.getMessage());
-		}
-		return activities;
+	public List<StripChart> getAcivitiesBulkActivitiesList(
+	        @RequestBody StripChart obj) {
+
+	    List<StripChart> activities = null;
+
+	    try {
+
+	        System.out.println("========== ACTIVITIES REQUEST ==========");
+	        System.out.println("contract_id_fk              = [" + obj.getContract_id_fk() + "]");
+	        System.out.println("strip_chart_component      = [" + obj.getStrip_chart_component() + "]");
+	        System.out.println("strip_chart_component_id   = [" + obj.getStrip_chart_component_id() + "]");
+	        System.out.println("strip_chart_structure      = [" + obj.getStrip_chart_structure_id_fk() + "]");
+	        System.out.println("structure_type_fk          = [" + obj.getStructure_type_fk() + "]");
+	        System.out.println("========================================");
+
+	        activities = newActivitiesUpdateService
+	                .getAcivitiesBulkActivitiesList(obj);
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        logger.error("getAcivitiesBulkActivitiesList() : " + e.getMessage());
+	    }
+
+	    return activities;
 	}
 	
 	@RequestMapping(value = "/ajax/getNewActivitiesUpdateDetails", method = {RequestMethod.GET,RequestMethod.POST},produces=MediaType.APPLICATION_JSON_VALUE)

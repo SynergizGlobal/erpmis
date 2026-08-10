@@ -74,5 +74,6 @@ public interface NewActivitiesUpdateService {
 	public List<StripChart> bindData(StripChart obj) throws Exception;
 
 	public List<StripChart> getLastUpdateRows(StripChart obj) throws Exception;
+
 	
 }
