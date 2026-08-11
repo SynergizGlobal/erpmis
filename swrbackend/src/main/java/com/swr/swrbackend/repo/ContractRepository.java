@@ -3207,6 +3207,24 @@ public class ContractRepository implements IContractRepo {
 		}
 	}
 
+	
+	private java.sql.Date parseSqlDate(String dateValue) throws Exception {
+	    if (dateValue == null || dateValue.trim().isEmpty()) {
+	        return null;
+	    }
+
+	    // Adjust these formats according to the actual value coming from frontend.
+	    // Example: 2026-08-27
+	    try {
+	        return java.sql.Date.valueOf(dateValue.trim());
+	    } catch (IllegalArgumentException e) {
+	        // If your frontend sends dd-MM-yyyy
+	        java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("dd-MM-yyyy");
+	        sdf.setLenient(false);
+	        java.util.Date parsed = sdf.parse(dateValue.trim());
+	        return new java.sql.Date(parsed.getTime());
+	    }
+	}
 	@Override
 	public String updateContract(Contract contract) throws Exception {
 		Connection con = null;
@@ -3759,84 +3777,135 @@ public class ContractRepository implements IContractRepo {
 						arraySize = contract.getMilestone_ids().length;
 					}
 				}
-				if (!StringUtils.isEmpty(contract.getMilestone_ids()) && contract.getMilestone_ids().length > 0
-						&& !StringUtils.isEmpty(contract.getMilestone_dates())
-						&& contract.getMilestone_dates().length > 0) {
-					for (int i = 0; i < arraySize; i++) {
-						String mId = null;
-						if (!StringUtils.isEmpty(contract.getContract_milestones_ids())
-								&& contract.getContract_milestones_ids().length > 0) {
-							mId = contract.getContract_milestones_ids()[i];
-						}
-						if (!StringUtils.isEmpty(mId)) {
-							int t = 1;
-							if (contract.getMilestone_ids().length > 0
-									&& !StringUtils.isEmpty(contract.getMilestone_ids()[i])
-									&& contract.getMilestone_dates().length > 0
-									&& !StringUtils.isEmpty(contract.getMilestone_dates()[i])) {
-								updateStmt.setString(t++,
-										(contract.getMilestone_ids().length > 0) ? contract.getMilestone_ids()[i]
-												: null);
-								updateStmt.setString(t++,
-										(contract.getMilestone_names().length > 0) ? contract.getMilestone_names()[i]
-												: null);
-								updateStmt.setString(t++,
-										DateParser.parse((contract.getMilestone_dates().length > 0)
-												? contract.getMilestone_dates()[i]
-												: null));
-								updateStmt.setString(t++,
-										DateParser.parse(
-												(contract.getActual_dates().length > 0) ? contract.getActual_dates()[i]
-														: null));
-								updateStmt.setString(t++,
-										(contract.getRevisions().length > 0) ? contract.getRevisions()[i] : null);
-								updateStmt.setString(t++,
-										(contract.getMile_remarks().length > 0) ? contract.getMile_remarks()[i] : null);
-								updateStmt.setString(t++, CommonConstants.ACTIVE);
-								updateStmt.setString(t++,
-										(contract.getContract_milestones_ids().length > 0)
-												? contract.getContract_milestones_ids()[i]
-												: null);
-								updateStmt.addBatch();
-							}
-						} else {
-							int k = 1;
-							if (contract.getMilestone_ids().length > 0
-									&& !StringUtils.isEmpty(contract.getMilestone_ids()[i])
-									&& contract.getMilestone_dates().length > 0
-									&& !StringUtils.isEmpty(contract.getMilestone_dates()[i])) {
-								stmt.setString(k++,
-										(contract.getMilestone_ids().length > 0) ? contract.getMilestone_ids()[i]
-												: null);
-								stmt.setString(k++,
-										(contract.getMilestone_names().length > 0) ? contract.getMilestone_names()[i]
-												: null);
-								stmt.setString(k++,
-										DateParser.parse((contract.getMilestone_dates().length > 0)
-												? contract.getMilestone_dates()[i]
-												: null));
-								stmt.setString(k++,
-										DateParser.parse(
-												(contract.getActual_dates().length > 0) ? contract.getActual_dates()[i]
-														: null));
-								stmt.setString(k++,
-										(contract.getRevisions().length > 0) ? contract.getRevisions()[i] : null);
-								stmt.setString(k++,
-										(contract.getMile_remarks().length > 0) ? contract.getMile_remarks()[i] : null);
-								stmt.setString(k++, contract.getContract_id());
-								stmt.setString(k++, CommonConstants.ACTIVE);
-								stmt.addBatch();
-								// stmt.executeUpdate();
+				if (!StringUtils.isEmpty(contract.getMilestone_ids())
+				        && contract.getMilestone_ids().length > 0
+				        && !StringUtils.isEmpty(contract.getMilestone_dates())
+				        && contract.getMilestone_dates().length > 0) {
 
-							}
-						}
-					}
+				    for (int i = 0; i < arraySize; i++) {
+
+				        String mId = null;
+
+				        if (!StringUtils.isEmpty(contract.getContract_milestones_ids())
+				                && contract.getContract_milestones_ids().length > 0) {
+
+				            mId = contract.getContract_milestones_ids()[i];
+				        }
+
+				        // =========================
+				        // UPDATE EXISTING MILESTONE
+				        // =========================
+				        if (!StringUtils.isEmpty(mId)) {
+
+				            int t = 1;
+
+				            if (contract.getMilestone_ids().length > 0
+				                    && !StringUtils.isEmpty(contract.getMilestone_ids()[i])
+				                    && contract.getMilestone_dates().length > 0
+				                    && !StringUtils.isEmpty(contract.getMilestone_dates()[i])) {
+
+				                updateStmt.setString(t++,
+				                        contract.getMilestone_ids()[i]);
+
+				                updateStmt.setString(t++,
+				                        contract.getMilestone_names().length > 0
+				                                ? contract.getMilestone_names()[i]
+				                                : null);
+
+				                // PostgreSQL DATE
+				                updateStmt.setDate(t++,
+				                        parseSqlDate(contract.getMilestone_dates()[i]));
+
+				                // PostgreSQL DATE
+				                updateStmt.setDate(t++,
+				                        contract.getActual_dates().length > 0
+				                                ? parseSqlDate(contract.getActual_dates()[i])
+				                                : null);
+
+				                updateStmt.setString(t++,
+				                        contract.getRevisions().length > 0
+				                                ? contract.getRevisions()[i]
+				                                : null);
+
+				                updateStmt.setString(t++,
+				                        contract.getMile_remarks().length > 0
+				                                ? contract.getMile_remarks()[i]
+				                                : null);
+
+				                updateStmt.setString(t++,
+				                        CommonConstants.ACTIVE);
+
+				                updateStmt.setString(t++,
+				                        contract.getContract_milestones_ids().length > 0
+				                                ? contract.getContract_milestones_ids()[i]
+				                                : null);
+
+				                updateStmt.addBatch();
+				            }
+
+				        }
+
+				        // =========================
+				        // INSERT NEW MILESTONE
+				        // =========================
+				        else {
+
+				            int k = 1;
+
+				            if (contract.getMilestone_ids().length > 0
+				                    && !StringUtils.isEmpty(contract.getMilestone_ids()[i])
+				                    && contract.getMilestone_dates().length > 0
+				                    && !StringUtils.isEmpty(contract.getMilestone_dates()[i])) {
+
+				                stmt.setString(k++,
+				                        contract.getMilestone_ids()[i]);
+
+				                stmt.setString(k++,
+				                        contract.getMilestone_names().length > 0
+				                                ? contract.getMilestone_names()[i]
+				                                : null);
+
+				                // PostgreSQL DATE
+				                stmt.setDate(k++,
+				                        parseSqlDate(contract.getMilestone_dates()[i]));
+
+				                // PostgreSQL DATE
+				                stmt.setDate(k++,
+				                        contract.getActual_dates().length > 0
+				                                ? parseSqlDate(contract.getActual_dates()[i])
+				                                : null);
+
+				                stmt.setString(k++,
+				                        contract.getRevisions().length > 0
+				                                ? contract.getRevisions()[i]
+				                                : null);
+
+				                stmt.setString(k++,
+				                        contract.getMile_remarks().length > 0
+				                                ? contract.getMile_remarks()[i]
+				                                : null);
+
+				                stmt.setString(k++,
+				                        contract.getContract_id());
+
+				                stmt.setString(k++,
+				                        CommonConstants.ACTIVE);
+
+				                stmt.addBatch();
+				            }
+				        }
+				    }
 				}
-				c = stmt.executeBatch();
+
+				int[] insertCount = stmt.executeBatch();
 				int[] updateCount = updateStmt.executeBatch();
-				if (stmt != null || updateStmt != null) {
-					stmt.close();
-					updateStmt.close();
+
+				if (stmt != null) {
+				    stmt.close();
+				}
+
+				if (updateStmt != null) {
+				    updateStmt.close();
 				}
 
 				if ((!StringUtils.isEmpty(contract.getRevision_estimated_cost())
@@ -4047,39 +4116,127 @@ public class ContractRepository implements IContractRepo {
 										&& !StringUtils.isEmpty(contract.getRevised_amounts()[i])
 										|| contract.getRevised_docs().length > 0
 												&& !StringUtils.isEmpty(contract.getRevised_docs()[i]))) {
+							// 1. revision_number - VARCHAR
 							stmt.setString(k++,
-									(contract.getRevision_numbers().length > 0) ? contract.getRevision_numbers()[i]
-											: null);
-							stmt.setString(k++,
-									(contract.getRevised_amounts().length > 0) ? contract.getRevised_amounts()[i]
-											: null);
-							stmt.setString(k++, DateParser.parse(
-									(contract.getRevised_docs().length > 0) ? contract.getRevised_docs()[i] : null));
-							/*
-							 * stmt.setString(k++,(contract.getRevision_remarks().length >
-							 * 0)?contract.getRevision_remarks()[i]:null);
-							 */
-							stmt.setString(k++,
-									(contract.getRevision_statuss().length > 0) ? contract.getRevision_statuss()[i]
-											: null);
-							stmt.setString(k++, contract.getContract_id());
-							stmt.setString(k++,
-									(contract.getRevised_amount_unitss().length > 0)
-											? contract.getRevised_amount_unitss()[i]
-											: null);
-							stmt.setString(k++,
-									(contract.getRevision_amounts_statuss().length > 0)
-											? contract.getRevision_amounts_statuss()[i]
-											: null);
-							if (contract.getApproval_by_bank() != null && contract.getApproval_by_bank().length > i) {
+							        contract.getRevision_numbers() != null
+							                && contract.getRevision_numbers().length > i
+							                ? contract.getRevision_numbers()[i]
+							                : null);
 
-								stmt.setString(k++, contract.getApproval_by_bank()[i]);
+
+							// 2. revised_amount - NUMERIC
+							String revisedAmount = null;
+
+							if (contract.getRevised_amounts() != null
+							        && contract.getRevised_amounts().length > i) {
+
+							    revisedAmount = contract.getRevised_amounts()[i];
+							}
+
+							if (!StringUtils.isEmpty(revisedAmount)) {
+							    stmt.setBigDecimal(
+							            k++,
+							            new BigDecimal(revisedAmount.trim())
+							    );
+							} else {
+							    stmt.setNull(k++, java.sql.Types.NUMERIC);
+							}
+
+
+							// 3. revised_doc - PostgreSQL DATE
+							String revisedDoc = null;
+
+							if (contract.getRevised_docs() != null
+							        && contract.getRevised_docs().length > i) {
+
+							    revisedDoc = contract.getRevised_docs()[i];
+							}
+
+							if (!StringUtils.isEmpty(revisedDoc)) {
+
+							    stmt.setDate(
+							            k++,
+							            parseSqlDate(revisedDoc.trim())
+							    );
 
 							} else {
-								stmt.setString(k++, null);
+
+							    stmt.setNull(k++, java.sql.Types.DATE);
 							}
+
+							// 4. action - VARCHAR
 							stmt.setString(k++,
-									(contract.getApprovalByBankDocumentFileNames() != null) ? fileName_new : null);
+							        contract.getRevision_statuss() != null
+							                && contract.getRevision_statuss().length > i
+							                ? contract.getRevision_statuss()[i]
+							                : null
+							);
+
+
+							// 5. contract_id_fk - VARCHAR
+							stmt.setString(k++, contract.getContract_id());
+
+
+							// 6. revised_amount_units - BIGINT
+							String revisedAmountUnits = null;
+
+							if (contract.getRevised_amount_unitss() != null
+							        && contract.getRevised_amount_unitss().length > i) {
+
+							    revisedAmountUnits =
+							            contract.getRevised_amount_unitss()[i];
+							}
+
+							if (!StringUtils.isEmpty(revisedAmountUnits)) {
+
+							    stmt.setLong(
+							            k++,
+							            Long.parseLong(revisedAmountUnits.trim())
+							    );
+
+							} else {
+
+							    stmt.setNull(k++, java.sql.Types.BIGINT);
+							}
+
+
+							// 7. revision_amounts_status - VARCHAR
+							stmt.setString(k++,
+							        contract.getRevision_amounts_statuss() != null
+							                && contract.getRevision_amounts_statuss().length > i
+							                ? contract.getRevision_amounts_statuss()[i]
+							                : null
+							);
+
+
+							// 8. approval_by_bank - VARCHAR
+							if (contract.getApproval_by_bank() != null
+							        && contract.getApproval_by_bank().length > i
+							        && !StringUtils.isEmpty(
+							                contract.getApproval_by_bank()[i])) {
+
+							    stmt.setString(
+							            k++,
+							            contract.getApproval_by_bank()[i]
+							    );
+
+							} else {
+
+							    stmt.setNull(k++, java.sql.Types.VARCHAR);
+							}
+
+
+							// 9. attachment - VARCHAR
+							if (!StringUtils.isEmpty(fileName_new)) {
+
+							    stmt.setString(k++, fileName_new);
+
+							} else {
+
+							    stmt.setNull(k++, java.sql.Types.VARCHAR);
+							}
+
+
 							stmt.addBatch();
 						}
 
