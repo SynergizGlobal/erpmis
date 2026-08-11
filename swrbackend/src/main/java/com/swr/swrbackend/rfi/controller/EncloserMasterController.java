@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.swr.swrbackend.rfi.constants.RfiCategory;
 import com.swr.swrbackend.rfi.dto.CheckListDescriptionDto;
 import com.swr.swrbackend.rfi.dto.CheckListResponse;
 import com.swr.swrbackend.rfi.dto.EnclosureNameDto;
@@ -94,10 +95,14 @@ public class EncloserMasterController {
     
     @GetMapping("/names")
     public ResponseEntity<List<EnclosureNameDto>> getEnclosureNames(
-            @RequestParam(defaultValue = "OPEN") String action) {
-        List<EnclosureNameDto> names = service.getEnclosureNamesByAction(action);
+            @RequestParam RfiCategory rfiCategory) {
+
+        List<EnclosureNameDto> names =
+                service.getEnclosureNamesByCategory(rfiCategory);
+
         return ResponseEntity.ok(names);
     }
+    
 
     @PostMapping("/submit")
     public ResponseEntity<RfiEnclosureMaster> addEnclosure(@RequestBody EnclosureNameDto dto) {
@@ -111,7 +116,7 @@ public class EncloserMasterController {
 
             entity.setEncloserName(dto.getEncloserName());
             entity.setAction(dto.getAction());
-            entity.setRfiType(dto.getRfiType());
+            entity.setRfiCategory(dto.getRfiCategory());
 
         } else {
             entity = new RfiEnclosureMaster();
@@ -120,7 +125,7 @@ public class EncloserMasterController {
 
             entity.setAction(dto.getAction() != null ? dto.getAction() : "OPEN");
 
-            entity.setRfiType(dto.getRfiType());
+            entity.setRfiCategory(dto.getRfiCategory());
         }
 
         RfiEnclosureMaster saved = service.saveEnclosure(entity);
@@ -144,7 +149,7 @@ public class EncloserMasterController {
 
         existing.setEncloserName(dto.getEncloserName());
         existing.setAction(dto.getAction());
-        existing.setRfiType(dto.getRfiType());
+        existing.setRfiCategory(dto.getRfiCategory());
         RfiEnclosureMaster updated = service.saveEnclosure(existing);
 
         return ResponseEntity.ok(updated);

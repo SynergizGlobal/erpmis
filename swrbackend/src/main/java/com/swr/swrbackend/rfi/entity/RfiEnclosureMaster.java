@@ -6,7 +6,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.swr.swrbackend.rfi.constants.RfiType;
+import com.swr.swrbackend.rfi.constants.RfiCategory;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -37,8 +37,8 @@ public class RfiEnclosureMaster {
     
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    @Column(name = "rfi_type")
-    private RfiType rfiType;
+    @Column(name = "rfi_category")
+    private RfiCategory rfiCategory;
 	
 	
 	@OneToMany(mappedBy = "enclosureMasters")

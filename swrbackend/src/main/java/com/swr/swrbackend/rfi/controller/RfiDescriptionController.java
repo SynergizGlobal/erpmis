@@ -33,7 +33,7 @@ public class RfiDescriptionController {
         return repository.save(rfi);
     }
 
-    @PutMapping("Update/{id}")
+    @PutMapping("description/Update/{id}")
     public RfiDescription update(@PathVariable int id, @RequestBody RfiDescription rfiDetails) {
         return repository.findById(id).map(rfi -> {
             rfi.setActivity(rfiDetails.getActivity());
