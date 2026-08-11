@@ -180,7 +180,7 @@ public class LandAquisitionController {
 				pageDisplayLength = Integer.valueOf(request.getParameter("iDisplayLength"));
 				pageNumber = (Integer.valueOf(request.getParameter("iDisplayStart")) / pageDisplayLength) + 1;
 			}
-			// Fetch search parameter
+			// Fetch search parameter sSearch
 			String searchParameter = request.getParameter("sSearch");
 
 			// Fetch Page display length
