@@ -28,6 +28,17 @@ const QuickLinks = () => {
           </a>
         </div>
 
+        <div className={styles.card}>
+          <a
+            href="https://shramsuvidha.gov.in/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={styles.cardButton}
+          >
+            RDSO Drawing Library
+          </a>
+        </div>
+
       </div>
     </div>
   );
