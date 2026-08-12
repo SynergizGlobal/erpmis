@@ -14,6 +14,8 @@ public interface EncloserMasterService {
 
 	 public List<EnclosureNameDto> getEnclosureNamesByCategory(RfiCategory rfiCategory);
 	 
+	    List<EnclosureNameDto> getEnclosureNamesByAction();
+	 
 	    Optional<RfiEnclosureMaster> findById(Long id);
 	    
 	    RfiEnclosureMaster saveEnclosure(RfiEnclosureMaster enclosure);

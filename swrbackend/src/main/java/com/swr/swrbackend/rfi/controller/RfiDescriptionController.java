@@ -3,6 +3,7 @@ package com.swr.swrbackend.rfi.controller;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -12,28 +13,42 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.swr.swrbackend.rfi.dto.RfiDescriptionResponseDto;
 import com.swr.swrbackend.rfi.entity.RfiDescription;
 import com.swr.swrbackend.rfi.repository.RfiDescriptionRepository;
+import com.swr.swrbackend.rfi.service.RfiDescriptionService;
+
+import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/rfi")
 @CrossOrigin(origins = "https://localhost:3000") 
+@RequiredArgsConstructor
 public class RfiDescriptionController {
+	
+	
 
-    @Autowired
-    private RfiDescriptionRepository repository;
+    private final RfiDescriptionRepository repository;
+    
+    private final RfiDescriptionService service;
 
-    @GetMapping("Referenece-Form")
-    public List<RfiDescription> getAll() {
-        return repository.findAll();
+
+    
+    @GetMapping("/get-descriptions")
+    public ResponseEntity<List<RfiDescriptionResponseDto>>
+            getReferenceFormData() {
+
+        return ResponseEntity.ok(
+                service.getReferenceFormData()
+        );
     }
 
-    @PostMapping("send-data")
+    @PostMapping("/description-save")
     public RfiDescription create(@RequestBody RfiDescription rfi) {
         return repository.save(rfi);
     }
 
-    @PutMapping("description/Update/{id}")
+    @PutMapping("/description-update/{id}")
     public RfiDescription update(@PathVariable int id, @RequestBody RfiDescription rfiDetails) {
         return repository.findById(id).map(rfi -> {
             rfi.setActivity(rfiDetails.getActivity());

@@ -25,6 +25,12 @@ public class EncloserMasterServiceImpl implements EncloserMasterService {
 	    public List<RfiEnclosureDTO> getDistinctEncloserNamesByAction(String action) {
 	        return repository.findAllEncloserNameByAction(action);
 	    }
+	 
+	 
+	 @Override
+	 public List<EnclosureNameDto> getEnclosureNamesByAction() {
+	     return repository.findEnclosureNames();
+	 }
 
 	 @Override
 	 public List<EnclosureNameDto> getEnclosureNamesByCategory(

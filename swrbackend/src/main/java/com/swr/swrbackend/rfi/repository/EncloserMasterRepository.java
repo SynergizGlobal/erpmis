@@ -15,6 +15,19 @@ public interface EncloserMasterRepository extends JpaRepository<RfiEnclosureMast
 	@Query("SELECT new com.swr.swrbackend.rfi.dto.RfiEnclosureDTO(e.id, e.encloserName) " +
 	           "FROM RfiEnclosureMaster e WHERE e.action = :action")
 	    List<RfiEnclosureDTO> findAllEncloserNameByAction(@Param("action") String action);
+	
+	
+	@Query("""
+		    SELECT DISTINCT new com.swr.swrbackend.rfi.dto.EnclosureNameDto(
+		        e.id,
+		        e.encloserName,
+		        e.action,
+		        e.rfiCategory
+		    )
+		    FROM RfiEnclosureMaster e
+		    ORDER BY e.encloserName
+		""")
+		List<EnclosureNameDto> findEnclosureNames();
 
 		
 	@Query("""

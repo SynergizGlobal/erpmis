@@ -330,13 +330,13 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 		      </li>
 
 		      <li>
-		        <NavLink to="/rfi/assign-executive">
+		        <NavLink to="/rfi-assign-executive">
 		          Assign Executive
 		        </NavLink>
 		      </li>
 
 		      <li>
-		        <NavLink to="/rfi/reference-form">
+		        <NavLink to="/rfi-inspection-reference-form">
 		          Inspection Reference Form
 		        </NavLink>
 		      </li>

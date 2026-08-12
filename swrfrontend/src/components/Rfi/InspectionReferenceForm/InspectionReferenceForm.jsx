@@ -20,19 +20,15 @@ const InspectionReferenceForm = () => {
 	const [editInputs, setEditInputs] = useState({});
 	const [firstPageIndex, setFirstPageIndex] = useState(0);
 	const [firstSearchInput, setFirstSearchInput] = useState("");
-	const [firstGlobalFilter, setFirstGlobalFilter] = useState("");
 	const [secondPageIndex, setSecondPageIndex] = useState(0);
 	const [secondGlobalFilter, setSecondGlobalFilter] = useState("");
 	const [secondSearchInput, setSecondSearchInput] = useState("");
 	const [thirdTableData, setThirdTableData] = useState([]);
 	const [thirdCurrentPage, setThirdCurrentPage] = useState(1);
-	const [thirdGlobalFilter, setThirdGlobalFilter] = useState("");
 	const [thirdEditInputs, setThirdEditInputs] = useState({});
 	const [thirdPageIndex, setThirdPageIndex] = useState(0);
-	const [thirdEditingSrNo, setThirdEditingSrNo] = useState(null);
 	const [thirdSearchInput, setThirdSearchInput] = useState('');
-	const [tableData, setTableData] = useState([]);
-	const [currentPage, setCurrentPage] = useState(1);
+
 
 
 	const newRowRef = useRef(null);
@@ -558,7 +554,7 @@ const InspectionReferenceForm = () => {
 	    }
 
 	    if (!updatedRfiCategory) {
-	        alert("Please select an RFI Type.");
+	        alert("Please select RFI Category.");
 	        return;
 	    }
 
@@ -679,6 +675,22 @@ const InspectionReferenceForm = () => {
 	};
 
 	const [addRfiEnclosuresOptions, setAddRfiEnclosuresOptions] = useState([]);
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
 
 	// ------------------- ADD ROW -------------------
 	const handleThirdAddRow = () => {
@@ -732,12 +744,55 @@ const InspectionReferenceForm = () => {
 
 	// ------------------- FETCH TABLE DATA -------------------
 	useEffect(() => {
-		if (selectedOption === "third") {
-			fetch(`${API_BASE_URL}/rfi/Referenece-Form`)
-				.then((res) => res.json())
-				.then((data) => {
-					const withSrNo = data.map(
-						(item, index) => ({
+		if (selectedOption !== "third") {
+			return;
+		}
+
+		fetch(`${API_BASE_URL}/rfi/get-descriptions`)
+			.then((res) => {
+				if (!res.ok) {
+					throw new Error(
+						`HTTP error! Status: ${res.status}`
+					);
+				}
+
+				return res.json();
+			})
+			.then((data) => {
+				const withSrNo = (data || []).map(
+					(item, index) => {
+						// Convert enclosureIds:
+						// "21,16" -> [21, 16]
+						const enclosureIds =
+							item.enclosureIds
+								? Array.isArray(
+										item.enclosureIds
+								  )
+									? item.enclosureIds
+											.map(Number)
+											.filter(
+												(id) =>
+													!isNaN(
+														id
+													)
+											)
+									: item.enclosureIds
+											.toString()
+											.split(",")
+											.map((id) =>
+												Number(
+													id.trim()
+												)
+											)
+											.filter(
+												(id) =>
+													!isNaN(
+														id
+													)
+											)
+								: [];
+
+						return {
 							id: item.id,
 
 							sr_no: index + 1,
@@ -751,45 +806,38 @@ const InspectionReferenceForm = () => {
 							rfiDescription:
 								item.rfiDescription || "",
 
-							enclosures: item.enclosures
-								? Array.isArray(
-										item.enclosures
-								  )
-									? item.enclosures.map(
-											Number
-									  )
-									: item.enclosures
-											.split(",")
-											.map((e) =>
-												Number(
-													e.trim()
-												)
-											)
-											.filter(
-												(e) =>
-													!isNaN(
-														e
-													)
-											)
-								: [],
+							// IMPORTANT:
+							// Store enclosure IDs here
+							enclosures: enclosureIds,
+
+							// Optional: keep names separately
+							enclosureNames:
+								item.enclosures || "",
 
 							isNew: false,
-							isEditing: false,
-						})
-					);
 
-					setThirdTableData(withSrNo);
-					setThirdCurrentPage(1);
-					setThirdPageIndex(0);
-					setThirdEditInputs({});
-				})
-				.catch((err) =>
-					console.error(
-						"Error fetching third form data:",
-						err
-					)
+							isEditing: false,
+						};
+					}
 				);
-		}
+
+				console.log(
+					"Reference form table data:",
+					withSrNo
+				);
+
+				setThirdTableData(withSrNo);
+
+				setThirdCurrentPage(1);
+				setThirdPageIndex(0);
+				setThirdEditInputs({});
+			})
+			.catch((err) => {
+				console.error(
+					"Error fetching third form data:",
+					err
+				);
+			});
 	}, [selectedOption, API_BASE_URL]);
 
 	// ------------------- PAGINATION + FILTER -------------------
@@ -841,12 +889,35 @@ const InspectionReferenceForm = () => {
 		}));
 	};
 
-	const handleThirdAction = (sr_no) => {
+	const handleThirdAction = async (sr_no) => {
+		const rowData = thirdTableData.find(
+			(row) => row.sr_no === sr_no
+		);
+
+		if (!rowData) {
+			return;
+		}
+
+		// Load enclosure options for this row's RFI Category
+		if (rowData.rfiCategory) {
+			await fetchEnclosuresByCategory(
+				rowData.rfiCategory
+			);
+		}
+
+		// Enter edit mode
 		setThirdTableData((prev) =>
 			prev.map((row) =>
-				row.sr_no === sr_no ? { ...row, isEditing: true } : row
+				row.sr_no === sr_no
+					? {
+							...row,
+							isEditing: true,
+					  }
+					: row
 			)
 		);
+
+		setEditingEnclosureId(rowData.id);
 	};
 
 	const handleThirdSubmit = async (rowData) => {
@@ -878,7 +949,7 @@ const InspectionReferenceForm = () => {
 			};
 
 			const response = await fetch(
-				`${API_BASE_URL}/rfi/send-data`,
+				`${API_BASE_URL}/rfi/description-save`,
 				{
 					method: "POST",
 					headers: {
@@ -909,7 +980,7 @@ const InspectionReferenceForm = () => {
 					)
 				);
 
-				alert("Row submitted successfully!");
+				alert("Row submitted successfully");
 			} else {
 				const errorText =
 					await response.text();
@@ -966,7 +1037,7 @@ const InspectionReferenceForm = () => {
 			);
 
 			const response = await fetch(
-				`${API_BASE_URL}/rfi/description/Update/${rowData.id}`,
+				`${API_BASE_URL}/rfi/description-update/${rowData.id}`,
 				{
 					method: "PUT",
 					headers: {
@@ -1028,7 +1099,7 @@ const InspectionReferenceForm = () => {
 				);
 
 				alert(
-					"Row updated successfully!"
+					"Row updated successfully"
 				);
 			} else {
 				const text =
@@ -1057,12 +1128,21 @@ const InspectionReferenceForm = () => {
 		}
 	};
 	
+	const [
+		enclosureOptionsByCategory,
+		setEnclosureOptionsByCategory
+	] = useState({});
+	
 	
 	
 	const fetchEnclosuresByCategory = async (category) => {
 		if (!category) {
-			setAddRfiEnclosuresOptions([]);
 			return [];
+		}
+
+		// Already loaded
+		if (enclosureOptionsByCategory[category]) {
+			return enclosureOptionsByCategory[category];
 		}
 
 		try {
@@ -1082,7 +1162,10 @@ const InspectionReferenceForm = () => {
 				rfiCategory: e.rfiCategory,
 			}));
 
-			setAddRfiEnclosuresOptions(options);
+			setEnclosureOptionsByCategory((prev) => ({
+				...prev,
+				[category]: options,
+			}));
 
 			return options;
 		} catch (error) {
@@ -1091,7 +1174,6 @@ const InspectionReferenceForm = () => {
 				error
 			);
 
-			setAddRfiEnclosuresOptions([]);
 			return [];
 		}
 	};
@@ -1164,38 +1246,27 @@ const InspectionReferenceForm = () => {
 							rfiCategory ?? ""
 						}
 						onChange={async (e) => {
-							const category =
-								e.target.value;
+							const category = e.target.value;
 
-							// Update category and clear old enclosures
-							setThirdTableData(
-								(prev) =>
-									prev.map(
-										(item) =>
-											item.sr_no ===
-											sr_no
-												? {
-														...item,
-														rfiCategory:
-															category,
-														enclosures:
-															[],
-												  }
-												: item
-									)
+							setThirdTableData((prev) =>
+								prev.map((item) =>
+									item.sr_no === sr_no
+										? {
+												...item,
+												rfiCategory: category,
+												enclosures: [],
+										  }
+										: item
+								)
 							);
 
-							// Clear selected enclosure IDs
 							handleThirdInputChange(
 								sr_no,
 								"enclosures",
 								[]
 							);
 
-							// Fetch only this category's enclosures
-							await fetchEnclosuresByCategory(
-								category
-							);
+							await fetchEnclosuresByCategory(category);
 						}}
 						className="form-select"
 						style={{
@@ -1273,73 +1344,52 @@ const InspectionReferenceForm = () => {
 				const {
 					sr_no,
 					enclosures,
+					enclosureNames,
 					rfiCategory,
 					isEditing,
 					isNew,
 				} = row.original;
 
 				const categoryOptions =
-					addRfiEnclosuresOptions.filter(
-						(opt) =>
-							opt.rfiCategory === rfiCategory
-					);
+					enclosureOptionsByCategory[rfiCategory] || [];
 
-				const selectedEnclosures = (
-					enclosures || []
-				).map(Number);
+				const selectedEnclosures = (enclosures || []).map(
+					Number
+				);
 
-				return isEditing || isNew ? (
-					<Select
-						isMulti
-						isDisabled={!rfiCategory}
-						options={categoryOptions}
-						value={categoryOptions.filter(
-							(opt) =>
+				if (isEditing || isNew) {
+					return (
+						<Select
+							isMulti
+							isDisabled={!rfiCategory}
+							options={categoryOptions}
+							value={categoryOptions.filter((opt) =>
 								selectedEnclosures.includes(
 									Number(opt.value)
 								)
-						)}
-						onChange={(selectedOptions) =>
-							handleThirdInputChange(
-								sr_no,
-								"enclosures",
-								selectedOptions
-									? selectedOptions.map(
-											(opt) =>
-												Number(
-													opt.value
-												)
-									  )
-									: []
-							)
-						}
-						placeholder={
-							rfiCategory
-								? "Select Enclosures"
-								: "Select RFI Category first"
-						}
-					/>
-				) : selectedEnclosures.length > 0 ? (
-					selectedEnclosures
-						.map((enclosureId) => {
-							const option =
-								addRfiEnclosuresOptions.find(
-									(opt) =>
-										Number(opt.value) ===
-										Number(
-											enclosureId
-										)
-								);
+							)}
+							onChange={(selectedOptions) =>
+								handleThirdInputChange(
+									sr_no,
+									"enclosures",
+									selectedOptions
+										? selectedOptions.map((opt) =>
+												Number(opt.value)
+										  )
+										: []
+								)
+							}
+							placeholder={
+								rfiCategory
+									? "Select Enclosures"
+									: "Select RFI Category first"
+							}
+						/>
+					);
+				}
 
-							return (
-								option?.label ||
-								enclosureId
-							);
-						})
-						.join(", ")
-				) : (
-					""
-				);
+				// NORMAL DISPLAY - show names, NOT IDs
+				return enclosureNames || "";
 			},
 		},
 		{

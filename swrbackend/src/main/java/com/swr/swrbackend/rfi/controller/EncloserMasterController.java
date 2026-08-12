@@ -95,12 +95,17 @@ public class EncloserMasterController {
     
     @GetMapping("/names")
     public ResponseEntity<List<EnclosureNameDto>> getEnclosureNames(
-            @RequestParam RfiCategory rfiCategory) {
+            @RequestParam(required = false) RfiCategory rfiCategory) {
 
-        List<EnclosureNameDto> names =
-                service.getEnclosureNamesByCategory(rfiCategory);
+        if (rfiCategory != null) {
+            return ResponseEntity.ok(
+                service.getEnclosureNamesByCategory(rfiCategory)
+            );
+        }
 
-        return ResponseEntity.ok(names);
+        return ResponseEntity.ok(
+            service.getEnclosureNamesByAction()
+        );
     }
     
 
