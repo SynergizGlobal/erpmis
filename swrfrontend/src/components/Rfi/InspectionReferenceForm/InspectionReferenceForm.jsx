@@ -693,6 +693,7 @@ const InspectionReferenceForm = () => {
 	
 
 	// ------------------- ADD ROW -------------------
+	// ------------------- ADD ROW -------------------
 	const handleThirdAddRow = () => {
 		setThirdTableData((prev) => {
 			const newRow = {
@@ -701,18 +702,23 @@ const InspectionReferenceForm = () => {
 				activity: "",
 				rfiDescription: "",
 				enclosures: [],
+				enclosureNames: "",
 				isNew: true,
 				isEditing: true,
 			};
 
 			const newData = [...prev, newRow];
 
-			const lastPageIndex = Math.floor(
-				newData.length / pageSize
+			// Correct zero-based page index
+			const lastPageIndex = Math.max(
+				0,
+				Math.ceil(newData.length / pageSize) - 1
 			);
 
 			setThirdPageIndex(lastPageIndex);
 			setThirdCurrentPage(lastPageIndex + 1);
+
+			// Clear search when adding
 			setThirdSearchInput("");
 
 			return newData;
@@ -841,21 +847,64 @@ const InspectionReferenceForm = () => {
 	}, [selectedOption, API_BASE_URL]);
 
 	// ------------------- PAGINATION + FILTER -------------------
+	// ------------------- PAGINATION + FILTER -------------------
 	const paginateAndFilter = (data, filter, page, size) => {
-		const lowerFilter = filter.toLowerCase();
-		const filtered = data.filter(row =>
-			row.isNew || row.isEditing ||
-			(row.activity && row.activity.toLowerCase().includes(lowerFilter)) ||
-			(row.rfiDescription && row.rfiDescription.toLowerCase().includes(lowerFilter)) ||
-			(row.enclosures && Array.isArray(row.enclosures) &&
-				row.enclosures.some(val => val && val.toLowerCase().includes(lowerFilter))) ||
-			(row.description && row.description.toLowerCase().includes(lowerFilter)) // for checklist
+		const lowerFilter = (filter || "").toLowerCase();
+
+		const filtered = data.filter((row) => {
+			// Always keep newly added/editing row visible
+			if (row.isNew || row.isEditing) {
+				return true;
+			}
+
+			return (
+				(row.rfiCategory &&
+					row.rfiCategory
+						.toLowerCase()
+						.includes(lowerFilter)) ||
+
+				(row.activity &&
+					row.activity
+						.toLowerCase()
+						.includes(lowerFilter)) ||
+
+				(row.rfiDescription &&
+					row.rfiDescription
+						.toLowerCase()
+						.includes(lowerFilter)) ||
+
+				(row.enclosureNames &&
+					row.enclosureNames
+						.toLowerCase()
+						.includes(lowerFilter)) ||
+
+				(row.description &&
+					row.description
+						.toLowerCase()
+						.includes(lowerFilter))
+			);
+		});
+
+		const totalRows = filtered.length;
+
+		const totalPages = Math.max(
+			1,
+			Math.ceil(totalRows / size)
 		);
-		const start = page * size;
+
+		// Prevent invalid page index
+		const safePage = Math.min(
+			Math.max(page, 0),
+			totalPages - 1
+		);
+
+		const start = safePage * size;
+
 		return {
 			paginated: filtered.slice(start, start + size),
-			totalPages: Math.ceil(filtered.length / size) || 1,
-			totalRows: filtered.length
+			totalPages,
+			totalRows,
+			safePage,
 		};
 	};
 
@@ -876,6 +925,26 @@ const InspectionReferenceForm = () => {
 		() => paginateAndFilter(thirdTableData, thirdSearchInput, thirdPageIndex, pageSize),
 		[thirdTableData, thirdSearchInput, thirdPageIndex, pageSize]
 	);
+	
+	
+	// Keep third table page index valid when data/page size changes
+	useEffect(() => {
+		const totalPages = Math.max(
+			1,
+			Math.ceil(thirdTotalRows / pageSize)
+		);
+
+		if (thirdPageIndex >= totalPages) {
+			const lastValidPage = totalPages - 1;
+
+			setThirdPageIndex(lastValidPage);
+			setThirdCurrentPage(lastValidPage + 1);
+		}
+	}, [
+		thirdTotalRows,
+		pageSize,
+		thirdPageIndex,
+	]);
 
 
 	// ------------------- HANDLERS -------------------
@@ -1778,19 +1847,40 @@ const InspectionReferenceForm = () => {
 						{/* Pagination */}
 						<div className="d-flex align-items-center justify-content-between mt-2">
 							<span className="irf-showing-entries">
-								{selectedOption === "third" ? (
-									<>
-										Showing {thirdPageIndex * pageSize + 1} to {Math.min((thirdPageIndex + 1) * pageSize, thirdTableData.length)} of {thirdTableData.length} entries
-									</>
-								) : selectedOption === "first" ? (
-									<>
-										Showing {stateFirst.pageIndex * pageSize + 1} to {Math.min((stateFirst.pageIndex + 1) * pageSize, table1Data.length)} of {table1Data.length} entries
-									</>
-								) : selectedOption === "second" ? (
-									<>
-										Showing {stateSecond.pageIndex * pageSize + 1} to {Math.min((stateSecond.pageIndex + 1) * pageSize, checklistItems.length)} of {checklistItems.length} entries
-									</>
-								) : null}
+							{selectedOption === "third" ? (
+								<>
+									Showing{" "}
+									{thirdTotalRows === 0
+										? 0
+										: thirdPageIndex * pageSize + 1}{" "}
+									to{" "}
+									{Math.min(
+										(thirdPageIndex + 1) * pageSize,
+										thirdTotalRows
+									)}{" "}
+									of {thirdTotalRows} entries
+								</>
+							) : selectedOption === "first" ? (
+								<>
+									Showing{" "}
+									{stateFirst.pageIndex * pageSize + 1} to{" "}
+									{Math.min(
+										(stateFirst.pageIndex + 1) * pageSize,
+										table1Data.length
+									)}{" "}
+									of {table1Data.length} entries
+								</>
+							) : selectedOption === "second" ? (
+								<>
+									Showing{" "}
+									{stateSecond.pageIndex * pageSize + 1} to{" "}
+									{Math.min(
+										(stateSecond.pageIndex + 1) * pageSize,
+										checklistItems.length
+									)}{" "}
+									of {checklistItems.length} entries
+								</>
+							) : null}
 							</span>
 
 
