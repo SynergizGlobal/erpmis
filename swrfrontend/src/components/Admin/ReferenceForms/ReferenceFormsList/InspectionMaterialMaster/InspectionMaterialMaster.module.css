@@ -1,0 +1,610 @@
+/* InspectionMaterialMaster.module.css */
+
+.container {
+  padding: 22px;
+  min-height: 90vh;
+  background: var(--background);
+  box-sizing: border-box;
+}
+
+/* =========================================================
+   PAGE HEADER
+========================================================= */
+
+.pageHeader {
+  margin-bottom: 18px;
+}
+
+.pageHeader h2 {
+  margin: 0;
+  color: var(--primary-text);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+/* =========================================================
+   MAIN TABLE
+========================================================= */
+
+.tableWrapper {
+  width: 100%;
+  overflow-x: auto;
+  background: var(--white);
+  border: 1px solid var(--borders-cards);
+  box-shadow: var(--shadows-cards);
+}
+
+.materialTable {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.materialTable th {
+  padding: 10px 8px;
+  background: var(--table-header-background);
+  color: var(--table-header-text);
+  border: 1px solid var(--white);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.materialTable td {
+  padding: 10px 8px;
+  height: 42px;
+  border: 1px solid var(--table-borders);
+  color: var(--table-text);
+  text-align: center;
+  font-size: 13px;
+}
+
+.materialTable th:nth-child(1),
+.materialTable td:nth-child(1) {
+  width: 18%;
+}
+
+.materialTable th:nth-child(2),
+.materialTable td:nth-child(2) {
+  width: 25%;
+}
+
+.materialTable th:nth-child(3),
+.materialTable td:nth-child(3) {
+  width: 22%;
+}
+
+.materialTable th:nth-child(4),
+.materialTable td:nth-child(4) {
+  width: 17%;
+}
+
+.materialTable th:nth-child(5),
+.materialTable td:nth-child(5) {
+  width: 18%;
+}
+
+.materialRow {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.materialTable tbody tr:nth-child(4n + 1) {
+  background: var(--table-odd-rows);
+}
+
+.materialRow:hover {
+  background: var(--table-hover);
+}
+
+.expandedRow {
+  background: var(--table-hover) !important;
+}
+
+/* =========================================================
+   EDIT BUTTON
+========================================================= */
+
+.editBtn {
+  min-width: 58px;
+  padding: 5px 13px;
+  border: 1px solid var(--railway-red);
+  border-radius: 2px;
+  background: var(--white);
+  color: var(--railway-red);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.editBtn:hover {
+  background: var(--railway-red);
+  color: var(--white);
+}
+
+/* =========================================================
+   EXPANDED SUB ROW
+========================================================= */
+
+.subRowContainer {
+  background: var(--background) !important;
+}
+
+.subRowCell {
+  padding: 14px 20px !important;
+  background: var(--background);
+}
+
+.subTableWrapper {
+  width: 92%;
+  margin: 0 auto;
+  border: 1px solid var(--inner-card-border);
+  background: var(--white);
+  box-shadow: var(--shadows-cards);
+}
+
+.documentTable {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.documentTable th {
+  padding: 8px 7px;
+  background: var(--table-header-background);
+  color: var(--table-header-text);
+  border: 1px solid var(--white);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.documentTable td {
+  padding: 8px 7px;
+  border: 1px solid var(--table-borders);
+  color: var(--table-text);
+  text-align: center;
+  font-size: 12px;
+}
+
+.documentTable tbody tr:nth-child(odd) {
+  background: var(--table-odd-rows);
+}
+
+.documentTable tbody tr:nth-child(even) {
+  background: var(--table-even-rows);
+}
+
+/* =========================================================
+   MODAL OVERLAY
+========================================================= */
+
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 20px;
+
+  background: rgba(15, 23, 42, 0.58);
+}
+
+/* =========================================================
+   EDIT MODAL
+========================================================= */
+
+.editModal {
+  width: 900px;
+  max-width: 96vw;
+  max-height: 90vh;
+
+  display: flex;
+  flex-direction: column;
+
+  background: var(--white);
+
+  border: 2px solid var(--primary-blue);
+
+  box-shadow:
+    0 20px 50px rgba(15, 23, 42, 0.25);
+
+  animation: modalOpen 0.18s ease-out;
+}
+
+@keyframes modalOpen {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* =========================================================
+   MODAL HEADER
+========================================================= */
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 11px 16px;
+
+  background: var(--primary-blue);
+  color: var(--white);
+}
+
+.modalHeader h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.closeBtn {
+  width: 28px;
+  height: 28px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: none;
+  background: transparent;
+
+  color: var(--white);
+
+  font-size: 24px;
+  line-height: 1;
+
+  cursor: pointer;
+}
+
+.closeBtn:hover {
+  color: var(--railway-red);
+}
+
+/* =========================================================
+   MATERIAL FIELDS
+========================================================= */
+
+.materialFields {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+
+  padding: 18px 20px 14px;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fieldGroup label {
+  color: var(--primary-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.fieldGroup input {
+  width: 100%;
+  height: 36px;
+
+  box-sizing: border-box;
+
+  padding: 0 9px;
+
+  border: 1px solid var(--borders-inputs);
+  border-radius: 2px;
+
+  background: var(--white);
+  color: var(--primary-text);
+
+  outline: none;
+
+  font-size: 12px;
+}
+
+.fieldGroup input:focus {
+  border-color: var(--accent-blue);
+  box-shadow: var(--shadows-inputs);
+}
+
+.fieldGroup input:disabled {
+  background: var(--background);
+  color: var(--secondary-text);
+}
+
+/* =========================================================
+   POPUP DOCUMENT SECTION
+========================================================= */
+
+.popupTableSection {
+  padding: 0 20px;
+}
+
+.popupTableHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  margin-bottom: 8px;
+}
+
+.popupTableHeader h4 {
+  margin: 0;
+
+  color: var(--primary-text);
+
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.addDocumentBtn {
+  padding: 6px 12px;
+
+  border: 1px solid var(--accent-blue);
+  border-radius: 4px;
+
+  background: var(--white);
+  color: var(--accent-blue);
+
+  font-size: 11px;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.addDocumentBtn:hover {
+  background: var(--accent-blue);
+  color: var(--white);
+}
+
+/* =========================================================
+   POPUP TABLE
+========================================================= */
+
+.popupTableWrapper {
+  max-height: 280px;
+  overflow-y: auto;
+
+  border: 1px solid var(--table-borders);
+}
+
+.popupDocumentTable {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.popupDocumentTable th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+
+  padding: 8px 6px;
+
+  background: var(--table-header-background);
+  color: var(--table-header-text);
+
+  border: 1px solid var(--white);
+
+  text-align: center;
+
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.popupDocumentTable td {
+  padding: 7px 6px;
+
+  border: 1px solid var(--table-borders);
+
+  color: var(--table-text);
+
+  text-align: center;
+
+  font-size: 11px;
+}
+
+.popupDocumentTable tbody tr:nth-child(odd) {
+  background: var(--table-odd-rows);
+}
+
+.popupDocumentTable tbody tr:nth-child(even) {
+  background: var(--table-even-rows);
+}
+
+.popupDocumentTable th:nth-child(1),
+.popupDocumentTable td:nth-child(1) {
+  width: 13%;
+}
+
+.popupDocumentTable th:nth-child(2),
+.popupDocumentTable td:nth-child(2) {
+  width: 32%;
+}
+
+.popupDocumentTable th:nth-child(3),
+.popupDocumentTable td:nth-child(3) {
+  width: 20%;
+}
+
+.popupDocumentTable th:nth-child(4),
+.popupDocumentTable td:nth-child(4) {
+  width: 20%;
+}
+
+.popupDocumentTable th:nth-child(5),
+.popupDocumentTable td:nth-child(5) {
+  width: 15%;
+}
+
+/* =========================================================
+   POPUP TABLE INPUT
+========================================================= */
+
+.popupDocumentTable input[type="text"] {
+  width: 95%;
+  height: 30px;
+
+  box-sizing: border-box;
+
+  padding: 4px 7px;
+
+  border: 1px solid var(--borders-inputs);
+  border-radius: 3px;
+
+  background: var(--white);
+  color: var(--primary-text);
+
+  font-size: 11px;
+
+  outline: none;
+}
+
+.popupDocumentTable input[type="text"]:focus {
+  border-color: var(--accent-blue);
+  box-shadow: var(--shadows-inputs);
+}
+
+/* =========================================================
+   CHECKBOX
+========================================================= */
+
+.checkboxWrapper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 5px;
+
+  cursor: pointer;
+
+  color: var(--secondary-text);
+
+  font-size: 10px;
+}
+
+.checkboxWrapper input {
+  width: 14px;
+  height: 14px;
+
+  accent-color: var(--accent-blue);
+
+  cursor: pointer;
+}
+
+/* =========================================================
+   REMOVE BUTTON
+========================================================= */
+
+.removeBtn {
+  padding: 5px 8px;
+
+  border: 1px solid var(--railway-red);
+  border-radius: 3px;
+
+  background: var(--white);
+  color: var(--railway-red);
+
+  font-size: 10px;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.removeBtn:hover {
+  background: var(--railway-red);
+  color: var(--white);
+}
+
+/* =========================================================
+   MODAL ACTIONS
+========================================================= */
+
+.modalActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+
+  padding: 15px 20px;
+}
+
+.modalCancelBtn,
+.modalSaveBtn {
+  min-width: 75px;
+
+  padding: 7px 15px;
+
+  border-radius: 3px;
+
+  font-size: 12px;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.modalCancelBtn {
+  border: 1px solid var(--borders-inputs);
+  background: var(--white);
+  color: var(--secondary-text);
+}
+
+.modalCancelBtn:hover {
+  background: var(--background);
+}
+
+.modalSaveBtn {
+  border: 1px solid var(--primary-blue);
+  background: var(--primary-blue);
+  color: var(--white);
+}
+
+.modalSaveBtn:hover {
+  background: var(--secondary-blue);
+}
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media (max-width: 800px) {
+
+  .container {
+    padding: 12px;
+  }
+
+  .materialFields {
+    grid-template-columns: 1fr;
+  }
+
+  .editModal {
+    max-height: 94vh;
+  }
+
+  .subTableWrapper {
+    width: 100%;
+  }
+
+  .materialTable {
+    min-width: 700px;
+  }
+
+  .popupDocumentTable {
+    min-width: 650px;
+  }
+
+  .popupTableWrapper {
+    overflow-x: auto;
+  }
+}

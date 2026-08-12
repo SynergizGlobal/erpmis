@@ -1,3 +1,5 @@
+import InspectionMaterialMaster from "./components/Admin/ReferenceForms/ReferenceFormsList/InspectionMaterialMaster/InspectionMaterialMaster";
+import InspectionDocumentsMaster from "./components/Admin/ReferenceForms/ReferenceFormsList/InspectionDocumentsMaster/InspectionDocumentsMaster";
 import ComposeMail from "./components/Mail/ComposeMail/ComposeMail";
 import MailTopbar from "./components/Mail/MailTopbar/MailTopbar";
 import MailSidebar from "./components/Mail/MailSidebar/MailSidebar";
@@ -496,6 +498,8 @@ function App() {
 						<Route path="revisionStatus" element={<RevisionStatus />} />
 						<Route path="bankName" element={<BankName />} />
 						<Route path="utilityCategory" element={<UtilityCategory />} />
+						<Route path="inspectiondocumentsmaster" element={<InspectionDocumentsMaster />} />
+						<Route path="inspectionmaterialmaster" element={<InspectionMaterialMaster />} />
 
 						<Route path="safetycategory" element={<SafetyCategory />} />
 						<Route path="safetyimpact" element={<SafetyImpact />} />
