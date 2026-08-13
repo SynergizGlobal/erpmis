@@ -213,6 +213,7 @@
     0 20px 50px rgba(15, 23, 42, 0.25);
 
   animation: modalOpen 0.18s ease-out;
+  overflow: auto;
 }
 
 @keyframes modalOpen {
