@@ -89,22 +89,44 @@ public class LAFileTypeDaoImpl implements LAFileTypeDao{
 
 	@Override
 	public boolean addLAFileType(TrainingType obj) throws Exception {
-		boolean flag = false;
-		try {
-			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
-			String insertQry = "INSERT INTO la_file_type"
-					+ "( la_file_type) VALUES (:la_file_type)";
-			
-			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			int count = namedParamJdbcTemplate.update(insertQry, paramSource);			
-			if(count > 0) {
-				flag = true;
-			}
-		}catch(Exception e){ 
-			e.printStackTrace();
-			throw new Exception(e);
-		}
-		return flag;
+	    boolean flag = false;
+	    try {
+	        NamedParameterJdbcTemplate namedParamJdbcTemplate =
+	                new NamedParameterJdbcTemplate(dataSource);
+
+	        // Case-insensitive duplicate check
+	        String checkQry =
+	                "SELECT COUNT(*) FROM la_file_type " +
+	                "WHERE LOWER(TRIM(la_file_type)) = LOWER(TRIM(:la_file_type))";
+
+	        BeanPropertySqlParameterSource paramSource =
+	                new BeanPropertySqlParameterSource(obj);
+
+	        Integer exists = namedParamJdbcTemplate.queryForObject(
+	                checkQry,
+	                paramSource,
+	                Integer.class
+	        );
+
+	        if (exists != null && exists > 0) {
+	            throw new Exception("File Type already exists");
+	        }
+
+	        String insertQry =
+	                "INSERT INTO la_file_type (la_file_type) VALUES (:la_file_type)";
+
+	        int count = namedParamJdbcTemplate.update(insertQry, paramSource);
+
+	        if (count > 0) {
+	            flag = true;
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        throw new Exception(e.getMessage());
+	    }
+
+	    return flag;
 	}
 
 	@Override

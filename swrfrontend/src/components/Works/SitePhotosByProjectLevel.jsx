@@ -20,6 +20,11 @@ const T = {
   gray800: "#1E293B",
 };
 
+const IMAGE_BASE =
+  "https://pmis-wcrindianrailways.org/wcrpmis/STRUCTURE_FILES/";
+
+const MAX_COMPARE = 2;
+
 export default function SitePhotosByProjectLevel() {
 
   const location = useLocation();
@@ -40,6 +45,19 @@ export default function SitePhotosByProjectLevel() {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   const [selectedRow, setSelectedRow] = useState(null);
+
+  // ─────────────────────────────────────────────────────────────
+  // Compare Photos
+  // ─────────────────────────────────────────────────────────────
+  const [compareMode, setCompareMode] = useState(false);
+
+  const [selectedForCompare, setSelectedForCompare] = useState([]);
+
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
+
+  const [compareIndices, setCompareIndices] = useState([]);
+
+  const [compareFullScreen, setCompareFullScreen] = useState(false);
 
   // ─────────────────────────────────────────────────────────────
   // Column Filters
@@ -375,18 +393,23 @@ export default function SitePhotosByProjectLevel() {
 
     const handleKeyDown = (e) => {
 
-      if (!galleryOpen) return;
+      if (galleryOpen) {
 
-      if (e.key === "ArrowRight") {
-        nextImage();
+        if (e.key === "ArrowRight") {
+          nextImage();
+        }
+
+        if (e.key === "ArrowLeft") {
+          prevImage();
+        }
+
+        if (e.key === "Escape") {
+          setGalleryOpen(false);
+        }
       }
 
-      if (e.key === "ArrowLeft") {
-        prevImage();
-      }
-
-      if (e.key === "Escape") {
-        setGalleryOpen(false);
+      if (compareModalOpen && e.key === "Escape") {
+        setCompareModalOpen(false);
       }
     };
 
@@ -406,7 +429,8 @@ export default function SitePhotosByProjectLevel() {
   }, [
     galleryOpen,
     currentImageIndex,
-    galleryImages
+    galleryImages,
+    compareModalOpen
   ]);
 
   // ─────────────────────────────────────────────────────────────
@@ -495,6 +519,124 @@ export default function SitePhotosByProjectLevel() {
     }
   };
 
+  // Resolve a photo entry (string or { attachment }) to a full URL
+  const resolveImageUrl = (image) => {
+
+    if (!image) return "";
+
+    return typeof image === "string"
+      ? IMAGE_BASE + image.replace(/^\/+/, "")
+      : image?.attachment
+        ? IMAGE_BASE + image.attachment.replace(/^\/+/, "")
+        : "";
+  };
+
+  // ─────────────────────────────────────────────────────────────
+  // Compare Photos Functions
+  // ─────────────────────────────────────────────────────────────
+  const toggleCompareMode = () => {
+
+    if (compareMode) {
+      // Cancel compare mode entirely
+      setCompareMode(false);
+      setSelectedForCompare([]);
+    } else {
+      setCompareMode(true);
+    }
+  };
+
+  const isRowSelected = (row) => selectedForCompare.includes(row);
+
+  const toggleRowForCompare = (row) => {
+
+    setSelectedForCompare((prev) => {
+
+      if (prev.includes(row)) {
+        return prev.filter((r) => r !== row);
+      }
+
+      if (prev.length >= MAX_COMPARE) {
+        return prev;
+      }
+
+      return [...prev, row];
+    });
+  };
+
+  const startComparison = () => {
+
+    if (selectedForCompare.length < 2) return;
+
+    setCompareIndices(selectedForCompare.map(() => 0));
+
+    setCompareModalOpen(true);
+  };
+
+  const closeComparison = () => {
+    setCompareModalOpen(false);
+    setCompareFullScreen(false);
+  };
+
+  const downloadBoth = () => {
+
+    selectedForCompare.forEach((row, colIndex) => {
+
+      const images = row.photos || [];
+
+      const idx = compareIndices[colIndex] || 0;
+
+      const url = resolveImageUrl(images[idx]);
+
+      if (!url) return;
+
+      const link = document.createElement("a");
+
+      link.href = url;
+
+      link.download = url.split("/").pop() || `photo_${colIndex + 1}`;
+
+      link.target = "_blank";
+
+      link.rel = "noopener noreferrer";
+
+      document.body.appendChild(link);
+
+      link.click();
+
+      document.body.removeChild(link);
+    });
+  };
+
+  const compareNextImage = (colIndex) => {
+
+    setCompareIndices((prev) => {
+
+      const updated = [...prev];
+
+      const images = selectedForCompare[colIndex]?.photos || [];
+
+      if (updated[colIndex] < images.length - 1) {
+        updated[colIndex] = updated[colIndex] + 1;
+      }
+
+      return updated;
+    });
+  };
+
+  const comparePrevImage = (colIndex) => {
+
+    setCompareIndices((prev) => {
+
+      const updated = [...prev];
+
+      if (updated[colIndex] > 0) {
+        updated[colIndex] = updated[colIndex] - 1;
+      }
+
+      return updated;
+    });
+  };
+
   // ─────────────────────────────────────────────────────────────
   // Styles
   // ─────────────────────────────────────────────────────────────
@@ -540,21 +682,13 @@ export default function SitePhotosByProjectLevel() {
   };
 
   // ─────────────────────────────────────────────────────────────
-  // Current Image
+  // Current Image (View Photos gallery)
   // ─────────────────────────────────────────────────────────────
   const currentImage =
     galleryImages[currentImageIndex];
 
-	const IMAGE_BASE =
-	  "https://pmis-wcrindianrailways.org/wcrpmis/STRUCTURE_FILES/";
+  const imageUrl = resolveImageUrl(currentImage);
 
-	const imageUrl =
-	  typeof currentImage === "string"
-	    ? IMAGE_BASE + currentImage.replace(/^\/+/, "")
-	    : currentImage?.attachment
-	      ? IMAGE_BASE +
-	        currentImage.attachment.replace(/^\/+/, "")
-	      : "";
   return (
     <Dashboard>
 
@@ -586,6 +720,8 @@ export default function SitePhotosByProjectLevel() {
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
+              flexWrap: "wrap",
+              gap: 12,
             }}
           >
 
@@ -621,21 +757,86 @@ export default function SitePhotosByProjectLevel() {
 
             </div>
 
-            <button
-              onClick={clearFilters}
+            <div
               style={{
-                background: "#fff",
-                color: T.blue600,
-                border: `1px solid ${T.blue600}`,
-                padding: "8px 16px",
-                borderRadius: 8,
-                cursor: "pointer",
-                fontWeight: 600,
-                fontSize: 13,
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                flexWrap: "wrap",
               }}
             >
-              Clear Filters
-            </button>
+
+              {compareMode && (
+                <>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      color: T.gray600,
+                      fontWeight: 600,
+                    }}
+                  >
+                    {selectedForCompare.length} / {MAX_COMPARE} selected
+                  </span>
+
+                  <button
+                    onClick={startComparison}
+                    disabled={selectedForCompare.length < 2}
+                    style={{
+                      background: "#16A34A",
+                      color: "#fff",
+                      border: "none",
+                      padding: "8px 16px",
+                      borderRadius: 8,
+                      cursor:
+                        selectedForCompare.length < 2
+                          ? "not-allowed"
+                          : "pointer",
+                      opacity:
+                        selectedForCompare.length < 2 ? 0.5 : 1,
+                      fontWeight: 600,
+                      fontSize: 13,
+                    }}
+                  >
+                    Compare Selected
+                  </button>
+                </>
+              )}
+
+              <button
+                onClick={toggleCompareMode}
+                style={{
+                  background: compareMode ? "#fff" : T.blue600,
+                  color: compareMode ? "#DC2626" : "#fff",
+                  border: compareMode
+                    ? "1px solid #DC2626"
+                    : `1px solid ${T.blue600}`,
+                  padding: "8px 16px",
+                  borderRadius: 8,
+                  cursor: "pointer",
+                  fontWeight: 600,
+                  fontSize: 13,
+                }}
+              >
+                {compareMode ? "Cancel Compare" : "⇄ Compare Photos"}
+              </button>
+
+              <button
+                onClick={clearFilters}
+                style={{
+                  background: "#fff",
+                  color: T.blue600,
+                  border: `1px solid ${T.blue600}`,
+                  padding: "8px 16px",
+                  borderRadius: 8,
+                  cursor: "pointer",
+                  fontWeight: 600,
+                  fontSize: 13,
+                }}
+              >
+                Clear Filters
+              </button>
+
+            </div>
 
           </div>
 
@@ -656,7 +857,10 @@ export default function SitePhotosByProjectLevel() {
               <thead>
 
                 <tr>
-				
+
+				  {compareMode && (
+				    <th style={{ ...thStyle, width: 44 }}>Select</th>
+				  )}
 
 				<th style={thStyle}>
 				  Section
@@ -700,6 +904,10 @@ export default function SitePhotosByProjectLevel() {
 
                 {/* Filter Row */}
                 <tr>
+
+                  {compareMode && (
+                    <th style={filterThStyle}></th>
+                  )}
 
                   <th style={filterThStyle}>
                     <select
@@ -915,7 +1123,7 @@ export default function SitePhotosByProjectLevel() {
                   <tr>
 
                     <td
-                      colSpan={8}
+                      colSpan={compareMode ? 9 : 8}
                       style={{
                         padding: 40,
                         textAlign: "center",
@@ -931,7 +1139,7 @@ export default function SitePhotosByProjectLevel() {
                   <tr>
 
                     <td
-                      colSpan={8}
+                      colSpan={compareMode ? 9 : 8}
                       style={{
                         padding: 40,
                         textAlign: "center",
@@ -950,9 +1158,35 @@ export default function SitePhotosByProjectLevel() {
                       key={index}
                       style={{
                         transition: "0.2s",
+                        background: isRowSelected(row)
+                          ? "#EAF3FD"
+                          : "transparent",
                       }}
                     >
-					
+
+                      {compareMode && (
+                        <td
+                          style={{
+                            ...tdStyle,
+                            textAlign: "center",
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isRowSelected(row)}
+                            disabled={
+                              !isRowSelected(row) &&
+                              selectedForCompare.length >= MAX_COMPARE
+                            }
+                            onChange={() => toggleRowForCompare(row)}
+                            style={{
+                              width: 16,
+                              height: 16,
+                              cursor: "pointer",
+                            }}
+                          />
+                        </td>
+                      )}
 
                       <td style={tdStyle}>
                         {row.section || "—"}
@@ -1273,6 +1507,285 @@ export default function SitePhotosByProjectLevel() {
                 No Images Available
               </div>
             )}
+
+          </div>
+
+        </div>
+      )}
+
+      {/* Compare Photos Modal */}
+      {compareModalOpen && (
+
+        <div
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            width: "100%",
+            height: "100%",
+            background: "rgba(15,23,42,0.55)",
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            zIndex: 9999,
+            padding: compareFullScreen ? 0 : 20,
+          }}
+        >
+
+          <div
+            style={{
+              width: compareFullScreen ? "100%" : "90%",
+              maxWidth: compareFullScreen ? "100%" : 1000,
+              height: compareFullScreen ? "100%" : "auto",
+              maxHeight: "94vh",
+              background: "#fff",
+              borderRadius: compareFullScreen ? 0 : 16,
+              position: "relative",
+              overflowY: "auto",
+              boxShadow: "0 10px 40px rgba(0,0,0,0.25)",
+            }}
+          >
+
+            {/* Shared details header */}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 10,
+                padding: "14px 20px",
+                borderBottom: `1px solid ${T.gray200}`,
+              }}
+            >
+
+              <div
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  gap: 20,
+                  fontSize: 13,
+                  color: T.gray800,
+                }}
+              >
+                <div>
+                  <strong>Section:</strong>{" "}
+                  {selectedForCompare[0]?.section || "—"}
+                </div>
+                <div>
+                  <strong>Structure:</strong>{" "}
+                  {selectedForCompare[0]?.structure || "—"}
+                </div>
+                <div>
+                  <strong>Component:</strong>{" "}
+                  {selectedForCompare[0]?.strip_chart_component || "—"}
+                </div>
+                <div>
+                  <strong>Component ID:</strong>{" "}
+                  {selectedForCompare[0]?.strip_chart_component_id || "—"}
+                </div>
+              </div>
+
+              <button
+                onClick={closeComparison}
+                style={{
+                  border: "none",
+                  background: "none",
+                  color: T.gray600,
+                  fontSize: 18,
+                  cursor: "pointer",
+                  lineHeight: 1,
+                  padding: 4,
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Two-up photo comparison */}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "flex-start",
+                gap: 0,
+                padding: 20,
+                position: "relative",
+                flexWrap: "wrap",
+                justifyContent: "center",
+              }}
+            >
+
+              {selectedForCompare.map((row, colIndex) => {
+
+                const images = row.photos || [];
+
+                const url = resolveImageUrl(images[0]);
+
+                return (
+
+                  <React.Fragment key={colIndex}>
+
+                    <div
+                      style={{
+                        flex: "1 1 320px",
+                        maxWidth: 420,
+                        display: "flex",
+                        flexDirection: "column",
+                      }}
+                    >
+
+                      {/* Date */}
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 6,
+                          fontSize: 13,
+                          fontWeight: 700,
+                          color: T.gray800,
+                          marginBottom: 8,
+                        }}
+                      >
+                        <span>📅</span>
+                        <span>Date: {formatDate(row.created_date)}</span>
+                      </div>
+
+                      {/* Image */}
+                      {url ? (
+                        <img
+                          src={url}
+                          alt="Site"
+                          style={{
+                            width: "100%",
+                            height: compareFullScreen ? 420 : 260,
+                            borderRadius: 10,
+                            objectFit: "cover",
+                            boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+                          }}
+                        />
+                      ) : (
+                        <div
+                          style={{
+                            width: "100%",
+                            height: compareFullScreen ? 420 : 260,
+                            borderRadius: 10,
+                            background: T.gray100,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            color: T.gray600,
+                            fontSize: 13,
+                          }}
+                        >
+                          No Images Available
+                        </div>
+                      )}
+
+                      {/* Photo Details */}
+                      <div
+                        style={{
+                          marginTop: 12,
+                          background: T.gray100,
+                          border: `1px solid ${T.gray200}`,
+                          borderRadius: 10,
+                          padding: "10px 14px",
+                          fontSize: 12,
+                          color: T.gray800,
+                          lineHeight: 1.9,
+                        }}
+                      >
+                        <div style={{ fontWeight: 700, marginBottom: 4 }}>
+                          Photo Details
+                        </div>
+                        <div>
+                          Structure Type : {row.structure_type || "—"}
+                        </div>
+                        <div>Structure : {row.structure || "—"}</div>
+                        <div>
+                          Component : {row.strip_chart_component || "—"}
+                        </div>
+                        <div>
+                          Component ID :{" "}
+                          {row.strip_chart_component_id || "—"}
+                        </div>
+                        <div>Location : {row.section || "—"}</div>
+                      </div>
+
+                    </div>
+
+                    {colIndex === 0 && selectedForCompare.length > 1 && (
+
+                      <div
+                        style={{
+                          width: 44,
+                          height: 44,
+                          borderRadius: "50%",
+                          background: "#fff",
+                          border: `1px solid ${T.gray200}`,
+                          boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          alignSelf: "center",
+                          margin: "0 12px",
+                          fontSize: 18,
+                          color: T.blue600,
+                          flexShrink: 0,
+                        }}
+                      >
+                        ⇄
+                      </div>
+                    )}
+
+                  </React.Fragment>
+                );
+              })}
+
+            </div>
+
+            {/* Footer actions */}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "flex-end",
+                gap: 10,
+                padding: "0 20px 20px",
+              }}
+            >
+
+              <button
+                onClick={downloadBoth}
+                style={{
+                  background: "#fff",
+                  color: T.gray800,
+                  border: `1px solid ${T.gray200}`,
+                  padding: "9px 18px",
+                  borderRadius: 8,
+                  cursor: "pointer",
+                  fontWeight: 600,
+                  fontSize: 13,
+                }}
+              >
+                ⬇ Download Both
+              </button>
+
+              <button
+                onClick={() => setCompareFullScreen((prev) => !prev)}
+                style={{
+                  background: T.blue700,
+                  color: "#fff",
+                  border: "none",
+                  padding: "9px 18px",
+                  borderRadius: 8,
+                  cursor: "pointer",
+                  fontWeight: 600,
+                  fontSize: 13,
+                }}
+              >
+                {compareFullScreen ? "⤢ Exit Full Screen" : "⤢ Full Screen"}
+              </button>
+
+            </div>
 
           </div>
 

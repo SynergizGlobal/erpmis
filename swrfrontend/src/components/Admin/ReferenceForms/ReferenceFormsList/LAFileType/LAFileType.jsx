@@ -11,6 +11,9 @@ export default function LAFileType() {
 	const [mode, setMode] = useState("add");
 	const [value, setValue] = useState("");
 	const [oldValue, setOldValue] = useState("");
+	const [errors, setErrors] = useState({
+		fileType: ""
+	});
 
 	/* ================= LOAD ================= */
 	const fetchLAFileTypes = async () => {
@@ -64,21 +67,72 @@ export default function LAFileType() {
 		setMode("add");
 		setValue("");
 		setOldValue("");
+
+		setErrors({
+			fileType: ""
+		});
+
 		setShowModal(true);
 	};
-
 	/* ================= EDIT ================= */
 	const handleEditClick = item => {
 		setMode("edit");
 		setValue(item.la_file_type);
 		setOldValue(item.la_file_type);
+
+		setErrors({
+			fileType: ""
+		});
+
 		setShowModal(true);
+	};
+
+	const validateFileType = () => {
+		const fileType = value.trim();
+
+		// Required validation
+		if (!fileType) {
+			setErrors({
+				fileType: "File Type is required"
+			});
+			return false;
+		}
+
+		// Duplicate validation (case-insensitive)
+		const duplicate = data.some(item => {
+			const existing = (item.la_file_type || "")
+				.trim()
+				.toLowerCase();
+
+			if (
+				mode === "edit" &&
+				existing === (oldValue || "").trim().toLowerCase()
+			) {
+				return false;
+			}
+
+			return existing === fileType.toLowerCase();
+		});
+
+		if (duplicate) {
+			setErrors({
+				fileType: `"${fileType}" already exists`
+			});
+			return false;
+		}
+
+		setErrors({
+			fileType: ""
+		});
+
+		return true;
 	};
 
 	/* ================= SAVE ================= */
 	const handleSave = async () => {
-		if (!value.trim()) return;
-
+		if (!validateFileType()) {
+			return;
+		}
 		try {
 			const url =
 				mode === "add"
@@ -220,7 +274,7 @@ export default function LAFileType() {
 					</div>
 
 					<div className={styles.footerText}>
-					Showing {filteredData.length} entries of {filteredData.length} entries
+						Showing {filteredData.length} entries of {filteredData.length} entries
 					</div>
 				</div>
 			</div>
@@ -235,8 +289,15 @@ export default function LAFileType() {
 							</span>
 							<span
 								className={styles.close}
-								onClick={() => setShowModal(false)}
-							>
+								onClick={() => {
+									setShowModal(false);
+									setValue("");
+									setOldValue("");
+
+									setErrors({
+										fileType: ""
+									});
+								}}							>
 								✕
 							</span>
 						</div>
@@ -246,17 +307,37 @@ export default function LAFileType() {
 								type="text"
 								placeholder="File Type"
 								value={value}
-								onChange={e => setValue(e.target.value)}
+								onChange={e => {
+									setValue(e.target.value);
+
+									if (errors.fileType) {
+										setErrors({
+											fileType: ""
+										});
+									}
+								}}
 							/>
 
+							{errors.fileType && (
+								<span className={styles.errorText}>
+									{errors.fileType}
+								</span>
+							)}
 							<div className={styles.modalActions}>
 								<button className="btn btn-primary" onClick={handleSave}>
 									{mode === "add" ? "ADD" : "UPDATE"}
 								</button>
 								<button
 									className="btn btn-white"
-									onClick={() => setShowModal(false)}
-								>
+									onClick={() => {
+										setShowModal(false);
+										setValue("");
+										setOldValue("");
+
+										setErrors({
+											fileType: ""
+										});
+									}}								>
 									CANCEL
 								</button>
 							</div>

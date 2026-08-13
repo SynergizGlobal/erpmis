@@ -586,36 +586,27 @@ public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
 		String color = "";
 		try {	
 			String qry = " select * from (select (case "  
-					+" when ((select count(*) from p6_activities s1 left join structure s11 on s11.structure_id = s1.structure_id_fk where (s1.component_details != 'OBC' or s1.component_details is null) and (s1.scope - ISNULL(s1.completed,0)) <> 0 "
-					+ " and s1.contract_id_fk = ? and s11.structure = ? and s1.component_id = ? and s1.component = ? AND p6_activity_id=a.p6_activity_id ";
-					if(!StringUtils.isEmpty(sobj) && !StringUtils.isEmpty(sobj.getStrip_chart_line_id_fk())) {
-						qry = qry + " and s1.line = ?";
-					}			
-					if(!StringUtils.isEmpty(sobj) && !StringUtils.isEmpty(sobj.getStrip_chart_section_name())) {
-						qry = qry + " and s1.section = ?";
-					}	
-					qry = qry + ") = 0) then 'over' "  
-					//+" when ((select count(*) from activities where (select FORMAT(max(planned_finish),'%Y-%m-%d') from activities s2 where "
-					//+ " s2.completed <> 0 and s2.contract_id_fk = ? and s2.structure = ? and s2.component_id = ? ";
-				//	if(!StringUtils.isEmpty(sobj) && !StringUtils.isEmpty(sobj.getStrip_chart_line_id_fk())) {
-				//		qry = qry + " and s2.line = ?";
-				//	}			
-				//	if(!StringUtils.isEmpty(sobj) && !StringUtils.isEmpty(sobj.getStrip_chart_section_name())) {
-					//	qry = qry + " and s2.section = ?";
-					//}	
-					//qry = qry + ") < getDate() ) > 0) then 'delayed' "  
-					+" when ((select count(*) from p6_activities s3 left join structure s11 on s11.structure_id = s3.structure_id_fk where  (s3.component_details != 'OBC' or s3.component_details is null) and ISNULL(s3.completed,0) = 0 and scope <> 0 "
-					+ "and s3.contract_id_fk = ? and s11.structure = ? and s3.component_id = ? and s3.component = ? AND p6_activity_id=a.p6_activity_id ";
-					if(!StringUtils.isEmpty(sobj) && !StringUtils.isEmpty(sobj.getStrip_chart_line_id_fk())) {
-						qry = qry + " and s3.line = ?";
-					}			
-					if(!StringUtils.isEmpty(sobj) && !StringUtils.isEmpty(sobj.getStrip_chart_section_name())) {
-						qry = qry + " and s3.section = ?";
-					}	
-					qry = qry + ") > 0) then 'not-started'  "  
-					+" else 'in-progress' "  
-					+" end ) as color " 
-					+" from p6_activities a left join structure s11 on s11.structure_id = a.structure_id_fk where scope <> 0  and (a.component_details != 'OBC' or a.component_details is null) and a.contract_id_fk = ? and structure = ? and component_id = ? and component = ?) as a order by color ";				
+			        +" when ((select count(*) from p6_activities s1 left join structure s11 on s11.structure_id = s1.structure_id_fk where (s1.component_details != 'OBC' or s1.component_details is null) and (s1.scope - COALESCE(s1.completed,0)) <> 0 "
+			        + " and s1.contract_id_fk = ? and s11.structure = ? and s1.component_id = ? and s1.component = ? AND p6_activity_id=a.p6_activity_id ";
+			        if(!StringUtils.isEmpty(sobj) && !StringUtils.isEmpty(sobj.getStrip_chart_line_id_fk())) {
+			            qry = qry + " and s1.line = ?";
+			        }			
+			        if(!StringUtils.isEmpty(sobj) && !StringUtils.isEmpty(sobj.getStrip_chart_section_name())) {
+			            qry = qry + " and s1.section = ?";
+			        }	
+			        qry = qry + ") = 0) then 'over' "  
+			        +" when ((select count(*) from p6_activities s3 left join structure s11 on s11.structure_id = s3.structure_id_fk where  (s3.component_details != 'OBC' or s3.component_details is null) and COALESCE(s3.completed,0) = 0 and scope <> 0 "
+			        + "and s3.contract_id_fk = ? and s11.structure = ? and s3.component_id = ? and s3.component = ? AND p6_activity_id=a.p6_activity_id ";
+			        if(!StringUtils.isEmpty(sobj) && !StringUtils.isEmpty(sobj.getStrip_chart_line_id_fk())) {
+			            qry = qry + " and s3.line = ?";
+			        }			
+			        if(!StringUtils.isEmpty(sobj) && !StringUtils.isEmpty(sobj.getStrip_chart_section_name())) {
+			            qry = qry + " and s3.section = ?";
+			        }	
+			        qry = qry + ") > 0) then 'not-started'  "  
+			        +" else 'in-progress' "  
+			        +" end ) as color " 
+			        +" from p6_activities a left join structure s11 on s11.structure_id = a.structure_id_fk where scope <> 0  and (a.component_details != 'OBC' or a.component_details is null) and a.contract_id_fk = ? and structure = ? and component_id = ? and component = ?) as a order by color ";			
 			
 			stmt = connection.prepareStatement(qry);
 			int p = 1;
@@ -730,47 +721,91 @@ public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
 
 	@Override
 	public List<StripChart> getAcivitiesBulkActivitiesList(StripChart obj) throws Exception {
-		List<StripChart> objsList = null;
-		try {
-			String qry = "select p6_activity_id as strip_chart_activity_id,p6_activity_name as strip_chart_activity_name "
-					+ "from p6_activities a left join structure s11 on s11.structure_id = a.structure_id_fk"
-					
-					+ "where p6_activity_id is not null and (component_details != 'OBC' or component_details is null)  and scope <> ISNULL(completed,0)  "
-					+ "and component_id = ? and structure_type_fk = ?  and structure = ? and component = ? ";
-			int arrSize = 2;			
-			
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_line_id_fk())) {
-				qry = qry + " and line = ?";
-				arrSize++;
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_section_name())) {
-				qry = qry + " and section = ?";
-				arrSize++;
-			}
-			
-			Object[] pValues = new Object[arrSize];			
-			
-			int i = 0;
-			//pValues[i++] = CommonConstants2.STATUS_COMPLETED + "," + CommonConstants2.STATUS_DROPPED;
-			//pValues[i++] = CommonConstants2.STATUS_COMPLETED;
-			pValues[i++] = obj.getStrip_chart_component_id();
-			pValues[i++] = obj.getStructure_type_fk();
-			
-			pValues[i++] = obj.getStrip_chart_structure_id_fk();
-			pValues[i++] = obj.getStrip_chart_component();
-			
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_line_id_fk())) {
-				pValues[i++] = obj.getStrip_chart_line_id_fk();
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_section_name())) {
-				pValues[i++] = obj.getStrip_chart_section_name();
-			}
-			
-			objsList = jdbcTemplate.query( qry, pValues, new BeanPropertyRowMapper<StripChart>(StripChart.class));			
-		}catch(Exception e){ 
-			throw new Exception(e);
-		}
-		return objsList;
+
+	    List<StripChart> objsList = null;
+
+	    try {
+
+	        String qry =
+	                "select a.p6_activity_id as strip_chart_activity_id, "
+	              + "a.p6_activity_name as strip_chart_activity_name "
+	              + "from p6_activities a "
+	              + "left join structure s11 "
+	              + "on s11.structure_id = a.structure_id_fk "
+	              + "where a.p6_activity_id is not null "
+	              + "and (a.component_details != 'OBC' or a.component_details is null) "
+	              + "and a.scope <> COALESCE(a.completed, 0) "
+	              + "and a.component_id = ? "
+	              + "and s11.structure_type_fk = ? "
+	              + "and structure = ? "
+	              + "and a.component = ? "
+	              + "and a.contract_id_fk = ? ";
+
+	        int arrSize = 5;
+
+	        // Optional line
+	        if (!StringUtils.isEmpty(obj.getStrip_chart_line_id_fk())) {
+	            qry += "and a.line = ? ";
+	            arrSize++;
+	        }
+
+	        // Optional section
+	        if (!StringUtils.isEmpty(obj.getStrip_chart_section_name())) {
+	            qry += "and a.section = ? ";
+	            arrSize++;
+	        }
+
+	        Object[] pValues = new Object[arrSize];
+
+	        int i = 0;
+
+	        // 1. component_id
+	        pValues[i++] = obj.getStrip_chart_component_id();
+
+	        // 2. structure_type_fk
+	        pValues[i++] = obj.getStructure_type_fk();
+
+	        // 3. structure
+	        pValues[i++] = obj.getStrip_chart_structure_id_fk();
+
+	        // 4. component
+	        pValues[i++] = obj.getStrip_chart_component();
+
+	        // 5. contract_id_fk
+	        pValues[i++] = obj.getContract_id_fk();
+
+	        // 6. line
+	        if (!StringUtils.isEmpty(obj.getStrip_chart_line_id_fk())) {
+	            pValues[i++] = obj.getStrip_chart_line_id_fk();
+	        }
+
+	        // 7. section
+	        if (!StringUtils.isEmpty(obj.getStrip_chart_section_name())) {
+	            pValues[i++] = obj.getStrip_chart_section_name();
+	        }
+
+	        // DEBUG
+	        System.out.println("========== getAcivitiesBulkActivitiesList ==========");
+	        System.out.println("component_id      = [" + obj.getStrip_chart_component_id() + "]");
+	        System.out.println("structure_type_fk = [" + obj.getStructure_type_fk() + "]");
+	        System.out.println("structure         = [" + obj.getStrip_chart_structure_id_fk() + "]");
+	        System.out.println("component         = [" + obj.getStrip_chart_component() + "]");
+	        System.out.println("contract_id_fk    = [" + obj.getContract_id_fk() + "]");
+	        System.out.println("line              = [" + obj.getStrip_chart_line_id_fk() + "]");
+	        System.out.println("section           = [" + obj.getStrip_chart_section_name() + "]");
+	        System.out.println("====================================================");
+
+	        objsList = jdbcTemplate.query(
+	                qry,
+	                pValues,
+	                new BeanPropertyRowMapper<StripChart>(StripChart.class)
+	        );
+
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    }
+
+	    return objsList;
 	}
 
 	@Override

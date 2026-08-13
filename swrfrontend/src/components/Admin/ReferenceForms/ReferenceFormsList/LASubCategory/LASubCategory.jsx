@@ -113,14 +113,86 @@ export default function LASubCategory() {
 		setSubRows([""]);
 	};
 
+	const validateForm = () => {
+		let isValid = true;
+
+		const newErrors = {
+			category: "",
+			subCategory: ""
+		};
+
+		// Category validation
+		if (!category.trim()) {
+			newErrors.category = "Category is required";
+			isValid = false;
+		}
+
+		// Clean values
+		const cleanedSubs = subRows
+			.map(s => s.trim())
+			.filter(Boolean);
+
+		// Required validation
+		if (cleanedSubs.length === 0) {
+			newErrors.subCategory =
+				"At least one Sub Category is required";
+			isValid = false;
+		}
+
+		// Duplicate inside modal
+		const duplicateInModal = cleanedSubs.find(
+			(item, index) =>
+				cleanedSubs
+					.map(v => v.toLowerCase())
+					.indexOf(item.toLowerCase()) !== index
+		);
+
+		if (duplicateInModal) {
+			newErrors.subCategory =
+				`"${duplicateInModal}" already exists`;
+			isValid = false;
+		}
+
+		// Duplicate with existing records
+		const existingRow = rows.find(r => {
+			const existingCategory = (r.la_category_fk || "").trim().toLowerCase();
+			const selectedCategory = (category || "").trim().toLowerCase();
+			const oldCategory = (categoryOld || "").trim().toLowerCase();
+
+			// Ignore current record while editing
+			if (mode === "edit" && existingCategory === oldCategory) {
+				return false;
+			}
+
+			return existingCategory === selectedCategory;
+		});
+		if (existingRow) {
+			const duplicate = cleanedSubs.find(sub =>
+				(existingRow.la_sub_category || []).some(existing =>
+					(existing || "").trim().toLowerCase() ===
+					(sub || "").trim().toLowerCase()
+				)
+			);
+
+			if (duplicate) {
+				newErrors.subCategory =
+					`"${duplicate}" already exists`;
+				isValid = false;
+			}
+		}
+
+		setErrors(newErrors);
+
+		return isValid;
+	};
+
 	/* ================= SAVE ================= */
 	const handleSave = async () => {
 		const newErrors = {};
 
-		if (!category) {
-			newErrors.category = "Category is required";
+		if (!validateForm()) {
+			return;
 		}
-
 		const cleanedSubs = subRows
 			.map(s => s.trim())
 			.filter(s => s !== "");
@@ -138,13 +210,15 @@ export default function LASubCategory() {
 		// Check if already exists under selected category
 		const existingCategory = rows.find(
 			r =>
-				r.la_category_fk.toLowerCase() === category.toLowerCase()
+				(r.la_category_fk || "").toLowerCase() ===
+				(category || "").toLowerCase()
 		);
-
 		if (existingCategory && mode === "add") {
 			const duplicates = cleanedSubs.filter(sub =>
-				existingCategory.la_sub_category.some(
-					s => s.toLowerCase() === sub.toLowerCase()
+				(existingCategory.la_sub_category || []).some(
+					s =>
+						(s || "").toLowerCase() ===
+						(sub || "").toLowerCase()
 				)
 			);
 
@@ -154,12 +228,8 @@ export default function LASubCategory() {
 			}
 		}
 
-		if (Object.keys(newErrors).length > 0) {
-			setErrors(newErrors);
-			return;
-		}
 
-		setErrors({});
+
 
 		const payload =
 			mode === "add"
@@ -348,12 +418,16 @@ export default function LASubCategory() {
 												type="text"
 												className={styles.select}
 												value={v}
-												onChange={e =>
-													updateSubRow(i, e.target.value)
-												}
+												onChange={e => {
+													updateSubRow(i, e.target.value);
+													setErrors({
+														...errors,
+														subCategory: ""
+													});
+												}}
 												placeholder="Sub Category"
 											/>
-
+											
 
 											{subRows.length > 1 && (
 												<button

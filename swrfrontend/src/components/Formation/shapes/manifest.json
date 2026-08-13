@@ -1,0 +1,31 @@
+{
+  "_note": "Drop the developer's FBX part files in this 'shapes/' folder, then put each filename next to its role below (replace null with \"filename.fbx\"). The combiner loads them automatically; any role left null uses a placeholder. Each part = ONE unit, modelled in METRES, base/centre at origin (vertical parts sit on y=0; spanning members run along +X from x=0).",
+  "units_per_metre": 1,
+  "parts": {
+    "pile": null,
+    "pile_cap": null,
+    "footing": null,
+    "well": null,
+    "pier_lift": null,
+    "pier_cap": null,
+    "abutment": null,
+    "return_wall": null,
+    "bearing": null,
+    "psc_slab": null,
+    "rcc_slab": null,
+    "psc_girder": null,
+    "steel_girder": null,
+    "composite_girder": null,
+    "box_girder": null,
+    "owg": null,
+    "cable_stayed": null,
+    "deck_slab": null,
+    "diaphragm": null,
+    "track": null,
+    "parapet": null,
+    "rcc_box": null,
+    "rcc_twin_box": null,
+    "box_slab": null,
+    "hume_pipe": null
+  }
+}

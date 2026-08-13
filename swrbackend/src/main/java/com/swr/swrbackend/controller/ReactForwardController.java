@@ -13,13 +13,21 @@ public class ReactForwardController {
         "/login",
         "/home",
         "/admin",
+        "/faq",
+        "/tutorialvideos",
+        "/chatbox",
+        "/support/chat",
+        "/dashboardlevel1",
+        "/dashboardlevel2",
         "/work-overview-dashboard",
         "/project-overview-dashboard",
         "/execution-overview",
         "/execution-overview/**",
         "/execution-strip-chart-dashboard",
         "/execution-overview-dashboard-contractlevel",
+        "/execution-overview-dashboard",
         "/contract-overview-dashboard",
+        "/progress-table-dashboard",
         "/progress-table",
         "/timeline-schedule-dashboard",
         "/issues-overview-dashboard",
@@ -33,6 +41,8 @@ public class ReactForwardController {
         "/execution-strip-chart/**",
         "/daily-progress-by-project-level",
         "/daily-progress-by-project-level/**",
+        "/site-photos-by-project-level",
+        "/site-photos-by-project-level/**",        
         "/land-acquisition",
         "/land-acquisition/**",
         "/land-strip-chart",
@@ -63,6 +73,8 @@ public class ReactForwardController {
         "/timeline-schedule/**",
         "/progress-table",
         "/progress-table/**",
+        "/yesOrNoStatus",
+        "/formation",
 
         /* ===================== Reference Forms : Contract ===================== */
         "/bank-guarantee-type",
@@ -106,8 +118,8 @@ public class ReactForwardController {
         "/dashboard-type",
         "/user-type",
         "/general-status",
-        "/executionStatus",
-        "/yesOrNoStatus",
+        "/execution-status",
+
         /* ===================== Reference Forms : Utility Shifting ===================== */
         "/utility-category",
         "/utility-execution-agency",
@@ -226,7 +238,11 @@ public class ReactForwardController {
         
         /* =====================Quick Links ===================== */
         
-        "/quicklinks"
+        "/quicklinks",
+        
+       /* =====================RDSO Digital Library ===================== */
+        
+        "/rdso-digital-library"
     })
     public String forwardReact() {
         return "forward:/index.html";

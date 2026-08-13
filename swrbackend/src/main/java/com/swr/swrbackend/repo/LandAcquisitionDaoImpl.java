@@ -1032,6 +1032,18 @@ public class LandAcquisitionDaoImpl implements LandAcquisitionDao{
 	}
 
 	@Override
+	public List<LandAcquisition> getLandCategoryList() throws Exception {
+	    List<LandAcquisition> objsList = null;
+	    try {
+	        String qry = "select category from land_category";
+	        objsList = jdbcTemplate.query(qry, new BeanPropertyRowMapper<LandAcquisition>(LandAcquisition.class));
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    }
+	    return objsList;
+	}
+
+	@Override
 	public List<LandAcquisition> getSubCategorysListForLAForm(LandAcquisition obj) throws Exception {
 		List<LandAcquisition> objsList = null;
 		try {

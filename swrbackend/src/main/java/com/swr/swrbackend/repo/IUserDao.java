@@ -6,11 +6,14 @@ import java.util.Optional;
 import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.LandAcquisition;
 import com.swr.swrbackend.DTO.RandRMain;
+import com.swr.swrbackend.DTO.RfiPermissionDTO;
+//import com.swr.swrbackend.DTO.RfiPermissionDTO;
 import com.swr.swrbackend.DTO.Risk;
 import com.swr.swrbackend.DTO.Structure;
 import com.swr.swrbackend.DTO.User;
 //import com.swr.swrbackend.entity.User;
 import com.swr.swrbackend.DTO.UtilityShifting;
+import com.swr.swrbackend.entity.Contractor;
 
 public interface IUserDao {
 
@@ -73,4 +76,13 @@ public interface IUserDao {
  List<User> getModuleList(User obj) throws Exception;
 
  public Optional<com.swr.swrbackend.entity.User> findById(String userId);
+
+ List<User> getContractors() throws Exception;
+
+
+ void saveRfiPermissions(String userId, String[] rfiTypes, String[] rfiCreate, String[] rfiInspect, String[] rfiVerify,
+		String[] rfiValidate, String[] rfiView, String[] rfiContractScope) throws Exception;
+
+ List<RfiPermissionDTO> getRfiPermissions(String user_id);
+
 }

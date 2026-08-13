@@ -42,23 +42,43 @@ public class IssueCategoryController {
 	@RequestMapping(value = "/issue-category", method = { RequestMethod.GET, RequestMethod.POST })
 	public Map<String, Object> issueCategory(HttpSession session, @RequestBody TrainingType obj) {
 
-		Map<String, Object> map = new HashMap<>();
+	    System.out.println("Inside issueCategory controller");
 
-		try {
-			List<Safety> issueCategoryList = service.getIssueCategoryList();
-			map.put("issueCategoryList", issueCategoryList);
+	    Map<String, Object> map = new HashMap<>();
 
-			TrainingType issueCategoryDetails = service.getIssueCategoryDetails(obj);
-			map.put("issueCategoryDetails", issueCategoryDetails);
+	    try {
+	        List<Safety> issueCategoryList = service.getIssueCategoryList();
+	        System.out.println("Category size = " + issueCategoryList.size());
 
-			map.put("status", "success");
-		} catch (Exception e) {
-			logger.error("issueCategory : " + e.getMessage(), e);
-			map.put("status", "error");
-			map.put("message", e.getMessage());
-		}
+	        TrainingType issueCategoryDetails = service.getIssueCategoryDetails(obj);
+	        if(issueCategoryDetails.getCountList()==null){
+	            System.out.println("Controller -> countList NULL");
+	        }else{
+	            System.out.println("Controller -> countList size = "
+	                    + issueCategoryDetails.getCountList().size());
 
-		return map;
+	            issueCategoryDetails.getCountList().forEach(x -> {
+	                System.out.println(
+	                        x.getCategory()+" | "+
+	                        x.gettName()+" | "+
+	                        x.getCount()
+	                );
+	            });
+	        }
+	        System.out.println("Service Count List = " +
+	                (issueCategoryDetails.getCountList()==null ? "NULL" : issueCategoryDetails.getCountList().size()));
+
+	        System.out.println("Count List = " + issueCategoryDetails.getCountList());
+
+	        map.put("issueCategoryList", issueCategoryList);
+	        map.put("issueCategoryDetails", issueCategoryDetails);
+	        map.put("status", "success");
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	    }
+
+	    return map;
 	}
 	
 	@RequestMapping(value = "/add-issue-category", method = {RequestMethod.POST})

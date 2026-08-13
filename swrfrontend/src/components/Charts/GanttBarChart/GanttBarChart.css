@@ -1,22 +1,17 @@
 .container {
   padding: 20px;
-  background: #f8fafc;
-  border-radius: 12px;
-  border: 1px solid rgba(236, 31, 36, 0.15);
-  min-height: 90vh;
+  background-color: #f9f9f9;
+  border-radius: 8px;
 }
 /* components/Charts/GanttBarChart.css */
 
 .g-container {
-  background: #ffffff;
-  padding: 12px;
+  background: white;
+  padding: 10px 20px;
   margin: 0;
   font-size: 12px;
-
-  border-radius: 12px;
-  border: 1px solid #e5e7eb;
-  box-shadow: 0 4px 18px rgba(0,0,0,0.04);
 }
+
 .completed {
   background-color: green;
 }
@@ -27,52 +22,86 @@
   background-color: orange;
 }
 .not-started {
-  background-color: #808080; /* rgb(128, 128, 128) */
+  background-color: #808080;
 }
 .not-awarded {
-  background-color: #FF0000; /* rgb(255, 0, 0) */
+  background-color: #FF0000;
 }
-
-
-
 
 .g-title {
   text-align: center;
-  font-size: 18px;
-  font-weight: 700;
-  margin-bottom: 4px;
-  color: #111827;
+  font-size: 16px;
+  font-weight: bold;
+  margin-bottom: 5px;
+  color: #333;
 }
 
 .g-subtitle {
   text-align: center;
   font-size: 12px;
-  color: #6b7280;
-  margin-bottom: 10px;
+  color: #333;
+  margin-bottom: 15px;
 }
 
 .g-date {
   text-align: right;
   font-size: 11px;
-  color: #6b7280;
   margin-bottom: 10px;
+  padding-right: 10px;
 }
 
-.g-chart-outer {
-  overflow-x: hidden;
-  border: 1px solid #e5e7eb;
-  border-radius: 14px;
-  background: #fff;
-  /* padding: 8px; */
+.g-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 10px 15px 5px 15px;
+  box-sizing: border-box;
 }
+
+.g-title-left {
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.g-date-right {
+  font-size: 11px;
+  white-space: nowrap;
+  text-align: right;
+  padding-right: 60px;
+  font-weight: bold;
+}
+
+/* =====================================================
+   FIX 1: Hide native scrollbar — custom KM slider
+   replaces it. overflow:hidden clips inner content
+   correctly; the JSX uses CSS transform to pan.
+   ===================================================== */
+.g-chart-outer {
+  overflow: hidden !important;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  border: 1px solid #000;
+  padding-right: 10px;
+}
+.g-chart-outer::-webkit-scrollbar {
+  display: none;
+}
+
+/* =====================================================
+   FIX 2: g-chart must not overflow or the inner
+   scaled div will push the outer box wider.
+   ===================================================== */
 .g-chart {
   width: 100%;
   min-width: 0;
+  position: relative;
+  overflow: hidden;
 }
 
 .g-header {
   display: flex;
-  background: var(--primary-blue);
+  background: var(--headings-blue);
   color: #fff;
   border-bottom: 2px solid #000;
   height: 60px;
@@ -81,15 +110,14 @@
 
 .g-sn-head,
 .g-desc-head {
-  width: 90px;
-  padding: 6px;
-  font-weight: 600;
+  width: 80px;
+  padding: 5px;
+  font-weight: bold;
   text-align: center;
   font-size: 11px;
-}
-
-.g-desc-head {
-  width: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .g-desc-head {
@@ -101,10 +129,10 @@
   text-align: center;
   font-weight: bold;
   position: relative;
-  overflow: visible;
+  /* overflow: visible removed — must clip so header scrolls with content */
+  overflow: hidden;
   padding: 10px 0;
 }
-
 
 .g-chainage-numbers {
   display: flex;
@@ -120,13 +148,11 @@
   flex: 0;
   text-align: center;
   font-size: 11px;
-  /* border-right: 1px solid #ccc; */
   color: #fff;
   padding: 0 5px;
   display: flex;
   align-items: center;
 }
-
 
 .g-km-mark {
   font-weight: bold;
@@ -144,7 +170,6 @@
   width: 80px;
   min-width: 80px;
   padding: 2px 5px;
-  /* border-right: 1px solid #000; */
   text-align: center;
   font-size: 10px;
   font-weight: bold;
@@ -162,34 +187,76 @@
   justify-content: flex-start;
 }
 
+/* =====================================================
+   FIX 3: g-timeline was overflow:visible !important
+   which leaked segments outside the viewport window.
+   Changed to overflow:hidden so the translateX clip
+   works correctly per row.
+   ===================================================== */
 .g-timeline {
   position: relative;
-  overflow: visible !important;
+  overflow: hidden !important;
+  border-left: 1px solid #ccc;
+  border-right: 1px solid #ccc;
   min-height: 40px;
-
-  background: repeating-linear-gradient(
-    90deg,
-    rgba(0,0,0,0.02),
-    rgba(0,0,0,0.02) 1px,
-    transparent 1px,
-    transparent 60px
-  );
 }
 
+.g-divider-row {
+  position: relative;
+  height: 35px;
+  border-bottom: 1px solid #d0d0d0;
+}
+
+.g-divider-label {
+  position: absolute;
+  top: 2px;
+  text-align: center;
+  white-space: nowrap;
+  z-index: 5;
+}
+
+.g-divider-circle {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #2f5aa8;
+  background: #fff;
+  color: #2f5aa8;
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: auto;
+}
+
+.g-divider-km {
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  transform: translateX(-50%);
+}
 
 .g-seg {
   position: absolute;
-  height: 16px !important;
-
-  border-radius: 6px;
+  height: 14px !important;
+  border: none !important;
+  border-radius: 3px;
   cursor: pointer;
   box-sizing: border-box;
-
+  overflow: visible;
   z-index: 5;
-
-  transition: all 0.2s ease;
+  min-width: 2px;
 }
 
+.g-section-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #999;
+  z-index: 1;
+}
 
 .g-name {
   position: absolute;
@@ -205,25 +272,22 @@
   z-index: 10;
 }
 
-.g-seg.completed { background-color: #008000; color: #fff; }           /* Green: 100% */
-.g-seg.almost-completed { background-color: #90EE90; color: #000; }     /* Light Green: 90-99% */
-.g-seg.in-progress { background-color: #FFA500; color: #000; }          /* Orange: In-progress */
-.g-seg.not-started { 
-  background-color: #808080;  /* Gray */
-  color: #fff; 
+.g-seg.completed { background-color: #008000; color: #fff; }
+.g-seg.almost-completed { background-color: #90EE90; color: #000; }
+.g-seg.in-progress { background-color: #FFA500; color: #000; }
+.g-seg.not-started {
+  background-color: #808080;
+  color: #fff;
 }
-
-.g-seg.not-awarded { 
-  background-color: #FF0000;  /* Red */
-  color: #fff; 
+.g-seg.not-awarded {
+  background-color: #FF0000;
+  color: #fff;
 }
-.g-seg.unknown { background-color: #808080; color: #fff; }              /* fallback */
-
+.g-seg.unknown { background-color: #808080; color: #fff; }
 
 .g-seg:hover {
-  transform: scaleY(1.2);
-  box-shadow: 0 6px 14px rgba(0,0,0,0.18);
-  z-index: 10;
+  opacity: 0.8;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
 }
 
 .completed-light {
@@ -239,58 +303,47 @@
 .g-point { width: 8px; border-radius: 0; }
 
 .g-legend {
-  margin-top: 14px;
+  margin-top: 15px;
   display: flex;
   justify-content: center;
-  gap: 16px;
+  gap: 30px;
   font-size: 11px;
-  flex-wrap: wrap;
 }
 
 .g-legend-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-
-  background: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 20px;
+  gap: 8px;
 }
 
 .g-legend-color {
-  width: 14px;
-  height: 10px;
-  border-radius: 3px;
+  width: 20px;
+  height: 15px;
+  border: 1px solid #333;
+  border-radius: 2px;
 }
+
 .g-timeline-full {
   width: 100% !important;
 }
 
 .g-tooltip {
   position: fixed;
+  background: #fff;
+  border-radius: 6px;
+  font-size: 14px;
+  pointer-events: none;
   z-index: 1000;
-
-  min-width: 260px;
   max-width: 380px;
-
-  padding: 14px 16px;
-
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(10px);
-
-  border-radius: 14px;
-  border: 1px solid rgba(236, 31, 36, 0.25);
-
-  box-shadow:
-    0 10px 25px rgba(0, 0, 0, 0.12),
-    0 2px 8px rgba(236, 31, 36, 0.08);
-
+  min-width: 350px;
+  padding: 10px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
   font-family: var(--heading-font);
-  animation: tooltipFade 0.15s ease-in-out;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
 }
-.g-tooltip div span{
-   font-family: var(--heading-font);
+.g-tooltip div span {
+  font-family: var(--heading-font);
 }
 
 .g-substructure-label {
@@ -305,8 +358,94 @@
   z-index: 15;
   white-space: nowrap;
 }
+
 @media(max-width: 767px){
-  .g-legend{
+  .g-legend {
     flex-wrap: wrap;
   }
+}
+
+/* ==========================================================
+   KM VIEWPORT SLIDER — new rules for >100km projects
+   ========================================================== */
+
+/* KM range indicator (top-right, above chart) */
+.g-km-range-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 4px 12px;
+  margin-bottom: 4px;
+}
+
+.g-km-range-label {
+  font-size: 11px;
+  color: #666;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+/* Slider strip (below chart, above legend) */
+.g-km-slider-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 4px;
+  margin-top: 6px;
+}
+
+.g-km-slider-label {
+  font-size: 11px;
+  color: #555;
+  white-space: nowrap;
+  font-weight: 600;
+  min-width: 52px;
+}
+
+.g-km-slider-label:last-child {
+  text-align: right;
+}
+
+.g-km-slider {
+  flex: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 3px;
+  background: #dde2ea;
+  outline: none;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.g-km-slider:hover {
+  background: #c8cfda;
+}
+
+.g-km-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--headings-blue, #1a3c6e);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  cursor: grab;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.g-km-slider::-webkit-slider-thumb:active {
+  cursor: grabbing;
+  transform: scale(1.15);
+}
+
+.g-km-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--headings-blue, #1a3c6e);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  cursor: grab;
 }

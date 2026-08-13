@@ -1,0 +1,84 @@
+.wrapper {
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+
+.photoCard:hover .photo {
+  transform: scale(1.08);
+}
+
+.photoContent {
+  padding: 14px;
+}
+
+.photoTitle {
+  font-weight: 700;
+  font-size: 15px;
+  color: #0f172a;
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+
+.photoMeta {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.92);
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modalImage {
+  max-width: 88%;
+  max-height: 88%;
+  border-radius: 18px;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+}
+
+.closeBtn,
+.leftBtn,
+.rightBtn {
+  position: absolute;
+  background: rgba(255,255,255,0.15);
+  border: none;
+  color: white;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(10px);
+}
+
+.closeBtn {
+  top: 20px;
+  right: 20px;
+}
+
+.leftBtn {
+  left: 20px;
+}
+
+.rightBtn {
+  right: 20px;
+}
+
+.loaderSection,
+.emptySection {
+  background: white;
+  border-radius: 18px;
+  padding: 80px;
+  text-align: center;
+  font-size: 20px;
+  font-weight: 600;
+  color: #334155;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+}

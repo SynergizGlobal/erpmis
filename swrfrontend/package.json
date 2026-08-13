@@ -45,6 +45,7 @@
     "sockjs-client": "^1.6.1",
     "sweetalert": "^2.1.2",
     "sweetalert2": "^11.26.17",
+    "three": "^0.185.1",
     "web-vitals": "^2.1.4",
     "xlsx": "^0.18.5"
   },

@@ -21,7 +21,7 @@ public class ExecutionRepository implements IExecutionRepository {
     @Override
     public List<ExecutionProgress> getExecutionProgress(String projectId) {
 
-        String sql = 
+        String sql =
             "SELECT " +
             "project_id, project, projectFromKm, projectToKm, projectSection, " +
             "contract_id, contract_short_name, contract_status, contract, contractor, " +
@@ -34,32 +34,46 @@ public class ExecutionRepository implements IExecutionRepository {
             params = new Object[]{projectId};
         }
 
-        sql += 
+        sql +=
             " ORDER BY CASE " +
-            " WHEN structureType = 'Land Acquisition' THEN 0 " +
-            " WHEN structureType = 'Formation' THEN 1 " +
-            " WHEN structureType = 'Important Bridge' THEN 2 " +
-            " WHEN structureType = 'Major Bridge' THEN 3 " +
-            " WHEN structureType = 'Minor Bridge' THEN 4 " +
-            " WHEN structureType = 'ROB' THEN 5 " +
-            " WHEN structureType = 'RUB' THEN 6 " +
-            " WHEN structureType = 'Station Works' THEN 7 " +
-            " WHEN structureType = 'Track Work' THEN 8 " +
-            " ELSE 9 END";
+            " WHEN structureType = 'Land Acquisition - Core' THEN 1 " +
+            " WHEN structureType = 'Land Acquisition - Non Core' THEN 2 " +
+            " WHEN structureType = 'Utility Shifting - Contractor' THEN 3 " +
+            " WHEN structureType = 'Earthwork' THEN 4 " +
+            " WHEN structureType = 'Blanketing' THEN 5 " +
+            " WHEN structureType = 'Major Bridge' THEN 6 " +
+            " WHEN structureType = 'Minor Bridge' THEN 7 " +
+            " WHEN structureType = 'Important Bridges' THEN 8 " +
+            " WHEN structureType = 'Viaduct' THEN 9 " +
+            " WHEN structureType = 'Flyover' THEN 10 " +
+            " WHEN structureType = 'ROB' THEN 11 " +
+            " WHEN structureType = 'RUB' THEN 12 " +
+            " WHEN structureType = 'Pipe Culverts' THEN 13 " +
+            " WHEN structureType = 'Tunnel' THEN 14 " +
+            " WHEN structureType = 'Station Work' THEN 15 " +
+            " WHEN structureType = 'Railway Yard' THEN 16 " +
+            " WHEN structureType = 'Track work' THEN 17 " +
+            " WHEN structureType = 'OHE - Electrification' THEN 18 " +
+            " WHEN structureType = 'OHE - Electrical Utilities' THEN 19 " +
+            " WHEN structureType = 'Signalling - Cabling' THEN 20 " +
+            " WHEN structureType = 'Signalling - Wayside' THEN 21 " +
+            " WHEN structureType = 'Telecom - Cabling' THEN 22 " +
+            " WHEN structureType = 'Telecom - Wayside' THEN 23 " +
+            " ELSE 999 END, subStructure, fromKm";
 
         return jdbcTemplate.query(sql, params, (rs, rowNum) -> new ExecutionProgress(
             rs.getString("project"),
             rs.getDouble("projectFromKm"),
             rs.getDouble("projectToKm"),
-            rs.getString("contract"),                
+            rs.getString("contract"),
             rs.getString("contract_id"),
-            rs.getString("contract_short_name"),     
+            rs.getString("contract_short_name"),
             rs.getString("contractor"),
             rs.getString("subStructure"),
             rs.getDouble("fromKm"),
             rs.getDouble("toKm"),
             rs.getString("status"),
-            rs.getObject("progress") != null ? rs.getDouble("progress") * 100 : 0, 
+            rs.getObject("progress") != null ? rs.getDouble("progress") * 100 : 0,
             rs.getString("barColor"),
             rs.getString("barLabel"),
             rs.getString("structureType"),

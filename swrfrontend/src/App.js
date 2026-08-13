@@ -1,3 +1,8 @@
+import ComposeMail from "./components/Mail/ComposeMail/ComposeMail";
+import MailTopbar from "./components/Mail/MailTopbar/MailTopbar";
+import MailSidebar from "./components/Mail/MailSidebar/MailSidebar";
+import Inbox from "./components/Mail/Inbox/Inbox";
+import Mail from "./components/Mail/Mail";
 import OrganizationDepartment from "./components/Admin/ReferenceForms/ReferenceFormsList/OrganizationDepartment/OrganizationDepartment";
 import ApprovalMatrix from "./components/Admin/ReferenceForms/ReferenceFormsList/ApprovalMatrix/ApprovalMatrix";
 import CreateMaterialRfi from "./components/Rfi/CreateMaterialRfi/CreateMaterialRfi";
@@ -126,7 +131,7 @@ import Works from "./components/Works/Works";
 import Work from "./components/UpdateForms/Work/Work";
 import WorkForm from "./components/UpdateForms/Work/WorkForm/WorkForm";
 import Project from "./components/UpdateForms/Project/Project";
-import QuickLinks from "./components/QuickLinks/QuickLinks";
+import RdsoDigitalLibrary from "./components/RdsoDigitalLibrary/RdsoDigitalLibrary";
 import Documents from "./components/Documents/Documents";
 import Reports from "./components/Reports/Reports";
 import Modules from "./components/Modules/Modules";
@@ -224,8 +229,9 @@ import CreatedRfi from "./components/Rfi/CreatedRfi/CreatedRfi";
 
 import AssignExecutive from "./components/Rfi/AssignExecutive/AssignExecutive";
 
-
-
+import BridgeViewer from "./components/Formation/BridgeViewer";
+import BridgeList from "./components/Formation/BridgeList";
+import FormationDashboard from "./components/Formation/FormationDashboard";
 
 
 /*import ProjectPerformance from "./components/Modules/ProjectPerformance";
@@ -269,6 +275,7 @@ function App() {
 
 
                   <Route path="rfi-assign-executive" element={<AssignExecutive />} />
+				  
 
 
                   <Route path="rfi-update" element={<CreatedRfi />} />
@@ -288,6 +295,11 @@ function App() {
 
                       <Route path="/3dviewer" element={<Viewer />} />
 					  <Route path="/gis-map" element={<GisMap />} />
+					  
+					  <Route path="/formation" element={<FormationDashboard />} />
+					  <Route path="/bridges" element={<BridgeList />} />
+					  <Route path="/bridge-viewer" element={<BridgeViewer />} />
+				  
 
                       <Route path="work-overview-dashboard" element={<WorkOverviewDashboard />} />
                       <Route path="project-overview-dashboard" element={<ProjectOverviewDashboard />} />
@@ -331,6 +343,8 @@ function App() {
 							<Route path="land-acquisition" element={<LandAcquisition />}>
 							  <Route path="landacquisitionform" element={<LandAcquisitionForm />} />
 						  </Route>
+						  
+						  
 
 						  <Route path="landacquisitionprocess" element={<LandAcquisitionProcess />} />
 
@@ -460,8 +474,15 @@ function App() {
 							<Route path="rfi-inspection-form" element={<InspectionForm />} />
 							<Route path="rfi-validation" element={<Validation />} />
 						</Route>
+
+						<Route path="mailsidebar" element={<MailSidebar />} />
+						<Route path="mailtopbar" element={<MailTopbar />} />
+						<Route path="mail" element={<Mail />}>
+		  					<Route path="inbox" element={<Inbox />} />
+							<Route path="composemail" element={<ComposeMail />} />
+						</Route>
 						
-												<Route path="bank-guarantee-type" element={<BankGuaranteeType />} />
+						<Route path="bank-guarantee-type" element={<BankGuaranteeType />} />
 						<Route path="dashboard-type" element={<DashboardType />} />
 				   
 						<Route path="user-type" element={<UserType />} />
@@ -545,7 +566,7 @@ function App() {
 						<Route path="stationComponents" element={<Components />} />
 						<Route path="formationActivity" element={<FormationActivity />} />
                       <Route path="utility-report" element={<UtilityReport />} />
-                      <Route path="quicklinks" element={<QuickLinks />} />
+					  <Route path="rdso-digital-library" element={<RdsoDigitalLibrary />} />
 
                       <Route path="/rfi-item-form" element={<RfiItem />} />
                       <Route path="/rfi-material-form" element={<RfiMaterial />} />

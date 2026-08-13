@@ -11,6 +11,9 @@ export default function LAStatus() {
 	const [mode, setMode] = useState("add");
 	const [value, setValue] = useState("");
 	const [oldValue, setOldValue] = useState("");
+	const [errors, setErrors] = useState({
+		status: ""
+	});
 
 	/* ================= LOAD ================= */
 	const fetchLALandStatus = async () => {
@@ -44,6 +47,11 @@ export default function LAStatus() {
 		setMode("add");
 		setValue("");
 		setOldValue("");
+
+		setErrors({
+			status: ""
+		});
+
 		setShowModal(true);
 	};
 
@@ -52,16 +60,58 @@ export default function LAStatus() {
 		setMode("edit");
 		setValue(item.status);
 		setOldValue(item.status);
+
+		setErrors({
+			status: ""
+		});
+
 		setShowModal(true);
+	};
+
+	const validateStatus = () => {
+		const status = value.trim();
+
+		// Required
+		if (!status) {
+			setErrors({
+				status: "Status is required"
+			});
+			return false;
+		}
+
+		// Duplicate (case-insensitive)
+		const duplicate = data.some(item => {
+			const existing = (item.status || "").trim().toLowerCase();
+
+			if (
+				mode === "edit" &&
+				existing === (oldValue || "").trim().toLowerCase()
+			) {
+				return false;
+			}
+
+			return existing === status.toLowerCase();
+		});
+
+		if (duplicate) {
+			setErrors({
+				status: `"${status}" already exists`
+			});
+			return false;
+		}
+
+		setErrors({
+			status: ""
+		});
+
+		return true;
 	};
 
 	/* ================= SAVE ================= */
 	const handleSave = async () => {
-		if (!value.trim()) {
-			alert("Status is required");
+		if (!validateStatus()) {
 			return;
 		}
-
 		try {
 			const url =
 				mode === "add"
@@ -204,7 +254,16 @@ export default function LAStatus() {
 					<div className={styles.modal}>
 						<div className={styles.modalHeader}>
 							<h4>{mode === "add" ? "Add Status" : "Update Status"}</h4>
-							<span className={styles.close} onClick={() => setShowModal(false)}>
+							<span className={styles.close}
+								onClick={() => {
+									setShowModal(false);
+									setValue("");
+									setOldValue("");
+
+									setErrors({
+										status: ""
+									});
+								}}							>
 								✕
 							</span>
 						</div>
@@ -214,8 +273,22 @@ export default function LAStatus() {
 								type="text"
 								placeholder="Status"
 								value={value}
-								onChange={e => setValue(e.target.value)}
+								onChange={e => {
+									setValue(e.target.value);
+
+									if (errors.status) {
+										setErrors({
+											status: ""
+										});
+									}
+								}}
 							/>
+
+							{errors.status && (
+								<span className={styles.errorText}>
+									{errors.status}
+								</span>
+							)}
 
 							<div className={styles.modalActions}>
 								<button className="btn btn-primary" onClick={handleSave}>
@@ -223,8 +296,15 @@ export default function LAStatus() {
 								</button>
 								<button
 									className="btn btn-white"
-									onClick={() => setShowModal(false)}
-								>
+									onClick={() => {
+										setShowModal(false);
+										setValue("");
+										setOldValue("");
+
+										setErrors({
+											status: ""
+										});
+									}}						>
 									CANCEL
 								</button>
 							</div>

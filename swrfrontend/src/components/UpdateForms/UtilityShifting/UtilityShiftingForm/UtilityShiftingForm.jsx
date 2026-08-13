@@ -42,6 +42,7 @@ export default function UtilityShiftingForm() {
   const [loading, setLoading] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
   const [editData, setEditData] = useState(null);
+  const [projectOptions, setProjectOptions] = useState([]);
 
   const {
     register,
@@ -151,7 +152,17 @@ export default function UtilityShiftingForm() {
           `${API_BASE_URL}/utility-shifting/ajax/form/add-utility-shifting`,
           {}
         );
-        setDropdownData(response.data || {});
+		const data = response.data || {};
+
+		setDropdownData(data);
+
+		setProjectOptions(
+		  data.projectsList?.map(p => ({
+		    value: p.project_id_fk,   // use the field returned by your API
+		    label: `${p.project_id_fk}${p.project_name ? " - " + p.project_name : ""}`,
+		    work_code: p.work_code
+		  })) || []
+		);
       } catch (err) {
         console.error("❌ Error fetching dropdown data:", err);
         alert("Error loading form data");
@@ -608,12 +619,7 @@ export default function UtilityShiftingForm() {
                   render={({ field }) => (
                     <Select
                       {...field}
-                      options={convertToOptions(
-                        dropdownData.projectsList,
-                        "project_id_fk",
-                        "project_name",
-                        (item) => `${item.project_id_fk} - ${item.project_name}`
-                      )}
+					options={projectOptions}
                       classNamePrefix="react-select"
                       placeholder="Select Project"
                       isSearchable

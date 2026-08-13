@@ -38,22 +38,43 @@ public class LaStatusDaoImpl implements LaStatusDao{
 
 	@Override
 	public boolean addLaStatus(Safety obj) throws Exception {
-		boolean flag = false;
-		try {
-			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
-			String insertQry = "INSERT INTO la_status"
-					+ "( status) VALUES (:status)";
-			
-			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);		 
-			int count = namedParamJdbcTemplate.update(insertQry, paramSource);			
-			if(count > 0) {
-				flag = true;
-			}
-		}catch(Exception e){ 
-			e.printStackTrace();
-			throw new Exception(e);
-		}
-		return flag;
+	    boolean flag = false;
+	    try {
+	        NamedParameterJdbcTemplate namedParamJdbcTemplate =
+	                new NamedParameterJdbcTemplate(dataSource);
+
+	        // Check duplicate (case-insensitive)
+	        String checkQry =
+	                "SELECT COUNT(*) FROM la_status WHERE LOWER(status) = LOWER(:status)";
+
+	        BeanPropertySqlParameterSource paramSource =
+	                new BeanPropertySqlParameterSource(obj);
+
+	        Integer duplicateCount = namedParamJdbcTemplate.queryForObject(
+	                checkQry,
+	                paramSource,
+	                Integer.class
+	        );
+
+	        if (duplicateCount != null && duplicateCount > 0) {
+	            throw new Exception("Status already exists");
+	        }
+
+	        // Insert
+	        String insertQry =
+	                "INSERT INTO la_status(status) VALUES(:status)";
+
+	        int count = namedParamJdbcTemplate.update(insertQry, paramSource);
+
+	        if (count > 0) {
+	            flag = true;
+	        }
+
+	    } catch (Exception e) {
+	        throw new Exception(e.getMessage());
+	    }
+
+	    return flag;
 	}
 
 	@Override

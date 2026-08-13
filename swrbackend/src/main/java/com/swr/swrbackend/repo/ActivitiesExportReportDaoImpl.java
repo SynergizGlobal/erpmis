@@ -172,22 +172,62 @@ public class ActivitiesExportReportDaoImpl implements ActivitiesExportReportDao{
 	public StripChart generateActivitiesExportReport(StripChart obj) throws Exception {
 		List<StripChart> objsList = null;
 		try {
-			String qry = "SELECT a.p6_activity_id as activity_id, FORMAT(a.baseline_start,'dd-MM-yyyy') as baseline_start, FORMAT(a.baseline_finish,'dd-MM-yyyy') as baseline_finish," + 
-					"					 FORMAT(a.start,'dd-MM-yyyy') as start, FORMAT(a.finish,'dd-MM-yyyy') as finish, a.contract_id_fk,contract_short_name, a.from_structure_id," + 
-					"					 a.to_structure_id, s11.structure_type_fk, a.section, a.line, s11.structure, a.component, a.component_id, a.order_x, a.order_y, " + 
-					"					a.p6_activity_name as activity_name, FORMAT(a.baseline_start,'dd-MM-yyyy') as planned_start, FORMAT(a.baseline_finish,'dd-MM-yyyy') as planned_finish, " + 
-					"					case  " + 
-					"					 when (ISNULL(completed, 0)=0 or completed is null) then ''  " + 
-					"					 when ISNULL(completed, 0)>=ISNULL(scope, 0) then (select FORMAT(min(progress_date),'dd-MM-yyyy') from p6_activity_progress where p6_activity_id_fk=a.p6_activity_id)  " + 
-					"					 else (select FORMAT(min(progress_date),'dd-MM-yyyy') from p6_activity_progress where p6_activity_id_fk=a.p6_activity_id) end as actual_start,case   " + 
-					"					 when (ISNULL(completed, 0)=0 or completed is null) then '' " + 
-					"					 when ISNULL(completed, 0)>=ISNULL(scope, 0) then (select FORMAT(max(progress_date),'dd-MM-yyyy') from p6_activity_progress where p6_activity_id_fk=a.p6_activity_id)  " + 
-					"					 else '' end as actual_finish, a.unit, a.scope, a.completed, CAST(a.weightage AS DECIMAL(10,2)) as weightage, a.component_details, a.remarks, " + 
-					"					a.created_date, a.created_by_user_id_fk, a.modified_date, a.modified_by_user_id_fk, a.task_code as p6_task_code  " + 
-					"					from p6_activities a left join structure s11 on s11.structure_id = a.structure_id_fk " + 
-					"					LEFT JOIN contract c ON a.contract_id_fk = c.contract_id " + 
-					"					left join project p on c.project_id_fk = p.project_id " + 
-					"					 where a.p6_activity_id is not null and a.p6_activity_id <> '' ";
+			String qry =
+				    "SELECT " +
+				    "a.p6_activity_id AS activity_id, " +
+				    "TO_CHAR(a.baseline_start,'DD-MM-YYYY') AS baseline_start, " +
+				    "TO_CHAR(a.baseline_finish,'DD-MM-YYYY') AS baseline_finish, " +
+				    "TO_CHAR(a.start,'DD-MM-YYYY') AS start, " +
+				    "TO_CHAR(a.finish,'DD-MM-YYYY') AS finish, " +
+				    "a.contract_id_fk, " +
+				    "c.contract_short_name, " +
+				    "a.from_structure_id, " +
+				    "a.to_structure_id, " +
+				    "s11.structure_type_fk, " +
+				    "a.section, " +
+				    "a.line, " +
+				    "s11.structure, " +
+				    "a.component, " +
+				    "a.component_id, " +
+				    "a.order_x, " +
+				    "a.order_y, " +
+				    "a.p6_activity_name AS activity_name, " +
+				    "TO_CHAR(a.baseline_start,'DD-MM-YYYY') AS planned_start, " +
+				    "TO_CHAR(a.baseline_finish,'DD-MM-YYYY') AS planned_finish, " +
+				    "CASE " +
+				    "   WHEN COALESCE(a.completed,0)=0 THEN '' " +
+				    "   ELSE ( " +
+				    "       SELECT TO_CHAR(MIN(progress_date),'DD-MM-YYYY') " +
+				    "       FROM p6_activity_progress " +
+				    "       WHERE p6_activity_id_fk = a.p6_activity_id " +
+				    "   ) " +
+				    "END AS actual_start, " +
+				    "CASE " +
+				    "   WHEN COALESCE(a.completed,0) >= COALESCE(a.scope,0) THEN ( " +
+				    "       SELECT TO_CHAR(MAX(progress_date),'DD-MM-YYYY') " +
+				    "       FROM p6_activity_progress " +
+				    "       WHERE p6_activity_id_fk = a.p6_activity_id " +
+				    "   ) " +
+				    "   ELSE '' " +
+				    "END AS actual_finish, " +
+				    "a.unit, " +
+				    "a.scope, " +
+				    "a.completed, " +
+				    "CAST(a.weightage AS DECIMAL(10,2)) AS weightage, " +
+				    "a.component_details, " +
+				    "a.remarks, " +
+				    "a.created_date, " +
+				    "a.created_by_user_id_fk, " +
+				    "a.modified_date, " +
+				    "a.modified_by_user_id_fk, " +
+				    "a.task_code AS p6_task_code " +
+				    "FROM p6_activities a " +
+				    "LEFT JOIN structure s11 ON s11.structure_id = a.structure_id_fk " +
+				    "LEFT JOIN contract c ON a.contract_id_fk = c.contract_id " +
+				    "LEFT JOIN project p ON c.project_id_fk = p.project_id " +
+				    "WHERE a.p6_activity_id IS NOT NULL " ;
+			
+			
 			
 			int arrSize = 0;
 			
@@ -200,8 +240,8 @@ public class ActivitiesExportReportDaoImpl implements ActivitiesExportReportDao{
 				arrSize++;
 			}
 			
-			qry = qry + "  order by ISNULL(a.task_code,''), a.task_code ASC,a.p6_activity_id";
-			Object[] pValues = new Object[arrSize];
+		qry = qry + " ORDER BY COALESCE(a.task_code,''), a.task_code ASC, a.p6_activity_id";
+		Object[] pValues = new Object[arrSize];
 			int i = 0;
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
 				pValues[i++] = obj.getContract_id_fk();
@@ -211,6 +251,19 @@ public class ActivitiesExportReportDaoImpl implements ActivitiesExportReportDao{
 			}
 			objsList = jdbcTemplate.query( qry,pValues, new BeanPropertyRowMapper<StripChart>(StripChart.class));
 			obj.setReport1List(objsList);
+		
+
+				System.out.println("=================================");
+				System.out.println("Contract Id : " + obj.getContract_id_fk());
+				System.out.println("Project Id  : " + obj.getProject_id());
+				System.out.println("Rows Found  : " + objsList.size());
+
+				if (!objsList.isEmpty()) {
+				    System.out.println("First Activity Id : " + objsList.get(0).getActivity_id());
+				}
+				System.out.println("=================================");
+
+				obj.setReport1List(objsList);
 			
 		}catch(Exception e){ 
 			throw new Exception(e);

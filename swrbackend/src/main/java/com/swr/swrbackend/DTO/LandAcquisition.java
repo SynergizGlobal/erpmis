@@ -11,6 +11,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
 @Data
 @NoArgsConstructor
 @Setter
@@ -129,9 +130,10 @@ public class LandAcquisition {
     ,forest_area_to_be_acquired,forest_area_acquired, forest_online_submission, forest_submission_date_to_dycfo,la_land_status_fk,  forest_submission_date_to_ccf_thane, forest_submission_date_to_nodal_officer, forest_submission_date_to_revenue_secretary_mantralaya, forest_submission_date_to_regional_office_nagpur, forest_date_of_approval_by_regional_office_nagpur, 
     forest_valuation_by_dycfo, forest_demanded_amount, forest_payment_amount,forest_survey_number,forest_remarks,
     forest_approval_for_payment, forest_payment_date, forest_possession_date, forest_possession_status_fk, forest_payment_status_fk, forest_special_feature, forest_attachment_No,
-    demanded_amount_units_forest,payment_amount_units_forest,
+    demanded_amount_units_forest,payment_amount_units_forest, payment_approval
+
     //railway
-    railway_area_to_be_acquired,railway_remarks,  railway_online_submission,railway_area_acquired,  railway_submission_date_to_DyCFO,  railway_submission_date_to_CCF_Thane, railway_submission_date_to_nodal_officer_CCF_Nagpur, 
+    ,railway_area_to_be_acquired,railway_remarks,  railway_online_submission,railway_area_acquired,  railway_submission_date_to_DyCFO,  railway_submission_date_to_CCF_Thane, railway_submission_date_to_nodal_officer_CCF_Nagpur, 
     railway_submission_date_to_revenue_secretary_mantralaya, railway_submission_date_to_regional_office_nagpur,  railway_date_of_approval_by_Rregional_Office_agpur,  railway_valuation_by_DyCFO, railway_demanded_amount, railway_approval_for_payment, railway_payment_date, railway_payment_amount, railway_payment_status, railway_possession_date,  railway_possession_status, railway_special_feature, railway_attachment_no
     ,demanded_amount_units,payment_amount_units_railway,private_land_process,date_of_submission_of_draft_notification_to_CALA_20ff,balance,planned_date_of_possession,issue_id,searchStr,
     
@@ -155,6 +157,8 @@ public class LandAcquisition {
     ,length_to_be_acquired
     ,length_acquired
     ;
+	
+	private String la_category_fk;
 	
 	@com.fasterxml.jackson.annotation.JsonProperty("Structure_Valuation_Status")
 	private String Structure_Valuation_Status;
@@ -206,7 +210,7 @@ public class LandAcquisition {
 	    private String tree_valuation_status;
 	    private String unit_rate_of_trees;
 	    private String trees_compensation;
-	    
+		
 	    public String getLa_id() { return la_id; }
 	    public void setLa_id(String la_id) { this.la_id = la_id; }
 

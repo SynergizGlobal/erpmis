@@ -1,0 +1,159 @@
+/* MailSidebar.module.css */
+
+.sidebar{
+    width:270px;
+    min-width:270px;
+    background:#fff;
+    border-right:1px solid #e5e7eb;
+    display:flex;
+    flex-direction:column;
+    padding:16px;
+    height:100%;
+    overflow-y:auto;
+}
+
+.composeBtn{
+    width:100%;
+    height:46px;
+    border:none;
+    border-radius:10px;
+    background:var(--railway-red);
+    color:#fff;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    font-size:15px;
+    font-weight:600;
+    cursor:pointer;
+    transition:.25s;
+    margin-bottom:20px;
+}
+
+.composeBtn:hover{
+    background: var(--primary-blue);
+}
+
+.section{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+}
+
+.sectionTitle{
+    font-size:12px;
+    font-weight:700;
+    color:#64748b;
+    margin-bottom:8px;
+    padding:0 10px;
+}
+
+.menuItem{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:11px 12px;
+    border-radius:10px;
+    cursor:pointer;
+    text-decoration:none;
+    color:var(--secondary-text);
+    transition:.25s;
+}
+
+.menuItem:hover{
+    background:#f1f5f9;
+}
+
+.active{
+    background:#eff6ff;
+    color:var(--secondary-blue);
+    font-weight:600;
+}
+
+.left{
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+
+.badge{
+    background:#dbeafe;
+    color:var(--accent-blue);
+    min-width:24px;
+    height:24px;
+    border-radius:50px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+    font-weight:700;
+}
+
+.divider{
+    height:1px;
+    background:#e5e7eb;
+    margin:18px 0;
+}
+
+.labelHeader{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:10px;
+    font-size:12px;
+    font-weight:700;
+    color:#64748b;
+    padding:0 10px;
+}
+
+.addBtn{
+    width:24px;
+    height:24px;
+    border:none;
+    background:none;
+    cursor:pointer;
+    color:var(--accent-blue);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+}
+
+.labelItem{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:10px 12px;
+    border-radius:8px;
+    cursor:pointer;
+    transition:.2s;
+    color: var(--secondary-text);
+    font-size:14px;
+}
+
+.labelItem:hover{
+    background:#f8fafc;
+}
+
+.dot{
+    width:10px;
+    height:10px;
+    border-radius:50%;
+    flex-shrink:0;
+}
+
+@media(max-width:992px){
+
+.sidebar{
+    width:240px;
+    min-width:240px;
+}
+
+}
+
+@media(max-width:768px){
+
+.sidebar{
+    display:none;
+}
+
+}

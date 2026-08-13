@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Xarrow, { Xwrapper } from "react-xarrows";
+import { useNavigate } from "react-router-dom";
 import styles from "./Home.module.css";
 import { API_BASE_URL } from "../../config";
 
@@ -9,6 +10,8 @@ import commissionedIcon from "../../assets/images/icons/badge.png";
 
 
 export default function Home() {
+
+    const navigate = useNavigate();
 
     const [usersByType, setUsersByType] = useState([]);
     const [usersLoading, setUsersLoading] = useState(true);
@@ -69,36 +72,140 @@ export default function Home() {
         { header: "TDC", key: "revised_target_date" },
     ];
 
-    const rowsData = useMemo(() => {
-        if (!selectedType) return [];
-        let list = projectListByType.filter(
-            p => String(p.project_type_id) === String(selectedType.id)
-        );
-        if (selectedProject) {
-            list = list.filter(p => p.project_id === selectedProject.project_id);
-        }
-        const grouped = {};
-        list.forEach(p => {
-            const key = p.structure_type || "Others";
-            if (!grouped[key]) {
-                grouped[key] = {
-                    item: key,
-                    scope: 0,
-                    completed: 0,
-                    unit: p.unit || "",
-                    revised_target_date: p.revised_target_date || "",
-                };
-            }
-            grouped[key].scope += parseFloat(p.scope) || 0;
-            grouped[key].completed += parseFloat(p.completed) || 0;
-            if (p.revised_target_date) grouped[key].revised_target_date = p.revised_target_date;
-        });
-        return Object.values(grouped).map(row => ({
-            ...row,
-            financial_progress:
-                row.scope > 0 ? ((row.completed / row.scope) * 100).toFixed(2) : "0.00",
-        }));
-    }, [projectListByType, selectedType, selectedProject]);
+	// ---- Helper: pull a field off an object trying several possible key spellings ----
+	const pick = (obj, ...keys) => {
+	    for (const k of keys) {
+	        if (obj && obj[k] !== undefined && obj[k] !== null && obj[k] !== "") {
+	            return obj[k];
+	        }
+	    }
+	    return undefined;
+	};
+
+	// The project_id coming off usersByType/userProjectsMap doesn't reliably
+	// match the project_id format your Works page expects (we saw this same
+	// id-mismatch earlier with the table filtering). getProjectList (the
+	// `projects` state) is the reliable source for the real project_id
+	// (e.g. "P01"), so resolve it from there by name first, then by id,
+	// before navigating to /Works.
+	const resolveRealProjectId = (projectDetail) => {
+	    if (!projectDetail) return undefined;
+
+	    const wantedId = pick(projectDetail, "project_id", "projectId");
+	    const wantedName = pick(projectDetail, "project_name", "projectName");
+
+	    const byName = wantedName
+	        ? projects.find(p => pick(p, "project_name", "projectName") === wantedName)
+	        : undefined;
+
+	    if (byName) return pick(byName, "project_id", "projectId");
+
+	    const byId = wantedId
+	        ? projects.find(p => String(pick(p, "project_id", "projectId")) === String(wantedId))
+	        : undefined;
+
+	    if (byId) return pick(byId, "project_id", "projectId");
+
+	    // Fall back to whatever we already had, even if it may be wrong,
+	    // rather than silently passing nothing.
+	    return wantedId;
+	};
+
+	const rowsData = useMemo(() => {
+	  if (!selectedType && !selectedProject) return [];
+
+	  // DEBUG: open the browser console and check these logs when you
+	  // click a project type / project card. They tell us the real
+	  // field names/values coming back from getProjectListByType, and
+	  // whether the filter matched.
+	  console.log("selectedType:", selectedType);
+	  console.log("selectedProject:", selectedProject);
+	  console.log("projectListByType sample row:", (projectListByType || [])[0]);
+
+	  let list = projectListByType || [];
+
+	  // IMPORTANT: when a specific project is selected, filter by project_id
+	  // OR project_name. Your usersByType endpoint (which builds the left-side
+	  // card list) and getProjectListByType (which builds this table) turned
+	  // out to use two different id schemes for the same project — but both
+	  // agree on project_name, so matching on either catches it reliably.
+	  if (selectedProject) {
+	    const wantedProjectId = pick(selectedProject, "project_id", "projectId");
+	    const wantedProjectName = pick(selectedProject, "project_name", "projectName");
+
+	    list = list.filter(p => {
+	      const rowProjectId = pick(p, "project_id", "projectId");
+	      const rowProjectName = pick(p, "project_name", "projectName");
+
+	      const idMatch = wantedProjectId !== undefined && String(rowProjectId) === String(wantedProjectId);
+	      const nameMatch = wantedProjectName !== undefined && rowProjectName === wantedProjectName;
+
+	      return idMatch || nameMatch;
+	    });
+
+	    console.log("rowsData: matched rows by project_id/name:", list.length);
+	  } else if (selectedType) {
+	    // No specific project selected — aggregate across the whole type.
+	    list = list.filter(p => {
+	      const typeId = pick(
+	        p,
+	        "project_type_id",
+	        "project_type_id_fk",
+	        "projectTypeId",
+	        "projectTypeIdFk"
+	      );
+	      return String(typeId) === String(selectedType.id);
+	    });
+
+	    console.log("rowsData: matched rows by project_type_id:", list.length);
+	  }
+
+	  const grouped = {};
+
+	  list.forEach(p => {
+	    const key = pick(p, "structure_type", "structureType") || "Others";
+
+	    if (!grouped[key]) {
+	      grouped[key] = {
+	        item: key,
+	        scope: 0,
+	        completed: 0,
+	        financial_progress: pick(p, "financial_progress", "financialProgress") || "",
+	        unit: pick(p, "unit", "unitName") || "",
+	        revised_target_date: pick(p, "revised_target_date", "revisedTargetDate") || ""
+	      };
+	    }
+
+	    grouped[key].scope += parseFloat(pick(p, "scope") || 0) || 0;
+	    grouped[key].completed += parseFloat(pick(p, "completed") || 0) || 0;
+
+	    // take latest DB value
+	    const fp = pick(p, "financial_progress", "financialProgress");
+	    if (fp !== undefined) {
+	      grouped[key].financial_progress = fp;
+	    }
+
+	    const tdc = pick(p, "revised_target_date", "revisedTargetDate");
+	    if (tdc) {
+	      grouped[key].revised_target_date = tdc;
+	    }
+	  });
+
+	  const result = Object.values(grouped).map(row => ({
+	    ...row,
+	    financial_progress:
+	      row.financial_progress !== "" && row.financial_progress !== undefined
+	        ? row.financial_progress
+	        : row.scope > 0
+	          ? ((row.completed / row.scope) * 100).toFixed(2)
+	          : "0.00"
+	  }));
+
+	  console.log("FINAL rowsData:", result);
+
+	  return result;
+
+	}, [projectListByType, selectedType, selectedProject]);
 
     const globalStats = useMemo(() => ({
         total: projects.length,
@@ -109,7 +216,8 @@ export default function Home() {
     const projectTypeIdByProjectId = useMemo(() => {
         const map = {};
         projects.forEach(p => {
-            if (p.project_id) map[p.project_id] = p.project_type_id_fk;
+            const pid = pick(p, "project_id", "projectId");
+            if (pid) map[pid] = pick(p, "project_type_id_fk", "project_type_id", "projectTypeIdFk", "projectTypeId");
         });
         return map;
     }, [projects]);
@@ -117,8 +225,8 @@ export default function Home() {
     const projectTypeNameById = useMemo(() => {
         const map = {};
         projectTypes.forEach(t => {
-            const id = t.id ?? t.project_type_id;
-            const name = t.name ?? t.project_type_name ?? t.type_name;
+            const id = pick(t, "id", "project_type_id");
+            const name = pick(t, "name", "project_type_name", "type_name");
             if (id != null) map[id] = name || "Unknown Type";
         });
         return map;
@@ -134,7 +242,7 @@ export default function Home() {
 
 	const levels = useMemo(() => {
 	    const getType = (u) =>
-	        (u.userTypeFk ?? u.user_type_fk ?? "").toUpperCase();
+	        (pick(u, "userTypeFk", "user_type_fk") || "").toUpperCase();
 
 	    return {
 	        caoUsers: usersByType.filter(u => getType(u) === "CAO"),
@@ -144,11 +252,9 @@ export default function Home() {
 	
 	const getDyHods = (hodUserId) => {
 	    return usersByType.filter(u => {
-	        const type = (u.userTypeFk || u.user_type_fk || "").toUpperCase();
+	        const type = (pick(u, "userTypeFk", "user_type_fk") || "").toUpperCase();
 
-	        const reportingTo =
-	            u.reporting_to_id_srfk ||
-	            u.reportingToIdSrfk;
+	        const reportingTo = pick(u, "reporting_to_id_srfk", "reportingToIdSrfk");
 
 	        return (
 	            type === "DYHOD" &&
@@ -161,24 +267,52 @@ export default function Home() {
 	    return userProjectsMap[userId] || [];
 	};
 
-    const handleSelectDrilldownProject = (projectDetail) => {
-        setSelectedProject(projectDetail);
-        const typeId = projectDetail.project_type_id_fk;
-        const typeObj = projectTypes.find(
-            t => String(t.id ?? t.project_type_id) === String(typeId)
-        );
-        setSelectedType(
-            typeObj
-                ? { id: typeObj.id ?? typeObj.project_type_id, name: typeObj.name ?? typeObj.project_type_name }
-                : { id: typeId, name: projectTypeNameByProjectId[projectDetail.project_id] || "Unknown Type" }
-        );
-    };
+	// Resolve the project-type object for a given project, trying id match
+	// first and falling back to name match. Shared by both the "show
+	// aggregate view on open" path and the "user clicked a specific project"
+	// path, so both stay in sync.
+	const resolveTypeForProject = (projectDetail) => {
+	    const typeId = pick(projectDetail, "project_type_id_fk", "project_type_id", "projectTypeIdFk", "projectTypeId");
+	    const typeName = pick(projectDetail, "project_type_name", "projectTypeName");
+
+	    let typeObj = projectTypes.find(
+	        t => String(pick(t, "id", "project_type_id")) === String(typeId)
+	    );
+
+	    if (!typeObj && typeName) {
+	        typeObj = projectTypes.find(
+	            t => pick(t, "name", "project_type_name", "type_name") === typeName
+	        );
+	    }
+
+	    return typeObj
+	        ? {
+	            id: pick(typeObj, "id", "project_type_id"),
+	            name: pick(typeObj, "name", "project_type_name", "type_name")
+	          }
+	        : {
+	            id: typeId,
+	            name:
+	                typeName ||
+	                projectTypeNameByProjectId[pick(projectDetail, "project_id", "projectId")] ||
+	                "Unknown Type"
+	        };
+	};
+
+	const handleSelectDrilldownProject = (projectDetail) => {
+	    setSelectedProject(projectDetail);
+	    setSelectedType(resolveTypeForProject(projectDetail));
+	};
 
     const openDrilldown = (userNode) => {
         const userProjects = getProjectsForUser(userNode.userId);
         setDrilldownNode({ title: userNode.userName, projectDetails: userProjects });
         if (userProjects.length > 0) {
-            handleSelectDrilldownProject(userProjects[0]);
+            // Default view: show the aggregate/overall table for this type,
+            // with no project pre-selected. The user picks a specific
+            // project from the left-side cards to narrow it down.
+            setSelectedProject(null);
+            setSelectedType(resolveTypeForProject(userProjects[0]));
         } else {
             setSelectedProject(null);
             setSelectedType(null);
@@ -212,28 +346,40 @@ export default function Home() {
 	    };
 
 	    const caoUser = usersByType.find(
-	        u => (u.userTypeFk || "").toUpperCase() === "CAO"
+	        u => (pick(u, "userTypeFk", "user_type_fk") || "").toUpperCase() === "CAO"
 	    );
 
-	    const caoId = caoUser?.userId;
+	    const caoId = pick(caoUser, "userId", "user_id");
 
 	    usersByType.forEach(user => {
-	        if (!user.projectName) return;
+	        const projName = pick(user, "projectName", "project_name");
+	        if (!projName) return;
 
-	        const project = {
-	            project_id: user.projectId,
-	            project_name: user.projectName,
-	            project_type_name: user.projectTypeName
-	        };
+	        const uid = pick(user, "userId", "user_id");
+
+			const project = {
+			    project_id: pick(user, "projectId", "project_id"),
+			    project_name: projName,
+			    project_type_name: pick(user, "projectTypeName", "project_type_name"),
+			    project_type_id_fk: pick(
+			        user,
+			        "projectTypeIdFk",
+			        "projectTypeId",
+			        "project_type_id_fk",
+			        "project_type_id"
+			    )
+			};
 
 	        // Add to user's own list
-	        addProject(user.userId, project);
+	        addProject(uid, project);
 
 	        // Add to CAO's list
-	        if (caoId && user.userId !== caoId) {
+	        if (caoId && uid !== caoId) {
 	            addProject(caoId, project);
 	        }
 	    });
+
+	    console.log("userProjectsMap built:", map);
 
 	    return map;
 	}, [usersByType]);
@@ -243,15 +389,21 @@ export default function Home() {
 	const canClickUser = (userNode) => {
 	    if (isCAO) return true;
 
-	    const userId = userNode.userId ?? userNode.user_id;
+	    // IT ADMIN role gets full access, same as CAO
+	    const userRole = (pick(userNode, "userRoleNameFk", "user_role_name_fk") || "").toUpperCase();
+	    if (userRole === "IT ADMIN") return true;
+
+	    const loginUserRole = (loginUser.userRoleNameFk ?? "").toUpperCase();
+	    if (loginUserRole === "IT ADMIN") return true;
+
+	    const userId = pick(userNode, "userId", "user_id");
 
 	    // own card is always clickable
 	    if (String(userId) === String(loginUser.userId)) return true;
 
 	    // HOD login: their own DyHODs (reporting_to = this HOD) are clickable too
 	    if (isHOD) {
-	        const reportingTo =
-	            userNode.reporting_to_id_srfk ?? userNode.reportingToIdSrfk;
+	        const reportingTo = pick(userNode, "reporting_to_id_srfk", "reportingToIdSrfk");
 	        return String(reportingTo).trim() === String(loginUser.userId).trim();
 	    }
 
@@ -265,10 +417,10 @@ export default function Home() {
     }
 
 	const renderUserCard = (userNode) => {
-	    const userId = userNode.userId ?? userNode.user_id;
-	    const userName = userNode.userName ?? userNode.user_name;
-		const designation = userNode.designation ?? userNode.designation;
-	    const projectCount = userNode.projectCount ?? userNode.project_count ?? 0;
+	    const userId = pick(userNode, "userId", "user_id");
+	    const userName = pick(userNode, "userName", "user_name");
+		const designation = pick(userNode, "designation");
+	    const projectCount = pick(userNode, "projectCount", "project_count") ?? 0;
 
 	    return (
 			<div
@@ -421,7 +573,7 @@ export default function Home() {
 
     <div className={styles.caoRow}>
         {levels.caoUsers.map(cao => (
-            <div key={cao.user_id ?? cao.userId}>
+            <div key={pick(cao, "user_id", "userId")}>
                 {renderUserCard(cao)}
             </div>
         ))}
@@ -433,7 +585,7 @@ export default function Home() {
 
         {levels.hodUsers.map(hod => {
 
-            const hodId = hod.user_id ?? hod.userId;
+            const hodId = pick(hod, "user_id", "userId");
             const dyHods = getDyHods(hodId);
 
             return (
@@ -445,7 +597,7 @@ export default function Home() {
 
                     {renderUserCard(hod)}
 					<Xarrow
-					    start={levels.caoUsers[0]?.userId}
+					    start={pick(levels.caoUsers[0], "userId", "user_id")}
 					    end={hodId}
 					    startAnchor="bottom"
 					    endAnchor="top"
@@ -460,7 +612,7 @@ export default function Home() {
 
 						<div className={styles.dyColumn}>
 {dyHods.map(dy => {
-    const dyId = dy.user_id ?? dy.userId;
+    const dyId = pick(dy, "user_id", "userId");
 
     return (
         <React.Fragment key={dyId}>
@@ -505,12 +657,23 @@ export default function Home() {
 	)}
 
             {drilldownNode && (
-                <div className={styles.panel}>
+                <div
+                    className={styles.panel}
+                    style={{
+                        background: "#ffffff",
+                        borderRadius: 10,
+                        boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
+                        padding: "20px 24px",
+                        position: "relative",
+                        zIndex: 5
+                    }}
+                >
 
                     <div className={styles.breadcrumb}>
                         <span
                             className={styles.breadcrumbLink}
                             onClick={closeDrilldown}
+                            style={{ cursor: "pointer" }}
                         >
                             <i className="ti ti-arrow-left" aria-hidden="true" /> Organization Chart
                         </span>
@@ -518,58 +681,264 @@ export default function Home() {
                         <span>{drilldownNode.title}</span>
                     </div>
 
-                    <div className={styles.innerLayout}>
-
-                        <div className={styles.projList}>
-                            {drilldownNode.projectDetails.length === 0 && (
-                                <div className={styles.emptyCell}>No projects assigned</div>
-                            )}
-                            {drilldownNode.projectDetails.map(p => (
-                                <div
-                                    key={p.project_id}
-                                    className={`${styles.projCard} ${
-                                        selectedProject && selectedProject.project_id === p.project_id
-                                            ? styles.projCardActive
-                                            : ""
-                                    }`}
-                                    onClick={() => handleSelectDrilldownProject(p)}
+                    {selectedType ? (
+                        <>
+                            <div
+                                className={styles.topHeadingInner}
+                                style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "space-between",
+                                    marginTop: 12,
+                                    marginBottom: 16
+                                }}
+                            >
+                                <button
+                                    className={styles.homeBackBtn}
+                                    style={{
+                                        background: "#1e4d8b",
+                                        color: "#fff",
+                                        border: "none",
+                                        borderRadius: 6,
+                                        padding: "8px 16px",
+                                        cursor: "pointer",
+                                        fontWeight: 600
+                                    }}
+                                    onClick={() => {
+                                        setSelectedType(null);
+                                        setSelectedProject(null);
+                                    }}
                                 >
-                                    {p.project_name}
-									<div className={styles.projCardSub}>
-									    {p.project_type_name || "Type N/A"}
-									</div>
+                                    Back
+                                </button>
 
+                                <h2
+                                    className={styles.centerInnerHeading}
+                                    style={{ margin: 0, fontSize: 22, color: "#111827", textAlign: "center", flex: 1 }}
+                                >
+                                    {selectedProject ? (
+                                        <>
+                                            Status of Major Items in{" "}
+                                            <span className="tb-color-part" style={{ color: "#1e4d8b" }}>
+                                                {selectedProject.project_name}
+                                            </span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            Overall Status of Major Items in{" "}
+                                            <span className="tb-color-part" style={{ color: "#1e4d8b" }}>
+                                                {selectedType?.name}
+                                            </span>{" "}
+                                            Projects
+                                        </>
+                                    )}
+                                </h2>
+
+                                <div style={{ width: 70 }}>&nbsp;</div>
+                            </div>
+
+                            <div
+                                className={styles.projectSection}
+                                style={{ display: "flex", flexDirection: "column", gap: 16 }}
+                            >
+
+                                {/* Project cards for this drilldown user's assigned projects */}
+                                <div
+                                    className={styles.projectCards}
+                                    style={{
+                                        display: "flex",
+                                        flexWrap: "wrap",
+                                        gap: 12
+                                    }}
+                                >
+                                    {drilldownNode.projectDetails.length === 0 && (
+                                        <div className={styles.emptyCell}>No projects assigned</div>
+                                    )}
+                                    {drilldownNode.projectDetails.map(p => {
+                                        const isActive = selectedProject?.project_id === p.project_id;
+                                        return (
+                                            <div
+                                                key={p.project_id}
+                                                className={`${styles.projectCard} ${isActive ? styles.active : ""}`}
+                                                style={{
+                                                    background: isActive ? "#1e4d8b" : "#f1f5f9",
+                                                    color: isActive ? "#ffffff" : "#111827",
+                                                    border: "1px solid #e2e8f0",
+                                                    borderRadius: 8,
+                                                    padding: "10px 14px",
+                                                    cursor: "pointer",
+                                                    fontSize: 14,
+                                                    fontWeight: 600
+                                                }}
+                                                onClick={() => {
+                                                    handleSelectDrilldownProject(p);
+                                                    sessionStorage.setItem("projectName", p.project_name);
+                                                }}
+                                            >
+                                                {p.project_name}
+                                            </div>
+                                        );
+                                    })}
                                 </div>
-                            ))}
-                        </div>
 
-                        <table className={styles.innerTable}>
-                            <thead>
-                                <tr>
-                                    {columns.map(col => (
-                                        <th key={col.key}>{col.header}</th>
-                                    ))}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {rowsData.length === 0 && (
-                                    <tr>
-                                        <td colSpan={columns.length} className={styles.emptyCell}>
-                                            No data available for this project
-                                        </td>
-                                    </tr>
+                                {/* Stats table — full width below the cards */}
+                                <div
+                                    className={styles.statsBox}
+                                    style={{
+                                        background: "#ffffff",
+                                        border: "1px solid #e2e8f0",
+                                        borderRadius: 8,
+                                        padding: 16
+                                    }}
+                                >
+                                    <table
+                                        className={styles.projectInnerTable}
+                                        style={{
+                                            width: "100%",
+                                            borderCollapse: "collapse",
+                                            background: "#ffffff"
+                                        }}
+                                    >
+                                        <thead>
+                                            <tr>
+                                                {columns.map((col, i) => (
+                                                    <th
+                                                        key={i}
+                                                        style={{
+                                                            textAlign: "left",
+                                                            padding: "10px 12px",
+                                                            background: "#1e4d8b",
+                                                            color: "#ffffff",
+                                                            fontSize: 13,
+                                                            fontWeight: 700,
+                                                            borderBottom: "1px solid #e2e8f0"
+                                                        }}
+                                                    >
+                                                        {col.header}
+                                                    </th>
+                                                ))}
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {rowsData.length > 0 ? (
+                                                rowsData.map((row, index) => {
+                                                    const fp = parseFloat(row.financial_progress);
+                                                    const fpDisplay = isNaN(fp) ? "0.00" : fp.toFixed(2);
+                                                    return (
+                                                        <tr
+                                                            key={index}
+                                                            style={{
+                                                                background: index % 2 === 0 ? "#ffffff" : "#f8fafc"
+                                                            }}
+                                                        >
+                                                            <td style={{ padding: "10px 12px", borderBottom: "1px solid #e2e8f0" }}>
+                                                                {row.item}
+                                                            </td>
+                                                            <td style={{ padding: "10px 12px", borderBottom: "1px solid #e2e8f0" }}>
+                                                                {row.unit}
+                                                            </td>
+                                                            <td style={{ padding: "10px 12px", borderBottom: "1px solid #e2e8f0" }}>
+                                                                {Number(row.scope).toLocaleString("en-IN")}
+                                                            </td>
+                                                            <td style={{ padding: "10px 12px", borderBottom: "1px solid #e2e8f0" }}>
+                                                                {Number(row.completed).toLocaleString("en-IN")}
+                                                            </td>
+                                                            <td style={{ padding: "10px 12px", borderBottom: "1px solid #e2e8f0" }}>
+                                                                {fpDisplay} %
+                                                            </td>
+                                                            <td style={{ padding: "10px 12px", borderBottom: "1px solid #e2e8f0" }}>
+                                                                {row.revised_target_date || "-"}
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })
+                                            ) : (
+                                                <tr>
+                                                    <td colSpan={columns.length} style={{ textAlign: "center", padding: 16 }}>
+                                                        No Data
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </tbody>
+                                    </table>
+
+                                    {selectedProject && (
+                                        <div className={styles.viewDashboard} style={{ marginTop: 16, textAlign: "center" }}>
+                                            <button
+                                                style={{
+                                                    background: "#1e4d8b",
+                                                    color: "#fff",
+                                                    border: "none",
+                                                    borderRadius: 6,
+                                                    padding: "10px 20px",
+                                                    cursor: "pointer",
+                                                    fontWeight: 600
+                                                }}
+                                                onClick={() => {
+                                                    const realProjectId = resolveRealProjectId(selectedProject);
+                                                    navigate(`/Works?project_id=${realProjectId}`);
+                                                }}
+                                            >
+                                                View Dashboard
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </>
+                    ) : (
+                        <div className={styles.innerLayout}>
+
+                            <div className={styles.projList}>
+                                {drilldownNode.projectDetails.length === 0 && (
+                                    <div className={styles.emptyCell}>No projects assigned</div>
                                 )}
-                                {rowsData.map((row, idx) => (
-                                    <tr key={idx}>
+                                {drilldownNode.projectDetails.map(p => (
+                                    <div
+                                        key={p.project_id}
+                                        className={`${styles.projCard} ${
+                                            selectedProject && selectedProject.project_id === p.project_id
+                                                ? styles.projCardActive
+                                                : ""
+                                        }`}
+                                        onClick={() => handleSelectDrilldownProject(p)}
+                                    >
+                                        {p.project_name}
+                                        <div className={styles.projCardSub}>
+                                            {p.project_type_name || "Type N/A"}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <table className={styles.innerTable}>
+                                <thead>
+                                    <tr>
                                         {columns.map(col => (
-                                            <td key={col.key}>{row[col.key]}</td>
+                                            <th key={col.key}>{col.header}</th>
                                         ))}
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody>
+                                    {rowsData.length === 0 && (
+                                        <tr>
+                                            <td colSpan={columns.length} className={styles.emptyCell}>
+                                                No data available for this project
+                                            </td>
+                                        </tr>
+                                    )}
+                                    {rowsData.map((row, idx) => (
+                                        <tr key={idx}>
+                                            {columns.map(col => (
+                                                <td key={col.key}>{row[col.key]}</td>
+                                            ))}
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
 
-                    </div>
+                        </div>
+                    )}
                 </div>
             )}
 

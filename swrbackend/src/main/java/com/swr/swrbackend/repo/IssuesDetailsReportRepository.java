@@ -28,24 +28,60 @@ public class IssuesDetailsReportRepository implements IIssuesDetailsReportReposi
 	public Issue getIssue(Issue obj) throws Exception {
 		Issue iObj = new Issue();
 		try {
-			String qry = "select issue_id,contract_id_fk,title,i.description,FORMAT(date,'dd-MM-yyyy') AS date,location,cast(latitude as CHAR) as latitude,cast(longitude as CHAR) as longitude,reported_by,responsible_person,c.department_fk," 
-					+ "d.department_name,priority_fk,category_fk,status_fk,corrective_measure,FORMAT(resolved_date,'dd-MM-yyyy') AS resolved_date,escalated_to,i.remarks,contract_name,"
-					+ "c.contract_short_name,c.project_id_fk,p.project_name,i.zonal_railway_fk,r.railway_name,other_organization,"
-					+ "FORMAT(escalation_date,'dd-MM-yyyy') AS escalation_date,FORMAT(assigned_date,'dd-MM-yyyy') AS assigned_date,DATEDIFF(day,CONVERT(date, getdate()),date) AS pending_Since, "
-					+ "u2.designation as responsible_person_designation,u3.designation as escalated_to_designation,ctr.contractor_id,ctr.contractor_name,"
-					+ "c.hod_user_id_fk,c.dy_hod_user_id_fk,u4.designation as hod_designation,u5.designation as dyHod_designation,i.status_fk as existing_status_fk,"
-					+ "FORMAT(i.created_date,'dd-MM-yyyy') AS created_date,other_org_resposible_person_name,other_org_resposible_person_designation "
-					+ "from issue i "
-					+ "LEFT OUTER JOIN [user] u2 on i.responsible_person = u2.user_id "
-					+ "LEFT OUTER JOIN [user] u3 on i.escalated_to = u3.user_id "
-					+ "LEFT OUTER JOIN contract c ON i.contract_id_fk  = c.contract_id "
-					+ "LEFT OUTER JOIN [user] u4 on c.hod_user_id_fk = u4.user_id "
-					+ "LEFT OUTER JOIN [user] u5 on c.dy_hod_user_id_fk = u5.user_id "
-					+ "LEFT OUTER JOIN contractor ctr ON c.contractor_id_fk= ctr.contractor_id "
-					+ "LEFT OUTER JOIN department d ON c.department_fk  = d.department "
-					+ "LEFT OUTER JOIN project p ON c.project_id_fk  = p.project_id "
-					+ "LEFT OUTER JOIN railway r ON i.zonal_railway_fk  = r.railway_id "
-					+ "where issue_id = ? " ;
+			String qry =
+					"SELECT issue_id, " +
+					"contract_id_fk, " +
+					"title, " +
+					"i.description, " +
+					"TO_CHAR(i.date,'DD-MM-YYYY') AS date, " +
+					"location, " +
+					"CAST(latitude AS VARCHAR) AS latitude, " +
+					"CAST(longitude AS VARCHAR) AS longitude, " +
+					"reported_by, " +
+					"responsible_person, " +
+					"c.department_fk, " +
+					"d.department_name, " +
+					"priority_fk, " +
+					"category_fk, " +
+					"status_fk, " +
+					"corrective_measure, " +
+					"TO_CHAR(resolved_date,'DD-MM-YYYY') AS resolved_date, " +
+					"escalated_to, " +
+					"i.remarks, " +
+					"contract_name, " +
+					"c.contract_short_name, " +
+					"c.project_id_fk, " +
+					"p.project_name, " +
+					"i.zonal_railway_fk, " +
+					"r.railway_name, " +
+					"other_organization, " +
+					"TO_CHAR(escalation_date,'DD-MM-YYYY') AS escalation_date, " +
+					"TO_CHAR(assigned_date,'DD-MM-YYYY') AS assigned_date, " +
+					"(CURRENT_DATE - i.date) AS pending_since, " +
+					"u2.designation AS responsible_person_designation, " +
+					"u3.designation AS escalated_to_designation, " +
+					"ctr.contractor_id, " +
+					"ctr.contractor_name, " +
+					"c.hod_user_id_fk, " +
+					"c.dy_hod_user_id_fk, " +
+					"u4.designation AS hod_designation, " +
+					"u5.designation AS dyHod_designation, " +
+					"i.status_fk AS existing_status_fk, " +
+					"TO_CHAR(i.created_date,'DD-MM-YYYY') AS created_date, " +
+					"other_org_resposible_person_name, " +
+					"other_org_resposible_person_designation " +
+					"FROM issue i " +
+					"LEFT JOIN \"user\" u2 ON i.responsible_person = u2.user_id " +
+					"LEFT JOIN \"user\" u3 ON i.escalated_to = u3.user_id " +
+					"LEFT JOIN contract c ON i.contract_id_fk = c.contract_id " +
+					"LEFT JOIN \"user\" u4 ON c.hod_user_id_fk = u4.user_id " +
+					"LEFT JOIN \"user\" u5 ON c.dy_hod_user_id_fk = u5.user_id " +
+					"LEFT JOIN contractor ctr ON c.contractor_id_fk = ctr.contractor_id " +
+					"LEFT JOIN department d ON c.department_fk = d.department " +
+					"LEFT JOIN project p ON c.project_id_fk = p.project_id " +
+					"LEFT JOIN railway r ON i.zonal_railway_fk = r.railway_id " +
+				    "WHERE issue_id = CAST(? AS INTEGER)";
+			
 			int arrSize = 1;
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
 				qry = qry + " and contract_id_fk = ?";
@@ -92,14 +128,30 @@ public class IssuesDetailsReportRepository implements IIssuesDetailsReportReposi
 			for (Issue issue : iObjList) {
 				if(!StringUtils.isEmpty(issue)) {
 					iObj = issue;
-					String filesQry ="select file_name,issue_id_fk as issue_id from issue_files where issue_id_fk = ? ";					
-					List<Issue> objsList = jdbcTemplate.query( filesQry,new Object[] {obj.getIssue_id()}, new BeanPropertyRowMapper<Issue>(Issue.class));					
+					String filesQry =
+						    "SELECT file_name, issue_id_fk AS issue_id " +
+						    "FROM issue_files " +
+						    "WHERE issue_id_fk = CAST(? AS INTEGER)";
+
+						List<Issue> objsList = jdbcTemplate.query(
+						    filesQry,
+						    new Object[]{obj.getIssue_id()},
+						    new BeanPropertyRowMapper<>(Issue.class)
+						);
 					if(!StringUtils.isEmpty(objsList)) {
 						iObj.setIssueFilesList(objsList);
 					}
 					
-					String fileNamesQry ="select STRING_AGG(file_name,',') as attachments from issue_files where issue_id_fk = ? ";					
-					Issue fileNames = jdbcTemplate.queryForObject( fileNamesQry,new Object[] {obj.getIssue_id()}, new BeanPropertyRowMapper<Issue>(Issue.class));					
+					String fileNamesQry =
+						    "SELECT STRING_AGG(file_name, ',') AS attachments " +
+						    "FROM issue_files " +
+						    "WHERE issue_id_fk = CAST(? AS INTEGER)";
+
+						Issue fileNames = jdbcTemplate.queryForObject(
+						    fileNamesQry,
+						    new Object[]{obj.getIssue_id()},
+						    new BeanPropertyRowMapper<>(Issue.class)
+						);
 					if(!StringUtils.isEmpty(fileNames)) {
 						iObj.setAttachments(fileNames.getAttachments());
 					}
@@ -135,15 +187,26 @@ public class IssuesDetailsReportRepository implements IIssuesDetailsReportReposi
 	public List<Issue> getIssueHistory(Issue obj) throws Exception {
 		List<Issue> objList = null;
 		try {
-			String qry = "select id, issue_id_fk, issue_status_fk as status_fk, u.designation,assigned_person_user_id_fk,"
-					+ "FORMAT(created_date,'%d-%b-%Y %h:%m %p') AS created_date,comment,u2.designation as created_by "
-					+ "from issue_history ih "
-					+ "LEFT OUTER JOIN [user] u on ih.assigned_person_user_id_fk = u.user_id "
-					+ "LEFT OUTER JOIN [user] u2 on ih.created_by = u2.user_id "
-					+ "where issue_id_fk = ? ORDER by created_date ASC" ;
-			
-			objList = jdbcTemplate.query( qry, new Object[] {obj.getIssue_id()}, new BeanPropertyRowMapper<Issue>(Issue.class));
-	
+			String qry =
+				    "SELECT id, " +
+				    "issue_id_fk, " +
+				    "issue_status_fk AS status_fk, " +
+				    "u.designation, " +
+				    "assigned_person_user_id_fk, " +
+				    "TO_CHAR(ih.created_date,'DD-Mon-YYYY HH12:MI AM') AS created_date, " +
+				    "comment, " +
+				    "u2.designation AS created_by " +
+				    "FROM issue_history ih " +
+				    "LEFT JOIN \"user\" u ON ih.assigned_person_user_id_fk = u.user_id " +
+				    "LEFT JOIN \"user\" u2 ON ih.created_by = u2.user_id " +
+				    "WHERE issue_id_fk = CAST(? AS INTEGER) " +
+				    "ORDER BY ih.created_date ASC";
+
+				objList = jdbcTemplate.query(
+				    qry,
+				    new Object[]{obj.getIssue_id()},
+				    new BeanPropertyRowMapper<>(Issue.class)
+				);
 		}catch(Exception e){ 
 			throw new Exception(e);
 		}

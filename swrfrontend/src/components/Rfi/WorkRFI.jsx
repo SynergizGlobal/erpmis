@@ -1,6 +1,26 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import styles from "./WorkRFI.module.css";
 import { API_BASE_URL } from "../../config";
+import api from "../../api/axiosInstance";
+import { getRfiContext, clearRfiContext } from "../Formation/services/rfiContextStore";
+
+function norm(s) {
+    return (s || "").toString().trim().toLowerCase();
+}
+
+function findByName(list, name, keys) {
+    const target = norm(name);
+    if (!target || !Array.isArray(list) || !list.length) return null;
+    let hit = list.find(item => keys.some(k => norm(item[k]) === target));
+    if (hit) return hit;
+    hit = list.find(item =>
+        keys.some(k => {
+            const v = norm(item[k]);
+            return v && (v.includes(target) || target.includes(v));
+        })
+    );
+    return hit || null;
+}
 
 export default function WorkRFI() {
 
@@ -25,115 +45,266 @@ export default function WorkRFI() {
         element: "",
         activity: "",
         rfiDescription: "",
-        rfiRequired: "",       // "Yes" | "No"
+        rfiRequired: "",
         action: "",
         typeOfRfi: "",
         contractorRepresentative: "",
         dateOfSubmission: "",
         timeOfInspection: "",
         dateOfInspection: "",
-        boqItemRequired: "",   // "Yes" | "No"
+        boqItemRequired: "",
         boqItem: "",
         description: "",
     });
 
-    const [activityRows, setActivityRows] = useState([]); // [{id, activity, unit, scope, completed, inspectionQty}]
+    const [activityRows, setActivityRows] = useState([]);
     const [saving, setSaving] = useState(false);
 
+    const hadContext = useRef(false);
+    const [pendingCtx, setPendingCtx] = useState(() => {
+        const ctx = getRfiContext();
+        if (ctx) hadContext.current = true;
+        return ctx;
+    });
+
     useEffect(() => {
-        Promise.all([
-            fetch(`${API_BASE_URL}/rfi/api/projects`).then(r => r.json()).catch(() => []),
-            fetch(`${API_BASE_URL}/rfi/api/contracts`).then(r => r.json()).catch(() => []),
-            fetch(`${API_BASE_URL}/rfi/api/structureTypes`).then(r => r.json()).catch(() => []),
-            fetch(`${API_BASE_URL}/rfi/api/rfiTypes`).then(r => r.json()).catch(() => []),
-            fetch(`${API_BASE_URL}/rfi/api/contractorRepresentatives`).then(r => r.json()).catch(() => []),
-        ])
-            .then(([projs, conts, sTypes, rTypes, reps]) => {
-                setProjects(Array.isArray(projs) ? projs : []);
-                setContracts(Array.isArray(conts) ? conts : []);
-                setStructureTypes(Array.isArray(sTypes) ? sTypes : []);
-                setRfiTypes(Array.isArray(rTypes) ? rTypes : []);
-                setContractorReps(Array.isArray(reps) ? reps : []);
-            })
-            .catch(err => console.error(err));
+        clearRfiContext();
     }, []);
 
-    // Cascading fetch: Structure Type -> Structures
+    const loadInitialData = () => {
+        api.post(`${API_BASE_URL}/newActivitiesUpdate`, {}, { withCredentials: true })
+            .then(res => {
+                setProjects(res.data.projectsList || []);
+                setContracts(res.data.contractsList || []);
+            })
+            .catch(err => {
+                console.error("Error loading initial data:", err);
+                setProjects([]);
+                setContracts([]);
+            });
+    };
+
     useEffect(() => {
-        if (!form.structureType) {
+        loadInitialData();
+
+        api.post(`${API_BASE_URL}/rfi/api/rfiTypes`, {}, { withCredentials: true })
+            .then(res => setRfiTypes(Array.isArray(res.data) ? res.data : []))
+            .catch(() => setRfiTypes([]));
+
+        api.post(`${API_BASE_URL}/rfi/api/contractorRepresentatives`, {}, { withCredentials: true })
+            .then(res => setContractorReps(Array.isArray(res.data) ? res.data : []))
+            .catch(() => setContractorReps([]));
+    }, []);
+
+    useEffect(() => {
+        if (!form.project) {
+            loadInitialData();
+            return;
+        }
+        api.post(
+            `${API_BASE_URL}/getContractListForProject`,
+            { project_id_fk: form.project },
+            { withCredentials: true }
+        )
+            .then(res => setContracts(res.data?.contractsList || []))
+            .catch(err => {
+                console.error("Error loading contracts:", err);
+                setContracts([]);
+            });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [form.project]);
+
+    useEffect(() => {
+        if (!form.contract) {
+            setStructureTypes([]);
+            return;
+        }
+        api.post(
+            `${API_BASE_URL}/ajax/getStructureTypesInActivitiesUpdate`,
+            { contract_id_fk: form.contract },
+            { withCredentials: true }
+        )
+            .then(res => setStructureTypes(res.data || []))
+            .catch(() => setStructureTypes([]));
+    }, [form.contract]);
+
+    useEffect(() => {
+        if (!form.contract || !form.structureType) {
             setStructures([]);
             return;
         }
-        fetch(`${API_BASE_URL}/rfi/api/structures?structureTypeId=${form.structureType}`)
-            .then(r => r.json())
-            .then(data => setStructures(Array.isArray(data) ? data : []))
+        api.post(
+            `${API_BASE_URL}/ajax/getNewActivitiesUpdateStructures`,
+            { contract_id_fk: form.contract, structure_type_fk: form.structureType },
+            { withCredentials: true }
+        )
+            .then(res => setStructures(res.data || []))
             .catch(() => setStructures([]));
-    }, [form.structureType]);
+    }, [form.contract, form.structureType]);
 
-    // Cascading fetch: Structure -> Components
     useEffect(() => {
-        if (!form.structure) {
+        if (!form.contract || !form.structure || !form.structureType) {
             setComponents([]);
             return;
         }
-        fetch(`${API_BASE_URL}/rfi/api/components?structureId=${form.structure}`)
-            .then(r => r.json())
-            .then(data => setComponents(Array.isArray(data) ? data : []))
+        api.post(
+            `${API_BASE_URL}/ajax/getNewActivitiesUpdateComponentsList`,
+            {
+                contract_id_fk: form.contract,
+                strip_chart_structure_id_fk: form.structure,
+                structure_type_fk: form.structureType,
+            },
+            { withCredentials: true }
+        )
+            .then(res => setComponents(res.data || []))
             .catch(() => setComponents([]));
-    }, [form.structure]);
+    }, [form.contract, form.structure, form.structureType]);
 
-    // Cascading fetch: Component -> Elements
     useEffect(() => {
-        if (!form.component) {
+        if (!form.contract || !form.structure || !form.structureType || !form.component) {
             setElements([]);
             return;
         }
-        fetch(`${API_BASE_URL}/rfi/api/elements?componentId=${form.component}`)
-            .then(r => r.json())
-            .then(data => setElements(Array.isArray(data) ? data : []))
+        api.post(
+            `${API_BASE_URL}/ajax/getNewActivitiesUpdateComponentIdsList`,
+            {
+                contract_id_fk: form.contract,
+                strip_chart_structure_id_fk: form.structure,
+                strip_chart_component: form.component,
+                structure_type_fk: form.structureType,
+            },
+            { withCredentials: true }
+        )
+            .then(res => setElements(res.data || []))
             .catch(() => setElements([]));
-    }, [form.component]);
+    }, [form.contract, form.structure, form.structureType, form.component]);
 
-    // Cascading fetch: Element -> Activities
     useEffect(() => {
-        if (!form.element) {
+        if (!form.contract || !form.structure || !form.structureType || !form.component) {
             setActivities([]);
             return;
         }
-        fetch(`${API_BASE_URL}/rfi/api/activities?elementId=${form.element}`)
-            .then(r => r.json())
-            .then(data => setActivities(Array.isArray(data) ? data : []))
+        api.post(
+            `${API_BASE_URL}/ajax/getNewActivitiesfiltersList`,
+            {
+                contract_id_fk: form.contract,
+                strip_chart_structure_id_fk: form.structure,
+                structure_type_fk: form.structureType,
+                strip_chart_component: form.component,
+                strip_chart_component_id: form.element || null,
+            },
+            { withCredentials: true }
+        )
+            .then(res => setActivities(res.data || []))
             .catch(() => setActivities([]));
-    }, [form.element]);
+    }, [form.contract, form.structure, form.structureType, form.component, form.element]);
 
-    // Activity -> RFI Description options
     useEffect(() => {
         if (!form.activity) {
             setRfiDescriptions([]);
             return;
         }
-        fetch(`${API_BASE_URL}/rfi/api/rfiDescriptions?activityId=${form.activity}`)
-            .then(r => r.json())
-            .then(data => setRfiDescriptions(Array.isArray(data) ? data : []))
+        api.post(
+            `${API_BASE_URL}/rfi/api/rfiDescriptions`,
+            { activityId: form.activity },
+            { withCredentials: true }
+        )
+            .then(res => setRfiDescriptions(Array.isArray(res.data) ? res.data : []))
             .catch(() => setRfiDescriptions([]));
     }, [form.activity]);
 
-    // Contract -> BOQ items (only fetched when the toggle is Yes)
     useEffect(() => {
         if (form.boqItemRequired !== "Yes" || !form.contract) {
             setBoqItems([]);
             return;
         }
-        fetch(`${API_BASE_URL}/rfi/api/boqItems?contractId=${form.contract}`)
-            .then(r => r.json())
-            .then(data => setBoqItems(Array.isArray(data) ? data : []))
+        api.post(
+            `${API_BASE_URL}/rfi/api/boqItems`,
+            { contractId: form.contract },
+            { withCredentials: true }
+        )
+            .then(res => setBoqItems(Array.isArray(res.data) ? res.data : []))
             .catch(() => setBoqItems([]));
     }, [form.boqItemRequired, form.contract]);
+
+    useEffect(() => {
+        if (!pendingCtx || !pendingCtx.project || !projects.length || form.project) return;
+        const hit = projects.find(p => String(p.project_id) === String(pendingCtx.project));
+        if (hit) handleChange("project", String(hit.project_id));
+        setPendingCtx(prev => (prev ? { ...prev, project: null } : prev));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [projects]);
+
+    useEffect(() => {
+        if (!pendingCtx || !pendingCtx.contract || !contracts.length || form.contract) return;
+        const hit =
+            contracts.find(c => String(c.contract_id) === String(pendingCtx.contract)) ||
+            findByName(contracts, pendingCtx.contract, ["contract_short_name"]);
+        if (hit) handleChange("contract", String(hit.contract_id));
+        setPendingCtx(prev => (prev ? { ...prev, contract: null } : prev));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [contracts]);
+
+    useEffect(() => {
+        if (!pendingCtx || !pendingCtx.structureType || !structureTypes.length || form.structureType) return;
+        const hit = findByName(structureTypes, pendingCtx.structureType, ["structure_type"]);
+        if (hit) handleChange("structureType", hit.structure_type);
+        setPendingCtx(prev => (prev ? { ...prev, structureType: null } : prev));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [structureTypes]);
+
+    useEffect(() => {
+        if (!pendingCtx || !pendingCtx.structure || !structures.length || form.structure) return;
+        const hit = findByName(structures, pendingCtx.structure, ["strip_chart_structure_id_fk"]);
+        if (hit) handleChange("structure", hit.strip_chart_structure_id_fk);
+        setPendingCtx(prev => (prev ? { ...prev, structure: null } : prev));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [structures]);
+
+    useEffect(() => {
+        if (!pendingCtx || !pendingCtx.element || !components.length || form.component || !form.contract || !form.structure || !form.structureType) return;
+        let cancelled = false;
+        (async () => {
+            for (const c of components) {
+                const compVal = c.strip_chart_component;
+                if (!compVal) continue;
+                try {
+                    const res = await api.post(
+                        `${API_BASE_URL}/ajax/getNewActivitiesUpdateComponentIdsList`,
+                        {
+                            contract_id_fk: form.contract,
+                            strip_chart_structure_id_fk: form.structure,
+                            strip_chart_component: compVal,
+                            structure_type_fk: form.structureType,
+                        },
+                        { withCredentials: true }
+                    );
+                    const list = res.data || [];
+                    const hit = findByName(list, pendingCtx.element, ["strip_chart_component_id"]);
+                    if (hit && !cancelled) {
+                        handleChange("component", compVal);
+                        break;
+                    }
+                } catch {
+                    // try next component
+                }
+            }
+        })();
+        return () => { cancelled = true; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [components]);
+
+    useEffect(() => {
+        if (!pendingCtx || !pendingCtx.element || !elements.length || form.element) return;
+        const hit = findByName(elements, pendingCtx.element, ["strip_chart_component_id"]);
+        if (hit) handleChange("element", hit.strip_chart_component_id);
+        setPendingCtx(prev => (prev ? { ...prev, element: null } : prev));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [elements]);
 
     const handleChange = (field, value) => {
         setForm(prev => {
             const next = { ...prev, [field]: value };
-            // reset dependent fields when a parent field changes
             if (field === "structureType") {
                 next.structure = "";
                 next.component = "";
@@ -155,54 +326,37 @@ export default function WorkRFI() {
             if (field === "boqItemRequired" && value !== "Yes") {
                 next.boqItem = "";
             }
-            if (field === "rfiRequired") {
-
-                if (value === "No") {
-
-                    next.action = "";
-                    next.typeOfRfi = "";
-                    next.contractorRepresentative = "";
-                    next.dateOfSubmission = "";
-                    next.timeOfInspection = "";
-                    next.dateOfInspection = "";
-                    next.boqItemRequired = "";
-                    next.boqItem = "";
-                    next.description = "";
-                }
-
-            }
-            if (field === "boqItemRequired" && value === "No") {
+            if (field === "rfiRequired" && value === "No") {
+                next.action = "";
+                next.typeOfRfi = "";
+                next.contractorRepresentative = "";
+                next.dateOfSubmission = "";
+                next.timeOfInspection = "";
+                next.dateOfInspection = "";
+                next.boqItemRequired = "";
                 next.boqItem = "";
+                next.description = "";
             }
             return next;
         });
     };
 
-    // When an activity is selected, add/update a row in the table
     const addActivityRow = () => {
         if (!form.activity) return;
-        const activityObj = activities.find(
-            a => String(a.id ?? a.activity_id) === String(form.activity)
-        );
+        const activityObj = activities.find(a => String(a.activity_id) === String(form.activity));
         if (!activityObj) return;
 
-        const activityId = activityObj.id ?? activityObj.activity_id;
-        const activityName = activityObj.name ?? activityObj.activity_name;
-        const unit = activityObj.unit || "";
-        const scope = activityObj.scope || "";
-        const completed = activityObj.completed_till_date || activityObj.completed || "";
-
         setActivityRows(prev => {
-            const exists = prev.find(r => r.id === activityId);
+            const exists = prev.find(r => r.id === activityObj.activity_id);
             if (exists) return prev;
             return [
                 ...prev,
                 {
-                    id: activityId,
-                    activity: activityName,
-                    unit,
-                    scope,
-                    completed,
+                    id: activityObj.activity_id,
+                    activity: activityObj.strip_chart_activity_name,
+                    unit: activityObj.unit || "",
+                    scope: activityObj.scope || "",
+                    completed: activityObj.completed || "",
                     inspectionQty: "",
                 },
             ];
@@ -211,9 +365,7 @@ export default function WorkRFI() {
 
     const handleInspectionQtyChange = (rowId, value) => {
         setActivityRows(prev =>
-            prev.map(row =>
-                row.id === rowId ? { ...row, inspectionQty: value } : row
-            )
+            prev.map(row => (row.id === rowId ? { ...row, inspectionQty: value } : row))
         );
     };
 
@@ -255,20 +407,11 @@ export default function WorkRFI() {
             return;
         }
 
-        const payload = {
-            ...form,
-            activities: activityRows,
-        };
+        const payload = { ...form, activities: activityRows };
 
         setSaving(true);
         try {
-            const res = await fetch(`${API_BASE_URL}/rfi/api/workRfi/create`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                credentials: "include",
-                body: JSON.stringify(payload),
-            });
-            if (!res.ok) throw new Error("Failed to create RFI");
+            await api.post(`${API_BASE_URL}/rfi/api/workRfi/create`, payload, { withCredentials: true });
             alert("Work RFI created successfully.");
             resetForm();
         } catch (err) {
@@ -288,13 +431,18 @@ export default function WorkRFI() {
 
             <div className="formHeading">
                 <h2 className="center-align">
-                Create Works RFI
+                    Create Works RFI
                 </h2>
             </div>
 
             <div className="innerPage">
 
-                {/* ── Row 1: Project / Contract / Structure Type ── */}
+                {hadContext.current && (
+                    <div className={styles.prefillNote}>
+                        Pre-filled from the 3D bridge viewer — please double-check the selections below before submitting.
+                    </div>
+                )}
+
                 <div className="form-row">
 
                     <div className="form-field">
@@ -305,8 +453,8 @@ export default function WorkRFI() {
                         >
                             <option value="">Select...</option>
                             {projects.map(p => (
-                                <option key={p.project_id ?? p.id} value={p.project_id ?? p.id}>
-                                    {p.project_name ?? p.name}
+                                <option key={p.project_id} value={p.project_id}>
+                                    {p.project_name}
                                 </option>
                             ))}
                         </select>
@@ -320,8 +468,8 @@ export default function WorkRFI() {
                         >
                             <option value="">Select...</option>
                             {contracts.map(c => (
-                                <option key={c.contract_id ?? c.id} value={c.contract_id ?? c.id}>
-                                    {c.contract_name ?? c.name}
+                                <option key={c.contract_id} value={c.contract_id}>
+                                    {c.contract_short_name}
                                 </option>
                             ))}
                         </select>
@@ -332,11 +480,12 @@ export default function WorkRFI() {
                         <select
                             value={form.structureType}
                             onChange={e => handleChange("structureType", e.target.value)}
+                            disabled={!form.contract}
                         >
                             <option value="">Select...</option>
                             {structureTypes.map(t => (
-                                <option key={t.id ?? t.structure_type_id} value={t.id ?? t.structure_type_id}>
-                                    {t.name ?? t.structure_type_name}
+                                <option key={t.structure_type} value={t.structure_type}>
+                                    {t.structure_type}
                                 </option>
                             ))}
                         </select>
@@ -344,7 +493,6 @@ export default function WorkRFI() {
 
                 </div>
 
-                {/* ── Row 2: Structure / Component / Element (cascading) ── */}
                 <div className="form-row">
 
                     <div className="form-field">
@@ -357,8 +505,8 @@ export default function WorkRFI() {
                         >
                             <option value="">Select Structure...</option>
                             {structures.map(s => (
-                                <option key={s.id ?? s.structure_id} value={s.id ?? s.structure_id}>
-                                    {s.name ?? s.structure_name}
+                                <option key={s.strip_chart_structure_id_fk} value={s.strip_chart_structure_id_fk}>
+                                    {s.strip_chart_structure_id_fk}
                                 </option>
                             ))}
                         </select>
@@ -374,8 +522,8 @@ export default function WorkRFI() {
                         >
                             <option value="">Select Component...</option>
                             {components.map(c => (
-                                <option key={c.id ?? c.component_id} value={c.id ?? c.component_id}>
-                                    {c.name ?? c.component_name}
+                                <option key={c.strip_chart_component} value={c.strip_chart_component}>
+                                    {c.strip_chart_component}
                                 </option>
                             ))}
                         </select>
@@ -391,8 +539,8 @@ export default function WorkRFI() {
                         >
                             <option value="">Select Element...</option>
                             {elements.map(el => (
-                                <option key={el.id ?? el.element_id} value={el.id ?? el.element_id}>
-                                    {el.name ?? el.element_name}
+                                <option key={el.strip_chart_component_id} value={el.strip_chart_component_id}>
+                                    {el.strip_chart_component_id}
                                 </option>
                             ))}
                         </select>
@@ -400,7 +548,6 @@ export default function WorkRFI() {
 
                 </div>
 
-                {/* ── Row 3: Activity / RFI Description ── */}
                 <div className="form-row">
 
                     <div className="form-field">
@@ -408,15 +555,13 @@ export default function WorkRFI() {
                         <select
                             className="form-control"
                             value={form.activity}
-                            onChange={e => {
-                                handleChange("activity", e.target.value);
-                            }}
-                            disabled={!form.element}
+                            onChange={e => handleChange("activity", e.target.value)}
+                            disabled={!form.component}
                         >
                             <option value="">Select Activity...</option>
                             {activities.map(a => (
-                                <option key={a.id ?? a.activity_id} value={a.id ?? a.activity_id}>
-                                    {a.name ?? a.activity_name}
+                                <option key={a.activity_id} value={a.activity_id}>
+                                    {a.strip_chart_activity_name}
                                 </option>
                             ))}
                         </select>
@@ -441,7 +586,6 @@ export default function WorkRFI() {
 
                 </div>
 
-                {/* Add button for the activity row (add-to-table) */}
                 <div className="d-flex align-center">
                     <button
                         type="button"
@@ -453,7 +597,6 @@ export default function WorkRFI() {
                     </button>
                 </div>
 
-                {/* ── RFI Required Yes/No ── */}
                 <div className={styles.toggleField}>
                     <label className={styles.toggleLabel}>RFI Required</label>
                     <div className={styles.toggleGroup}>
@@ -478,92 +621,89 @@ export default function WorkRFI() {
                     </div>
                 </div>
 
-            {form.rfiRequired === "Yes" && (
-                <>
+                {form.rfiRequired === "Yes" && (
+                    <>
 
-                {/* ── Action / Type of RFI / Contractor Representative ── */}
-                <div className="form-row">
+                        <div className="form-row">
 
-                    <div className="form-field">
-                        <label>Action *</label>
-                        <input
-                            type="text"
-                            placeholder="Action"
-                            value={form.action}
-                            onChange={e => handleChange("action", e.target.value)}
-                        />
-                    </div>
+                            <div className="form-field">
+                                <label>Action *</label>
+                                <input
+                                    type="text"
+                                    placeholder="Action"
+                                    value={form.action}
+                                    onChange={e => handleChange("action", e.target.value)}
+                                />
+                            </div>
 
-                    <div className="form-field">
-                        <label>Type of RFI</label>
-                        <select
-                            className="form-control"
-                            value={form.typeOfRfi}
-                            onChange={e => handleChange("typeOfRfi", e.target.value)}
-                        >
-                            <option value="">Select...</option>
-                            {rfiTypes.map(t => (
-                                <option key={t.id} value={t.id}>
-                                    {t.name ?? t.type_name}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
+                            <div className="form-field">
+                                <label>Type of RFI</label>
+                                <select
+                                    className="form-control"
+                                    value={form.typeOfRfi}
+                                    onChange={e => handleChange("typeOfRfi", e.target.value)}
+                                >
+                                    <option value="">Select...</option>
+                                    {rfiTypes.map(t => (
+                                        <option key={t.id} value={t.id}>
+                                            {t.name ?? t.type_name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
 
-                    <div className="form-field">
-                        <label>Name of Contractor's Representative *</label>
-                        <select
-                            className="form-control"
-                            value={form.contractorRepresentative}
-                            onChange={e => handleChange("contractorRepresentative", e.target.value)}
-                        >
-                            <option value="">Select Representative...</option>
-                            {contractorReps.map(r => (
-                                <option key={r.id ?? r.user_id} value={r.id ?? r.user_id}>
-                                    {r.name ?? r.user_name}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
+                            <div className="form-field">
+                                <label>Name of Contractor's Representative *</label>
+                                <select
+                                    className="form-control"
+                                    value={form.contractorRepresentative}
+                                    onChange={e => handleChange("contractorRepresentative", e.target.value)}
+                                >
+                                    <option value="">Select Representative...</option>
+                                    {contractorReps.map(r => (
+                                        <option key={r.id ?? r.user_id} value={r.id ?? r.user_id}>
+                                            {r.name ?? r.user_name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
 
-                </div>
+                        </div>
 
-                {/* ── Date of Submission / Time / Date of Inspection ── */}
-                <div className="form-row">
+                        <div className="form-row">
 
-                    <div className="form-field">
-                        <label>Date of Submission of RFI *</label>
-                        <input
-                            type="date"
-                            value={form.dateOfSubmission}
-                            onChange={e => handleChange("dateOfSubmission", e.target.value)}
-                        />
-                    </div>
+                            <div className="form-field">
+                                <label>Date of Submission of RFI *</label>
+                                <input
+                                    type="date"
+                                    value={form.dateOfSubmission}
+                                    onChange={e => handleChange("dateOfSubmission", e.target.value)}
+                                />
+                            </div>
 
-                    <div className="form-field">
-                        <label>Time of Inspection *</label>
-                        <input
-                            type="time"
-                            value={form.timeOfInspection}
-                            onChange={e => handleChange("timeOfInspection", e.target.value)}
-                        />
-                    </div>
+                            <div className="form-field">
+                                <label>Time of Inspection *</label>
+                                <input
+                                    type="time"
+                                    value={form.timeOfInspection}
+                                    onChange={e => handleChange("timeOfInspection", e.target.value)}
+                                />
+                            </div>
 
-                    <div className="form-field">
-                        <label>Date of Inspection *</label>
-                        <input
-                            type="date"
-                            value={form.dateOfInspection}
-                            onChange={e => handleChange("dateOfInspection", e.target.value)}
-                        />
-                    </div>
+                            <div className="form-field">
+                                <label>Date of Inspection *</label>
+                                <input
+                                    type="date"
+                                    value={form.dateOfInspection}
+                                    onChange={e => handleChange("dateOfInspection", e.target.value)}
+                                />
+                            </div>
 
-                </div>
+                        </div>
 
-                </>
-            )}
+                    </>
+                )}
 
-                {/* ── BOQ Item toggle + select ── */}
                 <div className={styles.boqRow}>
 
                     <div className={styles.toggleField}>
@@ -598,12 +738,12 @@ export default function WorkRFI() {
 
                             <select
                                 value={form.boqItem}
-                                onChange={e=>handleChange("boqItem",e.target.value)}
+                                onChange={e => handleChange("boqItem", e.target.value)}
                             >
 
                                 <option value="">Select BOQ Item</option>
 
-                                {boqItems.map(b=>(
+                                {boqItems.map(b => (
                                     <option
                                         key={b.id}
                                         value={b.id}
@@ -616,11 +756,10 @@ export default function WorkRFI() {
 
                         </div>
 
-                        )}
+                    )}
 
                 </div>
 
-                {/* ── Description ── */}
                 <div className="form-field">
                     <label>Description</label>
                     <textarea
@@ -632,7 +771,6 @@ export default function WorkRFI() {
                     />
                 </div>
 
-                {/* ── Activity table ── */}
                 <div className={`dataTable table-responsive ${styles.tableWrapper}`}>
                     <table className={styles.activityTable}>
                         <thead>
@@ -688,7 +826,6 @@ export default function WorkRFI() {
 
                 </div>
 
-                {/* ── Actions ── */}
                 <div className={styles.actionsRow}>
                     <button
                         className={styles.btnCreate}

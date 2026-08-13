@@ -1,19 +1,26 @@
 package com.swr.swrbackend.service;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.thymeleaf.util.StringUtils;
 
 import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.LandAcquisition;
 import com.swr.swrbackend.DTO.RandRMain;
+import com.swr.swrbackend.DTO.RfiPermissionDTO;
+//import com.swr.swrbackend.DTO.RfiPermissionDTO;
 import com.swr.swrbackend.DTO.Risk;
 import com.swr.swrbackend.DTO.Structure;
 import com.swr.swrbackend.DTO.User;
 import com.swr.swrbackend.DTO.UtilityShifting;
 import com.swr.swrbackend.dms.dto.UserSearchDto;
+import com.swr.swrbackend.entity.Contractor;
 import com.swr.swrbackend.repo.IUserDao;
 import com.swr.swrbackend.repo.UserDao;
 
@@ -181,4 +188,34 @@ public class UserService implements IUserService {
 	public Optional<com.swr.swrbackend.entity.User> findById(String userId) {
         return userDoaService.findById(userId);
     }
+	@Override
+	public List<User> getContractors() throws Exception {
+		return userDoaService.getContractors();
+	}
+	@Override
+	public void saveRfiPermissions(
+	        String userId,
+	        String[] rfiTypes,
+	        String[] rfiCreate,
+	        String[] rfiInspect,
+	        String[] rfiVerify,
+	        String[] rfiValidate,
+	        String[] rfiView,
+	        String[] rfiContractScope) throws Exception {
+
+		userDoaService.saveRfiPermissions(
+	            userId,
+	            rfiTypes,
+	            rfiCreate,
+	            rfiInspect,
+	            rfiVerify,
+	            rfiValidate,
+	            rfiView,
+	            rfiContractScope);
+	}
+	@Override
+	public List<RfiPermissionDTO> getRfiPermissions(String user_id) {
+		return userDoaService.getRfiPermissions(user_id);
+	}
+	
 }

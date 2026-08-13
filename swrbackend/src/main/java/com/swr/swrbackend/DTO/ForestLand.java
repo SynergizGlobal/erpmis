@@ -40,6 +40,7 @@ public class ForestLand {
     private Double payment; // DAO uses setDouble
     private String paymentDate;
     private String possession;
+   
     
     
  // In ForestLand.java, GovernmentLand.java, PrivateLand.java

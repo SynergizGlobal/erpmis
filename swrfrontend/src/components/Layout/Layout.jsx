@@ -27,7 +27,7 @@ export default function Layout() {
       "/modules": "Modules",
       "/works": "Works",
       "/documents": "Documents",
-      "/quicklinks": "Quick Links",
+      "/rdso-digital-library": "RDSO Digital Library",
       "/admin": "Admin Panel",
     };
 

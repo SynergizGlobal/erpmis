@@ -54,6 +54,11 @@ public class LandAquisitionService implements ILandAquisitionService {
 	}
 
 	@Override
+	public List<LandAcquisition> getAllLandSectionDetailsForTemplate() throws Exception {
+	    return repo.getAllLandSectionDetailsForTemplate();
+	}
+	
+	@Override
 	public LandAcquisition getLandAcquisitionForm(LandAcquisition obj) throws Exception {
 		return repo.getLandAcquisitionForm(obj);
 	}
