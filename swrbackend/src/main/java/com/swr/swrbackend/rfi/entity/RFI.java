@@ -8,12 +8,15 @@ import java.util.Date;
 import java.util.List;
 
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import com.swr.swrbackend.rfi.constants.ESignStatus;
 import com.swr.swrbackend.rfi.constants.EnumRfiStatus;
+import com.swr.swrbackend.rfi.constants.RfiCategory;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -150,6 +153,11 @@ public class RFI {
     
     @Column(name = "dy_hod_user_id")
     private String dyHodUserId;
+    
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(name = "rfi_category")
+    private RfiCategory rfiCategory;
 
 
     @OneToMany(mappedBy = "rfi", cascade = CascadeType.ALL, orphanRemoval = true)

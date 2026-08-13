@@ -1,3 +1,5 @@
+import InspectionMaterialMaster from "./components/Admin/ReferenceForms/ReferenceFormsList/InspectionMaterialMaster/InspectionMaterialMaster";
+import InspectionDocumentsMaster from "./components/Admin/ReferenceForms/ReferenceFormsList/InspectionDocumentsMaster/InspectionDocumentsMaster";
 import ComposeMail from "./components/Mail/ComposeMail/ComposeMail";
 import MailTopbar from "./components/Mail/MailTopbar/MailTopbar";
 import MailSidebar from "./components/Mail/MailSidebar/MailSidebar";
@@ -20,8 +22,6 @@ import InspectionType from "./components/Admin/ReferenceForms/ReferenceFormsList
 import TestSubCategory from "./components/Admin/ReferenceForms/ReferenceFormsList/TestSubCategory/TestSubCategory";
 import TestCategory from "./components/Admin/ReferenceForms/ReferenceFormsList/TestCategory/TestCategory";
 import InspectionItems from "./components/Admin/ReferenceForms/ReferenceFormsList/InspectionItems/InspectionItems";
-import QualityInspectionsForm from "./components/UpdateForms/QualityInspections/QualityInspectionsForm/QualityInspectionsForm";
-import QualityInspections from "./components/UpdateForms/QualityInspections/QualityInspections";
 import LetterViewPage from './components/UpdateForms/Dms/Correspondence/LetterViewPage';
 import DeleteActivities from "./components/Admin/DeleteActivities/DeleteActivities";
 import ActivitiesExportReport from "./components/Reports/ActivitiesExportReport/ActivitiesExportReport";
@@ -394,11 +394,6 @@ function App() {
 								<Route path="filterform" element={<FilterForm />} />
 							</Route>
 
-							<Route path="qualityinspections" element={<QualityInspections />}>
-								<Route path="qualityinspectionsform" element={<QualityInspectionsForm />} />
-								<Route path="qualityinspectionsform/:inspection_id" element={<QualityInspectionsForm />} />
-							</Route>
-				
 							<Route path="dmstable" element={<DmsTable />} />
 							<Route path="safety" element={<Safety />}>
 								<Route path="safetyform" element={<SafetyForm />} />
@@ -503,6 +498,8 @@ function App() {
 						<Route path="revisionStatus" element={<RevisionStatus />} />
 						<Route path="bankName" element={<BankName />} />
 						<Route path="utilityCategory" element={<UtilityCategory />} />
+						<Route path="inspectiondocumentsmaster" element={<InspectionDocumentsMaster />} />
+						<Route path="inspectionmaterialmaster" element={<InspectionMaterialMaster />} />
 
 						<Route path="safetycategory" element={<SafetyCategory />} />
 						<Route path="safetyimpact" element={<SafetyImpact />} />

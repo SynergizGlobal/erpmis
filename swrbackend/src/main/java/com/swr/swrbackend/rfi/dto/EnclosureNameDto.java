@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import com.swr.swrbackend.rfi.constants.RfiType;
+import com.swr.swrbackend.rfi.constants.RfiCategory;
 
 
 @Data
@@ -15,7 +15,7 @@ public class EnclosureNameDto {
     private Long id;
     private String encloserName;
     private String action;
-    private RfiType rfiType;
+    private RfiCategory rfiCategory;
 
     public EnclosureNameDto(Long id, String encloserName) {
         this.id = id;

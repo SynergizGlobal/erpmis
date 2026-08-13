@@ -2051,7 +2051,7 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 	                + "(la_id_fk, proposal_submission, submission_to_dy_cfo, submission_to_ccf, submission_to_nodal_officer, "
 	                + "submission_to_revenue_secretary_mantralaya, transfer, regional_office_submission, regional_office_approval, "
 	                + "valuation_by_cfo, valuation_amount, verification, demanded_amount, clearance, "
-	                + "payment_approval_date, payment_date, payment, possession) VALUES "
+	                + "payment_approval, payment_date, payment, possession) VALUES "
 	                + "(:la_id, CAST(NULLIF(:proposal_submission_date, '') AS DATE), :STD_date, :stc_date, :STN_date, :STR_date, "
 	                + "CAST(NULLIF(:TR_date, '') AS DATE), :ROB_date, :RO_date, "
 	                + ":CFO_valuation_date, CAST(NULLIF(:valuation_amount_forest, '') AS DOUBLE PRECISION), :verification_date, "
@@ -2062,7 +2062,7 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 	        // ---- la_government_land_acquisition — no addons, same as reference project ----
 	        String govInsertQry = "INSERT INTO la_government_land_acquisition "
 	                + "(la_id_fk, proposal_submission, noc, valuation_date, valuation_amount, approval_for_payment, "
-	                + "payment_date, Amount_Paid_govt, transfer) VALUES "
+	                + "payment_date, amount_paid, transfer) VALUES "
 	                + "(:la_id, CAST(NULLIF(:ProposalSubmission_date, '') AS DATE), CAST(NULLIF(:NOC_date, '') AS DATE), "
 	                + "CAST(NULLIF(:valuation_date_govt, '') AS DATE), CAST(NULLIF(:valuation_amount_govt, '') AS NUMERIC), "
 	                + "CAST(NULLIF(:Payment_Approval_date, '') AS DATE), CAST(NULLIF(:Payment_date_govt, '') AS DATE), "
