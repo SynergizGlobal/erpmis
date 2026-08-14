@@ -4,6 +4,16 @@ import React, { useState } from "react";
 import { Outlet } from "react-router-dom";
 import styles from "./InspectionMaterialMaster.module.css";
 
+import {
+  FaEdit,
+  FaTimes,
+  FaTrash,
+  FaPlusCircle,
+  FaSearch,
+  FaChevronLeft,
+  FaChevronRight,
+} from "react-icons/fa";
+
 export default function InspectionMaterialMaster() {
   const [materials, setMaterials] = useState([
     {
@@ -79,6 +89,21 @@ export default function InspectionMaterialMaster() {
 
   const [showEditPopup, setShowEditPopup] = useState(false);
 
+  const [showAddPopup, setShowAddPopup] = useState(false);
+
+  const [search, setSearch] = useState("");
+
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const [itemsPerPage] = useState(5);
+
+  const [newMaterial, setNewMaterial] = useState({
+    materialCode: "",
+    materialName: "",
+    uom: "",
+    documentList: [],
+  });
+
   const [editMaterial, setEditMaterial] = useState({
     materialCode: "",
     materialName: "",
@@ -124,6 +149,25 @@ export default function InspectionMaterialMaster() {
 
     setShowEditPopup(true);
   };
+
+  const handleDelete = (e, material) => {
+  e.stopPropagation();
+
+  const confirmed = window.confirm(
+    `Are you sure you want to delete ${material.materialName}?`
+  );
+
+  if (!confirmed) return;
+
+  setMaterials((prev) =>
+    prev.filter(
+      (item) =>
+        item.materialCode !== material.materialCode
+    )
+  );
+
+  setCurrentPage(1);
+};
 
   /* =========================================================
      EDIT MAIN MATERIAL FIELD
@@ -225,161 +269,942 @@ export default function InspectionMaterialMaster() {
     setShowEditPopup(false);
   };
 
+  /* =========================================================
+    GENERATE MATERIAL CODE
+  ========================================================= */
+
+  const generateMaterialCode = () => {
+    const nextNumber = materials.length + 1;
+
+    return `MAT-${String(nextNumber).padStart(2, "0")}`;
+  };
+
+
+  /* =========================================================
+    OPEN ADD POPUP
+  ========================================================= */
+
+  const handleOpenAdd = () => {
+    setNewMaterial({
+      materialCode: generateMaterialCode(),
+      materialName: "",
+      uom: "",
+      documentList: [],
+    });
+
+    setShowAddPopup(true);
+  };
+
+
+  /* =========================================================
+    CLOSE ADD POPUP
+  ========================================================= */
+
+  const handleCloseAdd = () => {
+    setShowAddPopup(false);
+  };
+
+
+  /* =========================================================
+    ADD MATERIAL FIELD CHANGE
+  ========================================================= */
+
+  const handleNewMaterialChange = (e) => {
+    const { name, value } = e.target;
+
+    setNewMaterial((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+
+  /* =========================================================
+    ADD DOCUMENT TO NEW MATERIAL
+  ========================================================= */
+
+  const handleAddNewDocument = () => {
+    const nextId = String(
+      newMaterial.documentList.length + 1
+    ).padStart(2, "0");
+
+    setNewMaterial((prev) => ({
+      ...prev,
+      documentList: [
+        ...prev.documentList,
+        {
+          id: nextId,
+          document: "",
+          mandatory: false,
+          checklist: false,
+        },
+      ],
+    }));
+  };
+
+
+  /* =========================================================
+    CHANGE NEW DOCUMENT
+  ========================================================= */
+
+  const handleNewDocumentChange = (
+    index,
+    field,
+    value
+  ) => {
+    setNewMaterial((prev) => ({
+      ...prev,
+      documentList: prev.documentList.map((doc, i) =>
+        i === index
+          ? {
+              ...doc,
+              [field]: value,
+            }
+          : doc
+      ),
+    }));
+  };
+
+
+  /* =========================================================
+    REMOVE NEW DOCUMENT
+  ========================================================= */
+
+  const handleRemoveNewDocument = (index) => {
+    setNewMaterial((prev) => ({
+      ...prev,
+      documentList: prev.documentList
+        .filter((_, i) => i !== index)
+        .map((doc, i) => ({
+          ...doc,
+          id: String(i + 1).padStart(2, "0"),
+        })),
+    }));
+  };
+
+
+  /* =========================================================
+    SAVE NEW MATERIAL
+  ========================================================= */
+
+  const handleSaveNewMaterial = () => {
+    if (!newMaterial.materialName.trim()) {
+      alert("Please enter Material Name");
+      return;
+    }
+
+    if (!newMaterial.uom.trim()) {
+      alert("Please enter Unit of Measurement");
+      return;
+    }
+
+    const newRecord = {
+      materialCode: newMaterial.materialCode,
+      materialName: newMaterial.materialName,
+      uom: newMaterial.uom,
+      documents: newMaterial.documentList.length,
+      expanded: false,
+      documentList: newMaterial.documentList,
+    };
+
+    setMaterials((prev) => [
+      ...prev,
+      newRecord,
+    ]);
+
+    setShowAddPopup(false);
+
+    setNewMaterial({
+      materialCode: "",
+      materialName: "",
+      uom: "",
+      documentList: [],
+    });
+
+    setCurrentPage(
+      Math.ceil((materials.length + 1) / itemsPerPage)
+    );
+  };
+
+  /* =========================================================
+    SEARCH
+  ========================================================= */
+
+  const filteredMaterials = materials.filter((material) => {
+    const searchText = search.toLowerCase();
+
+    return (
+      material.materialCode
+        .toLowerCase()
+        .includes(searchText) ||
+      material.materialName
+        .toLowerCase()
+        .includes(searchText) ||
+      material.uom
+        .toLowerCase()
+        .includes(searchText)
+    );
+  });
+
+
+  /* =========================================================
+    PAGINATION
+  ========================================================= */
+
+  const totalPages = Math.ceil(
+    filteredMaterials.length / itemsPerPage
+  );
+
+  const safeCurrentPage =
+    currentPage > totalPages && totalPages > 0
+      ? totalPages
+      : currentPage;
+
+  const startIndex =
+    (safeCurrentPage - 1) * itemsPerPage;
+
+  const paginatedMaterials =
+    filteredMaterials.slice(
+      startIndex,
+      startIndex + itemsPerPage
+    );
+
+
+  /* =========================================================
+    SEARCH CHANGE
+  ========================================================= */
+
+  const handleSearchChange = (e) => {
+    setSearch(e.target.value);
+    setCurrentPage(1);
+  };
+
+
+  /* =========================================================
+    PAGE CHANGE
+  ========================================================= */
+
+  const goToPage = (page) => {
+    if (page < 1 || page > totalPages) return;
+
+    setCurrentPage(page);
+  };
+
   return (
     <div className={styles.container}>
+      <div className="card">
 
       {/* =====================================================
           PAGE HEADER
       ===================================================== */}
 
-      <div className={styles.pageHeader}>
-        <h2>Inspection Material Master</h2>
+      <div className="formHeading">
+          <h2 className="center-align">Inspection Material Master</h2>
       </div>
 
       {/* =====================================================
-          MAIN TABLE
+          MAIN CONTENT
       ===================================================== */}
 
-      <div className={styles.tableWrapper}>
+      <div className="innerPage">
 
-        <table className={styles.materialTable}>
+        {/* ================= TOP ACTIONS ================= */}
 
-          <thead>
-            <tr>
-              <th>Material Code</th>
-              <th>Material Name</th>
-              <th>Unit of Measurement</th>
-              <th>Documents</th>
-              <th>Edit</th>
-            </tr>
-          </thead>
+        <div className={styles.topActions}>
 
-          <tbody>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleOpenAdd}
+          >
+            <FaPlusCircle />
+            <span>Add Inspection Material</span>
+          </button>
 
-            {materials.map((material, index) => (
-              <React.Fragment key={material.materialCode}>
+        </div>
 
-                {/* ================= MAIN ROW ================= */}
 
-                <tr
-                  className={`${styles.materialRow} ${
-                    material.expanded
-                      ? styles.expandedRow
-                      : ""
-                  }`}
-                  onClick={() => handleRowClick(index)}
-                >
+        {/* ================= SEARCH ================= */}
 
-                  <td>
-                    {material.materialCode}
-                  </td>
+        <div className={styles.searchBox}>
 
-                  <td>
-                    {material.materialName}
-                  </td>
+          <input
+            type="text"
+            placeholder="Search inspection materials..."
+            value={search}
+            onChange={handleSearchChange}
+          />
 
-                  <td>
-                    {material.uom}
-                  </td>
+          {search && (
+            <FaTimes
+              className={styles.clearSearch}
+              onClick={() => {
+                setSearch("");
+                setCurrentPage(1);
+              }}
+            />
+          )}
 
-                  <td>
-                    {material.documents}
-                  </td>
+        </div>
+
+
+        {/* ================= TABLE ================= */}
+
+        <div className={styles.tableWrapper}>
+
+          <table className={styles.materialTable}>
+
+            <thead>
+
+              <tr>
+
+                <th>
+                  Material Code
+                </th>
+
+                <th>
+                  Material Name
+                </th>
+
+                <th>
+                  Unit of Measurement
+                </th>
+
+                <th>
+                  Documents
+                </th>
+
+                <th>
+                  Actions
+                </th>
+
+              </tr>
+
+            </thead>
+
+            <tbody>
+
+              {paginatedMaterials.length > 0 ? (
+
+                paginatedMaterials.map(
+                  (material, pageIndex) => {
+
+                    const actualIndex =
+                      startIndex + pageIndex;
+
+                    return (
+                      <React.Fragment
+                        key={material.materialCode}
+                      >
+
+                        {/* ================= MAIN ROW ================= */}
+
+                        <tr
+                          className={`${styles.materialRow} ${
+                            material.expanded
+                              ? styles.expandedRow
+                              : ""
+                          }`}
+                          onClick={() =>
+                            handleRowClick(actualIndex)
+                          }
+                        >
+
+                          <td>
+                            {material.materialCode}
+                          </td>
+
+                          <td>
+                            {material.materialName}
+                          </td>
+
+                          <td>
+                            {material.uom}
+                          </td>
+
+                          <td>
+                            {material.documents}
+                          </td>
+
+                          <td
+                            onClick={(e) =>
+                              e.stopPropagation()
+                            }
+                          >
+                            <div className={styles.actionButtons}>
+
+                              <button
+                                type="button"
+                                className={styles.editBtn}
+                                onClick={(e) =>
+                                  handleEdit(e, material)
+                                }
+                                title="Edit"
+                              >
+                                <FaEdit />
+                              </button>
+
+                              <button
+                                type="button"
+                                className={styles.deleteBtn}
+                                onClick={(e) =>
+                                  handleDelete(e, material)
+                                }
+                                title="Delete"
+                              >
+                                <FaTrash />
+                              </button>
+
+                            </div>
+                          </td>
+
+                        </tr>
+
+
+                        {/* ================= EXPANDED DOCUMENT TABLE ================= */}
+
+                        {material.expanded && (
+
+                          <tr
+                            className={
+                              styles.subRowContainer
+                            }
+                          >
+
+                            <td
+                              colSpan="5"
+                              className={
+                                styles.subRowCell
+                              }
+                            >
+
+                              <div
+                                className={
+                                  styles.subTableWrapper
+                                }
+                              >
+
+                                <table
+                                  className={
+                                    styles.documentTable
+                                  }
+                                >
+
+                                  <thead>
+
+                                    <tr>
+
+                                      <th>
+                                        Document ID
+                                      </th>
+
+                                      <th>
+                                        Document
+                                      </th>
+
+                                      <th>
+                                        Mandatory
+                                      </th>
+
+                                      <th>
+                                        Checklist
+                                      </th>
+
+                                    </tr>
+
+                                  </thead>
+
+                                  <tbody>
+
+                                    {material.documentList
+                                      .map(
+                                        (document) => (
+
+                                          <tr
+                                            key={
+                                              document.id
+                                            }
+                                          >
+
+                                            <td>
+                                              {
+                                                document.id
+                                              }
+                                            </td>
+
+                                            <td>
+                                              {
+                                                document.document
+                                              }
+                                            </td>
+
+                                            <td>
+                                              {
+                                                document.mandatory
+                                                  ? "Yes"
+                                                  : "No"
+                                              }
+                                            </td>
+
+                                            <td>
+                                              {
+                                                document.checklist
+                                                  ? "Yes"
+                                                  : "No"
+                                              }
+                                            </td>
+
+                                          </tr>
+
+                                        )
+                                      )}
+
+                                  </tbody>
+
+                                </table>
+
+                              </div>
+
+                            </td>
+
+                          </tr>
+
+                        )}
+
+                      </React.Fragment>
+                    );
+                  }
+                )
+
+              ) : (
+
+                <tr>
 
                   <td
-                    onClick={(e) =>
-                      e.stopPropagation()
-                    }
+                    colSpan="5"
+                    className={styles.noRecords}
                   >
-                    <button
-                      type="button"
-                      className={styles.editBtn}
-                      onClick={(e) =>
-                        handleEdit(e, material)
-                      }
-                    >
-                      Edit
-                    </button>
+                    No records found
                   </td>
 
                 </tr>
 
-                {/* ================= EXPANDED ROW ================= */}
+              )}
 
-                {material.expanded && (
-                  <tr className={styles.subRowContainer}>
+            </tbody>
 
-                    <td
-                      colSpan="5"
-                      className={styles.subRowCell}
-                    >
+          </table>
 
-                      <div
-                        className={styles.subTableWrapper}
-                      >
+        </div>
 
-                        <table
-                          className={styles.documentTable}
-                        >
 
-                          <thead>
-                            <tr>
-                              <th>Document ID</th>
-                              <th>Document</th>
-                              <th>Mandatory</th>
-                              <th>Checklist</th>
-                            </tr>
-                          </thead>
+        {/* ================= RECORD COUNT ================= */}
 
-                          <tbody>
+        <div className={styles.tableFooter}>
 
-                            {material.documentList.map(
-                              (document) => (
-                                <tr key={document.id}>
+          <div className={styles.recordCount}>
 
-                                  <td>
-                                    {document.id}
-                                  </td>
+            Showing{" "}
+            {filteredMaterials.length === 0
+              ? 0
+              : startIndex + 1}
+            {" "}to{" "}
+            {Math.min(
+              startIndex + itemsPerPage,
+              filteredMaterials.length
+            )}
+            {" "}of{" "}
+            {filteredMaterials.length}
+            {" "}records
 
-                                  <td>
-                                    {document.document}
-                                  </td>
+          </div>
 
-                                  <td>
-                                    {document.mandatory
-                                      ? "Yes"
-                                      : "No"}
-                                  </td>
 
-                                  <td>
-                                    {document.checklist
-                                      ? "Yes"
-                                      : "No"}
-                                  </td>
+          {/* ================= PAGINATION ================= */}
 
-                                </tr>
-                              )
-                            )}
+          {totalPages > 1 && (
 
-                          </tbody>
+            <div className={styles.pagination}>
 
-                        </table>
+              <button
+                type="button"
+                disabled={safeCurrentPage === 1}
+                onClick={() =>
+                  goToPage(safeCurrentPage - 1)
+                }
+              >
+                <FaChevronLeft />
+              </button>
 
-                      </div>
 
-                    </td>
+              {Array.from(
+                { length: totalPages },
+                (_, index) => index + 1
+              ).map((page) => (
 
-                  </tr>
-                )}
+                <button
+                  type="button"
+                  key={page}
+                  className={
+                    safeCurrentPage === page
+                      ? styles.activePage
+                      : ""
+                  }
+                  onClick={() =>
+                    goToPage(page)
+                  }
+                >
+                  {page}
+                </button>
 
-              </React.Fragment>
-            ))}
+              ))}
 
-          </tbody>
 
-        </table>
+              <button
+                type="button"
+                disabled={
+                  safeCurrentPage === totalPages
+                }
+                onClick={() =>
+                  goToPage(safeCurrentPage + 1)
+                }
+              >
+                <FaChevronRight />
+              </button>
+
+            </div>
+
+          )}
+
+        </div>
 
       </div>
+    </div>
+
+      {/* =====================================================
+          ADD MATERIAL POPUP
+      ===================================================== */}
+
+      {showAddPopup && (
+
+        <div
+          className={styles.modalOverlay}
+          onClick={handleCloseAdd}
+        >
+
+          <div
+            className={styles.editModal}
+            onClick={(e) =>
+              e.stopPropagation()
+            }
+          >
+
+            {/* ================= HEADER ================= */}
+
+            <div className={styles.modalHeader}>
+
+              <h3>
+                Add Inspection Material
+              </h3>
+
+              <button
+                type="button"
+                className={styles.closeBtn}
+                onClick={handleCloseAdd}
+              >
+                ×
+              </button>
+
+            </div>
+
+
+            {/* ================= MATERIAL FIELDS ================= */}
+
+            <div className={styles.materialFields}>
+
+              {/* MATERIAL CODE */}
+
+              <div className={styles.fieldGroup}>
+
+                <label>
+                  Material Code
+                </label>
+
+                <input
+                  type="text"
+                  value={newMaterial.materialCode}
+                  disabled
+                />
+
+              </div>
+
+
+              {/* MATERIAL NAME */}
+
+              <div className={styles.fieldGroup}>
+
+                <label>
+                  Material Name
+                </label>
+
+                <input
+                  type="text"
+                  name="materialName"
+                  value={newMaterial.materialName}
+                  onChange={handleNewMaterialChange}
+                  placeholder="Enter material name"
+                />
+
+              </div>
+
+
+              {/* UOM */}
+
+              <div className={styles.fieldGroup}>
+
+                <label>
+                  Unit of Measurement
+                </label>
+
+                <input
+                  type="text"
+                  name="uom"
+                  value={newMaterial.uom}
+                  onChange={handleNewMaterialChange}
+                  placeholder="Enter UOM"
+                />
+
+              </div>
+
+            </div>
+
+
+            {/* ================= DOCUMENTS ================= */}
+
+            <div className={styles.popupTableSection}>
+
+              <div className={styles.popupTableHeader}>
+
+                <h4>
+                  Documents
+                </h4>
+
+                <button
+                  type="button"
+                  className={styles.addDocumentBtn}
+                  onClick={handleAddNewDocument}
+                >
+                  + Add Document
+                </button>
+
+              </div>
+
+
+              <div
+                className={styles.popupTableWrapper}
+              >
+
+                <table
+                  className={styles.popupDocumentTable}
+                >
+
+                  <thead>
+
+                    <tr>
+
+                      <th>
+                        Document ID
+                      </th>
+
+                      <th>
+                        Document
+                      </th>
+
+                      <th>
+                        Mandatory
+                      </th>
+
+                      <th>
+                        Checklist
+                      </th>
+
+                      <th>
+                        Action
+                      </th>
+
+                    </tr>
+
+                  </thead>
+
+                  <tbody>
+
+                    {newMaterial.documentList.length > 0 ? (
+
+                      newMaterial.documentList.map(
+                        (document, index) => (
+
+                          <tr key={index}>
+
+                            <td>
+                              {document.id}
+                            </td>
+
+                            <td>
+
+                              <input
+                                type="text"
+                                value={
+                                  document.document
+                                }
+                                onChange={(e) =>
+                                  handleNewDocumentChange(
+                                    index,
+                                    "document",
+                                    e.target.value
+                                  )
+                                }
+                                placeholder="Document name"
+                              />
+
+                            </td>
+
+                            <td>
+
+                              <label
+                                className={
+                                  styles.checkboxWrapper
+                                }
+                              >
+
+                                <input
+                                  type="checkbox"
+                                  checked={
+                                    document.mandatory
+                                  }
+                                  onChange={(e) =>
+                                    handleNewDocumentChange(
+                                      index,
+                                      "mandatory",
+                                      e.target.checked
+                                    )
+                                  }
+                                />
+
+                                <span>
+                                  Mandatory
+                                </span>
+
+                              </label>
+
+                            </td>
+
+                            <td>
+
+                              <label
+                                className={
+                                  styles.checkboxWrapper
+                                }
+                              >
+
+                                <input
+                                  type="checkbox"
+                                  checked={
+                                    document.checklist
+                                  }
+                                  onChange={(e) =>
+                                    handleNewDocumentChange(
+                                      index,
+                                      "checklist",
+                                      e.target.checked
+                                    )
+                                  }
+                                />
+
+                                <span>
+                                  Checklist
+                                </span>
+
+                              </label>
+
+                            </td>
+
+                            <td>
+
+                              <button
+                                type="button"
+                                className={
+                                  styles.removeBtn
+                                }
+                                onClick={() =>
+                                  handleRemoveNewDocument(
+                                    index
+                                  )
+                                }
+                              >
+                                Remove
+                              </button>
+
+                            </td>
+
+                          </tr>
+
+                        )
+                      )
+
+                    ) : (
+
+                      <tr>
+
+                        <td
+                          colSpan="5"
+                          className={
+                            styles.emptyDocumentMessage
+                          }
+                        >
+                          Click "+ Add Document" to add
+                          documents.
+                        </td>
+
+                      </tr>
+
+                    )}
+
+                  </tbody>
+
+                </table>
+
+              </div>
+
+            </div>
+
+
+            {/* ================= ACTIONS ================= */}
+
+            <div className={styles.modalActions}>
+
+              <button
+                type="button"
+                className={styles.modalCancelBtn}
+                onClick={handleCloseAdd}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                className={styles.modalSaveBtn}
+                onClick={handleSaveNewMaterial}
+              >
+                Add
+              </button>
+
+            </div>
+
+          </div>
+
+        </div>
+
+      )}
 
       {/* =====================================================
           EDIT POPUP

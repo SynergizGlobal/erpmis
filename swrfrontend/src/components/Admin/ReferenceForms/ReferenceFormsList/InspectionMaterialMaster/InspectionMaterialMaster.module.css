@@ -1,25 +1,141 @@
 /* InspectionMaterialMaster.module.css */
 
+
 .container {
-  padding: 22px;
-  min-height: 90vh;
-  background: var(--background);
-  box-sizing: border-box;
+  background-color: #fff;
+  border-radius: 8px;
 }
 
-/* =========================================================
-   PAGE HEADER
-========================================================= */
-
-.pageHeader {
-  margin-bottom: 18px;
+.topActions {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 15px;
 }
 
-.pageHeader h2 {
-  margin: 0;
-  color: var(--primary-text);
-  font-size: 22px;
-  font-weight: 700;
+.searchBox {
+  display: flex;
+  justify-content: center;
+  position: relative;
+  margin-bottom: 15px;
+}
+
+.searchBox input {
+  width: 300px;
+  padding: 6px 28px 6px 8px;
+}
+
+.clear {
+  position: absolute;
+  right: calc(50% - 150px);
+  top: 6px;
+  cursor: pointer;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th{
+  text-align: left;
+}
+
+.table td {
+  padding: 10px;
+  border-bottom: 1px solid #ddd;
+}
+
+.actionCol {
+  width: 120px;
+  text-align: center;
+}
+
+.actionButtons {
+  display: flex;
+  justify-content: center;
+}
+
+.actionButtons button:not(:last-child) {
+  margin-right: 8px;
+}
+.editBtn {
+  background: var(--primary-color);
+  color: white;
+  border: none;
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.deleteBtn {
+  background: #f44336;
+  color: white;
+  border: none;
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.footerText {
+  margin-top: 10px;
+}
+
+/* ===== MODAL ===== */
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 999;
+}
+
+.modal {
+  width: 80%;
+  background: white;
+  border-radius: 4px;
+}
+
+.modalHeader {
+  background: var(--primary-fade-color);
+  color: white;
+  padding: 12px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.close {
+  cursor: pointer;
+}
+
+.modalBody {
+  padding: 30px;
+}
+
+.modalBody input {
+  width: 100%;
+  padding: 8px;
+  margin-bottom: 20px;
+}
+
+.modalActions {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+}
+
+.saveBtn,
+.cancelBtn {
+  background: #e96c00;
+  color: white;
+  border: none;
+  padding: 8px 40px;
+  cursor: pointer;
+}
+
+.cancelBtn {
+  background: #d9534f;
 }
 
 /* =========================================================
@@ -101,26 +217,6 @@
   background: var(--table-hover) !important;
 }
 
-/* =========================================================
-   EDIT BUTTON
-========================================================= */
-
-.editBtn {
-  min-width: 58px;
-  padding: 5px 13px;
-  border: 1px solid var(--railway-red);
-  border-radius: 2px;
-  background: var(--white);
-  color: var(--railway-red);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.editBtn:hover {
-  background: var(--railway-red);
-  color: var(--white);
-}
 
 /* =========================================================
    EXPANDED SUB ROW

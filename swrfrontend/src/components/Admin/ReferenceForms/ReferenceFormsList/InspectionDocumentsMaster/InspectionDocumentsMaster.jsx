@@ -1,76 +1,120 @@
 import React, { useState } from "react";
 import { Outlet } from "react-router-dom";
+import {
+  FaEdit,
+  FaTrash,
+  FaTimes,
+  FaPlusCircle,
+  FaSearch,
+  FaChevronLeft,
+  FaChevronRight,
+} from "react-icons/fa";
+
 import styles from "./InspectionDocumentsMaster.module.css";
 
 export default function InspectionDocumentsMaster() {
 
+  /* =========================================================
+     DOCUMENT DATA
+  ========================================================= */
+
   const [documents, setDocuments] = useState([
     {
       id: "01",
-      document: "Material Receipt"
+      document: "Material Receipt",
     },
     {
       id: "02",
-      document: "Images"
+      document: "Images",
     },
     {
       id: "03",
-      document: "Delivery Receipt"
+      document: "Delivery Receipt",
     },
     {
       id: "04",
-      document: "Manufacturer Certificate"
-    }
+      document: "Manufacturer Certificate",
+    },
   ]);
 
+  /* =========================================================
+     EDIT STATE
+  ========================================================= */
+
   const [editingId, setEditingId] = useState(null);
+
   const [editData, setEditData] = useState({
-    document: ""
+    document: "",
   });
+
+  /* =========================================================
+     ADD POPUP
+  ========================================================= */
 
   const [showAddPopup, setShowAddPopup] = useState(false);
 
   const [newDocument, setNewDocument] = useState({
-    document: ""
+    document: "",
   });
 
-  /* =========================
+  /* =========================================================
+     SEARCH
+  ========================================================= */
+
+  const [search, setSearch] = useState("");
+
+  /* =========================================================
+     PAGINATION
+  ========================================================= */
+
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const [itemsPerPage] = useState(5);
+
+  /* =========================================================
      EDIT
-  ========================= */
+  ========================================================= */
 
   const handleEdit = (row) => {
+
     setEditingId(row.id);
 
     setEditData({
-      document: row.document
+      document: row.document,
     });
   };
 
-  /* =========================
+  /* =========================================================
      EDIT CHANGE
-  ========================= */
+  ========================================================= */
 
   const handleEditChange = (e) => {
+
     const { name, value } = e.target;
 
     setEditData((prev) => ({
       ...prev,
-      [name]: value
+      [name]: value,
     }));
   };
 
-  /* =========================
+  /* =========================================================
      SAVE EDIT
-  ========================= */
+  ========================================================= */
 
   const handleSaveEdit = (id) => {
+
+    if (!editData.document.trim()) {
+      alert("Please enter Document.");
+      return;
+    }
 
     setDocuments((prev) =>
       prev.map((item) =>
         item.id === id
           ? {
               ...item,
-              document: editData.document
+              document: editData.document.trim(),
             }
           : item
       )
@@ -79,32 +123,85 @@ export default function InspectionDocumentsMaster() {
     setEditingId(null);
   };
 
-  /* =========================
+  /* =========================================================
      CANCEL EDIT
-  ========================= */
+  ========================================================= */
 
   const handleCancelEdit = () => {
     setEditingId(null);
   };
 
-  /* =========================
+  /* =========================================================
+     DELETE
+  ========================================================= */
+
+  const handleDelete = (row) => {
+
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${row.document}"?`
+    );
+
+    if (!confirmed) return;
+
+    setDocuments((prev) =>
+      prev.filter((item) => item.id !== row.id)
+    );
+
+    setEditingId(null);
+
+    setCurrentPage(1);
+  };
+
+  /* =========================================================
      NEW DOCUMENT CHANGE
-  ========================= */
+  ========================================================= */
 
   const handleNewDocumentChange = (e) => {
+
     const { name, value } = e.target;
 
     setNewDocument((prev) => ({
       ...prev,
-      [name]: value
+      [name]: value,
     }));
   };
 
-  /* =========================
+  /* =========================================================
+     GENERATE DOCUMENT ID
+  ========================================================= */
+
+  const generateDocumentId = () => {
+
+    if (documents.length === 0) {
+      return "01";
+    }
+
+    const maxId = Math.max(
+      ...documents.map((item) => Number(item.id) || 0)
+    );
+
+    return String(maxId + 1).padStart(2, "0");
+  };
+
+  /* =========================================================
+     OPEN ADD POPUP
+  ========================================================= */
+
+  const handleOpenAdd = () => {
+
+    setNewDocument({
+      document: "",
+    });
+
+    setShowAddPopup(true);
+  };
+
+  /* =========================================================
      ADD DOCUMENT
-  ========================= */
+  ========================================================= */
 
   const handleAddDocument = (e) => {
+
     e.preventDefault();
 
     if (!newDocument.document.trim()) {
@@ -112,164 +209,445 @@ export default function InspectionDocumentsMaster() {
       return;
     }
 
-    const nextId =
-      String(documents.length + 1).padStart(2, "0");
+    const nextId = generateDocumentId();
 
     const newRow = {
       id: nextId,
-      document: newDocument.document
+      document: newDocument.document.trim(),
     };
 
     setDocuments((prev) => [
       ...prev,
-      newRow
+      newRow,
     ]);
 
     setNewDocument({
-      document: ""
+      document: "",
     });
 
     setShowAddPopup(false);
+
+    /*
+      Move to the page where the newly added record appears.
+    */
+    setCurrentPage(
+      Math.ceil((documents.length + 1) / itemsPerPage)
+    );
   };
 
+  /* =========================================================
+     SEARCH
+  ========================================================= */
+
+  const filteredDocuments = documents.filter((item) => {
+
+    const searchText = search.toLowerCase().trim();
+
+    return (
+      item.id.toLowerCase().includes(searchText) ||
+      item.document.toLowerCase().includes(searchText)
+    );
+  });
+
+  /* =========================================================
+     PAGINATION
+  ========================================================= */
+
+  const totalPages = Math.ceil(
+    filteredDocuments.length / itemsPerPage
+  );
+
+  const safeCurrentPage =
+    currentPage > totalPages && totalPages > 0
+      ? totalPages
+      : currentPage;
+
+  const startIndex =
+    (safeCurrentPage - 1) * itemsPerPage;
+
+  const paginatedDocuments =
+    filteredDocuments.slice(
+      startIndex,
+      startIndex + itemsPerPage
+    );
+
+  /* =========================================================
+     SEARCH CHANGE
+  ========================================================= */
+
+  const handleSearchChange = (e) => {
+
+    setSearch(e.target.value);
+
+    setCurrentPage(1);
+  };
+
+  /* =========================================================
+     PAGE CHANGE
+  ========================================================= */
+
+  const goToPage = (page) => {
+
+    if (page < 1 || page > totalPages) {
+      return;
+    }
+
+    setCurrentPage(page);
+  };
+
+  /* =========================================================
+     RENDER
+  ========================================================= */
+
   return (
+    <>
     <div className={styles.container}>
 
-      {/* ================= HEADER ================= */}
+      <div className="card">
 
-      <div className={styles.pageHeader}>
-        <h2>Documents Master</h2>
-      </div>
+        {/* =====================================================
+            PAGE HEADER
+        ===================================================== */}
 
-      {/* ================= TABLE ================= */}
+        <div className="formHeading">
 
-      <div className={styles.tableWrapper}>
+          <h2 className="center-align">
+            Documents Master
+          </h2>
 
-        <table className={styles.documentTable}>
+        </div>
 
-          <thead>
-            <tr>
-              <th>Document ID</th>
-              <th>Document</th>
-              <th>Edit</th>
-            </tr>
-          </thead>
+        {/* =====================================================
+            MAIN CONTENT
+        ===================================================== */}
 
-          <tbody>
+        <div className="innerPage">
 
-            {documents.map((row) => (
+          {/* =================================================
+              TOP ACTIONS
+          ================================================= */}
 
-              <tr key={row.id}>
+          <div className={styles.topActions}>
 
-                {/* DOCUMENT ID */}
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleOpenAdd}
+            >
+              <FaPlusCircle />
 
-                <td>
-                  {row.id}
-                </td>
+              <span>
+                Add Document
+              </span>
+            </button>
 
-                {/* DOCUMENT */}
+          </div>
 
-                <td>
+          {/* =================================================
+              SEARCH
+          ================================================= */}
 
-                  {editingId === row.id ? (
+          <div className={styles.searchBox}>
 
-                    <input
-                      type="text"
-                      name="document"
-                      value={editData.document}
-                      onChange={handleEditChange}
-                      className={styles.editInput}
-                    />
+            <input
+              type="text"
+              placeholder="Search documents..."
+              value={search}
+              onChange={handleSearchChange}
+            />
 
-                  ) : (
+            {search && (
+              <FaTimes
+                className={styles.clearSearch}
+                onClick={() => {
+                  setSearch("");
+                  setCurrentPage(1);
+                }}
+              />
+            )}
 
-                    <span>
-                      {row.document}
-                    </span>
+          </div>
 
-                  )}
+          {/* =================================================
+              TABLE
+          ================================================= */}
 
-                </td>
+          <div className={styles.tableWrapper}>
+          
+            <table className={styles.materialTable}>
 
-                {/* ACTION */}
+              <thead>
 
-                <td>
+                <tr>
 
-                  {editingId === row.id ? (
+                  <th>
+                    Document ID
+                  </th>
 
-                    <div className={styles.editActions}>
+                  <th>
+                    Document
+                  </th>
 
-                      <button
-                        type="button"
-                        className={styles.saveBtn}
-                        onClick={() =>
-                          handleSaveEdit(row.id)
-                        }
-                      >
-                        Save
-                      </button>
+                  <th className={styles.actionColumn}>
+                    Actions
+                  </th>
 
-                      <button
-                        type="button"
-                        className={styles.cancelBtn}
-                        onClick={handleCancelEdit}
-                      >
-                        Cancel
-                      </button>
+                </tr>
 
-                    </div>
+              </thead>
 
-                  ) : (
+              <tbody>
 
-                    <button
-                      type="button"
-                      className={styles.editBtn}
-                      onClick={() => handleEdit(row)}
+                {paginatedDocuments.length > 0 ? (
+
+                  paginatedDocuments.map((row) => (
+
+                    <tr key={row.id}>
+
+                      {/* DOCUMENT ID */}
+
+                      <td>
+                        {row.id}
+                      </td>
+
+                      {/* DOCUMENT */}
+
+                      <td>
+
+                        {editingId === row.id ? (
+
+                          <input
+                            type="text"
+                            name="document"
+                            value={editData.document}
+                            onChange={handleEditChange}
+                            className={styles.editInput}
+                            autoFocus
+                          />
+
+                        ) : (
+
+                          <span>
+                            {row.document}
+                          </span>
+
+                        )}
+
+                      </td>
+
+                      {/* ACTIONS */}
+
+                      <td>
+
+                        {editingId === row.id ? (
+
+                          <div className={styles.editActions}>
+
+                            <button
+                              type="button"
+                              className={styles.saveBtn}
+                              onClick={() =>
+                                handleSaveEdit(row.id)
+                              }
+                            >
+                              Save
+                            </button>
+
+                            <button
+                              type="button"
+                              className={styles.cancelBtn}
+                              onClick={handleCancelEdit}
+                            >
+                              Cancel
+                            </button>
+
+                          </div>
+
+                        ) : (
+
+                          <div className={styles.actionButtons}>
+
+                            <button
+                              type="button"
+                              className={styles.editBtn}
+                              onClick={() =>
+                                handleEdit(row)
+                              }
+                              title="Edit"
+                            >
+                              <FaEdit />
+                            </button>
+
+                            <button
+                              type="button"
+                              className={styles.deleteBtn}
+                              onClick={() =>
+                                handleDelete(row)
+                              }
+                              title="Delete"
+                            >
+                              <FaTrash />
+                            </button>
+
+                          </div>
+
+                        )}
+
+                      </td>
+
+                    </tr>
+
+                  ))
+
+                ) : (
+
+                  <tr>
+
+                    <td
+                      colSpan="3"
+                      className={styles.noRecords}
                     >
-                      Edit
-                    </button>
+                      No records found
+                    </td>
 
-                  )}
+                  </tr>
 
-                </td>
+                )}
 
-              </tr>
+              </tbody>
 
-            ))}
+            </table>
 
-          </tbody>
+          </div>
 
-        </table>
+          {/* =================================================
+              TABLE FOOTER
+          ================================================= */}
+
+          <div className={styles.tableFooter}>
+
+            {/* RECORD COUNT */}
+
+            <div className={styles.recordCount}>
+
+              Showing{" "}
+
+              {filteredDocuments.length === 0
+                ? 0
+                : startIndex + 1}
+
+              {" "}to{" "}
+
+              {Math.min(
+                startIndex + itemsPerPage,
+                filteredDocuments.length
+              )}
+
+              {" "}of{" "}
+
+              {filteredDocuments.length}
+
+              {" "}records
+
+            </div>
+
+            {/* =================================================
+                PAGINATION
+            ================================================= */}
+
+            {totalPages > 1 && (
+
+              <div className={styles.pagination}>
+
+                {/* PREVIOUS */}
+
+                <button
+                  type="button"
+                  disabled={safeCurrentPage === 1}
+                  onClick={() =>
+                    goToPage(
+                      safeCurrentPage - 1
+                    )
+                  }
+                >
+                  <FaChevronLeft />
+                </button>
+
+                {/* PAGE NUMBERS */}
+
+                {Array.from(
+                  {
+                    length: totalPages,
+                  },
+                  (_, index) => index + 1
+                ).map((page) => (
+
+                  <button
+                    type="button"
+                    key={page}
+                    className={
+                      safeCurrentPage === page
+                        ? styles.activePage
+                        : ""
+                    }
+                    onClick={() =>
+                      goToPage(page)
+                    }
+                  >
+                    {page}
+                  </button>
+
+                ))}
+
+                {/* NEXT */}
+
+                <button
+                  type="button"
+                  disabled={
+                    safeCurrentPage === totalPages
+                  }
+                  onClick={() =>
+                    goToPage(
+                      safeCurrentPage + 1
+                    )
+                  }
+                >
+                  <FaChevronRight />
+                </button>
+
+              </div>
+
+            )}
+
+          </div>
+
+        </div>
 
       </div>
 
-      {/* ================= ADD BUTTON ================= */}
+    </div>
 
-      <div className={styles.addButtonWrapper}>
-
-        <button
-          type="button"
-          className={styles.addBtn}
-          onClick={() => setShowAddPopup(true)}
-        >
-          + Add
-        </button>
-
-      </div>
-
-      {/* ================= ADD POPUP ================= */}
+      {/* =====================================================
+          ADD DOCUMENT POPUP
+      ===================================================== */}
 
       {showAddPopup && (
 
         <div
           className={styles.modalOverlay}
-          onClick={() => setShowAddPopup(false)}
+          onClick={() =>
+            setShowAddPopup(false)
+          }
         >
 
           <div
             className={styles.modal}
-            onClick={(e) => e.stopPropagation()}
+            onClick={(e) =>
+              e.stopPropagation()
+            }
           >
+
+            {/* MODAL HEADER */}
 
             <div className={styles.modalHeader}>
 
@@ -280,14 +658,22 @@ export default function InspectionDocumentsMaster() {
               <button
                 type="button"
                 className={styles.closeBtn}
-                onClick={() => setShowAddPopup(false)}
+                onClick={() =>
+                  setShowAddPopup(false)
+                }
               >
                 ×
               </button>
 
             </div>
 
-            <form onSubmit={handleAddDocument}>
+            {/* FORM */}
+
+            <form
+              onSubmit={handleAddDocument}
+            >
+
+              {/* DOCUMENT ID */}
 
               <div className={styles.formGroup}>
 
@@ -297,9 +683,7 @@ export default function InspectionDocumentsMaster() {
 
                 <input
                   type="text"
-                  value={String(
-                    documents.length + 1
-                  ).padStart(2, "0")}
+                  value={generateDocumentId()}
                   disabled
                 />
 
@@ -308,6 +692,8 @@ export default function InspectionDocumentsMaster() {
                 </small>
 
               </div>
+
+              {/* DOCUMENT */}
 
               <div className={styles.formGroup}>
 
@@ -326,6 +712,8 @@ export default function InspectionDocumentsMaster() {
                 />
 
               </div>
+
+              {/* MODAL ACTIONS */}
 
               <div className={styles.modalActions}>
 
@@ -358,6 +746,7 @@ export default function InspectionDocumentsMaster() {
 
       <Outlet />
 
-    </div>
+      </>
+
   );
 }
