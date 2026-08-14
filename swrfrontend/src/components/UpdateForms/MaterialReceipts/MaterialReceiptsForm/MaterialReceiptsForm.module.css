@@ -1,0 +1,337 @@
+.container {
+  width: 100%;
+}
+
+.materialReceiptFormInner label{
+  margin: 0;
+}
+
+/* Section number used beside:
+   1 Material Receipt Details
+   2 Documents Checklist
+   3 Engineer Review
+*/
+
+.sectionNumber {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  background: var(--primary-blue);
+  color: #fff;
+
+  border-radius: 3px;
+
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.sectionHint {
+  display: block;
+  margin-top: -4px;
+  margin-left: 27px;
+  margin-bottom: 5px;
+
+  color: var(--secondary-text);
+  font-size: 10px;
+}
+
+/* Quantity + Unit */
+
+.quantityRow {
+  display: grid;
+  grid-template-columns: 1fr 75px;
+  gap: 5px;
+}
+
+.quantityRow .form-control {
+  min-width: 0;
+}
+
+/* Document icon */
+
+.documentIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 18px;
+  height: 18px;
+
+  margin-right: 5px;
+
+  color: var(--secondary-blue);
+  font-size: 12px;
+}
+
+/* Upload button */
+
+.uploadBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 5px;
+
+  min-width: 65px;
+  height: 26px;
+
+  padding: 0 8px;
+
+  border: 1px solid var(--borders-inputs);
+  border-radius: 3px;
+
+  background: var(--white);
+  color: var(--secondary-blue);
+
+  font-size: 10px;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.uploadBtn:hover {
+  background: var(--table-hover);
+  border-color: var(--accent-blue);
+}
+
+/* Pending badge */
+
+.pendingBadge {
+  margin-left: 8px;
+
+  padding: 2px 7px;
+
+  border-radius: 10px;
+
+  background: #fff4d6;
+  color: #9a6700;
+
+  font-size: 9px;
+  font-weight: 600;
+}
+/* =====================================================
+   EDIT MODE DOCUMENT CHECKLIST
+===================================================== */
+
+.editDocumentsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+  margin-bottom: 18px;
+}
+
+
+/* =====================================================
+   DOCUMENT CARD
+===================================================== */
+
+.documentCard {
+  border: 1px solid var(--borders-cards);
+  background: var(--white);
+  border-radius: 6px;
+  padding: 10px 12px;
+  min-height: 105px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: var(--shadows-cards);
+}
+
+
+/* =====================================================
+   CARD HEADER
+===================================================== */
+
+.documentCardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+
+.documentCardTitle {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary-text);
+  line-height: 1.3;
+}
+
+
+.documentIcon {
+  color: var(--secondary-blue);
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+
+/* =====================================================
+   REQUIRED / OPTIONAL
+===================================================== */
+
+.requiredBadge,
+.optionalBadge {
+  font-size: 9px;
+  padding: 3px 7px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+
+.requiredBadge {
+  background: #EEF5FF;
+  color: var(--accent-blue);
+}
+
+
+.optionalBadge {
+  background: #F1F5F9;
+  color: var(--secondary-text);
+}
+
+
+/* =====================================================
+   DESCRIPTION
+===================================================== */
+
+.documentCardDescription {
+  font-size: 11px;
+  color: var(--secondary-text);
+  margin-top: 5px;
+  line-height: 1.35;
+}
+
+
+/* =====================================================
+   UPLOAD AREA
+===================================================== */
+
+.documentUploadArea {
+  margin-top: 8px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+
+.editUploadBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid var(--borders-inputs);
+  border-radius: 4px;
+  background: var(--white);
+  color: var(--secondary-blue);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+
+.editUploadBtn:hover {
+  background: var(--table-hover);
+  border-color: var(--inner-card-border);
+}
+
+
+/* =====================================================
+   UPLOADED FILE
+===================================================== */
+
+.uploadedFile {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 7px;
+  background: #F8FAFC;
+  border: 1px solid var(--borders-cards);
+  border-radius: 4px;
+}
+
+
+.uploadedFileInfo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+
+.fileSuccess {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--success);
+  color: var(--white);
+  font-size: 10px;
+  font-weight: bold;
+  flex-shrink: 0;
+}
+
+
+.fileName {
+  font-size: 10px;
+  color: var(--secondary-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+.deleteDocumentBtn {
+  border: none;
+  background: transparent;
+  color: var(--secondary-text);
+  cursor: pointer;
+  padding: 3px;
+  flex-shrink: 0;
+}
+
+
+.deleteDocumentBtn:hover {
+  color: var(--railway-red);
+}
+
+
+/* =====================================================
+   RESPONSIVE
+===================================================== */
+
+@media (max-width: 1000px) {
+
+  .editDocumentsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+}
+
+/* Mobile */
+
+@media (max-width: 900px) {
+  .quantityRow {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+@media (max-width: 650px) {
+
+  .editDocumentsGrid {
+    grid-template-columns: 1fr;
+  }
+
+}
+

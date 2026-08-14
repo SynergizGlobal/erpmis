@@ -1,3 +1,5 @@
+import MaterialReceiptsForm from "./components/UpdateForms/MaterialReceipts/MaterialReceiptsForm/MaterialReceiptsForm";
+import MaterialReceipts from "./components/UpdateForms/MaterialReceipts/MaterialReceipts";
 import InspectionMaterialMaster from "./components/Admin/ReferenceForms/ReferenceFormsList/InspectionMaterialMaster/InspectionMaterialMaster";
 import InspectionDocumentsMaster from "./components/Admin/ReferenceForms/ReferenceFormsList/InspectionDocumentsMaster/InspectionDocumentsMaster";
 import ComposeMail from "./components/Mail/ComposeMail/ComposeMail";
@@ -192,8 +194,6 @@ import ForgotPassword from './components/Login/ForgotPassword';
 import MyProfile from "./components/MyProfile/MyProfile";
 import Settings from "./components/Settings/Settings";
 import Viewer from "./components/Viewer/Viewer";
-
-
 import GisMap from "./components/Viewer/GisMap";
 import HelpandSupport from "./components/Admin/Users/HelpSupport";
 import ChatBox from "./components/ChatBox/ChatBox";
@@ -203,36 +203,20 @@ import RFIDashboard from "./components/Rfi/RfiDashboard";
 import MaterialRFI from "./components/Rfi/CreateMaterialRfi/CreateMaterialRfi";
 import WorkRFI from "./components/Rfi/WorkRFI";
 import QualitySafetyRFI from "./components/Rfi/QualitySafetyRFI";
-
-
 import RfiItem from "./components/Admin/ReferenceForms/ReferenceFormsList/RfiItem/RfiItem";
 import RfiMaterial from "./components/Admin/ReferenceForms/ReferenceFormsList/RfiMaterial/RfiMaterial";
 import InspectionReferenceForm from './components/Rfi/InspectionReferenceForm/InspectionReferenceForm';
-
 import FAQ from "./components/Faq/FAQ";
-
-
 import Inspection from "./components/Rfi/Inspection/Inspection";
-
-
 import InspectionForm from "./components/Rfi/InspectionForm/InspectionForm";
-
 import Validation from "./components/Rfi/Validation/Validation";
-
 import RfiLogList from "./components/Rfi/RfiLogList/RfiLogList";
-
 import RfiLog from "./components/Rfi/RfiLog/RfiLog";
-
-
 import CreatedRfi from "./components/Rfi/CreatedRfi/CreatedRfi";
-
-
 import AssignExecutive from "./components/Rfi/AssignExecutive/AssignExecutive";
-
 import BridgeViewer from "./components/Formation/BridgeViewer";
 import BridgeList from "./components/Formation/BridgeList";
 import FormationDashboard from "./components/Formation/FormationDashboard";
-
 
 /*import ProjectPerformance from "./components/Modules/ProjectPerformance";
 import TimelineSchedule from "./components/Modules/TimelineSchedule";
@@ -394,10 +378,16 @@ function App() {
 								<Route path="filterform" element={<FilterForm />} />
 							</Route>
 
+							<Route path="materialreceipts" element={<MaterialReceipts />} >
+  								<Route path="materialreceiptsform" element={<MaterialReceiptsForm />} />
+								<Route path="materialreceiptsform/:id" element={<MaterialReceiptsForm />} />
+            				</Route>
+
 							<Route path="dmstable" element={<DmsTable />} />
 							<Route path="safety" element={<Safety />}>
 								<Route path="safetyform" element={<SafetyForm />} />
 							</Route>
+							
 						</Route>
 						<Route path="letter-view" element={<LetterViewPage />} />
 						<Route path="works" element={<Works />} />
@@ -463,7 +453,7 @@ function App() {
 						<Route path="get-report" element={<ReportsAccessForm />} />
 							<Route path="left-menu" element={<OverviewDashboard />} />
 						</Route>
-						<Route path="rfi" element={<RfiHome />} >
+						<Route path="rfi" element={<RfiHome />}>
   							<Route path="creatematerialrfi" element={<CreateMaterialRfi />} />
   							<Route path="inspection" element={<Inspection />} />
 							<Route path="rfi-inspection-form" element={<InspectionForm />} />
@@ -567,8 +557,7 @@ function App() {
 
                       <Route path="/rfi-item-form" element={<RfiItem />} />
                       <Route path="/rfi-material-form" element={<RfiMaterial />} />
-                      <Route path="/rfi-inspection-reference-form" element={<InspectionReferenceForm />}
-                      />
+                      <Route path="/rfi-inspection-reference-form" element={<InspectionReferenceForm />} />
 
 
 						
