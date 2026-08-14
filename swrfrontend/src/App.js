@@ -1,3 +1,6 @@
+import Trash from "./components/Mail/Trash/Trash";
+import Drafts from "./components/Mail/Drafts/Drafts";
+import SentMail from "./components/Mail/SentMail/SentMail";
 import MaterialReceiptsForm from "./components/UpdateForms/MaterialReceipts/MaterialReceiptsForm/MaterialReceiptsForm";
 import MaterialReceipts from "./components/UpdateForms/MaterialReceipts/MaterialReceipts";
 import InspectionMaterialMaster from "./components/Admin/ReferenceForms/ReferenceFormsList/InspectionMaterialMaster/InspectionMaterialMaster";
@@ -378,7 +381,7 @@ function App() {
 								<Route path="filterform" element={<FilterForm />} />
 							</Route>
 
-							<Route path="materialreceipts" element={<MaterialReceipts />} >
+							<Route path="materialreceipts" element={<MaterialReceipts />}>
   								<Route path="materialreceiptsform" element={<MaterialReceiptsForm />} />
 								<Route path="materialreceiptsform/:id" element={<MaterialReceiptsForm />} />
             				</Route>
@@ -465,6 +468,9 @@ function App() {
 						<Route path="mail" element={<Mail />}>
 		  					<Route path="inbox" element={<Inbox />} />
 							<Route path="composemail" element={<ComposeMail />} />
+							<Route path="sentmail" element={<SentMail />} />
+							<Route path="drafts" element={<Drafts />} />
+							<Route path="trash" element={<Trash />} />
 						</Route>
 						
 						<Route path="bank-guarantee-type" element={<BankGuaranteeType />} />

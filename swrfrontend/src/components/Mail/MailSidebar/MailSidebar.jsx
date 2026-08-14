@@ -52,7 +52,7 @@ export default function MailSidebar() {
         </NavLink>
 
         <NavLink
-          to="/mail/sent"
+          to="/mail/sentmail"
           className={({ isActive }) =>
             `${styles.menuItem} ${isActive ? styles.active : ""}`
           }

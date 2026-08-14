@@ -373,8 +373,14 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 		        </NavLink>
 		      </li>
 
+          <li>
+		        <NavLink to="mail/sentmail">
+		          Sent Mail
+		        </NavLink>
+		      </li>
+
 		      <li>
-		        <NavLink to="mail/draft">
+		        <NavLink to="mail/drafts">
 		          Draft
 		        </NavLink>
 		      </li>
@@ -385,11 +391,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 		        </NavLink>
 		      </li>
 
-		      <li>
-		        <NavLink to="mail/important">
-		          Important
-		        </NavLink>
-		      </li>
+		      
 
 		    </ul>
 		  )}
