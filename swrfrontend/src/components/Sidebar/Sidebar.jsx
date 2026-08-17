@@ -294,13 +294,13 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 		      </li>
 
 		      <li>
-		        <NavLink to="rfi/creatematerialrfi">
+		        <NavLink to="rfi/material">
 		          Create Material RFI
 		        </NavLink>
 		      </li>
 
 		      <li>
-		        <NavLink to="/rfi/work">
+		        <NavLink to="/rfi/workrfilist">
 		          Create Work RFI
 		        </NavLink>
 		      </li>
