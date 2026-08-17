@@ -902,8 +902,7 @@ public class RFIServiceImpl implements RFIService {
 	    }	    
 	    
 	    rfi.setProjectId(parseIntOrNull(dto.getProjectId() != null ? dto.getProjectId() : dto.getProject()));
-	    rfi.setStructureId(parseIntOrNull(dto.getStructureId() != null ? dto.getStructureId() : dto.getStructure()));   
-	    
+	    rfi.setStructureId(parseIntOrNull(dto.getStructureId() != null ? dto.getStructureId() : dto.getStructure()));	    
 	    List<String> activityIds = dto.getSelectedActivities();
 	    rfi.setActivityList(activityIds);
 

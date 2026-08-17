@@ -1,0 +1,532 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { API_BASE_URL } from "../../../config";
+import api from "../../../api/axiosInstance";
+
+
+function formatDate(value) {
+    if (!value) return "-";
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return "-";
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    return `${dd}-${mm}-${yyyy}`;
+}
+
+function formatDateTime(value) {
+    if (!value) return "-";
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return "-";
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    const hh = String(d.getHours()).padStart(2, "0");
+    const min = String(d.getMinutes()).padStart(2, "0");
+    return `${dd}-${mm}-${yyyy} ${hh}:${min}`;
+}
+
+const statusStyles = {
+    CREATED: { background: "#e0f2fe", color: "#0369a1" },
+    UPDATED: { background: "#e0e7ff", color: "#3730a3" },
+    RESCHEDULED: { background: "#fef3c7", color: "#92400e" },
+    REASSIGNED: { background: "#fef3c7", color: "#92400e" },
+    CON_INSP_ONGOING: { background: "#fef9c3", color: "#854d0e" },
+    INSPECTED_BY_CON: { background: "#dcfce7", color: "#166534" },
+    UNDER_CON_RECTIFICATION: { background: "#fee2e2", color: "#991b1b" },
+    AE_INSP_ONGOING: { background: "#fef9c3", color: "#854d0e" },
+    INSPECTED_BY_AE: { background: "#dcfce7", color: "#166534" },
+    VALIDATION_PENDING: { background: "#fef3c7", color: "#92400e" },
+    UNDER_ENGG_RECTIFICATION: { background: "#fee2e2", color: "#991b1b" },
+    INSPECTION_DONE: { background: "#dcfce7", color: "#166534" },
+    CANCELLED: { background: "#f1f5f9", color: "#64748b" },
+    DELETED: { background: "#f1f5f9", color: "#64748b" },
+};
+
+function StatusBadge({ status }) {
+    const style = statusStyles[status] || { background: "#f1f5f9", color: "#334155" };
+    return (
+        <span
+            style={{
+                display: "inline-block",
+                padding: "4px 12px",
+                borderRadius: 999,
+                fontSize: 11.5,
+                fontWeight: 700,
+                letterSpacing: 0.4,
+                ...style,
+            }}
+        >
+            {status || "-"}
+        </span>
+    );
+}
+
+function exportToCsv(rows) {
+    const headers = [
+        "RFI ID", "Project", "Item", "Material", "Batch/Lot No.", "Location",
+        "Assigned Contractor", "Raised Date", "Scheduled On",
+        "Contractor Submitted On", "Status",
+    ];
+    const csvRows = rows.map(item => [
+        item.rfi_Id ?? "",
+        item.project ?? "",
+        item.item ?? "",
+        item.materialName ?? item.material ?? "",
+        item.batchLotNo ?? "",
+        item.location ?? "",
+        item.nameOfRepresentative ?? "",
+        formatDate(item.createdAt),
+        formatDateTime(item.dateOfInspection),
+        formatDate(item.contractor_submitted_date),
+        item.status ?? "",
+    ]);
+
+    const escapeCell = cell => {
+        const str = String(cell ?? "");
+        return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    };
+
+    const csvContent = [headers, ...csvRows]
+        .map(row => row.map(escapeCell).join(","))
+        .join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", `material-rfi-list-${formatDate(new Date())}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+}
+
+export default function MaterialRFIList() {
+    const navigate = useNavigate();
+
+    const [rfis, setRfis] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    const [entriesPerPage, setEntriesPerPage] = useState(5);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [searchTerm, setSearchTerm] = useState("");
+
+    const fetchRfis = () => {
+        setLoading(true);
+        setError("");
+        api
+            .get(`${API_BASE_URL}/rfi/api/materialRfi/list`, { withCredentials: true })
+            .then(res => {
+                // Temporary diagnostic log -- check the browser console after
+                // saving a new RFI: does it appear in this array? If the
+                // array is non-empty but missing your new record, the issue
+                // is server-side filtering (e.g. rfiCategory not actually
+                // set to MATERIAL on save). If the array is empty entirely,
+                // check whether /rfi/api/materialRfi/list itself is even
+                // hitting the right data.
+                console.log("Material RFI list response:", res.data);
+                setRfis(Array.isArray(res.data) ? res.data : []);
+            })
+            .catch(err => {
+                console.error("Error fetching Material RFI list:", err);
+                setError("Could not load Material RFIs. Please try again.");
+                setRfis([]);
+            })
+            .finally(() => setLoading(false));
+    };
+
+    useEffect(() => {
+        fetchRfis();
+    }, []);
+
+    const filtered = rfis.filter(item => {
+        const term = searchTerm.toLowerCase();
+        if (!term) return true;
+        return (
+            item.rfi_Id?.toLowerCase().includes(term) ||
+            item.project?.toLowerCase().includes(term) ||
+            item.item?.toLowerCase().includes(term) ||
+            item.materialName?.toLowerCase().includes(term) ||
+            item.batchLotNo?.toLowerCase().includes(term) ||
+            item.location?.toLowerCase().includes(term) ||
+            item.nameOfRepresentative?.toLowerCase().includes(term) ||
+            item.status?.toLowerCase().includes(term)
+        );
+    });
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / entriesPerPage));
+    const startIndex = (currentPage - 1) * entriesPerPage;
+    const endIndex = startIndex + entriesPerPage;
+    const paginatedData = filtered.slice(startIndex, endIndex);
+
+    const handleEdit = (id) => {
+        navigate(`/swrpmis/rfi/material?materialrfiid=${id}`);
+    };
+
+    const handleDelete = (id) => {
+        if (!window.confirm("Are you sure you want to delete this RFI?")) return;
+        // NOTE: no DELETE endpoint exists on RFICategoryController for
+        // materialRfi yet -- add a @DeleteMapping("/materialRfi/{id}")
+        // (soft-delete via isDeleted) before this button will work.
+        api
+            .delete(`${API_BASE_URL}/rfi/api/materialRfi/${id}`, { withCredentials: true })
+            .then(() => fetchRfis())
+            .catch(err => {
+                console.error("Error deleting Material RFI:", err);
+                alert("Failed to delete RFI.");
+            });
+    };
+
+    const columns = [
+        "RFI ID", "Project", "Item", "Material", "Batch/Lot No.", "Location",
+        "Assigned Contractor", "Raised Date", "Scheduled On",
+        "Contractor Submitted On", "Status", "Actions",
+    ];
+
+    return (
+        <div style={{ padding: "28px 32px", background: "#f6f7fb", minHeight: "100%" }}>
+            <div
+                style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginBottom: 22,
+                }}
+            >
+                <div>
+                    <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: "#111827", letterSpacing: -0.3 }}>
+                        Material RFI
+                    </h2>
+                    <p style={{ margin: "4px 0 0", fontSize: 13, color: "#6b7280" }}>
+                        {filtered.length} {filtered.length === 1 ? "record" : "records"} total
+                    </p>
+                </div>
+                <div style={{ display: "flex", gap: 10 }}>
+                    <button
+                        onClick={() => exportToCsv(filtered)}
+                        disabled={filtered.length === 0}
+                        style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 7,
+                            background: "#fff",
+                            color: "#374151",
+                            border: "1.5px solid #d6dae3",
+                            borderRadius: 8,
+                            padding: "9px 16px",
+                            fontWeight: 600,
+                            fontSize: 13.5,
+                            cursor: filtered.length === 0 ? "not-allowed" : "pointer",
+                            opacity: filtered.length === 0 ? 0.5 : 1,
+                        }}
+                    >
+                        <span style={{ fontSize: 15 }}>⬇</span> Export
+                    </button>
+                    <button
+                        onClick={() => navigate("/swrpmis/rfi/material")}
+                        style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 7,
+                            background: "linear-gradient(135deg, #4338ca, #4f46e5)",
+                            color: "#fff",
+                            border: "none",
+                            borderRadius: 8,
+                            padding: "9px 18px",
+                            fontWeight: 700,
+                            fontSize: 13.5,
+                            cursor: "pointer",
+                            boxShadow: "0 2px 6px rgba(67,56,202,0.3)",
+                        }}
+                    >
+                        <span style={{ fontSize: 16, lineHeight: 1 }}>+</span> Add
+                    </button>
+                </div>
+            </div>
+
+            <div
+                style={{
+                    background: "#fff",
+                    border: "1px solid #e5e7eb",
+                    borderRadius: 14,
+                    boxShadow: "0 1px 3px rgba(15,23,42,0.05)",
+                    overflow: "hidden",
+                }}
+            >
+                <div
+                    style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        padding: "18px 20px",
+                        borderBottom: "1px solid #eef0f3",
+                        flexWrap: "wrap",
+                        gap: 12,
+                    }}
+                >
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, color: "#4b5563" }}>
+                        Show
+                        <select
+                            value={entriesPerPage}
+                            onChange={e => {
+                                setEntriesPerPage(Number(e.target.value));
+                                setCurrentPage(1);
+                            }}
+                            style={{
+                                padding: "6px 10px",
+                                borderRadius: 7,
+                                border: "1.5px solid #d6dae3",
+                                fontSize: 13.5,
+                                color: "#111827",
+                                background: "#fff",
+                                cursor: "pointer",
+                            }}
+                        >
+                            <option value={5}>5</option>
+                            <option value={10}>10</option>
+                            <option value={25}>25</option>
+                            <option value={50}>50</option>
+                        </select>
+                        entries
+                    </div>
+
+                    <div style={{ position: "relative" }}>
+                        <span
+                            style={{
+                                position: "absolute",
+                                left: 12,
+                                top: "50%",
+                                transform: "translateY(-50%)",
+                                color: "#9ca3af",
+                                fontSize: 14,
+                                pointerEvents: "none",
+                            }}
+                        >
+                            🔍
+                        </span>
+                        <input
+                            type="text"
+                            placeholder="Search RFI..."
+                            value={searchTerm}
+                            onChange={e => {
+                                setSearchTerm(e.target.value);
+                                setCurrentPage(1);
+                            }}
+                            style={{
+                                padding: "9px 14px 9px 34px",
+                                borderRadius: 8,
+                                border: "1.5px solid #d6dae3",
+                                minWidth: 260,
+                                fontSize: 13.5,
+                                outline: "none",
+                                transition: "border-color 0.15s ease, box-shadow 0.15s ease",
+                            }}
+                            onFocus={e => {
+                                e.target.style.borderColor = "#4f46e5";
+                                e.target.style.boxShadow = "0 0 0 3px rgba(79,70,229,0.12)";
+                            }}
+                            onBlur={e => {
+                                e.target.style.borderColor = "#d6dae3";
+                                e.target.style.boxShadow = "none";
+                            }}
+                        />
+                    </div>
+                </div>
+
+                {error && (
+                    <div style={{ color: "#b91c1c", padding: "14px 20px", fontSize: 13.5, background: "#fef2f2" }}>
+                        {error}{" "}
+                        <button
+                            onClick={fetchRfis}
+                            style={{
+                                marginLeft: 8,
+                                color: "#b91c1c",
+                                fontWeight: 700,
+                                background: "none",
+                                border: "none",
+                                textDecoration: "underline",
+                                cursor: "pointer",
+                            }}
+                        >
+                            Retry
+                        </button>
+                    </div>
+                )}
+
+                <div style={{ overflowX: "auto" }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>
+                        <thead>
+                            <tr style={{ background: "#0f2f5c" }}>
+                                {columns.map(col => (
+                                    <th
+                                        key={col}
+                                        style={{
+                                            padding: "13px 16px",
+                                            color: "#e0e7ff",
+                                            fontWeight: 700,
+                                            fontSize: 11.5,
+                                            letterSpacing: 0.5,
+                                            textTransform: "uppercase",
+                                            textAlign: "left",
+                                            whiteSpace: "nowrap",
+                                        }}
+                                    >
+                                        {col}
+                                    </th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {loading && (
+                                <tr>
+                                    <td colSpan={columns.length} style={{ textAlign: "center", padding: 40, color: "#9ca3af" }}>
+                                        Loading...
+                                    </td>
+                                </tr>
+                            )}
+                            {!loading && paginatedData.length === 0 && (
+                                <tr>
+                                    <td colSpan={columns.length} style={{ textAlign: "center", padding: 40, color: "#9ca3af" }}>
+                                        No Material RFIs found.
+                                    </td>
+                                </tr>
+                            )}
+                            {!loading &&
+                                paginatedData.map((item, idx) => (
+                                    <tr
+                                        key={item.id ?? item.rfi_Id ?? idx}
+                                        style={{
+                                            background: idx % 2 === 0 ? "#ffffff" : "#f9fafc",
+                                            borderBottom: "1px solid #f0f1f4",
+                                            transition: "background 0.1s ease",
+                                        }}
+                                        onMouseEnter={e => (e.currentTarget.style.background = "#eef2ff")}
+                                        onMouseLeave={e => (e.currentTarget.style.background = idx % 2 === 0 ? "#ffffff" : "#f9fafc")}
+                                    >
+                                        <td style={{ padding: "12px 16px", color: "#4338ca", fontWeight: 700 }}>
+                                            {item.rfi_Id ?? "-"}
+                                        </td>
+                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.project ?? "-"}</td>
+                                        {/* Item / Material / Batch-Lot No. have no backing field on the
+                                            RFI entity yet -- these will show "-" until those columns
+                                            (and the corresponding create() mapping) are added. */}
+                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.item ?? "-"}</td>
+                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.materialName ?? item.material ?? "-"}</td>
+                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.batchLotNo ?? "-"}</td>
+                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.location ?? "-"}</td>
+                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.nameOfRepresentative ?? "-"}</td>
+                                        <td style={{ padding: "12px 16px", color: "#6b7280" }}>{formatDate(item.createdAt)}</td>
+                                        <td style={{ padding: "12px 16px", color: "#6b7280" }}>{formatDateTime(item.dateOfInspection)}</td>
+                                        <td style={{ padding: "12px 16px", color: "#6b7280" }}>
+                                            {formatDate(item.contractor_submitted_date)}
+                                        </td>
+                                        <td style={{ padding: "12px 16px" }}>
+                                            <StatusBadge status={item.status} />
+                                        </td>
+                                        <td style={{ padding: "12px 16px", whiteSpace: "nowrap" }}>
+                                            <button
+                                                onClick={() => handleEdit(item.id)}
+                                                style={{
+                                                    background: "#ecfdf5",
+                                                    color: "#047857",
+                                                    border: "1px solid #a7f3d0",
+                                                    borderRadius: 6,
+                                                    padding: "5px 13px",
+                                                    marginRight: 6,
+                                                    fontWeight: 600,
+                                                    fontSize: 12.5,
+                                                    cursor: "pointer",
+                                                }}
+                                            >
+                                                Edit
+                                            </button>
+                                            <button
+                                                onClick={() => handleDelete(item.id)}
+                                                style={{
+                                                    background: "#fef2f2",
+                                                    color: "#b91c1c",
+                                                    border: "1px solid #fecaca",
+                                                    borderRadius: 6,
+                                                    padding: "5px 13px",
+                                                    fontWeight: 600,
+                                                    fontSize: 12.5,
+                                                    cursor: "pointer",
+                                                }}
+                                            >
+                                                Delete
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div
+                    style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        padding: "16px 20px",
+                        borderTop: "1px solid #eef0f3",
+                        flexWrap: "wrap",
+                        gap: 10,
+                    }}
+                >
+                    <div style={{ fontSize: 13, color: "#6b7280" }}>
+                        Showing {filtered.length === 0 ? 0 : startIndex + 1} to {Math.min(endIndex, filtered.length)} of{" "}
+                        {filtered.length} entries
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <button
+                            disabled={currentPage === 1}
+                            onClick={() => setCurrentPage(p => p - 1)}
+                            style={{
+                                padding: "6px 14px",
+                                borderRadius: 7,
+                                border: "1.5px solid #d6dae3",
+                                background: "#fff",
+                                color: currentPage === 1 ? "#c1c5cd" : "#374151",
+                                fontWeight: 600,
+                                fontSize: 13,
+                                cursor: currentPage === 1 ? "not-allowed" : "pointer",
+                            }}
+                        >
+                            ‹ Prev
+                        </button>
+                        <span
+                            style={{
+                                padding: "6px 14px",
+                                borderRadius: 7,
+                                background: "#eef2ff",
+                                color: "#4338ca",
+                                fontWeight: 700,
+                                fontSize: 13,
+                            }}
+                        >
+                            Page {currentPage} of {totalPages}
+                        </span>
+                        <button
+                            disabled={currentPage === totalPages}
+                            onClick={() => setCurrentPage(p => p + 1)}
+                            style={{
+                                padding: "6px 14px",
+                                borderRadius: 7,
+                                border: "1.5px solid #d6dae3",
+                                background: "#fff",
+                                color: currentPage === totalPages ? "#c1c5cd" : "#374151",
+                                fontWeight: 600,
+                                fontSize: 13,
+                                cursor: currentPage === totalPages ? "not-allowed" : "pointer",
+                            }}
+                        >
+                            Next ›
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}
