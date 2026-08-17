@@ -203,8 +203,12 @@ import ChatBox from "./components/ChatBox/ChatBox";
 import AssignedChats from "./components/ChatBox/AssignedChats";
 import TutorialVideos from "./components/TutorialVideos/TutorialVideos";
 import RFIDashboard from "./components/Rfi/RfiDashboard";
-import MaterialRFI from "./components/Rfi/CreateMaterialRfi/CreateMaterialRfi";
+import MaterialRFI from "./components/Rfi/CreateMaterialRfi/MaterialRFIList";
 import WorkRFI from "./components/Rfi/WorkRFI";
+import WorkRFIList from "./components/Rfi/WorkRFIList";
+
+import QualitySafetyRFIList from "./components/Rfi/QualitySafetyRFIList";
+
 import QualitySafetyRFI from "./components/Rfi/QualitySafetyRFI";
 import RfiItem from "./components/Admin/ReferenceForms/ReferenceFormsList/RfiItem/RfiItem";
 import RfiMaterial from "./components/Admin/ReferenceForms/ReferenceFormsList/RfiMaterial/RfiMaterial";
@@ -313,7 +317,10 @@ function App() {
 					  
 					  <Route path="/rfi/material" element={<MaterialRFI />} />
 					  <Route path="/rfi/work" element={<WorkRFI />} />
-					  <Route path="/rfi/quality-safety" element={<QualitySafetyRFI />} />					  
+					  <Route path="/rfi/workrfilist" element={<WorkRFIList />} />
+					  <Route path="/rfi/quality-safety" element={<QualitySafetyRFIList />} />					  
+					  				  
+					  <Route path="/rfi/create-quality" element={<QualitySafetyRFI />} />				  
 					  				  
 
 					  <Route path="/rfidashboard" element={<RFIDashboard />} />
