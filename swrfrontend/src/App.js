@@ -254,22 +254,6 @@ function App() {
                   <Route path="/forgot-password" element={<ForgotPassword />} />
 
 
-                  <Route path="rfi-inspection" element={<Inspection />} />
-
-                  
-
-                  <Route path="rfi-log-List" element={<RfiLogList />} />
-
-                  
-
-                  <Route path="rfi-log" element={<RfiLog />} />
-
-
-                  <Route path="rfi-assign-executive" element={<AssignExecutive />} />
-				  
-
-
-                  <Route path="rfi-update" element={<CreatedRfi />} />
 
 		  
 
@@ -318,9 +302,27 @@ function App() {
 					  <Route path="/rfi/material" element={<MaterialRFI />} />
 					  <Route path="/rfi/work" element={<WorkRFI />} />
 					  <Route path="/rfi/workrfilist" element={<WorkRFIList />} />
-					  <Route path="/rfi/quality-safety" element={<QualitySafetyRFIList />} />					  
+					  <Route path="/rfi/quality-safety" element={<QualitySafetyRFIList />} />		
+					  
+
+					  <Route path="rfi-inspection" element={<Inspection />} />
+
+
+
+					  <Route path="rfi-log-List" element={<RfiLogList />} />
+
+
+
+					  <Route path="rfi-log" element={<RfiLog />} />
+
+
+
+
+
+					  <Route path="rfi-update" element={<CreatedRfi />} />					  			  
 					  				  
 					  <Route path="/rfi/create-quality" element={<QualitySafetyRFI />} />				  
+					  <Route path="rfi-assign-executive" element={<AssignExecutive />} />
 					  				  
 
 					  <Route path="/rfidashboard" element={<RFIDashboard />} />

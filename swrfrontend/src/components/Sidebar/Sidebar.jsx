@@ -324,7 +324,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 		      </li>
 
 		      <li>
-		        <NavLink to="/rfi/rfi-log-List">
+		        <NavLink to="/rfi-log-List">
 		          RFI Log
 		        </NavLink>
 		      </li>
