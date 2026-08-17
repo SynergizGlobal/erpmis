@@ -20,14 +20,19 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.swr.swrbackend.rfi.constants.EnumValidation;
+import com.swr.swrbackend.rfi.dto.ContractFilterDto;
 import com.swr.swrbackend.rfi.dto.GetRfiDTO;
+import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
+import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiDetailsDTO;
 import com.swr.swrbackend.rfi.dto.RfiValidateDTO;
+import com.swr.swrbackend.rfi.dto.ValidationFilterRequestDto;
 import com.swr.swrbackend.rfi.service.RfiValidationService;
 
 import jakarta.servlet.http.HttpSession;
@@ -117,24 +122,44 @@ public class RfiValidateController {
     
 	
 
-	@GetMapping("/getRfiValidations")
-	public ResponseEntity<List<GetRfiDTO>> showRfiIdsForValidations(HttpSession session) {
+	@PostMapping("/getRfiValidations")
+	public ResponseEntity<List<GetRfiDTO>> showRfiIdsForValidations(
+	        @RequestBody(required = false) ValidationFilterRequestDto request,
+	        HttpSession session) {
 
-	    String userRole = (String) session.getAttribute("userRoleNameFk");
-	    String userType = (String) session.getAttribute("userTypeFk");
-	    String userId = (String) session.getAttribute("userId");
-	    String department = (String) session.getAttribute("departmentFk");
-	    String userName = (String) session.getAttribute("userName");
-	    String designation = (String) session.getAttribute("designation");
+	    if (request == null) {
+	        request = new ValidationFilterRequestDto();
+	    }
 
-	    List<GetRfiDTO> list = rfiValidationService.showValidations(
-	            userRole,
-	            userType,
-	            userId,
-	            department,
-	            userName,
-	            designation
-	    );
+	    String userRole =
+	            (String) session.getAttribute("userRoleNameFk");
+
+	    String userType =
+	            (String) session.getAttribute("userTypeFk");
+
+	    String userId =
+	            (String) session.getAttribute("userId");
+
+	    String department =
+	            (String) session.getAttribute("departmentFk");
+
+	    String userName =
+	            (String) session.getAttribute("userName");
+
+	    String designation =
+	            (String) session.getAttribute("designation");
+
+
+	    List<GetRfiDTO> list =
+	            rfiValidationService.showValidations(
+	                    userRole,
+	                    userType,
+	                    userId,
+	                    department,
+	                    userName,
+	                    designation,
+	                    request
+	            );
 
 	    if (list == null) {
 	        list = Collections.emptyList();
@@ -179,47 +204,107 @@ public class RfiValidateController {
 	}
 	
 	
-	@GetMapping("/filter-project")
-	public ResponseEntity<List<String>> getValidationProjectFilter(
-	        @RequestParam(required = false, defaultValue = "") String contract,
+	// ===================== VALIDATION FILTERS =====================
+
+	@PostMapping("/filter-project")
+	public ResponseEntity<List<ProjectFilterDto>> getValidationProjectFilter(
+	        @RequestBody(required = false) ValidationFilterRequestDto request,
 	        HttpSession session) {
 
-	    String userRole = (String) session.getAttribute("userRoleNameFk");
-	    String userType = (String) session.getAttribute("userTypeFk");
-	    String userId = (String) session.getAttribute("userId");
-	    String department = (String) session.getAttribute("departmentFk");
+	    if (request == null) {
+	        request = new ValidationFilterRequestDto();
+	    }
 
-	    List<String> projects =
+	    String userRole =
+	            (String) session.getAttribute("userRoleNameFk");
+
+	    String userType =
+	            (String) session.getAttribute("userTypeFk");
+
+	    String userId =
+	            (String) session.getAttribute("userId");
+
+	    String department =
+	            (String) session.getAttribute("departmentFk");
+
+	    return ResponseEntity.ok(
 	            rfiValidationService.getValidationProjectFilter(
 	                    userRole,
 	                    userType,
 	                    userId,
 	                    department,
-	                    contract);
-
-	    return ResponseEntity.ok(projects);
+	                    request
+	            )
+	    );
 	}
-	
-	@GetMapping("/filter-contract")
-	public ResponseEntity<List<String>> getValidationContractFilter(
-	        @RequestParam(required = false, defaultValue = "") String project,
+
+
+	@PostMapping("/filter-contract")
+	public ResponseEntity<List<ContractFilterDto>> getValidationContractFilter(
+	        @RequestBody(required = false) ValidationFilterRequestDto request,
 	        HttpSession session) {
 
-	    String userRole = (String) session.getAttribute("userRoleNameFk");
-	    String userType = (String) session.getAttribute("userTypeFk");
-	    String userId = (String) session.getAttribute("userId");
-	    String department = (String) session.getAttribute("departmentFk");
+	    if (request == null) {
+	        request = new ValidationFilterRequestDto();
+	    }
 
-	    List<String> contracts =
+	    String userRole =
+	            (String) session.getAttribute("userRoleNameFk");
+
+	    String userType =
+	            (String) session.getAttribute("userTypeFk");
+
+	    String userId =
+	            (String) session.getAttribute("userId");
+
+	    String department =
+	            (String) session.getAttribute("departmentFk");
+
+	    return ResponseEntity.ok(
 	            rfiValidationService.getValidationContractFilter(
 	                    userRole,
 	                    userType,
 	                    userId,
 	                    department,
-	                    project);
-
-	    return ResponseEntity.ok(contracts);
+	                    request
+	            )
+	    );
 	}
+
+
+	@PostMapping("/filter-rfi-category")
+	public ResponseEntity<List<RfiCategoryFilterDto>> getValidationRfiCategoryFilter(
+	        @RequestBody(required = false) ValidationFilterRequestDto request,
+	        HttpSession session) {
+
+	    if (request == null) {
+	        request = new ValidationFilterRequestDto();
+	    }
+
+	    String userRole =
+	            (String) session.getAttribute("userRoleNameFk");
+
+	    String userType =
+	            (String) session.getAttribute("userTypeFk");
+
+	    String userId =
+	            (String) session.getAttribute("userId");
+
+	    String department =
+	            (String) session.getAttribute("departmentFk");
+
+	    return ResponseEntity.ok(
+	            rfiValidationService.getValidationRfiCategoryFilter(
+	                    userRole,
+	                    userType,
+	                    userId,
+	                    department,
+	                    request
+	            )
+	    );
+	}
+	
+	
 	
 	
 

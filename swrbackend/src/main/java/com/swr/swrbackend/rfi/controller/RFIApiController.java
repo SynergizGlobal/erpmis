@@ -36,13 +36,21 @@ import com.swr.swrbackend.rfi.dto.AllowedContractDTO;
 import com.swr.swrbackend.rfi.dto.AssignPersonDTO;
 import com.swr.swrbackend.rfi.dto.ContractDesignationEngineersDTO;
 import com.swr.swrbackend.rfi.dto.ContractDropdownDTO;
+import com.swr.swrbackend.rfi.dto.ContractFilterDto;
 import com.swr.swrbackend.rfi.dto.ContractInfoProjection;
+import com.swr.swrbackend.rfi.dto.ItemFilterDto;
+import com.swr.swrbackend.rfi.dto.MaterialFilterDto;
 import com.swr.swrbackend.rfi.dto.PmisP6ActivityDTO;
+import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
 import com.swr.swrbackend.rfi.dto.ProjectDTO;
+import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
 import com.swr.swrbackend.rfi.dto.RFI_DTO;
+import com.swr.swrbackend.rfi.dto.RfiFilterRequestDto;
 import com.swr.swrbackend.rfi.dto.RfiDescriptionDTO;
 import com.swr.swrbackend.rfi.dto.RfiEnclosureDTO;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
+import com.swr.swrbackend.rfi.dto.StructureFilterDto;
+import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.repository.RFIRepository;
 import com.swr.swrbackend.rfi.repository.RfiContractExecutiveRepository;
@@ -277,63 +285,101 @@ public class RFIApiController {
 	            .toList();
 	}
 
-	@GetMapping("/rfi-details")
-	public ResponseEntity<List<RfiListDTO>> getRfisBasedOnRole(HttpSession session) {
-		String userName = (String) session.getAttribute("userName");
-		String userRole = (String) session.getAttribute("userRoleNameFk");
-		String userType = (String) session.getAttribute("userTypeFk");
-		String userDepartment = (String) session.getAttribute("departmentFk");
-		String userId = (String) session.getAttribute("userId");
+	@PostMapping("/rfi-details")
+	public ResponseEntity<List<RfiListDTO>> getRfisBasedOnRole(
+	        @RequestBody RfiFilterRequestDto request,
+	        HttpSession session) {
 
-		System.out.println("Session userName: " + userName);
-		System.out.println("Session userRoleNameFk: " + userRole);
-		System.out.println("Session userTypeFk: " + userType);
-		System.out.println("Session userDepartment : " + userDepartment);
+	    String userName =
+	            (String) session.getAttribute("userName");
 
-		if (userName == null) {
-			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-		}
-		boolean isAdmin = userRole != null && userRole.equalsIgnoreCase("IT Admin");
-		boolean isDataAdmin = userRole != null && userRole.equalsIgnoreCase("Data Admin"); 
-		boolean isSuperUser = userRole != null && userRole.equalsIgnoreCase("Super User");
-		boolean isDyHOD = userType != null && userType.equalsIgnoreCase("DyHOD");
+	    String userRole =
+	            (String) session.getAttribute("userRoleNameFk");
 
-		
-		if (isAdmin || isDataAdmin || isSuperUser) {
-			return ResponseEntity.ok(rfiService.getAllRFIs());
-		}
-		
+	    String userType =
+	            (String) session.getAttribute("userTypeFk");
 
-		if (isDyHOD) {
-			List<RfiListDTO> assigned = rfiService.getRFIsDyHod(userId);
-			return ResponseEntity.ok(assigned);
-		}
+	    String userDepartment =
+	            (String) session.getAttribute("departmentFk");
+
+	    String userId =
+	            (String) session.getAttribute("userId");
 
 
-		if ("Contractor".equalsIgnoreCase(userRole)) {
+	    if (userName == null || userId == null) {
+	        return ResponseEntity
+	                .status(HttpStatus.UNAUTHORIZED)
+	                .build();
+	    }
 
-		    List<String> contracts = Optional
-		            .ofNullable(getAllowedContractsforContractor(userId))
-		            .orElse(Collections.emptyList());
 
-		    if (contracts.isEmpty()) {
-		        return ResponseEntity.ok(Collections.emptyList());
-		    }
+	    boolean isAdmin =
+	            "IT Admin".equalsIgnoreCase(userRole)
+	            || "Data Admin".equalsIgnoreCase(userRole)
+	            || "Super User".equalsIgnoreCase(userRole);
 
-		    return ResponseEntity.ok(rfiService.getContractorRFIs(contracts));
-		}
 
-		if ("Engg".equalsIgnoreCase(userDepartment)) {
-			List<RfiListDTO> assigned = rfiService.getRFIsAssignedTo(userId);
-			return ResponseEntity.ok(assigned);
-		}
+	    boolean isDyHOD =
+	            "DyHOD".equalsIgnoreCase(userType);
 
-		if (userRole.equalsIgnoreCase("Regular User")) {
-			List<RfiListDTO> representative = rfiService.getRFIsByRepresentative(userId);
-			return ResponseEntity.ok(representative);
-		}
 
-		return ResponseEntity.ok(rfiService.getRFIsByCreatedBy(userId));
+	    String accessType;
+
+
+	    if (isAdmin) {
+
+	        accessType = "ADMIN";
+
+	    } else if (isDyHOD) {
+
+	        accessType = "DYHOD";
+
+	    } else if ("Contractor".equalsIgnoreCase(userRole)) {
+
+	        accessType = "CONTRACTOR";
+
+	    } else if ("Engg".equalsIgnoreCase(userDepartment)) {
+
+	        accessType = "ENGINEER";
+
+	    } else if ("Regular User".equalsIgnoreCase(userRole)) {
+
+	        accessType = "REPRESENTATIVE";
+
+	    } else {
+
+	        accessType = "CREATED_BY";
+	    }
+
+
+	    List<String> contracts =
+	            Collections.emptyList();
+
+
+	    if ("CONTRACTOR".equals(accessType)) {
+
+	        contracts = Optional
+	                .ofNullable(
+	                        getAllowedContractsforContractor(userId)
+	                )
+	                .orElse(Collections.emptyList());
+
+	        if (contracts.isEmpty()) {
+	            return ResponseEntity.ok(
+	                    Collections.emptyList()
+	            );
+	        }
+	    }
+
+
+	    return ResponseEntity.ok(
+	            rfiService.getFilteredRFIs(
+	                    request,
+	                    accessType,
+	                    userId,
+	                    contracts
+	            )
+	    );
 	}
 
 	@GetMapping("/rfi-count")
@@ -733,41 +779,142 @@ String folderPath =
 	}
 	
 	
-	//Filter Controller project and contract
+//Filter Controller inspection.jsx and created rfi and update rfi and rfiLog.jsx
+	
+	
+	// ===================== FILTER RFI CATEGORY =====================
 
-	@GetMapping("/filter-project")
-	public ResponseEntity<List<String>> getProjectFilter(
-	        @RequestParam(required = false, defaultValue = "") String contract,
-	        @RequestParam(required = false, defaultValue = "") String requestedFormName,
-	        HttpSession session) {
+    // ===================== PROJECT =====================
 
-	    return ResponseEntity.ok(
-	            rfiService.getRfiProjectsFilter(
-	                    (String) session.getAttribute("userRoleNameFk"),
-	                    (String) session.getAttribute("userTypeFk"),
-	                    (String) session.getAttribute("userId"),
-	                    (String) session.getAttribute("departmentFk"),
-	                    contract,
-	                    requestedFormName));
-	}
+    @PostMapping("/filter-project")
+    public ResponseEntity<List<ProjectFilterDto>> getProjectFilter(
+            @RequestBody RfiFilterRequestDto request,
+            HttpSession session) {
+
+        return ResponseEntity.ok(
+                rfiService.getRfiProjectsFilter(
+                        (String) session.getAttribute("userRoleNameFk"),
+                        (String) session.getAttribute("userTypeFk"),
+                        (String) session.getAttribute("userId"),
+                        (String) session.getAttribute("departmentFk"),
+                        request
+                )
+        );
+    }
 
 
+    // ===================== CONTRACT =====================
 
-	@GetMapping("/filter-contract")
-	public ResponseEntity<List<String>> getContractFilter(
-	        @RequestParam(required = false, defaultValue = "") String project,
-	        @RequestParam(required = false, defaultValue = "") String requestedFormName,
-	        HttpSession session) {
+    @PostMapping("/filter-contract")
+    public ResponseEntity<List<ContractFilterDto>> getContractFilter(
+            @RequestBody RfiFilterRequestDto request,
+            HttpSession session) {
 
-	    return ResponseEntity.ok(
-	            rfiService.getRfiContractsFilter(
-	                    (String) session.getAttribute("userRoleNameFk"),
-	                    (String) session.getAttribute("userTypeFk"),
-	                    (String) session.getAttribute("userId"),
-	                    (String) session.getAttribute("departmentFk"),
-	                    project,
-	                    requestedFormName));
-	}
+        return ResponseEntity.ok(
+                rfiService.getRfiContractsFilter(
+                        (String) session.getAttribute("userRoleNameFk"),
+                        (String) session.getAttribute("userTypeFk"),
+                        (String) session.getAttribute("userId"),
+                        (String) session.getAttribute("departmentFk"),
+                        request
+                )
+        );
+    }
+
+
+    // ===================== STRUCTURE =====================
+
+    @PostMapping("/filter-structure")
+    public ResponseEntity<List<StructureFilterDto>> getStructureFilter(
+            @RequestBody RfiFilterRequestDto request,
+            HttpSession session) {
+
+        return ResponseEntity.ok(
+                rfiService.getRfiStructuresFilter(
+                        (String) session.getAttribute("userRoleNameFk"),
+                        (String) session.getAttribute("userTypeFk"),
+                        (String) session.getAttribute("userId"),
+                        (String) session.getAttribute("departmentFk"),
+                        request
+                )
+        );
+    }
+
+
+    // ===================== STRUCTURE TYPE =====================
+
+    @PostMapping("/filter-structure-type")
+    public ResponseEntity<List<StructureTypeFilterDto>> getStructureTypeFilter(
+            @RequestBody RfiFilterRequestDto request,
+            HttpSession session) {
+
+        return ResponseEntity.ok(
+                rfiService.getRfiStructureTypesFilter(
+                        (String) session.getAttribute("userRoleNameFk"),
+                        (String) session.getAttribute("userTypeFk"),
+                        (String) session.getAttribute("userId"),
+                        (String) session.getAttribute("departmentFk"),
+                        request
+                )
+        );
+    }
+
+
+    // ===================== ITEM =====================
+
+    @PostMapping("/filter-item")
+    public ResponseEntity<List<ItemFilterDto>> getItemFilter(
+            @RequestBody RfiFilterRequestDto request,
+            HttpSession session) {
+
+        return ResponseEntity.ok(
+                rfiService.getRfiItemsFilter(
+                        (String) session.getAttribute("userRoleNameFk"),
+                        (String) session.getAttribute("userTypeFk"),
+                        (String) session.getAttribute("userId"),
+                        (String) session.getAttribute("departmentFk"),
+                        request
+                )
+        );
+    }
+
+
+    // ===================== MATERIAL =====================
+
+    @PostMapping("/filter-material")
+    public ResponseEntity<List<MaterialFilterDto>> getMaterialFilter(
+            @RequestBody RfiFilterRequestDto request,
+            HttpSession session) {
+
+        return ResponseEntity.ok(
+                rfiService.getRfiMaterialsFilter(
+                        (String) session.getAttribute("userRoleNameFk"),
+                        (String) session.getAttribute("userTypeFk"),
+                        (String) session.getAttribute("userId"),
+                        (String) session.getAttribute("departmentFk"),
+                        request
+                )
+        );
+    }
+
+
+    // ===================== RFI CATEGORY =====================
+
+    @PostMapping("/filter-rfi-category")
+    public ResponseEntity<List<String>> getRfiCategoryFilter(
+            @RequestBody RfiFilterRequestDto request,
+            HttpSession session) {
+
+        return ResponseEntity.ok(
+                rfiService.getRfiCategoriesFilter(
+                        (String) session.getAttribute("userRoleNameFk"),
+                        (String) session.getAttribute("userTypeFk"),
+                        (String) session.getAttribute("userId"),
+                        (String) session.getAttribute("departmentFk"),
+                        request
+                )
+        );
+    }
 	
 	
 	

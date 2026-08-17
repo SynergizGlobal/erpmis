@@ -14,7 +14,6 @@ import { API_BASE_URL } from "../../../config";
 
 
 
-const deptFK = localStorage.getItem("departmentFk")?.toLowerCase();
 
 
 
@@ -40,7 +39,16 @@ const Inspection = () => {
 
 	const userRole = localStorage.getItem("userRoleNameFk")?.toLowerCase();
 	const userType = localStorage.getItem("userTypeFk")?.toLowerCase();
-
+	const deptFK = localStorage.getItem("departmentFk")?.toLowerCase();
+	
+	
+	console.log("========== USER ROLE DEBUG ==========");
+	console.log("userRole:", userRole);
+	console.log("userType:", userType);
+	console.log("deptFK:", deptFK);
+	console.log("localStorage departmentFk:", localStorage.getItem("departmentFk"));
+	console.log("localStorage userRoleNameFk:", localStorage.getItem("userRoleNameFk"));
+	console.log("=====================================");
 
 	const [showAssignPopup, setShowAssignPopup] = useState(false);
 	const [selectedPerson, setSelectedPerson] = useState('');
@@ -52,14 +60,18 @@ const Inspection = () => {
 	
 	const [isFetchingEngineer, setIsFetchingEngineers] = useState(false);
 
-	const [rfiTypeOptions, setRfiTypeOptions] = useState([]);
+	const [rfiCategoryOptions, setRfiCategoryOptions] = useState([]);
+
 	const [projectOptions, setProjectOptions] = useState([]);
 	const [contractOptions, setContractOptions] = useState([]);
+
 	const [structureTypeOptions, setStructureTypeOptions] = useState([]);
 	const [structureOptions, setStructureOptions] = useState([]);
+
 	const [itemOptions, setItemOptions] = useState([]);
 	const [materialOptions, setMaterialOptions] = useState([]);
-	const [qualitySafetyOptions, setQualitySafetyOptions] = useState([]);
+	
+	
 	const [searchText, setSearchText] = useState("");
 	
 	const isITAdmin = userRole === "it admin";
@@ -70,14 +82,13 @@ const Inspection = () => {
 	const accessToAssignExecutive = isITAdmin || isDataAdmin || isDyHOD ;
 
 	const [formState, setFormState] = useState({
-		rfiType: "",
-		project: "",
-		contract: "",
-		structureType: "",
-		structure: "",
-		item: "",
-		material: "",
-		qualitySafety: ""
+	    rfiCategory: "",
+	    projectId: "",
+	    contractId: "",
+	    structureType: "",
+	    structureId: "",
+	    itemId: "",
+	    materialId: ""
 	});
 	
 
@@ -305,7 +316,6 @@ const Inspection = () => {
 			.finally(() => {
 				setIsDataLoading(false);
 				console.log(filterStatus);
-				console.log(filteredData);
 						});
 
 	}, [filterStatus, API_BASE_URL]);
@@ -313,342 +323,626 @@ const Inspection = () => {
 
 
 
-	const fetchUpdatedRfiData = async () => {
-
-		try {
-
-			setIsDataLoading(true);
-
-			const res = await fetch(
-			    `${API_BASE_URL}/rfi/rfi-details?requestedFormName=Inspection`,
-			    {
-			        method: "GET",
-			        headers: {
-			            "Content-Type": "application/json",
-			        },
-			        credentials: "include",
-			    }
-			);
-
-			if (!res.ok) {
-				throw new Error("Network error");
-			}
-
-			const data = await res.json();
-
-			let filteredData = data;
-
-			// Apply same filtering logic
-			if (filterStatus && filterStatus.length > 0) {
-
-				if (filterStatus.includes("RESCHEDULED")) {
-
-					filteredData = data.filter(
-						(rfi) =>
-
-							rfi.status === "RESCHEDULED"
-					);
-
-				}
-				
-
-				else if (filterStatus.includes("APPROVED")) {
-
-					filteredData = data.filter(
-						(rfi) =>
-							(rfi.approvalStatus === "Accepted" &&
-								(!rfi.validationStatus ||
-									rfi.validationStatus === "APPROVED")) &&
-							rfi.status === "INSPECTION_DONE"
-					);
-
-				} else if (filterStatus.includes("REJECTED")) {
-
-					filteredData = data.filter(
-						(rfi) =>
-							(
-								(rfi.approvalStatus === "Rejected" &&
-									!rfi.validationStatus)
-
-								||
-
-								(
-									(rfi.approvalStatus === "Rejected" ||
-										rfi.approvalStatus === "Accepted") &&
-									rfi.validationStatus === "REJECTED"
-								)
-							)
-							&& rfi.status === "INSPECTION_DONE"
-					);
-
-				} else if (filterStatus.includes("CLOSED")) {
-
-					filteredData = data.filter(
-						(rfi) => rfi.status === "INSPECTION_DONE"
-					);
-
-				} else {
-
-					filteredData = data.filter(
-						(rfi) => filterStatus.includes(rfi.status)
-					);
-				}
-			}
-
-			if (filterStatus && filterStatus.length > 0) {
-
-								// Project options
-								const projects = [...new Set(filteredData.map(item => item.projectName).filter(Boolean))];
-								setProjectOptions(
-									projects.map(projectName => ({
-										value: projectName,
-										label: projectName,
-									}))
-								);
-
-								// Contract options
-								const contracts = [...new Set(filteredData.map(item => item.contractName).filter(Boolean))];
-								setContractOptions(
-									contracts.map(contractName => ({
-										value: contractName,
-										label: contractName,
-									}))
-								);
-
-							}
-
-			setData(filteredData);
-
-		} catch (err) {
-
-			console.error("Error fetching updated RFI data:", err);
-			setError("Failed to load RFI data");
-
-		} finally {
-
-			setIsDataLoading(false);
-			console.log(filterStatus);
-			console.log(filteredData);
-		}
-	};
+//	const fetchUpdatedRfiData = async () => {
+//
+//		try {
+//
+//			setIsDataLoading(true);
+//
+//			const res = await fetch(
+//			    `${API_BASE_URL}/rfi/rfi-details?requestedFormName=Inspection`,
+//			    {
+//			        method: "GET",
+//			        headers: {
+//			            "Content-Type": "application/json",
+//			        },
+//			        credentials: "include",
+//			    }
+//			);
+//
+//			if (!res.ok) {
+//				throw new Error("Network error");
+//			}
+//
+//			const data = await res.json();
+//
+//			let filteredData = data;
+//
+//			// Apply same filtering logic
+//			if (filterStatus && filterStatus.length > 0) {
+//
+//				if (filterStatus.includes("RESCHEDULED")) {
+//
+//					filteredData = data.filter(
+//						(rfi) =>
+//
+//							rfi.status === "RESCHEDULED"
+//					);
+//
+//				}
+//				
+//
+//				else if (filterStatus.includes("APPROVED")) {
+//
+//					filteredData = data.filter(
+//						(rfi) =>
+//							(rfi.approvalStatus === "Accepted" &&
+//								(!rfi.validationStatus ||
+//									rfi.validationStatus === "APPROVED")) &&
+//							rfi.status === "INSPECTION_DONE"
+//					);
+//
+//				} else if (filterStatus.includes("REJECTED")) {
+//
+//					filteredData = data.filter(
+//						(rfi) =>
+//							(
+//								(rfi.approvalStatus === "Rejected" &&
+//									!rfi.validationStatus)
+//
+//								||
+//
+//								(
+//									(rfi.approvalStatus === "Rejected" ||
+//										rfi.approvalStatus === "Accepted") &&
+//									rfi.validationStatus === "REJECTED"
+//								)
+//							)
+//							&& rfi.status === "INSPECTION_DONE"
+//					);
+//
+//				} else if (filterStatus.includes("CLOSED")) {
+//
+//					filteredData = data.filter(
+//						(rfi) => rfi.status === "INSPECTION_DONE"
+//					);
+//
+//				} else {
+//
+//					filteredData = data.filter(
+//						(rfi) => filterStatus.includes(rfi.status)
+//					);
+//				}
+//			}
+//
+//			if (filterStatus && filterStatus.length > 0) {
+//
+//								// Project options
+//								const projects = [...new Set(filteredData.map(item => item.projectName).filter(Boolean))];
+//								setProjectOptions(
+//									projects.map(projectName => ({
+//										value: projectName,
+//										label: projectName,
+//									}))
+//								);
+//
+//								// Contract options
+//								const contracts = [...new Set(filteredData.map(item => item.contractName).filter(Boolean))];
+//								setContractOptions(
+//									contracts.map(contractName => ({
+//										value: contractName,
+//										label: contractName,
+//									}))
+//								);
+//
+//							}
+//
+//			setData(filteredData);
+//
+//		} catch (err) {
+//
+//			console.error("Error fetching updated RFI data:", err);
+//			setError("Failed to load RFI data");
+//
+//		} finally {
+//
+//			setIsDataLoading(false);
+//			console.log(filterStatus);
+//		}
+//	};
 
 	
 	
-	const loadRfiType = async (project = "") => {
+
+	const fetchRfiDetails = async (filters = formState) => {
+
 	    try {
-	        const res = await axios.get(
-	            `${API_BASE_URL}/rfi/rfi-type`,
+
+	        setIsDataLoading(true);
+
+	        const payload = buildFilterPayload(filters);
+
+	        console.log(
+	            "========== RFI DETAILS PAYLOAD =========="
+	        );
+
+	        console.log(
+	            JSON.stringify(payload, null, 2)
+	        );
+
+	        const response = await axios.post(
+	            `${API_BASE_URL}/rfi/rfi-details`,
+	            payload,
 	            {
-	                params: { project, requestedFormName: "Inspection" },
-	                withCredentials: true,
+	                withCredentials: true
 	            }
 	        );
 
-	        setRfiTypeOptions(
-	            (res.data || []).map((p) => ({
-	                value: p,
-	                label: p,
-	            }))
+	        const result = response.data || [];
+
+	        setData(
+	            Array.isArray(result)
+	                ? result
+	                : []
 	        );
-	    } catch (err) {
-	        console.error("RFI type filter error", err);
+
+	    } catch (error) {
+
+	        console.error(
+	            "RFI Details API Error:",
+	            error
+	        );
+
+	        setData([]);
+
+	        setError(
+	            "Failed to load RFI data"
+	        );
+
+	    } finally {
+
+	        setIsDataLoading(false);
 	    }
 	};
 	
-	const loadProjects = async (contract = "") => {
+	
+	
+	
+	
+	const buildFilterPayload = (filters) => {
+
+	    return {
+	        rfiCategory: filters.rfiCategory || null,
+
+	        projectId:
+	            filters.projectId ||
+	            null,
+
+	        contractId:
+	            filters.contractId ||
+	            null,
+
+	        structureType:
+	            filters.structureType ||
+	            null,
+
+	        structureId:
+	            filters.structureId !== "" &&
+	            filters.structureId !== null &&
+	            filters.structureId !== undefined
+	                ? Number(filters.structureId)
+	                : null,
+
+	        itemId:
+	            filters.itemId !== "" &&
+	            filters.itemId !== null &&
+	            filters.itemId !== undefined
+	                ? Number(filters.itemId)
+	                : null,
+
+	        materialId:
+	            filters.materialId ||
+	            null,
+
+	        requestedFormName: "Inspection"
+	    };
+	};
+	
+	
+	const loadRfiCategories = async (filters = formState) => {
+
 	    try {
-	        const res = await axios.get(
-	            `${API_BASE_URL}/rfi/filter-project`,
+
+	        const payload = buildFilterPayload({
+	            ...filters,
+	            rfiCategory: ""
+	        });
+
+	        const response = await axios.post(
+	            `${API_BASE_URL}/rfi/filter-rfi-category`,
+	            payload,
 	            {
-	                params: { contract, requestedFormName: "Inspection" },
-	                withCredentials: true,
+	                withCredentials: true
 	            }
 	        );
+
+	        const categories = response.data || [];
+
+	        setRfiCategoryOptions(
+	            categories.map(category => ({
+	                value:
+	                    typeof category === "string"
+	                        ? category
+	                        : category.value ?? category.rfiCategory,
+	                label:
+	                    typeof category === "string"
+	                        ? category
+	                        : category.label ??
+	                          category.rfiCategory
+	            }))
+	        );
+
+	    } catch (error) {
+
+	        console.error(
+	            "RFI Category filter error:",
+	            error
+	        );
+
+	        setRfiCategoryOptions([]);
+	    }
+	};
+	
+	
+	
+	
+	
+	const loadProjects = async (filters = formState) => {
+
+	    try {
+
+	        const payload = buildFilterPayload(filters);
+
+	        const response = await axios.post(
+	            `${API_BASE_URL}/rfi/filter-project`,
+	            payload,
+	            {
+	                withCredentials: true
+	            }
+	        );
+
+	        const values = response.data || [];
 
 	        setProjectOptions(
-	            (res.data || []).map((p) => ({
-	                value: p,
-	                label: p,
+	            values.map(value => ({
+	                value: value.projectId ?? "",
+	                label: value.projectName ?? ""
 	            }))
 	        );
-	    } catch (err) {
-	        console.error("Project filter error", err);
+
+	    } catch (error) {
+
+	        console.error(
+	            "Project filter error:",
+	            error
+	        );
+
+	        setProjectOptions([]);
 	    }
 	};
 
 
 
-	const loadContracts = async (project = "") => {
+	const loadContracts = async (filters = formState) => {
+
 	    try {
-	        const res = await axios.get(
+
+	        const payload = buildFilterPayload(filters);
+
+	        const response = await axios.post(
 	            `${API_BASE_URL}/rfi/filter-contract`,
+	            payload,
 	            {
-	                params: { project, requestedFormName: "Inspection" },
-	                withCredentials: true,
+	                withCredentials: true
 	            }
 	        );
+
+	        const values = response.data || [];
 
 	        setContractOptions(
-	            (res.data || []).map((c) => ({
-	                value: c,
-	                label: c,
+	            values.map(value => ({
+	                value: value.contractId ,
+	                label: value.contractName
 	            }))
 	        );
-	    } catch (err) {
-	        console.error("Contract filter error", err);
-	    }
-	};
 
-	const loadStructureType = async (project = "") => {
-	    try {
-	        const res = await axios.get(
-	            `${API_BASE_URL}/rfi/filter-structure-type`,
-	            {
-	                params: { project, requestedFormName: "Inspection" },
-	                withCredentials: true,
-	            }
+	    } catch (error) {
+
+	        console.error(
+	            "Contract filter error:",
+	            error
 	        );
 
-	        setStructureTypeOptions(
-	            (res.data || []).map((c) => ({
-	                value: c,
-	                label: c,
-	            }))
-	        );
-	    } catch (err) {
-	        console.error("Structure type filter error", err);
-	    }
-	};
-
-	const loadStructure = async (project = "") => {
-	    try {
-	        const res = await axios.get(
-	            `${API_BASE_URL}/rfi/filter-structure`,
-	            {
-	                params: { project, requestedFormName: "Inspection" },
-	                withCredentials: true,
-	            }
-	        );
-
-	        setStructureOptions(
-	            (res.data || []).map((c) => ({
-	                value: c,
-	                label: c,
-	            }))
-	        );
-	    } catch (err) {
-	        console.error("Structure filter error", err);
-	    }
-	};
-
-	const loadItem = async (project = "") => {
-	    try {
-	        const res = await axios.get(
-	            `${API_BASE_URL}/rfi/filter-item`,
-	            {
-	                params: { project, requestedFormName: "Inspection" },
-	                withCredentials: true,
-	            }
-	        );
-
-	        setItemOptions(
-	            (res.data || []).map((c) => ({
-	                value: c,
-	                label: c,
-	            }))
-	        );
-	    } catch (err) {
-	        console.error("Item filter error", err);
-	    }
-	};
-
-	const loadMaterial = async (project = "") => {
-	    try {
-	        const res = await axios.get(
-	            `${API_BASE_URL}/rfi/filter-material`,
-	            {
-	                params: { project, requestedFormName: "Inspection" },
-	                withCredentials: true,
-	            }
-	        );
-
-	        setMaterialOptions(
-	            (res.data || []).map((c) => ({
-	                value: c,
-	                label: c,
-	            }))
-	        );
-	    } catch (err) {
-	        console.error("Material filter error", err);
-	    }
-	};
-
-	const loadQualitySafety = async (project = "") => {
-	    try {
-	        const res = await axios.get(
-	            `${API_BASE_URL}/rfi/filter-quality-safety`,
-	            {
-	                params: { project, requestedFormName: "Inspection" },
-	                withCredentials: true,
-	            }
-	        );
-
-	        setQualitySafetyOptions(
-	            (res.data || []).map((c) => ({
-	                value: c,
-	                label: c,
-	            }))
-	        );
-	    } catch (err) {
-	        console.error("Quality/Safety filter error", err);
+	        setContractOptions([]);
 	    }
 	};
 	
+	
+	
+
+	const loadStructureTypes = async (filters = formState) => {
+
+	    try {
+
+	        const payload = buildFilterPayload(filters);
+
+	        const response = await axios.post(
+	            `${API_BASE_URL}/rfi/filter-structure-type`,
+	            payload,
+	            {
+	                withCredentials: true
+	            }
+	        );
+
+            const values = response.data || [];
+
+            setStructureTypeOptions(
+                values.map(value => ({
+                    value:
+                        value.structureType??
+                        value.structureType,
+                    label:
+                        value.structureType ??
+                        value.structureType
+                }))
+            );
+
+	    } catch (error) {
+
+	        console.error(
+	            "Structure Type filter error:",
+	            error
+	        );
+
+	        setStructureTypeOptions([]);
+	    }
+	};
+	
+	
+	
+
+	const loadStructures = async (filters = formState) => {
+
+	    try {
+
+	        const payload = buildFilterPayload(filters);
+
+	        const response = await axios.post(
+	            `${API_BASE_URL}/rfi/filter-structure`,
+	            payload,
+	            {
+	                withCredentials: true
+	            }
+	        );
+
+	        const values = response.data || [];
+
+	        setStructureOptions(
+	            values.map(item => ({
+	                value:
+	                    item.structureId ??
+	                    "",
+	                label:
+	                    item.structure ??
+	                    ""
+	            }))
+	        );
+
+	    } catch (error) {
+
+	        console.error(
+	            "Structure filter error:",
+	            error
+	        );
+
+	        setStructureOptions([]);
+	    }
+	};
+	
+	
+	
+	
+	
+
+	const loadItems = async (filters = formState) => {
+
+	    try {
+
+	        const payload = buildFilterPayload(filters);
+
+	        const response = await axios.post(
+	            `${API_BASE_URL}/rfi/filter-item`,
+	            payload,
+	            {
+	                withCredentials: true
+	            }
+	        );
+
+	        const values = response.data || [];
+
+	        setItemOptions(
+	            values.map(item => ({
+	                value:
+	                    item.itemId ??
+	                    item.id,
+	                label:
+	                    item.itemName ??
+	                    item.name
+	            }))
+	        );
+
+	    } catch (error) {
+
+	        console.error(
+	            "Item filter error:",
+	            error
+	        );
+
+	        setItemOptions([]);
+	    }
+	};
+	
+	
+	
+
+	const loadMaterials = async (filters = formState) => {
+
+	    try {
+
+	        const payload = buildFilterPayload(filters);
+
+	        const response = await axios.post(
+	            `${API_BASE_URL}/rfi/filter-material`,
+	            payload,
+	            {
+	                withCredentials: true
+	            }
+	        );
+
+	        const values = response.data || [];
+
+	        setMaterialOptions(
+	            values.map(item => ({
+	                value:
+	                    item.materialId ??
+	                    item.id,
+	                label:
+	                    item.materialName ??
+	                    item.name
+	            }))
+	        );
+
+	    } catch (error) {
+
+	        console.error(
+	            "Material filter error:",
+	            error
+	        );
+
+	        setMaterialOptions([]);
+	    }
+	};
+
+
+	
+	const reloadAllFiltersAndData = async (filters) => {
+
+	    console.log(
+	        "========== FILTER CHANGE =========="
+	    );
+
+	    console.log(
+	        JSON.stringify(
+	            buildFilterPayload(filters),
+	            null,
+	            2
+	        )
+	    );
+
+	    try {
+
+	        await Promise.all([
+	            loadRfiCategories(filters),
+	            loadProjects(filters),
+	            loadContracts(filters),
+	            loadStructureTypes(filters),
+	            loadStructures(filters),
+	            loadItems(filters),
+	            loadMaterials(filters),
+
+	            fetchRfiDetails(filters)
+	        ]);
+
+	    } catch (error) {
+
+	        console.error(
+	            "Error reloading filters:",
+	            error
+	        );
+	    }
+	};
+	
+	
+	
+	
+	
+	
 	useEffect(() => {
-		if (!(filterStatus && filterStatus.length > 0)) {
-		    loadProjects("");
-		    loadContracts("");
-			loadRfiType("");
-			loadStructureType("");
-			loadStructure("");
-			loadItem("");
-			loadMaterial("");
-			loadQualitySafety("");
-		}
+
+	    const initialFilters = {
+	        rfiCategory: "",
+	        projectId: "",
+	        contractId: "",
+	        structureType: "",
+	        structureId: "",
+	        itemId: "",
+	        materialId: ""
+	    };
+
+	    setFormState(initialFilters);
+
+	    const initializeData = async () => {
+
+	        setIsDataLoading(true);
+
+	        try {
+
+	            await Promise.all([
+	                loadRfiCategories(initialFilters),
+	                loadProjects(initialFilters),
+	                loadContracts(initialFilters),
+	                loadStructureTypes(initialFilters),
+	                loadStructures(initialFilters),
+	                loadItems(initialFilters),
+	                loadMaterials(initialFilters),
+
+	                fetchRfiDetails(initialFilters)
+	            ]);
+
+	        } catch (error) {
+
+	            console.error(
+	                "Initial inspection loading failed:",
+	                error
+	            );
+
+	            setError(
+	                "Failed to load inspection data"
+	            );
+
+	        } finally {
+
+	            setIsDataLoading(false);
+	        }
+	    };
+
+	    initializeData();
+
 	}, []);
+	
+	
 	
 	
 	
 	const handleClearFilters = async () => {
 
-		setFormState({
+	    const clearedFilters = {
+	        rfiCategory: "",
+	        projectId: "",
+	        contractId: "",
+	        structureType: "",
+	        structureId: "",
+	        itemId: "",
+	        materialId: ""
+	    };
 
-			project: "",
-			contract: "",
-			rfiType: "",
-			structureType: "",
-			structure: "",
-			item: "",
-			material: "",
-			qualitySafety: ""
+	    setFormState(clearedFilters);
 
-		});
+	    setSearchText("");
 
-		setSearchText("");
-
-		await fetchUpdatedRfiData();
-		if (!(filterStatus && filterStatus.length > 0)) {
-
-			await loadProjects();
-			await loadContracts();
-			await loadRfiType();
-			await loadStructureType();
-			await loadStructure();
-			await loadItem();
-			await loadMaterial();
-			await loadQualitySafety();
-		}
-
+	    await reloadAllFiltersAndData(
+	        clearedFilters
+	    );
 	};
 	
 
@@ -727,7 +1021,7 @@ const Inspection = () => {
 
 			// Refresh table data (if provided)
 			if (typeof fetchUpdatedRfiData === "function") {
-				fetchUpdatedRfiData();
+				fetchRfiDetails();
 			}
 		} catch (err) {
 			console.error("Upload error:", err);
@@ -778,7 +1072,6 @@ const Inspection = () => {
 			alert("Inspection is under validation process. Further inspection not allowed");
 			return;
 		}
-		const deptFK = localStorage.getItem("departmentFk")?.toLowerCase();
 		if (deptFK === "engg") {
 			if (status === "INSPECTED_BY_AE") {
 				alert("Inspection Submitted . Further inspection not allowed.");
@@ -972,7 +1265,7 @@ const Inspection = () => {
 				setShowAssignPopup(false);
 				setSelectedPerson(null);
 
-				await fetchUpdatedRfiData();
+				await fetchRfiDetails();
 
 			} else {
 				alert("Assignment failed: " + await response.text());
@@ -1228,10 +1521,10 @@ const Inspection = () => {
 
 
 	const columns = useMemo(() => [
-		{ Header: 'RFI Type', accessor: 'rfi_type' },
+		{ Header: 'RFI Category', accessor: 'rfiCategory' },
 		{ Header: 'RFI ID', accessor: 'rfi_Id' },
 		{ Header: 'Raised Date', accessor: 'dateOfSubmission' },
-		{
+		{	
 		    Header: 'Scheduled On',
 		    Cell: ({ row }) =>
 		        `${row.original.dateOfInspection} ${row.original.timeOfInspection}`
@@ -1354,7 +1647,6 @@ const Inspection = () => {
 											return;
 										}
 
-										const deptFK = localStorage.getItem("departmentFk")?.toLowerCase();
 
 										// 3) ENGINEERING CHECK (AE/Client)
 										if (deptFK === "engg") {
@@ -1401,7 +1693,7 @@ const Inspection = () => {
 										}
 
 										// 5) If all conditions are satisfied ? Start Offline
-										navigate('/rfi-inspection-form', {
+										navigate('/rfi/rfi-inspection-form', {
 											state: { rfi: r.id, skipSelfie: false, offlineMode: true }
 										});
 
@@ -1450,8 +1742,8 @@ const Inspection = () => {
 																	alert(text);
 																} else {
 																	alert(text);
-																	await fetchUpdatedRfiData();
-																	navigate('/Validation');
+																	await fetchRfiDetails();
+																	navigate('/rfi/rfi-validation');
 																}
 																setConfirmPopupData(null);
 																
@@ -1509,7 +1801,7 @@ const Inspection = () => {
 																	alert(text);
 																} else {
 																	alert(text);
-																	await fetchUpdatedRfiData();
+																	await fetchRfiDetails();
 																}
 																setConfirmPopupData(null);
 															})
@@ -1530,7 +1822,7 @@ const Inspection = () => {
 									// ? Show only this button for IT Admin
 									<button
 										onClick={() => {
-											navigate('/rfi-inspection-form', {
+											navigate('/rfi/rfi-inspection-form', {
 												state: { rfi: row.original.id, skipSelfie: true, viewMode: true },
 											});
 											setOpenDropdownRow(null);
@@ -1549,7 +1841,7 @@ const Inspection = () => {
 												row.original.status === 'INSPECTION_DONE') && (
 												<button
 													onClick={() => {
-														navigate('/rfi-inspection-form', {
+														navigate('/rfi/rfi-inspection-form', {
 															state: { rfi: row.original.id, skipSelfie: true, viewMode: true },
 														});
 														setOpenDropdownRow(null);
@@ -1563,7 +1855,7 @@ const Inspection = () => {
 										{deptFK !== 'engg' && row.original.status !== 'CREATED' && (
 											<button
 												onClick={() => {
-													navigate('/rfi-inspection-form', {
+													navigate('/rfi/rfi-inspection-form', {
 														state: { rfi: row.original.id, skipSelfie: true, viewMode: true },
 													});
 													setOpenDropdownRow(null);
@@ -1834,84 +2126,56 @@ const Inspection = () => {
 	
 	
 	
-	const filteredData = useMemo(() => {
 
-	    return data.filter(item => {
+	
+	
+	const searchedData = useMemo(() => {
 
-			const rfiTypeMatch =
-	            !formState.rfiType ||
-	            item.rfiTypeName === formState.rfiType;
+	    if (!searchText) {
+	        return data;
+	    }
 
-	        const projectMatch =
-	            !formState.project ||
-	            item.projectName === formState.project;
+	    const search = searchText.toLowerCase();
 
-	        const contractMatch =
-	            !formState.contract ||
-	            item.contractName === formState.contract;
-			
-			const structureTypeMatch =
-	            !formState.structureType ||
-	            item.structureTypeName === formState.structureType;
-			
-			const structureMatch =
-	            !formState.structure ||
-	            item.structureName === formState.structure;
-			
-			const itemMatch =
-	            !formState.item ||
-	            item.itemName === formState.item;
+	    return data.filter(item =>
+	        JSON.stringify(item)
+	            .toLowerCase()
+	            .includes(search)
+	    );
 
-			const materialMatch =
-	            !formState.material ||
-	            item.materialName === formState.material;
-
-			const qualitySafetyMatch =
-	            !formState.qualitySafety ||
-	            item.qualitySafetyName === formState.qualitySafety;
-
-	        const searchMatch =
-	            !searchText ||
-	            JSON.stringify(item)
-	                .toLowerCase()
-	                .includes(searchText.toLowerCase());
-
-	        return rfiTypeMatch && projectMatch && contractMatch && structureTypeMatch && structureMatch && itemMatch && materialMatch && qualitySafetyMatch && searchMatch;
-	    });
-
-	}, [data, formState, searchText]);
+	}, [data, searchText]);
 	
 	
 
 	const {
-		getTableProps,
-		getTableBodyProps,
-		headerGroups,
-		page,
-		prepareRow,
-		rows,
-		state: { pageIndex },
-		nextPage,
-		previousPage,
-		canNextPage,
-		canPreviousPage,
-		pageOptions,
-		gotoPage,
-		setPageSize: tableSetPageSize,
+	    getTableProps,
+	    getTableBodyProps,
+	    headerGroups,
+	    page,
+	    prepareRow,
+	    rows,
+	    state: { pageIndex },
+	    nextPage,
+	    previousPage,
+	    canNextPage,
+	    canPreviousPage,
+	    pageOptions,
+	    gotoPage,
+	    setPageSize: tableSetPageSize,
 	} = useTable(
-		{
-			columns,
-			data: filteredData,
-			initialState: { pageIndex: 0, pageSize },
-			getRowId: row => row.rfi_Id,
-		},
-		usePagination
+	    {
+	        columns,
+	        data: searchedData,
+	        initialState: {
+	            pageIndex: 0,
+	            pageSize
+	        },
+	        getRowId: row => row.rfi_Id,
+	    },
+	    usePagination
 	);
-
-
-	useEffect(() => {
-		tableSetPageSize(pageSize);
-	}, [pageSize, tableSetPageSize]);
+	
+	
 
 
 	return (
@@ -1923,391 +2187,293 @@ const Inspection = () => {
 						
 						<div className="filterRow">
 
-								<div className="filterOptions">
-									<label>RFI Type:</label>
-
-									<Select
-										options={rfiTypeOptions}
-										isClearable
-										value={
-											formState.rfiType
-												? {
-													value: formState.rfiType,
-													label: formState.rfiType
-												}
-												: null
-										}
-										onChange={async (selected) => {
-
-											const rfiType = selected?.value || "";
-
-											setFormState(prev => ({
-												...prev,
-												rfiType
-											}));
-
-
-											if (filterStatus && filterStatus.length > 0) {
-
-											    const contracts = [
-											        ...new Set(
-											            data
-											                .filter(r => !rfiType || r.rfiTypeName === rfiType)
-											                .map(r => r.projectName)
-											                .filter(Boolean)
-											        ),
-											    ];
-
-											    setContractOptions(
-											        contracts.map(contract => ({
-											            value: contract,
-											            label: contract,
-											        }))
-											    );
-
-											} else {
-											    await loadProjects(rfiType);
-											}
-										}}
-									/>
-								</div>
-
-								<div className="filterOptions">
-									<label>Project:</label>
-
-									<Select
-										options={projectOptions}
-										isClearable
-										value={
-											formState.project
-												? {
-													value: formState.project,
-													label: formState.project
-												}
-												: null
-										}
-										onChange={async (selected) => {
-
-											const project = selected?.value || "";
-
-											setFormState(prev => ({
-												...prev,
-												project
-											}));
-
-
-											if (filterStatus && filterStatus.length > 0) {
-
-											    const contracts = [
-											        ...new Set(
-											            data
-											                .filter(r => !project || r.projectName === project)
-											                .map(r => r.contractName)
-											                .filter(Boolean)
-											        ),
-											    ];
-
-											    setContractOptions(
-											        contracts.map(contract => ({
-											            value: contract,
-											            label: contract,
-											        }))
-											    );
-
-											} else {
-											    await loadContracts(project);
-											}
-										}}
-									/>
-								</div>
-
-								<div className="filterOptions">
-									<label>Contract:</label>
-
-									<Select
-										options={contractOptions}
-										isClearable
-										value={
-											formState.contract
-												? {
-													value: formState.contract,
-													label: formState.contract
-												}
-												: null
-										}
-										onChange={async (selected) => {
-
-											const contract = selected?.value || "";
-
-											setFormState(prev => ({
-												...prev,
-												contract
-											}));
-
-											if (filterStatus && filterStatus.length > 0) {
-
-												const projects = [
-													...new Set(
-														data
-															.filter(r => !contract || r.contractName === contract)
-															.map(r => r.projectName)
-															.filter(Boolean)
-													),
-												];
-
-												setProjectOptions(
-													projects.map(project => ({
-														value: project,
-														label: project,
-													}))
-												);
-
-											} else {
-												await loadProjects(contract);
-											}
-										}}
-									/>
-								</div>
-
-								<div className="filterOptions">
-									<label>Structure Type:</label>
-
-									<Select
-										options={structureTypeOptions}
-										isClearable
-										value={
-											formState.structureType
-												? {
-													value: formState.structureType,
-													label: formState.structureType
-												}
-												: null
-										}
-										onChange={async (selected) => {
-
-											const structureType = selected?.value || "";
-
-											setFormState(prev => ({
-												...prev,
-												structureType
-											}));
-
-											if (filterStatus && filterStatus.length > 0) {
-
-												const projects = [
-													...new Set(
-														data
-															.filter(r => !structureType || r.structureTypeName === structureType)
-															.map(r => r.projectName)
-															.filter(Boolean)
-													),
-												];
-
-												setProjectOptions(
-													projects.map(project => ({
-														value: project,
-														label: project,
-													}))
-												);
-
-											} else {
-												await loadProjects(structureType);
-											}
-										}}
-									/>
-								</div>
-
-								<div className="filterOptions">
-									<label>Structure:</label>
-
-									<Select
-										options={structureOptions}
-										isClearable
-										value={
-											formState.structure
-												? {
-													value: formState.structure,
-													label: formState.structure
-												}
-												: null
-										}
-										onChange={async (selected) => {
-
-											const structure = selected?.value || "";
-
-											setFormState(prev => ({
-												...prev,
-												structure
-											}));
-
-											if (filterStatus && filterStatus.length > 0) {
-
-												const projects = [
-													...new Set(
-														data
-															.filter(r => !structure || r.structureName === structure)
-															.map(r => r.projectName)
-															.filter(Boolean)
-													),
-												];
-
-												setProjectOptions(
-													projects.map(project => ({
-														value: project,
-														label: project,
-													}))
-												);
-
-											} else {
-												await loadProjects(structure);
-											}
-										}}
-									/>
-								</div>
-
-								<div className="filterOptions">
-									<label>Item:</label>
-
-									<Select
-										options={itemOptions}
-										isClearable
-										value={
-											formState.item
-												? {
-													value: formState.item,
-													label: formState.item
-												}
-												: null
-										}
-										onChange={async (selected) => {
-
-											const item = selected?.value || "";
-
-											setFormState(prev => ({
-												...prev,
-												item
-											}));
-
-											if (filterStatus && filterStatus.length > 0) {
-
-												const projects = [
-													...new Set(
-														data
-															.filter(r => !item || r.itemName === item)
-															.map(r => r.projectName)
-															.filter(Boolean)
-													),
-												];
-
-												setProjectOptions(
-													projects.map(project => ({
-														value: project,
-														label: project,
-													}))
-												);
-
-											} else {
-												await loadProjects(item);
-											}
-										}}
-									/>
-								</div>
-
-								<div className="filterOptions">
-									<label>Material:</label>
-
-									<Select
-										options={materialOptions}
-										isClearable
-										value={
-											formState.material
-												? {
-													value: formState.material,
-													label: formState.material
-												}
-												: null
-										}
-										onChange={async (selected) => {
-
-											const material = selected?.value || "";
-
-											setFormState(prev => ({
-												...prev,
-												material
-											}));
-
-											if (filterStatus && filterStatus.length > 0) {
-
-												const projects = [
-													...new Set(
-														data
-															.filter(r => !material || r.materialName === material)
-															.map(r => r.projectName)
-															.filter(Boolean)
-													),
-												];
-
-												setProjectOptions(
-													projects.map(project => ({
-														value: project,
-														label: project,
-													}))
-												);
-
-											} else {
-												await loadProjects(material);
-											}
-										}}
-									/>
-								</div>
-
-								<div className="filterOptions">
-									<label>Quality/Safety:</label>
-
-									<Select
-										options={qualitySafetyOptions}
-										isClearable
-										value={
-											formState.qualitySafety
-												? {
-													value: formState.qualitySafety,
-													label: formState.qualitySafety
-												}
-												: null
-										}
-										onChange={async (selected) => {
-
-											const qualitySafety = selected?.value || "";
-
-											setFormState(prev => ({
-												...prev,
-												qualitySafety
-											}));
-
-											if (filterStatus && filterStatus.length > 0) {
-
-												const projects = [
-													...new Set(
-														data
-															.filter(r => !qualitySafety || r.qualitySafetyName === qualitySafety)
-															.map(r => r.projectName)
-															.filter(Boolean)
-													),
-												];
-
-												setProjectOptions(
-													projects.map(project => ({
-														value: project,
-														label: project,
-													}))
-												);
-
-											} else {
-												await loadProjects(qualitySafety);
-											}
-										}}
-									/>
-								</div>
+						<div className="filterOptions">
+
+						    <label>RFI Category:</label>
+
+						    <Select
+						        options={rfiCategoryOptions}
+						        isClearable
+
+						        value={
+						            formState.rfiCategory
+						                ? {
+						                    value: formState.rfiCategory,
+						                    label: formState.rfiCategory
+						                }
+						                : null
+						        }
+
+						        onChange={async (selected) => {
+
+						            const rfiCategory =
+						                selected?.value || "";
+
+						            const updatedFilters = {
+						                ...formState,
+
+						                rfiCategory,
+
+						                // Clear category-specific filters
+						                structureType: "",
+						                structureId: "",
+						                itemId: "",
+						                materialId: ""
+						            };
+
+						            setFormState(updatedFilters);
+
+						            await reloadAllFiltersAndData(
+						                updatedFilters
+						            );
+						        }}
+						    />
+
+						</div>
+
+						<div className="filterOptions">
+
+						    <label>Project:</label>
+
+						    <Select
+						        options={projectOptions}
+						        isClearable
+
+						        value={
+						            formState.projectId
+						                ? {
+						                    value: formState.projectId,
+						                    label: formState.projectId
+						                }
+						                : null
+						        }
+
+						        onChange={async (selected) => {
+
+						            const updatedFilters = {
+						                ...formState,
+
+						                projectId:
+						                    selected?.value || ""
+						            };
+
+						            setFormState(updatedFilters);
+
+						            await reloadAllFiltersAndData(
+						                updatedFilters
+						            );
+						        }}
+						    />
+
+						</div>
+						
+						
+						<div className="filterOptions">
+
+						    <label>Contract:</label>
+
+						    <Select
+						        options={contractOptions}
+						        isClearable
+
+						        value={
+						            formState.contractId
+						                ? {
+						                    value: formState.contractId,
+						                    label: formState.contractId
+						                }
+						                : null
+						        }
+
+						        onChange={async (selected) => {
+
+						            const updatedFilters = {
+						                ...formState,
+
+						                contractId:
+						                    selected?.value || ""
+						            };
+
+						            setFormState(updatedFilters);
+
+						            await reloadAllFiltersAndData(
+						                updatedFilters
+						            );
+						        }}
+						    />
+
+						</div>
+
+						{(
+						    formState.rfiCategory === "WORK" ||
+						    formState.rfiCategory === "MATERIAL") && (
+						    <>
+						        <div className="filterOptions">
+
+						            <label>Structure Type:</label>
+
+						            <Select
+						                options={structureTypeOptions}
+						                isClearable
+
+						                value={
+						                    formState.structureType
+						                        ? {
+						                            value:
+						                                formState.structureType,
+						                            label:
+						                                formState.structureType
+						                        }
+						                        : null
+						                }
+
+						                onChange={async (selected) => {
+
+						                    const updatedFilters = {
+						                        ...formState,
+
+						                        structureType:
+						                            selected?.value || ""
+						                    };
+
+						                    setFormState(updatedFilters);
+
+						                    await reloadAllFiltersAndData(
+						                        updatedFilters
+						                    );
+						                }}
+						            />
+
+						        </div>
+
+
+						        <div className="filterOptions">
+
+						            <label>Structure:</label>
+
+						            <Select
+						                options={structureOptions}
+						                isClearable
+
+						                value={
+						                    formState.structureId
+						                        ? structureOptions.find(
+						                            option =>
+						                                String(option.value) ===
+						                                String(
+						                                    formState.structureId
+						                                )
+						                        ) || null
+						                        : null
+						                }
+
+						                onChange={async (selected) => {
+
+						                    const updatedFilters = {
+						                        ...formState,
+
+						                        structureId:
+						                            selected?.value || ""
+						                    };
+
+						                    setFormState(updatedFilters);
+
+						                    await reloadAllFiltersAndData(
+						                        updatedFilters
+						                    );
+						                }}
+						            />
+
+						        </div>
+						    </>
+						)}
+						{(
+						    formState.rfiCategory === "QUALITY" ||
+						    formState.rfiCategory === "SAFETY"
+						) && (
+						    <>
+						        <div className="filterOptions">
+
+						            <label>Item:</label>
+
+						            <Select
+						                options={itemOptions}
+						                isClearable
+
+						                value={
+						                    formState.itemId
+						                        ? itemOptions.find(
+						                            option =>
+						                                String(option.value) ===
+						                                String(
+						                                    formState.itemId
+						                                )
+						                        ) || null
+						                        : null
+						                }
+
+						                onChange={async (selected) => {
+
+						                    const updatedFilters = {
+						                        ...formState,
+
+						                        itemId:
+						                            selected?.value || ""
+						                    };
+
+						                    setFormState(updatedFilters);
+
+						                    await reloadAllFiltersAndData(
+						                        updatedFilters
+						                    );
+						                }}
+						            />
+
+						        </div>
+
+
+						        <div className="filterOptions">
+
+						            <label>Material:</label>
+
+						            <Select
+						                options={materialOptions}
+						                isClearable
+
+						                value={
+						                    formState.materialId
+						                        ? materialOptions.find(
+						                            option =>
+						                                String(option.value) ===
+						                                String(
+						                                    formState.materialId
+						                                )
+						                        ) || null
+						                        : null
+						                }
+
+						                onChange={async (selected) => {
+
+						                    const updatedFilters = {
+						                        ...formState,
+
+						                        materialId:
+						                            selected?.value || ""
+						                    };
+
+						                    setFormState(updatedFilters);
+
+						                    await reloadAllFiltersAndData(
+						                        updatedFilters
+						                    );
+						                }}
+						            />
+
+						        </div>
+						    </>
+						)}
+
+								
 
 									<button
 										type="button"
@@ -2318,8 +2484,8 @@ const Inspection = () => {
 									</button>
 						</div>
 
-						<div className="table-top-bar d-flex justify-content-between align-items-center">
-							<div className="left-controls">
+						<div className="table-header">
+							<div className="left-align">
 								<label>
 									Show{' '}
 									<select
@@ -2335,15 +2501,17 @@ const Inspection = () => {
 									entries
 								</label>
 							</div>
-							<div className="right-controls">
-								<input
-									className="search-input"
-									value={searchText}
-									onChange={(e) => setSearchText(e.target.value)}
-									placeholder="Search RFI.."
-								/>
-							</div>
-						</div>
+                            <div className="right-align">
+                                <label>
+								Search:{" "}
+                                    <input
+                                        className="search-input"
+                                        value={searchText}
+                                        onChange={(e) => setSearchText(e.target.value)}
+                                        placeholder="Search RFI.."
+                                    /></label>
+                            </div>
+                        </div>
 
 						<div className="table-section">
 							<div className="table-wrapper">

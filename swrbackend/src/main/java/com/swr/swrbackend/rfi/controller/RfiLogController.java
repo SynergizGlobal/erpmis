@@ -24,9 +24,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.swr.swrbackend.rfi.dto.ContractFilterDto;
+import com.swr.swrbackend.rfi.dto.ItemFilterDto;
+import com.swr.swrbackend.rfi.dto.MaterialFilterDto;
+import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
+import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiLogDTO;
 import com.swr.swrbackend.rfi.dto.RfiLogFetchDTO;
+import com.swr.swrbackend.rfi.dto.RfiLogFilterRequestDto;
 import com.swr.swrbackend.rfi.dto.RfiLogWrappedDTO;
+import com.swr.swrbackend.rfi.dto.StructureFilterDto;
+import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
 import com.swr.swrbackend.rfi.service.RfiLogService;
 
 import jakarta.servlet.http.HttpSession;
@@ -47,77 +55,206 @@ public class RfiLogController {
 	private String uploadDirAttachments;
 
 	@PostMapping("/getAllRfiLogDetails")
-	public ResponseEntity<List<RfiLogDTO>> getAllRfiLogDetails(@RequestBody RfiLogFetchDTO obj, 
-			HttpSession session) {
+	public ResponseEntity<List<RfiLogDTO>> getAllRfiLogDetails(
+	        @RequestBody RfiLogFilterRequestDto request,
+	        HttpSession session) {
 
-		String UserName = (String) session.getAttribute("userName");
-		obj.setUserName(UserName);
-		String UserRole = (String) session.getAttribute("userRoleNameFk");
-		obj.setUserRole(UserRole);
-		String UserId = (String) session.getAttribute("userId");
-		obj.setUserId(UserId);
-		String UserType = (String) session.getAttribute("userTypeFk");
-		obj.setUserType(UserType);
-		String departmentFK = (String) session.getAttribute("departmentFk");
-		obj.setDeparmentFK(departmentFK);
+	    String userName =
+	            (String) session.getAttribute("userName");
+
+	    String userRole =
+	            (String) session.getAttribute("userRoleNameFk");
+
+	    String userId =
+	            (String) session.getAttribute("userId");
+
+	    String userType =
+	            (String) session.getAttribute("userTypeFk");
+
+	    String department =
+	            (String) session.getAttribute("departmentFk");
 
 
-		List<RfiLogDTO> list = logService.listAllRfiLog(obj);
+	    request.setUserName(userName);
+	    request.setUserRole(userRole);
+	    request.setUserId(userId);
+	    request.setUserType(userType);
+	    request.setDepartment(department);
 
-		if (list.isEmpty()) {
-			return ResponseEntity.noContent().build();
-		}
-		return ResponseEntity.ok(list);
+
+	    List<RfiLogDTO> list =
+	            logService.listFilteredRfiLog(request);
+
+
+	    if (list == null || list.isEmpty()) {
+	        return ResponseEntity.noContent().build();
+	    }
+
+	    return ResponseEntity.ok(list);
 	}
 	
 	
+	private void setUserDetails(
+	        RfiLogFilterRequestDto request,
+	        HttpSession session) {
+
+	    request.setUserName(
+	            (String) session.getAttribute("userName")
+	    );
+
+	    request.setUserRole(
+	            (String) session.getAttribute("userRoleNameFk")
+	    );
+
+	    request.setUserId(
+	            (String) session.getAttribute("userId")
+	    );
+
+	    request.setUserType(
+	            (String) session.getAttribute("userTypeFk")
+	    );
+
+	    request.setDepartment(
+	            (String) session.getAttribute("departmentFk")
+	    );
+	}
+	
+	
+	// ============================================================
+	// RFI LOG FILTERS
+	// ============================================================
+
+
+	// ===================== RFI CATEGORY =====================
+
+	@PostMapping("/filter-list-rfi-category")
+	public ResponseEntity<List<RfiCategoryFilterDto>> getRfiCategoryFilter(
+	        @RequestBody(required = false) RfiLogFilterRequestDto request,
+	        HttpSession session) {
+
+	    if (request == null) {
+	        request = new RfiLogFilterRequestDto();
+	    }
+
+	    setUserDetails(request, session);
+
+	    return ResponseEntity.ok(
+	            logService.getRfiCategoryFilter(request)
+	    );
+	}
+
+
+	// ===================== PROJECT =====================
+
 	@PostMapping("/filter-list-project")
-	public List<String> getProjectFilerListRfiLog(
-	        @RequestBody RfiLogFetchDTO obj,
-	        @RequestParam String contract,HttpSession session) {
+	public ResponseEntity<List<ProjectFilterDto>> getProjectFilter(
+	        @RequestBody(required = false) RfiLogFilterRequestDto request,
+	        HttpSession session) {
 
-	    String userName = (String) session.getAttribute("userName");
-	    obj.setUserName(userName);
+	    if (request == null) {
+	        request = new RfiLogFilterRequestDto();
+	    }
 
-	    String userRole = (String) session.getAttribute("userRoleNameFk");
-	    obj.setUserRole(userRole);
+	    setUserDetails(request, session);
 
-	    String userId = (String) session.getAttribute("userId");
-	    obj.setUserId(userId);
-
-	    String userType = (String) session.getAttribute("userTypeFk");
-	    obj.setUserType(userType);
-
-	    String departmentFK = (String) session.getAttribute("departmentFk");
-	    obj.setDeparmentFK(departmentFK);
-
-	    return logService.getProjectsFilter(obj, contract);
+	    return ResponseEntity.ok(
+	            logService.getProjectsFilter(request)
+	    );
 	}
-	
 
-	
-	
+
+	// ===================== CONTRACT =====================
+
 	@PostMapping("/filter-list-contract")
-	public List<String> getContractFilerListRfiLog(
-	        @RequestBody RfiLogFetchDTO obj,
-	        @RequestParam String project,HttpSession session) {
+	public ResponseEntity<List<ContractFilterDto>> getContractFilter(
+	        @RequestBody(required = false) RfiLogFilterRequestDto request,
+	        HttpSession session) {
 
-	    String userName = (String) session.getAttribute("userName");
-	    obj.setUserName(userName);
+	    if (request == null) {
+	        request = new RfiLogFilterRequestDto();
+	    }
 
-	    String userRole = (String) session.getAttribute("userRoleNameFk");
-	    obj.setUserRole(userRole);
+	    setUserDetails(request, session);
 
-	    String userId = (String) session.getAttribute("userId");
-	    obj.setUserId(userId);
+	    return ResponseEntity.ok(
+	            logService.getContractsFilter(request)
+	    );
+	}
 
-	    String userType = (String) session.getAttribute("userTypeFk");
-	    obj.setUserType(userType);
 
-	    String departmentFK = (String) session.getAttribute("departmentFk");
-	    obj.setDeparmentFK(departmentFK);
+	// ===================== STRUCTURE TYPE =====================
 
-	    return logService.getContractsFilter(obj, project);
+	@PostMapping("/filter-list-structure-type")
+	public ResponseEntity<List<StructureTypeFilterDto>> getStructureTypeFilter(
+	        @RequestBody(required = false) RfiLogFilterRequestDto request,
+	        HttpSession session) {
+
+	    if (request == null) {
+	        request = new RfiLogFilterRequestDto();
+	    }
+
+	    setUserDetails(request, session);
+
+	    return ResponseEntity.ok(
+	            logService.getStructureTypesFilter(request)
+	    );
+	}
+
+
+	// ===================== STRUCTURE =====================
+
+	@PostMapping("/filter-list-structure")
+	public ResponseEntity<List<StructureFilterDto>> getStructureFilter(
+	        @RequestBody(required = false) RfiLogFilterRequestDto request,
+	        HttpSession session) {
+
+	    if (request == null) {
+	        request = new RfiLogFilterRequestDto();
+	    }
+
+	    setUserDetails(request, session);
+
+	    return ResponseEntity.ok(
+	            logService.getStructuresFilter(request)
+	    );
+	}
+
+
+	// ===================== ITEM =====================
+
+	@PostMapping("/filter-list-item")
+	public ResponseEntity<List<ItemFilterDto>> getItemFilter(
+	        @RequestBody(required = false) RfiLogFilterRequestDto request,
+	        HttpSession session) {
+
+	    if (request == null) {
+	        request = new RfiLogFilterRequestDto();
+	    }
+
+	    setUserDetails(request, session);
+
+	    return ResponseEntity.ok(
+	            logService.getItemsFilter(request)
+	    );
+	}
+
+
+	// ===================== MATERIAL =====================
+
+	@PostMapping("/filter-list-material")
+	public ResponseEntity<List<MaterialFilterDto>> getMaterialFilter(
+	        @RequestBody(required = false) RfiLogFilterRequestDto request,
+	        HttpSession session) {
+
+	    if (request == null) {
+	        request = new RfiLogFilterRequestDto();
+	    }
+
+	    setUserDetails(request, session);
+
+	    return ResponseEntity.ok(
+	            logService.getMaterialsFilter(request)
+	    );
 	}
 	
 	

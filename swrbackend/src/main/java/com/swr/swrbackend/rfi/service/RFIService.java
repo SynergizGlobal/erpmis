@@ -7,15 +7,22 @@ import java.util.Optional;
 import com.swr.swrbackend.rfi.constants.RfiCategory;
 import com.swr.swrbackend.rfi.dto.AssignPersonDTO;
 import com.swr.swrbackend.rfi.dto.ContractDropdownDTO;
+import com.swr.swrbackend.rfi.dto.ContractFilterDto;
 import com.swr.swrbackend.rfi.dto.ContractInfoProjection;
 import com.swr.swrbackend.rfi.dto.InspectionItemProjection;
 import com.swr.swrbackend.rfi.dto.InspectionSubCategoryProjection;
 import com.swr.swrbackend.rfi.dto.InspectionTypeProjection;
+import com.swr.swrbackend.rfi.dto.ItemFilterDto;
+import com.swr.swrbackend.rfi.dto.MaterialFilterDto;
 import com.swr.swrbackend.rfi.dto.PmisP6ActivityDTO;
 import com.swr.swrbackend.rfi.dto.ProjectDTO;
+import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
 import com.swr.swrbackend.rfi.dto.RFI_DTO;
 import com.swr.swrbackend.rfi.dto.RfiDescriptionDTO;
+import com.swr.swrbackend.rfi.dto.RfiFilterRequestDto;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
+import com.swr.swrbackend.rfi.dto.StructureFilterDto;
+import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
 import com.swr.swrbackend.rfi.entity.RFI;
 
 public interface RFIService {
@@ -38,19 +45,21 @@ public interface RFIService {
 	List<PmisP6ActivityDTO> getActivityNamesByStructureStructureTypeComponentComponentId(String structureType, String structure,
 			String component, List<String> componentIds);
 
-	List<RfiListDTO> getAllRFIs();
-
 	String updateRfi(Long id, RFI_DTO rfiDto);
 
 	boolean assignPersonToClient(AssignPersonDTO obj);
-
+	
+	List<RfiListDTO> getFilteredRFIs(
+	        RfiFilterRequestDto request,
+	        String accessType,
+	        String userId,
+	        List<String> contracts);
+	
+	
 	List<RfiListDTO> getRFIsByCreatedBy(String userId);
 	
-	List<RfiListDTO> getRFIsDyHod(String userId);
 	
-	List<RfiListDTO> getContractorRFIs(List<String> contracts);
 
-	List<RfiListDTO> getRFIsAssignedTo(String userId);
 
 	int countByTotalRfiCreated();
 	
@@ -64,7 +73,6 @@ public interface RFIService {
 	
 	int countByRegularUser(String userId);
 
-	List<RfiListDTO> getRFIsCreatedBy(String createdBy);
 
 //	List<ContractDropdownDTO> getAllowedContractsForUser(String userId);
 
@@ -79,7 +87,6 @@ public interface RFIService {
 	List<String> getContractorUserNamesWithReportingId(String loggedInUserName);
 
 
-	List<RfiListDTO> getRFIsByRepresentative(String userId);
 
 	List<Map<String, Object>> getRegularUsers(String userId);
 
@@ -91,21 +98,63 @@ public interface RFIService {
 	
 	//Filter methods
 	
-	List<String> getRfiProjectsFilter(
+// ===================== FILTER METHODS =====================
+	
+	List<ProjectFilterDto> getRfiProjectsFilter(
 	        String userRole,
 	        String userType,
 	        String userId,
 	        String department,
-	        String contract,
-	        String requestedFormName);
+	        RfiFilterRequestDto request);
 
-	List<String> getRfiContractsFilter(
+
+	List<ContractFilterDto> getRfiContractsFilter(
 	        String userRole,
 	        String userType,
 	        String userId,
 	        String department,
-	        String project,
-	        String requestedFormName);
+	        RfiFilterRequestDto request);
+
+
+	List<StructureFilterDto> getRfiStructuresFilter(
+	        String userRole,
+	        String userType,
+	        String userId,
+	        String department,
+	        RfiFilterRequestDto request);
+
+
+	List<StructureTypeFilterDto> getRfiStructureTypesFilter(
+	        String userRole,
+	        String userType,
+	        String userId,
+	        String department,
+	        RfiFilterRequestDto request);
+
+
+	List<ItemFilterDto> getRfiItemsFilter(
+	        String userRole,
+	        String userType,
+	        String userId,
+	        String department,
+	        RfiFilterRequestDto request);
+
+
+	List<MaterialFilterDto> getRfiMaterialsFilter(
+	        String userRole,
+	        String userType,
+	        String userId,
+	        String department,
+	        RfiFilterRequestDto request);
+
+
+	List<String> getRfiCategoriesFilter(
+	        String userRole,
+	        String userType,
+	        String userId,
+	        String department,
+	        RfiFilterRequestDto request);
+
 
 	List<RfiDescriptionDTO> getRfiTypeDescriptionsByActivity(List<String> activity, String rfitype);
 

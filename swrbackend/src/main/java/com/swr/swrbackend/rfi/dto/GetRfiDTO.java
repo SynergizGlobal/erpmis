@@ -11,6 +11,7 @@ import lombok.NoArgsConstructor;
 @Getter
 public class GetRfiDTO {
 	
+	public String rfiCategory;
 	public String stringRfiId;
 	public Long longRfiId;
 	public Long longRfiValidateId;

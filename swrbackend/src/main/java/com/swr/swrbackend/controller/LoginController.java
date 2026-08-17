@@ -1,5 +1,7 @@
 package com.swr.swrbackend.controller;
 
+import java.util.Map;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +19,7 @@ import com.swr.swrbackend.entity.User;
 import com.swr.swrbackend.service.ILoginService;
 import com.swr.swrbackend.service.IUserService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
 @RestController
@@ -95,4 +98,38 @@ public class LoginController {
 	    	}
 	    	return Boolean.FALSE;
 	    }
+	   
+	   
+	   
+	   
+		@GetMapping("/session-check")
+		public ResponseEntity<?> checkSession(HttpServletRequest request) {
+
+		    HttpSession session = request.getSession(false);
+
+		    if (session == null) {
+		        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+		                .body(Map.of(
+		                        "valid", false,
+		                        "reason", "No active session"
+		                ));
+		    }
+
+		    User user = (User) session.getAttribute("user");
+
+		    if (user == null) {
+		        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+		                .body(Map.of(
+		                        "valid", false,
+		                        "reason", "Session expired"
+		                ));
+		    }
+
+		    return ResponseEntity.ok(Map.of(
+		            "valid", true,
+		            "userId", user.getUserId()
+		    ));
+		}
+		
+		
 }

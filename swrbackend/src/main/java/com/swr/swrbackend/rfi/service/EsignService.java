@@ -5,10 +5,12 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.security.KeyFactory;
 import java.security.MessageDigest;
@@ -16,7 +18,6 @@ import java.security.PrivateKey;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
-import org.bouncycastle.asn1.pkcs.RSAPrivateKey;
 import java.security.spec.RSAPrivateKeySpec;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
@@ -54,8 +55,9 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.xml.security.Init;
 import org.bouncycastle.asn1.ASN1Sequence;
-import org.docx4j.org.apache.xml.security.Init;
+import org.bouncycastle.asn1.pkcs.RSAPrivateKey;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -82,8 +84,8 @@ import com.itextpdf.text.pdf.security.MakeSignature;
 import com.itextpdf.text.pdf.security.PrivateKeySignature;
 import com.swr.swrbackend.rfi.constants.ESignStatus;
 import com.swr.swrbackend.rfi.controller.InspectionController;
-import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.dto.SignedXmlResponse;
+import com.swr.swrbackend.rfi.entity.RFI;
 
 import jakarta.xml.bind.DatatypeConverter;
 
@@ -209,22 +211,230 @@ public class EsignService {
 	    return (X509Certificate) factory.generateCertificate(new ByteArrayInputStream(decoded));
 	}
 
-	public void stampPdfFromXml(String rfiId, String xmlFilePath, String userId,String txnId) throws Exception {
+//	public void stampPdfFromXml(String rfiId, String xmlFilePath, String userId,String txnId) throws Exception {
+//
+//		 File xmlFile = new File(xmlFilePath);
+//		    if (!xmlFile.exists()) {
+//		        throw new RuntimeException("XML not found: " + xmlFilePath);
+//		    }
+//
+//		    String xmlContent = Files.readString(xmlFile.toPath(), StandardCharsets.UTF_8);
+//
+//		    // Extract Base64 Certificate
+//		    String base64Cert = extractCertificateBase64(xmlContent);
+//		    if (base64Cert == null) {
+//		        throw new RuntimeException("UserX509Certificate not found in XML");
+//		    }
+//
+//		    X509Certificate cert = convertBase64ToX509(base64Cert);
+//
+//	    String signerName     = getX509Field(cert, "CN");
+//	    String signerLocation = getX509Field(cert, "ST");
+//	    String signerTaxId    = getX509Field(cert, "SERIALNUMBER");
+//
+//	    if (signerLocation == null) signerLocation = "India";
+//	    if (signerName == null) signerName = "Unknown";
+//
+//	    File pdfDir = new File(pdfStoragePath);
+//	    if (!pdfDir.exists()) pdfDir.mkdirs();
+//	    
+//	    long rfiIdLong = Long.parseLong(rfiId); 
+//
+//		boolean isSave = inspectionService.SaveTxnIdSetEStatusCon(txnId, rfiIdLong, ESignStatus.CON_SUCCESS);
+//
+//
+//	    String pdfPath = pdfDir + "/" + rfiId + ".pdf";
+//	    String stampedPdfPath = pdfDir + "/signed_" + txnId + ".pdf";
+//
+//	    PdfReader reader = new PdfReader(pdfPath);
+//	    FileOutputStream fos = new FileOutputStream(stampedPdfPath);
+//
+//	    PdfStamper stamper = PdfStamper.createSignature(reader, fos, '\0', null, true);
+//	    PdfSignatureAppearance appearance = stamper.getSignatureAppearance();
+//
+//	    Rectangle pageSize = reader.getPageSize(1);
+//	    Rectangle rect = new Rectangle(
+//	        pageSize.getLeft(80),    // little padding from left
+//	        pageSize.getBottom(100), // DSC box bottom
+//	        pageSize.getLeft(280),   // width
+//	        pageSize.getBottom(180)  // DSC box top (higher than label)
+//	    );
+//
+//	    appearance.setReason("Contractor's Representative approval");
+//	    appearance.setLocation("India");
+//
+//	    String signatureText = "Digitally signed by\n"
+//	            + "Name: " + signerName + "\n"
+//	            + "Date: " + new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss z").format(new java.util.Date()) + "\n"
+//	            + "Reason: Contractor's Representative approval\n"
+//	            + "Location: India";
+//
+//	    appearance.setLayer2Text(signatureText);
+//	    appearance.setVisibleSignature(rect, 1, "ContractorSignature");
+//
+//	    byte[] dummySig = new byte[256];
+//	    ExternalSignatureContainer external = new ExternalSignatureContainer() {
+//	        public byte[] sign(InputStream is) { return dummySig; }
+//	        public void modifySigningDictionary(PdfDictionary dic) {}
+//	    };
+//
+//	    MakeSignature.signExternalContainer(appearance, external, dummySig.length);
+//
+//	    stamper.close();
+//	    reader.close();
+//
+//	    System.out.println("PDF stamped successfully → " + stampedPdfPath);
+//	}
+//
+//	public void stampEnggPdfFromXml(String rfiId, String xmlFilePath, String userId) throws Exception {
+//
+//	    File xmlFile = new File(xmlFilePath);
+//	    if (!xmlFile.exists()) throw new RuntimeException("XML not found: " + xmlFilePath);
+//
+//	    String xmlContent = Files.readString(xmlFile.toPath(), StandardCharsets.UTF_8);
+//
+//	    String base64Cert = extractCertificateBase64(xmlContent);
+//	    if (base64Cert == null) {
+//	        throw new RuntimeException("UserX509Certificate not found in XML");
+//	    }
+//
+//	    X509Certificate cert = convertBase64ToX509(base64Cert);
+//
+//	    String signerName     = getX509Field(cert, "CN");
+//	    String signerLocation = getX509Field(cert, "ST");
+//
+//	    if (signerLocation == null) signerLocation = "India";
+//	    if (signerName == null) signerName = "Unknown";
+//
+//	    File pdfDir = new File(pdfStoragePath);
+//	    if (!pdfDir.exists()) pdfDir.mkdirs();
+//
+//	    Long longRfiId = Long.parseLong(rfiId);
+//	    String txnId = inspectionService.getTxnId(longRfiId);
+//
+//	    String inputPdfPath = pdfDir + "/signed_" + txnId + "_temp.pdf";
+//	    String engineerSignedPdfPath = pdfDir + "/signed_engineer_" + txnId + ".pdf";
+//	    String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date());
+//
+//	    String finalPdfPath = pdfDir + "/signed_engineer_" 
+//	            + txnId + "_" + timestamp + "_final.pdf";
+//	    String finalEnggSigned = "signed_engineer_" 
+//	            + txnId + "_" + timestamp + "_final.pdf";
+//	    try {
+//	        // ==============================
+//	        // Step 1: Signature
+//	        // ==============================
+//	        PdfReader reader = new PdfReader(inputPdfPath);
+//	        FileOutputStream fos = new FileOutputStream(engineerSignedPdfPath);
+//
+//	        PdfStamper stamper = PdfStamper.createSignature(reader, fos, '\0', null, true);
+//	        PdfSignatureAppearance appearance = stamper.getSignatureAppearance();
+//
+//	        Rectangle pageSize = reader.getPageSize(1);
+//	        Rectangle rect = new Rectangle(
+//	                pageSize.getRight(280),
+//	                pageSize.getBottom(100),
+//	                pageSize.getRight(80),
+//	                pageSize.getBottom(180)
+//	        );
+//
+//	        String signatureText = "Digitally signed by\n"
+//	                + "Name: " + signerName + "\n"
+//	                + "Date: " + new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss z").format(new java.util.Date()) + "\n"
+//	                + "Reason: Employer's Representative approval\n"
+//	                + "Location: India";
+//
+//	        appearance.setReason("Employer's Representative approval");
+//	        appearance.setLocation("India");
+//	        appearance.setLayer2Text(signatureText);
+//	        appearance.setVisibleSignature(rect, 1, "EngineerSignature");
+//
+//	        byte[] dummySig = new byte[256];
+//	        ExternalSignatureContainer external = new ExternalSignatureContainer() {
+//	            public byte[] sign(InputStream is) { return dummySig; }
+//	            public void modifySigningDictionary(PdfDictionary dic) {}
+//	        };
+//
+//	        MakeSignature.signExternalContainer(appearance, external, dummySig.length);
+//
+//	        stamper.close();
+//	        reader.close();
+//
+//	        System.out.println("PDF stamped → " + engineerSignedPdfPath);
+//
+//	        // ==============================
+//	        // Step 2: Disclaimer
+//	        // ==============================
+//	        RFI rfi = inspectionService.updateRFIIdTxnId(txnId,finalEnggSigned, "Engineer");
+//
+//	        String today = LocalDate.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
+//
+//	        PdfReader reader2 = new PdfReader(engineerSignedPdfPath);
+//	        PdfStamper stamper2 = new PdfStamper(reader2, new FileOutputStream(finalPdfPath));
+//
+//	        String disclaimerText = buildDisclaimer(rfi, true, today);
+//
+//	        for (int i = 2; i <= reader2.getNumberOfPages(); i++) {
+//	            PdfContentByte canvas = stamper2.getOverContent(i);
+//
+//	            ColumnText ct = new ColumnText(canvas);
+//	            ct.setSimpleColumn(50f, 12f, reader2.getPageSize(i).getWidth() - 50f, 52f);
+//	            ct.setAlignment(Element.ALIGN_CENTER);
+//	            ct.setText(new Phrase(disclaimerText, new Font(Font.FontFamily.HELVETICA, 8)));
+//	            ct.go();
+//	        }
+//
+//	        stamper2.close();
+//	        reader2.close();
+//
+//	        System.out.println("Final PDF → " + finalPdfPath);
+//
+//	        inspectionService.SaveEngStatus(longRfiId, ESignStatus.ENGG_SUCCESS);
+//
+//	    } finally {
+//
+//
+//	        try {
+//	            File tempFile = new File(inputPdfPath);
+//	            File intermediateFile = new File(engineerSignedPdfPath);
+//
+//	            if (tempFile.exists()) {
+//	                boolean deleted = tempFile.delete();
+////	                System.out.println("Temp file deleted: " + deleted);
+////	                if (!deleted) tempFile.deleteOnExit();
+//	            }
+//
+//	            if (intermediateFile.exists()) {
+//	                boolean deleted = intermediateFile.delete();
+////	                System.out.println("Intermediate file deleted: " + deleted);
+////	                if (!deleted) intermediateFile.deleteOnExit();
+//	            }
+//
+//	        } catch (Exception e) {
+////	            System.out.println("Cleanup failed: " + e.getMessage());
+//	        }
+//	    }
+//	}
+	
+	
+	
+	
+	
+	public void stampPdfFromXml(String rfiId, String xmlFilePath, String userId, String txnId) throws Exception {
 
-		 File xmlFile = new File(xmlFilePath);
-		    if (!xmlFile.exists()) {
-		        throw new RuntimeException("XML not found: " + xmlFilePath);
-		    }
+	    File xmlFile = new File(xmlFilePath);
+	    if (!xmlFile.exists()) {
+	        throw new RuntimeException("XML not found: " + xmlFilePath);
+	    }
 
-		    String xmlContent = Files.readString(xmlFile.toPath(), StandardCharsets.UTF_8);
+	    String xmlContent = Files.readString(xmlFile.toPath(), StandardCharsets.UTF_8);
 
-		    // Extract Base64 Certificate
-		    String base64Cert = extractCertificateBase64(xmlContent);
-		    if (base64Cert == null) {
-		        throw new RuntimeException("UserX509Certificate not found in XML");
-		    }
+	    String base64Cert = extractCertificateBase64(xmlContent);
+	    if (base64Cert == null) {
+	        throw new RuntimeException("UserX509Certificate not found in XML");
+	    }
 
-		    X509Certificate cert = convertBase64ToX509(base64Cert);
+	    X509Certificate cert = convertBase64ToX509(base64Cert);
 
 	    String signerName     = getX509Field(cert, "CN");
 	    String signerLocation = getX509Field(cert, "ST");
@@ -235,53 +445,92 @@ public class EsignService {
 
 	    File pdfDir = new File(pdfStoragePath);
 	    if (!pdfDir.exists()) pdfDir.mkdirs();
-	    
-	    long rfiIdLong = Long.parseLong(rfiId); 
 
-		boolean isSave = inspectionService.SaveTxnIdSetEStatusCon(txnId, rfiIdLong, ESignStatus.CON_SUCCESS);
-
+	    long rfiIdLong = Long.parseLong(rfiId);
 
 	    String pdfPath = pdfDir + "/" + rfiId + ".pdf";
 	    String stampedPdfPath = pdfDir + "/signed_" + txnId + ".pdf";
 
-	    PdfReader reader = new PdfReader(pdfPath);
-	    FileOutputStream fos = new FileOutputStream(stampedPdfPath);
+	    File sourcePdf = new File(pdfPath);
+	    if (!sourcePdf.exists()) {
+	        throw new RuntimeException("Source PDF not found: " + pdfPath);
+	    }
 
-	    PdfStamper stamper = PdfStamper.createSignature(reader, fos, '\0', null, true);
-	    PdfSignatureAppearance appearance = stamper.getSignatureAppearance();
+	    // 🔑 FIX: read the source PDF into memory as a byte[] instead of passing
+	    // the file path string directly to PdfReader. iText 5's PdfReader(String)
+	    // constructor defaults to a MEMORY-MAPPED file source on Windows, and
+	    // Java does not guarantee that mapping is released just because close()
+	    // was called — it lingers until a GC cycle finalizes the MappedByteBuffer.
+	    // That's what caused: "The requested operation cannot be performed on a
+	    // file with a user-mapped section open" on subsequent writes/deletes.
+	    // Using PdfReader(byte[]) avoids any OS-level file handle/mapping entirely.
+	    byte[] sourcePdfBytes = Files.readAllBytes(sourcePdf.toPath());
 
-	    Rectangle pageSize = reader.getPageSize(1);
-	    Rectangle rect = new Rectangle(
-	        pageSize.getLeft(80),    // little padding from left
-	        pageSize.getBottom(100), // DSC box bottom
-	        pageSize.getLeft(280),   // width
-	        pageSize.getBottom(180)  // DSC box top (higher than label)
-	    );
+	    PdfReader reader = null;
+	    FileOutputStream fos = null;
+	    try {
+	        reader = new PdfReader(sourcePdfBytes);
+	        fos = new FileOutputStream(stampedPdfPath);
 
-	    appearance.setReason("Contractor's Representative approval");
-	    appearance.setLocation("India");
+	        PdfStamper stamper = PdfStamper.createSignature(reader, fos, '\0', null, true);
+	        PdfSignatureAppearance appearance = stamper.getSignatureAppearance();
 
-	    String signatureText = "Digitally signed by\n"
-	            + "Name: " + signerName + "\n"
-	            + "Date: " + new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss z").format(new java.util.Date()) + "\n"
-	            + "Reason: Contractor's Representative approval\n"
-	            + "Location: India";
+	        Rectangle pageSize = reader.getPageSize(1);
+	        Rectangle rect = new Rectangle(
+	            pageSize.getLeft(80),
+	            pageSize.getBottom(100),
+	            pageSize.getLeft(280),
+	            pageSize.getBottom(180)
+	        );
 
-	    appearance.setLayer2Text(signatureText);
-	    appearance.setVisibleSignature(rect, 1, "ContractorSignature");
+	        appearance.setReason("Contractor's Representative approval");
+	        appearance.setLocation("India");
 
-	    byte[] dummySig = new byte[256];
-	    ExternalSignatureContainer external = new ExternalSignatureContainer() {
-	        public byte[] sign(InputStream is) { return dummySig; }
-	        public void modifySigningDictionary(PdfDictionary dic) {}
-	    };
+	        String signatureText = "Digitally signed by\n"
+	                + "Name: " + signerName + "\n"
+	                + "Date: " + new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss z").format(new java.util.Date()) + "\n"
+	                + "Reason: Contractor's Representative approval\n"
+	                + "Location: India";
 
-	    MakeSignature.signExternalContainer(appearance, external, dummySig.length);
+	        appearance.setLayer2Text(signatureText);
+	        appearance.setVisibleSignature(rect, 1, "ContractorSignature");
 
-	    stamper.close();
-	    reader.close();
+	        byte[] dummySig = new byte[256];
+	        ExternalSignatureContainer external = new ExternalSignatureContainer() {
+	            public byte[] sign(InputStream is) { return dummySig; }
+	            public void modifySigningDictionary(PdfDictionary dic) {}
+	        };
 
-	    System.out.println("PDF stamped successfully → " + stampedPdfPath);
+	        MakeSignature.signExternalContainer(appearance, external, dummySig.length);
+
+	        // stamper.close() flushes and finalizes the signed content into fos,
+	        // AND internally closes fos for you.
+	        stamper.close();
+
+	        System.out.println("PDF stamped successfully → " + stampedPdfPath);
+
+	    } finally {
+	        // fos is already closed by stamper.close() above in the success path,
+	        // but if an exception was thrown BEFORE stamper.close() ran, fos may
+	        // still be open — so we still guard-close it here too.
+	        if (fos != null) {
+	            try { fos.close(); } catch (IOException ignored) {}
+	        }
+	        if (reader != null) {
+	            reader.close();
+	        }
+	    }
+
+	    // Only mark DB status success AFTER the signed PDF is confirmed written to disk.
+	    File stampedFile = new File(stampedPdfPath);
+	    if (!stampedFile.exists() || stampedFile.length() == 0) {
+	        throw new RuntimeException("Stamped PDF was not created correctly: " + stampedPdfPath);
+	    }
+
+	    boolean isSave = inspectionService.SaveTxnIdSetEStatusCon(txnId, rfiIdLong, ESignStatus.CON_SUCCESS);
+	    if (!isSave) {
+	        throw new RuntimeException("PDF stamped successfully, but failed to update RFI status in database.");
+	    }
 	}
 
 	public void stampEnggPdfFromXml(String rfiId, String xmlFilePath, String userId) throws Exception {
@@ -310,109 +559,152 @@ public class EsignService {
 	    Long longRfiId = Long.parseLong(rfiId);
 	    String txnId = inspectionService.getTxnId(longRfiId);
 
+	    if (txnId == null || txnId.isBlank()) {
+	        throw new RuntimeException("No transaction ID found for RFI: " + rfiId);
+	    }
+
 	    String inputPdfPath = pdfDir + "/signed_" + txnId + "_temp.pdf";
 	    String engineerSignedPdfPath = pdfDir + "/signed_engineer_" + txnId + ".pdf";
 	    String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date());
 
-	    String finalPdfPath = pdfDir + "/signed_engineer_" 
-	            + txnId + "_" + timestamp + "_final.pdf";
-	    String finalEnggSigned = "signed_engineer_" 
-	            + txnId + "_" + timestamp + "_final.pdf";
+	    String finalPdfPath = pdfDir + "/signed_engineer_" + txnId + "_" + timestamp + "_final.pdf";
+	    String finalEnggSigned = "signed_engineer_" + txnId + "_" + timestamp + "_final.pdf";
+
+	    File inputPdf = new File(inputPdfPath);
+	    if (!inputPdf.exists()) {
+	        throw new RuntimeException("Engineer-uploaded PDF not found (expected from uploadPdf/Engg step): " + inputPdfPath);
+	    }
+
 	    try {
-	        // ==============================
-	        // Step 1: Signature
-	        // ==============================
-	        PdfReader reader = new PdfReader(inputPdfPath);
-	        FileOutputStream fos = new FileOutputStream(engineerSignedPdfPath);
 
-	        PdfStamper stamper = PdfStamper.createSignature(reader, fos, '\0', null, true);
-	        PdfSignatureAppearance appearance = stamper.getSignatureAppearance();
+	        byte[] inputPdfBytes = Files.readAllBytes(inputPdf.toPath());
 
-	        Rectangle pageSize = reader.getPageSize(1);
-	        Rectangle rect = new Rectangle(
-	                pageSize.getRight(280),
-	                pageSize.getBottom(100),
-	                pageSize.getRight(80),
-	                pageSize.getBottom(180)
-	        );
+	        PdfReader reader = null;
+	        FileOutputStream fos = null;
+	        try {
+	            reader = new PdfReader(inputPdfBytes);
+	            fos = new FileOutputStream(engineerSignedPdfPath);
 
-	        String signatureText = "Digitally signed by\n"
-	                + "Name: " + signerName + "\n"
-	                + "Date: " + new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss z").format(new java.util.Date()) + "\n"
-	                + "Reason: Employer's Representative approval\n"
-	                + "Location: India";
+	            PdfStamper stamper = PdfStamper.createSignature(reader, fos, '\0', null, true);
+	            PdfSignatureAppearance appearance = stamper.getSignatureAppearance();
 
-	        appearance.setReason("Employer's Representative approval");
-	        appearance.setLocation("India");
-	        appearance.setLayer2Text(signatureText);
-	        appearance.setVisibleSignature(rect, 1, "EngineerSignature");
+	            Rectangle pageSize = reader.getPageSize(1);
+	            Rectangle rect = new Rectangle(
+	                    pageSize.getRight(280),
+	                    pageSize.getBottom(100),
+	                    pageSize.getRight(80),
+	                    pageSize.getBottom(180)
+	            );
 
-	        byte[] dummySig = new byte[256];
-	        ExternalSignatureContainer external = new ExternalSignatureContainer() {
-	            public byte[] sign(InputStream is) { return dummySig; }
-	            public void modifySigningDictionary(PdfDictionary dic) {}
-	        };
+	            String signatureText = "Digitally signed by\n"
+	                    + "Name: " + signerName + "\n"
+	                    + "Date: " + new java.text.SimpleDateFormat("yyyy.MM.dd HH:mm:ss z").format(new java.util.Date()) + "\n"
+	                    + "Reason: Employer's Representative approval\n"
+	                    + "Location: India";
 
-	        MakeSignature.signExternalContainer(appearance, external, dummySig.length);
+	            appearance.setReason("Employer's Representative approval");
+	            appearance.setLocation("India");
+	            appearance.setLayer2Text(signatureText);
+	            appearance.setVisibleSignature(rect, 1, "EngineerSignature");
 
-	        stamper.close();
-	        reader.close();
+	            byte[] dummySig = new byte[256];
+	            ExternalSignatureContainer external = new ExternalSignatureContainer() {
+	                public byte[] sign(InputStream is) { return dummySig; }
+	                public void modifySigningDictionary(PdfDictionary dic) {}
+	            };
 
-	        System.out.println("PDF stamped → " + engineerSignedPdfPath);
+	            MakeSignature.signExternalContainer(appearance, external, dummySig.length);
+	            stamper.close(); // also closes fos internally on success
+
+	            System.out.println("PDF stamped → " + engineerSignedPdfPath);
+
+	        } finally {
+	            if (fos != null) {
+	                try { fos.close(); } catch (IOException ignored) {}
+	            }
+	            if (reader != null) {
+	                reader.close();
+	            }
+	        }
 
 	        // ==============================
 	        // Step 2: Disclaimer
 	        // ==============================
-	        RFI rfi = inspectionService.updateRFIIdTxnId(txnId,finalEnggSigned, "Engineer");
-
+	        RFI rfi = inspectionService.updateRFIIdTxnId(txnId, finalEnggSigned, "Engineer");
 	        String today = LocalDate.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
-
-	        PdfReader reader2 = new PdfReader(engineerSignedPdfPath);
-	        PdfStamper stamper2 = new PdfStamper(reader2, new FileOutputStream(finalPdfPath));
-
 	        String disclaimerText = buildDisclaimer(rfi, true, today);
 
-	        for (int i = 2; i <= reader2.getNumberOfPages(); i++) {
-	            PdfContentByte canvas = stamper2.getOverContent(i);
+	        // 🔑 Same byte[] fix for step 2 — avoids memory-mapping
+	        // signed_engineer_<txnId>.pdf, which would otherwise stay
+	        // OS-locked after this method's own cleanup tries to delete it below.
+	        byte[] engSignedBytes = Files.readAllBytes(Paths.get(engineerSignedPdfPath));
 
-	            ColumnText ct = new ColumnText(canvas);
-	            ct.setSimpleColumn(50f, 12f, reader2.getPageSize(i).getWidth() - 50f, 52f);
-	            ct.setAlignment(Element.ALIGN_CENTER);
-	            ct.setText(new Phrase(disclaimerText, new Font(Font.FontFamily.HELVETICA, 8)));
-	            ct.go();
+	        PdfReader reader2 = null;
+	        FileOutputStream fos2 = null;
+	        try {
+	            reader2 = new PdfReader(engSignedBytes);
+	            fos2 = new FileOutputStream(finalPdfPath);
+
+	            PdfStamper stamper2 = new PdfStamper(reader2, fos2);
+
+	            for (int i = 2; i <= reader2.getNumberOfPages(); i++) {
+	                PdfContentByte canvas = stamper2.getOverContent(i);
+
+	                ColumnText ct = new ColumnText(canvas);
+	                ct.setSimpleColumn(50f, 12f, reader2.getPageSize(i).getWidth() - 50f, 52f);
+	                ct.setAlignment(Element.ALIGN_CENTER);
+	                ct.setText(new Phrase(disclaimerText, new Font(Font.FontFamily.HELVETICA, 8)));
+	                ct.go();
+	            }
+
+	            stamper2.close(); // also closes fos2 internally on success
+	            System.out.println("Final PDF → " + finalPdfPath);
+
+	        } finally {
+	            if (fos2 != null) {
+	                try { fos2.close(); } catch (IOException ignored) {}
+	            }
+	            if (reader2 != null) {
+	                reader2.close();
+	            }
 	        }
 
-	        stamper2.close();
-	        reader2.close();
-
-	        System.out.println("Final PDF → " + finalPdfPath);
+	        File finalFile = new File(finalPdfPath);
+	        if (!finalFile.exists() || finalFile.length() == 0) {
+	            throw new RuntimeException("Final engineer-signed PDF was not created correctly: " + finalPdfPath);
+	        }
 
 	        inspectionService.SaveEngStatus(longRfiId, ESignStatus.ENGG_SUCCESS);
 
 	    } finally {
-
-
 	        try {
 	            File tempFile = new File(inputPdfPath);
 	            File intermediateFile = new File(engineerSignedPdfPath);
 
+	            // Now that neither file was ever memory-mapped by PdfReader,
+	            // these deletes should succeed reliably instead of intermittently
+	            // failing with a lingering OS-level lock.
 	            if (tempFile.exists()) {
 	                boolean deleted = tempFile.delete();
-//	                System.out.println("Temp file deleted: " + deleted);
-//	                if (!deleted) tempFile.deleteOnExit();
+	                if (!deleted) {
+	                    System.err.println("WARNING: could not delete temp file (possibly still locked): " + tempFile.getAbsolutePath());
+	                }
 	            }
 
 	            if (intermediateFile.exists()) {
 	                boolean deleted = intermediateFile.delete();
-//	                System.out.println("Intermediate file deleted: " + deleted);
-//	                if (!deleted) intermediateFile.deleteOnExit();
+	                if (!deleted) {
+	                    System.err.println("WARNING: could not delete intermediate file (possibly still locked): " + intermediateFile.getAbsolutePath());
+	                }
 	            }
 
 	        } catch (Exception e) {
-//	            System.out.println("Cleanup failed: " + e.getMessage());
+	            System.err.println("Cleanup failed: " + e.getMessage());
 	        }
 	    }
 	}
+	
+	
 
 	/* ********************************************************************
 	   Extract field from DN
@@ -657,8 +949,8 @@ public class EsignService {
 
 	        String xml = "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" "
 	                + "ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" "
-				    + "responseUrl=\"https://pmis-wcrindianrailways.org/rfiSystem/rfi/signedResponse\">"
-//	                + "responseUrl=\"https://localhost:8443/rfiSystem_qa/rfi/signedResponse\">"
+				    + "responseUrl=\"http://115.124.125.151:8444/swrpmis/rfiSystem/rfi/signedResponse\">"
+//	                + "responseUrl=\"https://localhost:8443/rfiSystem/rfi/signedResponse\">"
 
 	                + "<Docs>"
 	                + "<InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Image only\">" + documentHash + "</InputHash>"
@@ -1012,14 +1304,14 @@ public class EsignService {
 
 		private String generateEsignXmlRequest(String documentHash, String sc, String txnId) {
 		    String ts = getCurrentTimestampIST();
-//		    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"https://localhost:8443/rfi/signedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
-		    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"https://pmis-wcrindianrailways.org/rfiSystem/rfi/signedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
+///		    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"https://localhost:8443/rfi/signedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
+		    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"http://115.124.125.151:8444/swrpmis/rfiSystem/rfi/signedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
 		}
 		
 	private String generateEngEsignXmlRequest(String documentHash, String sc, String txnId) {
 	    String ts = getCurrentTimestampIST();
 //	    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"https://localhost:8443/rfi/engineerSignedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
-	    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"https://syntrackpro.com/rfiSystem/rfi/engineerSignedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
+	    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"http://115.124.125.151:8444/swrpmis/rfiSystem/rfi/engineerSignedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
 	}	
 	
 	public String generateSignedXMLRequest(String xmlContent, String privateKeyString) {
@@ -1074,10 +1366,6 @@ public class EsignService {
 
         return dateFormat.format(Calendar.getInstance().getTime());
     }
-	
-	
-	//Need to work on these.. 
-	
 	
 	private PrivateKey loadPrivateKeyFromString(String privateKeyString) throws Exception {
 	    try {

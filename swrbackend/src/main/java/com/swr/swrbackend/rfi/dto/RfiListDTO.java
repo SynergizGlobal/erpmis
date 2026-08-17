@@ -4,11 +4,19 @@ public interface RfiListDTO {
 
     Long getId();
 
+    String getRfiCategory();
+
     String getRfi_Id();
 
-    String getProject();
+    String getProjectName();
 
     String getStructure();
+
+    String getStructureType();
+
+    Integer getItem();
+
+    String getMaterials();
 
     String getElement();
 
@@ -20,7 +28,6 @@ public interface RfiListDTO {
 
     String getRfiDescription();
 
-    // Corrected from getdateOfSubmission()
     String getDateOfSubmission();
 
     String getContractorSubmittedOn();
@@ -35,19 +42,15 @@ public interface RfiListDTO {
 
     String getAction();
 
-    String getImgClient();
-
-    String getImgContractor();
-
     String getNameOfRepresentative();
-
-    Boolean getRepresentativeReportingToContractor();
 
     String getMeasurementType();
 
     Double getTotalQty();
 
     String getContractId();
+
+    String getContractName();
 
     String getTestResCon();
 
@@ -56,8 +59,4 @@ public interface RfiListDTO {
     String getDateOfInspection();
 
     String getTimeOfInspection();
-
-    String getProjectName();
-
-    String getContractName();
 }

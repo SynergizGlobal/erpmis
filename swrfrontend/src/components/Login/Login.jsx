@@ -108,6 +108,7 @@ export default function Login() {
         localStorage.setItem("designation", data.designation);
 		localStorage.setItem("userRoleNameFk", data.userRoleNameFk);
 		localStorage.setItem("userTypeFk", data.userTypeFk);
+		localStorage.setItem("departmentFk", data.departmentFk);
         
 
         window.location.href = "/swrpmis/home";
