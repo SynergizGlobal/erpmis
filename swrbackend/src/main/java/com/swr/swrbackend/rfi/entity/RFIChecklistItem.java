@@ -29,7 +29,6 @@ public class RFIChecklistItem {
     @JoinColumn(name = "rfi_id_fk", referencedColumnName = "id")
     @JsonBackReference
     @ToString.Exclude
-    @JsonIgnore
     private RFI rfi;
     
     

@@ -10,6 +10,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class RfiDescriptionDTO {
+	
+	 private int id;
 
 	private String rfiDescription;
 	private String pmisCalc;

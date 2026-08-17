@@ -2946,7 +2946,78 @@ public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
 			throw new Exception(e);
 		}
 		return objsList;
-	}	
+	}
+
+	@Override
+	public List<StripChart> getP6ActivityScopeDetails(StripChart obj) throws Exception {
+	    Connection connection = null;
+	    PreparedStatement statement = null;
+	    ResultSet resultSet = null;
+	    List<StripChart> objsList = new ArrayList<StripChart>();
+	    StripChart sobj = null;
+	    try {
+	        connection = dataSource.getConnection();
+
+	        String qry = "select distinct p6_activity_id as p6_activity_id,"
+	                + "p6_activity_name as strip_chart_activity_name,"
+	                + "unit as unit,"
+	                + "scope as scope,"
+	                + "completed as completed "
+	                + "from p6_activities a "
+	                + "left join structure s on s.structure_id = a.structure_id_fk "
+	                + "where a.contract_id_fk = ? and structure_type_fk = ? and structure = ? and component = ?";
+
+	        if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_component_id())) {
+	            qry = qry + " and component_id = ?";
+	        }
+	        if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_line_id_fk())) {
+	            qry = qry + " and line = ?";
+	        }
+	        if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_section_name())) {
+	            qry = qry + " and section = ?";
+	        }
+	        if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_activity_name())) {
+	            qry = qry + " and p6_activity_name = ?";
+	        }
+
+	        statement = connection.prepareStatement(qry);
+	        int i = 1;
+	        statement.setString(i++,obj.getContract_id_fk());
+	        statement.setString(i++,obj.getStructure_type_fk());
+	        statement.setString(i++,obj.getStrip_chart_structure_id_fk());
+	        statement.setString(i++,obj.getStrip_chart_component());
+
+	        if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_component_id())) {
+	            statement.setString(i++,obj.getStrip_chart_component_id());
+	        }
+	        if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_line_id_fk())) {
+	            statement.setString(i++,obj.getStrip_chart_line_id_fk());
+	        }
+	        if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_section_name())) {
+	            statement.setString(i++,obj.getStrip_chart_section_name());
+	        }
+	        if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_activity_name())) {
+	            statement.setString(i++,obj.getStrip_chart_activity_name());
+	        }
+
+	        resultSet = statement.executeQuery();
+	        while(resultSet.next()) {
+	            sobj = new StripChart();
+	            sobj.setStrip_chart_activity_id(resultSet.getString("p6_activity_id"));
+	            sobj.setStrip_chart_activity_name(resultSet.getString("strip_chart_activity_name"));
+	            sobj.setUnit(resultSet.getString("unit"));
+	            sobj.setScope(resultSet.getString("scope"));
+	            sobj.setCompleted(resultSet.getString("completed"));
+	            objsList.add(sobj);
+	        }
+
+	    }catch(Exception e){
+	        throw new Exception(e);
+	    }finally {
+	        DBConnectionHandler.closeJDBCResoucrs(connection, statement, resultSet);
+	    }
+	    return objsList;
+	}
 
 }
 

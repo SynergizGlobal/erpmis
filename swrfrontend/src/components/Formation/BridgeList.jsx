@@ -15,7 +15,7 @@ export default function BridgeList() {
   const [all, setAll] = useState([]);
   const [loadError, setLoadError] = useState(null);
   const [query, setQuery] = useState("");
-  const [openName, setOpenName] = useState(null); // name of bridge in the open drawer
+  const [openName, setOpenName] = useState(null); 
   const [detail, setDetail] = useState(null);
   const [detailError, setDetailError] = useState(null);
 
@@ -46,7 +46,6 @@ export default function BridgeList() {
       .catch((e) => setDetailError(e.message));
   }, [openName]);
 
-  // derive a generator config from the real progress + render the elevation, same as openDetail() did
   const derived = useMemo(() => {
     if (!detail) return null;
     const comps = arr(detail.components);
@@ -89,7 +88,7 @@ export default function BridgeList() {
     setBridgeSelection({
       sel: { ...derived.sel, project: detail.project, contract: detail.contract },
       cfg: config,
-      progress: null, // this list has no per-element % -> demo/time series, not stale formation data
+      progress: null, 
       progressRows: null,
       returnTo: "/swrpmis/bridges",
     });

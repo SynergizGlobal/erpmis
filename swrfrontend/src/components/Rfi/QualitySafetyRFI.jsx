@@ -1,6 +1,166 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import styles from "./QualitySafetyRFI.module.css";
 import { API_BASE_URL } from "../../config";
+
+// rfi_enclosure_master columns: id, action, encloser_name, check_list_title,
+// rfi_category. Chip label prefers check_list_title, falls back to
+// encloser_name (check_list_title is NULL for every current row).
+function getEnclosureId(e) {
+    const id = e.id ?? e.enclosureId ?? e.enclosure_id ?? e.encloserId ?? e.encloser_id;
+    return id === undefined || id === null ? "" : String(id);
+}
+
+function getEnclosureLabel(e) {
+    return (
+        e.checkListTitle ?? e.check_list_title ?? e.checklist_title ??
+        e.encloserName ?? e.encloser_name ?? e.enclosure_name ??
+        getEnclosureId(e)
+    );
+}
+
+function getRfiDescriptionId(d, idx) {
+    const id = d.id ?? d.rfiDescriptionId ?? d.rfi_description_id ?? d.descriptionId ?? d.description_id;
+    if (id === undefined || id === null || id === "") {
+        // eslint-disable-next-line no-console
+        console.warn(
+            "RFI description object has no recognizable id field. Falling back to array index. Raw object:",
+            d
+        );
+        return `idx-${idx}`;
+    }
+    return String(id);
+}
+
+// Chip-style multi-select, styled inline (this file uses plain "form-field"
+// / "form-control" classes rather than a CSS-module design system like
+// WorkRFI.module.css, so inline styles keep it self-contained without
+// needing to guess at this file's real global CSS).
+function TagMultiSelect({ options, selectedKeys, onToggle, onClearAll, placeholder, disabled, emptyLabel }) {
+    const [open, setOpen] = useState(false);
+    const containerRef = useRef(null);
+
+    useEffect(() => {
+        function handleClickOutside(e) {
+            if (containerRef.current && !containerRef.current.contains(e.target)) {
+                setOpen(false);
+            }
+        }
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
+    }, []);
+
+    const selectedOptions = selectedKeys
+        .map(key => options.find(o => o.key === key))
+        .filter(Boolean);
+    const remainingOptions = options.filter(o => !selectedKeys.includes(o.key));
+
+    return (
+        <div ref={containerRef} style={{ position: "relative" }}>
+            <div
+                onClick={() => !disabled && setOpen(o => !o)}
+                style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: 6,
+                    minHeight: 36,
+                    padding: "4px 8px",
+                    border: `1px solid ${open ? "#3b82f6" : "#cbd5e1"}`,
+                    borderRadius: 6,
+                    background: disabled ? "#f1f5f9" : "#fff",
+                    cursor: disabled ? "not-allowed" : "text",
+                    boxShadow: open ? "0 0 0 3px rgba(59,130,246,0.15)" : "none",
+                }}
+            >
+                {selectedOptions.length === 0 && (
+                    <span style={{ color: "#94a3b8", fontSize: 14, padding: "0 4px" }}>
+                        {placeholder}
+                    </span>
+                )}
+                {selectedOptions.map(opt => (
+                    <span
+                        key={opt.key}
+                        style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 6,
+                            background: "#e2e8f0",
+                            color: "#1e293b",
+                            borderRadius: 4,
+                            padding: "3px 6px",
+                            fontSize: 13,
+                        }}
+                    >
+                        {opt.label}
+                        <span
+                            role="button"
+                            aria-label={`Remove ${opt.label}`}
+                            onClick={e => {
+                                e.stopPropagation();
+                                if (!disabled) onToggle(opt.key);
+                            }}
+                            style={{ cursor: disabled ? "not-allowed" : "pointer", fontWeight: "bold", lineHeight: 1 }}
+                        >
+                            ✕
+                        </span>
+                    </span>
+                ))}
+
+                <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
+                    {selectedOptions.length > 0 && !disabled && (
+                        <span
+                            role="button"
+                            aria-label="Clear all"
+                            onClick={e => {
+                                e.stopPropagation();
+                                onClearAll();
+                            }}
+                            style={{ cursor: "pointer", color: "#64748b", fontWeight: "bold" }}
+                        >
+                            ✕
+                        </span>
+                    )}
+                    <span style={{ color: "#94a3b8", fontSize: 11 }}>▾</span>
+                </span>
+            </div>
+
+            {open && !disabled && (
+                <div
+                    style={{
+                        position: "absolute",
+                        zIndex: 20,
+                        top: "calc(100% + 4px)",
+                        left: 0,
+                        right: 0,
+                        maxHeight: 220,
+                        overflowY: "auto",
+                        background: "#fff",
+                        border: "1px solid #cbd5e1",
+                        borderRadius: 6,
+                        boxShadow: "0 6px 16px rgba(15,23,42,0.12)",
+                    }}
+                >
+                    {remainingOptions.length === 0 && (
+                        <div style={{ padding: "8px 10px", fontSize: 13, color: "#94a3b8" }}>
+                            {emptyLabel || "No more options"}
+                        </div>
+                    )}
+                    {remainingOptions.map(opt => (
+                        <div
+                            key={opt.key}
+                            onClick={() => onToggle(opt.key)}
+                            style={{ padding: "8px 10px", fontSize: 14, cursor: "pointer" }}
+                            onMouseEnter={e => (e.currentTarget.style.background = "#f1f5f9")}
+                            onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
+                        >
+                            {opt.label}
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
 
 export default function QualitySafetyRFI() {
 
@@ -8,6 +168,11 @@ export default function QualitySafetyRFI() {
     const [contracts, setContracts] = useState([]);
     const [structureTypes, setStructureTypes] = useState([]);
     const [rfiDescriptions, setRfiDescriptions] = useState([]);
+    const [selectedRfiDescriptions, setSelectedRfiDescriptions] = useState([]);
+
+    const [enclosures, setEnclosures] = useState([]);
+    const [selectedEnclosures, setSelectedEnclosures] = useState([]);
+
     const [rfiTypes, setRfiTypes] = useState([]);
     const [contractorReps, setContractorReps] = useState([]);
 
@@ -15,7 +180,6 @@ export default function QualitySafetyRFI() {
         project: "",
         contract: "",
         structureType: "",
-        rfiDescription: "",
         action: "",
         typeOfRfi: "",
         contractorRepresentative: "",
@@ -43,6 +207,16 @@ export default function QualitySafetyRFI() {
                 setContractorReps(Array.isArray(reps) ? reps : []);
             })
             .catch(err => console.error(err));
+
+        // Enclosures master list (rfi_enclosure_master). NOTE: this combined
+        // Quality/Safety page has no visible way to distinguish which of
+        // the two RfiCategory values (QUALITY vs SAFETY) a given submission
+        // belongs to -- using QUALITY as a placeholder rfiCategory filter
+        // here. See the note at the end of this response.
+        fetch(`${API_BASE_URL}/rfi/api/enclosures?rfiCategory=QUALITY`, { credentials: "include" })
+            .then(r => r.json())
+            .then(data => setEnclosures(Array.isArray(data) ? data : []))
+            .catch(() => setEnclosures([]));
     }, []);
 
     // Structure Type -> RFI Description options (Quality/Safety RFI
@@ -50,6 +224,7 @@ export default function QualitySafetyRFI() {
     useEffect(() => {
         if (!form.structureType) {
             setRfiDescriptions([]);
+            setSelectedRfiDescriptions([]);
             return;
         }
         fetch(`${API_BASE_URL}/rfi/api/rfiDescriptions?structureTypeId=${form.structureType}`)
@@ -58,11 +233,25 @@ export default function QualitySafetyRFI() {
             .catch(() => setRfiDescriptions([]));
     }, [form.structureType]);
 
+    const handleRfiDescriptionToggle = (idStr) => {
+        setSelectedRfiDescriptions(prev =>
+            prev.includes(idStr) ? prev.filter(id => id !== idStr) : [...prev, idStr]
+        );
+    };
+    const clearAllRfiDescriptions = () => setSelectedRfiDescriptions([]);
+
+    const handleEnclosureToggle = (idStr) => {
+        setSelectedEnclosures(prev =>
+            prev.includes(idStr) ? prev.filter(id => id !== idStr) : [...prev, idStr]
+        );
+    };
+    const clearAllEnclosures = () => setSelectedEnclosures([]);
+
     const handleChange = (field, value) => {
         setForm(prev => {
             const next = { ...prev, [field]: value };
             if (field === "structureType") {
-                next.rfiDescription = "";
+                setSelectedRfiDescriptions([]);
             }
             return next;
         });
@@ -73,7 +262,6 @@ export default function QualitySafetyRFI() {
             project: "",
             contract: "",
             structureType: "",
-            rfiDescription: "",
             action: "",
             typeOfRfi: "",
             contractorRepresentative: "",
@@ -82,6 +270,8 @@ export default function QualitySafetyRFI() {
             dateOfInspection: "",
             description: "",
         });
+        setSelectedRfiDescriptions([]);
+        setSelectedEnclosures([]);
     };
 
     const handleCreate = async () => {
@@ -89,10 +279,20 @@ export default function QualitySafetyRFI() {
             alert("Please select Project and Contract before creating the RFI.");
             return;
         }
-        if (!form.rfiDescription) {
-            alert("Please select an RFI Description.");
+        if (selectedRfiDescriptions.length === 0) {
+            alert("Please select at least one RFI Description.");
             return;
         }
+        if (selectedEnclosures.length === 0) {
+            alert("Please select at least one Enclosure.");
+            return;
+        }
+
+        const payload = {
+            ...form,
+            rfiDescriptions: selectedRfiDescriptions,
+            enclosures: selectedEnclosures,
+        };
 
         setSaving(true);
         try {
@@ -100,7 +300,7 @@ export default function QualitySafetyRFI() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 credentials: "include",
-                body: JSON.stringify(form),
+                body: JSON.stringify(payload),
             });
             if (!res.ok) throw new Error("Failed to create RFI");
             alert("Quality/Safety RFI created successfully.");
@@ -183,19 +383,33 @@ export default function QualitySafetyRFI() {
                 {/* ── RFI Description ── */}
                     <div className="form-field">
                         <label>RFI Description *</label>
-                        <select
-                            className="form-control"
-                            value={form.rfiDescription}
-                            onChange={e => handleChange("rfiDescription", e.target.value)}
+                        <TagMultiSelect
+                            options={rfiDescriptions.map((d, idx) => ({
+                                key: getRfiDescriptionId(d, idx),
+                                label: d.name ?? d.description ?? d.rfiDescription,
+                            }))}
+                            selectedKeys={selectedRfiDescriptions}
+                            onToggle={handleRfiDescriptionToggle}
+                            onClearAll={clearAllRfiDescriptions}
+                            placeholder="Select RFI description(s)..."
                             disabled={!form.structureType}
-                        >
-                            <option value="">Select...</option>
-                            {rfiDescriptions.map(d => (
-                                <option key={d.id} value={d.id}>
-                                    {d.name ?? d.description}
-                                </option>
-                            ))}
-                        </select>
+                            emptyLabel="No descriptions available"
+                        />
+                    </div>
+
+                    <div className="form-field">
+                        <label>Enclosures *</label>
+                        <TagMultiSelect
+                            options={enclosures.map(e => ({
+                                key: getEnclosureId(e),
+                                label: getEnclosureLabel(e),
+                            }))}
+                            selectedKeys={selectedEnclosures}
+                            onToggle={handleEnclosureToggle}
+                            onClearAll={clearAllEnclosures}
+                            placeholder="Select enclosures..."
+                            emptyLabel={enclosures.length === 0 ? "No enclosures available." : "All enclosures selected"}
+                        />
                     </div>
 
                 {/* ── Action / Type of RFI / Contractor Representative ── */}

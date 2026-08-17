@@ -188,4 +188,9 @@ public class NewActivitiesUpdateServiceImpl implements NewActivitiesUpdateServic
 	public List<StripChart> getLastUpdateRows(StripChart obj) throws Exception {
 		return dao.getLastUpdateRows(obj);
 	}
+
+	@Override
+	public List<StripChart> getP6ActivityScopeDetails(StripChart obj) throws Exception {
+		return dao.getP6ActivityScopeDetails(obj);
+	}
 }

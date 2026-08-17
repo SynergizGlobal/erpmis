@@ -5,6 +5,7 @@ import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -188,6 +189,12 @@ public class UserServiceImpl implements UserService{
 		public Optional<com.swr.swrbackend.entity.User> findById(String userId) {
 			// TODO Auto-generated method stub
 			return Optional.empty();
+		}
+
+		@Override
+		public List<User> getWorkInspectionRepresentatives() {
+			// TODO Auto-generated method stub
+			return userRepository.findWorkInspectionRepresentatives();
 		}
 	    
 //	    @Override

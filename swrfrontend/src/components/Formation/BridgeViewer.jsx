@@ -15,19 +15,6 @@ import {
 } from "./services/bridgeConfigStore";
 import { setRfiContext } from "./services/rfiContextStore";
 import "./styles/bridge-viewer.css";
-
-// React port of run/bridge-generator-fbx.html.
-//
-// IMPORTANT: this is the file with the most "please click through it in a
-// real browser before trusting it" risk of anything in this folder. The
-// original owns the whole document (global window.__root/__parts state,
-// DOM-injected 3D labels, raycaster-based click-to-inspect, a scrub
-// timeline that repaints materials). All of that is ported below with
-// window.* converted to closure-scoped `let`s inside the effect and
-// getElementById(...) converted to refs, but the interactive bits
-// (raycasting, orbit controls, timeline scrubbing, part isolation)
-// haven't been exercised in an actual browser here — please verify them
-// before relying on this in production.
 const SHAPES_BASE = process.env.PUBLIC_URL ? `${process.env.PUBLIC_URL}/shapes/` : "/shapes/";
 const SHAPES_MANIFEST = process.env.PUBLIC_URL ? `${process.env.PUBLIC_URL}/shapes/manifest.json` : "/shapes/manifest.json";
 
@@ -42,13 +29,15 @@ const ROLE2ELEM = {
   steel_girder: ["Steel Girder"], psc_girder: ["PSC Girder"], box_girder: ["Box Girder"],
   psc_slab: ["PSC Slab"], rcc_slab: ["RCC Slab"], owg: ["OWG", "Open Web Girder"], deck_slab: ["Deck Slab", "Deck"],
   diaphragm: ["Diaphragm"], parapet: ["Painting", "Parapet"],
-  return_wall: ["Retaining Wall-1", "Retaining Wall-2", "Return wall", "Return/Wing Wall"], track: ["Track"],
+  return_wall: ["Return Wall", "Return Wall 1", "Return Wall 2", "Retaining Wall-1", "Retaining Wall-2", "Return wall", "Return/Wing Wall"],
+  wing_wall: ["Wing/Dirt Wall", "Wing Wall", "Wing Wall 1", "Wing Wall 2", "Dirt Wall"],
+  approach_slab: ["Approach Slab", "Approach Road"], track: ["Track"],
   rcc_box: ["Raft", "Deck", "Top Slab", "Wall 1"], rcc_twin_box: ["Raft", "Wall 1", "Wall 2"], box_slab: ["Deck", "Top Slab"],
-  // SWR element spellings first, then WCR aliases — verified against dbo.progress.
   box_foundation: ["Open Foundation", "Foundation", "Raft"], box_bottom: ["Bottom Slab", "Bottom Haunch", "Raft"],
   box_side_wall: ["Side Wall 1", "Side Wall 2", "Side Wall", "Wall 1", "Wall 2"], box_mid_wall: ["Middle Wall", "Middle wall", "Wall 2"],
   box_top_haunch: ["Top Haunch"], box_top_slab: ["Top Slab", "Deck"],
-  box_return_wall: ["Return Wall 1", "Return Wall 2", "Wing Wall 1", "Wing Wall 2", "Retaining Wall-1", "Retaining Wall-2", "Return wall", "Return/Wing Wall"],
+  box_return_wall: ["Return Wall 1", "Return Wall 2", "Retaining Wall-1", "Retaining Wall-2", "Return wall", "Return/Wing Wall"],
+  box_wing_wall: ["Wing Wall 1", "Wing Wall 2", "Wing Wall"],
 };
 const BUILD_RANK = {
   pile: 0, well: 0, pile_cap: 1, footing: 1, rcc_box: 2, rcc_twin_box: 2, abutment: 2, pier_lift: 2,
@@ -56,6 +45,7 @@ const BUILD_RANK = {
   composite_girder: 5, box_girder: 5, owg: 5, box_slab: 5, hume_pipe: 5, deck_slab: 6, diaphragm: 6,
   parapet: 7, track: 8, box_foundation: 0, box_bottom: 1, box_side_wall: 2, box_mid_wall: 2,
   box_top_haunch: 4, box_top_slab: 5, box_return_wall: 7,
+  wing_wall: 3, approach_slab: 6, box_wing_wall: 7,
 };
 function ciGet(map, key) {
   if (!map || key == null) return undefined;
@@ -98,8 +88,7 @@ export default function BridgeViewer({ onBack }) {
     let disposed = false;
     let animId = null;
     const cleanupFns = [];
-    const labelEls = []; // floating 3D <div> labels appended to document.body
-
+    const labelEls = []; 
     const renderer = new THREE.WebGLRenderer({ canvas: canvasRef.current, antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -158,7 +147,7 @@ export default function BridgeViewer({ onBack }) {
     applyGround(groundMode);
 
     let config = getBridgeConfig();
-    const bridgeSel = getBridgeSelection(); // { type, code, project, contract, ... } - whatever selFor()/open3D() stashed
+    const bridgeSel = getBridgeSelection();
     if (!config) {
       config = buildConfig({ type: "PSC Girder", spans: 5, pilesPerAbutment: 8, lifts: 3, girders: 5, statusMode: "completed" });
       const sp = config.spans || [];
@@ -177,11 +166,9 @@ export default function BridgeViewer({ onBack }) {
     }
     function pctForPart(u) {
       const cands = (ROLE2ELEM[u.role] || []).slice();
-      // SWR names the ELEMENT after the instance: supports 'A1'/'P1'/'A2', spans 'A1 - A2'.
-      // Add the part's own group (or its span component) as an element name to try first.
       if (u.group) {
         const gm = /^S(\d+)$/.exec(u.group);
-        const gEl = gm ? spanComps[+gm[1] - 1] : u.group; // span -> 'A1 - A2', support -> 'A1'
+        const gEl = gm ? spanComps[+gm[1] - 1] : u.group; 
         if (gEl) cands.unshift(gEl);
       }
       if (REALROWS && u.group) {
@@ -238,7 +225,6 @@ export default function BridgeViewer({ onBack }) {
           });
         }
 
-        // floating markers above each support (A1, P1, P2 \u2026 A2)
         const seen = new Set();
         group.traverse((o) => {
           if (o.userData && o.userData.role === "pier_cap" && !seen.has(o.userData.group)) {
@@ -260,8 +246,8 @@ export default function BridgeViewer({ onBack }) {
           if (o.userData.pct != null) return;
           const p = pctForPart(o.userData);
           if (p != null) { o.userData.pct = p; o.userData.status = statusFromPct(p); }
-          else if (REALPROG && !/^box_/.test(o.userData.role || "")) { o.userData.__omit = true; o.visible = false; } // not a tracked element -> hide it, BUT a box's structural walls are always physically present, so never hide those
-          else if (REALPROG) { o.userData.status = o.userData.status || "notstarted"; } // unmatched box part -> keep it, show as not-started
+          else if (REALPROG && !/^box_/.test(o.userData.role || "")) { o.userData.__omit = true; o.visible = false; } 
+          else if (REALPROG) { o.userData.status = o.userData.status || "notstarted"; } 
           else if (!o.userData.status) {
             o.getWorldPosition(_pw);
             const f = (_pw.x - xmin) / xspan;
@@ -275,8 +261,7 @@ export default function BridgeViewer({ onBack }) {
           .sort((a, b) => a.r - b.r || a.x - b.x)
           .map((e) => e.o);
 
-        // legend + parts bar (rendered imperatively into their ref containers,
-        // same approach the original used with innerHTML)
+
         if (legendRef.current) {
           const _t = new THREE.Vector3();
           const order = supEls
@@ -311,11 +296,9 @@ export default function BridgeViewer({ onBack }) {
       }
     })();
 
-    // ---- spin / wireframe ----
     let spinning = true, wire = false;
     const allMats = Object.values(M);
 
-    // ---- progress / timeline ----
     let progressOn = false, progSaved = [];
     function restoreProg() { progSaved.forEach(({ m, mat }) => (m.material = mat)); progSaved = []; }
     function paint(reveal) {
@@ -374,7 +357,6 @@ export default function BridgeViewer({ onBack }) {
       paint((tlRef.current ? +tlRef.current.value : 100) / 100);
     }
 
-    // ---- ground / movement pad ----
     const GST = ["xray", "solid", "off"];
     let curGround = groundMode;
     let gi = GST.indexOf(curGround);
@@ -388,7 +370,6 @@ export default function BridgeViewer({ onBack }) {
       root.position.addScaledVector(right, dx * step).addScaledVector(up, dy * step);
     }
 
-    // ---- click-to-inspect ----
     const raycaster = new THREE.Raycaster(), ptr = new THREE.Vector2();
     let selected = null, savedMats = [], downXY = null;
     function clearSel() { savedMats.forEach(({ mesh, mat }) => (mesh.material = mat)); savedMats = []; selected = null; }
@@ -442,12 +423,10 @@ export default function BridgeViewer({ onBack }) {
     cleanupFns.push(() => renderer.domElement.removeEventListener("pointerdown", onPointerDown));
     cleanupFns.push(() => renderer.domElement.removeEventListener("pointerup", onPointerUp));
 
-    // ---- right-click context menu (Create Work RFI / Create Issue / View RFI Details / View Drawings) ----
     function hideCtxMenu() { if (ctxRef.current) ctxRef.current.style.display = "none"; }
     function showCtxMenu(u, x, y) {
       if (!ctxRef.current || !u) return;
       const menu = ctxRef.current;
-      // clamp so the menu never renders off the right/bottom edge of the viewport
       const left = Math.min(x, window.innerWidth - 210);
       const top = Math.min(y, window.innerHeight - 190);
       menu.style.left = left + "px";
@@ -474,7 +453,6 @@ export default function BridgeViewer({ onBack }) {
             });
             navigate("/rfi/work");
           }
-          // "issue" / "rfidetails" / "drawings" - routes/behaviour not specified yet, no-op for now
         };
       });
     }
@@ -503,7 +481,6 @@ export default function BridgeViewer({ onBack }) {
     cleanupFns.push(() => renderer.domElement.removeEventListener("contextmenu", onContextMenu));
     cleanupFns.push(() => document.removeEventListener("pointerdown", onDocPointerDown));
 
-    // ---- isolate a single part from the parts bar ----
     function frameOn(obj) {
       const bb = new THREE.Box3().setFromObject(obj);
       const sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
@@ -530,7 +507,6 @@ export default function BridgeViewer({ onBack }) {
       showInfoPanelFor(null);
     }
 
-    // ---- resize ----
     function onResize() {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
@@ -539,7 +515,6 @@ export default function BridgeViewer({ onBack }) {
     window.addEventListener("resize", onResize);
     cleanupFns.push(() => window.removeEventListener("resize", onResize));
 
-    // ---- render loop + floating label placement ----
     const _lv = new THREE.Vector3();
     function placeLabels() {
       supEls.forEach((L) => {
@@ -562,8 +537,7 @@ export default function BridgeViewer({ onBack }) {
     }
     loop();
 
-    // expose the bits the toolbar buttons (rendered as normal React JSX
-    // below) need to call, via a ref-free closure captured on the instance
+
     controlsApi.current = {
       toggleSpin: () => { spinning = !spinning; setSpinOn(spinning); },
       toggleWire: () => { wire = !wire; setWireOn(wire); allMats.forEach((m) => (m.wireframe = wire)); },
@@ -586,7 +560,6 @@ export default function BridgeViewer({ onBack }) {
       controls.dispose();
       renderer.dispose();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (

@@ -10,7 +10,12 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.swr.swrbackend.rfi.constants.EnumRfiStatus;
+import com.swr.swrbackend.rfi.constants.RfiCategory;
+import com.swr.swrbackend.rfi.dto.ContractInfoProjection;
 import com.swr.swrbackend.rfi.dto.GetRfiDTO;
+import com.swr.swrbackend.rfi.dto.InspectionItemProjection;
+import com.swr.swrbackend.rfi.dto.InspectionSubCategoryProjection;
+import com.swr.swrbackend.rfi.dto.InspectionTypeProjection;
 import com.swr.swrbackend.rfi.dto.RfiDetailsLogDTO;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
 import com.swr.swrbackend.rfi.dto.RfiLogDTO;
@@ -18,6 +23,7 @@ import com.swr.swrbackend.rfi.dto.RfiLogFetchDTO;
 import com.swr.swrbackend.rfi.dto.RfiReportDTO;
 import com.swr.swrbackend.rfi.dto.RfiStatusProjection;
 import com.swr.swrbackend.rfi.entity.RFI;
+import com.swr.swrbackend.rfi.entity.RfiDescription;
 
 import jakarta.transaction.Transactional;
 
@@ -2110,10 +2116,67 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 	List<String> getContractsCreatedBy(
 	        @Param("userId") String userId,
 	        @Param("project") String project,
-	        @Param("requestedFormName") String requestedFormName);	
-	
-	
-	
-	
+	        @Param("requestedFormName") String requestedFormName);
 
+	
+	@Query(value = """
+	        SELECT 
+	            u.user_id AS userId,
+	            u.user_name AS userName
+	        FROM user_permissions up
+	        LEFT JOIN "user" u ON u.user_id = up.user_id
+	        WHERE up.permission_type = 'work'
+	          AND up.can_inspect = true
+	        """, nativeQuery = true)
+	    List<ContractInfoProjection> getContractorRepresentatives();	
+	
+    @Query("SELECT r FROM RFI r WHERE (r.isDeleted IS NULL OR r.isDeleted = false) AND r.rfiCategory = :category")
+    List<RFI> findAllActiveByCategory(@Param("category") RfiCategory category);
+
+    Optional<RFI> findByIdAndRfiCategory(Long id, RfiCategory category);
+    
+    
+    @Query(value = "SELECT DISTINCT a.task_code FROM p6_activities a " +
+            "LEFT JOIN structure s ON s.structure_id = a.structure_id_fk " +
+            "WHERE a.contract_id_fk = :contractId AND structure_type_fk = :structureType " +
+            "AND structure = :structure AND component = :component",
+            nativeQuery = true)
+    List<String> findTaskCodeUptoComponent(
+            @Param("contractId") String contractId,
+            @Param("structureType") String structureType,
+            @Param("structure") String structure,
+            @Param("component") String component);
+
+    @Query(value = "SELECT DISTINCT a.task_code FROM p6_activities a " +
+            "LEFT JOIN structure s ON s.structure_id = a.structure_id_fk " +
+            "WHERE a.contract_id_fk = :contractId AND structure_type_fk = :structureType " +
+            "AND structure = :structure",
+            nativeQuery = true)
+    List<String> findTaskCodeUptoStructure(
+            @Param("contractId") String contractId,
+            @Param("structureType") String structureType,
+            @Param("structure") String structure);
+
+ @Query(value = "SELECT rfi_id FROM rfi_data WHERE rfi_id LIKE :pattern", nativeQuery = true)
+ List<String> findRfiIdsMatching(@Param("pattern") String pattern);
+ 
+ @Query(value = "SELECT DISTINCT activity_name FROM vw_execution_stripchart_overview WHERE structure_type = :structureType",
+	        nativeQuery = true)
+	List<String> findActivityNamesByStructureType(@Param("structureType") String structureType);
+ @Query(value = "SELECT DISTINCT item_code AS itemCode, item_name AS itemName, item_id AS itemId " +
+	        "FROM inspection_items ORDER BY item_name",
+	        nativeQuery = true)
+	List<InspectionItemProjection> findAllItems();
+
+ @Query(value = "SELECT insp_sub_category_id AS subCategoryId, sub_category AS subCategoryName " +
+	        "FROM inspection_sub_category " +
+	        "WHERE item_id_fk = :itemId " +
+	        "AND category_id_fk = (SELECT insp_category_id FROM inspection_category WHERE category = 'Materials check')",
+	        nativeQuery = true)
+	List<InspectionSubCategoryProjection> findMaterialsByItemId(@Param("itemId") Integer itemId);
+ 
+ @Query(value = "SELECT insp_type_id AS inspTypeId, type AS type FROM inspection_type ORDER BY type",
+	        nativeQuery = true)
+	List<InspectionTypeProjection> findAllInspectionTypes();
+ 
 }

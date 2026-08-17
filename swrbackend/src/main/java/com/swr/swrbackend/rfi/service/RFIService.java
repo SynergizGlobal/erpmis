@@ -2,16 +2,20 @@ package com.swr.swrbackend.rfi.service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
+import com.swr.swrbackend.rfi.constants.RfiCategory;
 import com.swr.swrbackend.rfi.dto.AssignPersonDTO;
 import com.swr.swrbackend.rfi.dto.ContractDropdownDTO;
 import com.swr.swrbackend.rfi.dto.ContractInfoProjection;
+import com.swr.swrbackend.rfi.dto.InspectionItemProjection;
+import com.swr.swrbackend.rfi.dto.InspectionSubCategoryProjection;
+import com.swr.swrbackend.rfi.dto.InspectionTypeProjection;
 import com.swr.swrbackend.rfi.dto.PmisP6ActivityDTO;
 import com.swr.swrbackend.rfi.dto.ProjectDTO;
 import com.swr.swrbackend.rfi.dto.RFI_DTO;
 import com.swr.swrbackend.rfi.dto.RfiDescriptionDTO;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
-import com.swr.swrbackend.rfi.dto.WorkDTO;
 import com.swr.swrbackend.rfi.entity.RFI;
 
 public interface RFIService {
@@ -103,6 +107,23 @@ public interface RFIService {
 	        String project,
 	        String requestedFormName);
 
+	List<RfiDescriptionDTO> getRfiTypeDescriptionsByActivity(List<String> activity, String rfitype);
 
+	List<ContractInfoProjection> getContractorRepresentatives();
+
+
+	RFI create(RFI_DTO  rfi, RfiCategory category);
+    List<RFI> getAllByCategory(RfiCategory category);
+    Optional<RFI> getByIdAndCategory(Long id, RfiCategory category);
+    RFI update(Long id, RFI_DTO dto, RfiCategory category);
+
+    Map<String, Integer> getLayerRangeForStructureType(String structureType);
+
+    List<InspectionItemProjection> getInspectionItems();
+    List<InspectionSubCategoryProjection> getMaterialsByItemId(Integer itemId);
+    List<InspectionTypeProjection> getInspectionTypes();
+
+	List<RfiDescriptionDTO> getRfiDescriptionsByCategory(String rfiCategory);
+    
 	
 }

@@ -707,6 +707,19 @@ public class NewActivitiesUpdateController {
 		return components;
 	}
 	
+	@RequestMapping(value = "/ajax/getP6ActivityScopeDetails", method = {RequestMethod.GET,RequestMethod.POST},produces=MediaType.APPLICATION_JSON_VALUE)
+	@ResponseBody
+	public List<StripChart> getP6ActivityScopeDetails(@RequestBody StripChart obj){
+		List<StripChart> componentIds = null;
+		try{
+			componentIds = newActivitiesUpdateService.getP6ActivityScopeDetails(obj);			
+		}catch(Exception e){
+			e.printStackTrace();
+			logger.error("getP6ActivityScopeDetails() : "+e.getMessage());
+		}
+		return componentIds;
+	}
+	
 	@RequestMapping(value = "/ajax/getNewActivitiesUpdateComponentIdsList", method = {RequestMethod.GET,RequestMethod.POST},produces=MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
 	public List<StripChart> getNewActivitiesUpdateComponentIds(@RequestBody StripChart obj){
@@ -718,7 +731,7 @@ public class NewActivitiesUpdateController {
 			logger.error("getNewActivitiesUpdateComponentIds() : "+e.getMessage());
 		}
 		return componentIds;
-	}
+	}	
 	
 	@RequestMapping(value = "/ajax/getDeleteActivitiesComponentsList", method = {RequestMethod.GET,RequestMethod.POST},produces=MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody

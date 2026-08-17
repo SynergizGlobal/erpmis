@@ -74,5 +74,8 @@ public interface NewActivitiesUpdateDao {
 	public List<StripChart> bindData(StripChart obj) throws Exception;
 
 	public List<StripChart> getLastUpdateRows(StripChart obj) throws Exception;
+	
+	public List<StripChart> getP6ActivityScopeDetails(StripChart obj) throws Exception;
+
 
 }

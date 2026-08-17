@@ -2,3 +2,119 @@
   background-color: #f9f9f9;
   border-radius: 8px;
 }
+/* ── Append this block to the existing CreateMaterialRfi.module.css ──
+   Chip-style multi-select used for RFI Description and Enclosures.
+   Colors are placeholders (#1E3A5F / neutrals) matching the sibling
+   MaterialRFI.module.css theme -- adjust to match this file's actual
+   palette if it differs, since I don't have your current
+   CreateMaterialRfi.module.css to check against. */
+
+.tagWrapper {
+    position: relative;
+}
+
+.tagBox {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 6px 10px;
+    border: 1px solid #D1D5DB;
+    border-radius: 8px;
+    background: #ffffff;
+    cursor: text;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tagBoxOpen {
+    border-color: #1E3A5F;
+    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
+}
+
+.tagBoxDisabled {
+    background: #F3F4F6;
+    cursor: not-allowed;
+}
+
+.tagPlaceholder {
+    font-size: 13px;
+    color: #9CA3AF;
+    padding: 0 2px;
+}
+
+.tagChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #EEF2FF;
+    color: #1E3A5F;
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.tagChipRemove {
+    cursor: pointer;
+    font-weight: bold;
+    line-height: 1;
+    color: #6B7280;
+}
+
+.tagChipRemove:hover {
+    color: #1E3A5F;
+}
+
+.tagBoxControls {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.tagClearAll {
+    cursor: pointer;
+    color: #9CA3AF;
+    font-weight: bold;
+}
+
+.tagClearAll:hover {
+    color: #374151;
+}
+
+.tagChevron {
+    color: #9CA3AF;
+    font-size: 11px;
+}
+
+.tagDropdown {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    max-height: 220px;
+    overflow-y: auto;
+    background: #ffffff;
+    border: 1px solid #D1D5DB;
+    border-radius: 8px;
+    box-shadow: 0 6px 16px rgba(16, 30, 54, 0.12);
+}
+
+.tagDropdownEmpty {
+    padding: 10px 12px;
+    font-size: 13px;
+    color: #9CA3AF;
+}
+
+.tagOption {
+    padding: 9px 12px;
+    font-size: 13px;
+    color: #111827;
+    cursor: pointer;
+}
+
+.tagOption:hover {
+    background: #F0F9FF;
+}

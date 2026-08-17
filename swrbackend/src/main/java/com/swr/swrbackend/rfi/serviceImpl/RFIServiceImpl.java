@@ -1,12 +1,16 @@
 package com.swr.swrbackend.rfi.serviceImpl;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,9 +20,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import com.swr.swrbackend.entity.User;
 import com.swr.swrbackend.rfi.constants.EnumRfiStatus;
+import com.swr.swrbackend.rfi.constants.RfiCategory;
 import com.swr.swrbackend.rfi.dto.AssignPersonDTO;
 import com.swr.swrbackend.rfi.dto.ContractDropdownDTO;
 import com.swr.swrbackend.rfi.dto.ContractInfoProjection;
+import com.swr.swrbackend.rfi.dto.InspectionItemProjection;
+import com.swr.swrbackend.rfi.dto.InspectionSubCategoryProjection;
+import com.swr.swrbackend.rfi.dto.InspectionTypeProjection;
 import com.swr.swrbackend.rfi.dto.PmisP6ActivityDTO;
 import com.swr.swrbackend.rfi.dto.ProjectDTO;
 import com.swr.swrbackend.rfi.dto.RFI_DTO;
@@ -26,8 +34,10 @@ import com.swr.swrbackend.rfi.dto.RfiDescriptionDTO;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
 import com.swr.swrbackend.rfi.dto.TaskCodeRequestDto;
 import com.swr.swrbackend.rfi.entity.AssignExecutiveLog;
+import com.swr.swrbackend.rfi.entity.MaterialsRfi;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.entity.RfiDescription;
+import com.swr.swrbackend.rfi.entity.WorksRfiActivity;
 import com.swr.swrbackend.rfi.repository.AssignExecutiveLogRepository;
 import com.swr.swrbackend.rfi.repository.RFIRepository;
 import com.swr.swrbackend.rfi.repository.RfiContractRepository;
@@ -38,6 +48,8 @@ import com.swr.swrbackend.rfi.repository.RfiP6ActivityRepository;
 import com.swr.swrbackend.rfi.repository.RfiProjectRepository;
 import com.swr.swrbackend.rfi.repository.RfiStructureRepository;
 import com.swr.swrbackend.rfi.service.RFIService;
+import java.util.Optional;
+import com.swr.swrbackend.rfi.constants.RfiCategory;
 
 import lombok.RequiredArgsConstructor;
 
@@ -63,7 +75,8 @@ public class RFIServiceImpl implements RFIService {
 	@Autowired
 	private RfiContractorRepository contractorRepo;
 	
-	
+    private static final Pattern LAYER_PATTERN = Pattern.compile("^Layer\\s+(\\d+)$", Pattern.CASE_INSENSITIVE);
+
 	
 
 	@Autowired
@@ -277,11 +290,21 @@ public class RFIServiceImpl implements RFIService {
 	public List<RfiDescriptionDTO> getRfiDescriptionsByActivity(List<String> activity) {
 		List<RfiDescription> descriptions = rfiDescriptionRepository.findByActivity(activity);
 
-		return descriptions.stream()
-				.map(desc -> new RfiDescriptionDTO(desc.getRfiDescription(),desc.getPmisCalc(),
-						Arrays.stream(desc.getEnclosures().split(",")).map(String::trim).collect(Collectors.toList())))
-				.collect(Collectors.toList());
+	    return descriptions.stream()
+	            .map(desc -> new RfiDescriptionDTO(desc.getId(), desc.getRfiDescription(), desc.getPmisCalc(),
+	                    Arrays.stream(desc.getEnclosures().split(",")).map(String::trim).collect(Collectors.toList())))
+	            .collect(Collectors.toList());
 	}
+	
+	@Override
+	public List<RfiDescriptionDTO> getRfiTypeDescriptionsByActivity(List<String> activity, String rfiType) {
+	    List<RfiDescription> descriptions = rfiDescriptionRepository.findByActivityAndRfiType(activity, rfiType);
+	    return descriptions.stream()
+	            .map(desc -> new RfiDescriptionDTO(desc.getId(), desc.getRfiDescription(), desc.getPmisCalc(),
+	                    Arrays.stream(desc.getEnclosures().split(",")).map(String::trim).collect(Collectors.toList())))
+	            .collect(Collectors.toList());
+	}
+	
 
 	@Override
 	public List<Map<String, Object>> getContractors(String userId) {
@@ -510,7 +533,6 @@ public class RFIServiceImpl implements RFIService {
 		return rfiRepository.countByAssignedPersonUserId(userId);
 
 	}
-
 	@Override
 	public int countByCreatedBy(String createdBy) {
 		return rfiRepository.countByCreatedBy(createdBy);
@@ -747,6 +769,7 @@ public class RFIServiceImpl implements RFIService {
 	                requestedFormName);
 	    }
 
+	    
 	    if ("Regular User".equalsIgnoreCase(userRole)) {
 	        return rfiRepository.getContractsRepresentative(
 	                userId,
@@ -759,8 +782,400 @@ public class RFIServiceImpl implements RFIService {
 	            project,
 	            requestedFormName);
 	}
+
+	@Override
+	public List<ContractInfoProjection> getContractorRepresentatives() {
+		return rfiRepository.getContractorRepresentatives();
+	}
 	
 
+	@Override
+	public RFI create(RFI_DTO dto, RfiCategory category) {
+	    RFI rfi = new RFI();
+
+	    rfi.setProject(dto.getProject());
+	    rfi.setWork(dto.getWork());
+	    rfi.setContract(dto.getContract());
+	    rfi.setContractId(dto.getContractId() != null ? dto.getContractId() : dto.getContract());
+	    rfi.setStructureType(dto.getStructureType());
+	    rfi.setStructure(dto.getStructure());
+	    rfi.setComponent(dto.getComponent());
+	    rfi.setElement(dto.getElement());
+	    rfi.setActivity(dto.getActivity());
+	    rfi.setRfiDescription(dto.getRfiDescription());
+	    rfi.setAction(dto.getAction());
+	    rfi.setTypeOfRFI(dto.getTypeOfRFI());
+	    rfi.setNameOfRepresentative(dto.getNameOfRepresentative());
+	    rfi.setUserIdOfRepresentative(
+	        dto.getUserIdOfRepresentative() != null ? dto.getUserIdOfRepresentative() : dto.getContractorRepresentative()
+	    );
+	    rfi.setLocation(dto.getLocation());
+	    rfi.setDescription(dto.getDescription());
+	    rfi.setTimeOfInspection(dto.getTimeOfInspection());
+	    rfi.setDateOfSubmission(dto.getDateOfSubmission());
+	    rfi.setDateOfInspection(dto.getDateOfInspection());
+	    rfi.setClientDepartment(dto.getClientDepartment());
+	    rfi.setDyHodUserId(dto.getDyHodUserId());
+	    rfi.setAssignedPersonUserId(dto.getAssignedPersonUserId());
+
+	    List<String> enclosureIds = dto.getSelectedEnclosures() != null ? dto.getSelectedEnclosures() : dto.getEnclosures();
+	    rfi.setEnclosuresList(enclosureIds);
+
+	    rfi.setRfiCategory(category);
+	    rfi.setStatus(EnumRfiStatus.CREATED);
+	    rfi.setIsDeleted(false);
+
+	    if (rfi.getInspectionDetails() != null) {
+	        rfi.getInspectionDetails().forEach(d -> d.setRfi(rfi));
+	    }
+	    if (rfi.getChecklistItems() != null) {
+	        rfi.getChecklistItems().forEach(c -> c.setRfi(rfi));
+	    }
+	    if (rfi.getEnclosure() != null) {
+	        rfi.getEnclosure().forEach(e -> e.setRfi(rfi));
+	    }
+	    if (rfi.getRfiValidations() != null) {
+	        rfi.getRfiValidations().forEach(v -> v.setRfi(rfi));
+	    }
+	    if (rfi.getAttachments() != null) {
+	        rfi.getAttachments().forEach(a -> a.setRfi(rfi));
+	    }
+	    if (rfi.getMeasurements() != null) {
+	        rfi.getMeasurements().setRfi(rfi);
+	    }
+	    rfi.setRfi_Id(buildRfiId(category, rfi));
+	    rfi.setRfiRequired(dto.getRfiRequired());
+	    rfi.setBoqItem(dto.getBoqItemRequired() != null && dto.getBoqItemRequired().equalsIgnoreCase("Yes")
+	            ? dto.getBoqItem()
+	            : null);
+	    if (dto.getP6ActivityIdFk() != null && !dto.getP6ActivityIdFk().isEmpty()) {
+	        rfi.setP6ActivityId(String.join(",", dto.getP6ActivityIdFk()));
+	    }
+	    
+	    
+	    if (dto.getActivities() != null && !dto.getActivities().isEmpty()) {
+	        List<WorksRfiActivity> activityRows = dto.getActivities().stream()
+	            .map(row -> {
+	                WorksRfiActivity activityRow = new WorksRfiActivity();
+	                try {
+	                    activityRow.setActivity(Integer.parseInt(row.getId()));
+	                } catch (NumberFormatException e) {
+	                    throw new RuntimeException(
+	                        "Cannot save activity row '" + row.getActivity() + "': id '" + row.getId()
+	                        + "' is not a valid numeric activity id (works_rfi_activities.activity is an "
+	                        + "integer column).", e);
+	                }
+	                activityRow.setUnit(row.getUnit());
+	                activityRow.setScope(row.getScope() != null && !row.getScope().isBlank()
+	                        ? new BigDecimal(row.getScope()) : null);
+	                activityRow.setCompletedTillDate(row.getCompleted() != null && !row.getCompleted().isBlank()
+	                        ? new BigDecimal(row.getCompleted()) : null);
+	                activityRow.setInspectionQty(row.getInspectionQty() != null && !row.getInspectionQty().isBlank()
+	                        ? new BigDecimal(row.getInspectionQty()) : null);
+	                activityRow.setRfi(rfi);
+	                return activityRow;
+	            })
+	            .collect(Collectors.toList());
+	        rfi.setWorksRfiActivities(activityRows);
+	    }	
+	    
+	    if (dto.getMaterials() != null && !dto.getMaterials().isEmpty()) {
+	        List<MaterialsRfi> materialRows = dto.getMaterials().stream()
+	            .map(row -> {
+	                MaterialsRfi m = new MaterialsRfi();
+	                try {
+	                    m.setMaterialName(Integer.parseInt(row.getId()));
+	                } catch (NumberFormatException e) {
+	                    throw new RuntimeException(
+	                        "Cannot save material row '" + row.getMaterialName() + "': id '" + row.getId()
+	                        + "' is not a valid numeric material id (materials_rfi.material_name is an integer column).", e);
+	                }
+	                m.setInspectionQuantity(row.getQuantity() != null && !row.getQuantity().isBlank()
+	                        ? new BigDecimal(row.getQuantity()) : null);
+	                // row.getUnit() is intentionally not saved -- materials_rfi has
+	                // no unit column. See note above.
+	                m.setRfi(rfi);
+	                return m;
+	            })
+	            .collect(Collectors.toList());
+	        rfi.setMaterialsRfiList(materialRows);
+	    }	    
+	    
+	    rfi.setProjectId(parseIntOrNull(dto.getProjectId() != null ? dto.getProjectId() : dto.getProject()));
+	    rfi.setStructureId(parseIntOrNull(dto.getStructureId() != null ? dto.getStructureId() : dto.getStructure()));   
+	    
+	    List<String> activityIds = dto.getSelectedActivities();
+	    rfi.setActivityList(activityIds);
+
+	    List<String> rfiDescriptionIds = dto.getRfiDescriptions() != null
+	            ? dto.getRfiDescriptions()
+	            : dto.getSelectedRfiDescriptions();
+	    rfi.setRfiDescriptionList(rfiDescriptionIds);	
+	    
+	    rfi.setChainageFrom(dto.getChainageFrom());
+	    rfi.setChainageTo(dto.getChainageTo());
+	    rfi.setLayer(dto.getLayer());
+
+	    
+	    
+	    
+	    return rfiRepository.save(rfi);
+	}
+	private Integer parseIntOrNull(String value) {
+	    if (value == null || value.isBlank()) return null;
+	    try {
+	        return Integer.parseInt(value.trim());
+	    } catch (NumberFormatException e) {
+
+	        return null;
+	    }
+	}
+    @Override
+    public List<RFI> getAllByCategory(RfiCategory category) {
+        return rfiRepository.findAllActiveByCategory(category);
+    }
+
+    @Override
+    public Optional<RFI> getByIdAndCategory(Long id, RfiCategory category) {
+        return rfiRepository.findByIdAndRfiCategory(id, category);
+    }
+
+    @Override
+    public RFI update(Long id, RFI_DTO dto, RfiCategory category) {
+        RFI existing = rfiRepository.findByIdAndRfiCategory(id, category)
+                .orElseThrow(() -> new RuntimeException(category + " RFI not found with id: " + id));
+
+        existing.setProject(dto.getProject());
+        existing.setWork(dto.getWork());
+        existing.setContract(dto.getContract());
+        existing.setContractId(dto.getContractId() != null ? dto.getContractId() : dto.getContract());
+        existing.setStructureType(dto.getStructureType());
+        existing.setStructure(dto.getStructure());
+        existing.setComponent(dto.getComponent());
+        existing.setElement(dto.getElement());
+        existing.setChainageFrom(dto.getChainageFrom());
+        existing.setChainageTo(dto.getChainageTo());
+        existing.setLayer(dto.getLayer());
+        existing.setAction(dto.getAction());
+        existing.setTypeOfRFI(dto.getTypeOfRFI());
+        existing.setNameOfRepresentative(dto.getNameOfRepresentative());
+        existing.setUserIdOfRepresentative(
+            dto.getUserIdOfRepresentative() != null ? dto.getUserIdOfRepresentative() : dto.getContractorRepresentative()
+        );
+        existing.setLocation(dto.getLocation());
+        existing.setDescription(dto.getDescription());
+        existing.setTimeOfInspection(dto.getTimeOfInspection());
+        existing.setDateOfSubmission(dto.getDateOfSubmission());
+        existing.setDateOfInspection(dto.getDateOfInspection());
+        existing.setClientDepartment(dto.getClientDepartment());
+        existing.setDyHodUserId(dto.getDyHodUserId());
+        existing.setAssignedPersonUserId(dto.getAssignedPersonUserId());
+        existing.setRfiRequired(dto.getRfiRequired());
+        existing.setBoqItem(
+            dto.getBoqItemRequired() != null && dto.getBoqItemRequired().equalsIgnoreCase("Yes")
+                ? dto.getBoqItem()
+                : null
+        );
+
+        List<String> enclosureIds = dto.getSelectedEnclosures() != null ? dto.getSelectedEnclosures() : dto.getEnclosures();
+        existing.setEnclosuresList(enclosureIds);
+
+        existing.setActivityList(dto.getSelectedActivities());
+        existing.setProjectId(parseIntOrNull(dto.getProjectId() != null ? dto.getProjectId() : dto.getProject()));
+        existing.setStructureId(parseIntOrNull(dto.getStructureId() != null ? dto.getStructureId() : dto.getStructure()));
+        List<String> rfiDescriptionIds = dto.getRfiDescriptions() != null
+                ? dto.getRfiDescriptions()
+                : dto.getSelectedRfiDescriptions();
+        existing.setRfiDescriptionList(rfiDescriptionIds);
+
+        if (dto.getP6ActivityIdFk() != null && !dto.getP6ActivityIdFk().isEmpty()) {
+            existing.setP6ActivityId(String.join(",", dto.getP6ActivityIdFk()));
+        }
 
 
+        String action = dto.getAction();
+        if ("Reschedule".equalsIgnoreCase(action)) {
+            existing.setStatus(EnumRfiStatus.RESCHEDULED);
+        } else if ("Reassign".equalsIgnoreCase(action)) {
+            existing.setStatus(EnumRfiStatus.REASSIGNED);
+        } else {
+            existing.setStatus(EnumRfiStatus.UPDATED);
+        }
+        
+        if (dto.getActivities() != null && !dto.getActivities().isEmpty()) {
+            List<WorksRfiActivity> activityRows = dto.getActivities().stream()
+                .map(row -> {
+                    WorksRfiActivity activityRow = new WorksRfiActivity();
+                    try {
+                        activityRow.setActivity(Integer.parseInt(row.getId()));
+                    } catch (NumberFormatException e) {
+                        throw new RuntimeException(
+                            "Cannot save activity row '" + row.getActivity() + "': id '" + row.getId()
+                            + "' is not a valid numeric activity id (works_rfi_activities.activity is an "
+                            + "integer column).", e);
+                    }
+                    activityRow.setUnit(row.getUnit());
+                    activityRow.setScope(row.getScope() != null && !row.getScope().isBlank()
+                            ? new BigDecimal(row.getScope()) : null);
+                    activityRow.setCompletedTillDate(row.getCompleted() != null && !row.getCompleted().isBlank()
+                            ? new BigDecimal(row.getCompleted()) : null);
+                    activityRow.setInspectionQty(row.getInspectionQty() != null && !row.getInspectionQty().isBlank()
+                            ? new BigDecimal(row.getInspectionQty()) : null);
+                    activityRow.setRfi(existing);
+                    return activityRow;
+                })
+                .collect(Collectors.toList());
+
+
+            existing.getWorksRfiActivities().clear();
+            existing.getWorksRfiActivities().addAll(activityRows);
+        } 
+        
+        if (dto.getMaterials() != null && !dto.getMaterials().isEmpty()) {
+            List<MaterialsRfi> materialRows = dto.getMaterials().stream()
+                .map(row -> {
+                    MaterialsRfi m = new MaterialsRfi();
+                    try {
+                        m.setMaterialName(Integer.parseInt(row.getId()));
+                    } catch (NumberFormatException e) {
+                        throw new RuntimeException(
+                            "Cannot save material row '" + row.getMaterialName() + "': id '" + row.getId()
+                            + "' is not a valid numeric material id (materials_rfi.material_name is an integer column).", e);
+                    }
+                    m.setInspectionQuantity(row.getQuantity() != null && !row.getQuantity().isBlank()
+                            ? new BigDecimal(row.getQuantity()) : null);
+
+                    m.setRfi(existing);
+                    return m;
+                })
+                .collect(Collectors.toList());
+            existing.setMaterialsRfiList(materialRows);
+        }       
+
+        return rfiRepository.save(existing);
+    }
+    
+    @Override
+    public List<RfiDescriptionDTO> getRfiDescriptionsByCategory(String rfiCategory) {
+        List<RfiDescription> descriptions = rfiDescriptionRepository.findByRfiCategory(rfiCategory);
+        return descriptions.stream()
+                .map(desc -> new RfiDescriptionDTO(desc.getId(), desc.getRfiDescription(), desc.getPmisCalc(),
+                        Arrays.stream(desc.getEnclosures().split(",")).map(String::trim).collect(Collectors.toList())))
+                .collect(Collectors.toList());
+    }   
+    
+    private String buildRfiId(RfiCategory category, RFI rfi) {
+        String prefix;
+        String code;
+
+        switch (category) {
+            case WORK:
+                prefix = "RFI_W";
+                code = lookupTaskCode(
+                    findTaskCodeUptoComponent(rfi), "Work RFI (upto Component level)"
+                );
+                break;
+            case MATERIAL:
+                prefix = "RFI_M";
+                // TODO: material code lookup -- see open question below.
+                code = "MATCODE_TODO";
+                break;
+            case QUALITY:
+                prefix = "RFI_QA";
+                code = lookupTaskCode(
+                    findTaskCodeUptoStructure(rfi), "Quality RFI (upto Structure level)"
+                );
+                break;
+            case SAFETY:
+                prefix = "RFI_SHE";
+                code = lookupTaskCode(
+                    findTaskCodeUptoStructure(rfi), "Safety RFI (upto Structure level)"
+                );
+                break;
+            default:
+                prefix = "RFI";
+                code = "UNKNOWN";
+        }
+
+        int nextSeq = getNextSequence(prefix, code);
+        return prefix + "_" + code + "_" + String.format("%04d", nextSeq);
+    }
+
+    private List<String> findTaskCodeUptoComponent(RFI rfi) {
+        return rfiRepository.findTaskCodeUptoComponent(
+            rfi.getContractId(), rfi.getStructureType(), rfi.getStructure(), rfi.getComponent()
+        );
+    }
+
+    private List<String> findTaskCodeUptoStructure(RFI rfi) {
+        return rfiRepository.findTaskCodeUptoStructure(
+            rfi.getContractId(), rfi.getStructureType(), rfi.getStructure()
+        );
+    }
+
+    private String lookupTaskCode(List<String> results, String context) {
+        if (results.isEmpty()) {
+            throw new RuntimeException("No task_code found in p6_activities for " + context
+                + " -- check project/contract/structureType/structure/component match the activities data.");
+        }
+        if (results.size() > 1) {
+            // eslint-disable-next-line -- (Java, not JS, but keeping the flag visible)
+            System.err.println("WARNING: multiple distinct task_code values found for " + context
+                + ": " + results + " -- using the first one. This may indicate the narrower-query "
+                + "assumption is wrong and truncation logic is actually needed instead.");
+        }
+        return results.get(0);
+    }
+
+    private int getNextSequence(String prefix, String code) {
+        String likePattern = prefix + "_" + code + "_%";
+        List<String> existingIds = rfiRepository.findRfiIdsMatching(likePattern);
+        int max = 0;
+        for (String id : existingIds) {
+            String[] parts = id.split("_");
+            try {
+                int n = Integer.parseInt(parts[parts.length - 1]);
+                if (n > max) max = n;
+            } catch (NumberFormatException ignored) { }
+        }
+        return max + 1;
+    }
+
+
+    @Override
+    public Map<String, Integer> getLayerRangeForStructureType(String structureType) {
+        List<String> names = rfiRepository.findActivityNamesByStructureType(structureType);
+        int min = Integer.MAX_VALUE;
+        int max = 0;
+        boolean found = false;
+        for (String name : names) {
+            if (name == null) continue;
+            Matcher m = LAYER_PATTERN.matcher(name.trim());
+            if (m.matches()) {
+                int n = Integer.parseInt(m.group(1));
+                found = true;
+                if (n < min) min = n;
+                if (n > max) max = n;
+            }
+        }
+        Map<String, Integer> result = new HashMap<>();
+        result.put("minLayer", found ? min : 1);
+        result.put("maxLayer", found ? max : 0);
+        return result;
+    }
+    
+    @Override
+    public List<InspectionItemProjection> getInspectionItems() {
+        return rfiRepository.findAllItems();
+    }
+
+    @Override
+    public List<InspectionSubCategoryProjection> getMaterialsByItemId(Integer itemId) {
+        return rfiRepository.findMaterialsByItemId(itemId);
+    } 
+    
+    @Override
+    public List<InspectionTypeProjection> getInspectionTypes() {
+        return rfiRepository.findAllInspectionTypes();
+    }
 }

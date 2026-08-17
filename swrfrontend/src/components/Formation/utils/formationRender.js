@@ -8,16 +8,19 @@ import { buildConfig } from "../lib/bridge3d/adapter";
 import { typeFor } from "../lib/bridge3d/types";
 import { elevationSVG } from "../lib/bridge3d/elevation";
 
-export const M_PER_ROW = 3000; // 3 km per row
+export const M_PER_ROW = 3000; // 3 km per row (overridable per render, see buildRows)
 export const VBW = 1200,
-  VBH = 200;
+  VBH = 240; // taller row: bridge lane on top, layer-based earthwork strip below
 const PX0 = 84,
   PX1 = 1150; // plot area (chainage axis); right margin holds line labels
-const yFL = 84,
-  yBlanket = 92,
-  yGLbase = 150,
-  GLamp = 12;
+const yFL = 88; // FL datum: bridge lane sits above it, fill layers below
 const scaleX = (f) => PX0 + f * (PX1 - PX0);
+
+// ---- earthwork strip geometry (layer-based, matches the flat kind/fromM/toM/layers/qty/pct
+//      rows the view-only /api/p02 now returns - one row per 25 m segment x kind) ----
+const EW_FILL_BOT = VBH - 22; // fill layers reach down to here (km ruler sits below)
+const EW_BLK_H = 5; // each blanket band (a touch taller than a fill layer)
+const EW_CUT_H = 16; // cut = a single band above FL
 
 const TYPE_MAP = {
   "RCC BOX": "RCC Box",
@@ -85,8 +88,6 @@ export function selFor(b) {
   return sel;
 }
 
-const gl = (m) => yGLbase + GLamp * (Math.sin(m * 0.0009) * 0.6 + Math.sin(m * 0.0031 + 2.1) * 0.4);
-
 function nest(el, x, y, w, h) {
   const vb = (el.svg.match(/viewBox="([^"]+)"/) || [, "0 0 10 10"])[1];
   const inner = el.svg.slice(el.svg.indexOf(">") + 1, el.svg.lastIndexOf("</svg>"));
@@ -113,70 +114,94 @@ export function miniFor(b, placed) {
   }
 }
 
-const EW_H = 26;
-function earthworkStrip(rw, s, eRow, fx) {
+// `rw` is the flat array of {kind:'cut'|'fill'|'blanket', fromM, toM, layers, qty, pct}
+// rows the view-only /api/p02 returns for this row's chainage window (one row per
+// 25 m segment x kind - see FormationService.earthworkFromView / serve_swr.py's
+// _earthwork_from_view). rowMax is the tallest fill (in layers) within this row,
+// used to scale the Y axis so it fills the strip below FL.
+function earthworkStrip(rw, s, eRow, fx, rowMax) {
   if (!rw || !rw.length) return "";
-  let g = "";
+  const layerPx = (EW_FILL_BOT - yFL) / Math.max(1, rowMax);
   const clamp = (m) => fx(Math.min(Math.max(m, s), eRow));
-  const yb = yFL + EW_H;
-  rw.forEach((o) =>
-    (o.segments || []).forEach((sg) => {
-      if (sg.toM <= s || sg.fromM >= eRow) return;
-      const x0 = clamp(sg.fromM),
-        x1 = clamp(sg.toM),
-        w = x1 - x0;
-      if (w < 0.6) return;
-      const pct = Math.max(0, Math.min(1, sg.pct || 0)),
-        xp = x0 + w * pct,
-        bat = Math.min(w / 2 - 0.4, 6);
-      if (sg.kind === "fill") {
-        g += `<polygon points="${x0.toFixed(1)},${yFL} ${x1.toFixed(1)},${yFL} ${(x1 - bat).toFixed(1)},${yb} ${(x0 + bat).toFixed(1)},${yb}" fill="#d9b981" stroke="#b0925a" stroke-width="0.7"/>`;
-        if (pct > 0.01) g += `<rect x="${x0.toFixed(1)}" y="${yFL}" width="${(xp - x0).toFixed(1)}" height="${EW_H}" fill="#8faf79" opacity="0.85"/>`;
-        if (w > 30) g += `<text x="${((x0 + x1) / 2).toFixed(1)}" y="${(yFL + 15).toFixed(1)}" text-anchor="middle" font-size="7" fill="#6b4f1f" font-weight="800">\u25b2Fill ${Math.round(pct * 100)}%</text>`;
-      } else if (sg.kind === "cut") {
-        g += `<polygon points="${(x0 + bat).toFixed(1)},${yFL} ${(x1 - bat).toFixed(1)},${yFL} ${x1.toFixed(1)},${yb} ${x0.toFixed(1)},${yb}" fill="url(#cutHatch)" stroke="#7c5a3a" stroke-width="0.7"/>`;
-        if (pct > 0.01) g += `<rect x="${x0.toFixed(1)}" y="${yFL}" width="${(xp - x0).toFixed(1)}" height="${EW_H}" fill="#8faf79" opacity="0.8"/>`;
-        if (w > 30) g += `<text x="${((x0 + x1) / 2).toFixed(1)}" y="${(yFL + 15).toFixed(1)}" text-anchor="middle" font-size="7" fill="#4a331c" font-weight="800">\u25bcCut ${Math.round(pct * 100)}%</text>`;
+  let fillG = "",
+    cutG = "",
+    blkG = "",
+    glG = "";
+  rw.forEach((sg) => {
+    if (sg.toM <= s || sg.fromM >= eRow) return;
+    const x0 = clamp(sg.fromM),
+      x1 = clamp(sg.toM),
+      w = x1 - x0;
+    if (w < 0.25) return;
+    const X = x0.toFixed(1),
+      X1 = (x1 + 0.5).toFixed(1),
+      W = (w + 0.5).toFixed(1);
+    if (sg.kind === "fill") {
+      // BELOW FL - embankment, one dotted line per layer
+      const N = Math.max(1, sg.layers | 0),
+        h = N * layerPx;
+      fillG += `<rect x="${X}" y="${yFL}" width="${W}" height="${h.toFixed(1)}" fill="#ffffff" stroke="#c9a86a" stroke-width="0.4"/>`;
+      for (let i = 1; i < N; i++) {
+        const y = (yFL + i * layerPx).toFixed(1);
+        fillG += `<line x1="${X}" y1="${y}" x2="${X1}" y2="${y}" stroke="#c9a86a" stroke-width="0.4" stroke-dasharray="2 2"/>`;
       }
-    })
-  );
-  rw.forEach((o) => {
-    if (!o.hasBlanket) return;
-    const x0 = clamp(o.fromM),
-      x1 = clamp(o.toM);
-    if (x1 - x0 < 0.6) return;
-    const bp = Math.max(0, Math.min(1, o.blanketPct || 0));
-    g += `<rect x="${x0.toFixed(1)}" y="${(yFL - 4).toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="3.4" fill="#8d99ae" opacity="0.8"/>`;
-    if (bp > 0.01) g += `<rect x="${x0.toFixed(1)}" y="${(yFL - 4).toFixed(1)}" width="${((x1 - x0) * bp).toFixed(1)}" height="3.4" fill="#558b2f"/>`;
+      if (sg.pct > 0.01) fillG += `<rect x="${X}" y="${(yFL + h * (1 - sg.pct)).toFixed(1)}" width="${W}" height="${(h * sg.pct).toFixed(1)}" fill="#8faf79" opacity="0.6"/>`;
+      glG += `<line x1="${X}" y1="${(yFL + h).toFixed(1)}" x2="${X1}" y2="${(yFL + h).toFixed(1)}" stroke="#7c3f16" stroke-width="1"/>`;
+    } else if (sg.kind === "cut") {
+      // ABOVE FL - single hatched cut band
+      const yTop = yFL - 3 * EW_BLK_H - EW_CUT_H;
+      cutG += `<rect x="${X}" y="${yTop.toFixed(1)}" width="${W}" height="${EW_CUT_H}" fill="url(#cutHatch)" stroke="#7c3f16" stroke-width="0.4"/>`;
+      if (sg.pct > 0.01) cutG += `<rect x="${X}" y="${yTop.toFixed(1)}" width="${(+W * sg.pct).toFixed(1)}" height="${EW_CUT_H}" fill="#8faf79" opacity="0.6"/>`;
+      glG += `<line x1="${X}" y1="${yTop.toFixed(1)}" x2="${X1}" y2="${yTop.toFixed(1)}" stroke="#7c3f16" stroke-width="1"/>`;
+    }
   });
-  rw.forEach((o) => {
-    if (!((o.segments && o.segments.length) || o.hasBlanket)) return;
-    const x0 = clamp(o.fromM),
-      x1 = clamp(o.toM);
-    if (x1 - x0 < 90) return;
-    const ss = o.sideSlope ? `side-slope 1:${o.sideSlope}` : "side-slope 1:2 (std)";
-    g += `<text x="${((x0 + x1) / 2).toFixed(1)}" y="${(yb + 8).toFixed(1)}" text-anchor="middle" font-size="6.8" fill="#8a7a55" font-weight="700">${ss}</text>`;
+  rw.forEach((sg) => {
+    // BLANKET - always its layers, on top of FL
+    if (sg.kind !== "blanket" || sg.toM <= s || sg.fromM >= eRow) return;
+    const x0 = clamp(sg.fromM),
+      x1 = clamp(sg.toM),
+      w = x1 - x0;
+    if (w < 0.25) return;
+    const X = x0.toFixed(1),
+      W = (w + 0.5).toFixed(1),
+      n = Math.max(1, sg.layers | 0);
+    for (let i = 0; i < n; i++) {
+      const done = i < Math.round(n * (sg.pct || 0));
+      blkG += `<rect x="${X}" y="${(yFL - (i + 1) * EW_BLK_H).toFixed(1)}" width="${W}" height="${EW_BLK_H}" fill="${done ? "#8faf79" : "#ffffff"}" stroke="#8d99ae" stroke-width="0.4"/>`;
+    }
   });
-  return g;
+  return fillG + cutG + blkG + glG;
 }
 
-export function renderRow(row, bridgesMini) {
+export function renderRow(row, bridgesMini, mPerRow = M_PER_ROW) {
   const { s, e, rw, rb } = row;
-  const fx = (m) => scaleX((Math.min(Math.max(m, s), e) - s) / M_PER_ROW);
+  const fx = (m) => scaleX((Math.min(Math.max(m, s), e) - s) / mPerRow);
   let g = "";
   g += `<rect x="${PX0}" y="0" width="${PX1 - PX0}" height="${VBH}" fill="#f8fafc"/>`;
-  g += earthworkStrip(rw, s, e, fx);
-  let glPath = "";
-  for (let x = PX0; x <= PX1; x += 16) {
-    const m = s + ((x - PX0) / (PX1 - PX0)) * M_PER_ROW;
-    glPath += (x === PX0 ? "M" : "L") + x.toFixed(1) + " " + gl(m).toFixed(1) + " ";
+
+  // per-row Y scale: the tallest fill in this row's window fills EW_FILL_BOT - yFL
+  let rowMax = 1;
+  (rw || []).forEach((sg) => {
+    if (sg.kind === "fill" && sg.toM > s && sg.fromM < e) rowMax = Math.max(rowMax, sg.layers | 0);
+  });
+  const layerPx = (EW_FILL_BOT - yFL) / rowMax,
+    stepY = rowMax <= 6 ? 1 : rowMax <= 15 ? 3 : rowMax <= 30 ? 5 : 10;
+  for (let k = 0; k <= rowMax; k += stepY) {
+    const y = yFL + k * layerPx; // Y-axis: layer number, 0 at FL -> rowMax at the deepest fill
+    g += `<line x1="${PX0}" y1="${y.toFixed(1)}" x2="${PX1}" y2="${y.toFixed(1)}" stroke="#eef2f6" stroke-width="0.5"/>`;
+    g += `<text x="${PX0 - 3}" y="${(y + 2.4).toFixed(1)}" text-anchor="end" font-size="7" fill="#94a3b8">${k}</text>`;
   }
-  g += `<path d="${glPath}" fill="none" stroke="#7c3f16" stroke-width="1.3" stroke-dasharray="5 3" opacity="0.75"/>`;
+  const yMid = (yFL + (EW_FILL_BOT - yFL) / 2).toFixed(1);
+  g += `<text x="16" y="${yMid}" font-size="8" fill="#64748b" font-weight="700" text-anchor="middle" transform="rotate(-90 16 ${yMid})">fill layers \u2193</text>`;
+
+  g += earthworkStrip(rw, s, e, fx, rowMax);
+
+  // FL datum line across the whole row (over the earthwork so it stays continuous)
   g += `<line x1="${PX0}" y1="${yFL}" x2="${PX1}" y2="${yFL}" stroke="#15803d" stroke-width="1.6"/>`;
   g += `<text x="${PX1 + 5}" y="${yFL + 3}" font-size="9" fill="#15803d" font-weight="800">FL</text>`;
-  g += `<text x="${PX1 + 5}" y="${yBlanket + 8}" font-size="7.5" fill="#64748b" font-weight="700">Blkt</text>`;
-  g += `<text x="${PX1 + 5}" y="${yGLbase + 3}" font-size="9" fill="#7c3f16" font-weight="800">GL</text>`;
 
+  // de-overlapped lane of mini elevations, each with a leader line down to its true chainage
+  const LANE_BOT = yFL - 34;
   const lane = rb
     .map((b) => {
       const mid = (Math.max(b.fromM, s) + Math.min(b.toM, e)) / 2;
@@ -198,24 +223,27 @@ export function renderRow(row, bridgesMini) {
   });
   lane.forEach((it) => {
     const { b, mini, trueX, w, h, dx } = it;
-    const by = yFL - 12 - h,
-      bx = dx - w / 2;
+    const by = LANE_BOT - h,
+      bx = dx - w / 2,
+      pct = b.structPct || 0;
     g += `<g class="bridge" data-idx="${mini ? mini.idx : -1}">`;
-    g += `<circle cx="${trueX.toFixed(1)}" cy="${yFL}" r="2.6" fill="${pctCol(b.structPct)}" stroke="#64748b" stroke-width="1"/>`;
-    g += `<path d="M${trueX.toFixed(1)} ${yFL} L${dx.toFixed(1)} ${(by + h).toFixed(1)}" stroke="#94a3b8" stroke-width="0.8" fill="none"/>`;
+    g += `<circle cx="${trueX.toFixed(1)}" cy="${yFL}" r="2.6" fill="${pctCol(pct)}" stroke="#334155" stroke-width="1"/>`;
+    g += `<path d="M${trueX.toFixed(1)} ${yFL} L${dx.toFixed(1)} ${LANE_BOT.toFixed(1)}" stroke="#94a3b8" stroke-width="0.8" fill="none"/>`;
     if (mini) g += nest(mini.el, bx.toFixed(1), by.toFixed(1), w.toFixed(1), h.toFixed(1));
-    else g += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${w}" height="${h}" fill="${pctCol(b.structPct)}" stroke="#c8cdd6" stroke-width="0.6" opacity="0.85" rx="2"/>`;
+    else g += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${w}" height="${h}" fill="${pctCol(pct)}" opacity="0.85" rx="2"/>`;
     const short = (b.structure.match(/^[^(]+/) || [b.structure])[0].trim();
-    g += `<text x="${dx.toFixed(1)}" y="${(by - 2).toFixed(1)}" text-anchor="middle" font-size="7.5" fill="#334155" font-weight="700">${esc(short)} \u00b7 ${Math.round((b.structPct || 0) * 100)}%</text>`;
+    g += `<text x="${dx.toFixed(1)}" y="${(by - 2).toFixed(1)}" text-anchor="middle" font-size="7.5" fill="#334155" font-weight="700">${esc(short)}${pct > 0 ? " \u00b7 " + Math.round(pct * 100) + "%" : ""}</text>`;
     g += `<rect class="hit" x="${bx.toFixed(1)}" y="${(by - 10).toFixed(1)}" width="${w}" height="${(h + 16).toFixed(1)}" fill="transparent" rx="3"/>`;
     g += `</g>`;
   });
 
-  for (let k = 0; k <= M_PER_ROW; k += 500) {
-    const x = scaleX(k / M_PER_ROW);
+  // km ruler ticks (every 500 m)
+  for (let k = 0; k <= mPerRow; k += 500) {
+    const x = scaleX(k / mPerRow);
     g += `<line x1="${x.toFixed(1)}" y1="${VBH - 16}" x2="${x.toFixed(1)}" y2="${VBH - 11}" stroke="#94a3b8" stroke-width="1"/>`;
     g += `<text x="${x.toFixed(1)}" y="${VBH - 2}" text-anchor="middle" font-size="8.5" fill="#94a3b8">${((s + k) / 1000).toFixed(1)}</text>`;
   }
+  // row km label (gutter)
   g += `<text x="8" y="${yFL - 2}" font-size="11" fill="#0f172a" font-weight="800">KM ${(s / 1000).toFixed(2)}</text>`;
   g += `<text x="8" y="${yFL + 12}" font-size="9" fill="#94a3b8" font-weight="700">to ${(e / 1000).toFixed(2)}</text>`;
 
@@ -224,12 +252,16 @@ export function renderRow(row, bridgesMini) {
 
 // Groups bridges/formation/earthwork rows into 3km chainage blocks, same
 // as `main()`'s row-building loop in formation.html.
-export function buildRows(data) {
-  const bridges = data.bridges || [],
+export function buildRows(data, { section, mPerRow = M_PER_ROW } = {}) {
+  const allBridges = data.bridges || [],
     formation = data.formation || [],
     earthwork = data.earthwork || [];
-  const all = bridges.concat(formation).concat(earthwork);
-  if (!all.length) return { rows: [], bridges, error: "No P02 structures returned." };
+  const picked = section && section !== "__all__";
+  const bridges = picked ? allBridges.filter((b) => (b.section || "") === section) : allBridges;
+  // earthwork has no section, so only show it in "All sections"
+  const ewShown = picked ? [] : earthwork;
+  const all = bridges.concat(formation).concat(ewShown);
+  if (!all.length) return { rows: [], bridges: allBridges, error: "No P02 structures returned." };
 
   const placed = [];
   const bridgesMini = new Map();
@@ -241,13 +273,13 @@ export function buildRows(data) {
   const minM = Math.min(...all.map((f) => f.fromM));
   const maxM = Math.max(...all.map((f) => f.toM));
   const rows = [];
-  for (let s = Math.floor(minM / M_PER_ROW) * M_PER_ROW; s < maxM; s += M_PER_ROW) {
-    const e = s + M_PER_ROW;
+  for (let s = Math.floor(minM / mPerRow) * mPerRow; s < maxM; s += mPerRow) {
+    const e = s + mPerRow;
     const rb = bridges.filter((b) => b.toM > s && b.fromM < e);
     const rf = formation.filter((f) => f.toM > s && f.fromM < e);
-    const rw = earthwork.filter((o) => o.toM > s && o.fromM < e);
+    const rw = ewShown.filter((o) => o.toM > s && o.fromM < e);
     if (rb.length || rf.length || rw.length) rows.push({ s, e, rb, rf, rw });
   }
-  const svgRows = rows.map((r) => renderRow(r, bridgesMini));
-  return { rows: svgRows, placed, bridges, error: null };
+  const svgRows = rows.map((r) => renderRow(r, bridgesMini, mPerRow));
+  return { rows: svgRows, placed, bridges: allBridges, error: null };
 }

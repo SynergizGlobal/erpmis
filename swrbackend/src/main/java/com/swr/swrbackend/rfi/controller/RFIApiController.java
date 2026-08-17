@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -23,7 +24,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.SessionAttribute;
 
@@ -38,6 +41,7 @@ import com.swr.swrbackend.rfi.dto.PmisP6ActivityDTO;
 import com.swr.swrbackend.rfi.dto.ProjectDTO;
 import com.swr.swrbackend.rfi.dto.RFI_DTO;
 import com.swr.swrbackend.rfi.dto.RfiDescriptionDTO;
+import com.swr.swrbackend.rfi.dto.RfiEnclosureDTO;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.repository.RFIRepository;
@@ -46,6 +50,7 @@ import com.swr.swrbackend.rfi.repository.RfiContractRepository;
 import com.swr.swrbackend.rfi.repository.RfiContractorRepository;
 import com.swr.swrbackend.rfi.repository.RfiLoginRepository;
 import com.swr.swrbackend.rfi.service.LoginService;
+import com.swr.swrbackend.rfi.service.RFIEnclosureService;
 import com.swr.swrbackend.rfi.service.RFIService;
 
 import jakarta.servlet.http.HttpSession;
@@ -76,6 +81,10 @@ public class RFIApiController {
 	
 	@Autowired
 	private LoginService loginService;
+	
+	@Autowired
+	private RFIEnclosureService rfiEnclosureService;	
+	
 
 	private static final Logger logger = LoggerFactory.getLogger(RFIApiController.class);
 
@@ -123,12 +132,17 @@ public class RFIApiController {
 		
 		
 	}
-
-
+	
 	@GetMapping("/contractNames")
 	public List<ContractInfoProjection> getContractNamesByWorkId(
 			@RequestParam(name = "projectId", required = false) String projectId) {
 		return rfiService.getContractShortNamesByWorkId(projectId);
+	}	
+
+
+	@GetMapping("/contractorRepresentatives")
+	public List<ContractInfoProjection> getContractorRepresentatives() {
+		return rfiService.getContractorRepresentatives();
 	}
 
 	@GetMapping("/structureType")
@@ -136,7 +150,18 @@ public class RFIApiController {
 			@RequestParam(name = "contractId", required = false) String contractId) {
 		return rfiService.getStructureTypeByContractId(contractId);
 	}
-
+	@RequestMapping(value = "/api/enclosures", method = {RequestMethod.GET}, produces = MediaType.APPLICATION_JSON_VALUE)
+	@ResponseBody
+	public List<RfiEnclosureDTO> getRfiEnclosures(@RequestParam(value = "rfiCategory", required = false) String rfiCategory) {
+	    List<RfiEnclosureDTO> enclosuresList = null;
+	    try {
+	        enclosuresList = rfiEnclosureService.getRfiEnclosures(rfiCategory);
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        logger.error("getRfiEnclosures() : " + e.getMessage());
+	    }
+	    return enclosuresList;
+	}
 	@GetMapping("/structure")
 	public List<String> getStructureByStructureContractId(
 			@RequestParam(name = "structureType", required = false) String structureType,
@@ -177,6 +202,18 @@ public class RFIApiController {
 		return ResponseEntity.ok(descriptions);
 	}
 
+	@GetMapping("/rfi-type-descriptions")
+	public ResponseEntity<List<RfiDescriptionDTO>> getRfiTypeDescriptions(
+	        @RequestParam List<String> activity,
+	        @RequestParam String rfitype) {
+
+	    List<RfiDescriptionDTO> descriptions =
+	            rfiService.getRfiTypeDescriptionsByActivity(activity, rfitype);
+
+	    return ResponseEntity.ok(descriptions);
+	}
+	
+	
 	@GetMapping("/representatives")
 	public ResponseEntity<List<String>> getContractorUserNamesWithReportingId(HttpSession session) {
 		String loggedInUserName = (String) session.getAttribute("userName");

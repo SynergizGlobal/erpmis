@@ -20,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.swr.swrbackend.rfi.dto.EnclosureFileDto;
 import com.swr.swrbackend.rfi.dto.InspectionStatus;
 import com.swr.swrbackend.rfi.dto.RFIInspectionAutofillDTO;
+import com.swr.swrbackend.rfi.dto.RfiEnclosureDTO;
 import com.swr.swrbackend.rfi.dto.TestType;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.entity.RFIEnclosure;
@@ -246,5 +247,12 @@ public class RFIEnclosureServiceImpl implements RFIEnclosureService {
 			throw new Exception("Failed to store " + file.getOriginalFilename(), e);
 		}
 	}
+
+
+
+    @Override
+    public List<RfiEnclosureDTO> getRfiEnclosures(String rfiCategory) {
+        return enclosureRepository.findEnclosureOptionsByCategory(rfiCategory);
+    }
 
 }

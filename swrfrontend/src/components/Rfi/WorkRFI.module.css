@@ -16,6 +16,34 @@
     margin: 0 auto;
 }
 
+.activityCheckboxList {
+    border: 1px solid #d3dae1;
+    border-radius: 6px;
+    padding: 8px;
+    max-height: 180px;
+    overflow-y: auto;
+    background: #fff;
+}
+
+.activityCheckboxRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 4px;
+    font-size: 13px;
+    color: #1f2937;
+    cursor: pointer;
+}
+
+.activityCheckboxRow:hover {
+    background: #f7fafc;
+}
+
+.activityCheckboxRow input {
+    accent-color: #1a56c4;
+    cursor: pointer;
+}
+
 .title {
     font-size: 20px;
     font-weight: 700;
@@ -24,6 +52,318 @@
     padding-bottom: 14px;
     border-bottom: 2px solid #1E3A5F;
     display: inline-block;
+}
+
+.rfiCard {
+    background: #ffffff;
+    border-radius: 0;          /* was 12px — square edges at full width look cleaner */
+    box-shadow: none;          /* was a shadow — drop it since there's no page margin to show it against */
+    max-width: 100%;           /* was 1100px */
+    width: 100%;
+    margin: 0;                 /* was 24px auto */
+    overflow: hidden;
+}
+
+.formHeading {
+    background: linear-gradient(135deg, #1e3a5f, #0f2540);
+    padding: 20px 28px;
+}
+
+.formHeading h2 {
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: 0.02em;
+}
+
+.innerPage {
+    padding: 24px 28px 28px;
+}
+
+.prefillNote {
+    background: #fff8e1;
+    border: 1px solid #ffe08a;
+    color: #8a6d00;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    margin-bottom: 20px;
+}
+
+.sectionBlock {
+    padding: 18px 0;
+    border-bottom: 1px solid #edf0f3;
+}
+
+.sectionBlock:last-of-type {
+    border-bottom: none;
+}
+
+.sectionTitle {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #5b6b79;
+    margin: 0 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.countBadge {
+    background: #e6f0ff;
+    color: #1a56c4;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 10px;
+    border-radius: 12px;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.formRow {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 4px;
+}
+
+.formField {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.formField label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #33404a;
+}
+
+.formField select,
+.formField input,
+.formField textarea {
+    height: 38px;
+    padding: 6px 10px;
+    border: 1px solid #d3dae1;
+    border-radius: 6px;
+    font-size: 13px;
+    color: #1f2937;
+    background: #fff;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.formField textarea {
+    height: auto;
+    resize: vertical;
+}
+
+.formField select:focus,
+.formField input:focus,
+.formField textarea:focus {
+    outline: none;
+    border-color: #4c8bf5;
+    box-shadow: 0 0 0 3px rgba(76, 139, 245, 0.15);
+}
+
+.formField select:disabled,
+.formField input:disabled {
+    background: #f4f6f8;
+    color: #8a94a0;
+    cursor: not-allowed;
+}
+
+.multiSelect {
+    height: auto !important;
+    padding: 4px !important;
+}
+
+.multiSelect option {
+    padding: 6px 8px;
+}
+
+.hintText {
+    font-size: 11px;
+    color: #8a94a0;
+}
+
+.searchWorkRow {
+    background: #f7fafc;
+    border: 1px dashed #b9c8d6;
+    border-radius: 8px;
+    padding: 14px;
+}
+
+.toggleField {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 14px;
+}
+
+.toggleLabel {
+    font-size: 13px;
+    font-weight: 600;
+    color: #33404a;
+}
+
+.toggleGroup {
+    display: flex;
+    gap: 16px;
+}
+
+.radioOption {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: #33404a;
+    cursor: pointer;
+}
+
+.radioOption input {
+    accent-color: #1a56c4;
+}
+
+.boqRow {
+    display: flex;
+    align-items: flex-end;
+    gap: 24px;
+    margin-bottom: 14px;
+}
+
+.tableWrapper {
+    overflow-x: auto;
+    border: 1px solid #e4e9ee;
+    border-radius: 8px;
+}
+
+.activityTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.activityTable thead {
+    background: #1e3a5f;
+}
+
+.activityTable thead th {
+    color: #fff;
+    font-weight: 600;
+    text-align: left;
+    padding: 10px 12px;
+}
+
+.activityTable tbody tr {
+    border-top: 1px solid #edf0f3;
+}
+
+.activityTable tbody tr:hover {
+    background: #f7fafc;
+}
+
+.activityTable td {
+    padding: 8px 12px;
+}
+
+.colSNo {
+    width: 60px;
+}
+
+.colAction {
+    width: 48px;
+    text-align: center;
+}
+
+.emptyRow {
+    text-align: center;
+    color: #8a94a0;
+    padding: 24px !important;
+}
+
+.qtyInput {
+    width: 90px;
+    height: 32px;
+    padding: 4px 8px;
+    border: 1px solid #d3dae1;
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+.removeRowBtn {
+    background: none;
+    border: none;
+    color: #d64545;
+    font-size: 14px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: background 0.15s ease;
+}
+
+.removeRowBtn:hover {
+    background: #fdeaea;
+}
+
+.actionsRow {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid #edf0f3;
+}
+
+.btnCreate,
+.btnCancel {
+    padding: 9px 26px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.btnCreate {
+    background: #1a56c4;
+    color: #fff;
+}
+
+.btnCreate:hover:not(:disabled) {
+    opacity: 0.9;
+}
+
+.btnCreate:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+.btnCreate:disabled,
+.btnCancel:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.btnCancel {
+    background: #eef1f4;
+    color: #33404a;
+}
+
+.btnCancel:hover:not(:disabled) {
+    background: #e2e7ec;
+}
+
+@media (max-width: 900px) {
+    .formRow {
+        grid-template-columns: 1fr;
+    }
+    .boqRow {
+        flex-direction: column;
+        align-items: flex-start;
+    }
 }
 
 /* ── field grids ── */
