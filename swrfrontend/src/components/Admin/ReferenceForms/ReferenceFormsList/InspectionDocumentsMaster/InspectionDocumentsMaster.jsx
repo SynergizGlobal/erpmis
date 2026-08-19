@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Outlet } from "react-router-dom";
 import {
   FaEdit,
@@ -9,8 +9,12 @@ import {
   FaChevronLeft,
   FaChevronRight,
 } from "react-icons/fa";
+import Swal from "sweetalert2";
 
 import styles from "./InspectionDocumentsMaster.module.css";
+import { API_BASE_URL } from "../../../../../config";
+
+const API_ENDPOINT = `${API_BASE_URL}/api/document-master`;
 
 export default function InspectionDocumentsMaster() {
 
@@ -18,24 +22,9 @@ export default function InspectionDocumentsMaster() {
      DOCUMENT DATA
   ========================================================= */
 
-  const [documents, setDocuments] = useState([
-    {
-      id: "01",
-      document: "Material Receipt",
-    },
-    {
-      id: "02",
-      document: "Images",
-    },
-    {
-      id: "03",
-      document: "Delivery Receipt",
-    },
-    {
-      id: "04",
-      document: "Manufacturer Certificate",
-    },
-  ]);
+  const [documents, setDocuments] = useState([]);
+
+  const [loading, setLoading] = useState(true);
 
   /* =========================================================
      EDIT STATE
@@ -44,8 +33,10 @@ export default function InspectionDocumentsMaster() {
   const [editingId, setEditingId] = useState(null);
 
   const [editData, setEditData] = useState({
-    document: "",
+    documentName: "",
   });
+
+  const [savingEdit, setSavingEdit] = useState(false);
 
   /* =========================================================
      ADD POPUP
@@ -54,8 +45,10 @@ export default function InspectionDocumentsMaster() {
   const [showAddPopup, setShowAddPopup] = useState(false);
 
   const [newDocument, setNewDocument] = useState({
-    document: "",
+    documentName: "",
   });
+
+  const [savingAdd, setSavingAdd] = useState(false);
 
   /* =========================================================
      SEARCH
@@ -72,15 +65,47 @@ export default function InspectionDocumentsMaster() {
   const [itemsPerPage] = useState(5);
 
   /* =========================================================
+     FETCH DOCUMENTS (GET /api/document-master)
+  ========================================================= */
+
+  const fetchDocuments = async () => {
+
+    setLoading(true);
+
+    try {
+      const res = await fetch(API_ENDPOINT);
+      const result = await res.json();
+
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || "Failed to load documents.");
+      }
+
+      setDocuments(result.data);
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: err.message || "Failed to load documents.",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDocuments();
+  }, []);
+
+  /* =========================================================
      EDIT
   ========================================================= */
 
   const handleEdit = (row) => {
 
-    setEditingId(row.id);
+    setEditingId(row.documentId);
 
     setEditData({
-      document: row.document,
+      documentName: row.documentName,
     });
   };
 
@@ -99,28 +124,61 @@ export default function InspectionDocumentsMaster() {
   };
 
   /* =========================================================
-     SAVE EDIT
+     SAVE EDIT (PUT /api/document-master/{documentId})
   ========================================================= */
 
-  const handleSaveEdit = (id) => {
+  const handleSaveEdit = async (documentId) => {
 
-    if (!editData.document.trim()) {
-      alert("Please enter Document.");
+    if (!editData.documentName.trim()) {
+      Swal.fire({
+        icon: "warning",
+        title: "Missing Document",
+        text: "Please enter Document.",
+      });
       return;
     }
 
-    setDocuments((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              document: editData.document.trim(),
-            }
-          : item
-      )
-    );
+    setSavingEdit(true);
 
-    setEditingId(null);
+    try {
+      const res = await fetch(`${API_ENDPOINT}/${documentId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          documentName: editData.documentName.trim(),
+        }),
+      });
+
+      const result = await res.json();
+
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || "Failed to update document.");
+      }
+
+      setDocuments((prev) =>
+        prev.map((item) =>
+          item.documentId === documentId ? result.data : item
+        )
+      );
+
+      setEditingId(null);
+
+      Swal.fire({
+        icon: "success",
+        title: "Updated",
+        text: "Document updated successfully.",
+        timer: 1500,
+        showConfirmButton: false,
+      });
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: err.message || "Failed to update document.",
+      });
+    } finally {
+      setSavingEdit(false);
+    }
   };
 
   /* =========================================================
@@ -132,24 +190,57 @@ export default function InspectionDocumentsMaster() {
   };
 
   /* =========================================================
-     DELETE
+     DELETE (DELETE /api/document-master/{documentId})
   ========================================================= */
 
-  const handleDelete = (row) => {
+  const handleDelete = async (row) => {
 
-    const confirmed = window.confirm(
-      `Are you sure you want to delete "${row.document}"?`
-    );
+    const confirmResult = await Swal.fire({
+      icon: "warning",
+      title: "Are you sure?",
+      text: `Do you want to delete "${row.documentName}"?`,
+      showCancelButton: true,
+      confirmButtonText: "Yes, delete it",
+      cancelButtonText: "Cancel",
+      confirmButtonColor: "#d33",
+    });
 
-    if (!confirmed) return;
+    if (!confirmResult.isConfirmed) return;
 
-    setDocuments((prev) =>
-      prev.filter((item) => item.id !== row.id)
-    );
+    try {
+      const res = await fetch(`${API_ENDPOINT}/${row.documentId}`, {
+        method: "DELETE",
+      });
 
-    setEditingId(null);
+      const result = await res.json();
 
-    setCurrentPage(1);
+      if (!res.ok || !result.success) {
+        // Surfaces the FK-conflict message from DataIntegrityViolationException (409)
+        throw new Error(result.message || "Failed to delete document.");
+      }
+
+      setDocuments((prev) =>
+        prev.filter((item) => item.documentId !== row.documentId)
+      );
+
+      setEditingId(null);
+
+      setCurrentPage(1);
+
+      Swal.fire({
+        icon: "success",
+        title: "Deleted",
+        text: "Document deleted successfully.",
+        timer: 1500,
+        showConfirmButton: false,
+      });
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: err.message || "Failed to delete document.",
+      });
+    }
   };
 
   /* =========================================================
@@ -167,72 +258,83 @@ export default function InspectionDocumentsMaster() {
   };
 
   /* =========================================================
-     GENERATE DOCUMENT ID
-  ========================================================= */
-
-  const generateDocumentId = () => {
-
-    if (documents.length === 0) {
-      return "01";
-    }
-
-    const maxId = Math.max(
-      ...documents.map((item) => Number(item.id) || 0)
-    );
-
-    return String(maxId + 1).padStart(2, "0");
-  };
-
-  /* =========================================================
      OPEN ADD POPUP
   ========================================================= */
 
   const handleOpenAdd = () => {
 
     setNewDocument({
-      document: "",
+      documentName: "",
     });
 
     setShowAddPopup(true);
   };
 
   /* =========================================================
-     ADD DOCUMENT
+     ADD DOCUMENT (POST /api/document-master)
   ========================================================= */
 
-  const handleAddDocument = (e) => {
+  const handleAddDocument = async (e) => {
 
     e.preventDefault();
 
-    if (!newDocument.document.trim()) {
-      alert("Please enter Document.");
+    if (!newDocument.documentName.trim()) {
+      Swal.fire({
+        icon: "warning",
+        title: "Missing Document",
+        text: "Please enter Document.",
+      });
       return;
     }
 
-    const nextId = generateDocumentId();
+    setSavingAdd(true);
 
-    const newRow = {
-      id: nextId,
-      document: newDocument.document.trim(),
-    };
+    try {
+      const res = await fetch(API_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          documentName: newDocument.documentName.trim(),
+        }),
+      });
 
-    setDocuments((prev) => [
-      ...prev,
-      newRow,
-    ]);
+      const result = await res.json();
 
-    setNewDocument({
-      document: "",
-    });
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || "Failed to add document.");
+      }
 
-    setShowAddPopup(false);
+      setDocuments((prev) => [...prev, result.data]);
 
-    /*
-      Move to the page where the newly added record appears.
-    */
-    setCurrentPage(
-      Math.ceil((documents.length + 1) / itemsPerPage)
-    );
+      setNewDocument({
+        documentName: "",
+      });
+
+      setShowAddPopup(false);
+
+      /*
+        Move to the page where the newly added record appears.
+      */
+      setCurrentPage(
+        Math.ceil((documents.length + 1) / itemsPerPage)
+      );
+
+      Swal.fire({
+        icon: "success",
+        title: "Added",
+        text: "Document added successfully.",
+        timer: 1500,
+        showConfirmButton: false,
+      });
+    } catch (err) {
+      Swal.fire({
+        icon: "error",
+        title: "Error",
+        text: err.message || "Failed to add document.",
+      });
+    } finally {
+      setSavingAdd(false);
+    }
   };
 
   /* =========================================================
@@ -244,8 +346,8 @@ export default function InspectionDocumentsMaster() {
     const searchText = search.toLowerCase().trim();
 
     return (
-      item.id.toLowerCase().includes(searchText) ||
-      item.document.toLowerCase().includes(searchText)
+      String(item.documentId).toLowerCase().includes(searchText) ||
+      item.documentName.toLowerCase().includes(searchText)
     );
   });
 
@@ -398,28 +500,36 @@ export default function InspectionDocumentsMaster() {
 
               <tbody>
 
-                {paginatedDocuments.length > 0 ? (
+                {loading ? (
+
+                  <tr>
+                    <td colSpan="3" className={styles.noRecords}>
+                      Loading...
+                    </td>
+                  </tr>
+
+                ) : paginatedDocuments.length > 0 ? (
 
                   paginatedDocuments.map((row) => (
 
-                    <tr key={row.id}>
+                    <tr key={row.documentId}>
 
                       {/* DOCUMENT ID */}
 
                       <td>
-                        {row.id}
+                        {row.documentId}
                       </td>
 
                       {/* DOCUMENT */}
 
                       <td>
 
-                        {editingId === row.id ? (
+                        {editingId === row.documentId ? (
 
                           <input
                             type="text"
-                            name="document"
-                            value={editData.document}
+                            name="documentName"
+                            value={editData.documentName}
                             onChange={handleEditChange}
                             className={styles.editInput}
                             autoFocus
@@ -428,7 +538,7 @@ export default function InspectionDocumentsMaster() {
                         ) : (
 
                           <span>
-                            {row.document}
+                            {row.documentName}
                           </span>
 
                         )}
@@ -439,23 +549,25 @@ export default function InspectionDocumentsMaster() {
 
                       <td>
 
-                        {editingId === row.id ? (
+                        {editingId === row.documentId ? (
 
                           <div className={styles.editActions}>
 
                             <button
                               type="button"
                               className={styles.saveBtn}
+                              disabled={savingEdit}
                               onClick={() =>
-                                handleSaveEdit(row.id)
+                                handleSaveEdit(row.documentId)
                               }
                             >
-                              Save
+                              {savingEdit ? "Saving..." : "Save"}
                             </button>
 
                             <button
                               type="button"
                               className={styles.cancelBtn}
+                              disabled={savingEdit}
                               onClick={handleCancelEdit}
                             >
                               Cancel
@@ -683,7 +795,7 @@ export default function InspectionDocumentsMaster() {
 
                 <input
                   type="text"
-                  value={generateDocumentId()}
+                  value="Auto"
                   disabled
                 />
 
@@ -704,8 +816,8 @@ export default function InspectionDocumentsMaster() {
 
                 <input
                   type="text"
-                  name="document"
-                  value={newDocument.document}
+                  name="documentName"
+                  value={newDocument.documentName}
                   onChange={handleNewDocumentChange}
                   placeholder="Enter document name"
                   autoFocus
@@ -723,6 +835,7 @@ export default function InspectionDocumentsMaster() {
                   onClick={() =>
                     setShowAddPopup(false)
                   }
+                  disabled={savingAdd}
                 >
                   Cancel
                 </button>
@@ -730,8 +843,9 @@ export default function InspectionDocumentsMaster() {
                 <button
                   type="submit"
                   className={styles.modalSaveBtn}
+                  disabled={savingAdd}
                 >
-                  Add Document
+                  {savingAdd ? "Adding..." : "Add Document"}
                 </button>
 
               </div>
