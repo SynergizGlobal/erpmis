@@ -262,7 +262,19 @@ export default function DesignDrawingForm() {
 			});
 	}, []);
 
-
+	
+	const getLoggedInUserId = () => {
+	    try {
+	        const stored = localStorage.getItem("user");
+	        if (!stored) return null;
+	        const parsed = JSON.parse(stored);
+	        return parsed?.userId || parsed?.user_id || null;
+	    } catch (e) {
+	        console.log("❌ getLoggedInUserId parse error:", e);
+	        return null;
+	    }
+	};
+	
 	const [designDetails, setDesignDetails] = useState(null);
 
 	useEffect(() => {
@@ -1471,15 +1483,16 @@ export default function DesignDrawingForm() {
 															        >
 															            {watch(`drawingStatusFields.${index}.uploadFileNames`)}
 															        </a>
-															        {isCadFile(watch(`drawingStatusFields.${index}.uploadFileNames`)) && (
-															            <button
-															                type="button"
-															                className="btn btn-sm btn-outline-primary"
-															                onClick={() => handleReviewClick(watch(`drawingStatusFields.${index}.uploadFileNames`))}
-															            >
-															                Review
-															            </button>
-															        )}
+																	{isCadFile(watch(`drawingStatusFields.${index}.uploadFileNames`)) &&
+																	 String(watch(`drawingStatusFields.${index}.submitted_to_official`)) === String(getLoggedInUserId()) && (
+																	    <button
+																	        type="button"
+																	        className="btn btn-sm btn-outline-primary"
+																	        onClick={() => handleReviewClick(watch(`drawingStatusFields.${index}.uploadFileNames`))}
+																	    >
+																	        Review
+																	    </button>
+																	)}
 															    </div>
 															) : null}
 														</div>
