@@ -26,11 +26,17 @@ public class Design {
 	 issue_category_id,created_by_user_id_fk,contract_short_name,submitted_to_division,submitted_to_hq,query_raised_by_division,query_replied_to_division,query_raised_by_hq,
 	 query_replied_to_hq,crs_sanction_fk,submitted_for_crs_sanction,query_raised_for_crs_sanction,query_replied_for_crs_sanction,crs_sanction_approved,design_seq_id,searchStr,
 	 project_id,work_id,work_code,consult_contarct,proof_consult_contarct,project_name,contract_id,required_date,revision_status,status,uploaded_by_user_id_fk,design_data_id, railway_id,uploaded_file, user_id,uploaded_on,user_role_code,user_name,modified_by,modified_date;
-	 private String[] submitted_by_authority, submitted_by_official, submitted_to_authority, submitted_to_official;
+	private String[] submitted_by_authority, submitted_by_official, 
+    submitted_to_authority, submitted_to_official,
+    submitted_by_department, submitted_to_department,  
+    status_remarks_arr, latest, design_status_ids;                          
 	
-	private String id, threepvc,drawing_no,structure_name,correspondence_letter_no,upload_file,design_file_id,design_id_fk,latest,submission_purpose,structure_id_fk,design_file_type,submssionpurpose,design_file_types,name,structure, stage_fk,design_status_submit, approving_railway,approval_authority_fk,submitted_by, submitted_to, submitted_date, submssion_purpose,design_file_type_fk,current,
-	
-	element,activity,target_date,actual_date,scope,task_code;
+	private String id, threepvc, drawing_no, structure_name, correspondence_letter_no,
+    upload_file, design_file_id, design_id_fk, submission_purpose, structure_id_fk,
+    design_file_type, design_file_types, name, structure, stage_fk, design_status_submit,
+    approving_railway, approval_authority_fk, submitted_by, submitted_to, submitted_date,
+    design_file_type_fk, current, subUploadFileName,
+    element, activity, target_date, actual_date, scope, task_code;
 	
 	private String []ids,taskcodes, design_id_fks, design_file_ids,stage_fks,designDocumentFileNames,designDocumentNames, submitted_bys, submitted_tos, submitted_dates, submssion_purposes,design_file_type_fks,currents;
 	
@@ -41,14 +47,26 @@ public class Design {
 	private MultipartFile designFile;
 	private MultipartFile[] designDocumentFiles,uploadFiles;
 	
+   private MultipartFile[] subUpload;
+   
+   private String correspondence;              
+   private String[] correspondences;   	
+	
 	private List<Design> designRevisions;
 	private List<Design> designStatusList;
 	private List<MultipartFile> designFiles;
 	private List<Design> designFilesList;
 	private String[] designFileNames;
 	private String[] statusRemarks;
-	private String[] statusFileNames;
+	private String[] statusFileNames;	
 	private MultipartFile[] statusFiles;
+	private String approvalAuthority;
+	private Integer approvalOrder;
+	    private String department;
+	    private String contract_id_code;
+
+	    private Integer approval_order;
+	    private String[] sub_drawing_nos;
 	
 	public boolean checkNullOrEmpty() throws IllegalAccessException {
 		boolean flag = true;
