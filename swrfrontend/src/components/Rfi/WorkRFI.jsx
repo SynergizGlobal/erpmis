@@ -23,10 +23,12 @@ function findByName(list, name, keys) {
     return hit || null;
 }
 
-// Contractor-rep API responses have been observed with several different
-// key names depending on backend/version. Resolve tolerantly instead of
-// assuming `userId`/`userName`, which is what was silently breaking binding
-// (every <option value> ended up undefined/"" so selecting one never stuck).
+function resolveStructureId(structures, selectedLabel) {
+    if (!selectedLabel) return null;
+    const match = structures.find(s => s.strip_chart_structure_id_fk === selectedLabel);
+    const realId = match?.structure_id ?? match?.structureId ?? match?.real_structure_id;
+    return realId !== undefined && realId !== null && realId !== "" ? String(realId) : null;
+}
 function getRepId(r) {
     const id = r.userId ?? r.user_id ?? r.id ?? r.repId ?? r.rep_id ??
         r.representativeId ?? r.representative_id ?? r.contractorRepresentativeId;
@@ -266,6 +268,14 @@ export default function WorkRFI() {
     // element -- that effect exists to reset the form when the *user*
     // changes those dropdowns, not when the prefill sets them programmatically.
     const suppressClearRef = useRef(false);
+    // Guards the Activities-list fetch effect below: holds a signature of
+    // the last set of filter values (structure/component/element/chainage/
+    // layer/etc.) that a fetch was actually issued for. Typing in an
+    // unrelated field (Description, Date of Submission, Contractor Rep...)
+    // re-renders the component but does NOT change any of those filter
+    // values -- this ref lets the effect bail out early instead of
+    // re-issuing the same Activities API call on every keystroke.
+    const activitiesSignatureRef = useRef(null);
 
     const [projects, setProjects] = useState([]);
     const [contracts, setContracts] = useState([]);
@@ -581,6 +591,31 @@ export default function WorkRFI() {
     // From/To as plain entry fields until layer selection is revisited.
 
     useEffect(() => {
+        // Guard: only re-issue the Activities fetch when a value that
+        // actually determines the Activities list has changed. Without
+        // this, any re-render triggered by an unrelated field (Description,
+        // Date of Submission, Contractor Representative, etc.) would fall
+        // through to the same API call again, since effects can be
+        // re-evaluated more often than their listed deps strictly require
+        // in some parent re-render/StrictMode scenarios. The signature
+        // below is the single source of truth for "did the filter change".
+        const signature = JSON.stringify([
+            showsAdditionalChainage,
+            isSearchWork,
+            form.contract,
+            form.structure,
+            form.structureType,
+            form.component,
+            form.element,
+            form.chainageFrom,
+            form.chainageTo,
+            form.layer,
+        ]);
+        if (activitiesSignatureRef.current === signature) {
+            return;
+        }
+        activitiesSignatureRef.current = signature;
+
         // Earthwork/Blanketing: Activity is a fixed single value equal to
         // the Structure Type itself, not a real p6_activities list --
         // there's no genuine P6 activity behind it, so no API call.
@@ -631,9 +666,6 @@ export default function WorkRFI() {
     // Clear stale selections/rows whenever the activity-filtering context changes
     useEffect(() => {
         if (suppressClearRef.current) {
-            // This firing was caused by the edit-mode prefill setting
-            // structure/component/element programmatically, not by the user
-            // changing a dropdown -- skip clearing just this once.
             suppressClearRef.current = false;
             return;
         }
@@ -642,18 +674,7 @@ export default function WorkRFI() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [form.contract, form.structure, form.component, form.element, form.chainageFrom, form.chainageTo, form.layer, isSearchWork]);
 
-    // Reconcile the saved works_rfi_activities rows (captured as
-    // pendingActivityRows during edit-mode prefill) into the actual table.
-    //
-    // NOTE: this deliberately does NOT use the `activities` dropdown state
-    // to resolve names. That list still has no real ids (see getActivityKey's
-    // "idx-N" fallback) -- meanwhile works_rfi_activities.activity genuinely
-    // holds real corrected numeric ids (fixed up post-creation via
-    // fetchScopeDetailsForActivity). Matching real ids against a fallback-
-    // keyed list can never succeed. Instead, call getP6ActivityScopeDetails
-    // with no activity-name filter -- omitting that filter makes it return
-    // every activity for this structure/component, each carrying a real
-    // strip_chart_activity_id, which IS something we can match against.
+
     useEffect(() => {
         if (!pendingActivityRows || !pendingActivityRows.length) return;
         if (!form.contract || !form.structureType || !form.structure || !form.component) return;
@@ -664,6 +685,7 @@ export default function WorkRFI() {
             strip_chart_structure_id_fk: form.structure,
             strip_chart_component: form.component,
             strip_chart_component_id: form.element || null,
+			structureId: resolveStructureId(structures, form.structure),
         };
 
         api.post(`${API_BASE_URL}/ajax/getP6ActivityScopeDetails`, payload, { withCredentials: true })
@@ -731,12 +753,7 @@ export default function WorkRFI() {
 	    // eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [form.selectedActivities, activities]);
 
-	// Fetch Scope / Completed-till-date / Unit for a single activity from
-	// /ajax/getP6ActivityScopeDetails (backend takes one StripChart obj per
-	// call and returns List<StripChart>) and merge the first match into the
-	// matching table row once the response arrives. Called from
-	// handleActivityCheck right when a row is added -- this IS how the
-	// response data gets appended to the <table>.
+
 	const fetchScopeDetailsForActivity = (activityObj, rowKey) => {
 	    const payload = {
 	        contract_id_fk: form.contract,
@@ -752,13 +769,7 @@ export default function WorkRFI() {
 	            const list = Array.isArray(res.data) ? res.data : [];
 	            const match = list[0];
 	            if (!match) return;
-	            // strip_chart_activity_id is now a real numeric p6_activity_id
-	            // (added to getP6ActivityScopeDetails). Overwrite the row's
-	            // placeholder id (which may be an "idx-N" fallback from
-	            // getActivityKey, since the dropdown-populating endpoint
-	            // still doesn't reliably return one) with this real id --
-	            // works_rfi_activities.activity is an integer column and
-	            // rejects non-numeric placeholder ids on save.
+
 	            const realActivityId = match.strip_chart_activity_id ?? match.strip_chart_activity_id_fk;
 	            setActivityRows(prev =>
 	                prev.map(row =>
@@ -775,7 +786,6 @@ export default function WorkRFI() {
 	            );
 	        })
 	        .catch(err => {
-	            // eslint-disable-next-line no-console
 	            console.error("Error loading P6 activity scope details for", activityObj.strip_chart_activity_name, err);
 	        });
 	};
@@ -1016,7 +1026,7 @@ export default function WorkRFI() {
 	            ...prev,
 	            {
 	                key: idStr,
-	                id: activityObj.activity_id ?? activityObj.activityId ?? activityObj.p6_activity_id ?? activityObj.id ?? idStr,
+	                id: activityObj.strip_chart_activity_id ?? activityObj.activity_id ?? activityObj.activityId ?? activityObj.p6_activity_id ?? activityObj.id ?? idStr,
 	                activity: activityObj.strip_chart_activity_name,
 	                unit: activityObj.unit || "",
 	                scope: activityObj.scope || "",
@@ -1274,19 +1284,9 @@ export default function WorkRFI() {
             if (!isEditMode) {
                 resetForm();
             }
-            // Adjust this route to match your actual router config for the
-            // Work RFI list screen (see the "RFI" sidebar section in the
-            // target screenshot -- "Create Work RFI" and its list view).
-            // Matches the app's real route convention (/swrpmis/rfi/work for
-            // the create/edit form) -- confirm the actual list route if this
-            // guess is wrong.
-            navigate("/swrpmis/rfi/workrfilist");
+            navigate("/rfi/workrfilist");
         } catch (err) {
             console.error(`Error ${isEditMode ? "updating" : "creating"} Work RFI:`, err);
-            // The backend controller catches its own exceptions and returns
-            // a readable message string in the body (e.g. "Error while
-            // creating Work RFI: ..."), so surface that directly instead of
-            // a generic message -- same pattern as AssignExecutive.jsx.
             if (err.response) {
                 const serverMessage =
                     typeof err.response.data === "string"
@@ -1306,19 +1306,22 @@ export default function WorkRFI() {
     };
 	
 	function getActivityKey(a, idx) {
-	    const candidate = a.activity_id ?? a.activityId ?? a.p6_activity_id ?? a.id;
+	    // strip_chart_activity_id is the id that actually gets saved to the
+	    // backend (see fetchScopeDetailsForActivity's realActivityId and the
+	    // edit-mode reconciliation effect above, both of which match on this
+	    // field) -- it must be checked first so chip keys line up with the
+	    // ids returned in rfi.activityList when editing an existing RFI.
+	    const candidate = a.strip_chart_activity_id ?? a.activity_id ?? a.activityId ?? a.p6_activity_id ?? a.id;
 	    if (candidate === undefined || candidate === null || candidate === "") {
 	        // eslint-disable-next-line no-console
 	        console.warn(
-	            "Activity object has no recognizable id field (checked activity_id, activityId, p6_activity_id, id). Falling back to array index — checkbox selection will break if this list re-sorts. Raw object:",
+	            "Activity object has no recognizable id field (checked strip_chart_activity_id, activity_id, activityId, p6_activity_id, id). Falling back to array index — checkbox selection will break if this list re-sorts. Raw object:",
 	            a
 	        );
 	        return `idx-${idx}`;
 	    }
 	    return String(candidate);
 	}
-
-    // Layer dropdown deferred -- see note above; no options list needed for now.
 
     return (
         <div className={styles.rfiCard}>
@@ -1396,11 +1399,11 @@ export default function WorkRFI() {
                                     disabled={!form.structureType}
                                 >
                                     <option value="">Select Structure...</option>
-                                    {structures.map(s => (
-                                        <option key={s.strip_chart_structure_id_fk} value={s.strip_chart_structure_id_fk}>
-                                            {s.strip_chart_structure_id_fk}
-                                        </option>
-                                    ))}
+									{structures.map(s => (
+									    <option key={s.strip_chart_structure_id_fk} value={s.structure_id ?? s.strip_chart_structure_id_fk}>
+									        {s.strip_chart_structure_id_fk}
+									    </option>
+									))}
                                 </select>
                             </div>
 
@@ -1600,16 +1603,16 @@ export default function WorkRFI() {
                             <div className={styles.formRow}>
                                 <div className={styles.formField}>
                                     <label>Action <Required /></label>
-                                    <select
-                                        value={form.action}
-                                        onChange={e => handleChange("action", e.target.value)}
-                                        disabled
-                                    >
-                                        <option value="Create">Create</option>
-                                        <option value="Reschedule">Reschedule</option>
-                                        <option value="Update">Update</option>
-                                        <option value="Reassign">Reassign</option>
-                                    </select>
+									<select
+									    value={form.action}
+									    onChange={e => handleChange("action", e.target.value)}
+									    disabled={!isEditMode}
+									>
+									    <option value="Create" disabled={isEditMode}>Create</option>
+									    <option value="Reschedule">Reschedule</option>
+									    <option value="Update">Update</option>
+									    <option value="Reassign">Reassign</option>
+									</select>
                                 </div>
 
                                 <div className={styles.formField}>

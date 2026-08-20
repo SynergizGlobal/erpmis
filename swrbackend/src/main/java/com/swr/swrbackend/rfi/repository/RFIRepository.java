@@ -4994,23 +4994,23 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
     @Query(value = "SELECT DISTINCT a.task_code FROM p6_activities a " +
             "LEFT JOIN structure s ON s.structure_id = a.structure_id_fk " +
             "WHERE a.contract_id_fk = :contractId AND structure_type_fk = :structureType " +
-            "AND structure = :structure AND component = :component",
+            "AND structure_id = :structure AND component = :component",
             nativeQuery = true)
     List<String> findTaskCodeUptoComponent(
             @Param("contractId") String contractId,
             @Param("structureType") String structureType,
-            @Param("structure") String structure,
+            @Param("structure") Integer structure,
             @Param("component") String component);
 
     @Query(value = "SELECT DISTINCT a.task_code FROM p6_activities a " +
             "LEFT JOIN structure s ON s.structure_id = a.structure_id_fk " +
             "WHERE a.contract_id_fk = :contractId AND structure_type_fk = :structureType " +
-            "AND structure = :structure",
+            "AND structure_id = :structure",
             nativeQuery = true)
     List<String> findTaskCodeUptoStructure(
             @Param("contractId") String contractId,
             @Param("structureType") String structureType,
-            @Param("structure") String structure);
+            @Param("structure") Integer structure);
 
  @Query(value = "SELECT rfi_id FROM rfi_data WHERE rfi_id LIKE :pattern", nativeQuery = true)
  List<String> findRfiIdsMatching(@Param("pattern") String pattern);
@@ -5033,5 +5033,12 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
  @Query(value = "SELECT insp_type_id AS inspTypeId, type AS type FROM inspection_type ORDER BY type",
 	        nativeQuery = true)
 	List<InspectionTypeProjection> findAllInspectionTypes();
+ @Query(value = "SELECT insp_sub_category_id AS subCategoryId, sub_category AS subCategoryName " +
+	        "FROM inspection_sub_category WHERE insp_sub_category_id IN :ids",
+	        nativeQuery = true)
+	List<InspectionSubCategoryProjection> findMaterialsByIds(@Param("ids") List<Integer> ids);
+ 
+ @Query("SELECT r FROM RFI r LEFT JOIN FETCH r.worksRfiActivities WHERE r.id = :id AND r.rfiCategory = :category")
+ Optional<RFI> findByIdAndRfiCategoryWithActivities(@Param("id") Long id, @Param("category") RfiCategory category);
  
 }

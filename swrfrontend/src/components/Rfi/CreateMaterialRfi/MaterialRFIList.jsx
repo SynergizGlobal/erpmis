@@ -1,8 +1,20 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { API_BASE_URL } from "../../../config";
 import api from "../../../api/axiosInstance";
 
+function getMaterialsText(item, materialNameMap) {
+    const rows = item.materialsRfiList;
+    if (!Array.isArray(rows) || rows.length === 0) return "-";
+    return rows
+        .map(r => {
+            const id = r.materialName ?? r.material_name;
+            if (id === undefined || id === null) return null;
+            return materialNameMap[id] ?? String(id);
+        })
+        .filter(Boolean)
+        .join(", ");
+}
 
 function formatDate(value) {
     if (!value) return "-";
@@ -62,7 +74,7 @@ function StatusBadge({ status }) {
     );
 }
 
-function exportToCsv(rows) {
+function exportToCsv(rows, materialNameMap, itemNameMap) {
     const headers = [
         "RFI ID", "Project", "Item", "Material", "Batch/Lot No.", "Location",
         "Assigned Contractor", "Raised Date", "Scheduled On",
@@ -71,8 +83,8 @@ function exportToCsv(rows) {
     const csvRows = rows.map(item => [
         item.rfi_Id ?? "",
         item.project ?? "",
-        item.item ?? "",
-        item.materialName ?? item.material ?? "",
+        itemNameMap[item.item] ?? item.item ?? "",
+        item.materialName ?? getMaterialsText(item, materialNameMap) ?? "",
         item.batchLotNo ?? "",
         item.location ?? "",
         item.nameOfRepresentative ?? "",
@@ -112,6 +124,22 @@ export default function MaterialRFIList() {
     const [entriesPerPage, setEntriesPerPage] = useState(5);
     const [currentPage, setCurrentPage] = useState(1);
     const [searchTerm, setSearchTerm] = useState("");
+    const [materialNameMap, setMaterialNameMap] = useState({});
+    const [itemNameMap, setItemNameMap] = useState({});
+
+    useEffect(() => {
+        api.get(`${API_BASE_URL}/rfi/api/inspectionItems`, { withCredentials: true })
+            .then(res => {
+                const map = {};
+                (Array.isArray(res.data) ? res.data : []).forEach(it => {
+                    const id = it.itemId ?? it.item_id;
+                    const name = it.itemName ?? it.item_name;
+                    if (id !== undefined && id !== null) map[id] = name;
+                });
+                setItemNameMap(map);
+            })
+            .catch(err => console.error("Error loading item names:", err));
+    }, []);
 
     const fetchRfis = () => {
         setLoading(true);
@@ -127,7 +155,9 @@ export default function MaterialRFIList() {
                 // check whether /rfi/api/materialRfi/list itself is even
                 // hitting the right data.
                 console.log("Material RFI list response:", res.data);
-                setRfis(Array.isArray(res.data) ? res.data : []);
+                const list = Array.isArray(res.data) ? res.data : [];
+                setRfis(list);
+                fetchMaterialNames(list);
             })
             .catch(err => {
                 console.error("Error fetching Material RFI list:", err);
@@ -135,6 +165,40 @@ export default function MaterialRFIList() {
                 setRfis([]);
             })
             .finally(() => setLoading(false));
+    };
+
+    // Collect every unique material id referenced across the whole list,
+    // then resolve them all to real names in one batch call.
+    const fetchMaterialNames = (list) => {
+        const ids = new Set();
+        list.forEach(item => {
+            const rows = item.materialsRfiList;
+            if (Array.isArray(rows)) {
+                rows.forEach(r => {
+                    const id = r.materialName ?? r.material_name;
+                    if (id !== undefined && id !== null) ids.add(id);
+                });
+            }
+        });
+        if (ids.size === 0) return;
+
+        api
+            .get(`${API_BASE_URL}/rfi/api/materialsByIds`, {
+                params: { ids: Array.from(ids).join(",") },
+                withCredentials: true,
+            })
+            .then(res => {
+                const map = {};
+                (Array.isArray(res.data) ? res.data : []).forEach(m => {
+                    const id = m.subCategoryId ?? m.sub_category_id;
+                    const name = m.subCategoryName ?? m.sub_category_name;
+                    if (id !== undefined && id !== null) map[id] = name;
+                });
+                setMaterialNameMap(map);
+            })
+            .catch(err => {
+                console.error("Error resolving material names:", err);
+            });
     };
 
     useEffect(() => {
@@ -147,8 +211,8 @@ export default function MaterialRFIList() {
         return (
             item.rfi_Id?.toLowerCase().includes(term) ||
             item.project?.toLowerCase().includes(term) ||
-            item.item?.toLowerCase().includes(term) ||
-            item.materialName?.toLowerCase().includes(term) ||
+            String(itemNameMap[item.item] ?? item.item ?? "").toLowerCase().includes(term) ||
+            getMaterialsText(item, materialNameMap)?.toLowerCase().includes(term) ||
             item.batchLotNo?.toLowerCase().includes(term) ||
             item.location?.toLowerCase().includes(term) ||
             item.nameOfRepresentative?.toLowerCase().includes(term) ||
@@ -162,14 +226,11 @@ export default function MaterialRFIList() {
     const paginatedData = filtered.slice(startIndex, endIndex);
 
     const handleEdit = (id) => {
-        navigate(`/swrpmis/rfi/material?materialrfiid=${id}`);
+        navigate(`/rfi/creatematerialrfi?materialrfiid=${id}`);
     };
 
     const handleDelete = (id) => {
         if (!window.confirm("Are you sure you want to delete this RFI?")) return;
-        // NOTE: no DELETE endpoint exists on RFICategoryController for
-        // materialRfi yet -- add a @DeleteMapping("/materialRfi/{id}")
-        // (soft-delete via isDeleted) before this button will work.
         api
             .delete(`${API_BASE_URL}/rfi/api/materialRfi/${id}`, { withCredentials: true })
             .then(() => fetchRfis())
@@ -205,7 +266,7 @@ export default function MaterialRFIList() {
                 </div>
                 <div style={{ display: "flex", gap: 10 }}>
                     <button
-                        onClick={() => exportToCsv(filtered)}
+                        onClick={() => exportToCsv(filtered, materialNameMap, itemNameMap)}
                         disabled={filtered.length === 0}
                         style={{
                             display: "flex",
@@ -225,7 +286,7 @@ export default function MaterialRFIList() {
                         <span style={{ fontSize: 15 }}>⬇</span> Export
                     </button>
                     <button
-                        onClick={() => navigate("/swrpmis/rfi/material")}
+                        onClick={() => navigate("/rfi/creatematerialrfi")}
                         style={{
                             display: "flex",
                             alignItems: "center",
@@ -409,11 +470,8 @@ export default function MaterialRFIList() {
                                             {item.rfi_Id ?? "-"}
                                         </td>
                                         <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.project ?? "-"}</td>
-                                        {/* Item / Material / Batch-Lot No. have no backing field on the
-                                            RFI entity yet -- these will show "-" until those columns
-                                            (and the corresponding create() mapping) are added. */}
-                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.item ?? "-"}</td>
-                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.materialName ?? item.material ?? "-"}</td>
+                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{itemNameMap[item.item] ?? item.item ?? "-"}</td>
+                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{getMaterialsText(item, materialNameMap)}</td>
                                         <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.batchLotNo ?? "-"}</td>
                                         <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.location ?? "-"}</td>
                                         <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.nameOfRepresentative ?? "-"}</td>

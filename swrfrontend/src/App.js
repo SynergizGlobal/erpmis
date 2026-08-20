@@ -196,7 +196,7 @@ import DrawingStatus from "./components/Modules/DrawingStatus";
 import ForgotPassword from './components/Login/ForgotPassword';
 import MyProfile from "./components/MyProfile/MyProfile";
 import Settings from "./components/Settings/Settings";
-import Viewer from "./components/Viewer/Viewer";
+import Viewer from "./components/Viewer/Reviewdesignfile";
 import GisMap from "./components/Viewer/GisMap";
 import HelpandSupport from "./components/Admin/Users/HelpSupport";
 import ChatBox from "./components/ChatBox/ChatBox";

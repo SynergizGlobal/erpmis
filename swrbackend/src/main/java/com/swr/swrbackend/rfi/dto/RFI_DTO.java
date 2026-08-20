@@ -32,7 +32,6 @@ public class RFI_DTO {
 	private String nameOfRepresentative;
 	private String userIdOfRepresentative;
 
-	// Frontend sends "contractorRepresentative" directly (a user id string).
 	private String contractorRepresentative;
 
 	private List<String> enclosures;
@@ -49,12 +48,12 @@ public class RFI_DTO {
 	private String contract;
 	private String structure;
 	
-	private String structureId;   // <-- add this line
+	private String structureId;   
+	
+	private String item;
+	private String batchNo;
 
 
-	// Both changed from List<String> to String -- frontend sends single
-	// values here, not arrays (this was the actual bug: 'idx-1' and
-	// 'Km 130.00 to Km 130.25' are plain strings, not JSON arrays).
 	private String element;
 	private String activity;
 	private String rfiDescription;
@@ -68,11 +67,12 @@ public class RFI_DTO {
 	private String measurementValue;
 	private String assignedPersonUserId;
 
-	// ---- Added for the current WorkRFI.jsx form ----
 
 	private String chainageFrom;
 	private String chainageTo;
 	private String layer;
+	
+	private Integer inspectionType;
 
 	private String rfiRequired;
 

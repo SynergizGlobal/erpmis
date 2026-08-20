@@ -173,6 +173,7 @@ public interface RFIService {
     List<InspectionTypeProjection> getInspectionTypes();
 
 	List<RfiDescriptionDTO> getRfiDescriptionsByCategory(String rfiCategory);
+	List<InspectionSubCategoryProjection> getMaterialsByIds(List<Integer> ids);
     
 	
 }

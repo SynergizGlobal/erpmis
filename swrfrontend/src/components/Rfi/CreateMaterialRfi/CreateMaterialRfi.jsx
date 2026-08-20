@@ -4,6 +4,7 @@ import styles from './CreateMaterialRfi.module.css';
 import { API_BASE_URL } from "../../../config";
 import api from "../../../api/axiosInstance";
 
+
 // rfi_enclosure_master columns: id, action, encloser_name, check_list_title,
 // rfi_category. Chip label prefers check_list_title, falls back to
 // encloser_name (check_list_title is NULL for every current row in that
@@ -282,11 +283,30 @@ export default function CreateMaterialRfi() {
             .catch(() => setContractorReps([]));
     }, []);
 
+    // RFI Description is scoped purely by category (all Material RFI
+    // descriptions), independent of which material is selected -- fetched
+    // once on mount, not tied to selectedMaterials.
     useEffect(() => {
         fetch(`${API_BASE_URL}/rfi/api/rfi-descriptions-by-category?rfiCategory=MATERIAL`, { credentials: "include" })
-            .then(r => r.json())
-            .then(data => setRfiDescriptions(Array.isArray(data) ? data : []))
-            .catch(() => setRfiDescriptions([]));
+            .then(r => {
+                if (!r.ok) {
+                    return r.text().then(text => {
+                        throw new Error(`HTTP ${r.status}: ${text}`);
+                    });
+                }
+                return r.json();
+            })
+            .then(data => {
+                // Temporary diagnostic log -- check the browser console:
+                // does this print real description objects, an empty array,
+                // or nothing at all (meaning the fetch itself failed)?
+                console.log("Material RFI descriptions response:", data);
+                setRfiDescriptions(Array.isArray(data) ? data : []);
+            })
+            .catch(err => {
+                console.error("Error loading Material RFI descriptions:", err);
+                setRfiDescriptions([]);
+            });
     }, []);
 
     // Edit mode: fetch the existing RFI and pre-fill the form.
@@ -302,6 +322,28 @@ export default function CreateMaterialRfi() {
                     ?? (rfi.rfiDescription ? rfi.rfiDescription.split(",") : []);
                 const enclosureIds = rfi.enclosuresList
                     ?? (rfi.enclosures ? rfi.enclosures.split(",") : []);
+
+                // materials_rfi child rows only carry a numeric material id
+                // + inspectionQuantity (no unit column exists on that table,
+                // and no item association -- so unit can't be restored, and
+                // the material's real name can't be resolved until
+                // form.item is set below and the materialsByItem fetch
+                // populates materialOptions). Set a placeholder name now;
+                // the "keep table rows in sync" effect upgrades it to the
+                // real name once materialOptions loads, while preserving
+                // the quantity set here.
+                const savedMaterials = Array.isArray(rfi.materialsRfiList) ? rfi.materialsRfiList : [];
+                const materialIds = savedMaterials.map(m => String(m.materialName));
+                setSelectedMaterials(materialIds);
+                setMaterialRows(
+                    savedMaterials.map(m => ({
+                        id: String(m.materialName),
+                        materialName: `Material #${m.materialName}`,
+                        quantity: m.inspectionQuantity !== null && m.inspectionQuantity !== undefined
+                            ? String(m.inspectionQuantity) : "",
+                        unit: "",
+                    }))
+                );
 
                 setForm(prev => ({
                     ...prev,
@@ -352,13 +394,22 @@ export default function CreateMaterialRfi() {
     };
 
     // Keep the table rows in sync with the material multi-select above it.
+    // Always refresh materialName from materialOptions when a real match is
+    // found (so a saved edit's "Material #<id>" placeholder upgrades to the
+    // real name once options load), while preserving any existing
+    // quantity/unit the user (or the edit-mode prefill) already set.
     useEffect(() => {
         setMaterialRows(prev => {
             const existingById = Object.fromEntries(prev.map(r => [r.id, r]));
             return selectedMaterials.map(id => {
                 const material = materialOptions.find(m => getMaterialId(m) === id);
-                const name = material ? getMaterialLabel(material) : id;
-                return existingById[id] || { id, materialName: name, quantity: "", unit: "" };
+                const existing = existingById[id];
+                return {
+                    id,
+                    materialName: material ? getMaterialLabel(material) : (existing?.materialName ?? id),
+                    quantity: existing?.quantity ?? "",
+                    unit: existing?.unit ?? "",
+                };
             });
         });
     }, [selectedMaterials, materialOptions]);
@@ -475,6 +526,14 @@ export default function CreateMaterialRfi() {
 
         const payload = {
             ...form,
+            // RFI_DTO's fields are named dateOfInspection/timeOfInspection
+            // (matching Work RFI's form field names), but this form's own
+            // state uses inspectionDate/inspectionTime -- add the correctly
+            // named keys explicitly so Jackson actually binds them, instead
+            // of silently dropping the mismatched ones via
+            // @JsonIgnoreProperties(ignoreUnknown = true).
+            dateOfInspection: form.inspectionDate,
+            timeOfInspection: form.inspectionTime,
             materials: materialRows,
             rfiDescriptions: selectedRfiDescriptions,
             enclosures: selectedEnclosures,
@@ -495,7 +554,12 @@ export default function CreateMaterialRfi() {
             if (!isEditMode) {
                 resetForm();
             }
-            navigate("/rfi/material");
+            // Using browser "back" instead of a guessed route -- this
+            // reliably returns the user to whichever page they actually
+            // came from (almost certainly the Material RFI list), without
+            // depending on a hardcoded URL that's never been confirmed
+            // against the app's real router config.
+            navigate(-1);
         } catch (err) {
             console.error(`Error ${isEditMode ? "updating" : "creating"} Material RFI:`, err);
             if (err.response) {

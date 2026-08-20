@@ -1573,6 +1573,16 @@ public class RFIServiceImpl implements RFIService {
 	            .collect(Collectors.toList());
 	        rfi.setWorksRfiActivities(activityRows);
 	    }	
+	    if (dto.getItem() != null) {
+	        rfi.setItem(parseIntOrNull(dto.getItem()));
+	    }
+	    if (dto.getBatchNo() != null) {
+	        rfi.setBatchLotNo(dto.getBatchNo());
+	    }
+	    
+	    if (dto.getInspectionType() != null) {
+	        rfi.setInspectionType(dto.getInspectionType());
+	    }
 	    
 	    if (dto.getMaterials() != null && !dto.getMaterials().isEmpty()) {
 	        List<MaterialsRfi> materialRows = dto.getMaterials().stream()
@@ -1594,9 +1604,11 @@ public class RFIServiceImpl implements RFIService {
 	            })
 	            .collect(Collectors.toList());
 	        rfi.setMaterialsRfiList(materialRows);
-	    }	    
+	    }	   
 	    
-	    rfi.setProjectId(parseIntOrNull(dto.getProjectId() != null ? dto.getProjectId() : dto.getProject()));
+	    
+	    
+	    rfi.setProjectId(dto.getProjectId() != null ? dto.getProjectId() : dto.getProject());
 	    rfi.setStructureId(parseIntOrNull(dto.getStructureId() != null ? dto.getStructureId() : dto.getStructure()));	    
 	    List<String> activityIds = dto.getSelectedActivities();
 	    rfi.setActivityList(activityIds);
@@ -1628,12 +1640,6 @@ public class RFIServiceImpl implements RFIService {
     public List<RFI> getAllByCategory(RfiCategory category) {
         return rfiRepository.findAllActiveByCategory(category);
     }
-
-    @Override
-    public Optional<RFI> getByIdAndCategory(Long id, RfiCategory category) {
-        return rfiRepository.findByIdAndRfiCategory(id, category);
-    }
-
     @Override
     public RFI update(Long id, RFI_DTO dto, RfiCategory category) {
         RFI existing = rfiRepository.findByIdAndRfiCategory(id, category)
@@ -1675,7 +1681,7 @@ public class RFIServiceImpl implements RFIService {
         existing.setEnclosuresList(enclosureIds);
 
         existing.setActivityList(dto.getSelectedActivities());
-        existing.setProjectId(parseIntOrNull(dto.getProjectId() != null ? dto.getProjectId() : dto.getProject()));
+        existing.setProjectId(dto.getProjectId() != null ? dto.getProjectId() : dto.getProject());
         existing.setStructureId(parseIntOrNull(dto.getStructureId() != null ? dto.getStructureId() : dto.getStructure()));
         List<String> rfiDescriptionIds = dto.getRfiDescriptions() != null
                 ? dto.getRfiDescriptions()
@@ -1686,7 +1692,11 @@ public class RFIServiceImpl implements RFIService {
             existing.setP6ActivityId(String.join(",", dto.getP6ActivityIdFk()));
         }
 
-
+	    if (dto.getInspectionType() != null) {
+	    	existing.setInspectionType(dto.getInspectionType());
+	    }
+	    
+	    
         String action = dto.getAction();
         if ("Reschedule".equalsIgnoreCase(action)) {
             existing.setStatus(EnumRfiStatus.RESCHEDULED);
@@ -1725,6 +1735,13 @@ public class RFIServiceImpl implements RFIService {
             existing.getWorksRfiActivities().addAll(activityRows);
         } 
         
+        if (dto.getItem() != null) {
+        	existing.setItem(parseIntOrNull(dto.getItem()));
+        }
+        if (dto.getBatchNo() != null) {
+        	existing.setBatchLotNo(dto.getBatchNo());
+        }        
+        
         if (dto.getMaterials() != null && !dto.getMaterials().isEmpty()) {
             List<MaterialsRfi> materialRows = dto.getMaterials().stream()
                 .map(row -> {
@@ -1743,7 +1760,8 @@ public class RFIServiceImpl implements RFIService {
                     return m;
                 })
                 .collect(Collectors.toList());
-            existing.setMaterialsRfiList(materialRows);
+            existing.getMaterialsRfiList().clear();
+            existing.getMaterialsRfiList().addAll(materialRows);
         }       
 
         return rfiRepository.save(existing);
@@ -1774,16 +1792,15 @@ public class RFIServiceImpl implements RFIService {
                 // TODO: material code lookup -- see open question below.
                 code = "MATCODE_TODO";
                 break;
-            case QUALITY:
-                prefix = "RFI_QA";
+            case QUALITY_OR_SAFETY:
+                // Quality vs Safety is no longer a separate enum value -- it's
+                // stored in rfi.getRfiDescription() ("QUALITY" or "SAFETY",
+                // set from the frontend's RFI Description pick). Prefix is
+                // derived from that string instead of the category itself.
+                boolean isSafety = "SAFETY".equalsIgnoreCase(rfi.getRfiDescription());
+                prefix = isSafety ? "RFI_SHE" : "RFI_QA";
                 code = lookupTaskCode(
-                    findTaskCodeUptoStructure(rfi), "Quality RFI (upto Structure level)"
-                );
-                break;
-            case SAFETY:
-                prefix = "RFI_SHE";
-                code = lookupTaskCode(
-                    findTaskCodeUptoStructure(rfi), "Safety RFI (upto Structure level)"
+                    findTaskCodeUptoStructure(rfi), (isSafety ? "Safety" : "Quality") + " RFI (upto Structure level)"
                 );
                 break;
             default:
@@ -1796,14 +1813,16 @@ public class RFIServiceImpl implements RFIService {
     }
 
     private List<String> findTaskCodeUptoComponent(RFI rfi) {
+        Integer structureId = rfi.getStructure() != null ? Integer.valueOf(rfi.getStructure()) : null;
         return rfiRepository.findTaskCodeUptoComponent(
-            rfi.getContractId(), rfi.getStructureType(), rfi.getStructure(), rfi.getComponent()
+            rfi.getContractId(), rfi.getStructureType(), structureId, rfi.getComponent()
         );
     }
 
     private List<String> findTaskCodeUptoStructure(RFI rfi) {
+        Integer structureId = rfi.getStructure() != null ? Integer.valueOf(rfi.getStructure()) : null;
         return rfiRepository.findTaskCodeUptoStructure(
-            rfi.getContractId(), rfi.getStructureType(), rfi.getStructure()
+            rfi.getContractId(), rfi.getStructureType(), structureId
         );
     }
 
@@ -1872,5 +1891,11 @@ public class RFIServiceImpl implements RFIService {
     public List<InspectionTypeProjection> getInspectionTypes() {
         return rfiRepository.findAllInspectionTypes();
     }
-
+    @Override
+    public List<InspectionSubCategoryProjection> getMaterialsByIds(List<Integer> ids) {
+        return rfiRepository.findMaterialsByIds(ids);
+    }   
+    public Optional<RFI> getByIdAndCategory(Long id, RfiCategory category) {
+        return rfiRepository.findByIdAndRfiCategoryWithActivities(id, category);
+    }
 }

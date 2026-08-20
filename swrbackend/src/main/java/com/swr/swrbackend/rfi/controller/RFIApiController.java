@@ -158,17 +158,9 @@ public class RFIApiController {
 			@RequestParam(name = "contractId", required = false) String contractId) {
 		return rfiService.getStructureTypeByContractId(contractId);
 	}
-	@RequestMapping(value = "/api/enclosures", method = {RequestMethod.GET}, produces = MediaType.APPLICATION_JSON_VALUE)
-	@ResponseBody
-	public List<RfiEnclosureDTO> getRfiEnclosures(@RequestParam(value = "rfiCategory", required = false) String rfiCategory) {
-	    List<RfiEnclosureDTO> enclosuresList = null;
-	    try {
-	        enclosuresList = rfiEnclosureService.getRfiEnclosures(rfiCategory);
-	    } catch (Exception e) {
-	        e.printStackTrace();
-	        logger.error("getRfiEnclosures() : " + e.getMessage());
-	    }
-	    return enclosuresList;
+	@GetMapping("/api/enclosures")
+	public ResponseEntity<?> getEnclosures(@RequestParam String rfiCategory) {
+	    return ResponseEntity.ok(rfiEnclosureService.getRfiEnclosures(rfiCategory));
 	}
 	@GetMapping("/structure")
 	public List<String> getStructureByStructureContractId(

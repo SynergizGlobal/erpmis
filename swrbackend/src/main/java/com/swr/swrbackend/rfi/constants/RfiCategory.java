@@ -4,8 +4,7 @@ public enum RfiCategory {
 
     MATERIAL,
     WORK,
-    QUALITY,
-    SAFETY;
+    QUALITY_OR_SAFETY;
 }
 
 

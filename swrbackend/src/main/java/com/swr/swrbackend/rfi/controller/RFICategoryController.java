@@ -173,7 +173,7 @@ public class RFICategoryController {
     @PostMapping("/qualityRfi/create")
     public ResponseEntity<?> createQuality(@RequestBody RFI_DTO dto) {
         try {
-            return ResponseEntity.ok(rfiService.create(dto, RfiCategory.QUALITY));
+            return ResponseEntity.ok(rfiService.create(dto, RfiCategory.QUALITY_OR_SAFETY));
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.status(500).body("Error while creating Quality RFI: " + e.getMessage());
@@ -183,17 +183,27 @@ public class RFICategoryController {
     @GetMapping("/qualityRfi/list")
     public ResponseEntity<?> listQuality() {
         try {
-            return ResponseEntity.ok(rfiService.getAllByCategory(RfiCategory.QUALITY));
+            return ResponseEntity.ok(rfiService.getAllByCategory(RfiCategory.QUALITY_OR_SAFETY));
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.status(500).body("Error while fetching Quality RFIs: " + e.getMessage());
         }
     }
+    
+    @GetMapping("/materialsByIds")
+    public ResponseEntity<?> getMaterialsByIds(@RequestParam("ids") List<Integer> ids) {
+        try {
+            return ResponseEntity.ok(rfiService.getMaterialsByIds(ids));
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).body("Error while fetching materials: " + e.getMessage());
+        }
+    }   
 
     @GetMapping("/qualityRfi/{id}")
     public ResponseEntity<?> getQualityById(@PathVariable Long id) {
         try {
-            Optional<RFI> rfiOpt = rfiService.getByIdAndCategory(id, RfiCategory.QUALITY);
+            Optional<RFI> rfiOpt = rfiService.getByIdAndCategory(id, RfiCategory.QUALITY_OR_SAFETY);
             if (rfiOpt.isPresent()) {
                 return ResponseEntity.ok(rfiOpt.get());
             } else {
@@ -208,7 +218,7 @@ public class RFICategoryController {
     @PutMapping("/qualityRfi/{id}")
     public ResponseEntity<?> updateQuality(@PathVariable Long id, @RequestBody RFI_DTO dto) {
         try {
-            return ResponseEntity.ok(rfiService.update(id, dto, RfiCategory.QUALITY));
+            return ResponseEntity.ok(rfiService.update(id, dto, RfiCategory.QUALITY_OR_SAFETY));
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.status(500).body("Error while updating Quality RFI: " + e.getMessage());

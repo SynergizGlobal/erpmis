@@ -612,8 +612,8 @@ public class RfiLogServiceImpl implements RfiLogService {
 	     * Structure filters are not applicable
 	     * for QUALITY and SAFETY.
 	     */
-	    if (request.getRfiCategory() == RfiCategory.QUALITY
-	            || request.getRfiCategory() == RfiCategory.SAFETY) {
+	    if (request.getRfiCategory() == RfiCategory.QUALITY_OR_SAFETY
+	            || request.getRfiCategory() == RfiCategory.QUALITY_OR_SAFETY) {
 
 	        return Collections.emptyList();
 	    }
@@ -653,8 +653,8 @@ public class RfiLogServiceImpl implements RfiLogService {
 	     * Structure filters are not applicable
 	     * for QUALITY and SAFETY.
 	     */
-	    if (request.getRfiCategory() == RfiCategory.QUALITY
-	            || request.getRfiCategory() == RfiCategory.SAFETY) {
+	    if (request.getRfiCategory() == RfiCategory.QUALITY_OR_SAFETY
+	            || request.getRfiCategory() == RfiCategory.QUALITY_OR_SAFETY) {
 
 	        return Collections.emptyList();
 	    }

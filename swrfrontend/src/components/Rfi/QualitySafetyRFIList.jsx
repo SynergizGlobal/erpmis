@@ -27,7 +27,7 @@ function formatDateTime(value) {
 
 const statusStyles = {
     CREATED: { background: "#e0f2fe", color: "#0369a1" },
-    UPDATED: { background: "#e0f2fe", color: "#0369a1" },
+    UPDATED: { background: "#e0e7ff", color: "#3730a3" },
     RESCHEDULED: { background: "#fef3c7", color: "#92400e" },
     REASSIGNED: { background: "#fef3c7", color: "#92400e" },
     CON_INSP_ONGOING: { background: "#fef9c3", color: "#854d0e" },
@@ -48,11 +48,11 @@ function StatusBadge({ status }) {
         <span
             style={{
                 display: "inline-block",
-                padding: "3px 10px",
-                borderRadius: 4,
-                fontSize: 12,
-                fontWeight: 600,
-                letterSpacing: 0.3,
+                padding: "4px 12px",
+                borderRadius: 999,
+                fontSize: 11.5,
+                fontWeight: 700,
+                letterSpacing: 0.4,
                 ...style,
             }}
         >
@@ -61,13 +61,49 @@ function StatusBadge({ status }) {
     );
 }
 
+function exportToCsv(rows) {
+    const headers = [
+        "RFI ID", "Project", "Structure Type", "RFI Description",
+        "Assigned Contractor", "Raised Date", "Scheduled On",
+        "Contractor Submitted On", "Status",
+    ];
+    const csvRows = rows.map(item => [
+        item.rfi_Id ?? "",
+        item.project ?? "",
+        item.structureType ?? "",
+        item.rfiDescription ?? "",
+        item.nameOfRepresentative ?? "",
+        formatDate(item.createdAt),
+        formatDateTime(item.dateOfInspection),
+        formatDate(item.contractor_submitted_date),
+        item.status ?? "",
+    ]);
+
+    const escapeCell = cell => {
+        const str = String(cell ?? "");
+        return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    };
+
+    const csvContent = [headers, ...csvRows]
+        .map(row => row.map(escapeCell).join(","))
+        .join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", `quality-safety-rfi-list-${formatDate(new Date())}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+}
+
 // NOTE: RFICategoryController currently only has a "qualityRfi" endpoint
 // group (RfiCategory.QUALITY) -- there is no separate "safetyRfi" group.
 // This list currently only shows Quality RFIs. If Safety RFIs need to
-// appear here too (since this is a combined "Quality/Safety RFI" page),
-// either the backend needs a safetyRfi list endpoint to merge in, or the
-// create form needs a way to pick QUALITY vs SAFETY so they're properly
-// separated. See the note in QualitySafetyRFI.jsx / this response.
+// appear here too, either the backend needs a safetyRfi list endpoint to
+// merge in, or the create form needs a way to pick QUALITY vs SAFETY.
 export default function QualitySafetyRFIList() {
     const navigate = useNavigate();
 
@@ -82,9 +118,19 @@ export default function QualitySafetyRFIList() {
     const fetchRfis = () => {
         setLoading(true);
         setError("");
-        api
-            .get(`${API_BASE_URL}/rfi/api/qualityRfi/list`, { withCredentials: true })
-            .then(res => setRfis(Array.isArray(res.data) ? res.data : []))
+        // Fetch both categories in parallel and merge -- this page shows
+        // combined Quality + Safety RFIs.
+        Promise.all([
+            api.get(`${API_BASE_URL}/rfi/api/qualityRfi/list`, { withCredentials: true }).then(res => res.data).catch(() => []),
+            api.get(`${API_BASE_URL}/rfi/api/safetyRfi/list`, { withCredentials: true }).then(res => res.data).catch(() => []),
+        ])
+            .then(([quality, safety]) => {
+                const merged = [
+                    ...(Array.isArray(quality) ? quality : []),
+                    ...(Array.isArray(safety) ? safety : []),
+                ];
+                setRfis(merged);
+            })
             .catch(err => {
                 console.error("Error fetching Quality/Safety RFI list:", err);
                 setError("Could not load Quality/Safety RFIs. Please try again.");
@@ -115,8 +161,8 @@ export default function QualitySafetyRFIList() {
     const endIndex = startIndex + entriesPerPage;
     const paginatedData = filtered.slice(startIndex, endIndex);
 
-    const handleEdit = (id) => {
-        navigate(`/rfi/quality-safety-rfi/edit/${id}`);
+    const handleEdit = (id, rfiCategory) => {
+        navigate(`/rfi/create-quality?qualitysafetyrfiid=${id}&rfiCategory=${rfiCategory}`);
     };
 
     const handleDelete = (id) => {
@@ -133,181 +179,362 @@ export default function QualitySafetyRFIList() {
             });
     };
 
-    return (
-        <div style={{ padding: 20 }}>
-            <div
-                style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    marginBottom: 16,
-                }}
-            >
-                <h2 style={{ margin: 0 }}>Quality/Safety RFI</h2>
-                <button
-                    onClick={() => navigate("/rfi/create-quality")}
-                    style={{
-                        background: "#1e3a8a",
-                        color: "#fff",
-                        border: "none",
-                        borderRadius: 6,
-                        padding: "8px 16px",
-                        fontWeight: 600,
-                        cursor: "pointer",
-                    }}
-                >
-                    + Add
-                </button>
-            </div>
+    const columns = [
+        "RFI ID", "Category", "Project", "Structure Type", "RFI Description",
+        "Assigned Contractor", "Raised Date", "Scheduled On",
+        "Contractor Submitted On", "Status", "Actions",
+    ];
 
+    return (
+        <div style={{ padding: "28px 32px", background: "#f6f7fb", minHeight: "100%" }}>
             <div
                 style={{
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
-                    marginBottom: 12,
+                    marginBottom: 22,
                 }}
             >
                 <div>
-                    Show{" "}
-                    <select
-                        value={entriesPerPage}
-                        onChange={e => {
-                            setEntriesPerPage(Number(e.target.value));
-                            setCurrentPage(1);
+                    <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: "#111827", letterSpacing: -0.3 }}>
+                        Quality/Safety RFI
+                    </h2>
+                    <p style={{ margin: "4px 0 0", fontSize: 13, color: "#6b7280" }}>
+                        {filtered.length} {filtered.length === 1 ? "record" : "records"} total
+                    </p>
+                </div>
+                <div style={{ display: "flex", gap: 10 }}>
+                    <button
+                        onClick={() => exportToCsv(filtered)}
+                        disabled={filtered.length === 0}
+                        style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 7,
+                            background: "#fff",
+                            color: "#374151",
+                            border: "1.5px solid #d6dae3",
+                            borderRadius: 8,
+                            padding: "9px 16px",
+                            fontWeight: 600,
+                            fontSize: 13.5,
+                            cursor: filtered.length === 0 ? "not-allowed" : "pointer",
+                            opacity: filtered.length === 0 ? 0.5 : 1,
                         }}
                     >
-                        <option value={5}>5</option>
-                        <option value={10}>10</option>
-                        <option value={25}>25</option>
-                        <option value={50}>50</option>
-                    </select>{" "}
-                    entries
+                        <span style={{ fontSize: 15 }}>⬇</span> Export
+                    </button>
+                    <button
+                        onClick={() => navigate("/rfi/create-quality")}
+                        style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 7,
+                            background: "linear-gradient(135deg, #4338ca, #4f46e5)",
+                            color: "#fff",
+                            border: "none",
+                            borderRadius: 8,
+                            padding: "9px 18px",
+                            fontWeight: 700,
+                            fontSize: 13.5,
+                            cursor: "pointer",
+                            boxShadow: "0 2px 6px rgba(67,56,202,0.3)",
+                        }}
+                    >
+                        <span style={{ fontSize: 16, lineHeight: 1 }}>+</span> Add
+                    </button>
                 </div>
-                <input
-                    type="text"
-                    placeholder="Search RFI..."
-                    value={searchTerm}
-                    onChange={e => {
-                        setSearchTerm(e.target.value);
-                        setCurrentPage(1);
-                    }}
-                    style={{ padding: "6px 10px", borderRadius: 4, border: "1px solid #cbd5e1", minWidth: 220 }}
-                />
-            </div>
-
-            {error && (
-                <div style={{ color: "#b91c1c", marginBottom: 12 }}>
-                    {error} <button onClick={fetchRfis}>Retry</button>
-                </div>
-            )}
-
-            <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                    <thead>
-                        <tr style={{ background: "#0f2f5c", color: "#fff", textAlign: "left" }}>
-                            <th style={{ padding: "10px 12px" }}>RFI ID</th>
-                            <th style={{ padding: "10px 12px" }}>Project</th>
-                            <th style={{ padding: "10px 12px" }}>Structure Type</th>
-                            <th style={{ padding: "10px 12px" }}>RFI Description</th>
-                            <th style={{ padding: "10px 12px" }}>Assigned Contractor</th>
-                            <th style={{ padding: "10px 12px" }}>Raised Date</th>
-                            <th style={{ padding: "10px 12px" }}>Scheduled On</th>
-                            <th style={{ padding: "10px 12px" }}>Contractor Submitted On</th>
-                            <th style={{ padding: "10px 12px" }}>Status</th>
-                            <th style={{ padding: "10px 12px" }}>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {loading && (
-                            <tr>
-                                <td colSpan={10} style={{ textAlign: "center", padding: 24 }}>
-                                    Loading...
-                                </td>
-                            </tr>
-                        )}
-                        {!loading && paginatedData.length === 0 && (
-                            <tr>
-                                <td colSpan={10} style={{ textAlign: "center", padding: 24 }}>
-                                    No Quality/Safety RFIs found.
-                                </td>
-                            </tr>
-                        )}
-                        {!loading &&
-                            paginatedData.map((item, idx) => (
-                                <tr key={item.id ?? item.rfi_Id ?? idx} style={{ borderBottom: "1px solid #e2e8f0" }}>
-                                    <td style={{ padding: "10px 12px", color: "#1d4ed8", fontWeight: 600 }}>
-                                        {item.rfi_Id ?? "-"}
-                                    </td>
-                                    <td style={{ padding: "10px 12px" }}>{item.project ?? "-"}</td>
-                                    <td style={{ padding: "10px 12px" }}>{item.structureType ?? "-"}</td>
-                                    <td style={{ padding: "10px 12px" }}>{item.rfiDescription ?? "-"}</td>
-                                    <td style={{ padding: "10px 12px" }}>{item.nameOfRepresentative ?? "-"}</td>
-                                    <td style={{ padding: "10px 12px" }}>{formatDate(item.createdAt)}</td>
-                                    <td style={{ padding: "10px 12px" }}>{formatDateTime(item.dateOfInspection)}</td>
-                                    <td style={{ padding: "10px 12px" }}>
-                                        {formatDate(item.contractor_submitted_date)}
-                                    </td>
-                                    <td style={{ padding: "10px 12px" }}>
-                                        <StatusBadge status={item.status} />
-                                    </td>
-                                    <td style={{ padding: "10px 12px", whiteSpace: "nowrap" }}>
-                                        <button
-                                            onClick={() => handleEdit(item.id)}
-                                            style={{
-                                                background: "#16a34a",
-                                                color: "#fff",
-                                                border: "none",
-                                                borderRadius: 4,
-                                                padding: "5px 12px",
-                                                marginRight: 6,
-                                                cursor: "pointer",
-                                            }}
-                                        >
-                                            Edit
-                                        </button>
-                                        <button
-                                            onClick={() => handleDelete(item.id)}
-                                            style={{
-                                                background: "#dc2626",
-                                                color: "#fff",
-                                                border: "none",
-                                                borderRadius: 4,
-                                                padding: "5px 12px",
-                                                cursor: "pointer",
-                                            }}
-                                        >
-                                            Delete
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
-                    </tbody>
-                </table>
             </div>
 
             <div
                 style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    marginTop: 12,
+                    background: "#fff",
+                    border: "1px solid #e5e7eb",
+                    borderRadius: 14,
+                    boxShadow: "0 1px 3px rgba(15,23,42,0.05)",
+                    overflow: "hidden",
                 }}
             >
-                <div>
-                    Showing {filtered.length === 0 ? 0 : startIndex + 1} to {Math.min(endIndex, filtered.length)} of{" "}
-                    {filtered.length} entries
+                <div
+                    style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        padding: "18px 20px",
+                        borderBottom: "1px solid #eef0f3",
+                        flexWrap: "wrap",
+                        gap: 12,
+                    }}
+                >
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, color: "#4b5563" }}>
+                        Show
+                        <select
+                            value={entriesPerPage}
+                            onChange={e => {
+                                setEntriesPerPage(Number(e.target.value));
+                                setCurrentPage(1);
+                            }}
+                            style={{
+                                padding: "6px 10px",
+                                borderRadius: 7,
+                                border: "1.5px solid #d6dae3",
+                                fontSize: 13.5,
+                                color: "#111827",
+                                background: "#fff",
+                                cursor: "pointer",
+                            }}
+                        >
+                            <option value={5}>5</option>
+                            <option value={10}>10</option>
+                            <option value={25}>25</option>
+                            <option value={50}>50</option>
+                        </select>
+                        entries
+                    </div>
+
+                    <div style={{ position: "relative" }}>
+                        <span
+                            style={{
+                                position: "absolute",
+                                left: 12,
+                                top: "50%",
+                                transform: "translateY(-50%)",
+                                color: "#9ca3af",
+                                fontSize: 14,
+                                pointerEvents: "none",
+                            }}
+                        >
+                            🔍
+                        </span>
+                        <input
+                            type="text"
+                            placeholder="Search RFI..."
+                            value={searchTerm}
+                            onChange={e => {
+                                setSearchTerm(e.target.value);
+                                setCurrentPage(1);
+                            }}
+                            style={{
+                                padding: "9px 14px 9px 34px",
+                                borderRadius: 8,
+                                border: "1.5px solid #d6dae3",
+                                minWidth: 260,
+                                fontSize: 13.5,
+                                outline: "none",
+                                transition: "border-color 0.15s ease, box-shadow 0.15s ease",
+                            }}
+                            onFocus={e => {
+                                e.target.style.borderColor = "#4f46e5";
+                                e.target.style.boxShadow = "0 0 0 3px rgba(79,70,229,0.12)";
+                            }}
+                            onBlur={e => {
+                                e.target.style.borderColor = "#d6dae3";
+                                e.target.style.boxShadow = "none";
+                            }}
+                        />
+                    </div>
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                    <button disabled={currentPage === 1} onClick={() => setCurrentPage(p => p - 1)}>
-                        Prev
-                    </button>
-                    <span>
-                        Page {currentPage} of {totalPages}
-                    </span>
-                    <button disabled={currentPage === totalPages} onClick={() => setCurrentPage(p => p + 1)}>
-                        Next
-                    </button>
+
+                {error && (
+                    <div style={{ color: "#b91c1c", padding: "14px 20px", fontSize: 13.5, background: "#fef2f2" }}>
+                        {error}{" "}
+                        <button
+                            onClick={fetchRfis}
+                            style={{
+                                marginLeft: 8,
+                                color: "#b91c1c",
+                                fontWeight: 700,
+                                background: "none",
+                                border: "none",
+                                textDecoration: "underline",
+                                cursor: "pointer",
+                            }}
+                        >
+                            Retry
+                        </button>
+                    </div>
+                )}
+
+                <div style={{ overflowX: "auto" }}>
+                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13.5 }}>
+                        <thead>
+                            <tr style={{ background: "#0f2f5c" }}>
+                                {columns.map(col => (
+                                    <th
+                                        key={col}
+                                        style={{
+                                            padding: "13px 16px",
+                                            color: "#e0e7ff",
+                                            fontWeight: 700,
+                                            fontSize: 11.5,
+                                            letterSpacing: 0.5,
+                                            textTransform: "uppercase",
+                                            textAlign: "left",
+                                            whiteSpace: "nowrap",
+                                        }}
+                                    >
+                                        {col}
+                                    </th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {loading && (
+                                <tr>
+                                    <td colSpan={columns.length} style={{ textAlign: "center", padding: 40, color: "#9ca3af" }}>
+                                        Loading...
+                                    </td>
+                                </tr>
+                            )}
+                            {!loading && paginatedData.length === 0 && (
+                                <tr>
+                                    <td colSpan={columns.length} style={{ textAlign: "center", padding: 40, color: "#9ca3af" }}>
+                                        No Quality/Safety RFIs found.
+                                    </td>
+                                </tr>
+                            )}
+                            {!loading &&
+                                paginatedData.map((item, idx) => (
+                                    <tr
+                                        key={item.id ?? item.rfi_Id ?? idx}
+                                        style={{
+                                            background: idx % 2 === 0 ? "#ffffff" : "#f9fafc",
+                                            borderBottom: "1px solid #f0f1f4",
+                                            transition: "background 0.1s ease",
+                                        }}
+                                        onMouseEnter={e => (e.currentTarget.style.background = "#eef2ff")}
+                                        onMouseLeave={e => (e.currentTarget.style.background = idx % 2 === 0 ? "#ffffff" : "#f9fafc")}
+                                    >
+                                        <td style={{ padding: "12px 16px", color: "#4338ca", fontWeight: 700 }}>
+                                            {item.rfi_Id ?? "-"}
+                                        </td>
+                                        <td style={{ padding: "12px 16px" }}>
+                                            <span
+                                                style={{
+                                                    display: "inline-block",
+                                                    padding: "3px 10px",
+                                                    borderRadius: 999,
+                                                    fontSize: 11.5,
+                                                    fontWeight: 700,
+                                                    background: item.rfiCategory === "SAFETY" ? "#fee2e2" : "#e0e7ff",
+                                                    color: item.rfiCategory === "SAFETY" ? "#991b1b" : "#3730a3",
+                                                }}
+                                            >
+                                                {item.rfiCategory ?? "-"}
+                                            </span>
+                                        </td>
+                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.project ?? "-"}</td>
+                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.structureType ?? "-"}</td>
+                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.rfiDescription ?? "-"}</td>
+                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.nameOfRepresentative ?? "-"}</td>
+                                        <td style={{ padding: "12px 16px", color: "#6b7280" }}>{formatDate(item.createdAt)}</td>
+                                        <td style={{ padding: "12px 16px", color: "#6b7280" }}>{formatDateTime(item.dateOfInspection)}</td>
+                                        <td style={{ padding: "12px 16px", color: "#6b7280" }}>
+                                            {formatDate(item.contractor_submitted_date)}
+                                        </td>
+                                        <td style={{ padding: "12px 16px" }}>
+                                            <StatusBadge status={item.status} />
+                                        </td>
+                                        <td style={{ padding: "12px 16px", whiteSpace: "nowrap" }}>
+                                            <button
+                                                onClick={() => handleEdit(item.id, item.rfiCategory)}
+                                                style={{
+                                                    background: "#ecfdf5",
+                                                    color: "#047857",
+                                                    border: "1px solid #a7f3d0",
+                                                    borderRadius: 6,
+                                                    padding: "5px 13px",
+                                                    marginRight: 6,
+                                                    fontWeight: 600,
+                                                    fontSize: 12.5,
+                                                    cursor: "pointer",
+                                                }}
+                                            >
+                                                Edit
+                                            </button>
+                                            <button
+                                                onClick={() => handleDelete(item.id)}
+                                                style={{
+                                                    background: "#fef2f2",
+                                                    color: "#b91c1c",
+                                                    border: "1px solid #fecaca",
+                                                    borderRadius: 6,
+                                                    padding: "5px 13px",
+                                                    fontWeight: 600,
+                                                    fontSize: 12.5,
+                                                    cursor: "pointer",
+                                                }}
+                                            >
+                                                Delete
+                                            </button>
+                                        </td>
+                                    </tr>
+                                ))}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div
+                    style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        padding: "16px 20px",
+                        borderTop: "1px solid #eef0f3",
+                        flexWrap: "wrap",
+                        gap: 10,
+                    }}
+                >
+                    <div style={{ fontSize: 13, color: "#6b7280" }}>
+                        Showing {filtered.length === 0 ? 0 : startIndex + 1} to {Math.min(endIndex, filtered.length)} of{" "}
+                        {filtered.length} entries
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <button
+                            disabled={currentPage === 1}
+                            onClick={() => setCurrentPage(p => p - 1)}
+                            style={{
+                                padding: "6px 14px",
+                                borderRadius: 7,
+                                border: "1.5px solid #d6dae3",
+                                background: "#fff",
+                                color: currentPage === 1 ? "#c1c5cd" : "#374151",
+                                fontWeight: 600,
+                                fontSize: 13,
+                                cursor: currentPage === 1 ? "not-allowed" : "pointer",
+                            }}
+                        >
+                            ‹ Prev
+                        </button>
+                        <span
+                            style={{
+                                padding: "6px 14px",
+                                borderRadius: 7,
+                                background: "#eef2ff",
+                                color: "#4338ca",
+                                fontWeight: 700,
+                                fontSize: 13,
+                            }}
+                        >
+                            Page {currentPage} of {totalPages}
+                        </span>
+                        <button
+                            disabled={currentPage === totalPages}
+                            onClick={() => setCurrentPage(p => p + 1)}
+                            style={{
+                                padding: "6px 14px",
+                                borderRadius: 7,
+                                border: "1.5px solid #d6dae3",
+                                background: "#fff",
+                                color: currentPage === totalPages ? "#c1c5cd" : "#374151",
+                                fontWeight: 600,
+                                fontSize: 13,
+                                cursor: currentPage === totalPages ? "not-allowed" : "pointer",
+                            }}
+                        >
+                            Next ›
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>

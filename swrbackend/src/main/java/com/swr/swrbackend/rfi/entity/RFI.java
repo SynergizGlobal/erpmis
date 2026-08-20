@@ -70,6 +70,16 @@ public class RFI {
 	
 	@Column(name = "reason_for_delete")
 	private String reasonForDelete;
+	
+	@Column(name = "item")
+	private Integer item;   
+	
+	@Column(name = "inspection_type")
+	private Integer inspectionType;
+	
+	
+	@Column(name = "batch_lot_no")
+	private String batchLotNo;	
 
 
 	@Column(name = "rfi_description", length = 1000)
@@ -152,7 +162,7 @@ public class RFI {
     private String contractId;
     
     @Column(name = "project_id")
-    private Integer projectId;
+    private String projectId;
 
     @Column(name = "structure_id")
     private Integer structureId;

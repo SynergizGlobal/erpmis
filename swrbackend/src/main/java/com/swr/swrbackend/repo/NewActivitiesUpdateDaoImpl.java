@@ -260,25 +260,12 @@ public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
 	public List<StripChart> getNewActivitiesUpdateStructures(StripChart obj) throws Exception {
 		List<StripChart> objsList = null;
 		try {
-			String qry = "SELECT s1.structure as strip_chart_structure_id_fk "
-					+ "FROM p6_activities s "
-					+ "left join structure s1 on s1.structure_id = s.structure_id_fk "
-					+ "LEFT JOIN contract c ON c.contract_id = s.contract_id_fk "
-					+ "WHERE s1.structure is not null  and s1.structure_type_fk = ? AND s1.structure <> '' AND s.contract_id_fk = ? ";
-					//+ "AND (select count(*) from p6_activities WHERE scope <> ISNULL(completed,0)  and s1.structure_type_fk = ? and contract_id_fk = ? AND structure = s1.structure ) > 0 ";
+			String qry = "SELECT s1.structure as strip_chart_structure_id_fk, MAX(s1.structure_id) as structure_id "
+			        + "FROM p6_activities s "
+			        + "left join structure s1 on s1.structure_id = s.structure_id_fk "
+			        + "LEFT JOIN contract c ON c.contract_id = s.contract_id_fk "
+			        + "WHERE s1.structure is not null  and s1.structure_type_fk = ? AND s1.structure <> '' AND s.contract_id_fk = ? ";
 			int arrSize = 2;
-			
-		
-			/*if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
-				qry = qry + " and ( "
-						+ "structure in (select structure from structure_contract_responsible_people s inner join structure s1 on s1.structure_id=s.structure_id_fk where s.contract_id_fk in(select contract_id from contract where (hod_user_id_fk = ? or dy_hod_user_id_fk = ?) group by contract_id) group by structure_id_fk,structure) "
-						+ "or structure in (select structure from structure_contract_responsible_people s inner join structure s1 on s1.structure_id=s.structure_id_fk where s.contract_id_fk in(select contract_id_fk from contract_executive where executive_user_id_fk = ? group by contract_id_fk) group by structure_id_fk,structure) "
-						+ "or structure in (select structure from structure_contract_responsible_people s inner join structure s1 on s1.structure_id=s.structure_id_fk where s.responsible_people_id_fk = ? group by structure_id_fk,structure)) ";
-				arrSize++;
-				arrSize++;
-				arrSize++;
-				arrSize++;
-			}	*/
 			
 			qry = qry + " group by s1.structure ";			
 			
@@ -287,16 +274,6 @@ public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
 			int i = 0;
 			pValues[i++] = obj.getStructure_type_fk();
 			pValues[i++] = obj.getContract_id_fk();
-			//pValues[i++] = obj.getStructure_type_fk();
-			//pValues[i++] = obj.getContract_id_fk();
-			
-			
-			/*if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
-				pValues[i++] = obj.getUser_id();
-				pValues[i++] = obj.getUser_id();
-				pValues[i++] = obj.getUser_id();
-				pValues[i++] = obj.getUser_id();
-			}	*/
 		
 			objsList = jdbcTemplate.query( qry, pValues ,new BeanPropertyRowMapper<StripChart>(StripChart.class));			
 		}catch(Exception e){ 
@@ -471,7 +448,7 @@ public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
 			String qry = "select component as strip_chart_component "
 					+ "from p6_activities a "
 					+ "left join structure s on s.structure_id = a.structure_id_fk "
-					+ "where component is not null and component <> '' and (component_details != 'OBC' or component_details is null)   and a.contract_id_fk = ? and structure_type_fk = ? and structure = ?";
+					+ "where component is not null and component <> '' and (component_details != 'OBC' or component_details is null)   and a.contract_id_fk = ? and structure_type_fk = ? and structure_id = ?";
 			
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_line_id_fk())) {
 				qry = qry + " and line = ?";
@@ -486,8 +463,7 @@ public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
 			int i = 1;
 			statement.setString(i++,obj.getContract_id_fk());
 			statement.setString(i++,obj.getStructure_type_fk());
-			statement.setString(i++,obj.getStrip_chart_structure_id_fk());
-						
+			statement.setInt(i++, Integer.parseInt(obj.getStrip_chart_structure_id_fk()));						
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_line_id_fk())) {
 				statement.setString(i++,obj.getStrip_chart_line_id_fk());
 			}			
@@ -532,7 +508,7 @@ public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
 					+ "component as strip_chart_component "
 					+ "from p6_activities a "
 					+ "left join structure s on s.structure_id = a.structure_id_fk "
-					+ "where component_id is not null and (component_details != 'OBC' or component_details is null) and component_id <> ''  and a.contract_id_fk = ? and structure_type_fk = ?   and structure = ? and component = ?";
+					+ "where component_id is not null and (component_details != 'OBC' or component_details is null) and component_id <> ''  and a.contract_id_fk = ? and structure_type_fk = ?   and structure_id = ? and component = ?";
 			
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_line_id_fk())) {
 				qry = qry + " and line = ?";
@@ -547,7 +523,7 @@ public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
 			int i = 1;
 			statement.setString(i++,obj.getContract_id_fk());
 			statement.setString(i++,obj.getStructure_type_fk());
-			statement.setString(i++,obj.getStrip_chart_structure_id_fk());
+			statement.setInt(i++, Integer.parseInt(obj.getStrip_chart_structure_id_fk()));
 			statement.setString(i++,obj.getStrip_chart_component());
 						
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_line_id_fk())) {
@@ -737,7 +713,7 @@ public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
 	              + "and a.scope <> COALESCE(a.completed, 0) "
 	              + "and a.component_id = ? "
 	              + "and s11.structure_type_fk = ? "
-	              + "and structure = ? "
+	              + "and structure_id = ? "
 	              + "and a.component = ? "
 	              + "and a.contract_id_fk = ? ";
 
@@ -766,7 +742,7 @@ public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
 	        pValues[i++] = obj.getStructure_type_fk();
 
 	        // 3. structure
-	        pValues[i++] = obj.getStrip_chart_structure_id_fk();
+	        pValues[i++] = Integer.parseInt(obj.getStrip_chart_structure_id_fk());
 
 	        // 4. component
 	        pValues[i++] = obj.getStrip_chart_component();
@@ -2965,7 +2941,7 @@ public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
 	                + "completed as completed "
 	                + "from p6_activities a "
 	                + "left join structure s on s.structure_id = a.structure_id_fk "
-	                + "where a.contract_id_fk = ? and structure_type_fk = ? and structure = ? and component = ?";
+	                + "where a.contract_id_fk = ? and structure_type_fk = ? and structure_id = ? and component = ?";
 
 	        if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_component_id())) {
 	            qry = qry + " and component_id = ?";
@@ -2984,7 +2960,7 @@ public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
 	        int i = 1;
 	        statement.setString(i++,obj.getContract_id_fk());
 	        statement.setString(i++,obj.getStructure_type_fk());
-	        statement.setString(i++,obj.getStrip_chart_structure_id_fk());
+	        statement.setInt(i++, Integer.parseInt(obj.getStrip_chart_structure_id_fk()));
 	        statement.setString(i++,obj.getStrip_chart_component());
 
 	        if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_component_id())) {
