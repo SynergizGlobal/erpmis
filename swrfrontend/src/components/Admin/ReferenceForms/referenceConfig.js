@@ -278,33 +278,19 @@ export const referencePages = {
 			name: "Test Parameters",
 			url: "/swrpmis/testParameters",
 		},
+
+		{
+			name: "Documents Master",
+			url: "/swrpmis/inspectiondocumentsmaster",
+		},
+
+		{
+			name: "Inspection Material Master",
+			url: "/swrpmis/inspectionmaterialmaster",
+		},
 	],
 
-	"Quality Inspection": [
-		
-		{
-		  name: "Inspection Items",
-	    	url: "/swrpmis/inspectionitems",
-				},
-		{
-		  name: "Test Category",
-		  url: "/swrpmis/testCategory",
-						},
-					{
-			name: "Test Sub-Category",
-			url: "/swrpmis/testSubCategory",
-		},
 	
-		{
-			name: "Inspection Type",
-			url: "/swrpmis/inspectionType",
-		},
-		{
-			name: "Test Parameters",
-			url: "/swrpmis/testParameters",
-		},
-	],
-
 	"Safety": [
 		
 		{
