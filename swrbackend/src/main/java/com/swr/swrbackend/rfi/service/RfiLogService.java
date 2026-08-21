@@ -8,6 +8,7 @@ import com.swr.swrbackend.rfi.dto.ContractFilterDto;
 import com.swr.swrbackend.rfi.dto.ItemFilterDto;
 import com.swr.swrbackend.rfi.dto.MaterialFilterDto;
 import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
+import com.swr.swrbackend.rfi.dto.QualitySafetyFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiLogDTO;
 import com.swr.swrbackend.rfi.dto.RfiLogFetchDTO;
@@ -27,6 +28,10 @@ public interface RfiLogService {
 	public File getSignedPdfByTxnId(String txnId) throws FileNotFoundException;
 	
 	
+	// ============================================================
+	// RFI LOG FILTER METHODS
+	// ============================================================
+
 	List<RfiCategoryFilterDto> getRfiCategoryFilter(
 	        RfiLogFilterRequestDto request);
 
@@ -54,6 +59,9 @@ public interface RfiLogService {
 	List<MaterialFilterDto> getMaterialsFilter(
 	        RfiLogFilterRequestDto request);
 
+
+	List<QualitySafetyFilterDto> getQualitySafetyFilter(
+	        RfiLogFilterRequestDto request);
 
 	
 

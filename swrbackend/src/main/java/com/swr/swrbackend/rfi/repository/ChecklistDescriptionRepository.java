@@ -54,5 +54,21 @@ public interface ChecklistDescriptionRepository extends JpaRepository<ChecklistD
     	    nativeQuery = true)
     	List<ChecklistTableDataDTO> findChecklistItemsByRfiId(
     	        @Param("rfiId") Long rfiId);
+    
+    
+    @Query("""
+    	    SELECT c
+    	    FROM ChecklistDescription c
+    	    WHERE c.enclosureMasters.id = :masterId
+    	      AND LOWER(TRIM(c.checklistDescription))
+    	          IN :checklistDescriptions
+    	""")
+    	List<ChecklistDescription> findExistingChecklistDescriptions(
+    	        @Param("masterId") Long masterId,
+    	        @Param("checklistDescriptions")
+    	        List<String> checklistDescriptions
+    	);
+    
+    
     }
 

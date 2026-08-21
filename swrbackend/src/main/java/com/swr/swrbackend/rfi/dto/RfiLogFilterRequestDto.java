@@ -24,6 +24,8 @@ public class RfiLogFilterRequestDto {
     private String materialId;
 
     private RfiCategory rfiCategory;
+    
+    private Integer qualityOrSafetyId;
 
 
     // Session data

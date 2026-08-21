@@ -26,8 +26,17 @@ public class RfiFilterRequestDto {
     private String materialId;
 
     private RfiCategory rfiCategory;
-    
+
+    private Integer qualityOrSafetyId;
+
     private List<String> filterStatus;
 
-    private String requestedFormName;
+    // Session data
+    private String userRole;
+
+    private String userType;
+
+    private String userId;
+
+    private String department;
 }

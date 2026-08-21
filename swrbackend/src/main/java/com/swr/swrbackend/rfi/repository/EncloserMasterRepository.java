@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.swr.swrbackend.rfi.constants.RfiCategory;
+import com.swr.swrbackend.rfi.dto.EnclosureListDto;
 import com.swr.swrbackend.rfi.dto.EnclosureNameDto;
 import com.swr.swrbackend.rfi.dto.RfiEnclosureDTO;
 import com.swr.swrbackend.rfi.entity.RfiEnclosureMaster;
@@ -46,4 +47,33 @@ public interface EncloserMasterRepository extends JpaRepository<RfiEnclosureMast
 		);
 	
 	boolean existsByEncloserNameIgnoreCaseAndActionIgnoreCase(String name, String action);
+	
+	
+	@Query(value = """
+		    SELECT
+		        e.id AS id,
+		        e.encloser_name AS encloserName,
+		        e.check_list_title AS checkListTitle,
+		        e.action AS action,
+		        e.rfi_category::text AS rfiCategory,
+
+		        EXISTS (
+		            SELECT 1
+		            FROM rfi_description rd
+		            WHERE e.id::text = ANY(
+		                string_to_array(
+		                    replace(
+		                        COALESCE(rd.enclosure_id_fks, ''),
+		                        ' ',
+		                        ''
+		                    ),
+		                    ','
+		                )
+		            )
+		        ) AS usedInRfiDescription
+
+		    FROM rfi_enclosure_master e
+		    ORDER BY e.id
+		    """, nativeQuery = true)
+		List<EnclosureListDto> findAllEnclosuresWithUsage();
 }

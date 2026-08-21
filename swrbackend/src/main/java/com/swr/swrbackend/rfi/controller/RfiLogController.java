@@ -28,6 +28,7 @@ import com.swr.swrbackend.rfi.dto.ContractFilterDto;
 import com.swr.swrbackend.rfi.dto.ItemFilterDto;
 import com.swr.swrbackend.rfi.dto.MaterialFilterDto;
 import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
+import com.swr.swrbackend.rfi.dto.QualitySafetyFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiLogDTO;
 import com.swr.swrbackend.rfi.dto.RfiLogFetchDTO;
@@ -127,9 +128,19 @@ public class RfiLogController {
 
 	// ===================== RFI CATEGORY =====================
 
+	// ============================================================
+	// RFI LOG FILTERS
+	// ============================================================
+
+
+	// ===================== RFI CATEGORY =====================
+
 	@PostMapping("/filter-list-rfi-category")
 	public ResponseEntity<List<RfiCategoryFilterDto>> getRfiCategoryFilter(
-	        @RequestBody(required = false) RfiLogFilterRequestDto request,
+
+	        @RequestBody(required = false)
+	        RfiLogFilterRequestDto request,
+
 	        HttpSession session) {
 
 	    if (request == null) {
@@ -148,7 +159,10 @@ public class RfiLogController {
 
 	@PostMapping("/filter-list-project")
 	public ResponseEntity<List<ProjectFilterDto>> getProjectFilter(
-	        @RequestBody(required = false) RfiLogFilterRequestDto request,
+
+	        @RequestBody(required = false)
+	        RfiLogFilterRequestDto request,
+
 	        HttpSession session) {
 
 	    if (request == null) {
@@ -167,7 +181,10 @@ public class RfiLogController {
 
 	@PostMapping("/filter-list-contract")
 	public ResponseEntity<List<ContractFilterDto>> getContractFilter(
-	        @RequestBody(required = false) RfiLogFilterRequestDto request,
+
+	        @RequestBody(required = false)
+	        RfiLogFilterRequestDto request,
+
 	        HttpSession session) {
 
 	    if (request == null) {
@@ -185,8 +202,12 @@ public class RfiLogController {
 	// ===================== STRUCTURE TYPE =====================
 
 	@PostMapping("/filter-list-structure-type")
-	public ResponseEntity<List<StructureTypeFilterDto>> getStructureTypeFilter(
-	        @RequestBody(required = false) RfiLogFilterRequestDto request,
+	public ResponseEntity<List<StructureTypeFilterDto>>
+	getStructureTypeFilter(
+
+	        @RequestBody(required = false)
+	        RfiLogFilterRequestDto request,
+
 	        HttpSession session) {
 
 	    if (request == null) {
@@ -204,8 +225,12 @@ public class RfiLogController {
 	// ===================== STRUCTURE =====================
 
 	@PostMapping("/filter-list-structure")
-	public ResponseEntity<List<StructureFilterDto>> getStructureFilter(
-	        @RequestBody(required = false) RfiLogFilterRequestDto request,
+	public ResponseEntity<List<StructureFilterDto>>
+	getStructureFilter(
+
+	        @RequestBody(required = false)
+	        RfiLogFilterRequestDto request,
+
 	        HttpSession session) {
 
 	    if (request == null) {
@@ -223,8 +248,12 @@ public class RfiLogController {
 	// ===================== ITEM =====================
 
 	@PostMapping("/filter-list-item")
-	public ResponseEntity<List<ItemFilterDto>> getItemFilter(
-	        @RequestBody(required = false) RfiLogFilterRequestDto request,
+	public ResponseEntity<List<ItemFilterDto>>
+	getItemFilter(
+
+	        @RequestBody(required = false)
+	        RfiLogFilterRequestDto request,
+
 	        HttpSession session) {
 
 	    if (request == null) {
@@ -242,8 +271,12 @@ public class RfiLogController {
 	// ===================== MATERIAL =====================
 
 	@PostMapping("/filter-list-material")
-	public ResponseEntity<List<MaterialFilterDto>> getMaterialFilter(
-	        @RequestBody(required = false) RfiLogFilterRequestDto request,
+	public ResponseEntity<List<MaterialFilterDto>>
+	getMaterialFilter(
+
+	        @RequestBody(required = false)
+	        RfiLogFilterRequestDto request,
+
 	        HttpSession session) {
 
 	    if (request == null) {
@@ -256,10 +289,29 @@ public class RfiLogController {
 	            logService.getMaterialsFilter(request)
 	    );
 	}
-	
-	
 
 
+	// ===================== QUALITY / SAFETY =====================
+
+	@PostMapping("/filter-list-quality-safety")
+	public ResponseEntity<List<QualitySafetyFilterDto>>
+	getQualitySafetyFilter(
+
+	        @RequestBody(required = false)
+	        RfiLogFilterRequestDto request,
+
+	        HttpSession session) {
+
+	    if (request == null) {
+	        request = new RfiLogFilterRequestDto();
+	    }
+
+	    setUserDetails(request, session);
+
+	    return ResponseEntity.ok(
+	            logService.getQualitySafetyFilter(request)
+	    );
+	}	
 
 	@GetMapping("/getRfiReportDetails/{rfiId}")
 	public ResponseEntity<RfiLogWrappedDTO> getRfiDetails(@PathVariable Long rfiId) {

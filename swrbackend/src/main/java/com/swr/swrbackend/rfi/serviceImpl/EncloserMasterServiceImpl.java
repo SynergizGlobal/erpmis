@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 import com.swr.swrbackend.rfi.constants.RfiCategory;
+import com.swr.swrbackend.rfi.dto.EnclosureListDto;
 import com.swr.swrbackend.rfi.dto.EnclosureNameDto;
 import com.swr.swrbackend.rfi.dto.RfiEnclosureDTO;
 import com.swr.swrbackend.rfi.entity.RfiEnclosureMaster;
@@ -54,8 +55,9 @@ public class EncloserMasterServiceImpl implements EncloserMasterService {
 	        return repository.existsByEncloserNameIgnoreCaseAndActionIgnoreCase(name, action);
 	    }
 
-	    public List<RfiEnclosureMaster> getAllEnclosures() {
-	        return repository.findAll();
+	    @Override
+	    public List<EnclosureListDto> getAllEnclosures() {
+	        return repository.findAllEnclosuresWithUsage();
 	    }
 
 	    

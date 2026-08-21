@@ -12,7 +12,6 @@ import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import com.swr.swrbackend.rfi.constants.RfiCategory;
 import com.swr.swrbackend.rfi.dto.AttachmentFileDTO;
 import com.swr.swrbackend.rfi.dto.ChecklistItemDTO;
 import com.swr.swrbackend.rfi.dto.ChecklistTableDataDTO;
@@ -24,10 +23,10 @@ import com.swr.swrbackend.rfi.dto.ItemFilterDto;
 import com.swr.swrbackend.rfi.dto.MaterialFilterDto;
 import com.swr.swrbackend.rfi.dto.MeasurementDTO;
 import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
+import com.swr.swrbackend.rfi.dto.QualitySafetyFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiDetailsLogDTO;
 import com.swr.swrbackend.rfi.dto.RfiLogDTO;
-import com.swr.swrbackend.rfi.dto.RfiLogFetchDTO;
 import com.swr.swrbackend.rfi.dto.RfiLogFilterRequestDto;
 import com.swr.swrbackend.rfi.dto.RfiLogWrappedDTO;
 import com.swr.swrbackend.rfi.dto.StructureFilterDto;
@@ -79,10 +78,9 @@ public class RfiLogServiceImpl implements RfiLogService {
 	}
 
 
-	@Override
+@Override
 	public List<RfiLogDTO> listFilteredRfiLog(
 	        RfiLogFilterRequestDto request) {
-
 
 	    /*
 	     * ============================
@@ -96,13 +94,11 @@ public class RfiLogServiceImpl implements RfiLogService {
 	                    ? request.getProjectId().trim()
 	                    : null;
 
-
 	    String contractId =
 	            request.getContractId() != null
 	                    && !request.getContractId().trim().isEmpty()
 	                    ? request.getContractId().trim()
 	                    : null;
-
 
 	    String structureType =
 	            request.getStructureType() != null
@@ -110,21 +106,44 @@ public class RfiLogServiceImpl implements RfiLogService {
 	                    ? request.getStructureType().trim()
 	                    : null;
 
-
 	    String materialId =
 	            request.getMaterialId() != null
 	                    && !request.getMaterialId().trim().isEmpty()
 	                    ? request.getMaterialId().trim()
 	                    : null;
 
-
 	    Integer structureId =
 	            request.getStructureId();
-
 
 	    Integer itemId =
 	            request.getItemId();
 
+	    /*
+	     * ============================
+	     * QUALITY / SAFETY ID
+	     * ============================
+	     *
+	     * This is the ID from rfi_description table.
+	     *
+	     * Example:
+	     *
+	     * Quality -> id = 10
+	     * Safety  -> id = 15
+	     *
+	     * rfi_data.rfi_description may contain:
+	     *
+	     * 1,10,20
+	     *
+	     */
+
+	    Integer qualityOrSafetyId =
+	            request.getQualityOrSafetyId();
+
+	    /*
+	     * ============================
+	     * RFI CATEGORY
+	     * ============================
+	     */
 
 	    String rfiCategory =
 	            request.getRfiCategory() != null
@@ -147,9 +166,7 @@ public class RfiLogServiceImpl implements RfiLogService {
 	    String department =
 	            request.getDepartment();
 
-
 	    String accessType;
-
 
 	    if ("IT Admin".equalsIgnoreCase(userRole)
 	            || "Super User".equalsIgnoreCase(userRole)
@@ -187,15 +204,15 @@ public class RfiLogServiceImpl implements RfiLogService {
 
 	    List<String> contracts;
 
-
 	    if ("CONTRACTOR".equals(accessType)) {
 
 	        contracts =
 	                getAllowedContractsforContractor(
-	                        request.getUserId());
-
+	                        request.getUserId()
+	                );
 
 	        if (contracts == null || contracts.isEmpty()) {
+
 	            return Collections.emptyList();
 	        }
 
@@ -206,7 +223,8 @@ public class RfiLogServiceImpl implements RfiLogService {
 	         */
 	        contracts =
 	                Collections.singletonList(
-	                        "__NO_CONTRACT__");
+	                        "__NO_CONTRACT__"
+	                );
 	    }
 
 
@@ -217,40 +235,56 @@ public class RfiLogServiceImpl implements RfiLogService {
 	     */
 
 	    System.out.println(
-	            "========== RFI LOG FILTER ==========");
+	            "========== RFI LOG FILTER =========="
+	    );
 
 	    System.out.println(
-	            "Access Type    : " + accessType);
+	            "Access Type        : " + accessType
+	    );
 
 	    System.out.println(
-	            "User ID        : " + request.getUserId());
+	            "User ID            : " + request.getUserId()
+	    );
 
 	    System.out.println(
-	            "Project ID     : " + projectId);
+	            "Project ID         : " + projectId
+	    );
 
 	    System.out.println(
-	            "Contract ID    : " + contractId);
+	            "Contract ID        : " + contractId
+	    );
 
 	    System.out.println(
-	            "Structure ID   : " + structureId);
+	            "Structure ID       : " + structureId
+	    );
 
 	    System.out.println(
-	            "Structure Type : " + structureType);
+	            "Structure Type     : " + structureType
+	    );
 
 	    System.out.println(
-	            "Item ID        : " + itemId);
+	            "Item ID            : " + itemId
+	    );
 
 	    System.out.println(
-	            "Material ID    : " + materialId);
+	            "Material ID        : " + materialId
+	    );
 
 	    System.out.println(
-	            "RFI Category   : " + rfiCategory);
+	            "RFI Category       : " + rfiCategory
+	    );
 
 	    System.out.println(
-	            "Contracts      : " + contracts);
+	            "Quality/Safety ID  : " + qualityOrSafetyId
+	    );
 
 	    System.out.println(
-	            "=====================================");
+	            "Contracts          : " + contracts
+	    );
+
+	    System.out.println(
+	            "====================================="
+	    );
 
 
 	    /*
@@ -279,7 +313,9 @@ public class RfiLogServiceImpl implements RfiLogService {
 
 	            materialId,
 
-	            rfiCategory
+	            rfiCategory,
+
+	            qualityOrSafetyId
 	    );
 	}
 	
@@ -428,30 +464,25 @@ public class RfiLogServiceImpl implements RfiLogService {
 	    }
 
 	    if ("DyHOD".equalsIgnoreCase(userType)) {
-
 	        return "DYHOD";
 	    }
 
 	    if ("Contractor".equalsIgnoreCase(role)) {
-
 	        return "CONTRACTOR";
 	    }
 
 	    if ("Engg".equalsIgnoreCase(department)) {
-
 	        return "ENGINEER";
 	    }
 
 	    if ("Regular User".equalsIgnoreCase(role)) {
-
 	        return "REPRESENTATIVE";
 	    }
 
 	    return "CREATED_BY";
 	}
-	
-	
-	
+
+
 	private List<String> getRfiLogContracts(
 	        RfiLogFilterRequestDto request) {
 
@@ -499,8 +530,10 @@ public class RfiLogServiceImpl implements RfiLogService {
 	        request.setMaterialId(null);
 	    }
 
-	    if (request.getRfiCategory() == null) {
-	        // Nothing to normalize
+	    if (request.getQualityOrSafetyId() != null
+	            && request.getQualityOrSafetyId() <= 0) {
+
+	        request.setQualityOrSafetyId(null);
 	    }
 	}
 
@@ -512,8 +545,8 @@ public class RfiLogServiceImpl implements RfiLogService {
 	            ? request.getRfiCategory().name()
 	            : null;
 	}
-
-
+	
+	
 	// ============================================================
 	// RFI CATEGORY FILTER
 	// ============================================================
@@ -531,11 +564,26 @@ public class RfiLogServiceImpl implements RfiLogService {
 	            getRfiLogContracts(request);
 
 	    return rfiRepository.getRfiLogCategories(
+
 	            accessType,
+
 	            request.getUserId(),
+
 	            contracts,
+
 	            request.getProjectId(),
-	            request.getContractId()
+
+	            request.getContractId(),
+
+	            request.getStructureType(),
+
+	            request.getStructureId(),
+
+	            request.getItemId(),
+
+	            request.getMaterialId(),
+
+	            request.getQualityOrSafetyId()
 	    );
 	}
 
@@ -560,11 +608,26 @@ public class RfiLogServiceImpl implements RfiLogService {
 	            getRfiLogCategory(request);
 
 	    return rfiRepository.getRfiLogProjects(
+
 	            accessType,
+
 	            request.getUserId(),
+
 	            contracts,
+
 	            request.getContractId(),
-	            rfiCategory
+
+	            rfiCategory,
+
+	            request.getStructureType(),
+
+	            request.getStructureId(),
+
+	            request.getItemId(),
+
+	            request.getMaterialId(),
+
+	            request.getQualityOrSafetyId()
 	    );
 	}
 
@@ -589,11 +652,26 @@ public class RfiLogServiceImpl implements RfiLogService {
 	            getRfiLogCategory(request);
 
 	    return rfiRepository.getRfiLogContracts(
+
 	            accessType,
+
 	            request.getUserId(),
+
 	            contracts,
+
 	            request.getProjectId(),
-	            rfiCategory
+
+	            rfiCategory,
+
+	            request.getStructureType(),
+
+	            request.getStructureId(),
+
+	            request.getItemId(),
+
+	            request.getMaterialId(),
+
+	            request.getQualityOrSafetyId()
 	    );
 	}
 
@@ -608,16 +686,6 @@ public class RfiLogServiceImpl implements RfiLogService {
 
 	    normalizeRfiLogFilter(request);
 
-	    /*
-	     * Structure filters are not applicable
-	     * for QUALITY and SAFETY.
-	     */
-	    if (request.getRfiCategory() == RfiCategory.QUALITY_OR_SAFETY
-	            || request.getRfiCategory() == RfiCategory.QUALITY_OR_SAFETY) {
-
-	        return Collections.emptyList();
-	    }
-
 	    String accessType =
 	            getRfiLogAccessType(request);
 
@@ -628,13 +696,26 @@ public class RfiLogServiceImpl implements RfiLogService {
 	            getRfiLogCategory(request);
 
 	    return rfiRepository.getRfiLogStructureTypes(
+
 	            accessType,
+
 	            request.getUserId(),
+
 	            contracts,
+
 	            request.getProjectId(),
+
 	            request.getContractId(),
+
 	            request.getStructureId(),
-	            rfiCategory
+
+	            rfiCategory,
+
+	            request.getItemId(),
+
+	            request.getMaterialId(),
+
+	            request.getQualityOrSafetyId()
 	    );
 	}
 
@@ -649,16 +730,6 @@ public class RfiLogServiceImpl implements RfiLogService {
 
 	    normalizeRfiLogFilter(request);
 
-	    /*
-	     * Structure filters are not applicable
-	     * for QUALITY and SAFETY.
-	     */
-	    if (request.getRfiCategory() == RfiCategory.QUALITY_OR_SAFETY
-	            || request.getRfiCategory() == RfiCategory.QUALITY_OR_SAFETY) {
-
-	        return Collections.emptyList();
-	    }
-
 	    String accessType =
 	            getRfiLogAccessType(request);
 
@@ -669,13 +740,26 @@ public class RfiLogServiceImpl implements RfiLogService {
 	            getRfiLogCategory(request);
 
 	    return rfiRepository.getRfiLogStructures(
+
 	            accessType,
+
 	            request.getUserId(),
+
 	            contracts,
+
 	            request.getProjectId(),
+
 	            request.getContractId(),
+
 	            request.getStructureType(),
-	            rfiCategory
+
+	            rfiCategory,
+
+	            request.getItemId(),
+
+	            request.getMaterialId(),
+
+	            request.getQualityOrSafetyId()
 	    );
 	}
 
@@ -690,16 +774,6 @@ public class RfiLogServiceImpl implements RfiLogService {
 
 	    normalizeRfiLogFilter(request);
 
-	    /*
-	     * Material filter is not applicable
-	     * for WORK and MATERIAL.
-	     */
-	    if (request.getRfiCategory() == RfiCategory.WORK
-	            || request.getRfiCategory() == RfiCategory.MATERIAL) {
-
-	        return Collections.emptyList();
-	    }
-
 	    String accessType =
 	            getRfiLogAccessType(request);
 
@@ -710,13 +784,26 @@ public class RfiLogServiceImpl implements RfiLogService {
 	            getRfiLogCategory(request);
 
 	    return rfiRepository.getRfiLogMaterials(
+
 	            accessType,
+
 	            request.getUserId(),
+
 	            contracts,
+
 	            request.getProjectId(),
+
 	            request.getContractId(),
+
+	            request.getStructureType(),
+
+	            request.getStructureId(),
+
 	            request.getItemId(),
-	            rfiCategory
+
+	            rfiCategory,
+
+	            request.getQualityOrSafetyId()
 	    );
 	}
 
@@ -731,16 +818,6 @@ public class RfiLogServiceImpl implements RfiLogService {
 
 	    normalizeRfiLogFilter(request);
 
-	    /*
-	     * Item filter is not applicable
-	     * for WORK and MATERIAL.
-	     */
-	    if (request.getRfiCategory() == RfiCategory.WORK
-	            || request.getRfiCategory() == RfiCategory.MATERIAL) {
-
-	        return Collections.emptyList();
-	    }
-
 	    String accessType =
 	            getRfiLogAccessType(request);
 
@@ -751,16 +828,72 @@ public class RfiLogServiceImpl implements RfiLogService {
 	            getRfiLogCategory(request);
 
 	    return rfiRepository.getRfiLogItems(
+
 	            accessType,
+
 	            request.getUserId(),
+
 	            contracts,
+
 	            request.getProjectId(),
+
 	            request.getContractId(),
+
+	            request.getStructureType(),
+
+	            request.getStructureId(),
+
 	            request.getMaterialId(),
-	            rfiCategory
+
+	            rfiCategory,
+
+	            request.getQualityOrSafetyId()
 	    );
 	}
 
+
+	// ============================================================
+	// QUALITY / SAFETY FILTER
+	// ============================================================
+
+	@Override
+	public List<QualitySafetyFilterDto> getQualitySafetyFilter(
+	        RfiLogFilterRequestDto request) {
+
+	    normalizeRfiLogFilter(request);
+
+	    String accessType =
+	            getRfiLogAccessType(request);
+
+	    List<String> contracts =
+	            getRfiLogContracts(request);
+
+	    String rfiCategory =
+	            getRfiLogCategory(request);
+
+	    return rfiRepository.getRfiLogQualitySafetyFilter(
+
+	            accessType,
+
+	            request.getUserId(),
+
+	            contracts,
+
+	            request.getProjectId(),
+
+	            request.getContractId(),
+
+	            request.getStructureType(),
+
+	            request.getStructureId(),
+
+	            request.getItemId(),
+
+	            request.getMaterialId(),
+
+	            rfiCategory
+	    );
+	}
 
 
 }

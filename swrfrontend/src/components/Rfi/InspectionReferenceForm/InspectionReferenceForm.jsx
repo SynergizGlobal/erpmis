@@ -28,21 +28,69 @@ const InspectionReferenceForm = () => {
 	const [thirdEditInputs, setThirdEditInputs] = useState({});
 	const [thirdPageIndex, setThirdPageIndex] = useState(0);
 	const [thirdSearchInput, setThirdSearchInput] = useState('');
+	
+	
+	const [isEnclosureLoading, setIsEnclosureLoading] =
+	    useState(false);
+
+	const [isChecklistLoading, setIsChecklistLoading] =
+	    useState(false);
+		
+    const [isDescLoading, setIsDescLoading] = useState(false);
+	
+	const [newChecklistDescriptions, setNewChecklistDescriptions] =
+	    useState([""]);
+
 
 
 
 	const newRowRef = useRef(null);
+	
+	
+	
+	
 
 	useEffect(() => {
-  if (selectedOption === "first") {
-    axios
-      .get(`${API_BASE_URL}/api/v1/enclouser/enclosure_list`) //  fetch all
-      .then((res) => {
-        setOpenEnclosers(res.data); // set all enclosures
-      })
-      .catch((err) => console.error("Error fetching all enclosures:", err));
-  }
-}, [selectedOption, API_BASE_URL]);
+
+	    if (selectedOption !== "first") {
+	        return;
+	    }
+
+	    const fetchAllEnclosures = async () => {
+
+	        setIsEnclosureLoading(true);
+
+	        try {
+
+	            const res = await axios.get(
+	                `${API_BASE_URL}/api/v1/enclouser/enclosure_list`
+	            );
+
+	            setOpenEnclosers(
+	                res.data || []
+	            );
+
+	        } catch (err) {
+
+	            console.error(
+	                "Error fetching all enclosures:",
+	                err
+	            );
+
+	            setOpenEnclosers([]);
+
+	        } finally {
+
+	            setIsEnclosureLoading(false);
+	        }
+	    };
+
+	    fetchAllEnclosures();
+
+	}, [selectedOption, API_BASE_URL]);
+	
+	
+	
 
 
 	useEffect(() => {
@@ -69,69 +117,292 @@ const InspectionReferenceForm = () => {
 
 
 
+	
+	
+	
+	
+
+	const fetchChecklistItems = async () => {
+
+	    if (!subOptionId) {
+	        setChecklistItems([]);
+	        return;
+	    }
+
+	    setIsChecklistLoading(true);
+
+	    try {
+
+	        const res = await axios.get(
+	            `${API_BASE_URL}/api/v1/enclouser/get/${subOptionId}`
+	        );
+
+	        const checklistItems =
+	            (res.data || []).map(
+	                (item, index) => ({
+	                    id: item.id,
+	                    sno: index + 1,
+	                    description:
+	                        item.checklistDescription ||
+	                        "No description available"
+	                })
+	            );
+
+	        setChecklistItems(
+	            checklistItems
+	        );
+
+	        setSecondPageIndex(0);
+
+	    } catch (err) {
+
+	        console.error(
+	            "Error fetching checklist:",
+	            err
+	        );
+
+	        setChecklistItems([]);
+
+	    } finally {
+
+	        setIsChecklistLoading(false);
+	    }
+	};
+	
+	
 	useEffect(() => {
-		if (selectedOption === "second" && subOptionId) {
-			fetchChecklistItems();
-		}
-	}, [selectedOption, subOptionId, API_BASE_URL]);
 
-	const fetchChecklistItems = () => {
-		axios
-			.get(`${API_BASE_URL}/api/v1/enclouser/get/${subOptionId}`)
-			.then((res) => {
-				const checklistItems = res.data.map((item, index) => ({
-					id: item.id,
-					sno: index + 1,
-					description: item.checklistDescription || "No description available",
-				}));
-				setChecklistItems(checklistItems);
-				setSecondPageIndex(0);
-			})
-			.catch((err) => {
-				console.error("Error fetching checklist:", err);
-			});
+	    if (
+	        selectedOption === "second" &&
+	        subOptionId
+	    ) {
+	        fetchChecklistItems();
+	    } else if (
+	        selectedOption === "second" &&
+	        !subOptionId
+	    ) {
+	        setChecklistItems([]);
+	        setIsChecklistLoading(false);
+	    }
+
+	}, [
+	    selectedOption,
+	    subOptionId,
+	    API_BASE_URL
+	]);
+	
+	
+	
+	
+	
+	const handleChecklistDescriptionChange = (index, value) => {
+
+	    setNewChecklistDescriptions((prev) =>
+	        prev.map((item, i) =>
+	            i === index
+	                ? value
+	                : item
+	        )
+	    );
+	};
+	
+	const handleAddChecklistDescriptionRow = () => {
+
+	    setNewChecklistDescriptions((prev) => [
+	        ...prev,
+	        ""
+	    ]);
+	};
+	
+	const handleRemoveChecklistDescriptionRow = (index) => {
+
+	    setNewChecklistDescriptions((prev) =>
+	        prev.filter((_, i) => i !== index)
+	    );
+	};
+	
+	
+
+	const handleAddChecklistDescriptions = async () => {
+
+	    const checklistDescriptions =
+	        newChecklistDescriptions
+	            .map((value) => value.trim())
+	            .filter(Boolean);
+
+	    if (checklistDescriptions.length === 0) {
+
+	        alert(
+	            "Please enter at least one checklist description."
+	        );
+
+	        return;
+	    }
+
+	    /*
+	     * Check duplicates entered in the current UI.
+	     */
+	    const normalizedDescriptions =
+	        checklistDescriptions.map(
+	            (value) => value.toLowerCase()
+	        );
+
+	    const duplicateInRequest =
+	        normalizedDescriptions.some(
+	            (value, index) =>
+	                normalizedDescriptions.indexOf(value) !== index
+	        );
+
+	    if (duplicateInRequest) {
+
+	        alert(
+	            "Duplicate checklist descriptions found in the entered rows."
+	        );
+
+	        return;
+	    }
+
+	    try {
+
+	        const response = await axios.post(
+	            `${API_BASE_URL}/api/v1/enclouser/addChecklistDescriptions/${subOptionId}`,
+	            {
+	                checklistDescriptions
+	            }
+	        );
+
+	        const result = response.data;
+
+	        const saved =
+	            result?.saved || [];
+
+	        const duplicates =
+	            result?.duplicateChecklistDescriptions || [];
+
+	        let message = "";
+
+	        if (saved.length > 0) {
+
+	            message +=
+	                `${saved.length} checklist descriptions added successfully.`;
+	        }
+
+	        if (duplicates.length > 0) {
+
+	            if (message) {
+	                message += "\n\n";
+	            }
+
+	            message +=
+	                "Already existing checklist descriptions:\n";
+
+	            message += duplicates
+	                .map(
+	                    (description) =>
+	                        `• ${description}`
+	                )
+	                .join("\n");
+	        }
+
+	        if (!message) {
+
+	            message =
+	                "No checklist descriptions were added.";
+	        }
+
+	        alert(message);
+
+	        setNewChecklistDescriptions([""]);
+
+	        fetchChecklistItems();
+
+	    } catch (error) {
+
+	        console.error(
+	            "Error adding checklist descriptions:",
+	            error
+	        );
+
+	        console.error(
+	            "Error response:",
+	            error.response?.data
+	        );
+
+	        alert(
+	            error.response?.data?.message ||
+	            "Error adding checklist descriptions."
+	        );
+	    }
 	};
 
-	const handleAddDescription = () => {
-		if (!newDescription.trim()) {
-			alert("Please enter a description");
-			return;
-		}
-		const dto = { checkListDescription: newDescription };
-		axios
-			.post(`${API_BASE_URL}/api/v1/enclouser/addDesctiption/${subOptionId}`, dto)
-			.then((res) => {
-				setNewDescription("");
-				fetchChecklistItems(); // Refresh the list
+	const handleUpdateDescription = async (id) => {
+	    const description = editDescription
+	        .trim()
+	        .replace(/\s+/g, " ");
 
-			})
-			.catch((err) => {
-				console.error("Error adding description:", err);
-				console.error("Error response:", err.response?.data);
-				alert("Error adding description");
-			});
+	    if (!description) {
+	        alert("Please enter a description.");
+	        return;
+	    }
+
+	    const duplicate = checklistItems.some((item) => {
+	        if (Number(item.id) === Number(id)) {
+	            return false;
+	        }
+
+	        const existingDescription = String(
+	            item.description || ""
+	        )
+	            .trim()
+	            .replace(/\s+/g, " ")
+	            .toLowerCase();
+
+	        return (
+	            existingDescription ===
+	            description.toLowerCase()
+	        );
+	    });
+
+	    if (duplicate) {
+	        alert(
+	            "This checklist description already exists. Please enter a different description."
+	        );
+	        return;
+	    }
+
+	    try {
+	        const dto = {
+	            checkListDescription: description
+	        };
+
+	        await axios.put(
+	            `${API_BASE_URL}/api/v1/enclouser/update-checklist-description/${id}`,
+	            dto
+	        );
+
+	        setEditingId(null);
+	        setEditDescription("");
+
+	        await fetchChecklistItems();
+
+	        alert("Checklist Description updated successfully.");
+	    } catch (err) {
+	        console.error(
+	            "Error updating description:",
+	            err
+	        );
+
+	        console.error(
+	            "Error response:",
+	            err.response?.data
+	        );
+
+	        alert(
+	            err.response?.data?.message ||
+	            "Error updating description."
+	        );
+	    }
 	};
-
-	const handleUpdateDescription = (id) => {
-		if (!editDescription.trim()) {
-			alert("Please enter a description");
-			return;
-		}
-		const dto = { checkListDescription: editDescription };
-		axios
-			.put(`${API_BASE_URL}/api/v1/enclouser/update/${id}`, dto)
-			.then((res) => {
-				setEditingId(null);
-				setEditDescription("");
-				fetchChecklistItems();
-			})
-			.catch((err) => {
-				console.error("Error updating description:", err);
-				console.error("Error response:", err.response?.data);
-				alert("Error updating description");
-			});
-	};
-
 	const handleDeleteDescription = (id) => {
 		if (window.confirm("Are you sure you want to delete this description?")) {
 			setChecklistItems(prevItems => prevItems.filter(item => item.id !== id));
@@ -151,13 +422,13 @@ const InspectionReferenceForm = () => {
 	};
 
 	const startEditing = (item) => {
-		setEditingId(item.id);
-		setEditDescription(item.description);
+	    setEditingId(item.id);
+	    setEditDescription(item.description || "");
 	};
 
 	const cancelEditing = () => {
-		setEditingId(null);
-		setEditDescription("");
+	    setEditingId(null);
+	    setEditDescription("");
 	};
 
 	const handleSubOptionChange = (e) => {
@@ -174,44 +445,91 @@ const InspectionReferenceForm = () => {
 	// Table 2: Checklist Description Columns
 
 	const table2Columns = useMemo(
-		() => [
-			{ Header: "S. No", accessor: "sno" },
-			{ Header: "Reference Description", accessor: "description" },
+	    () => [
+	        {
+	            Header: "S. No",
+	            accessor: "sno",
+	        },
+
+	        {
+	            Header: "Reference Description",
+	            accessor: "description",
+	            Cell: ({ row }) => {
+	                const item = row.original;
+	                const isEditing = editingId === item.id;
+
+	                return isEditing ? (
+	                    <input
+	                        type="text"
+	                        value={editDescription}
+	                        onChange={(e) =>
+	                            setEditDescription(e.target.value)
+	                        }
+	                        className="irf-description-input"
+	                        autoFocus
+	                    />
+	                ) : (
+	                    item.description
+	                );
+	            },
+	        },
 			{
-				Header: "Actions",
-				accessor: "actions",
-				Cell: ({ row }) => (
-					<div className="irf-action-buttons">
-						<button
-							className="irf-btn-edit"
-							onClick={() => startEditing(row.original)}
-						>
-							Edit
-						</button>
-						<button
-							className="irf-btn-delete"
-							onClick={() => handleDeleteDescription(row.original.id)}
-						>
-							Delete
-						</button>
-					</div>
-				),
+			    Header: "Actions",
+			    accessor: "actions",
+			    Cell: ({ row }) => {
+			        const item = row.original;
+			        const isEditing = editingId === item.id;
+
+			        return isEditing ? (
+			            <div className="irf-edit-inline">
+			                <button
+			                    type="button"
+			                    onClick={() =>
+			                        handleUpdateDescription(item.id)
+			                    }
+			                    className="irf-btn-save btn btn-primary"
+			                >
+			                    Save
+			                </button>
+
+			                <button
+			                    type="button"
+			                    onClick={cancelEditing}
+			                    className="irf-btn-cancel btn btn-white"
+			                >
+			                    Cancel
+			                </button>
+			            </div>
+			        ) : (
+			            <div className="irf-action-buttons">
+			                <button
+			                    type="button"
+			                    onClick={() => startEditing(item)}
+			                    className="irf-btn-edit"
+			                >
+			                    Edit
+			                </button>
+
+			                <button
+			                    type="button"
+			                    onClick={() =>
+			                        handleDeleteDescription(item.id)
+			                    }
+			                    className="irf-btn-delete"
+			                >
+			                    Delete
+			                </button>
+			            </div>
+			        );
+			    },
 			},
-		],
-		[]
+	    ],
+	    [
+	        editingId,
+	        editDescription,
+	    ]
 	);
 
-
-	/*// third table scripts
-
-	const addRfiEnclosuresOptions = useMemo(
-	  () =>
-		openEnclosers.map((encl) => ({
-		  value: encl.encloserName,
-		  label: encl.encloserName,
-		})),
-	  [openEnclosers]
-	);*/
 
 
 
@@ -282,18 +600,15 @@ const InspectionReferenceForm = () => {
 					<option value="">Select</option>
 					<option value="MATERIAL">Material</option>
 					<option value="WORK">Work</option>
-					<option value="QUALITY">Quality</option>
-					<option value="SAFETY">Safety</option>
+					<option value="QUALITY_OR_SAFETY">Quality/Safety</option>
 		            </select>
 		        ) : (
 		            row.original.rfiCategory === "MATERIAL"
 		                ? "Material"
 		                : row.original.rfiCategory === "WORK"
 		                ? "Work"
-		                : row.original.rfiCategory === "QUALITY"
-		                ? "Quality"
-						: row.original.rfiCategory === "SAFETY"
-						? "Safety"
+		                : row.original.rfiCategory === "QUALITY_OR_SAFETY"
+		                ? "Quality/Safety"
 		                : ""
 		        );
 		    },
@@ -344,45 +659,66 @@ const InspectionReferenceForm = () => {
 			},
 		},
 		{
-			Header: "Action",
-			accessor: "action_type",
-			Cell: ({ row }) => {
-				const id = row.original.id;
-				const isEditing = id === editingEnclosureId;
+		    Header: "Action",
+		    accessor: "action_type",
+		    Cell: ({ row }) => {
+		        const {
+		            id,
+		            usedInRfiDescription
+		        } = row.original;
 
-				return isEditing ? (
-					<div className="irf-edit-inline">
-						<button
-							onClick={() => handleSubmitRow(id)}
-							className="irf-btn-save btn btn-primary"
-						>
-							Save
-						</button>
-						<button
-							onClick={() => cancelEditingNewRow(id)}
-							className="irf-btn-cancel btn btn-white"
-						>
-							Cancel
-						</button>
-					</div>
-				) : (
-					<div className="irf-action-buttons">
-						<button
-							onClick={() => handleEditClick(row.original)}
-							className="irf-btn-edit"
-						>
-							Edit
-						</button>
-						<button
-							onClick={() => handleDeleteRow(row.original.id)}
-							className="irf-btn-delete"
-						>
-							Delete
-						</button>
-					</div>
-				);
-			},
-		},
+		        const isEditing =
+		            id === editingEnclosureId;
+
+		        return isEditing ? (
+		            <div className="irf-edit-inline">
+		                <button
+		                    type="button"
+		                    onClick={() =>
+		                        handleSubmitRow(id)
+		                    }
+		                    className="irf-btn-save btn btn-primary"
+		                >
+		                    Save
+		                </button>
+
+		                <button
+		                    type="button"
+		                    onClick={() =>
+		                        cancelEditingNewRow(id)
+		                    }
+		                    className="irf-btn-cancel btn btn-white"
+		                >
+		                    Cancel
+		                </button>
+		            </div>
+		        ) : (
+		            <div className="irf-action-buttons">
+		                <button
+		                    type="button"
+		                    onClick={() =>
+		                        handleEditClick(row.original)
+		                    }
+		                    className="irf-btn-edit"
+		                >
+		                    Edit
+		                </button>
+
+		                {!usedInRfiDescription && (
+		                    <button
+		                        type="button"
+		                        onClick={() =>
+		                            handleDeleteRow(id)
+		                        }
+		                        className="irf-btn-delete"
+		                    >
+		                        Delete
+		                    </button>
+		                )}
+		            </div>
+		        );
+		    }
+		}
 	], [editingEnclosureId, editInputs, handleInputChange]);
 
 	const firstTableInstance = useTable(
@@ -673,8 +1009,6 @@ const InspectionReferenceForm = () => {
 			alert("Failed to delete row");
 		}
 	};
-
-	const [addRfiEnclosuresOptions, setAddRfiEnclosuresOptions] = useState([]);
 	
 	
 	
@@ -686,13 +1020,6 @@ const InspectionReferenceForm = () => {
 	
 	
 	
-	
-	
-	
-	
-	
-
-	// ------------------- ADD ROW -------------------
 	// ------------------- ADD ROW -------------------
 	const handleThirdAddRow = () => {
 		setThirdTableData((prev) => {
@@ -725,187 +1052,294 @@ const InspectionReferenceForm = () => {
 		});
 	};
 
-	// ------------------- FETCH ENCLOSURE OPTIONS -------------------	
-	
+
 	useEffect(() => {
-		axios
-			.get(`${API_BASE_URL}/api/v1/enclouser/names`)
-			.then((res) => {
-				const options = (res.data || []).map((e) => ({
-					value: e.id,
-					label: e.encloserName,
-					action: e.action,
-					rfiCategory: e.rfiCategory,
-				}));
 
-				setAddRfiEnclosuresOptions(options);
-			})
-			.catch((err) =>
-				console.error("Error fetching enclosure names:", err)
-			);
-	}, [API_BASE_URL]);
-	
-	
-	
+	    if (selectedOption !== "third") {
+	        return;
+	    }
 
-	// ------------------- FETCH TABLE DATA -------------------
-	useEffect(() => {
-		if (selectedOption !== "third") {
-			return;
-		}
+	    const fetchDescriptionData = async () => {
 
-		fetch(`${API_BASE_URL}/rfi/get-descriptions`)
-			.then((res) => {
-				if (!res.ok) {
-					throw new Error(
-						`HTTP error! Status: ${res.status}`
-					);
-				}
+	        setIsDescLoading(true);
 
-				return res.json();
-			})
-			.then((data) => {
-				const withSrNo = (data || []).map(
-					(item, index) => {
-						// Convert enclosureIds:
-						// "21,16" -> [21, 16]
-						const enclosureIds =
-							item.enclosureIds
-								? Array.isArray(
-										item.enclosureIds
-								  )
-									? item.enclosureIds
-											.map(Number)
-											.filter(
-												(id) =>
-													!isNaN(
-														id
-													)
-											)
-									: item.enclosureIds
-											.toString()
-											.split(",")
-											.map((id) =>
-												Number(
-													id.trim()
-												)
-											)
-											.filter(
-												(id) =>
-													!isNaN(
-														id
-													)
-											)
-								: [];
+	        try {
 
-						return {
-							id: item.id,
+	            const response = await fetch(
+	                `${API_BASE_URL}/rfi/get-descriptions`
+	            );
 
-							sr_no: index + 1,
+	            if (!response.ok) {
+	                throw new Error(
+	                    `HTTP error! Status: ${response.status}`
+	                );
+	            }
 
-							rfiCategory:
-								item.rfiCategory || "",
+	            const data = await response.json();
 
-							activity:
-								item.activity || "",
+	            const withSrNo = (data || []).map(
+	                (item, index) => {
 
-							rfiDescription:
-								item.rfiDescription || "",
+	                    let enclosureIds = [];
 
-							// IMPORTANT:
-							// Store enclosure IDs here
-							enclosures: enclosureIds,
+	                    if (
+	                        item.enclosureIds !== null &&
+	                        item.enclosureIds !== undefined
+	                    ) {
 
-							// Optional: keep names separately
-							enclosureNames:
-								item.enclosures || "",
+	                        if (Array.isArray(item.enclosureIds)) {
 
-							isNew: false,
+	                            enclosureIds = item.enclosureIds
+	                                .map(Number)
+	                                .filter(Number.isFinite);
 
-							isEditing: false,
-						};
-					}
-				);
+	                        } else {
 
-				console.log(
-					"Reference form table data:",
-					withSrNo
-				);
+	                            enclosureIds = item.enclosureIds
+	                                .toString()
+	                                .split(",")
+	                                .map((id) =>
+	                                    Number(id.trim())
+	                                )
+	                                .filter(Number.isFinite);
+	                        }
+	                    }
 
-				setThirdTableData(withSrNo);
+	                    return {
+	                        id: item.id,
 
-				setThirdCurrentPage(1);
-				setThirdPageIndex(0);
-				setThirdEditInputs({});
-			})
-			.catch((err) => {
-				console.error(
-					"Error fetching third form data:",
-					err
-				);
-			});
+	                        sr_no: index + 1,
+
+	                        rfiCategory:
+	                            item.rfiCategory || "",
+
+	                        activity:
+	                            item.activity || "",
+
+	                        rfiDescription:
+	                            item.rfiDescription || "",
+
+	                        enclosures:
+	                            enclosureIds,
+
+	                        enclosureNames:
+	                            item.enclosures || "",
+
+	                        // IMPORTANT
+	                        // Comes from backend
+	                        canDelete:
+	                            item.canDelete === true,
+
+	                        isNew: false,
+
+	                        isEditing: false
+	                    };
+	                }
+	            );
+
+	            setThirdTableData(withSrNo);
+
+	            setThirdCurrentPage(1);
+
+	            setThirdPageIndex(0);
+
+	            setThirdEditInputs({});
+
+	            /*
+	             * Find only categories actually used
+	             * by the existing records.
+	             */
+	            const categories = [
+	                ...new Set(
+	                    withSrNo
+	                        .map((row) => row.rfiCategory)
+	                        .filter(Boolean)
+	                )
+	            ];
+
+	            /*
+	             * Load enclosure options for those
+	             * categories before finishing loading.
+	             */
+	            await Promise.all(
+	                categories.map((category) =>
+	                    fetchEnclosuresByCategory(category)
+	                )
+	            );
+
+	        } catch (error) {
+
+	            console.error(
+	                "Error fetching third form data:",
+	                error
+	            );
+
+	            setThirdTableData([]);
+
+	        } finally {
+
+	            setIsDescLoading(false);
+	        }
+	    };
+
+	    fetchDescriptionData();
+
 	}, [selectedOption, API_BASE_URL]);
+	
+	
+	
+	
+	const handleDeleteRfiDescription = async (id) => {
+
+	    if (!id) {
+	        alert("RFI Description ID not found.");
+	        return;
+	    }
+
+	    const confirmed = window.confirm(
+	        "Are you sure you want to delete this RFI Description?"
+	    );
+
+	    if (!confirmed) {
+	        return;
+	    }
+
+	    try {
+
+	        const response = await fetch(
+	            `${API_BASE_URL}/rfi/delete-rfi-description/${id}`,
+	            {
+	                method: "DELETE",
+	                credentials: "include"
+	            }
+	        );
+
+	        const data = await response.json();
+
+	        if (!response.ok || !data.success) {
+	            throw new Error(
+	                data.message ||
+	                "Failed to delete RFI Description."
+	            );
+	        }
+
+	        alert(
+	            data.message ||
+	            "RFI Description deleted successfully."
+	        );
+
+	        setThirdTableData((prev) =>
+	            prev
+	                .filter((item) => item.id !== id)
+	                .map((item, index) => ({
+	                    ...item,
+	                    sr_no: index + 1
+	                }))
+	        );
+
+	    } catch (error) {
+
+	        console.error(
+	            "Error deleting RFI Description:",
+	            error
+	        );
+
+	        alert(
+	            error.message ||
+	            "Failed to delete RFI Description."
+	        );
+	    }
+	};
+	
+	
+	
+	
+	
 
 	// ------------------- PAGINATION + FILTER -------------------
-	// ------------------- PAGINATION + FILTER -------------------
+
 	const paginateAndFilter = (data, filter, page, size) => {
-		const lowerFilter = (filter || "").toLowerCase();
+	    const lowerFilter = (filter || "").trim().toLowerCase();
 
-		const filtered = data.filter((row) => {
-			// Always keep newly added/editing row visible
-			if (row.isNew || row.isEditing) {
-				return true;
-			}
+	    const getCategoryLabel = (category) => {
+	        switch (category) {
+	            case "MATERIAL":
+	                return "Material";
 
-			return (
-				(row.rfiCategory &&
-					row.rfiCategory
-						.toLowerCase()
-						.includes(lowerFilter)) ||
+	            case "WORK":
+	                return "Work";
 
-				(row.activity &&
-					row.activity
-						.toLowerCase()
-						.includes(lowerFilter)) ||
+	            case "QUALITY_OR_SAFETY":
+	                return "Quality/Safety";
 
-				(row.rfiDescription &&
-					row.rfiDescription
-						.toLowerCase()
-						.includes(lowerFilter)) ||
+	            default:
+	                return category || "";
+	        }
+	    };
 
-				(row.enclosureNames &&
-					row.enclosureNames
-						.toLowerCase()
-						.includes(lowerFilter)) ||
+	    const filtered = data.filter((row) => {
 
-				(row.description &&
-					row.description
-						.toLowerCase()
-						.includes(lowerFilter))
-			);
-		});
+	        // Always keep newly added/editing row visible
+	        if (row.isNew || row.isEditing) {
+	            return true;
+	        }
 
-		const totalRows = filtered.length;
+	        if (!lowerFilter) {
+	            return true;
+	        }
 
-		const totalPages = Math.max(
-			1,
-			Math.ceil(totalRows / size)
-		);
+	        const category = getCategoryLabel(
+	            row.rfiCategory
+	        ).toLowerCase();
 
-		// Prevent invalid page index
-		const safePage = Math.min(
-			Math.max(page, 0),
-			totalPages - 1
-		);
+	        const activity = String(
+	            row.activity || ""
+	        ).toLowerCase();
 
-		const start = safePage * size;
+	        const rfiDescription = String(
+	            row.rfiDescription || ""
+	        ).toLowerCase();
 
-		return {
-			paginated: filtered.slice(start, start + size),
-			totalPages,
-			totalRows,
-			safePage,
-		};
+	        const enclosureNames = String(
+	            row.enclosureNames || ""
+	        ).toLowerCase();
+
+	        const description = String(
+	            row.description || ""
+	        ).toLowerCase();
+
+	        return (
+	            category.includes(lowerFilter) ||
+	            activity.includes(lowerFilter) ||
+	            rfiDescription.includes(lowerFilter) ||
+	            enclosureNames.includes(lowerFilter) ||
+	            description.includes(lowerFilter)
+	        );
+	    });
+
+	    const totalRows = filtered.length;
+
+	    const totalPages = Math.max(
+	        1,
+	        Math.ceil(totalRows / size)
+	    );
+
+	    const safePage = Math.min(
+	        Math.max(page, 0),
+	        totalPages - 1
+	    );
+
+	    const start = safePage * size;
+
+	    return {
+	        paginated: filtered.slice(
+	            start,
+	            start + size
+	        ),
+	        totalPages,
+	        totalRows,
+	        safePage
+	    };
 	};
 
 	// First Table
@@ -947,575 +1381,1572 @@ const InspectionReferenceForm = () => {
 	]);
 
 
-	// ------------------- HANDLERS -------------------
+	// ============================================================
+	// HANDLERS
+	// ============================================================
+
 	const handleThirdInputChange = (sr_no, field, value) => {
-		setThirdTableData((prev) =>
-			prev.map((row) => (row.sr_no === sr_no ? { ...row, [field]: value } : row))
-		);
-		setThirdEditInputs((prev) => ({
-			...prev,
-			[sr_no]: { ...prev[sr_no], [field]: value },
-		}));
+
+	    // Update table data
+	    setThirdTableData((prev) =>
+	        prev.map((row) =>
+	            row.sr_no === sr_no
+	                ? {
+	                      ...row,
+	                      [field]: value
+	                  }
+	                : row
+	        )
+	    );
+
+	    // Update temporary edit inputs
+	    setThirdEditInputs((prev) => ({
+	        ...prev,
+
+	        [sr_no]: {
+	            ...(prev[sr_no] || {}),
+	            [field]: value
+	        }
+	    }));
 	};
 
-	const handleThirdAction = async (sr_no) => {
-		const rowData = thirdTableData.find(
-			(row) => row.sr_no === sr_no
-		);
 
-		if (!rowData) {
-			return;
-		}
+	// ============================================================
+	// ENCLOSURE OPTIONS BY CATEGORY
+	// ============================================================
 
-		// Load enclosure options for this row's RFI Category
-		if (rowData.rfiCategory) {
-			await fetchEnclosuresByCategory(
-				rowData.rfiCategory
-			);
-		}
-
-		// Enter edit mode
-		setThirdTableData((prev) =>
-			prev.map((row) =>
-				row.sr_no === sr_no
-					? {
-							...row,
-							isEditing: true,
-					  }
-					: row
-			)
-		);
-
-		setEditingEnclosureId(rowData.id);
-	};
-
-	const handleThirdSubmit = async (rowData) => {
-		try {
-			if (!rowData.rfiCategory) {
-				alert("Please select RFI Category.");
-				return;
-			}
-
-			if (
-				!rowData.enclosures ||
-				rowData.enclosures.length === 0
-			) {
-				alert("Please select at least one enclosure.");
-				return;
-			}
-
-			const payload = {
-				rfiCategory: rowData.rfiCategory,
-
-				activity: rowData.activity || "",
-
-				rfiDescription:
-					rowData.rfiDescription || "",
-
-				enclosures: Array.isArray(rowData.enclosures)
-					? rowData.enclosures.join(",")
-					: rowData.enclosures,
-			};
-
-			const response = await fetch(
-				`${API_BASE_URL}/rfi/description-save`,
-				{
-					method: "POST",
-					headers: {
-						"Content-Type": "application/json",
-					},
-					body: JSON.stringify(payload),
-				}
-			);
-
-			if (response.ok) {
-				const saved = await response.json();
-
-				setThirdTableData((prev) =>
-					prev.map((r) =>
-						r.sr_no === rowData.sr_no
-							? {
-									...r,
-									id: saved.id,
-									rfiCategory:
-										saved.rfiCategory ??
-										rowData.rfiCategory,
-									enclosures:
-										rowData.enclosures,
-									isNew: false,
-									isEditing: false,
-							  }
-							: r
-					)
-				);
-
-				alert("Row submitted successfully");
-			} else {
-				const errorText =
-					await response.text();
-
-				console.error(
-					"Error response:",
-					errorText
-				);
-
-				alert("Error submitting row");
-			}
-		} catch (error) {
-			console.error(
-				"Submit error:",
-				error
-			);
-
-			alert(
-				"Error submitting row: " +
-					error.message
-			);
-		}
-	};
-
-	
-	
-	const handleThirdEdit = async (rowData) => {
-		if (!rowData.id) {
-			alert(
-				"Row does not exist in DB yet. Please submit first."
-			);
-			return;
-		}
-
-		try {
-			const payload = {
-				rfiCategory: rowData.rfiCategory || "",
-
-				activity: rowData.activity || "",
-
-				rfiDescription:
-					rowData.rfiDescription || "",
-
-				enclosures:
-					rowData.enclosures &&
-					Array.isArray(rowData.enclosures)
-						? rowData.enclosures.join(",")
-						: rowData.enclosures || "",
-			};
-
-			console.log(
-				"Update payload:",
-				payload
-			);
-
-			const response = await fetch(
-				`${API_BASE_URL}/rfi/description-update/${rowData.id}`,
-				{
-					method: "PUT",
-					headers: {
-						"Content-Type":
-							"application/json",
-					},
-					body: JSON.stringify(payload),
-				}
-			);
-
-			if (response.ok) {
-				const updated =
-					await response.json();
-
-				setThirdTableData((prev) =>
-					prev.map((r) =>
-						r.sr_no === rowData.sr_no
-							? {
-									...r,
-
-									...updated,
-
-									sr_no:
-										rowData.sr_no,
-
-									rfiCategory:
-										updated.rfiCategory ??
-										rowData.rfiCategory,
-
-									isEditing:
-										false,
-
-									enclosures:
-										updated.enclosures
-											? updated.enclosures
-													.split(
-														","
-													)
-													.map(
-														(
-															e
-														) =>
-															Number(
-																e.trim()
-															)
-													)
-													.filter(
-														(
-															e
-														) =>
-															!isNaN(
-																e
-															)
-													)
-											: [],
-							  }
-							: r
-					)
-				);
-
-				alert(
-					"Row updated successfully"
-				);
-			} else {
-				const text =
-					await response.text();
-
-				console.error(
-					"Update failed:",
-					text
-				);
-
-				alert(
-					"Error updating row: " +
-						text
-				);
-			}
-		} catch (error) {
-			console.error(
-				"Update error:",
-				error
-			);
-
-			alert(
-				"Error updating row: " +
-					error.message
-			);
-		}
-	};
-	
 	const [
-		enclosureOptionsByCategory,
-		setEnclosureOptionsByCategory
+	    enclosureOptionsByCategory,
+	    setEnclosureOptionsByCategory
 	] = useState({});
-	
-	
-	
-	const fetchEnclosuresByCategory = async (category) => {
-		if (!category) {
-			return [];
-		}
 
-		// Already loaded
-		if (enclosureOptionsByCategory[category]) {
-			return enclosureOptionsByCategory[category];
-		}
 
-		try {
-			const res = await axios.get(
-				`${API_BASE_URL}/api/v1/enclouser/names`,
-				{
-					params: {
-						rfiCategory: category,
-					},
-				}
-			);
+	// ============================================================
+	// FETCH ENCLOSURES BY CATEGORY
+	// ============================================================
 
-			const options = (res.data || []).map((e) => ({
-				value: Number(e.id),
-				label: e.encloserName,
-				action: e.action,
-				rfiCategory: e.rfiCategory,
-			}));
+	const fetchEnclosuresByCategory = async (
+	    category,
+	    forceRefresh = false
+	) => {
+	    if (!category) {
+	        return [];
+	    }
 
-			setEnclosureOptionsByCategory((prev) => ({
-				...prev,
-				[category]: options,
-			}));
+	    if (
+	        !forceRefresh &&
+	        enclosureOptionsByCategory[category]
+	    ) {
+	        return enclosureOptionsByCategory[category];
+	    }
 
-			return options;
-		} catch (error) {
-			console.error(
-				"Error fetching enclosure options:",
-				error
-			);
+	    try {
+	        const res = await axios.get(
+	            `${API_BASE_URL}/api/v1/enclouser/names`,
+	            {
+	                params: {
+	                    rfiCategory: category
+	                }
+	            }
+	        );
 
-			return [];
-		}
+	        const options = (res.data || []).map((e) => ({
+	            value: Number(e.id),
+	            label: e.encloserName,
+	            action: e.action,
+	            rfiCategory: e.rfiCategory
+	        }));
+
+	        setEnclosureOptionsByCategory((prev) => ({
+	            ...prev,
+	            [category]: options
+	        }));
+
+	        return options;
+	    } catch (error) {
+	        console.error(
+	            "Error fetching enclosure options:",
+	            error
+	        );
+	        return [];
+	    }
 	};
 	
 	
 	
-	const handleThirdCancelEdit = (sr_no) => {
-		setThirdTableData((prev) =>
-			prev
-				.map((row) => {
-					if (row.sr_no !== sr_no) {
-						return row;
-					}
+	
 
-					// Remove newly added row
-					if (row.isNew) {
-						return null;
-					}
 
-					// Cancel editing for existing row
-					return {
-						...row,
-						isEditing: false,
-					};
-				})
-				.filter(Boolean)
-		);
 
-		// Clear temporary edit inputs for this row
-		setThirdEditInputs((prev) => {
-			const updated = { ...prev };
-			delete updated[sr_no];
-			return updated;
-		});
 
-		// Clear editing enclosure state
-		setEditingEnclosureId(null);
 
-		// Clear enclosure options
-		setAddRfiEnclosuresOptions([]);
+
+
+	// ============================================================
+	// NORMALIZE TEXT
+	// ============================================================
+
+	const normalizeThirdField = (value) => {
+	    return String(value ?? "")
+	        .trim()
+	        .replace(/\s+/g, " ")
+	        .toLowerCase();
 	};
+
+
+	// ============================================================
+	// NORMALIZE CATEGORY
+	// ============================================================
+
+	const normalizeThirdCategory = (category) => {
+	    return String(category ?? "")
+	        .trim()
+	        .toUpperCase();
+	};
+
+
+	// ============================================================
+	// CHECK DUPLICATE THIRD TABLE ROW
+	//
+	// RULE:
+	//
+	// WORK:
+	//     Category + Activity + Description
+	//
+	// MATERIAL:
+	//     Category + Description
+	//
+	// QUALITY_OR_SAFETY:
+	//     Category + Description
+	//
+	// IMPORTANT:
+	//     Current row is ALWAYS excluded.
+	// ============================================================
+
+	const isDuplicateThirdRow = (
+	    rowData,
+	    currentSrNo = null
+	) => {
+
+	    const category =
+	        normalizeThirdCategory(
+	            rowData?.rfiCategory
+	        );
+
+	    const description =
+	        normalizeThirdField(
+	            rowData?.rfiDescription
+	        );
+
+	    const activity =
+	        normalizeThirdField(
+	            rowData?.activity
+	        );
+
+
+	    // --------------------------------------------------------
+	    // Do not perform duplicate check for incomplete data
+	    // --------------------------------------------------------
+
+	    if (!category || !description) {
+	        return false;
+	    }
+
+
+	    // --------------------------------------------------------
+	    // WORK requires activity
+	    // --------------------------------------------------------
+
+	    if (
+	        category === "WORK" &&
+	        !activity
+	    ) {
+	        return false;
+	    }
+
+
+	    return thirdTableData.some((row) => {
+
+	        // ====================================================
+	        // ALWAYS IGNORE CURRENT ROW
+	        //
+	        // This fixes duplicate alert on the row itself.
+	        // ====================================================
+
+	        if (
+	            currentSrNo !== null &&
+	            String(row.sr_no) ===
+	                String(currentSrNo)
+	        ) {
+	            return false;
+	        }
+
+
+	        // Ignore completely empty/new incomplete rows
+	        if (!row) {
+	            return false;
+	        }
+
+
+	        const existingCategory =
+	            normalizeThirdCategory(
+	                row.rfiCategory
+	            );
+
+
+	        // Different category = not duplicate
+	        if (
+	            existingCategory !== category
+	        ) {
+	            return false;
+	        }
+
+
+	        const existingDescription =
+	            normalizeThirdField(
+	                row.rfiDescription
+	            );
+
+
+	        // Do not treat blank description as duplicate
+	        if (!existingDescription) {
+	            return false;
+	        }
+
+
+	        // ====================================================
+	        // WORK
+	        //
+	        // Category + Activity + Description
+	        // ====================================================
+
+	        if (
+	            category === "WORK"
+	        ) {
+
+	            const existingActivity =
+	                normalizeThirdField(
+	                    row.activity
+	                );
+
+
+	            // Existing WORK row must also have activity
+	            if (!existingActivity) {
+	                return false;
+	            }
+
+
+	            return (
+	                existingActivity ===
+	                    activity &&
+	                existingDescription ===
+	                    description
+	            );
+	        }
+
+
+	        // ====================================================
+	        // MATERIAL
+	        //
+	        // Category + Description
+	        //
+	        // Activity is ignored.
+	        // ====================================================
+
+	        if (
+	            category === "MATERIAL"
+	        ) {
+
+	            return (
+	                existingDescription ===
+	                description
+	            );
+	        }
+
+
+	        // ====================================================
+	        // QUALITY / SAFETY
+	        //
+	        // Category + Description
+	        //
+	        // Activity is ignored.
+	        // ====================================================
+
+	        if (
+	            category ===
+	            "QUALITY_OR_SAFETY"
+	        ) {
+
+	            return (
+	                existingDescription ===
+	                description
+	            );
+	        }
+
+
+	        return false;
+	    });
+	};
+
+
+	// ============================================================
+	// VALIDATE THIRD TABLE ROW
+	// ============================================================
+
+	const validateThirdRow = (rowData) => {
+
+	    const category =
+	        normalizeThirdCategory(
+	            rowData?.rfiCategory
+	        );
+
+
+	    // ========================================================
+	    // CATEGORY
+	    // ========================================================
+
+	    if (!category) {
+
+	        alert(
+	            "Please select RFI Category."
+	        );
+
+	        return false;
+	    }
+
+
+	    // ========================================================
+	    // DESCRIPTION
+	    // ========================================================
+
+	    const description =
+	        String(
+	            rowData?.rfiDescription ?? ""
+	        ).trim();
+
+
+	    if (!description) {
+
+	        alert(
+	            "Please enter RFI Description."
+	        );
+
+	        return false;
+	    }
+
+
+	    // ========================================================
+	    // WORK
+	    //
+	    // Activity is mandatory ONLY for WORK.
+	    // ========================================================
+
+	    if (
+	        category === "WORK"
+	    ) {
+
+	        const activity =
+	            String(
+	                rowData?.activity ?? ""
+	            ).trim();
+
+
+	        if (!activity) {
+
+	            alert(
+	                "Please enter Activity for Work RFI."
+	            );
+
+	            return false;
+	        }
+	    }
+
+
+	    // ========================================================
+	    // MATERIAL / QUALITY & SAFETY
+	    //
+	    // Activity is NOT required.
+	    // It is ignored when saving.
+	    // ========================================================
+
+	    if (
+	        category === "MATERIAL" ||
+	        category === "QUALITY_OR_SAFETY"
+	    ) {
+
+	        // Do NOT do:
+	        // rowData.activity = "";
+	        //
+	        // We don't mutate the original row here.
+	    }
+
+
+	    // ========================================================
+	    // ENCLOSURES
+	    // ========================================================
+
+	    if (
+	        !Array.isArray(
+	            rowData?.enclosures
+	        ) ||
+	        rowData.enclosures.length === 0
+	    ) {
+
+	        alert(
+	            "Please select at least one enclosure."
+	        );
+
+	        return false;
+	    }
+
+
+	    return true;
+	};
+
+
+// ============================================================
+// SUBMIT NEW ROW
+// ============================================================
+
+const handleThirdSubmit = async (rowData) => {
+
+    try {
+
+        // ====================================================
+        // VALIDATION
+        // ====================================================
+
+        if (!validateThirdRow(rowData)) {
+            return;
+        }
+
+
+        // ====================================================
+        // DUPLICATE CHECK
+        //
+        // IMPORTANT:
+        // Exclude THIS row because the new row is already
+        // present inside thirdTableData.
+        // ====================================================
+
+        if (
+            isDuplicateThirdRow(
+                rowData,
+                rowData.sr_no
+            )
+        ) {
+
+            const category =
+                normalizeThirdCategory(
+                    rowData.rfiCategory
+                );
+
+
+            if (
+                category === "WORK"
+            ) {
+
+                alert(
+                    "The same Work RFI Category with the same Activity or RFI Description already exists."
+                );
+
+            } else if (
+                category === "MATERIAL"
+            ) {
+
+                alert(
+                    "The same Material RFI Category with the same RFI Description already exists."
+                );
+
+            } else if (
+                category ===
+                "QUALITY_OR_SAFETY"
+            ) {
+
+                alert(
+                    "The same Quality/Safety RFI with the same RFI Description already exists."
+                );
+            }
+
+            return;
+        }
+
+
+        // ====================================================
+        // CATEGORY
+        // ====================================================
+
+        const category =
+            normalizeThirdCategory(
+                rowData.rfiCategory
+            );
+
+
+        // ====================================================
+        // ACTIVITY
+        //
+        // ONLY WORK gets activity.
+        // ====================================================
+
+        const activity =
+            category === "WORK"
+                ? String(
+                      rowData.activity ?? ""
+                  ).trim()
+                : "";
+
+
+        // ====================================================
+        // DESCRIPTION
+        // ====================================================
+
+        const rfiDescription =
+            String(
+                rowData.rfiDescription ?? ""
+            ).trim();
+
+
+        // ====================================================
+        // ENCLOSURES
+        // ====================================================
+
+        const enclosureIds =
+            Array.isArray(
+                rowData.enclosures
+            )
+                ? rowData.enclosures
+                      .map(Number)
+                      .filter(
+                          (id) =>
+                              Number.isFinite(id)
+                      )
+                : [];
+
+
+        if (
+            enclosureIds.length === 0
+        ) {
+
+            alert(
+                "Please select at least one enclosure."
+            );
+
+            return;
+        }
+
+
+        // ====================================================
+        // PAYLOAD
+        // ====================================================
+
+        const payload = {
+
+            rfiCategory:
+                category,
+
+            activity,
+
+            rfiDescription,
+
+            enclosures:
+                enclosureIds.join(",")
+        };
+
+
+        console.log(
+            "Submit payload:",
+            payload
+        );
+
+
+        // ====================================================
+        // API
+        // ====================================================
+
+        const response =
+            await fetch(
+                `${API_BASE_URL}/rfi/description-save`,
+                {
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type":
+                            "application/json"
+                    },
+
+                    body:
+                        JSON.stringify(
+                            payload
+                        )
+                }
+            );
+
+
+        // ====================================================
+        // SUCCESS
+        // ====================================================
+
+        if (response.ok) {
+
+            const saved =
+                await response.json();
+
+
+            setThirdTableData(
+                (prev) =>
+                    prev.map(
+                        (r) =>
+                            r.sr_no ===
+                            rowData.sr_no
+                                ? {
+                                      ...r,
+
+                                      id:
+                                          saved.id,
+
+                                      rfiCategory:
+                                          saved.rfiCategory ??
+                                          category,
+
+                                      activity:
+                                          saved.activity ??
+                                          activity,
+
+                                      rfiDescription:
+                                          saved.rfiDescription ??
+                                          rfiDescription,
+
+                                      enclosures:
+                                          enclosureIds,
+
+                                      enclosureNames:
+                                          saved.enclosureNames ??
+                                          r.enclosureNames,
+
+                                      isNew:
+                                          false,
+
+                                      isEditing:
+                                          false
+                                  }
+                                : r
+                    )
+            );
+
+
+            // Clear temporary inputs
+            setThirdEditInputs(
+                (prev) => {
+
+                    const updated = {
+                        ...prev
+                    };
+
+                    delete updated[
+                        rowData.sr_no
+                    ];
+
+                    return updated;
+                }
+            );
+
+
+            setEditingEnclosureId(null);
+
+
+            alert(
+                "Row submitted successfully."
+            );
+
+        } else {
+
+            const errorText =
+                await response.text();
+
+            console.error(
+                "Submit error:",
+                errorText
+            );
+
+            alert(
+                "Error submitting row: " +
+                    errorText
+            );
+        }
+
+    } catch (error) {
+
+        console.error(
+            "Submit error:",
+            error
+        );
+
+        alert(
+            "Error submitting row: " +
+                error.message
+        );
+    }
+};
+
+// ============================================================
+// EDIT / UPDATE EXISTING ROW
+// ============================================================
+
+const handleThirdEdit = async (rowData) => {
+
+    if (!rowData?.id) {
+        alert(
+            "Row does not exist in DB yet. Please submit first."
+        );
+        return;
+    }
+
+    try {
+
+        if (!validateThirdRow(rowData)) {
+            return;
+        }
+
+        const category =
+            normalizeThirdCategory(
+                rowData.rfiCategory
+            );
+
+        const activity =
+            category === "WORK"
+                ? String(
+                    rowData.activity ?? ""
+                ).trim()
+                : "";
+
+        const rfiDescription =
+            String(
+                rowData.rfiDescription ?? ""
+            ).trim();
+
+        const enclosureIds =
+            Array.isArray(rowData.enclosures)
+                ? rowData.enclosures
+                    .map(Number)
+                    .filter(Number.isFinite)
+                : [];
+
+        if (enclosureIds.length === 0) {
+            alert(
+                "Please select at least one enclosure."
+            );
+            return;
+        }
+
+        const duplicate =
+            isDuplicateThirdRow(
+                {
+                    ...rowData,
+                    rfiCategory: category,
+                    activity,
+                    rfiDescription,
+                    enclosures: enclosureIds
+                },
+                rowData.sr_no
+            );
+
+        if (duplicate) {
+
+            if (category === "WORK") {
+                alert(
+                    "The same Work RFI Category with the same Activity and RFI Description already exists."
+                );
+            } else if (category === "MATERIAL") {
+                alert(
+                    "The same Material RFI Category with the same RFI Description already exists."
+                );
+            } else if (
+                category === "QUALITY_OR_SAFETY"
+            ) {
+                alert(
+                    "The same Quality/Safety RFI Category with the same RFI Description already exists."
+                );
+            }
+
+            return;
+        }
+
+        const payload = {
+            rfiCategory: category,
+            activity,
+            rfiDescription,
+            enclosures: enclosureIds.join(",")
+        };
+
+        const response = await fetch(
+            `${API_BASE_URL}/rfi/description-update/${rowData.id}`,
+            {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(payload)
+            }
+        );
+
+        if (!response.ok) {
+
+            const errorText =
+                await response.text();
+
+            console.error(
+                "Update failed:",
+                errorText
+            );
+
+            alert(
+                "Error updating row: " +
+                errorText
+            );
+
+            return;
+        }
+
+        let updated = {};
+
+        try {
+            updated = await response.json();
+        } catch (error) {
+            console.warn(
+                "Update successful but response is not JSON.",
+                error
+            );
+        }
+
+        let updatedEnclosures =
+            enclosureIds;
+
+        if (
+            updated?.enclosures !== undefined &&
+            updated?.enclosures !== null
+        ) {
+
+            if (
+                Array.isArray(
+                    updated.enclosures
+                )
+            ) {
+
+                updatedEnclosures =
+                    updated.enclosures
+                        .map(Number)
+                        .filter(Number.isFinite);
+
+            } else if (
+                typeof updated.enclosures === "string"
+            ) {
+
+                updatedEnclosures =
+                    updated.enclosures
+                        .split(",")
+                        .map(
+                            (value) =>
+                                Number(
+                                    value.trim()
+                                )
+                        )
+                        .filter(Number.isFinite);
+            }
+        }
+
+        const categoryOptions =
+            enclosureOptionsByCategory[
+                category
+            ] || [];
+
+        const updatedEnclosureNames =
+            categoryOptions
+                .filter((option) =>
+                    updatedEnclosures.includes(
+                        Number(option.value)
+                    )
+                )
+                .map((option) =>
+                    option.label
+                )
+                .join(", ");
+
+        const updatedRow = {
+            ...rowData,
+
+            id: rowData.id,
+
+            sr_no: rowData.sr_no,
+
+            rfiCategory: category,
+
+            activity:
+                category === "WORK"
+                    ? activity
+                    : "",
+
+            rfiDescription,
+
+            enclosures:
+                updatedEnclosures,
+
+            enclosureNames:
+                updatedEnclosureNames,
+
+            isEditing: false,
+
+            isNew: false
+        };
+
+        setThirdTableData((prev) =>
+            prev.map((row) =>
+                String(row.sr_no) ===
+                String(rowData.sr_no)
+                    ? updatedRow
+                    : row
+            )
+        );
+
+        setThirdEditInputs((prev) => {
+            const updatedInputs = {
+                ...prev
+            };
+
+            delete updatedInputs[
+                rowData.sr_no
+            ];
+
+            return updatedInputs;
+        });
+
+        setThirdOriginalRows((prev) => {
+            const updatedRows = {
+                ...prev
+            };
+
+            delete updatedRows[
+                rowData.sr_no
+            ];
+
+            return updatedRows;
+        });
+
+        setEditingEnclosureId(null);
+
+        alert(
+            "Row updated successfully."
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Update error:",
+            error
+        );
+
+        alert(
+            "Error updating row: " +
+            error.message
+        );
+    }
+};
+
+
+
+// ============================================================
+// ENTER EDIT MODE
+// ============================================================
+
+const [thirdOriginalRows, setThirdOriginalRows] = useState({});
+
+const handleThirdAction = async (sr_no) => {
+    const rowData = thirdTableData.find(
+        (row) => row.sr_no === sr_no
+    );
+
+    if (!rowData) {
+        return;
+    }
+
+    const category = rowData.rfiCategory;
+
+    // Save original row for Cancel
+    setThirdOriginalRows((prev) => ({
+        ...prev,
+        [sr_no]: {
+            ...rowData,
+            enclosures: Array.isArray(rowData.enclosures)
+                ? [...rowData.enclosures]
+                : []
+        }
+    }));
+
+    // Always fetch latest enclosures
+    if (category) {
+        await fetchEnclosuresByCategory(
+            category,
+            true
+        );
+    }
+
+    // Initialize edit values
+    setThirdEditInputs((prev) => ({
+        ...prev,
+        [sr_no]: {
+            rfiCategory:
+                rowData.rfiCategory || "",
+
+            activity:
+                rowData.activity || "",
+
+            rfiDescription:
+                rowData.rfiDescription || "",
+
+            enclosures:
+                Array.isArray(rowData.enclosures)
+                    ? [...rowData.enclosures]
+                    : []
+        }
+    }));
+
+    // Enter edit mode
+    setThirdTableData((prev) =>
+        prev.map((row) =>
+            row.sr_no === sr_no
+                ? {
+                      ...row,
+                      isEditing: true
+                  }
+                : row
+        )
+    );
+
+    setEditingEnclosureId(rowData.id);
+};
+
+
+// ============================================================
+// CANCEL EDIT
+// ============================================================
+
+const handleThirdCancelEdit = (sr_no) => {
+
+    const originalRow = thirdOriginalRows[sr_no];
+
+    if (!originalRow) {
+
+        setThirdTableData((prev) =>
+            prev.filter(
+                (row) => row.sr_no !== sr_no
+            )
+        );
+
+    } else {
+        setThirdTableData((prev) =>
+            prev.map((row) =>
+                row.sr_no === sr_no
+                    ? {
+                        ...originalRow,
+
+                        enclosures:
+                            Array.isArray(
+                                originalRow.enclosures
+                            )
+                                ? [
+                                    ...originalRow.enclosures
+                                ]
+                                : [],
+
+                        isEditing: false,
+                        isNew: false
+                    }
+                    : row
+            )
+        );
+    }
+
+    setThirdEditInputs((prev) => {
+
+        const updated = {
+            ...prev
+        };
+
+        delete updated[sr_no];
+
+        return updated;
+    });
+    setThirdOriginalRows((prev) => {
+
+        const updated = {
+            ...prev
+        };
+
+        delete updated[sr_no];
+
+        return updated;
+    });
+
+    setEditingEnclosureId(null);
+};
+
+
+
+
 	
 
 	
 	
 	
 	// ------------------- TABLE COLUMNS -------------------
+
 	const thirdTableColumns = [
+	    {
+	        Header: "Sr No",
+	        accessor: "sr_no",
+	    },
+	    {
+	        Header: "RFI Category",
+	        accessor: "rfiCategory",
+
+	        Cell: ({ row }) => {
+
+	            const {
+	                sr_no,
+	                rfiCategory,
+	                isEditing,
+	                isNew
+	            } = row.original;
+
+	            const categoryDisabled =
+	                isEditing && !isNew;
+
+	            const canEdit =
+	                isEditing || isNew;
+
+	            if (!canEdit) {
+	                return (
+	                    {
+	                        MATERIAL: "Material",
+	                        WORK: "Work",
+	                        QUALITY_OR_SAFETY:
+	                            "Quality/Safety"
+	                    }[rfiCategory] || ""
+	                );
+	            }
+
+	            return (
+	                <select
+	                    value={rfiCategory ?? ""}
+	                    disabled={categoryDisabled}
+
+	                    onChange={async (e) => {
+
+	                        const category =
+	                            e.target.value;
+
+	                        /*
+	                         * Update table row.
+	                         */
+	                        setThirdTableData((prev) =>
+	                            prev.map((item) =>
+	                                item.sr_no === sr_no
+	                                    ? {
+	                                          ...item,
+	                                          rfiCategory:
+	                                              category,
+
+	                                          enclosures: [],
+
+	                                          activity:
+	                                              category ===
+	                                              "QUALITY_OR_SAFETY"
+	                                                  ? ""
+	                                                  : item.activity
+	                                      }
+	                                    : item
+	                            )
+	                        );
+
+
+	                        handleThirdInputChange(
+	                            sr_no,
+	                            "rfiCategory",
+	                            category
+	                        );
+
+
+	                        handleThirdInputChange(
+	                            sr_no,
+	                            "enclosures",
+	                            []
+	                        );
+
+	                        if (
+	                            category ===
+	                            "QUALITY_OR_SAFETY"
+	                        ) {
+	                            handleThirdInputChange(
+	                                sr_no,
+	                                "activity",
+	                                ""
+	                            );
+	                        }
+
+	                        if (category) {
+	                            await fetchEnclosuresByCategory(
+	                                category
+	                            );
+	                        }
+	                    }}
+
+	                    className="form-select"
+
+	                    style={{
+	                        minWidth: "170px"
+	                    }}
+	                >
+
+	                    <option value="">
+	                        Select
+	                    </option>
+
+	                    <option value="MATERIAL">
+	                        Material
+	                    </option>
+
+	                    <option value="WORK">
+	                        Work
+	                    </option>
+
+	                    <option value="QUALITY_OR_SAFETY">
+	                        Quality/Safety
+	                    </option>
+
+	                </select>
+	            );
+	        },
+	    },
+
 		{
-			Header: "Sr No",
-			accessor: "sr_no",
+		    Header: "Activity",
+		    accessor: "activity",
+
+		    Cell: ({ row }) => {
+
+		        const {
+		            sr_no,
+		            activity,
+		            rfiCategory,
+		            isEditing,
+		            isNew
+		        } = row.original;
+
+
+		        const activityAllowed =
+		            rfiCategory === "WORK";
+
+
+		        if (!activityAllowed) {
+
+		            return (
+		                <input
+		                    type="text"
+		                    value=""
+		                    disabled
+		                    placeholder="N/A"
+		                    className="form-control"
+		                />
+		            );
+		        }
+
+		        if (isEditing || isNew) {
+
+		            return (
+		                <input
+		                    type="text"
+		                    value={
+		                        thirdEditInputs[
+		                            sr_no
+		                        ]?.activity ??
+		                        activity ??
+		                        ""
+		                    }
+		                    onChange={(e) =>
+		                        handleThirdInputChange(
+		                            sr_no,
+		                            "activity",
+		                            e.target.value
+		                        )
+		                    }
+		                    className="form-control"
+		                    placeholder="Enter Activity"
+		                />
+		            );
+		        }
+		        return activity || "";
+		    }
 		},
+	    {
+	        Header: "RFI Description",
+	        accessor: "rfiDescription",
+
+	        Cell: ({ row }) => {
+
+	            const {
+	                sr_no,
+	                rfiDescription,
+	                isEditing,
+	                isNew
+	            } = row.original;
+
+	            const canEdit =
+	                isEditing || isNew;
+
+	            if (canEdit) {
+
+	                return (
+	                    <input
+	                        type="text"
+
+	                        value={
+	                            thirdEditInputs[
+	                                sr_no
+	                            ]?.rfiDescription ??
+	                            rfiDescription ??
+	                            ""
+	                        }
+
+	                        onChange={(e) =>
+	                            handleThirdInputChange(
+	                                sr_no,
+	                                "rfiDescription",
+	                                e.target.value
+	                            )
+	                        }
+
+	                        className="form-control"
+
+	                        placeholder="Enter RFI Description"
+	                    />
+	                );
+	            }
+
+	            return rfiDescription || "";
+	        },
+	    },
+
+
 		{
-			Header: "RFI Category",
-			accessor: "rfiCategory",
-			Cell: ({ row }) => {
-				const {
-					id,
-					sr_no,
-					rfiCategory,
-					isEditing,
-					isNew,
-				} = row.original;
+		    Header: "Enclosure/Attachments",
+		    accessor: "enclosures",
 
-				const canEdit = isEditing || isNew;
+		    Cell: ({ row }) => {
 
-				return canEdit ? (
-					<select
-						value={
-							rfiCategory ?? ""
-						}
-						onChange={async (e) => {
-							const category = e.target.value;
+		        const {
+		            sr_no,
+		            enclosures,
+		            rfiCategory,
+		            isEditing,
+		            isNew
+		        } = row.original;
 
-							setThirdTableData((prev) =>
-								prev.map((item) =>
-									item.sr_no === sr_no
-										? {
-												...item,
-												rfiCategory: category,
-												enclosures: [],
-										  }
-										: item
-								)
-							);
 
-							handleThirdInputChange(
-								sr_no,
-								"enclosures",
-								[]
-							);
 
-							await fetchEnclosuresByCategory(category);
-						}}
-						className="form-select"
-						style={{
-							minWidth: "170px",
-						}}
-					>
-						<option value="">
-							Select
-						</option>
+		        const categoryOptions =
+		            enclosureOptionsByCategory[
+		                rfiCategory
+		            ] || [];
 
-						<option value="MATERIAL">
-							Material
-						</option>
 
-						<option value="WORK">
-							Work
-						</option>
+		        const selectedEnclosures =
+		            Array.isArray(enclosures)
+		                ? enclosures
+		                      .map(Number)
+		                      .filter(
+		                          (id) =>
+		                              Number.isFinite(id)
+		                      )
+		                : (
+		                    typeof enclosures === "string"
+		                        ? enclosures
+		                              .split(",")
+		                              .map(
+		                                  (id) =>
+		                                      Number(
+		                                          id.trim()
+		                                      )
+		                              )
+		                              .filter(
+		                                  (id) =>
+		                                      Number.isFinite(id)
+		                              )
+		                        : []
+		                );
 
-						<option value="QUALITY">
-							Quality
-						</option>
+		        const selectedOptions =
+		            categoryOptions.filter(
+		                (option) =>
+		                    selectedEnclosures.includes(
+		                        Number(option.value)
+		                    )
+		            );
 
-						<option value="SAFETY">
-							Safety
-						</option>
-					</select>
-				) : (
-					{
-						MATERIAL: "Material",
-						WORK: "Work",
-						QUALITY: "Quality",
-						SAFETY: "Safety",
-					}[rfiCategory] || ""
-				);
-			},
-		},
-		{
-			Header: "Activity",
-			accessor: "activity",
-			Cell: ({ row }) => {
-				const { sr_no, activity, isEditing, isNew } = row.original;
-				return isEditing || isNew ? (
-					<input
-						value={thirdEditInputs[sr_no]?.activity ?? activity ?? ""}
-						onChange={(e) =>
-							handleThirdInputChange(sr_no, "activity", e.target.value)
-						}
-					/>
-				) : (
-					activity
-				);
-			},
-		},
-		{
-			Header: "RFI Description",
-			accessor: "rfiDescription",
-			Cell: ({ row }) => {
-				const { sr_no, rfiDescription, isEditing, isNew } = row.original;
-				return isEditing || isNew ? (
-					<input
-						value={thirdEditInputs[sr_no]?.rfiDescription ?? rfiDescription ?? ""}
-						onChange={(e) =>
-							handleThirdInputChange(sr_no, "rfiDescription", e.target.value)
-						}
-					/>
-				) : (
-					rfiDescription
-				);
-			},
-		},
-		{
-			Header: "Enclosure/Attachments",
-			accessor: "enclosures",
-			Cell: ({ row }) => {
-				const {
-					sr_no,
-					enclosures,
-					enclosureNames,
-					rfiCategory,
-					isEditing,
-					isNew,
-				} = row.original;
 
-				const categoryOptions =
-					enclosureOptionsByCategory[rfiCategory] || [];
+		        if (isEditing || isNew) {
 
-				const selectedEnclosures = (enclosures || []).map(
-					Number
-				);
+		            return (
+		                <Select
+		                    isMulti
 
-				if (isEditing || isNew) {
-					return (
-						<Select
-							isMulti
-							isDisabled={!rfiCategory}
-							options={categoryOptions}
-							value={categoryOptions.filter((opt) =>
-								selectedEnclosures.includes(
-									Number(opt.value)
-								)
-							)}
-							onChange={(selectedOptions) =>
-								handleThirdInputChange(
-									sr_no,
-									"enclosures",
-									selectedOptions
-										? selectedOptions.map((opt) =>
-												Number(opt.value)
-										  )
-										: []
-								)
-							}
-							placeholder={
-								rfiCategory
-									? "Select Enclosures"
-									: "Select RFI Category first"
-							}
-						/>
-					);
-				}
+		                    isDisabled={
+		                        !rfiCategory
+		                    }
 
-				// NORMAL DISPLAY - show names, NOT IDs
-				return enclosureNames || "";
-			},
+		                    options={
+		                        categoryOptions
+		                    }
+
+		                    value={
+		                        selectedOptions
+		                    }
+
+		                    onChange={(
+		                        selectedValues
+		                    ) => {
+
+		                        const newEnclosureIds =
+		                            selectedValues
+		                                ? selectedValues.map(
+		                                      (option) =>
+		                                          Number(
+		                                              option.value
+		                                          )
+		                                  )
+		                                : [];
+
+
+		                        handleThirdInputChange(
+		                            sr_no,
+		                            "enclosures",
+		                            newEnclosureIds
+		                        );
+		                    }}
+
+		                    placeholder={
+		                        rfiCategory
+		                            ? "Select Enclosures"
+		                            : "Select RFI Category first"
+		                    }
+
+		                    className="react-select-container"
+
+		                    classNamePrefix="react-select"
+		                />
+		            );
+		        }
+
+		        if (
+		            selectedOptions.length > 0
+		        ) {
+
+		            return selectedOptions
+		                .map(
+		                    (option) =>
+		                        option.label
+		                )
+		                .join(", ");
+		        }
+
+
+		        return "";
+		    },
 		},
 		{
 		    Header: "Action",
 		    accessor: "action",
-		    Cell: ({ row }) => {
-		        const { sr_no, isEditing, isNew } = row.original;
 
-		        const handleClick = () => {
+		    Cell: ({ row }) => {
+
+		        const {
+		            id,
+		            sr_no,
+		            isEditing,
+		            isNew,
+		            canDelete
+		        } = row.original;
+
+		        const handleClick = async () => {
+
 		            if (isNew) {
-		                handleThirdSubmit(row.original);
-		            } else if (isEditing) {
-		                handleThirdEdit(row.original);
-		            } else {
-		                handleThirdAction(sr_no);
+		                await handleThirdSubmit(row.original);
+		                return;
 		            }
+
+		            if (isEditing) {
+		                await handleThirdEdit(row.original);
+		                return;
+		            }
+
+		            await handleThirdAction(sr_no);
 		        };
 
-		        return isEditing || isNew ? (
-		            <div className="irf-edit-inline">
-		                <button
-		                    onClick={handleClick}
-		                    className="irf-btn-save btn btn-primary"
-		                >
-		                    {isNew ? "Submit" : "Save"}
-		                </button>
+		        if (isEditing || isNew) {
+
+		            return (
+		                <div className="irf-edit-inline">
+
+		                    <button
+		                        type="button"
+		                        onClick={handleClick}
+		                        className="irf-btn-save btn btn-primary"
+		                    >
+		                        {isNew ? "Submit" : "Save"}
+		                    </button>
+
+		                    <button
+		                        type="button"
+		                        onClick={() =>
+		                            handleThirdCancelEdit(sr_no)
+		                        }
+		                        className="irf-btn-cancel btn btn-white"
+		                    >
+		                        Cancel
+		                    </button>
+
+		                </div>
+		            );
+		        }
+
+		        return (
+		            <div className="irf-action-buttons">
 
 		                <button
-		                    onClick={() => handleThirdCancelEdit(sr_no)}
-		                    className="irf-btn-cancel btn btn-white"
-		                >
-		                    Cancel
-		                </button>
-		            </div>
-		        ) : (
-		            <div className="irf-action-buttons">
-		                <button
+		                    type="button"
 		                    onClick={handleClick}
 		                    className="irf-btn-edit"
 		                >
 		                    Edit
 		                </button>
+
+		                {canDelete && (
+		                    <button
+		                        type="button"
+		                        onClick={() =>
+		                            handleDeleteRfiDescription(id)
+		                        }
+		                        className="irf-btn-delete"
+		                    >
+		                        Delete
+		                    </button>
+		                )}
+
 		            </div>
 		        );
-		    },
+		    }
 		}
 	];
-
-	const PaginationControls = ({ pageIndex, canPreviousPage, canNextPage, previousPage, nextPage, gotoPage, pageOptions }) => (
-		<div className="irf-pagination">
-			<button disabled={!canPreviousPage} onClick={previousPage}>Prev</button>
-			{pageOptions.map(i => (
-				<button key={i} className={i === pageIndex ? "irf-activePage" : ""} onClick={() => gotoPage(i)}>{i + 1}</button>
-			))}
-			<button disabled={!canNextPage} onClick={nextPage}>Next</button>
-		</div>
-	);
+	
+	
 
 	return (
 		<div className="dashboard create-rfi inspection three-table-page">
@@ -1570,55 +3001,102 @@ const InspectionReferenceForm = () => {
 							</div>
 						</div>
 
-						{/* Add New Description Form (only for Checklist Description) */}
-						{selectedOption === "second" && subOptionId && (
-							<div className="irf-add-description-form">
-								<h3>Add New Description</h3>
-								<div className="irf-form-row">
-									<input
-										type="text"
-										value={newDescription}
-										onChange={(e) => setNewDescription(e.target.value)}
-										placeholder="Enter new description"
-										className="irf-description-input"
-									/>
-									<button
-										onClick={handleAddDescription}
-										className="btn btn-primary"
-									>
-										Add Row
-									</button>
-								</div>
-							</div>
-						)}
+						{/* Add Checklist Descriptions */}
 
-						{/* Edit Description Form (only when editing) */}
-						{editingId && (
-							<div className="irf-edit-description-form">
-								<h3>Edit Description</h3>
-								<div className="irf-form-row">
-									<input
-										type="text"
-										value={editDescription}
-										onChange={(e) => setEditDescription(e.target.value)}
-										placeholder="Edit description"
-										className="irf-description-input"
-									/>
-									<button
-										onClick={() => handleUpdateDescription(editingId)}
-										className="irf-btn-update"
+						{selectedOption === "second" &&
+						    subOptionId && (
+
+						        <div className="irf-add-description-form">
+
+						            <h3>
+						                Add Checklist Descriptions
+						            </h3>
+
+						            {newChecklistDescriptions.map(
+						                (checklistDescription, index) => (
+
+						                    <div
+						                        className="irf-form-row"
+						                        key={index}
+						                    >
+
+						                        <input
+						                            type="text"
+						                            value={
+						                                checklistDescription
+						                            }
+						                            onChange={(e) =>
+						                                handleChecklistDescriptionChange(
+						                                    index,
+						                                    e.target.value
+						                                )
+						                            }
+						                            placeholder="Enter checklist description"
+						                            className="irf-description-input"
+						                        />
+
+												{newChecklistDescriptions.length > 1 && (
+												    <button
+												        type="button"
+												        className="btn btn-danger"
+												        onClick={() =>
+												            handleRemoveChecklistDescriptionRow(index)
+												        }
+												        style={{
+												            backgroundColor: "#dc3545",
+												            borderColor: "#dc3545",
+												            color: "#fff",
+												            transition: "all 0.2s ease",
+												        }}
+												        onMouseEnter={(e) => {
+												            e.currentTarget.style.backgroundColor = "#b02a37";
+												            e.currentTarget.style.borderColor = "#b02a37";
+												        }}
+												        onMouseLeave={(e) => {
+												            e.currentTarget.style.backgroundColor = "#dc3545";
+												            e.currentTarget.style.borderColor = "#dc3545";
+												        }}
+												    >
+												        Remove
+												    </button>
+												)}
+
+						                    </div>
+
+						                )
+						            )}
+
+									<div
+									    className="irf-form-row"
+									    style={{
+									        marginTop: "15px",
+									        gap: "10px",
+									        justifyContent: "center",
+									        alignItems: "center",
+									        width: "100%"
+									    }}
 									>
-										Update
-									</button>
-									<button
-										onClick={cancelEditing}
-										className="irf-btn-cancel"
-									>
-										Cancel
-									</button>
-								</div>
-							</div>
-						)}
+									    <button
+									        type="button"
+									        className="btn btn-secondary"
+									        onClick={handleAddChecklistDescriptionRow}
+									    >
+									        + Add Another Row
+									    </button>
+
+									    <button
+									        type="button"
+									        className="btn btn-primary"
+									        onClick={handleAddChecklistDescriptions}
+									    >
+									        Save All
+									    </button>
+									</div>
+
+						        </div>
+						    )}
+
+						
 
 						{/* Display selected sub-option */}
 						{selectedOption === "second" && subOption && (
@@ -1741,65 +3219,310 @@ const InspectionReferenceForm = () => {
 
 
 						{/* Table */}
-						{(selectedOption === "first" || selectedOption === "second") && (
+						{/* ============================================================
+						    TABLE
+						    ============================================================ */}
 
-							<div className="table-section">
-								<div className="table-wrapper">
-									<table {...getTableProps()} className="irf-responsive-table">
-										<thead>
-											{headerGroups.map((group) => (
-												<tr {...group.getHeaderGroupProps()}>
-													{group.headers.map((col) => (
-														<th {...col.getHeaderProps()}>{col.render("Header")}</th>
-													))}
-												</tr>
-											))}
-										</thead>
-										<tbody {...(selectedOption === "first" ? getTableBodyProps1() : getTableBodyProps2())}>
-											{(selectedOption === "first" ? page1 : page2).length > 0 ? (
-												(selectedOption === "first" ? page1 : page2).map(row => {
-													(selectedOption === "first" ? prepareRow1 : prepareRow2)(row);
-													return (
-														<tr
-															{...row.getRowProps()}
-															key={row.original.id}
-														>
-															{row.cells.map(cell => {
-																const columnId = cell.column.id;
-																const rowId = row.original ? row.original.id : undefined;
-																return (
-																	<td {...cell.getCellProps()}>
-																		{columnId === "encloserName" && row.original && editingEnclosureId === rowId ? (
-																			<input
-																				value={editInputs[rowId] ?? ""}
-																				onChange={e => setEditInputs(prev => ({ ...prev, [rowId]: e.target.value }))}
-																				placeholder="Enter enclosure name"
-																			/>
-																		) : (
-																			cell.render("Cell")
-																		)}
-																	</td>
-																);
-															})}
-														</tr>
-													);
-												})
-											) : (
-												<tr>
-													<td colSpan={activeColumns.length} className="irf-no-data">
-														{selectedOption === "second" && subOptionId
-															? "No checklist items available"
-															: "No data available"}
-													</td>
-												</tr>
-											)}
-										</tbody>
+						{(
+						    selectedOption === "first" ||
+						    selectedOption === "second"
+						) && (
 
-									</table>
-								</div>
+						    <div className="table-section">
+
+						        <div className="table-wrapper">
+
+						            <table
+						                {...getTableProps()}
+						                className="irf-responsive-table"
+						            >
+
+						                <thead>
+
+						                    {headerGroups.map(
+						                        (group) => (
+
+						                            <tr
+						                                {...group.getHeaderGroupProps()}
+						                            >
+
+						                                {group.headers.map(
+						                                    (col) => (
+
+						                                        <th
+						                                            {...col.getHeaderProps()}
+						                                        >
+						                                            {col.render(
+						                                                "Header"
+						                                            )}
+						                                        </th>
+
+						                                    )
+						                                )}
+
+						                            </tr>
+
+						                        )
+						                    )}
+
+						                </thead>
 
 
-							</div>
+						                <tbody
+						                    {...(
+						                        selectedOption === "first"
+						                            ? getTableBodyProps1()
+						                            : getTableBodyProps2()
+						                    )}
+						                >
+
+						                    {/* =================================================
+						                        FIRST - LOADING
+						                        ================================================= */}
+
+						                    {selectedOption === "first" &&
+						                    isEnclosureLoading ? (
+
+						                        <tr>
+
+						                            <td
+						                                colSpan={
+						                                    activeColumns.length
+						                                }
+						                                className="irf-no-data"
+						                            >
+
+						                                <div
+						                                    style={{
+						                                        display: "flex",
+						                                        justifyContent:
+						                                            "center",
+						                                        alignItems:
+						                                            "center",
+						                                        gap: "10px",
+						                                        padding: "20px"
+						                                    }}
+						                                >
+
+						                                    <span
+						                                        className="spinner-border spinner-border-sm"
+						                                        role="status"
+						                                        aria-hidden="true"
+						                                    />
+
+						                                    <span>
+						                                        Loading enclosures...
+						                                    </span>
+
+						                                </div>
+
+						                            </td>
+
+						                        </tr>
+
+						                    ) : selectedOption === "second" &&
+						                      !subOptionId ? (
+
+						                        /* =============================================
+						                           SECOND - NO ENCLOSURE SELECTED
+						                           ============================================= */
+
+						                        <tr>
+
+						                            <td
+						                                colSpan={
+						                                    activeColumns.length
+						                                }
+						                                className="irf-no-data"
+						                            >
+
+						                                Please select an enclosure first
+
+						                            </td>
+
+						                        </tr>
+
+						                    ) : selectedOption === "second" &&
+						                      isChecklistLoading ? (
+
+						                        /* =============================================
+						                           SECOND - LOADING CHECKLIST
+						                           ============================================= */
+
+						                        <tr>
+
+						                            <td
+						                                colSpan={
+						                                    activeColumns.length
+						                                }
+						                                className="irf-no-data"
+						                            >
+
+						                                <div
+						                                    style={{
+						                                        display: "flex",
+						                                        justifyContent:
+						                                            "center",
+						                                        alignItems:
+						                                            "center",
+						                                        gap: "10px",
+						                                        padding: "20px"
+						                                    }}
+						                                >
+
+						                                    <span
+						                                        className="spinner-border spinner-border-sm"
+						                                        role="status"
+						                                        aria-hidden="true"
+						                                    />
+
+						                                    <span>
+						                                        Loading checklist items...
+						                                    </span>
+
+						                                </div>
+
+						                            </td>
+
+						                        </tr>
+
+						                    ) : (
+						                        /* =============================================
+						                           DATA / NO DATA
+						                           ============================================= */
+
+						                        (
+						                            selectedOption === "first"
+						                                ? page1
+						                                : page2
+						                        ).length > 0 ? (
+
+						                            (
+						                                selectedOption === "first"
+						                                    ? page1
+						                                    : page2
+						                            ).map((row) => {
+
+						                                (
+						                                    selectedOption === "first"
+						                                        ? prepareRow1
+						                                        : prepareRow2
+						                                )(row);
+
+						                                return (
+
+						                                    <tr
+						                                        {...row.getRowProps()}
+						                                        key={
+						                                            row.original.id
+						                                        }
+						                                    >
+
+						                                        {row.cells.map(
+						                                            (cell) => {
+
+						                                                const columnId =
+						                                                    cell.column.id;
+
+						                                                const rowId =
+						                                                    row.original
+						                                                        ? row.original.id
+						                                                        : undefined;
+
+						                                                return (
+
+						                                                    <td
+						                                                        {...cell.getCellProps()}
+						                                                    >
+
+						                                                        {
+						                                                            columnId ===
+						                                                                "encloserName" &&
+						                                                            row.original &&
+						                                                            editingEnclosureId ===
+						                                                                rowId
+						                                                                ? (
+
+						                                                                    <input
+						                                                                        value={
+						                                                                            editInputs[
+						                                                                                rowId
+						                                                                            ] ??
+						                                                                            ""
+						                                                                        }
+						                                                                        onChange={(
+						                                                                            e
+						                                                                        ) =>
+						                                                                            setEditInputs(
+						                                                                                (
+						                                                                                    prev
+						                                                                                ) => ({
+						                                                                                    ...prev,
+						                                                                                    [rowId]:
+						                                                                                        e
+						                                                                                            .target
+						                                                                                            .value
+						                                                                                })
+						                                                                            )
+						                                                                        }
+						                                                                        placeholder="Enter enclosure name"
+						                                                                    />
+
+						                                                                )
+						                                                                : (
+
+						                                                                    cell.render(
+						                                                                        "Cell"
+						                                                                    )
+
+						                                                                )
+						                                                        }
+
+						                                                    </td>
+
+						                                                );
+						                                            }
+						                                        )}
+
+						                                    </tr>
+
+						                                );
+						                            })
+
+						                        ) : (
+
+						                            /* =========================================
+						                               NO DATA AFTER SELECTION
+						                               ========================================= */
+
+						                            <tr>
+
+						                                <td
+						                                    colSpan={
+						                                        activeColumns.length
+						                                    }
+						                                    className="irf-no-data"
+						                                >
+
+						                                    {selectedOption === "second"
+						                                        ? "No checklist items available"
+						                                        : "No data available"}
+
+						                                </td>
+
+						                            </tr>
+
+						                        )
+						                    )}
+
+						                </tbody>
+
+						            </table>
+
+						        </div>
+
+						    </div>
+
 						)}
 
 						{/* Third Table */}
@@ -1815,30 +3538,96 @@ const InspectionReferenceForm = () => {
 						                    </tr>
 						                </thead>
 
-						                <tbody>
-						                    {thirdPaginated.length > 0 ? (
-						                        thirdPaginated.map((row) => (
-						                            <tr key={row.sr_no}>
-						                                {thirdTableColumns.map((col) => (
-						                                    <td key={col.accessor}>
-						                                        {col.Cell
-						                                            ? col.Cell({ row: { original: row } })
-						                                            : row[col.accessor]}
-						                                    </td>
-						                                ))}
-						                            </tr>
-						                        ))
-						                    ) : (
-						                        <tr>
-						                            <td
-						                                colSpan={thirdTableColumns.length}
-						                                className="irf-no-data"
-						                            >
-						                                No data available
-						                            </td>
-						                        </tr>
-						                    )}
-						                </tbody>
+										<tbody>
+										    {isDescLoading ? (
+
+										        <tr>
+
+										            <td
+										                colSpan={
+										                    thirdTableColumns.length
+										                }
+										                className="irf-no-data"
+										            >
+										                <div
+										                    style={{
+										                        display: "flex",
+										                        justifyContent:
+										                            "center",
+										                        alignItems:
+										                            "center",
+										                        gap: "10px",
+										                        padding: "20px"
+										                    }}
+										                >
+
+										                    <span
+										                        className="spinner-border spinner-border-sm"
+										                        role="status"
+										                        aria-hidden="true"
+										                    />
+
+										                    <span>
+										                        Loading data...
+										                    </span>
+
+										                </div>
+										            </td>
+
+										        </tr>
+
+										    ) : thirdPaginated.length > 0 ? (
+
+										        thirdPaginated.map((row) => (
+
+										            <tr key={row.sr_no}>
+
+										                {thirdTableColumns.map(
+										                    (col) => (
+
+										                        <td
+										                            key={
+										                                col.accessor
+										                            }
+										                        >
+
+										                            {col.Cell
+										                                ? col.Cell({
+										                                      row: {
+										                                          original:
+										                                              row
+										                                      }
+										                                  })
+										                                : row[
+										                                      col.accessor
+										                                  ]}
+
+										                        </td>
+
+										                    )
+										                )}
+
+										            </tr>
+
+										        ))
+
+										    ) : (
+										        <tr>
+
+										            <td
+										                colSpan={
+										                    thirdTableColumns.length
+										                }
+										                className="irf-no-data"
+										            >
+										                No data available
+										            </td>
+
+										        </tr>
+
+										    )}
+
+										</tbody>
 						            </table>
 						        </div>
 						    </div>
@@ -1918,19 +3707,148 @@ const InspectionReferenceForm = () => {
 
 							)}
 							{selectedOption === "third" && (
-								<>
-									<div className="irf-pagination">
-										<button disabled={thirdPageIndex === 0} onClick={() => setThirdPageIndex(i => Math.max(i - 1, 0))}>Prev</button>
-										{[...Array(thirdTotalPages).keys()].map(i => (
-											<button
-												key={i}
-												className={i === thirdPageIndex ? 'irf-activePage' : ''}
-												onClick={() => setThirdPageIndex(i)}
-											>{i + 1}</button>
-										))}
-										<button disabled={thirdPageIndex === thirdTotalPages - 1} onClick={() => setThirdPageIndex(i => Math.min(i + 1, thirdTotalPages - 1))}>Next</button>
-									</div>
-								</>
+							    <div className="irf-pagination">
+							        <button
+							            disabled={thirdPageIndex === 0}
+							            onClick={() =>
+							                setThirdPageIndex((i) => Math.max(i - 1, 0))
+							            }
+							        >
+							            Prev
+							        </button>
+
+							        {(() => {
+							            const totalPages = thirdTotalPages;
+							            const currentPage = thirdPageIndex;
+
+							            if (totalPages <= 7) {
+							                return [...Array(totalPages).keys()].map((i) => (
+							                    <button
+							                        key={i}
+							                        className={
+							                            i === currentPage
+							                                ? "irf-activePage"
+							                                : ""
+							                        }
+							                        onClick={() =>
+							                            setThirdPageIndex(i)
+							                        }
+							                    >
+							                        {i + 1}
+							                    </button>
+							                ));
+							            }
+
+							            const pages = [];
+
+							            // First page
+							            pages.push(
+							                <button
+							                    key={0}
+							                    className={
+							                        currentPage === 0
+							                            ? "irf-activePage"
+							                            : ""
+							                    }
+							                    onClick={() =>
+							                        setThirdPageIndex(0)
+							                    }
+							                >
+							                    1
+							                </button>
+							            );
+
+							            // Left ellipsis
+							            if (currentPage > 3) {
+							                pages.push(
+							                    <span
+							                        key="left-ellipsis"
+							                        className="irf-ellipsis"
+							                    >
+							                        ...
+							                    </span>
+							                );
+							            }
+
+							            // Middle pages
+							            const start = Math.max(
+							                1,
+							                currentPage - 1
+							            );
+
+							            const end = Math.min(
+							                totalPages - 2,
+							                currentPage + 1
+							            );
+
+							            for (let i = start; i <= end; i++) {
+							                pages.push(
+							                    <button
+							                        key={i}
+							                        className={
+							                            i === currentPage
+							                                ? "irf-activePage"
+							                                : ""
+							                        }
+							                        onClick={() =>
+							                            setThirdPageIndex(i)
+							                        }
+							                    >
+							                        {i + 1}
+							                    </button>
+							                );
+							            }
+
+							            // Right ellipsis
+							            if (currentPage < totalPages - 4) {
+							                pages.push(
+							                    <span
+							                        key="right-ellipsis"
+							                        className="irf-ellipsis"
+							                    >
+							                        ...
+							                    </span>
+							                );
+							            }
+
+							            // Last page
+							            pages.push(
+							                <button
+							                    key={totalPages - 1}
+							                    className={
+							                        currentPage === totalPages - 1
+							                            ? "irf-activePage"
+							                            : ""
+							                    }
+							                    onClick={() =>
+							                        setThirdPageIndex(
+							                            totalPages - 1
+							                        )
+							                    }
+							                >
+							                    {totalPages}
+							                </button>
+							            );
+
+							            return pages;
+							        })()}
+
+							        <button
+							            disabled={
+							                thirdPageIndex >= thirdTotalPages - 1
+							            }
+							            onClick={() =>
+							                setThirdPageIndex((i) =>
+							                    Math.min(
+							                        i + 1,
+							                        thirdTotalPages - 1
+							                    )
+							                )
+							            }
+							        >
+							            Next
+							        </button>
+							    </div>
 							)}
 
 						</div>

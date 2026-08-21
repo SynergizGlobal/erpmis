@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.swr.swrbackend.rfi.constants.RfiCategory;
+import com.swr.swrbackend.rfi.dto.EnclosureListDto;
 import com.swr.swrbackend.rfi.dto.EnclosureNameDto;
 import com.swr.swrbackend.rfi.dto.RfiEnclosureDTO;
 import com.swr.swrbackend.rfi.entity.RfiEnclosureMaster;
@@ -24,8 +25,7 @@ public interface EncloserMasterService {
 
 	    void deleteById(Long id);
 
-		List<RfiEnclosureMaster> getAllEnclosures();
-
+	    public List<EnclosureListDto> getAllEnclosures();
 		boolean existsByNameAndAction(String encloserName, String action);
 
 }

@@ -17,6 +17,7 @@ import com.swr.swrbackend.rfi.dto.MaterialFilterDto;
 import com.swr.swrbackend.rfi.dto.PmisP6ActivityDTO;
 import com.swr.swrbackend.rfi.dto.ProjectDTO;
 import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
+import com.swr.swrbackend.rfi.dto.QualitySafetyFilterDto;
 import com.swr.swrbackend.rfi.dto.RFI_DTO;
 import com.swr.swrbackend.rfi.dto.RfiDescriptionDTO;
 import com.swr.swrbackend.rfi.dto.RfiFilterRequestDto;
@@ -101,58 +102,27 @@ public interface RFIService {
 // ===================== FILTER METHODS =====================
 	
 	List<ProjectFilterDto> getRfiProjectsFilter(
-	        String userRole,
-	        String userType,
-	        String userId,
-	        String department,
 	        RfiFilterRequestDto request);
-
 
 	List<ContractFilterDto> getRfiContractsFilter(
-	        String userRole,
-	        String userType,
-	        String userId,
-	        String department,
 	        RfiFilterRequestDto request);
-
-
-	List<StructureFilterDto> getRfiStructuresFilter(
-	        String userRole,
-	        String userType,
-	        String userId,
-	        String department,
-	        RfiFilterRequestDto request);
-
 
 	List<StructureTypeFilterDto> getRfiStructureTypesFilter(
-	        String userRole,
-	        String userType,
-	        String userId,
-	        String department,
 	        RfiFilterRequestDto request);
 
+	List<StructureFilterDto> getRfiStructuresFilter(
+	        RfiFilterRequestDto request);
 
 	List<ItemFilterDto> getRfiItemsFilter(
-	        String userRole,
-	        String userType,
-	        String userId,
-	        String department,
 	        RfiFilterRequestDto request);
-
 
 	List<MaterialFilterDto> getRfiMaterialsFilter(
-	        String userRole,
-	        String userType,
-	        String userId,
-	        String department,
 	        RfiFilterRequestDto request);
 
-
 	List<String> getRfiCategoriesFilter(
-	        String userRole,
-	        String userType,
-	        String userId,
-	        String department,
+	        RfiFilterRequestDto request);
+
+	List<QualitySafetyFilterDto> getQualitySafetyFilter(
 	        RfiFilterRequestDto request);
 
 

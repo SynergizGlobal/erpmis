@@ -59,6 +59,11 @@ public class RfiDescriptionServiceImpl implements RfiDescriptionService {
                             ? row[5].toString()
                             : null;
 
+            Boolean canDelete =
+                    row[6] != null
+                            ? (Boolean) row[6]
+                            : true;
+
             response.add(
                     new RfiDescriptionResponseDto(
                             id,
@@ -66,11 +71,25 @@ public class RfiDescriptionServiceImpl implements RfiDescriptionService {
                             rfiDescription,
                             enclosureIds,
                             enclosures,
-                            rfiCategory
+                            rfiCategory,
+                            canDelete
                     )
             );
         }
 
         return response;
     }
+    
+    @Override
+    public void deleteRfiDescription(Integer id) {
+
+        if (!repository.existsById(id)) {
+            throw new RuntimeException("RFI Description not found with id: " + id);
+        }
+
+        repository.deleteById(id);
+    }
+    
+    
+    
 }

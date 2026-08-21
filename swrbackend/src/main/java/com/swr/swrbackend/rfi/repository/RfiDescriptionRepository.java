@@ -25,34 +25,53 @@ public interface RfiDescriptionRepository extends  JpaRepository<RfiDescription,
 		        @Param("activities") List<String> activities,
 		        @Param("rfiCategory") String rfiType);	
 	
-    @Query(value = """
-            SELECT
-                rd.id AS id,
-                rd.activity AS activity,
-                rd.rfi_description AS rfiDescription,
-                rd.enclosure_id_fks AS enclosureIds,
-                STRING_AGG(
-                    em.encloser_name,
-                    ', ' ORDER BY em.id
-                ) AS enclosures,
-                rd.rfi_category::text AS rfiCategory
-            FROM rfi_description rd
-            LEFT JOIN rfi_enclosure_master em
-                ON em.id = ANY(
-                    STRING_TO_ARRAY(
-                        rd.enclosure_id_fks,
-                        ','
-                    )::bigint[]
-                )
-            GROUP BY
-                rd.id,
-                rd.activity,
-                rd.rfi_description,
-                rd.enclosure_id_fks,
-                rd.rfi_category
-            ORDER BY rd.id
-            """, nativeQuery = true)
-        List<Object[]> findReferenceFormData();
+	@Query(value = """
+	        SELECT
+	            rd.id AS id,
+	            rd.activity AS activity,
+	            rd.rfi_description AS rfiDescription,
+	            rd.enclosure_id_fks AS enclosureIds,
+
+	            STRING_AGG(
+	                em.encloser_name,
+	                ', ' ORDER BY em.id
+	            ) AS enclosures,
+
+	            rd.rfi_category::text AS rfiCategory,
+
+	            CASE
+	                WHEN EXISTS (
+	                    SELECT 1
+	                    FROM rfi_data r
+	                    WHERE r.rfi_description IS NOT NULL
+	                      AND rd.id::text = ANY(
+	                          STRING_TO_ARRAY(r.rfi_description, ',')
+	                      )
+	                )
+	                THEN false
+	                ELSE true
+	            END AS canDelete
+
+	        FROM rfi_description rd
+
+	        LEFT JOIN rfi_enclosure_master em
+	            ON em.id = ANY(
+	                STRING_TO_ARRAY(
+	                    rd.enclosure_id_fks,
+	                    ','
+	                )::bigint[]
+	            )
+
+	        GROUP BY
+	            rd.id,
+	            rd.activity,
+	            rd.rfi_description,
+	            rd.enclosure_id_fks,
+	            rd.rfi_category
+
+	        ORDER BY rd.id
+	        """, nativeQuery = true)
+	List<Object[]> findReferenceFormData();
 
         @Query(value = "SELECT * FROM rfi_description WHERE rfi_category::text = :rfiCategory", nativeQuery = true)
         List<RfiDescription> findByRfiCategory(@Param("rfiCategory") String rfiCategory);
