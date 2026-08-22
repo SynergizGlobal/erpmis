@@ -11,7 +11,6 @@ public class ChecklistDTO {
     private Long id;
     private String enclosername;
     private String action;
-    private String checklisttitle;
     private String checklistDescription;
 
   

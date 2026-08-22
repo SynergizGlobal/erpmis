@@ -14,7 +14,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -24,9 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.SessionAttribute;
 
@@ -41,14 +38,13 @@ import com.swr.swrbackend.rfi.dto.ContractInfoProjection;
 import com.swr.swrbackend.rfi.dto.ItemFilterDto;
 import com.swr.swrbackend.rfi.dto.MaterialFilterDto;
 import com.swr.swrbackend.rfi.dto.PmisP6ActivityDTO;
+import com.swr.swrbackend.rfi.dto.ProjectDTO;
 import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
 import com.swr.swrbackend.rfi.dto.QualitySafetyFilterDto;
-import com.swr.swrbackend.rfi.dto.ProjectDTO;
-import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
 import com.swr.swrbackend.rfi.dto.RFI_DTO;
-import com.swr.swrbackend.rfi.dto.RfiFilterRequestDto;
 import com.swr.swrbackend.rfi.dto.RfiDescriptionDTO;
-import com.swr.swrbackend.rfi.dto.RfiEnclosureDTO;
+import com.swr.swrbackend.rfi.dto.RfiFilterRequestDto;
+import com.swr.swrbackend.rfi.dto.RfiInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
 import com.swr.swrbackend.rfi.dto.StructureFilterDto;
 import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
@@ -425,11 +421,29 @@ public class RFIApiController {
 		return ResponseEntity.ok(userRfiCount);
 	}
 
+//	@GetMapping("/rfi-details/{id}")
+//	public ResponseEntity<RFI> getRFIById(@PathVariable Long id) {
+//		Optional<RFI> rfi = rfiRepository.findById(id);
+//		return rfi.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
+//	}
+	
+	
+	
 	@GetMapping("/rfi-details/{id}")
-	public ResponseEntity<RFI> getRFIById(@PathVariable Long id) {
-		Optional<RFI> rfi = rfiRepository.findById(id);
-		return rfi.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
+	public ResponseEntity<RfiInspectionDetailsDTO> getRfiDetails(
+	        @PathVariable Long id) {
+
+	    RfiInspectionDetailsDTO response =
+	            rfiService.getRfiInspectionDetails(id);
+
+	    if (response == null) {
+	        return ResponseEntity.notFound().build();
+	    }
+
+	    return ResponseEntity.ok(response);
 	}
+	
+	
 
 	//Delete RFI...
 	@DeleteMapping("/delete")

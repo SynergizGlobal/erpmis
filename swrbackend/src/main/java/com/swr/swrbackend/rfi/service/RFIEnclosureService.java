@@ -29,8 +29,11 @@ public interface RFIEnclosureService {
 
 
 
-	void deleteSingleFile(Long id, String deptFk);
-
+    void deleteSingleFile(
+            Long enclosureUploadedFileId,
+            String deptFk
+    );
+    
 	public List<RfiEnclosureDTO> getRfiEnclosures(String rfiCategory);
 
 

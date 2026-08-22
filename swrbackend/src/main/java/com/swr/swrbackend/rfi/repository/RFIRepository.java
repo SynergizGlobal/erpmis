@@ -22,6 +22,7 @@ import com.swr.swrbackend.rfi.dto.MaterialFilterDto;
 import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
 import com.swr.swrbackend.rfi.dto.QualitySafetyFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
+import com.swr.swrbackend.rfi.dto.RfiDTO;
 import com.swr.swrbackend.rfi.dto.RfiDetailsLogDTO;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
 import com.swr.swrbackend.rfi.dto.RfiLogDTO;
@@ -43,7 +44,89 @@ public interface RFIRepository extends JpaRepository<RFI, Long> {
 	Optional<RFI> findByRfiId(@Param("rfiId") String rfiId);
 	
 	
+	@Query(value = """
+	        SELECT
+	            r.id AS id,
+	            r.rfi_id AS "rfi_Id",
+	            p.project_name AS project,
+	            c.contract_short_name AS contract,
+	            r.structure_type AS "structureType",
+	            s.structure AS structure,
+	            a.p6_activity_name AS activity,
+	            rd.rfi_description AS "rfiDescription",
+	            r.description AS description,
+	            COALESCE(ico.chainage, ie.chainage) AS chainage,
+	            ico.location AS "conLocation",
+	            ie.location AS "engineerLocation",
+	            r.time_of_inspection AS "timeOfInspection",
+	            r.date_of_inspection AS "dateOfInspection",
+	            rep.user_name AS "nameOfRepresentative",
+	            r.rfi_category AS "rfiCategory",
+	            r.rfi_required AS "rfiRequired",
+	            ico.work_status AS "conWorkStatus",
+	            ie.work_status AS "enggWorkStatus",
+	            ico.site_image AS "conSiteImgs",
+	            ie.site_image AS "enggSiteImgs",
+	            ico.description_enclosure AS "conDescriptionEnclosure",
+	            ie.description_enclosure AS "enggDescriptionEnclosure",
+				ico.description_enclosure AS "conDescriptionEnclosure",
+	            ie.description_enclosure AS "enggDescriptionEnclosure",
+	            ie.rectify_message AS "rectifyMessage",
+	            ico.test_insite_lab AS "testInSiteOrLab",
+	            ico.test_site_documents AS "testReport",
+	            ie.inspection_status AS "inspectionStatus",
+	            ie.ae_remarks AS "aeRemarks",
+	            r.e_sign_status AS "eSignStatus",
+	            ico.id AS "conInspectionId",
+	            ie.id AS "enggInspectionId"
 
+	        FROM rfi_data r
+
+	        LEFT JOIN project p ON r.project_id = p.project_id
+	        LEFT JOIN contract c ON r.contract_id = c.contract_id
+	        LEFT JOIN structure s ON r.structure_id = s.structure_id
+
+	        LEFT JOIN LATERAL (
+	            SELECT STRING_AGG(a1.p6_activity_name, ', ' ORDER BY a1.p6_activity_id) AS p6_activity_name
+	            FROM p6_activities a1
+	            WHERE a1.p6_activity_id::text = ANY(
+	                string_to_array(REPLACE(COALESCE(r.activity, ''), ' ', ''), ',')
+	            )
+	        ) a ON TRUE
+
+	        LEFT JOIN LATERAL (
+	            SELECT STRING_AGG(rd1.rfi_description, ', ' ORDER BY rd1.id) AS rfi_description
+	            FROM rfi_description rd1
+	            WHERE rd1.id::text = ANY(
+	                string_to_array(REPLACE(COALESCE(r.rfi_description, ''), ' ', ''), ',')
+	            )
+	        ) rd ON TRUE
+
+	        LEFT JOIN "user" rep ON r.user_id_of_representative = rep.user_id
+
+	        LEFT JOIN LATERAL (
+	            SELECT *
+	            FROM rfi_inspection_details d
+	            WHERE d.rfi_id_fk = r.id
+	              AND d.uploaded_by = 'CON'
+	            ORDER BY d.id DESC
+	            LIMIT 1
+	        ) ico ON TRUE
+
+	        LEFT JOIN LATERAL (
+	            SELECT *
+	            FROM rfi_inspection_details d
+	            WHERE d.rfi_id_fk = r.id
+	              AND d.uploaded_by = 'Engg'
+	            ORDER BY d.id DESC
+	            LIMIT 1
+	        ) ie ON TRUE
+
+	        WHERE r.id = :id
+	        """, nativeQuery = true)
+	List<RfiDTO> findRfiDetailsNative(@Param("id") Long id);
+	
+	
 
 	
 	// ===================== FILTERED RFI LIST =====================
@@ -1588,16 +1671,6 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 		           r.user_id_of_representative
 
 
-		    /*
-		     * ============================================================
-		     * ASSIGNED PERSONS
-		     *
-		     * r.assigned_person_userid:
-		     *
-		     * 1001,1005,1020
-		     *
-		     * ============================================================
-		     */
 
 		    LEFT JOIN LATERAL (
 
@@ -1631,25 +1704,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 		    ) assigned
 
 		        ON TRUE
-
-
-		    /*
-		     * ============================================================
-		     * RFI DESCRIPTION
-		     *
-		     * r.rfi_description contains comma-separated IDs.
-		     *
-		     * Example:
-		     *
-		     * 1,3,5
-		     *
-		     * rfi_description.id = 1
-		     * rfi_description.id = 3
-		     * rfi_description.id = 5
-		     *
-		     * ============================================================
-		     */
-
+		        
 		    LEFT JOIN LATERAL (
 
 		        SELECT

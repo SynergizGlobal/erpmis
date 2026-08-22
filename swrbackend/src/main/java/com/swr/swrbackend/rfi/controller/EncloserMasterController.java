@@ -26,7 +26,6 @@ import com.swr.swrbackend.rfi.dto.EnclosureNameDto;
 import com.swr.swrbackend.rfi.dto.RfiEnclosureDTO;
 import com.swr.swrbackend.rfi.entity.ChecklistDescription;
 import com.swr.swrbackend.rfi.entity.RfiEnclosureMaster;
-import com.swr.swrbackend.rfi.repository.ChecklistDescriptionRepository;
 import com.swr.swrbackend.rfi.service.EncloserMasterService;
 import com.swr.swrbackend.rfi.serviceImpl.ChecklistDescriptionServiceIMPL;
 
@@ -41,7 +40,6 @@ public class EncloserMasterController {
 
     private final EncloserMasterService service;
     private final ChecklistDescriptionServiceIMPL checklistDescriptionService;
-    private final ChecklistDescriptionRepository descriptionRepository;
 
     @GetMapping("/by-action")
     public ResponseEntity<List<RfiEnclosureDTO>> getEnclosuresByAction(

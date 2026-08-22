@@ -407,24 +407,47 @@ public class InspectionController {
 		return ResponseEntity.ok(result);
 	}
 
-	 @DeleteMapping("/rfi/enclosure/files")
-	    public ResponseEntity<String> deleteSingleFile(
-	            HttpSession session,
-	            @RequestParam Long id) {
 
-	        String deptFk = (String) session.getAttribute("departmentFk");
+	
+	@DeleteMapping("/rfi/enclosure/files")
+	public ResponseEntity<String> deleteSingleFile(
+	        HttpSession session,
+	        @RequestParam("enclosureUploadedFileId") Long enclosureUploadedFileId) {
 
-	        try {
-	            rfiEnclosureService.deleteSingleFile(id, deptFk);
-	            return ResponseEntity.ok("File deleted successfully");
-	        } catch (SecurityException e) {
-	            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(e.getMessage());
-	        } catch (IllegalArgumentException e) {
-	            return ResponseEntity.badRequest().body(e.getMessage());
-	        } catch (Exception e) {
-	            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("File delete failed");
-	        }
+	    String deptFk = (String) session.getAttribute("departmentFk");
+
+	    try {
+
+	        rfiEnclosureService.deleteSingleFile(
+	                enclosureUploadedFileId,
+	                deptFk
+	        );
+
+	        return ResponseEntity.ok("File deleted successfully");
+
+	    } catch (SecurityException e) {
+
+	        return ResponseEntity
+	                .status(HttpStatus.FORBIDDEN)
+	                .body(e.getMessage());
+
+	    } catch (IllegalArgumentException e) {
+
+	        return ResponseEntity
+	                .badRequest()
+	                .body(e.getMessage());
+
+	    } catch (Exception e) {
+
+	        return ResponseEntity
+	                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                .body("File delete failed");
 	    }
+	}
+	
+	
+	 
+	 
 	@GetMapping("/rfi/autofill/{rfiId}")
 	public ResponseEntity<RFIInspectionAutofillDTO> getAutofillDetails(@PathVariable Long rfiId) {
 		RFIInspectionAutofillDTO dto = rfiEnclosureService.getAutofillData(rfiId);

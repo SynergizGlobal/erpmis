@@ -1,10 +1,12 @@
 package com.swr.swrbackend.rfi.serviceImpl;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,29 +29,37 @@ import com.swr.swrbackend.rfi.dto.AssignPersonDTO;
 import com.swr.swrbackend.rfi.dto.ContractDropdownDTO;
 import com.swr.swrbackend.rfi.dto.ContractFilterDto;
 import com.swr.swrbackend.rfi.dto.ContractInfoProjection;
+import com.swr.swrbackend.rfi.dto.DescriptionEnclosureDTO;
 import com.swr.swrbackend.rfi.dto.InspectionItemProjection;
 import com.swr.swrbackend.rfi.dto.InspectionSubCategoryProjection;
 import com.swr.swrbackend.rfi.dto.InspectionTypeProjection;
 import com.swr.swrbackend.rfi.dto.ItemFilterDto;
 import com.swr.swrbackend.rfi.dto.MaterialFilterDto;
+import com.swr.swrbackend.rfi.dto.MeasurementDTO;
 import com.swr.swrbackend.rfi.dto.PmisP6ActivityDTO;
 import com.swr.swrbackend.rfi.dto.ProjectDTO;
 import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
 import com.swr.swrbackend.rfi.dto.QualitySafetyFilterDto;
 import com.swr.swrbackend.rfi.dto.RFI_DTO;
+import com.swr.swrbackend.rfi.dto.RfiAttachmentDTO;
+import com.swr.swrbackend.rfi.dto.RfiDTO;
 import com.swr.swrbackend.rfi.dto.RfiDescriptionDTO;
 import com.swr.swrbackend.rfi.dto.RfiFilterRequestDto;
+import com.swr.swrbackend.rfi.dto.RfiInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
 import com.swr.swrbackend.rfi.dto.StructureFilterDto;
 import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
 import com.swr.swrbackend.rfi.dto.TaskCodeRequestDto;
 import com.swr.swrbackend.rfi.entity.AssignExecutiveLog;
 import com.swr.swrbackend.rfi.entity.MaterialsRfi;
+import com.swr.swrbackend.rfi.entity.Measurements;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.entity.RfiDescription;
 import com.swr.swrbackend.rfi.entity.WorksRfiActivity;
 import com.swr.swrbackend.rfi.repository.AssignExecutiveLogRepository;
+import com.swr.swrbackend.rfi.repository.MeasurementsRepository;
 import com.swr.swrbackend.rfi.repository.RFIRepository;
+import com.swr.swrbackend.rfi.repository.RfiAttachmentRepository;
 import com.swr.swrbackend.rfi.repository.RfiContractRepository;
 import com.swr.swrbackend.rfi.repository.RfiContractorRepository;
 import com.swr.swrbackend.rfi.repository.RfiDescriptionRepository;
@@ -78,6 +88,10 @@ public class RFIServiceImpl implements RFIService {
 	private final RfiLoginRepository loginRepo;
 
 	private final RfiDescriptionRepository rfiDescriptionRepository;
+	
+	private final MeasurementsRepository measurementsRepository;
+	
+	private final RfiAttachmentRepository rfiAttachmentRepository;
 	
 	
 	@Autowired
@@ -474,6 +488,67 @@ public class RFIServiceImpl implements RFIService {
 
 	    return false;
 	}
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	@Override
+	@Transactional(readOnly = true)
+	public RfiInspectionDetailsDTO getRfiInspectionDetails(Long id) {
+
+	    List<RfiDTO> rfiResults =
+	            rfiRepository.findRfiDetailsNative(id);
+
+	    if (rfiResults == null || rfiResults.isEmpty()) {
+	        return null;
+	    }
+
+	    RfiDTO rfi =
+	            rfiResults.get(0);
+
+	    List<DescriptionEnclosureDTO> enclosures =
+	            rfiDescriptionRepository
+	                    .findDescriptionEnclosures(id);
+
+	    MeasurementDTO measurements =
+	            measurementsRepository
+	                    .findMeasurement(id);
+
+	    List<RfiAttachmentDTO> attachments =
+	            rfiAttachmentRepository
+	                    .findAttachments(id);
+
+	    return new RfiInspectionDetailsDTO(
+	            rfi,
+	            enclosures,
+	            measurements,
+	            attachments
+	    );
+	}
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
 
 	
 	
@@ -1039,6 +1114,8 @@ public class RFIServiceImpl implements RFIService {
 	            request.getQualityOrSafetyId()
 	    );
 	}
+	
+
 
 
 	// ============================================================

@@ -53,7 +53,6 @@ public interface EncloserMasterRepository extends JpaRepository<RfiEnclosureMast
 		    SELECT
 		        e.id AS id,
 		        e.encloser_name AS encloserName,
-		        e.check_list_title AS checkListTitle,
 		        e.action AS action,
 		        e.rfi_category::text AS rfiCategory,
 

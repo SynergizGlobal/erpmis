@@ -21,6 +21,7 @@ import com.swr.swrbackend.rfi.dto.QualitySafetyFilterDto;
 import com.swr.swrbackend.rfi.dto.RFI_DTO;
 import com.swr.swrbackend.rfi.dto.RfiDescriptionDTO;
 import com.swr.swrbackend.rfi.dto.RfiFilterRequestDto;
+import com.swr.swrbackend.rfi.dto.RfiInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
 import com.swr.swrbackend.rfi.dto.StructureFilterDto;
 import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
@@ -96,6 +97,9 @@ public interface RFIService {
 	String closeRfi(long rfiId);
 	
 	void autoCancelRFIs();
+	
+	
+	RfiInspectionDetailsDTO getRfiInspectionDetails(Long id);
 	
 	//Filter methods
 	

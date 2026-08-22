@@ -9,7 +9,6 @@ public class RfiEnclosureDTO {
 
     private Long id;
     private String encloserName;
-    private String checkListTitle;
     private String rfiCategory;
 
     // Used by findAllEncloserNameByAction(...) — new RfiEnclosureDTO(e.id, e.encloserName)
@@ -22,7 +21,6 @@ public class RfiEnclosureDTO {
     public RfiEnclosureDTO(Long id, String encloserName, String checkListTitle, String rfiCategory) {
         this.id = id;
         this.encloserName = encloserName;
-        this.checkListTitle = checkListTitle;
         this.rfiCategory = rfiCategory;
     }
 }

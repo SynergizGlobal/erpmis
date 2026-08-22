@@ -6,6 +6,5 @@ public interface ChecklistProjection {
     String getEnclosername();
     String getRfidescription();
     String getAction();
-    String getChecklisttitle();
     String getChecklistDescription();
 }
