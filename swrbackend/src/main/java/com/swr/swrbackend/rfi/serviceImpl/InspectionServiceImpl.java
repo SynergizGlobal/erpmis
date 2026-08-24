@@ -348,23 +348,23 @@ public class InspectionServiceImpl implements InspectionService {
 		}
 
 		if ("Engg".equalsIgnoreCase(deptFk)) {
-			if (dto.getTestInsiteLab() != null && dto.getTestInsiteLab().toString().equalsIgnoreCase("Rejected")) {
-				rfi.setStatus(EnumRfiStatus.INSPECTION_DONE);
+		    if (dto.getInspectionStatus() != null && dto.getInspectionStatus().toString().equalsIgnoreCase("Rejected")) {
+		        rfi.setStatus(EnumRfiStatus.INSPECTION_DONE);
 
-			} else if (dto.getTestInsiteLab() != null
-					&& dto.getTestInsiteLab().toString().equalsIgnoreCase("Returned_For_Rectification")) {
-				rfi.setStatus(EnumRfiStatus.UNDER_CON_RECTIFICATION);
-				rfi.setEStatus(ESignStatus.CON_FAILED);
-				conInspection.setRectifyMessage(dto.getEngineerRemarks());
-				conInspection.setWorkStatus(InspectionWorkFlowStatus.draft);
-				inspection.setWorkStatus(InspectionWorkFlowStatus.draft);
-				inspectionRepository.save(conInspection);
-			} else
-			{
-				rfi.setStatus(EnumRfiStatus.INSPECTED_BY_AE);
-			}
+		    } else if (dto.getInspectionStatus() != null
+		            && dto.getInspectionStatus().toString().equalsIgnoreCase("Returned_For_Rectification")) {
+		        rfi.setStatus(EnumRfiStatus.UNDER_CON_RECTIFICATION);
+		        rfi.setEStatus(ESignStatus.CON_FAILED);
+		        conInspection.setRectifyMessage(dto.getEngineerRemarks());
+		        conInspection.setWorkStatus(InspectionWorkFlowStatus.draft);
+		        inspection.setWorkStatus(InspectionWorkFlowStatus.draft);
+		        inspectionRepository.save(conInspection);
+		    } else
+		    {
+		        rfi.setStatus(EnumRfiStatus.INSPECTED_BY_AE);
+		    }
 		} else {
-			rfi.setStatus(EnumRfiStatus.INSPECTED_BY_CON);
+		    rfi.setStatus(EnumRfiStatus.INSPECTED_BY_CON);
 		}
 
 		inspectionRepository.save(inspection);

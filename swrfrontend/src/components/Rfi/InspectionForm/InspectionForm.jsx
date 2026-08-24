@@ -175,183 +175,398 @@ export default function InspectionForm() {
 
 	    if (!id) return;
 
-	    fetch(`${API_BASE_URL}/rfi/rfi-details/${id}`, { credentials: "include" })
-	        .then((res) => res.json())
-	        .then((data) => {
-	            const rfi = data.rfi || {};
+	    try {
 
-	            setRfiData(rfi);
-	            setContractorRep(rfi.nameOfRepresentative || "");
-	            setChainage(rfi.chainage || "");
+	        const res = await fetch(
+	            `${API_BASE_URL}/rfi/rfi-details/${id}`,
+	            {
+	                credentials: "include"
+	            }
+	        );
 
-	            if (Array.isArray(data.attachments)) {
-	                const formattedAttachments = data.attachments.map(att => ({
+	        if (!res.ok) {
+	            throw new Error(
+	                `Failed to fetch RFI details: ${res.status}`
+	            );
+	        }
+
+	        const data = await res.json();
+
+	        console.log("RFI DETAILS RESPONSE:", data);
+
+	        const rfi = data.rfi || {};
+
+	        setRfiData(rfi);
+	        setContractorRep(
+	            rfi.nameOfRepresentative || ""
+	        );
+	        setChainage(
+	            rfi.chainage || ""
+	        );
+
+	        /* =========================
+	           ATTACHMENTS
+	        ========================= */
+
+	        if (Array.isArray(data.attachments)) {
+
+	            const formattedAttachments =
+	                data.attachments.map((att) => ({
 	                    id: att.id,
 	                    description: att.description || "",
-	                    file: `${API_BASE_URL}/rfi/attachments?fileName=${encodeURIComponent(att.fileName)}`,
+	                    file:
+	                        `${API_BASE_URL}/rfi/attachments?fileName=${encodeURIComponent(
+	                            att.fileName
+	                        )}`,
 	                    fileName: att.fileName,
 	                    uploadedBy: att.uploadedBy,
 	                    uploadedAt: att.uploadedAt
 	                }));
-	                setAttachmentFile(formattedAttachments);
-	            }
 
-	            /* =========================
-	               INSPECTION DETAILS (flattened onto rfi)
-	            ========================= */
+	            setAttachmentFile(
+	                formattedAttachments
+	            );
 
-	            setOverallComments(rfi.conDescriptionEnclosure || "");
-	            setOverallComments2(rfi.enggDescriptionEnclosure || "");
-	            setRectifyMessage(rfi.rectifyMessage || "");
-	            setIsTestReportUploaded(!!rfi.testReport);
-	            setEngineerRemarks(rfi.aeRemarks || "");
-	            setLocationText(isEngineer ? (rfi.engineerLocation || "") : (rfi.conLocation || ""));
-				
-				// Tests in Site/Lab
-				// VISUAL / LAB_TEST / SITE_TEST
-				setTestInSiteOrLab(
-				    rfi.testInSiteOrLab || ""
-				);
+	        } else {
 
-				// Inspection Status
-				// Accepted / Rejected / Returned_For_Rectification
-				setInspectionStatus(
-				    rfi.inspectionStatus || ""
-				);
+	            setAttachmentFile([]);
+	        }
 
 
-				/* =========================
-				   MEASUREMENTS
-				========================= */
+	        /* =========================
+	           INSPECTION DETAILS
+	        ========================= */
 
-				const m = data.measurements;
 
-				console.log(
-				    "MEASUREMENT RESPONSE:",
-				    m
-				);
+	        setOverallComments(
+	            rfi.conDescriptionEnclosure || ""
+	        );
 
-				if (m && typeof m === "object") {
+	        setOverallComments2(
+	            rfi.enggDescriptionEnclosure || ""
+	        );
 
-				    const measurementType =
-				        m.measurementType ?? "";
+	        setRectifyMessage(
+	            rfi.rectifyMessage || ""
+	        );
 
-				    const units =
-				        m.units ?? "";
+	        setIsTestReportUploaded(
+	            !!rfi.testReport
+	        );
 
-				    const L =
-				        m.l ?? "";
 
-				    const B =
-				        m.b ?? "";
+	        setTestInSiteOrLab(
+	            rfi.testInSiteOrLab || ""
+	        );
 
-				    const H =
-				        m.h ?? "";
+	        const status = rfi.inspectionStatus?.trim() || "";
 
-				    const weight =
-				        m.weight ?? "";
+	        console.log(
+	            "API inspectionStatus:",
+	            JSON.stringify(rfi.inspectionStatus)
+	        );
 
-				    const No =
-				        m.no ?? "";
+	        console.log(
+	            "Setting inspectionStatus:",
+	            JSON.stringify(status)
+	        );
 
-				    const total =
-				        m.totalQty ?? "";
+	        setInspectionStatus(status);
 
-				    const hasMeasurementData =
-				        measurementType !== "" ||
-				        units !== "" ||
-				        L !== "" ||
-				        B !== "" ||
-				        H !== "" ||
-				        weight !== "" ||
-				        No !== "" ||
-				        total !== "";
+	        setEngineerRemarks(
+	            rfi.aeRemarks || ""
+	        );
 
-				    if (hasMeasurementData) {
+	        setLocationText(
+	            isEngineer
+	                ? (rfi.engineerLocation || "")
+	                : (rfi.conLocation || "")
+	        );
 
-				        const formattedMeasurement = {
-				            type: String(measurementType),
-				            units: String(units),
 
-				            L: L,
-				            B: B,
-				            H: H,
+	        /* =========================
+	           MEASUREMENTS
+	        ========================= */
 
-				            weight: weight,
-				            No: No,
+	        const m = data.measurements;
 
-				            total: total
-				        };
+	        console.log(
+	            "MEASUREMENT RESPONSE:",
+	            m
+	        );
 
-				        console.log(
-				            "FORMATTED MEASUREMENT:",
-				            formattedMeasurement
-				        );
+	        if (m && typeof m === "object") {
 
-				        setMeasurements([
-				            formattedMeasurement
-				        ]);
+	            const measurementType =
+	                m.measurementType ?? "";
 
-				    } else {
+	            const units =
+	                m.units ?? "";
 
-				        setMeasurements([]);
-				    }
+	            const L =
+	                m.l ?? "";
 
-				} else {
+	            const B =
+	                m.b ?? "";
 
-				    setMeasurements([]);
-				}
+	            const H =
+	                m.h ?? "";
 
-				/* =========================
-				   ENCLOSURES
-				   ========================= */
+	            const weight =
+	                m.weight ?? "";
 
-				const enclosuresList = Array.isArray(data.enclosures)
-				    ? data.enclosures
-				    : [];
+	            const No =
+	                m.no ?? "";
 
-				const formatted = enclosuresList.map((enc) => ({
-				    id: `${enc.rfiId}-${enc.enclosureId}-${enc.rfiDescriptionId}`,
+	            const total =
+	                m.totalQty ?? "";
 
-				    rfiId: enc.rfiId,
+	            const hasMeasurementData =
+	                measurementType !== "" ||
+	                units !== "" ||
+	                L !== "" ||
+	                B !== "" ||
+	                H !== "" ||
+	                weight !== "" ||
+	                No !== "" ||
+	                total !== "";
 
-				    rfiDescription: enc.rfiDescription || "",
-				    rfiDescriptionId: enc.rfiDescriptionId || null,
+	            if (hasMeasurementData) {
 
-				    enclosure: enc.encloserName || "",
-				    enclosureId: enc.enclosureId || null,
+	                const formattedMeasurement = {
+	                    type: String(measurementType),
+	                    units: String(units),
 
-				    fileId: enc.enclosureUploadedFileId
-				        ? Number(enc.enclosureUploadedFileId)
-				        : null,
+	                    L: L,
+	                    B: B,
+	                    H: H,
 
-				    filePath: enc.enclosureUploadedFile || null,
+	                    weight: weight,
+	                    No: No,
 
-				    serverAction: (enc.action || "UPLOAD").toUpperCase(),
+	                    total: total
+	                };
 
-				    uniqueKey: `${enc.enclosureId}_${enc.rfiDescriptionId}`,
-				}));
+	                console.log(
+	                    "FORMATTED MEASUREMENT:",
+	                    formattedMeasurement
+	                );
 
-				setEnclosuresData(formatted);
+	                setMeasurements([
+	                    formattedMeasurement
+	                ]);
 
-	           
-
-	            /* =========================
-	               INSPECTION ID LOGIC
-	            ========================= */
-	            if (deptFK?.toLowerCase() === "con" && rfi.conInspectionId) {
-	                setInspectionId(rfi.conInspectionId);
-	            } else if (deptFK?.toLowerCase() === "engg" && rfi.enggInspectionId) {
-	                setInspectionId(rfi.enggInspectionId);
 	            } else {
-	                const savedId = localStorage.getItem("latestInspectionId");
-	                if (savedId) {
-	                    setInspectionId(parseInt(savedId));
-	                }
+
+	                setMeasurements([]);
 	            }
-	        })
-	        .catch((err) => console.error("Error fetching RFI details:", err));
+
+	        } else {
+
+	            setMeasurements([]);
+	        }
+
+
+	        /* =========================
+	           ENCLOSURES
+	        ========================= */
+
+	        const enclosuresList =
+	            Array.isArray(data.enclosures)
+	                ? data.enclosures
+	                : [];
+
+	        const formattedEnclosures =
+	            enclosuresList.map((enc) => ({
+
+	                id:
+	                    `${enc.rfiId}-${enc.enclosureId}-${enc.rfiDescriptionId}`,
+
+	                rfiId:
+	                    enc.rfiId,
+
+	                rfiDescription:
+	                    enc.rfiDescription || "",
+
+	                rfiDescriptionId:
+	                    enc.rfiDescriptionId ?? null,
+
+	                enclosure:
+	                    enc.encloserName || "",
+
+	                enclosureId:
+	                    enc.enclosureId ?? null,
+
+	                // Actual uploaded rfi_enclosure row ID
+	                fileId:
+	                    enc.enclosureUploadedFileId != null
+	                        ? Number(
+	                            enc.enclosureUploadedFileId
+	                        )
+	                        : null,
+
+	                // Physical file path
+	                filePath:
+	                    enc.enclosureUploadedFile || null,
+
+	                // Backend action: "OPEN" = checklist-type, "UPLOAD" = file-type
+	                serverAction:
+	                    (enc.action || "UPLOAD")
+	                        .toUpperCase(),
+
+	                uniqueKey:
+	                    `${enc.enclosureId}_${enc.rfiDescriptionId}`
+	            }));
+
+	        console.log(
+	            "FORMATTED ENCLOSURES:",
+	            formattedEnclosures
+	        );
+
+	        setEnclosuresData(
+	            formattedEnclosures
+	        );
+
+
+	        /* =========================
+	           ENCLOSURE STATES (checklist completion)
+	           Only "Open" (action) enclosures have checklists.
+	           Load each one's checklist via fetchChecklistDataFromApi
+	           so enclosureStates matches what the checklist modal itself
+	           would produce, and validateEnclosures sees the real
+	           contractor/engineer completion status on reload.
+	        ========================= */
+
+	        const openEnclosures = enclosuresList.filter(
+	            (enc) => (enc.action || "").toUpperCase() === "OPEN"
+	        );
+
+	        if (openEnclosures.length > 0) {
+
+	            try {
+
+	                const checklistResults = await Promise.all(
+	                    openEnclosures.map((enc) =>
+	                        fetchChecklistDataFromApi(
+	                            rfi.id,
+	                            enc.encloserName,
+	                            enc.rfiDescription
+	                        )
+	                    )
+	                );
+
+	                const seededStates = {};
+
+	                openEnclosures.forEach((enc, index) => {
+
+	                    const result = checklistResults[index];
+
+	                    if (!result || !Array.isArray(result.checklist)) return;
+
+	                    const checklist = result.checklist;
+
+	                    if (checklist.length === 0) return;
+
+	                    const stateKey =
+	                        `${enc.enclosureId}_${enc.rfiDescriptionId}`;
+
+	                    const contractorChecklistDone =
+	                        checklist.every(
+	                            (row) => !!row.contractorStatus
+	                        );
+
+	                    const engineerChecklistDone =
+	                        checklist.every(
+	                            (row) => !!row.engineerStatus
+	                        );
+
+	                    seededStates[stateKey] = {
+	                        checklist,
+	                        gradeOfConcrete: result.gradeOfConcrete || '',
+	                        enclosureName: result.enclosureName || enc.encloserName,
+	                        rfiDescription: result.rfiDescription || enc.rfiDescription,
+	                        action: result.action || 'EDIT',
+	                        contractorChecklistDone,
+	                        engineerChecklistDone
+	                    };
+	                });
+
+	                console.log(
+	                    "SEEDED ENCLOSURE STATES:",
+	                    seededStates
+	                );
+
+	                // Backend data first, any in-session edits win
+	                setEnclosureStates((prev) => ({
+	                    ...seededStates,
+	                    ...prev
+	                }));
+
+	            } catch (err) {
+
+	                console.error(
+	                    "Error loading enclosure checklists:",
+	                    err
+	                );
+	            }
+	        }
+
+
+	        /* =========================
+	           INSPECTION ID
+	        ========================= */
+
+	        if (
+	            deptFK?.toLowerCase() === "con" &&
+	            rfi.conInspectionId
+	        ) {
+
+	            setInspectionId(
+	                rfi.conInspectionId
+	            );
+
+	        } else if (
+	            deptFK?.toLowerCase() === "engg" &&
+	            rfi.enggInspectionId
+	        ) {
+
+	            setInspectionId(
+	                rfi.enggInspectionId
+	            );
+
+	        } else {
+
+	            const savedId =
+	                localStorage.getItem(
+	                    "latestInspectionId"
+	                );
+
+	            if (savedId) {
+
+	                setInspectionId(
+	                    parseInt(savedId, 10)
+	                );
+	            }
+	        }
+
+	    } catch (err) {
+
+	        console.error(
+	            "Error fetching RFI details:",
+	            err
+	        );
+	    }
 	};
+
+
+	useEffect(() => {
+	    fetchRfiDataUpdateState(id);
+	}, [
+	    id,
+	    API_BASE_URL,
+	    deptFK,
+	    isEngineer
+	]);
 	
 	
 	
@@ -442,14 +657,23 @@ export default function InspectionForm() {
 	            );
 
 
-				setTestInSiteOrLab(
-				    rfi.testInSiteOrLab || ""
-				);
+	            setTestInSiteOrLab(
+	                rfi.testInSiteOrLab || ""
+	            );
 
+	            const status = rfi.inspectionStatus?.trim() || "";
 
-				setInspectionStatus(
-				    rfi.inspectionStatus || ""
-				);
+	            console.log(
+	                "API inspectionStatus:",
+	                JSON.stringify(rfi.inspectionStatus)
+	            );
+
+	            console.log(
+	                "Setting inspectionStatus:",
+	                JSON.stringify(status)
+	            );
+
+	            setInspectionStatus(status);
 
 	            setEngineerRemarks(
 	                rfi.aeRemarks || ""
@@ -587,7 +811,7 @@ export default function InspectionForm() {
 	                    filePath:
 	                        enc.enclosureUploadedFile || null,
 
-	                    // Backend action
+	                    // Backend action: "OPEN" = checklist-type, "UPLOAD" = file-type
 	                    serverAction:
 	                        (enc.action || "UPLOAD")
 	                            .toUpperCase(),
@@ -604,6 +828,90 @@ export default function InspectionForm() {
 	            setEnclosuresData(
 	                formattedEnclosures
 	            );
+
+
+	            /* =========================
+	               ENCLOSURE STATES (checklist completion)
+	               Only "Open" (action) enclosures have checklists.
+	               Load each one's checklist via fetchChecklistDataFromApi
+	               so enclosureStates matches what the checklist modal itself
+	               would produce, and validateEnclosures sees the real
+	               contractor/engineer completion status on reload.
+	            ========================= */
+
+	            const openEnclosures = enclosuresList.filter(
+	                (enc) => (enc.action || "").toUpperCase() === "OPEN"
+	            );
+
+	            if (openEnclosures.length > 0) {
+
+	                try {
+
+	                    const checklistResults = await Promise.all(
+	                        openEnclosures.map((enc) =>
+	                            fetchChecklistDataFromApi(
+	                                rfi.id,
+	                                enc.encloserName,
+	                                enc.rfiDescription
+	                            )
+	                        )
+	                    );
+
+	                    const seededStates = {};
+
+	                    openEnclosures.forEach((enc, index) => {
+
+	                        const result = checklistResults[index];
+
+	                        if (!result || !Array.isArray(result.checklist)) return;
+
+	                        const checklist = result.checklist;
+
+	                        if (checklist.length === 0) return;
+
+	                        const stateKey =
+	                            `${enc.enclosureId}_${enc.rfiDescriptionId}`;
+
+	                        const contractorChecklistDone =
+	                            checklist.every(
+	                                (row) => !!row.contractorStatus
+	                            );
+
+	                        const engineerChecklistDone =
+	                            checklist.every(
+	                                (row) => !!row.engineerStatus
+	                            );
+
+	                        seededStates[stateKey] = {
+	                            checklist,
+	                            gradeOfConcrete: result.gradeOfConcrete || '',
+	                            enclosureName: result.enclosureName || enc.encloserName,
+	                            rfiDescription: result.rfiDescription || enc.rfiDescription,
+	                            action: result.action || 'EDIT',
+	                            contractorChecklistDone,
+	                            engineerChecklistDone
+	                        };
+	                    });
+
+	                    console.log(
+	                        "SEEDED ENCLOSURE STATES:",
+	                        seededStates
+	                    );
+
+	                    // Backend data first, any in-session edits win
+	                    setEnclosureStates((prev) => ({
+	                        ...seededStates,
+	                        ...prev
+	                    }));
+
+	                } catch (err) {
+
+	                    console.error(
+	                        "Error loading enclosure checklists:",
+	                        err
+	                    );
+	                }
+	            }
 
 
 	            /* =========================
@@ -1361,97 +1669,95 @@ export default function InspectionForm() {
 
 
 	const validateStep = () => {
-		const newErrors = {};
+	    const newErrors = {};
 
-		// ? Location is mandatory
-		if (!locationText || locationText.trim() === '') {
+	    // Location is mandatory
+	    if (!locationText || locationText.trim() === '') {
+	        newErrors.location = "Location is required";
+	        setTimeout(() => {
+	            locationRef.current?.focus();
+	        }, 0);
+	    }
 
-			newErrors.location = "Location is required";
-			setTimeout(() => {
-				locationRef.current?.focus();
-			}, 0);
-		}
+	    // Engineer validation
+	    if (deptFK?.toLowerCase() === "engg" && !inspectionStatus) {
+	        newErrors.inspectionStatus = "Please select inspection status";
+	    }
 
-		// Engineer validation
-		if (deptFK?.toLowerCase() === "engg" && !testInLab) {
-			newErrors.testInLab = "Please select inspection status";
-		}
+	    // At least one measurement with valid values
+	    const hasValidMeasurement = measurements.some((m) => {
+	        if (!m.type) return false;
 
-		// ? At least one measurement with valid values
-		const hasValidMeasurement = measurements.some((m) => {
-			if (!m.type) return false;
+	        const isValidNumber = (val) =>
+	            val !== null && val !== "" && !isNaN(val);
 
-			const isValidNumber = (val) =>
-				val !== null && val !== "" && !isNaN(val);
+	        const hasUnit = m.units && m.units !== "";
 
-			const hasUnit = m.units && m.units !== "";
+	        switch (m.type) {
+	            case "Number":
+	                return hasUnit && isValidNumber(m.No);
 
-			switch (m.type) {
-				case "Number":
-					return hasUnit && isValidNumber(m.No);
+	            case "Length":
+	                return hasUnit && isValidNumber(m.L) && isValidNumber(m.No);
 
-				case "Length":
-					return hasUnit && isValidNumber(m.L) && isValidNumber(m.No);
+	            case "Area":
+	                return (
+	                    hasUnit &&
+	                    isValidNumber(m.L) &&
+	                    isValidNumber(m.B) &&
+	                    isValidNumber(m.No)
+	                );
 
-				case "Area":
-					return (
-						hasUnit &&
-						isValidNumber(m.L) &&
-						isValidNumber(m.B) &&
-						isValidNumber(m.No)
-					);
+	            case "Volume":
+	                return (
+	                    hasUnit &&
+	                    isValidNumber(m.L) &&
+	                    isValidNumber(m.B) &&
+	                    isValidNumber(m.H) &&
+	                    isValidNumber(m.No)
+	                );
 
-				case "Volume":
-					return (
-						hasUnit &&
-						isValidNumber(m.L) &&
-						isValidNumber(m.B) &&
-						isValidNumber(m.H) &&
-						isValidNumber(m.No)
-					);
+	            case "Weight":
+	                return hasUnit && isValidNumber(m.weight);
 
-				case "Weight":
-					return hasUnit && isValidNumber(m.weight);
+	            default:
+	                return false;
+	        }
+	    });
 
-				default:
-					return false;
-			}
-		});
+	    if (!hasValidMeasurement) {
+	        newErrors.measurements = "Please fill at least one measurement completely";
+	    }
 
-		if (!hasValidMeasurement) {
-			newErrors.measurements = "Please fill at least one measurement completely";
-		}
-
-
-		setErrors(newErrors);
-		return Object.keys(newErrors).length === 0;
+	    setErrors(newErrors);
+	    return Object.keys(newErrors).length === 0;
 	};
 
 
 	const validateConSideTestTypeStep = () => {
-		const newErrors = {};
+	    const newErrors = {};
 
-		// ? Check test type selected
-		if (!inspectionStatusUserSelection || inspectionStatusUserSelection === "") {
-			newErrors.testType = "Please select test type";
-		}
+	    if (!testInSiteOrLab || testInSiteOrLab === "") {
+	        newErrors.testInSiteOrLab = "Please select test type";
+	    }
 
-		// ? If LAB_TEST or SITE_TEST ? file required
-		if (
-			inspectionStatusUserSelection === "LAB_TEST" ||
-			inspectionStatusUserSelection === "SITE_TEST"
-		) {
-			if (!testReportFile && !isTestReportUploaded) {
-				newErrors.testReportFile = "Please upload test report file here";
-			}
-		}
+	    if (
+	        testInSiteOrLab === "LAB_TEST" ||
+	        testInSiteOrLab === "SITE_TEST"
+	    ) {
+	        if (!testReportFile && !isTestReportUploaded) {
+	            newErrors.testReportFile =
+	                "Please upload test report file here";
+	        }
+	    }
 
-		setErrors(newErrors);
+	    setErrors(newErrors);
 
-		// ? return true if no errors
-		return Object.keys(newErrors).length === 0;
+	    return Object.keys(newErrors).length === 0;
 	};
-
+	
+	
+	
 
 	const getEnclosuresForRfi = async (rfiId) => {
 		const res = await fetch(`${API_BASE_URL}/rfi/enclosures/${rfiId}`, {
@@ -1728,38 +2034,42 @@ export default function InspectionForm() {
 	        const stateKey = e.uniqueKey;
 	        const state = enclosureStates[stateKey];
 
-	        const hasChecklist = state?.checklist?.length > 0;
+	        const hasFileUploaded = !!e.filePath || !!state?.file;
 
-	        const contractorDone = !!state?.contractorChecklistDone;
-	        const engineerDone = !!state?.engineerChecklistDone;
+	        if (e.serverAction === "OPEN") {
 
-	        const checklistDone = isEngineer
-	            ? engineerDone
-	            : contractorDone;
+	            // "Open" enclosures can be satisfied EITHER by completing
+	            // the checklist OR by uploading a file — not both required.
+	            const checklistDone = isEngineer
+	                ? !!state?.engineerChecklistDone
+	                : !!state?.contractorChecklistDone;
 
-	        const hasFileUploaded = !!e.filePath;
+	            if (checklistDone || hasFileUploaded) {
+	                continue;
+	            }
 
-	        // valid row
-	        if (checklistDone || hasFileUploaded) {
-	            continue;
-	        }
-
-	        if (hasChecklist) {
 	            alert(
 	                `"${e.enclosure}" (${e.rfiDescription}) requires checklist completion or file upload.`
 	            );
-	        } else {
+	            return false;
+
+	        } else if (e.serverAction === "UPLOAD") {
+
+	            // "Upload" enclosures only ever expect a file.
+	            if (hasFileUploaded) {
+	                continue;
+	            }
+
 	            alert(
 	                `Please upload a file for "${e.enclosure}" (${e.rfiDescription}).`
 	            );
+	            return false;
 	        }
-
-	        return false;
+	        // any other/unknown action: skip — nothing to enforce
 	    }
 
 	    return true;
 	};
-	
 	
 	
 	
@@ -1927,539 +2237,538 @@ export default function InspectionForm() {
 	};
 
 	const handleSubmitInspection = async () => {
-		const isReturningForRectification = testInLab === "Returned_For_Rectification";
-		const isEngg = deptFK?.toLowerCase() === "engg";
-		const isCon = !isEngg;
-		const skipFinalConfirmation = isEngg && isReturningForRectification;
+	    const isReturningForRectification = inspectionStatus === "Returned_For_Rectification";
+	    const isEngg = deptFK?.toLowerCase() === "engg";
+	    const isCon = !isEngg;
+	    const skipFinalConfirmation = isEngg && isReturningForRectification;
 
-		if (isEngg) {
-			if (!testInLab) {
-				alert("Please select Inspection Status!");
-				return;
-			}
-			if (testInLab !== "Accepted" && !engineerRemarks.trim()) {
-				alert(`Remarks are mandatory when Inspection is ${testInLab}!`);
-				return;
-			}
-			if (testInLab === "Returned_For_Rectification") {
-				const confirmAction = window.confirm(
-					"Are you sure you want to return this for rectification?"
-				);
-				if (!confirmAction) return;
-			}
-		}
+	    if (isEngg) {
+	        if (!inspectionStatus) {
+	            alert("Please select Inspection Status!");
+	            return;
+	        }
+	        if (inspectionStatus !== "Accepted" && !engineerRemarks.trim()) {
+	            alert(`Remarks are mandatory when Inspection is ${inspectionStatus}!`);
+	            return;
+	        }
+	        if (inspectionStatus === "Returned_For_Rectification") {
+	            const confirmAction = window.confirm(
+	                "Are you sure you want to return this for rectification?"
+	            );
+	            if (!confirmAction) return;
+	        }
+	    }
 
-		if ((isCon || !isReturningForRectification) && !validateStep()) return;
-		if (isCon && !validateConSideTestTypeStep()) { setIsSubmitting(false); return; }
-		if ((isCon || !isReturningForRectification) && !validateEnclosures()) return;
-		if (isSubmitting) return;
+	    if ((isCon || !isReturningForRectification) && !validateStep()) return;
+	    if (isCon && !validateConSideTestTypeStep()) { setIsSubmitting(false); return; }
+	    if ((isCon || !isReturningForRectification) && !validateEnclosures()) return;
+	    if (isSubmitting) return;
 
-		if (!skipFinalConfirmation) {
-			const confirmed = await showConfirmationModal(
-				"I hereby confirm that the information submitted in this RFI is accurate and complete..."
-			);
-			if (!confirmed) {
-				setIsSubmitting(false);
-				return;
-			}
-		}
+	    if (!skipFinalConfirmation) {
+	        const confirmed = await showConfirmationModal(
+	            "I hereby confirm that the information submitted in this RFI is accurate and complete..."
+	        );
+	        if (!confirmed) {
+	            setIsSubmitting(false);
+	            return;
+	        }
+	    }
 
-		if (isCon) {
-			const hasNo = Object.values(enclosureStates).some(enc =>
-				enc.checklist?.some(row => row.contractorStatus === "NO")
-			);
-			if (hasNo) {
-				alert("Submission blocked: Checklist contains 'NO'. Save as draft instead.");
-				return;
-			}
-		}
+	    if (isCon) {
+	        const hasNo = Object.values(enclosureStates).some(enc =>
+	            enc.checklist?.some(row => row.contractorStatus === "NO")
+	        );
+	        if (hasNo) {
+	            alert("Submission blocked: Checklist contains 'NO'. Save as draft instead.");
+	            return;
+	        }
+	    }
 
-		// Use a local variable — setTestInLab() is async and won't update
-		// the `testInLab` closure value used later in this same call.
-		let effectiveStatus = testInLab;
-		if (isEngg && !isReturningForRectification) {
-			const conflict = Object.values(enclosureStates).some(enc =>
-				enc.checklist?.some(row =>
-					row.contractorStatus === "YES" && row.engineerStatus === "NO"
-				)
-			);
-			if (conflict) {
-				effectiveStatus = "Rejected";
-				setTestInLab("Rejected");
-				alert("Contractor marked YES but Engineer marked NO — Inspection auto-rejected.");
-			}
-		}
+	    // Use a local variable — setInspectionStatus() is async and won't update
+	    // the `inspectionStatus` closure value used later in this same call.
+	    let effectiveStatus = inspectionStatus;
+	    if (isEngg && !isReturningForRectification) {
+	        const conflict = Object.values(enclosureStates).some(enc =>
+	            enc.checklist?.some(row =>
+	                row.contractorStatus === "YES" && row.engineerStatus === "NO"
+	            )
+	        );
+	        if (conflict) {
+	            effectiveStatus = "Rejected";
+	            setInspectionStatus("Rejected");
+	            alert("Contractor marked YES but Engineer marked NO — Inspection auto-rejected.");
+	        }
+	    }
 
-		setIsSubmitting(true);
+	    setIsSubmitting(true);
 
-		// Open the progress modal immediately — no gap between Confirm and visible feedback
-		openSubmitModal(isEngineer, isReturningForRectification);
-		setStepStatus("session", "active");
+	    // Open the progress modal immediately — no gap between Confirm and visible feedback
+	    openSubmitModal(isEngineer, isReturningForRectification);
+	    setStepStatus("session", "active");
 
-		// ---- Session check before we begin the real work ----
-		const sessionOk = await checkSessionValid();
-		if (!sessionOk) {
-			setStepStatus("session", "error");
-			failSubmitModal("Session", "Your login session has expired. Please log in again to continue.");
-			setIsSubmitting(false);
-			return;
-		}
-		setStepStatus("session", "done");
+	    // ---- Session check before we begin the real work ----
+	    const sessionOk = await checkSessionValid();
+	    if (!sessionOk) {
+	        setStepStatus("session", "error");
+	        failSubmitModal("Session", "Your login session has expired. Please log in again to continue.");
+	        setIsSubmitting(false);
+	        return;
+	    }
+	    setStepStatus("session", "done");
 
-		try {
-			const formData = new FormData();
-			const supportingFiles = supportingDocs.map(doc => doc.file);
-			const supportingDescriptions = supportingDocs.map(doc => doc.description);
+	    try {
+	        const formData = new FormData();
+	        const supportingFiles = supportingDocs.map(doc => doc.file);
+	        const supportingDescriptions = supportingDocs.map(doc => doc.description);
 
-			if (supportingFiles.length > 0) {
-				supportingFiles.forEach(file => formData.append("supportingFiles", file));
-			}
+	        if (supportingFiles.length > 0) {
+	            supportingFiles.forEach(file => formData.append("supportingFiles", file));
+	        }
 
-			const inspectionPayload = {
-				inspectionId: inspectionId || null,
-				rfiId: rfiData.id,
-				location: locationText || null,
-				chainage: chainage || null,
-				nameOfRepresentative: contractorRep || null,
-				measurementType: measurements[0]?.type || null,
-				length: parseFloat(measurements[0]?.L) || null,
-				breadth: parseFloat(measurements[0]?.B) || null,
-				height: parseFloat(measurements[0]?.H) || null,
-				weight: parseFloat(measurements[0]?.weight) || null,
-				units: measurements[0]?.units || null,
-				noOfItems: parseInt(measurements[0]?.No) || null,
-				totalQty:measurements.reduce((sum, row) => sum + (parseFloat(row.total) || 0), 0) || null,
-			    testInsiteLab:testInSiteOrLab || null,
+	        const inspectionPayload = {
+	            inspectionId: inspectionId || null,
+	            rfiId: rfiData.id,
+	            location: locationText || null,
+	            chainage: chainage || null,
+	            nameOfRepresentative: contractorRep || null,
+	            measurementType: measurements[0]?.type || null,
+	            length: parseFloat(measurements[0]?.L) || null,
+	            breadth: parseFloat(measurements[0]?.B) || null,
+	            height: parseFloat(measurements[0]?.H) || null,
+	            weight: parseFloat(measurements[0]?.weight) || null,
+	            units: measurements[0]?.units || null,
+	            noOfItems: parseInt(measurements[0]?.No) || null,
+	            totalQty: measurements.reduce((sum, row) => sum + (parseFloat(row.total) || 0), 0) || null,
+	            testInsiteLab: testInSiteOrLab || null,
 
-			    inspectionStatus:inspectionStatus || null,
-				engineerRemarks: engineerRemarks || null,
-				descriptionEnclosure: isEngg ? (overallComments2 || '') : (overallComments || ''),
-				supportingDescriptions,
-			};
+	            inspectionStatus: effectiveStatus || null,
+	            engineerRemarks: engineerRemarks || null,
+	            descriptionEnclosure: isEngg ? (overallComments2 || '') : (overallComments || ''),
+	            supportingDescriptions,
+	        };
 
-			formData.append("data", JSON.stringify(inspectionPayload));
+	        formData.append("data", JSON.stringify(inspectionPayload));
 
-			if (selfieImage) {
-				const selfieFile =
-					selfieImage instanceof File ? selfieImage : dataURLtoFile(selfieImage, "selfie.jpg");
-				if (selfieFile) formData.append("selfie", selfieFile);
-			}
-			if (testReportFile) formData.append("testReport", testReportFile);
+	        if (selfieImage) {
+	            const selfieFile =
+	                selfieImage instanceof File ? selfieImage : dataURLtoFile(selfieImage, "selfie.jpg");
+	            if (selfieFile) formData.append("selfie", selfieFile);
+	        }
+	        if (testReportFile) formData.append("testReport", testReportFile);
 
-			// =========================================================
-			// SHORTCUT PATH: Engineer + Returning for Rectification
-			// =========================================================
-			if (isEngineer && isReturningForRectification) {
-						setStepStatus("prep", "active");
-						// (do your prep work here if any — otherwise mark done immediately)
-						setStepStatus("prep", "done");
-						setStepStatus("final", "active");
+	        // =========================================================
+	        // SHORTCUT PATH: Engineer + Returning for Rectification
+	        // =========================================================
+	        if (isEngineer && isReturningForRectification) {
+	            setStepStatus("prep", "active");
+	            setStepStatus("prep", "done");
+	            setStepStatus("final", "active");
 
-				let resEngg;
-				try {
-					resEngg = await fetchWithTimeout(`${API_BASE_URL}/rfi/finalSubmit`, {
-						method: "POST", body: formData, credentials: "include",
-					});
-				} catch (err) {
-					setStepStatus("final", "error");
-					if (err.isSessionExpired) {
-						failSubmitModal("Session", "Your session expired during submission. Please log in again.");
-					} else if (err.isNetworkError) {
-						failSubmitModal("Final submit", "Poor internet connection. Please retry.");
-					} else {
-						failSubmitModal("Final submit", `Final submit error: ${err.message}`);
-					}
-					setIsSubmitting(false);
-					return;
-				}
-				if (!resEngg.ok) {
-					const errText = await resEngg.text().catch(() => "");
-					setStepStatus("final", "error");
-					failSubmitModal("Final submit", `Final submit failed: ${errText || resEngg.status}`);
-					setIsSubmitting(false);
-					return;
-				}
-				setStepStatus("final", "done");
-				finishSubmitModal();
-				setIsSubmitting(false);
-				return;
-			}
+	            let resEngg;
+	            try {
+	                resEngg = await fetchWithTimeout(`${API_BASE_URL}/rfi/finalSubmit`, {
+	                    method: "POST", body: formData, credentials: "include",
+	                });
+	            } catch (err) {
+	                setStepStatus("final", "error");
+	                if (err.isSessionExpired) {
+	                    failSubmitModal("Session", "Your session expired during submission. Please log in again.");
+	                } else if (err.isNetworkError) {
+	                    failSubmitModal("Final submit", "Poor internet connection. Please retry.");
+	                } else {
+	                    failSubmitModal("Final submit", `Final submit error: ${err.message}`);
+	                }
+	                setIsSubmitting(false);
+	                return;
+	            }
+	            if (!resEngg.ok) {
+	                const errText = await resEngg.text().catch(() => "");
+	                setStepStatus("final", "error");
+	                failSubmitModal("Final submit", `Final submit failed: ${errText || resEngg.status}`);
+	                setIsSubmitting(false);
+	                return;
+	            }
+	            setStepStatus("final", "done");
+	            finishSubmitModal();
+	            setIsSubmitting(false);
+	            return;
+	        }
 
-			// =========================================================
-			// FULL FLOW: generate PDF -> upload -> stamp -> final submit
-			// =========================================================
-			setStepStatus("pdf", "active");
+	        // =========================================================
+	        // FULL FLOW: generate PDF -> upload -> stamp -> final submit
+	        // =========================================================
+	        setStepStatus("pdf", "active");
 
-			let backendEnclosures = [];
-			try {
-				backendEnclosures = await getEnclosuresForRfi(rfiData.id);
-			} catch (err) {
-				backendEnclosures = enclosuresData || [];
-			}
+	        let backendEnclosures = [];
+	        try {
+	            backendEnclosures = await getEnclosuresForRfi(rfiData.id);
+	        } catch (err) {
+	            backendEnclosures = enclosuresData || [];
+	        }
 
-			const safeEnclosureStates = JSON.parse(JSON.stringify(enclosureStates));
-			const merged = normalizeAndMergeEnclosures(backendEnclosures, safeEnclosureStates);
+	        const safeEnclosureStates = JSON.parse(JSON.stringify(enclosureStates));
+	        const merged = normalizeAndMergeEnclosures(backendEnclosures, safeEnclosureStates);
 
-			const checklistsByEnclosure = merged.map(e => {
-				const seen = new Set();
-				const allFiles = Array.isArray(e.files) ? e.files : (e.files ? [e.files] : []);
-				const uniqueFiles = allFiles.filter(file => {
-					const key = typeof file === "string" ? file : file.name;
-					if (seen.has(key)) return false;
-					seen.add(key);
-					return true;
-				});
-				const converted = uniqueFiles.filter(Boolean).map(file => convertToPreviewUrl(file));
-				return {
-					rfiDescription: e.rfiDescription || "",
-					enclosure: e.enclosure,
-					description: e.description || "",
-					checklist: Array.isArray(e.checklist) ? e.checklist : [],
-					filePath: converted,
-					_ids: e._ids || []
-				};
-			});
+	        const checklistsByEnclosure = merged.map(e => {
+	            const seen = new Set();
+	            const allFiles = Array.isArray(e.files) ? e.files : (e.files ? [e.files] : []);
+	            const uniqueFiles = allFiles.filter(file => {
+	                const key = typeof file === "string" ? file : file.name;
+	                if (seen.has(key)) return false;
+	                seen.add(key);
+	                return true;
+	            });
+	            const converted = uniqueFiles.filter(Boolean).map(file => convertToPreviewUrl(file));
+	            return {
+	                rfiDescription: e.rfiDescription || "",
+	                enclosure: e.enclosure,
+	                description: e.description || "",
+	                checklist: Array.isArray(e.checklist) ? e.checklist : [],
+	                filePath: converted,
+	                _ids: e._ids || []
+	            };
+	        });
 
-			const backendSupportingDocs = await (async () => {
-				try {
-					const res = await fetchWithTimeout(`${API_BASE_URL}/rfi/supporting-files/${rfiData.id}`, {
-						method: "GET", credentials: "include", headers: { "Content-Type": "application/json" },
-					});
-					if (!res.ok) return [];
-					return res.json();
-				} catch (err) {
-					return [];
-				}
-			})();
+	        const backendSupportingDocs = await (async () => {
+	            try {
+	                const res = await fetchWithTimeout(`${API_BASE_URL}/rfi/supporting-files/${rfiData.id}`, {
+	                    method: "GET", credentials: "include", headers: { "Content-Type": "application/json" },
+	                });
+	                if (!res.ok) return [];
+	                return res.json();
+	            } catch (err) {
+	                return [];
+	            }
+	        })();
 
-			const supportingDocsForPdf = [
-				...supportingDocs.map(d => ({ file: d.file, description: d.description })),
-				...backendSupportingDocs.map(d => ({
-					file: `${API_BASE_URL}/rfi/supporting-docs?fileName=${encodeURIComponent(d.fileName)}`,
-					description: d.description
-				}))
-			].filter((doc, index, self) =>
-				index === self.findIndex(d => (d.file?.name || d.file) === (doc.file?.name || doc.file))
-			);
+	        const supportingDocsForPdf = [
+	            ...supportingDocs.map(d => ({ file: d.file, description: d.description })),
+	            ...backendSupportingDocs.map(d => ({
+	                file: `${API_BASE_URL}/rfi/supporting-docs?fileName=${encodeURIComponent(d.fileName)}`,
+	                description: d.description
+	            }))
+	        ].filter((doc, index, self) =>
+	            index === self.findIndex(d => (d.file?.name || d.file) === (doc.file?.name || doc.file))
+	        );
 
-			const attachmentsForPdf = [
-				...(attachmentFile || []).map(d => ({
-					file: d.file instanceof File
-						? d.file
-						: `${API_BASE_URL}/rfi/attachments?fileName=${encodeURIComponent(d.fileName)}`,
-					description: d.description || ""
-				}))
-			].filter((doc, index, self) =>
-				index === self.findIndex(d => (d.file?.name || d.file) === (doc.file?.name || doc.file))
-			);
+	        const attachmentsForPdf = [
+	            ...(attachmentFile || []).map(d => ({
+	                file: d.file instanceof File
+	                    ? d.file
+	                    : `${API_BASE_URL}/rfi/attachments?fileName=${encodeURIComponent(d.fileName)}`,
+	                description: d.description || ""
+	            }))
+	        ].filter((doc, index, self) =>
+	            index === self.findIndex(d => (d.file?.name || d.file) === (doc.file?.name || doc.file))
+	        );
 
-			let images;
-			try {
-				images = {
-					contractor: await Promise.all(
-						(rfiData?.inspectionDetails || [])
-							.filter((d) => d.uploadedBy === "CON" && d.siteImage)
-							.flatMap((d) => d.siteImage.split(","))
-							.map(async (imgPath) => {
-								const encodedPath = encodeURIComponent(imgPath.trim());
-								const imageUrl = `${API_BASE_URL}/api/validation/previewFiles?filepath=${encodedPath}`;
-								try {
-									return await toBase64(imageUrl);
-								} catch {
-									return null;
-								}
-							})
-					),
-					engineer: await Promise.all(
-						(rfiData?.inspectionDetails || [])
-							.filter((d) => d.uploadedBy === "Engg" && d.siteImage)
-							.flatMap((d) => d.siteImage.split(","))
-							.map(async (imgPath) => {
-								const encodedPath = encodeURIComponent(imgPath.trim());
-								const imageUrl = `${API_BASE_URL}/api/validation/previewFiles?filepath=${encodedPath}`;
-								try {
-									return await toBase64(imageUrl);
-								} catch {
-									return null;
-								}
-							})
-					),
-				};
-			} catch (err) {
-				setStepStatus("pdf", "error");
-				failSubmitModal("Generating PDF", "Could not load site images. Please check your network and retry.");
-				setIsSubmitting(false);
-				return;
-			}
+	        let images;
+	        try {
+	            images = {
+	                contractor: await Promise.all(
+	                    (rfiData?.inspectionDetails || [])
+	                        .filter((d) => d.uploadedBy === "CON" && d.siteImage)
+	                        .flatMap((d) => d.siteImage.split(","))
+	                        .map(async (imgPath) => {
+	                            const encodedPath = encodeURIComponent(imgPath.trim());
+	                            const imageUrl = `${API_BASE_URL}/api/validation/previewFiles?filepath=${encodedPath}`;
+	                            try {
+	                                return await toBase64(imageUrl);
+	                            } catch {
+	                                return null;
+	                            }
+	                        })
+	                ),
+	                engineer: await Promise.all(
+	                    (rfiData?.inspectionDetails || [])
+	                        .filter((d) => d.uploadedBy === "Engg" && d.siteImage)
+	                        .flatMap((d) => d.siteImage.split(","))
+	                        .map(async (imgPath) => {
+	                            const encodedPath = encodeURIComponent(imgPath.trim());
+	                            const imageUrl = `${API_BASE_URL}/api/validation/previewFiles?filepath=${encodedPath}`;
+	                            try {
+	                                return await toBase64(imageUrl);
+	                            } catch {
+	                                return null;
+	                            }
+	                        })
+	                ),
+	            };
+	        } catch (err) {
+	            setStepStatus("pdf", "error");
+	            failSubmitModal("Generating PDF", "Could not load site images. Please check your network and retry.");
+	            setIsSubmitting(false);
+	            return;
+	        }
 
-			let testReportFileData = null;
-			try {
-				const contractorInspection = (rfiData.inspectionDetails || [])
-					.filter((det) => det.uploadedBy === "CON")
-					.sort((a, b) => b.id - a.id)[0];
+	        let testReportFileData = null;
+	        try {
+	            const contractorInspection = (rfiData.inspectionDetails || [])
+	                .filter((det) => det.uploadedBy === "CON")
+	                .sort((a, b) => b.id - a.id)[0];
 
-				if (testReportFile instanceof File) {
-					testReportFileData = testReportFile;
-				} else if (contractorInspection?.testSiteDocuments) {
-					const encodedPath = encodeURIComponent(contractorInspection.testSiteDocuments.trim());
-					testReportFileData = `${API_BASE_URL}/api/validation/previewFiles?filepath=${encodedPath}`;
-				}
-			} catch (err) {
-				testReportFileData = null;
-			}
+	            if (testReportFile instanceof File) {
+	                testReportFileData = testReportFile;
+	            } else if (contractorInspection?.testSiteDocuments) {
+	                const encodedPath = encodeURIComponent(contractorInspection.testSiteDocuments.trim());
+	                testReportFileData = `${API_BASE_URL}/api/validation/previewFiles?filepath=${encodedPath}`;
+	            }
+	        } catch (err) {
+	            testReportFileData = null;
+	        }
 
-			const timestamp = new Date().toLocaleString('en-GB', {
-				day: '2-digit', month: '2-digit', year: 'numeric',
-				hour: '2-digit', minute: '2-digit', hour12: false
-			}).replace(',', '');
+	        const timestamp = new Date().toLocaleString('en-GB', {
+	            day: '2-digit', month: '2-digit', year: 'numeric',
+	            hour: '2-digit', minute: '2-digit', hour12: false
+	        }).replace(',', '');
 
-			let doc, pdfGroups;
-			try {
-				({ doc, pdfGroups } = await generateInspectionPdf({
-					rfi_Id: rfiData.rfi_Id,
-					contract: rfiData.contract,
-					contractor: rfiData.createdBy,
-					contractorRep,
-					location: locationText,
-					chainage,
-					conSubmittedOn: isEngineer ? null : timestamp,
-					enggSubmittedOn: isEngineer ? timestamp : null,
-					raisedOn: rfiData.createdAt,
-					rfiDescriptionSelected: rfiData.rfiDescription,
-					rfiDescription: rfiData.description,
-					StructureType: rfiData.structureType,
-					Structure: rfiData.structure,
-					Component: rfiData.component,
-					Element: rfiData.element,
-					activity: rfiData.activity,
-					inspectionStatus: (effectiveStatus || "").trim(),
-					enclosures: checklistsByEnclosure,
-					supportingDocs: supportingDocsForPdf,
-					attachementFiles: attachmentsForPdf,
-					inspDescriptionCon: overallComments || "",
-					inspDescriptionEngg: overallComments2 || "",
-					measurements: measurements.map((m) => ({
-						type: m.type, l: m.L, b: m.B, h: m.H,
-						weight: m.weight || "", units: m.units || "",
-						no: m.No, total: m.total,
-					})),
-					engineerRemarks: engineerRemarks || "",
-					testReportFile: testReportFileData,
-					contractorRemarks: rfiData.contractorRemarks,
-					images,
-				}));
-			} catch (err) {
-				setStepStatus("pdf", "error");
-				failSubmitModal("Generating PDF", `PDF generation failed: ${err.message}`);
-				setIsSubmitting(false);
-				return;
-			}
+	        let doc, pdfGroups;
+	        try {
+	            ({ doc, pdfGroups } = await generateInspectionPdf({
+	                rfi_Id: rfiData.rfi_Id,
+	                contract: rfiData.contract,
+	                contractor: rfiData.createdBy,
+	                contractorRep,
+	                location: locationText,
+	                chainage,
+	                conSubmittedOn: isEngineer ? null : timestamp,
+	                enggSubmittedOn: isEngineer ? timestamp : null,
+	                raisedOn: rfiData.createdAt,
+	                rfiDescriptionSelected: rfiData.rfiDescription,
+	                rfiDescription: rfiData.description,
+	                StructureType: rfiData.structureType,
+	                Structure: rfiData.structure,
+	                Component: rfiData.component,
+	                Element: rfiData.element,
+	                activity: rfiData.activity,
+	                inspectionStatus: (effectiveStatus || "").trim(),
+	                enclosures: checklistsByEnclosure,
+	                supportingDocs: supportingDocsForPdf,
+	                attachementFiles: attachmentsForPdf,
+	                inspDescriptionCon: overallComments || "",
+	                inspDescriptionEngg: overallComments2 || "",
+	                measurements: measurements.map((m) => ({
+	                    type: m.type, l: m.L, b: m.B, h: m.H,
+	                    weight: m.weight || "", units: m.units || "",
+	                    no: m.No, total: m.total,
+	                })),
+	                engineerRemarks: engineerRemarks || "",
+	                testReportFile: testReportFileData,
+	                contractorRemarks: rfiData.contractorRemarks,
+	                images,
+	            }));
+	        } catch (err) {
+	            setStepStatus("pdf", "error");
+	            failSubmitModal("Generating PDF", `PDF generation failed: ${err.message}`);
+	            setIsSubmitting(false);
+	            return;
+	        }
 
-			const hasExternalPdfs =
-				pdfGroups.enclosures.length > 0 ||
-				pdfGroups.supporting.length > 0 ||
-				pdfGroups.testReports.length > 0 ||
-				pdfGroups.attachments.length > 0;
+	        const hasExternalPdfs =
+	            pdfGroups.enclosures.length > 0 ||
+	            pdfGroups.supporting.length > 0 ||
+	            pdfGroups.testReports.length > 0 ||
+	            pdfGroups.attachments.length > 0;
 
-			const pdfBlob = hasExternalPdfs
-				? await mergeWithExternalPdfs(doc, pdfGroups)
-				: doc.output("blob");
+	        const pdfBlob = hasExternalPdfs
+	            ? await mergeWithExternalPdfs(doc, pdfGroups)
+	            : doc.output("blob");
 
-			setStepStatus("pdf", "done");
-			setStepStatus("upload", "active");
+	        setStepStatus("pdf", "done");
+	        setStepStatus("upload", "active");
 
-			if (!isEngineer) {
-				// ---------------- Contractor flow ----------------
-				const pdfFormData = new FormData();
-				pdfFormData.append("pdf", pdfBlob, `${rfiData?.id}.pdf`);
-				pdfFormData.append("rfiId", rfiData?.id);
+	        if (!isEngineer) {
+	            // ---------------- Contractor flow ----------------
+	            const pdfFormData = new FormData();
+	            pdfFormData.append("pdf", pdfBlob, `${rfiData?.id}.pdf`);
+	            pdfFormData.append("rfiId", rfiData?.id);
 
-				let uploadRes;
-				try {
-					uploadRes = await uploadWithRetry(
-						`${API_BASE_URL}/rfi/uploadPdfContractor`, pdfFormData, "uploadPdfContractor"
-					);
-				} catch (err) {
-					setStepStatus("upload", "error");
-					if (err.isSessionExpired) {
-						failSubmitModal("Session", "Your session expired during submission. Please log in again.");
-					} else if (err.isNetworkError) {
-						failSubmitModal("Upload Inspection Pdf", "Poor internet connection while uploading Inspection Pdf. Please retry.");
-					} else {
-						failSubmitModal("Upload Inspection Pdf", `Upload Inspection Pdf failed: ${err.message}`);
-					}
-					setIsSubmitting(false);
-					return;
-				}
-				if (!uploadRes.ok) {
-					setStepStatus("upload", "error");
-					failSubmitModal("Upload Inspection Pdf", "Failed to upload Inspection Pdf. Please retry.");
-					setIsSubmitting(false);
-					return;
-				}
-				setStepStatus("upload", "done");
-				setStepStatus("stamp", "active");
+	            let uploadRes;
+	            try {
+	                uploadRes = await uploadWithRetry(
+	                    `${API_BASE_URL}/rfi/uploadPdfContractor`, pdfFormData, "uploadPdfContractor"
+	                );
+	            } catch (err) {
+	                setStepStatus("upload", "error");
+	                if (err.isSessionExpired) {
+	                    failSubmitModal("Session", "Your session expired during submission. Please log in again.");
+	                } else if (err.isNetworkError) {
+	                    failSubmitModal("Upload Inspection Pdf", "Poor internet connection while uploading Inspection Pdf. Please retry.");
+	                } else {
+	                    failSubmitModal("Upload Inspection Pdf", `Upload Inspection Pdf failed: ${err.message}`);
+	                }
+	                setIsSubmitting(false);
+	                return;
+	            }
+	            if (!uploadRes.ok) {
+	                setStepStatus("upload", "error");
+	                failSubmitModal("Upload Inspection Pdf", "Failed to upload Inspection Pdf. Please retry.");
+	                setIsSubmitting(false);
+	                return;
+	            }
+	            setStepStatus("upload", "done");
+	            setStepStatus("stamp", "active");
 
-				const formData1 = new FormData();
-				formData1.append("rfiId", rfiData?.id);
-				formData1.append("txnId", generateUniqueTxnId());
+	            const formData1 = new FormData();
+	            formData1.append("rfiId", rfiData?.id);
+	            formData1.append("txnId", generateUniqueTxnId());
 
-				let stampRes;
-				try {
-					stampRes = await fetchWithTimeout(`${API_BASE_URL}/rfi/stampPdfFromXml`, {
-						method: "POST", body: formData1, credentials: "include",
-					});
-				} catch (err) {
-					setStepStatus("stamp", "error");
-					if (err.isSessionExpired) {
-						failSubmitModal("Session", "Your session expired during submission. Please log in again.");
-					} else if (err.isNetworkError) {
-						failSubmitModal("E-Sign / Stamping", "Poor internet connection during e-sign. Please retry.");
-					} else {
-						failSubmitModal("E-Sign / Stamping", `E-sign step failed: ${err.message}`);
-					}
-					setIsSubmitting(false);
-					return;
-				}
-				if (!stampRes.ok) {
-					const errorText = await stampRes.text().catch(() => "");
-					setStepStatus("stamp", "error");
-					failSubmitModal("E-Sign / Stamping", `E-sign failed: ${errorText || stampRes.status}`);
-					setIsSubmitting(false);
-					return;
-				}
-				setStepStatus("stamp", "done");
-				setStepStatus("final", "active");
+	            let stampRes;
+	            try {
+	                stampRes = await fetchWithTimeout(`${API_BASE_URL}/rfi/stampPdfFromXml`, {
+	                    method: "POST", body: formData1, credentials: "include",
+	                });
+	            } catch (err) {
+	                setStepStatus("stamp", "error");
+	                if (err.isSessionExpired) {
+	                    failSubmitModal("Session", "Your session expired during submission. Please log in again.");
+	                } else if (err.isNetworkError) {
+	                    failSubmitModal("E-Sign / Stamping", "Poor internet connection during e-sign. Please retry.");
+	                } else {
+	                    failSubmitModal("E-Sign / Stamping", `E-sign step failed: ${err.message}`);
+	                }
+	                setIsSubmitting(false);
+	                return;
+	            }
+	            if (!stampRes.ok) {
+	                const errorText = await stampRes.text().catch(() => "");
+	                setStepStatus("stamp", "error");
+	                failSubmitModal("E-Sign / Stamping", `E-sign failed: ${errorText || stampRes.status}`);
+	                setIsSubmitting(false);
+	                return;
+	            }
+	            setStepStatus("stamp", "done");
+	            setStepStatus("final", "active");
 
-				let resCon;
-				try {
-					resCon = await fetchWithTimeout(`${API_BASE_URL}/rfi/finalSubmit`, {
-						method: "POST", body: formData, credentials: "include",
-					});
-				} catch (err) {
-					setStepStatus("final", "error");
-					if (err.isSessionExpired) {
-						failSubmitModal("Session", "Your session expired during submission. Earlier steps (upload/e-sign) completed, but final submit did not. Please log in again and retry.");
-					} else if (err.isNetworkError) {
-						failSubmitModal("Final submit", "Poor internet connection. PDF was uploaded and signed, but final submit did not go through — please retry.");
-					} else {
-						failSubmitModal("Final submit", `Final submit error: ${err.message}`);
-					}
-					setIsSubmitting(false);
-					return;
-				}
-				if (!resCon.ok) {
-					const errText = await resCon.text().catch(() => "");
-					setStepStatus("final", "error");
-					failSubmitModal("Final submit", `Final submit failed: ${errText || resCon.status}`);
-					setIsSubmitting(false);
-					return;
-				}
-				setStepStatus("final", "done");
-				finishSubmitModal();
-				setIsSubmitting(false);
+	            let resCon;
+	            try {
+	                resCon = await fetchWithTimeout(`${API_BASE_URL}/rfi/finalSubmit`, {
+	                    method: "POST", body: formData, credentials: "include",
+	                });
+	            } catch (err) {
+	                setStepStatus("final", "error");
+	                if (err.isSessionExpired) {
+	                    failSubmitModal("Session", "Your session expired during submission. Earlier steps (upload/e-sign) completed, but final submit did not. Please log in again and retry.");
+	                } else if (err.isNetworkError) {
+	                    failSubmitModal("Final submit", "Poor internet connection. PDF was uploaded and signed, but final submit did not go through — please retry.");
+	                } else {
+	                    failSubmitModal("Final submit", `Final submit error: ${err.message}`);
+	                }
+	                setIsSubmitting(false);
+	                return;
+	            }
+	            if (!resCon.ok) {
+	                const errText = await resCon.text().catch(() => "");
+	                setStepStatus("final", "error");
+	                failSubmitModal("Final submit", `Final submit failed: ${errText || resCon.status}`);
+	                setIsSubmitting(false);
+	                return;
+	            }
+	            setStepStatus("final", "done");
+	            finishSubmitModal();
+	            setIsSubmitting(false);
 
-			} else {
-				// ---------------- Engineer flow (not rectification) ----------------
-				const pdfFormData = new FormData();
-				pdfFormData.append("inspectionStatus", (effectiveStatus || "").trim());
-				pdfFormData.append("engineerRemarks", engineerRemarks || "");
-				pdfFormData.append("pdf", pdfBlob, `${rfiData?.id}.pdf`);
-				pdfFormData.append("rfiId", rfiData?.id);
+	        } else {
+	            // ---------------- Engineer flow (not rectification) ----------------
+	            const pdfFormData = new FormData();
+	            pdfFormData.append("inspectionStatus", (effectiveStatus || "").trim());
+	            pdfFormData.append("engineerRemarks", engineerRemarks || "");
+	            pdfFormData.append("pdf", pdfBlob, `${rfiData?.id}.pdf`);
+	            pdfFormData.append("rfiId", rfiData?.id);
 
-				let uploadRes;
-				try {
-					uploadRes = await uploadWithRetry(
-						`${API_BASE_URL}/rfi/rfi/uploadPdf/Engg`, pdfFormData, "uploadPdf/Engg"
-					);
-				} catch (err) {
-					setStepStatus("upload", "error");
-					if (err.isSessionExpired) {
-						failSubmitModal("Session", "Your session expired during submission. Please log in again.");
-					} else if (err.isNetworkError) {
-						failSubmitModal("Upload Inspection Pdf", "Poor internet connection while uploading Inspection Pdf. Please retry.");
-					} else {
-						failSubmitModal("Upload Inspection Pdf", `Upload Inspection Pdf failed: ${err.message}`);
-					}
-					setIsSubmitting(false);
-					return;
-				}
-				if (!uploadRes.ok) {
-					setStepStatus("upload", "error");
-					failSubmitModal("Upload Inspection Pdf", "Failed to upload Inspection Pdf. Please retry.");
-					setIsSubmitting(false);
-					return;
-				}
-				setStepStatus("upload", "done");
-				setStepStatus("stamp", "active");
+	            let uploadRes;
+	            try {
+	                uploadRes = await uploadWithRetry(
+	                    `${API_BASE_URL}/rfi/rfi/uploadPdf/Engg`, pdfFormData, "uploadPdf/Engg"
+	                );
+	            } catch (err) {
+	                setStepStatus("upload", "error");
+	                if (err.isSessionExpired) {
+	                    failSubmitModal("Session", "Your session expired during submission. Please log in again.");
+	                } else if (err.isNetworkError) {
+	                    failSubmitModal("Upload Inspection Pdf", "Poor internet connection while uploading Inspection Pdf. Please retry.");
+	                } else {
+	                    failSubmitModal("Upload Inspection Pdf", `Upload Inspection Pdf failed: ${err.message}`);
+	                }
+	                setIsSubmitting(false);
+	                return;
+	            }
+	            if (!uploadRes.ok) {
+	                setStepStatus("upload", "error");
+	                failSubmitModal("Upload Inspection Pdf", "Failed to upload Inspection Pdf. Please retry.");
+	                setIsSubmitting(false);
+	                return;
+	            }
+	            setStepStatus("upload", "done");
+	            setStepStatus("stamp", "active");
 
-				const formData1 = new FormData();
-				formData1.append("rfiId", rfiData?.id);
+	            const formData1 = new FormData();
+	            formData1.append("rfiId", rfiData?.id);
 
-				let stampRes, stampData;
-				try {
-					stampRes = await fetchWithTimeout(`${API_BASE_URL}/rfi/stampEnggPdfFromXml`, {
-						method: "POST", body: formData1, credentials: "include",
-					});
-					stampData = await stampRes.json();
-				} catch (err) {
-					setStepStatus("stamp", "error");
-					if (err.isSessionExpired) {
-						failSubmitModal("Session", "Your session expired during submission. Please log in again.");
-					} else if (err.isNetworkError) {
-						failSubmitModal("E-Sign / Stamping", "Poor internet connection during e-sign. Please retry.");
-					} else {
-						failSubmitModal("E-Sign / Stamping", `E-sign step failed: ${err.message}`);
-					}
-					setIsSubmitting(false);
-					return;
-				}
-				if (!stampRes.ok || stampData?.status === "error") {
-					setStepStatus("stamp", "error");
-					failSubmitModal("E-Sign / Stamping", `E-sign failed: ${stampData?.message || "Unknown error"}`);
-					setIsSubmitting(false);
-					return;
-				}
-				setStepStatus("stamp", "done");
-				setStepStatus("final", "active");
+	            let stampRes, stampData;
+	            try {
+	                stampRes = await fetchWithTimeout(`${API_BASE_URL}/rfi/stampEnggPdfFromXml`, {
+	                    method: "POST", body: formData1, credentials: "include",
+	                });
+	                stampData = await stampRes.json();
+	            } catch (err) {
+	                setStepStatus("stamp", "error");
+	                if (err.isSessionExpired) {
+	                    failSubmitModal("Session", "Your session expired during submission. Please log in again.");
+	                } else if (err.isNetworkError) {
+	                    failSubmitModal("E-Sign / Stamping", "Poor internet connection during e-sign. Please retry.");
+	                } else {
+	                    failSubmitModal("E-Sign / Stamping", `E-sign step failed: ${err.message}`);
+	                }
+	                setIsSubmitting(false);
+	                return;
+	            }
+	            if (!stampRes.ok || stampData?.status === "error") {
+	                setStepStatus("stamp", "error");
+	                failSubmitModal("E-Sign / Stamping", `E-sign failed: ${stampData?.message || "Unknown error"}`);
+	                setIsSubmitting(false);
+	                return;
+	            }
+	            setStepStatus("stamp", "done");
+	            setStepStatus("final", "active");
 
-				let resEngg;
-				try {
-					resEngg = await fetchWithTimeout(`${API_BASE_URL}/rfi/finalSubmit`, {
-						method: "POST", body: formData, credentials: "include",
-					});
-				} catch (err) {
-					setStepStatus("final", "error");
-					if (err.isSessionExpired) {
-						failSubmitModal("Session", "Your session expired during submission. Earlier steps (upload/e-sign) completed, but final submit did not. Please log in again and retry.");
-					} else if (err.isNetworkError) {
-						failSubmitModal("Final submit", "Poor internet connection. PDF was uploaded and signed, but final submit did not go through — please retry.");
-					} else {
-						failSubmitModal("Final submit", `Final submit error: ${err.message}`);
-					}
-					setIsSubmitting(false);
-					return;
-				}
-				if (!resEngg.ok) {
-					const errText = await resEngg.text().catch(() => "");
-					setStepStatus("final", "error");
-					failSubmitModal("Final submit", `Final submit failed: ${errText || resEngg.status}`);
-					setIsSubmitting(false);
-					return;
-				}
+	            let resEngg;
+	            try {
+	                resEngg = await fetchWithTimeout(`${API_BASE_URL}/rfi/finalSubmit`, {
+	                    method: "POST", body: formData, credentials: "include",
+	                });
+	            } catch (err) {
+	                setStepStatus("final", "error");
+	                if (err.isSessionExpired) {
+	                    failSubmitModal("Session", "Your session expired during submission. Earlier steps (upload/e-sign) completed, but final submit did not. Please log in again and retry.");
+	                } else if (err.isNetworkError) {
+	                    failSubmitModal("Final submit", "Poor internet connection. PDF was uploaded and signed, but final submit did not go through — please retry.");
+	                } else {
+	                    failSubmitModal("Final submit", `Final submit error: ${err.message}`);
+	                }
+	                setIsSubmitting(false);
+	                return;
+	            }
+	            if (!resEngg.ok) {
+	                const errText = await resEngg.text().catch(() => "");
+	                setStepStatus("final", "error");
+	                failSubmitModal("Final submit", `Final submit failed: ${errText || resEngg.status}`);
+	                setIsSubmitting(false);
+	                return;
+	            }
 
-				setStepStatus("final", "done");
-				finishSubmitModal();
-				setIsSubmitting(false);
-				navigate("/rfi/inspection");
-			}
+	            setStepStatus("final", "done");
+	            finishSubmitModal();
+	            setIsSubmitting(false);
+	            navigate("/rfi/inspection");
+	        }
 
-		} catch (err) {
-			failSubmitModal("Submission", err.message?.includes("fetch")
-				? "Poor internet connection. Please retry."
-				: `Submission failed: ${err.message}`);
-			setIsSubmitting(false);
-		}
+	    } catch (err) {
+	        failSubmitModal("Submission", err.message?.includes("fetch")
+	            ? "Poor internet connection. Please retry."
+	            : `Submission failed: ${err.message}`);
+	        setIsSubmitting(false);
+	    }
 	};
 
 	function showConfirmationModal(message) {
@@ -2658,9 +2967,6 @@ export default function InspectionForm() {
 
 					setSelfieImage(latestInspection.selfiePath || null);
 					setTestReportFile(latestInspection.testSiteDocuments || null);
-					setInspectionStatus(latestInspection.inspectionStatus || null);
-					//					setTestInLab(latestInspection.testInsiteLab || null);
-					//					setEngineerRemarks(latestInspection.engineerRemarks || "");
 					setSupportingFiles(latestInspection.supportingFiles || []);
 					setSupportingDescriptions(latestInspection.supportingDescriptions || []);
 
@@ -4540,37 +4846,37 @@ export default function InspectionForm() {
 
 									</div>
 
-								        {(testInLab === "Rejected" || testInLab === "Returned_For_Rectification" || engineerRemarks) && (
-								            <div className="engineer-remarks">
-								                <label>Remarks By Client <spam className="red">*</spam></label>
-								                <textarea
-								                    value={engineerRemarks}
-								                    onChange={(e) => {
-								                        if (e.target.value.length <= 1000) {
-								                            setEngineerRemarks(e.target.value);
-								                        }
-								                    }}
-								                    placeholder="Enter remarks"
-								                    className="comments-textarea"
-								                    disabled={getDisabled() || !isEngineer}
-								                />
-								                <div
-								                    style={{
-								                        position: "absolute",
-								                        top: "8px",
-								                        right: "12px",
-								                        fontSize: "12px",
-								                        color: engineerRemarks.length >= 1000 ? "red" : "#888",
-								                        pointerEvents: "none",
-								                        backgroundColor: "white",
-								                        padding: "0 4px",
-								                        borderRadius: "4px",
-								                    }}
-								                >
-								                    {1000 - (engineerRemarks?.length || 0)} limit
-								                </div>
-								            </div>
-								        )}
+									{(inspectionStatus === "Rejected" || inspectionStatus === "Returned_For_Rectification" || engineerRemarks) && (
+									    <div className="engineer-remarks">
+									        <label>Remarks By Client <span className="red">*</span></label>
+									        <textarea
+									            value={engineerRemarks}
+									            onChange={(e) => {
+									                if (e.target.value.length <= 1000) {
+									                    setEngineerRemarks(e.target.value);
+									                }
+									            }}
+									            placeholder="Enter remarks"
+									            className="comments-textarea"
+									            disabled={getDisabled() || !isEngineer}
+									        />
+									        <div
+									            style={{
+									                position: "absolute",
+									                top: "8px",
+									                right: "12px",
+									                fontSize: "12px",
+									                color: engineerRemarks.length >= 1000 ? "red" : "#888",
+									                pointerEvents: "none",
+									                backgroundColor: "white",
+									                padding: "0 4px",
+									                borderRadius: "4px",
+									            }}
+									        >
+									            {1000 - (engineerRemarks?.length || 0)} limit
+									        </div>
+									    </div>
+									)}
 								    </div>
 								</div>
 
