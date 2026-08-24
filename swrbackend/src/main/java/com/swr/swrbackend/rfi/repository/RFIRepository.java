@@ -192,11 +192,11 @@ public interface RFIRepository extends JpaRepository<RFI, Long> {
 	            'DD-MM-YYYY HH24:MI'
 	        ) AS contractorSubmittedOn,
 
-	        ico.inspection_status AS inspectionStatus,
+	        ico.test_insite_lab AS inspectionStatus,
 
 	        r.status AS status,
 
-	        ic.test_insite_lab AS approvalStatus,
+	        ic.inspection_status AS approvalStatus,
 
 	        rv.action AS validationStatus,
 
@@ -284,67 +284,46 @@ public interface RFIRepository extends JpaRepository<RFI, Long> {
 
 	        ON TRUE
 
-	    /*
-	     * ==========================
-	     * CONTRACTOR INSPECTION
-	     * ==========================
-	     */
-	    LEFT JOIN LATERAL (
-
-	        SELECT
-
-	            d.site_image,
-
-	            d.inspection_status,
-
-	            d.post_test_report_path,
-
-	            d.inspection_date,
-
-	            d.time_of_inspection
-
-	        FROM rfi_inspection_details d
-
-	        WHERE d.rfi_id_fk = r.id
-
-	          AND d.uploaded_by != 'Engg'
-
-	        ORDER BY d.id DESC
-
-	        LIMIT 1
-
-	    ) ico
-
-	        ON TRUE
-
-	    /*
-	     * ==========================
-	     * ENGINEER INSPECTION
-	     * ==========================
-	     */
-	    LEFT JOIN LATERAL (
-
-	        SELECT
-
-	            d.site_image,
-
-	            d.test_insite_lab,
-
-	            d.post_test_report_path
-
-	        FROM rfi_inspection_details d
-
-	        WHERE d.rfi_id_fk = r.id
-
-	          AND d.uploaded_by = 'Engg'
-
-	        ORDER BY d.id DESC
-
-	        LIMIT 1
-
-	    ) ic
-
-	        ON TRUE
+			/* ==========================
+			 * CONTRACTOR INSPECTION
+			 * ==========================
+			 */
+			
+			LEFT JOIN LATERAL (
+			    SELECT
+			        d.site_image,
+			        d.inspection_status,
+			        d.test_insite_lab,
+			        d.post_test_report_path,
+			        d.inspection_date,
+			        d.time_of_inspection
+			    FROM rfi_inspection_details d
+			    WHERE d.rfi_id_fk = r.id
+			      AND d.uploaded_by != 'Engg'
+			    ORDER BY d.id DESC
+			    LIMIT 1
+			) ico
+			    ON TRUE
+			
+			
+			/* ==========================
+			 * ENGINEER INSPECTION
+			 * ==========================
+			 */
+			
+			LEFT JOIN LATERAL (
+			    SELECT
+			        d.site_image,
+			        d.test_insite_lab,
+			        d.inspection_status,
+			        d.post_test_report_path
+			    FROM rfi_inspection_details d
+			    WHERE d.rfi_id_fk = r.id
+			      AND d.uploaded_by = 'Engg'
+			    ORDER BY d.id DESC
+			    LIMIT 1
+			) ic
+			    ON TRUE
 
 	    /*
 	     * ==========================
