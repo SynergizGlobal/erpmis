@@ -1136,7 +1136,7 @@ export default function WorkRFI() {
     };
 	
 	function getActivityKey(a, idx) {
-	    const candidate = a.activity_id ?? a.activityId ?? a.p6_activity_id ?? a.id;
+	    const candidate = a.strip_chart_activity_id ?? a.activity_id ?? a.activityId ?? a.p6_activity_id ?? a.id;
 	    if (candidate === undefined || candidate === null || candidate === "") {
 	        // eslint-disable-next-line no-console
 	        console.warn(
@@ -1253,18 +1253,22 @@ export default function WorkRFI() {
                                 <label>
                                     Element {!showsAdditionalChainage && <Required />}
                                 </label>
-                                <select
-                                    value={form.element}
-                                    onChange={e => handleChange("element", e.target.value)}
-                                    disabled={!form.component || showsAdditionalChainage}
-                                >
-                                    <option value="">Select Element...</option>
-                                    {elements.map(el => (
-                                        <option key={el.strip_chart_component_id} value={el.strip_chart_component_id}>
-                                            {el.strip_chart_component_id}
-                                        </option>
-                                    ))}
-                                </select>
+								<select
+								    value={form.structureId ?? ""}
+								    onChange={e => handleChange("structureId", e.target.value)}
+								    disabled={!form.structureType}
+								>
+								    <option value="">Select Structure...</option>
+
+								    {structures.map(s => (
+								        <option
+								            key={s.strip_chart_structure_id_fk}
+								            value={String(s.strip_chart_structure_id_fk)}
+								        >
+								            {s.strip_chart_structure_id_fk}
+								        </option>
+								    ))}
+								</select>
                             </div>
                         </div>
                     )}
