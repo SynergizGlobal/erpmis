@@ -12,12 +12,17 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.sql.Types;
 
 import javax.sql.DataSource;
 
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.xssf.usermodel.XSSFRow;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
@@ -3450,5 +3455,449 @@ public class DesignRepository implements IDesignRepo {
 		    return objsList;
 		}
 		
-	}
+		//-------------------------------------------------------------------------------------------------
+		
+		@Override
+		public List<Design> getDesignsForExport(Design obj) throws Exception {
+		    List<Design> objsList = null;
+		    try {
+		        String qry = "select design_id, design_seq_id, d.project_id_fk, p.project_name, d.contract_id_fk, " +
+		                "d.department_id_fk, d.hod, d.dy_hod, d.prepared_by_id_fk, d.consultant_contract_id_fk, " +
+		                "d.proof_consultant_contract_id_fk, d.structure_type_fk, d.structure_id_fk, d.component, " +
+		                "d.drawing_type_fk, d.approval_authority_fk, d.approving_railway, " +
+		                "TO_CHAR(d.required_date,'DD-MM-YYYY') AS required_date, " +
+		                "TO_CHAR(d.gfc_released,'DD-MM-YYYY') AS gfc_released, " +
+		                "d.drawing_title, d.contractor_drawing_no, d.mrvc_drawing_no, d.division_drawing_no, d.hq_drawing_no, " +
+		                "d.remarks, \"3pvc\" as threepvc " +
+		                "from design d " +
+		                "LEFT OUTER JOIN project p ON d.project_id_fk = p.project_id " +
+		                "where design_id is not null ";
+
+		        int arrSize = 0;
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) { qry += " and d.project_id_fk = ?"; arrSize++; }
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) { qry += " and d.contract_id_fk = ?"; arrSize++; }
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_type_fk())) { qry += " and d.structure_type_fk = ?"; arrSize++; }
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDrawing_type_fk())) { qry += " and d.drawing_type_fk = ?"; arrSize++; }
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getSearchStr())) {
+		            qry += " and (d.contract_id_fk ilike ? or d.drawing_title ilike ? or d.structure_type_fk ilike ? " +
+		                   "or d.drawing_type_fk ilike ? or d.contractor_drawing_no ilike ? or d.mrvc_drawing_no ilike ? " +
+		                   "or d.division_drawing_no ilike ? or d.hq_drawing_no ilike ? or d.design_seq_id ilike ?)";
+		            arrSize += 9;
+		        }
+		        qry += " order by design_id asc";
+
+		        Object[] pValues = new Object[arrSize];
+		        int i = 0;
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) pValues[i++] = obj.getProject_id_fk();
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) pValues[i++] = obj.getContract_id_fk();
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_type_fk())) pValues[i++] = obj.getStructure_type_fk();
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDrawing_type_fk())) pValues[i++] = obj.getDrawing_type_fk();
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getSearchStr())) {
+		            for (int k = 0; k < 9; k++) pValues[i++] = "%" + obj.getSearchStr() + "%";
+		        }
+
+		        objsList = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<Design>(Design.class));
+		    } catch (Exception e) {
+		        throw new Exception(e);
+		    }
+		    return objsList;
+		}
+
+		@Override
+		public List<Design> getDesignStatusForExport(Design obj) throws Exception {
+		    List<Design> objsList = null;
+		    try {
+		    	   String qry = "select ds.id, ds.design_id_fk, d.design_seq_id, ds.drawing_no, ds.stage_fk, " +
+		                   "ds.submitted_by_authority AS submitted_by_authority_disp, " +
+		                   "ds.submitted_by_department AS submitted_by_department_disp, " +
+		                   "ds.submitted_by_official AS submitted_by_official_disp, " +
+		                   "ds.submitted_to_authority AS submitted_to_authority_disp, " +
+		                   "ds.submitted_to_department AS submitted_to_department_disp, " +
+		                   "ds.submitted_to_official AS submitted_to_official_disp, " +
+		                   "TO_CHAR(ds.submitted_date,'DD-MM-YYYY') AS submitted_date, " +
+		                   "ds.submssion_purpose AS submission_purpose, ds.correspondence, ds.remarks, " +
+		                   "ds.latest AS latest_disp, ds.upload_file " +
+		                   "from design_status ds " +
+		                   "LEFT OUTER JOIN design d ON ds.design_id_fk = d.design_id " +
+		                   "where ds.id is not null ";
+
+		        int arrSize = 0;
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) { qry += " and d.project_id_fk = ?"; arrSize++; }
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) { qry += " and d.contract_id_fk = ?"; arrSize++; }
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_type_fk())) { qry += " and d.structure_type_fk = ?"; arrSize++; }
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDrawing_type_fk())) { qry += " and d.drawing_type_fk = ?"; arrSize++; }
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getSearchStr())) {
+		            qry += " and (d.contract_id_fk ilike ? or d.drawing_title ilike ? or d.structure_type_fk ilike ? " +
+		                   "or d.drawing_type_fk ilike ? or d.contractor_drawing_no ilike ? or d.mrvc_drawing_no ilike ? " +
+		                   "or d.division_drawing_no ilike ? or d.hq_drawing_no ilike ? or d.design_seq_id ilike ?)";
+		            arrSize += 9;
+		        }
+		        qry += " order by d.design_id asc, ds.id asc";
+
+		        Object[] pValues = new Object[arrSize];
+		        int i = 0;
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) pValues[i++] = obj.getProject_id_fk();
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) pValues[i++] = obj.getContract_id_fk();
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_type_fk())) pValues[i++] = obj.getStructure_type_fk();
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDrawing_type_fk())) pValues[i++] = obj.getDrawing_type_fk();
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getSearchStr())) {
+		            for (int k = 0; k < 9; k++) pValues[i++] = "%" + obj.getSearchStr() + "%";
+		        }
+
+		        objsList = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<Design>(Design.class));
+		    } catch (Exception e) {
+		        throw new Exception(e);
+		    }
+		    return objsList;
+		}
+		
+		private String findDesignIdBySeqId(String designSeqId) {
+		    try {
+		        String qry = "select design_id from design where design_seq_id = ?";
+		        return jdbcTemplate.queryForObject(qry, new Object[]{designSeqId}, String.class);
+		    } catch (Exception e) {
+		        return null;
+		    }
+		}
+
+		private String convertToSqlDate(String ddMMyyyy) {
+		    if (StringUtils.isEmpty(ddMMyyyy)) return null;
+		    try {
+		        SimpleDateFormat in = new SimpleDateFormat("dd-MM-yyyy");
+		        in.setLenient(false);
+		        Date d = in.parse(ddMMyyyy.trim());
+		        return new SimpleDateFormat("yyyy-MM-dd").format(d);
+		    } catch (Exception e) {
+		        return null;
+		    }
+		}
+//---------------------------------------------------------------------------------------------------------------------------		
+
+		@Override
+		public Map<String, Integer> uploadDesignsFromExcel(MultipartFile file) throws Exception {
+		    int designsInserted = 0;
+		    int designsUpdated = 0;
+		    int statusRowsInserted = 0;
+
+		    TransactionDefinition def = new DefaultTransactionDefinition();
+		    TransactionStatus status = transactionManager.getTransaction(def);
+
+		    try {
+		        XSSFWorkbook workbook = new XSSFWorkbook(file.getInputStream());
+		        XSSFSheet designSheet = workbook.getSheetAt(0);
+		        XSSFSheet statusSheet = workbook.getNumberOfSheets() > 1 ? workbook.getSheetAt(1) : null;
+		        DataFormatter formatter = new DataFormatter();
+		        NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(dataSource);
+
+		        // Sl.No -> generated/matched design_id (only populated for template-style rows,
+		        // i.e. rows with no seqId yet). Used only to link fresh inserts to their status rows.
+		        Map<String, String> designIdBySlNo = new java.util.LinkedHashMap<>();
+		        // design_seq_id -> design_id (populated for every row, export or template, once resolved).
+		        // Used to link status rows for rows that DO have a seqId (export/update case).
+		        Map<String, String> designIdBySeqId = new java.util.LinkedHashMap<>();
+
+		        // ===== Sheet 1: Design =====
+		        if (designSheet != null) {
+		            Map<String, Integer> h = buildSimpleHeaderMap(designSheet, formatter, 0);
+		            // Detect which file this is: export writes "SWRPMISDrawingno." in col 0,
+		            // the fresh template writes "Sl.No" in col 0. Either header may be present;
+		            // read whichever exists so both file types work through the same parser.
+		            boolean hasSlNoCol = h.containsKey("Sl.No");
+		            boolean hasSeqIdCol = h.containsKey("SWRPMISDrawingno.");
+
+		            for (int i = 1; i <= designSheet.getLastRowNum(); i++) {
+		                XSSFRow row = designSheet.getRow(i);
+		                if (row == null) continue;
+
+		                String slNo = hasSlNoCol ? getByHeader(h, formatter, row, "Sl.No") : String.valueOf(i); // fallback: row number
+		                String drawingTitle = getByHeader(h, formatter, row, "Drawing Title");
+		                if (StringUtils.isEmpty(drawingTitle)) continue;
+
+		                String seqId = hasSeqIdCol ? getByHeader(h, formatter, row, "SWRPMISDrawingno.") : ""; // blank = insert, filled = update
+
+		                String projectCell = getByHeader(h, formatter, row, "Project");
+		                String projectId = stripExcelIdPrefix(projectCell); // should strip "P03 - Sidhi..." down to "P03"
+
+		                String contractCell = getByHeader(h, formatter, row, "Contract");
+		                String structureTypeName = getByHeader(h, formatter, row, "Structure Type");
+		                String structureCell = getByHeader(h, formatter, row, "Structure");
+
+		                Design d = new Design();
+		                d.setProject_id_fk(projectId);
+		                d.setContract_id_fk(resolveContractId(projectId, contractCell));
+		                d.setApproving_railway(getByHeader(h, formatter, row, "Approving Railway"));
+		                d.setStructure_type_fk(structureTypeName); // stored as plain text, no FK resolution needed
+		                d.setStructure_id_fk(resolveStructureId(projectId, structureTypeName, structureCell));
+		                d.setComponent(getByHeader(h, formatter, row, "Component"));
+		                d.setPrepared_by_id_fk(getByHeader(h, formatter, row, "Prepared By"));
+		                d.setConsultant_contract_id_fk(getByHeader(h, formatter, row, "Consultant"));
+		                d.setProof_consultant_contract_id_fk(getByHeader(h, formatter, row, "Proof Consultant"));
+		                d.setThreepvc(getByHeader(h, formatter, row, "3PVC"));
+		                d.setDrawing_type_fk(getByHeader(h, formatter, row, "Drawing Type"));
+		                d.setApproval_authority_fk(getByHeader(h, formatter, row, "Approval Authority"));
+		                d.setRequired_date(getDateByHeader(h, formatter, row, "Required Date"));
+		                d.setGfc_released(getDateByHeader(h, formatter, row, "GFC Release Date"));
+		                d.setDrawing_title(drawingTitle);
+		                d.setContractor_drawing_no(getByHeader(h, formatter, row, "Agency Drawing No"));
+		                d.setMrvc_drawing_no(getByHeader(h, formatter, row, "SWR Drawing No"));
+		                d.setDivision_drawing_no(getByHeader(h, formatter, row, "Divisional Drawing No"));
+		                d.setHq_drawing_no(getByHeader(h, formatter, row, "HQ Drawing No"));
+		                d.setRemarks(getByHeader(h, formatter, row, "Remarks"));
+
+		                String existingDesignId = !StringUtils.isEmpty(seqId) ? findDesignIdBySeqId(seqId) : null;
+
+		                if (existingDesignId != null) {
+		                    // ===== UPDATE =====
+		                    d.setDesign_id(existingDesignId);
+		                    String updQry = "UPDATE design SET contract_id_fk=:contract_id_fk, structure_type_fk=:structure_type_fk, " +
+		                    		"structure_id_fk=:structure_id_fk, component=:component, prepared_by_id_fk=:prepared_by_id_fk, consultant_contract_id_fk=:consultant_contract_id_fk, " +
+		                            "proof_consultant_contract_id_fk=:proof_consultant_contract_id_fk, \"3pvc\"=:threepvc, " +
+		                            "drawing_type_fk=:drawing_type_fk, approval_authority_fk=:approval_authority_fk, " +
+		                            "approving_railway=:approving_railway, required_date=CAST(NULLIF(:required_date,'') AS date), " +
+		                            "gfc_released=CAST(NULLIF(:gfc_released,'') AS date), drawing_title=:drawing_title, " +
+		                            "contractor_drawing_no=:contractor_drawing_no, mrvc_drawing_no=:mrvc_drawing_no, " +
+		                            "division_drawing_no=:division_drawing_no, hq_drawing_no=:hq_drawing_no, remarks=:remarks, " +
+		                            "modified_date=CURRENT_TIMESTAMP " +
+		                            "WHERE design_id = CAST(:design_id AS integer)";
+		                    namedParamJdbcTemplate.update(updQry, new BeanPropertySqlParameterSource(d));
+		                    designsUpdated++;
+		                    designIdBySlNo.put(slNo.trim(), existingDesignId);
+		                    designIdBySeqId.put(seqId.trim(), existingDesignId);
+		                } else {
+		                	 System.out.println("🔍 DEBUG projectCell=[" + projectCell + "] stripped projectId=[" + projectId + "] d.project_id_fk=[" + d.getProject_id_fk() + "]");
+		                	    String newSeqId = getAutoGeneratedDesignId(d);
+		                    d.setDesign_seq_id(newSeqId);
+		                    String insQry = "INSERT INTO design (project_id_fk, contract_id_fk, structure_type_fk, structure_id_fk, component, prepared_by_id_fk, " +
+		                            "consultant_contract_id_fk, proof_consultant_contract_id_fk, \"3pvc\", drawing_type_fk, approval_authority_fk, " +
+		                            "approving_railway, required_date, gfc_released, drawing_title, contractor_drawing_no, mrvc_drawing_no, " +
+		                            "division_drawing_no, hq_drawing_no, remarks, design_seq_id) " +
+		                            "VALUES (:project_id_fk, :contract_id_fk, :structure_type_fk, :structure_id_fk, :component, :prepared_by_id_fk, " +
+		                            ":consultant_contract_id_fk, :proof_consultant_contract_id_fk, :threepvc, :drawing_type_fk, :approval_authority_fk, " +
+		                            ":approving_railway, CAST(NULLIF(:required_date,'') AS date), CAST(NULLIF(:gfc_released,'') AS date), :drawing_title, " +
+		                            ":contractor_drawing_no, :mrvc_drawing_no, :division_drawing_no, :hq_drawing_no, :remarks, :design_seq_id)";
+		                    KeyHolder keyHolder = new GeneratedKeyHolder();
+		                    namedParamJdbcTemplate.update(insQry, new BeanPropertySqlParameterSource(d), keyHolder, new String[]{"design_id"});
+		                    String newDesignId = String.valueOf(keyHolder.getKey().intValue());
+		                    designsInserted++;
+		                    designIdBySlNo.put(slNo.trim(), newDesignId);
+		                    designIdBySeqId.put(newSeqId.trim(), newDesignId);
+		                }
+		            }
+		        }
+
+		        // ===== Sheet 2: Design Status =====
+		        // Export writes "Design Sequence Id" in col 0 — link via designIdBySeqId (works for
+		        // every exported row, since they all have a real seqId already).
+		        // Template writes "Sl.No" in col 0 — link via designIdBySlNo (needed for fresh inserts,
+		        // which have no seqId yet at the time this sheet is being parsed... actually they DO
+		        // by now, since the Design sheet loop above already generated one — but Sl.No is what
+		        // the person filling the sheet actually typed, so that's the reliable key here).
+		        if (statusSheet != null && (!designIdBySlNo.isEmpty() || !designIdBySeqId.isEmpty())) {
+		            Map<String, Integer> h = buildSimpleHeaderMap(statusSheet, formatter, 0);
+		            boolean statusHasSlNoCol = h.containsKey("Sl.No");
+		            boolean statusHasSeqIdCol = h.containsKey("Design Sequence Id");
+
+		            String insStatusQry = "INSERT INTO design_status " +
+		                    "(design_id_fk, drawing_no, stage_fk, submitted_by_authority, submitted_by_department, submitted_by_official, " +
+		                    "submitted_to_authority, submitted_to_department, submitted_to_official, submssion_purpose, correspondence, " +
+		                    "submitted_date, remarks, latest, upload_file) " +
+		                    "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+
+		            // Delete existing status rows only for designs actually present in this upload (updates), leave others untouched
+		            java.util.Set<String> allTouchedDesignIds = new java.util.LinkedHashSet<>();
+		            allTouchedDesignIds.addAll(designIdBySlNo.values());
+		            allTouchedDesignIds.addAll(designIdBySeqId.values());
+		            for (String designId : allTouchedDesignIds) {
+		                jdbcTemplate.update("DELETE FROM design_status WHERE design_id_fk = ?", Integer.parseInt(designId));
+		            }
+
+		            for (int i = 1; i <= statusSheet.getLastRowNum(); i++) {
+		                XSSFRow row = statusSheet.getRow(i);
+		                if (row == null) continue;
+
+		                String drawingNo = getByHeader(h, formatter, row, "Drawing No");
+		                if (StringUtils.isEmpty(drawingNo)) continue;
+
+		                String designId = null;
+		                if (statusHasSeqIdCol) {
+		                    String seqIdKey = getByHeader(h, formatter, row, "Design Sequence Id").trim();
+		                    if (!StringUtils.isEmpty(seqIdKey)) designId = designIdBySeqId.get(seqIdKey);
+		                }
+		                if (designId == null && statusHasSlNoCol) {
+		                    String slNoKey = getByHeader(h, formatter, row, "Sl.No").trim();
+		                    if (!StringUtils.isEmpty(slNoKey)) designId = designIdBySlNo.get(slNoKey);
+		                }
+		                if (designId == null) continue; // no matching Design row — skip orphan
+
+		                String submittedByOrgName = getByHeader(h, formatter, row, "Submitted By Authority");
+		                String submittedByDeptName = getByHeader(h, formatter, row, "Submitted By Department");
+		                String submittedByOfficialName = getByHeader(h, formatter, row, "Submitted By Official");
+		                String submittedToOrgName = getByHeader(h, formatter, row, "Submitted To Authority");
+		                String submittedToDeptName = getByHeader(h, formatter, row, "Submitted To Department");
+		                String submittedToOfficialName = getByHeader(h, formatter, row, "Submitted To Official");
+
+		                java.sql.Date submittedDate = null;
+		                String rawDate = getDateByHeader(h, formatter, row, "Submitted Date");
+		                if (!StringUtils.isEmpty(rawDate)) submittedDate = java.sql.Date.valueOf(rawDate);
+
+		                jdbcTemplate.update(insStatusQry,
+		                        Integer.parseInt(designId),
+		                        Integer.parseInt(drawingNo),
+		                        getByHeader(h, formatter, row, "Stage"),
+		                        submittedByOrgName, // organisation is stored as plain text already (no FK), no resolution needed
+		                        resolveDepartmentCode(submittedByDeptName),
+		                        resolveUserId(submittedByOfficialName, submittedByDeptName),
+		                        submittedToOrgName,
+		                        resolveDepartmentCode(submittedToDeptName),
+		                        resolveUserId(submittedToOfficialName, submittedToDeptName),
+		                        getByHeader(h, formatter, row, "Purpose of Submission"),
+		                        getByHeader(h, formatter, row, "Correspondence"),
+		                        submittedDate,
+		                        getByHeader(h, formatter, row, "Remarks"),
+		                        "Yes".equalsIgnoreCase(getByHeader(h, formatter, row, "Latest")) ? "Yes" : "No",
+		                        null // upload_file — not handled via bulk Excel upload
+		                );
+		                statusRowsInserted++;
+		            }
+		        }
+
+		        workbook.close();
+		        transactionManager.commit(status);
+		    } catch (Exception e) {
+		        transactionManager.rollback(status);
+		        e.printStackTrace();
+		        throw new Exception(e);
+		    }
+
+		    Map<String, Integer> result = new java.util.HashMap<>();
+		    result.put("inserted", designsInserted);
+		    result.put("updated", designsUpdated);
+		    result.put("statusRows", statusRowsInserted);
+		    return result;
+		}
+
+		// ==================== NEW helpers — add these alongside the ones you already have ====================
+
+		/** Row 0 header text -> column index, for header-name lookup instead of fixed indices. */
+		private Map<String, Integer> buildSimpleHeaderMap(XSSFSheet sheet, DataFormatter formatter, int headerRowIdx) {
+		    Map<String, Integer> map = new java.util.HashMap<>();
+		    XSSFRow headerRow = sheet.getRow(headerRowIdx);
+		    if (headerRow == null) return map;
+		    for (int c = 0; c < headerRow.getLastCellNum(); c++) {
+		        String header = formatter.formatCellValue(headerRow.getCell(c)).trim();
+		        if (!StringUtils.isEmpty(header)) map.put(header, c);
+		    }
+		    return map;
+		}
+
+		private String getByHeader(Map<String, Integer> h, DataFormatter formatter, XSSFRow row, String headerName) {
+		    Integer col = h.get(headerName);
+		    if (col == null) return "";
+		    return formatter.formatCellValue(row.getCell(col)).trim();
+		}
+		
+		private String getDateByHeader(Map<String, Integer> h, DataFormatter formatter, XSSFRow row, String headerName) {
+		    Integer col = h.get(headerName);
+		    if (col == null) return "";
+		    org.apache.poi.ss.usermodel.Cell cell = row.getCell(col);
+		    if (cell == null) return "";
+
+		    if (cell.getCellType() == org.apache.poi.ss.usermodel.CellType.NUMERIC && org.apache.poi.ss.usermodel.DateUtil.isCellDateFormatted(cell)) {
+		        java.util.Date d = cell.getDateCellValue();
+		        if (d == null) return "";
+		        return new SimpleDateFormat("yyyy-MM-dd").format(d);
+		    }
+
+		    // Not a real date cell — treat as typed text and try known formats.
+		    String text = formatter.formatCellValue(cell).trim();
+		    if (StringUtils.isEmpty(text)) return "";
+		    String[] patterns = {"dd-MM-yyyy", "dd/MM/yyyy", "yyyy-MM-dd", "MM-dd-yyyy", "MM/dd/yyyy"};
+		    for (String pattern : patterns) {
+		        try {
+		            SimpleDateFormat in = new SimpleDateFormat(pattern);
+		            in.setLenient(false);
+		            java.util.Date d = in.parse(text);
+		            return new SimpleDateFormat("yyyy-MM-dd").format(d);
+		        } catch (Exception ignore) {}
+		    }
+		    return "";
+		}
+
+
+		/** Strips " - Name" suffix, leaving just the raw ID (used only for Project, which still shows "id - name"). */
+		private String stripExcelIdPrefix(String cellValue) {
+		    if (StringUtils.isEmpty(cellValue)) return cellValue;
+		    int dashIdx = cellValue.indexOf(" - ");
+		    return dashIdx >= 0 ? cellValue.substring(0, dashIdx).trim() : cellValue.trim();
+		}
+
+		/** Contract cell may be a raw contract_id (export) or a name (template dropdown) — try ID match first. */
+		private String resolveContractId(String projectId, String cellValue) {
+		    if (StringUtils.isEmpty(cellValue)) return null;
+		    try {
+		        String byId = "SELECT contract_id FROM contract WHERE contract_id = ? LIMIT 1";
+		        return jdbcTemplate.queryForObject(byId, new Object[]{cellValue}, String.class);
+		    } catch (Exception ignore) { /* not an id — fall through to name lookup */ }
+		    try {
+		        String byName = "SELECT contract_id FROM contract WHERE project_id_fk = ? " +
+		                "AND (contract_short_name = ? OR contract_name = ?) LIMIT 1";
+		        return jdbcTemplate.queryForObject(byName, new Object[]{projectId, cellValue, cellValue}, String.class);
+		    } catch (Exception e) {
+		        return null; // no match either way — left null rather than failing the whole row
+		    }
+		}
+
+		/** Structure cell may be a raw structure_id (export) or a name (template dropdown) — try ID match first. */
+		private String resolveStructureId(String projectId, String structureType, String cellValue) {
+		    if (StringUtils.isEmpty(cellValue)) return null;
+		    // structure_id is an integer column — only attempt the id-lookup when the
+		    // cell value is purely numeric, otherwise Postgres throws a type-mismatch
+		    // error that aborts the whole transaction (not just this one lookup).
+		    if (cellValue.trim().matches("\\d+")) {
+		        try {
+		            String byId = "SELECT structure_id FROM structure WHERE structure_id = ? LIMIT 1";
+		            return jdbcTemplate.queryForObject(byId, new Object[]{Integer.parseInt(cellValue.trim())}, String.class);
+		        } catch (Exception ignore) { /* not found by id — fall through to name lookup */ }
+		    }
+		    try {
+		        String byName = "SELECT structure_id FROM structure WHERE project_id_fk = ? " +
+		                "AND structure_type_fk = ? AND structure_name = ? LIMIT 1";
+		        return jdbcTemplate.queryForObject(byName, new Object[]{projectId, structureType, cellValue}, String.class);
+		    } catch (Exception e) {
+		        return null;
+		    }
+		}
+
+		/** Department cell may be a raw department code (export) or a full name (template dropdown). */
+		private String resolveDepartmentCode(String cellValue) {
+		    if (StringUtils.isEmpty(cellValue)) return null;
+		    try {
+		        String byId = "SELECT department FROM department WHERE department = ? LIMIT 1";
+		        return jdbcTemplate.queryForObject(byId, new Object[]{cellValue}, String.class);
+		    } catch (Exception ignore) {}
+		    try {
+		        String byName = "SELECT department FROM department WHERE department_name = ? LIMIT 1";
+		        return jdbcTemplate.queryForObject(byName, new Object[]{cellValue}, String.class);
+		    } catch (Exception e) {
+		        return null;
+		    }
+		}
+
+		/** Official cell may be a raw user_id (export) or a user_name (template dropdown). */
+		private String resolveUserId(String cellValue, String departmentCellValue) {
+		    if (StringUtils.isEmpty(cellValue)) return null;
+		    try {
+		        String byId = "SELECT user_id FROM \"user\" WHERE user_id = ? LIMIT 1";
+		        return jdbcTemplate.queryForObject(byId, new Object[]{cellValue}, String.class);
+		    } catch (Exception ignore) {}
+		    try {
+		        String departmentCode = resolveDepartmentCode(departmentCellValue);
+		        String byName = "SELECT user_id FROM \"user\" WHERE user_name = ? AND department_fk = ? LIMIT 1";
+		        return jdbcTemplate.queryForObject(byName, new Object[]{cellValue, departmentCode}, String.class);
+		    } catch (Exception e) {
+		        return null;
+		    }
+		}
+		
+}
 

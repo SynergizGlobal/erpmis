@@ -2,6 +2,7 @@ package com.swr.swrbackend.controller;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.Writer;
 import java.text.DateFormat;
 import java.text.ParseException;
@@ -9,13 +10,17 @@ import java.text.SimpleDateFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.apache.poi.ss.util.CellReference;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -24,9 +29,13 @@ import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
 import org.apache.poi.ss.usermodel.VerticalAlignment;
+import org.apache.poi.ss.util.CellRangeAddressList;
 import org.apache.poi.ss.util.WorkbookUtil;
 import org.apache.poi.xssf.usermodel.XSSFCellStyle;
 import org.apache.poi.xssf.usermodel.XSSFColor;
+import org.apache.poi.xssf.usermodel.XSSFDataValidation;
+import org.apache.poi.xssf.usermodel.XSSFDataValidationConstraint;
+import org.apache.poi.xssf.usermodel.XSSFDataValidationHelper;
 import org.apache.poi.xssf.usermodel.XSSFRow;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -940,401 +949,152 @@ public class DesignController {
 
 	@PostMapping(value = "/export-design")
 	public ResponseEntity<?> exportDesign(HttpServletRequest request, HttpServletResponse response, HttpSession session,
-			@ModelAttribute Design design, RedirectAttributes attributes) {
-		// ModelAndView view = new ModelAndView(PageConstants.designGrid);
-		List<Design> dataList = new ArrayList<Design>();
-		List<Design> dataRevisionsList = new ArrayList<Design>();
-		String userId = null;
-		String userName = null;
-		try {
-
-			User uObj = (User) session.getAttribute("user");
-			userId = uObj.getUserId();
-			userName = uObj.getUserName();
-
-			// view.setViewName("redirect:/design");
-			dataList = designService.getDesigns(design);
-			dataRevisionsList = designService.getDesignRevisions(design);
-			if (dataList != null && dataList.size() > 0) {
-				XSSFWorkbook workBook = new XSSFWorkbook();
-				XSSFSheet sheet = workBook.createSheet(WorkbookUtil.createSafeSheetName("Design & Drawing"));
-				XSSFSheet sheet1 = workBook.createSheet(WorkbookUtil.createSafeSheetName("Drawing Revisions"));
-
-				workBook.setSheetOrder(sheet.getSheetName(), 0);
-				workBook.setSheetOrder(sheet1.getSheetName(), 1);
-
-				byte[] blueRGB = new byte[] { (byte) 0, (byte) 176, (byte) 240 };
-				byte[] yellowRGB = new byte[] { (byte) 255, (byte) 192, (byte) 0 };
-				byte[] greenRGB = new byte[] { (byte) 146, (byte) 208, (byte) 80 };
-				byte[] redRGB = new byte[] { (byte) 255, (byte) 0, (byte) 0 };
-				byte[] whiteRGB = new byte[] { (byte) 255, (byte) 255, (byte) 255 };
-
-				boolean isWrapText = true;
-				boolean isBoldText = true;
-				boolean isItalicText = false;
-				int fontSize = 9;
-				String fontName = "Times New Roman";
-				CellStyle blueStyle = cellFormating(workBook, blueRGB, HorizontalAlignment.CENTER,
-						VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-				CellStyle yellowStyle = cellFormating(workBook, yellowRGB, HorizontalAlignment.CENTER,
-						VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-				CellStyle greenStyle = cellFormating(workBook, greenRGB, HorizontalAlignment.CENTER,
-						VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-				CellStyle redStyle = cellFormating(workBook, redRGB, HorizontalAlignment.CENTER,
-						VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-				CellStyle whiteStyle = cellFormating(workBook, whiteRGB, HorizontalAlignment.CENTER,
-						VerticalAlignment.CENTER, isWrapText, false, isItalicText, fontSize, fontName);
-
-				CellStyle indexWhiteStyle = cellFormating(workBook, whiteRGB, HorizontalAlignment.LEFT,
-						VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-
-				isWrapText = true;
-				isBoldText = false;
-				isItalicText = false;
-				fontSize = 9;
-				fontName = "Times New Roman";
-				CellStyle sectionStyle = cellFormating(workBook, whiteRGB, HorizontalAlignment.LEFT,
-						VerticalAlignment.CENTER, isWrapText, isBoldText, isItalicText, fontSize, fontName);
-
-				XSSFRow headingRowFirst = sheet.createRow(0);
-
-				Cell cell1 = headingRowFirst.createCell(0);
-				cell1.setCellStyle(whiteStyle);
-				cell1.setCellValue("Unique ID of the Work");
-
-//	        	Cell cell3 = headingRowFirst.createCell(1);
-//		        cell3.setCellStyle(whiteStyle);
-//				cell3.setCellValue("");
-
-				Cell cell4 = headingRowFirst.createCell(2);
-				cell4.setCellStyle(whiteStyle);
-				cell4.setCellValue("Department to which the design or drawing belongs to");
-
-				Cell cell5 = headingRowFirst.createCell(3);
-				cell5.setCellStyle(whiteStyle);
-				cell5.setCellValue("Dropdown from Reference Table");
-
-				Cell cell6 = headingRowFirst.createCell(4);
-				cell6.setCellStyle(whiteStyle);
-				cell6.setCellValue("Dropdown from Reference Table");
-
-				Cell cell7 = headingRowFirst.createCell(5);
-				cell7.setCellStyle(whiteStyle);
-				cell7.setCellValue("");
-
-				Cell cell8 = headingRowFirst.createCell(6);
-				cell8.setCellStyle(whiteStyle);
-				cell8.setCellValue("");
-
-				Cell cell81 = headingRowFirst.createCell(7);
-				cell81.setCellStyle(whiteStyle);
-				cell81.setCellValue("");
-
-				Cell cell9 = headingRowFirst.createCell(8);
-				cell9.setCellStyle(whiteStyle);
-				cell9.setCellValue("Drawing prepared By from reference table");
-
-				Cell cell10 = headingRowFirst.createCell(9);
-				cell10.setCellStyle(whiteStyle);
-				cell10.setCellValue("");
-
-				Cell cell11 = headingRowFirst.createCell(10);
-				cell11.setCellStyle(whiteStyle);
-				cell11.setCellValue(
-						"Contract ID of the consultant preparing the drawing (If prepared by SWR or Contractor, leave blank)");
-
-				Cell cell12 = headingRowFirst.createCell(11);
-				cell12.setCellStyle(whiteStyle);
-				cell12.setCellValue(
-						"Proof Consultant Contract ID checking the design/ drg.(Leave blank if no proof checking) ");
-
-				Cell cell13 = headingRowFirst.createCell(12);
-				cell13.setCellStyle(whiteStyle);
-				cell13.setCellValue("Type of Drawing");
-
-				Cell cell14 = headingRowFirst.createCell(13);
-				cell14.setCellStyle(whiteStyle);
-				cell14.setCellValue("");
-
-				Cell cell15 = headingRowFirst.createCell(14);
-				cell15.setCellStyle(whiteStyle);
-				cell15.setCellValue("");
-
-				Cell cell16 = headingRowFirst.createCell(15);
-				cell16.setCellStyle(whiteStyle);
-				cell16.setCellValue("");
-
-				Cell cell17 = headingRowFirst.createCell(16);
-				cell17.setCellStyle(whiteStyle);
-				cell17.setCellValue("Title of the drawing");
-
-				Cell cell18 = headingRowFirst.createCell(17);
-				cell18.setCellStyle(whiteStyle);
-				cell18.setCellValue("Drawing No assigned by the Agency");
-
-				Cell cell19 = headingRowFirst.createCell(18);
-				cell19.setCellStyle(whiteStyle);
-				cell19.setCellValue("Drawing No assigned by SWR");
-
-				Cell cell20 = headingRowFirst.createCell(19);
-				cell20.setCellStyle(whiteStyle);
-				cell20.setCellValue("Drawing No assigned by the Division");
-
-				Cell cell21 = headingRowFirst.createCell(20);
-				cell21.setCellStyle(whiteStyle);
-				cell21.setCellValue("Drawing No assigned by the Head Quarters");
-
-				Cell cell22 = headingRowFirst.createCell(21);
-				cell22.setCellStyle(whiteStyle);
-				cell22.setCellValue("");
-
-				Cell cell23 = headingRowFirst.createCell(22);
-				cell23.setCellStyle(whiteStyle);
-				cell23.setCellValue("");
-
-				Cell cell26 = headingRowFirst.createCell(23);
-				cell26.setCellStyle(whiteStyle);
-				cell26.setCellValue("");
-
-				Cell cell27 = headingRowFirst.createCell(24);
-				cell27.setCellStyle(whiteStyle);
-				cell27.setCellValue("Any additional remarks");
-
-				XSSFRow headingRow = sheet.createRow(1);
-				String headerString = "Design Sequence Id, Contract ID, Approving Railway, Structure Type, Structure, Component, Consultant, Proof Consultant, 3PV Consultant, Prepared By, Drawing Type, Approval Authority, Required Date, GFC Approval Date, Drawing Title, Agency Drawing No., SWR Drawing No., Division Drawing No., HQ Drawing No., Stage, Submitted By, Submitted To, Purpose of Submission/Remarks, Submitted Date, Remarks";
-				String[] firstHeaderStringArr = headerString.split("\\,");
-
-				for (int i = 0; i < firstHeaderStringArr.length; i++) {
-					Cell cell = headingRow.createCell(i);
-					cell.setCellStyle(greenStyle);
-					cell.setCellValue(firstHeaderStringArr[i]);
-				}
-
-				short rowNo = 2;
-				for (Design obj : dataList) {
-					XSSFRow row = sheet.createRow(rowNo);
-					int c = 0;
-					Cell cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getDesign_seq_id());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getContract_id_fk());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getApproving_railway());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getStructure_type_fk());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getStructure_id_fk());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getComponent());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					if (!StringUtils.isEmpty(obj.getConsultant_contract_id_fk())) {
-						cell.setCellValue(obj.getConsultant_contract_id_fk() + " - " + obj.getConsult_contarct());
-					} else {
-						cell.setCellValue("");
-					}
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					if (!StringUtils.isEmpty(obj.getProof_consultant_contract_id_fk())) {
-						cell.setCellValue(
-								obj.getProof_consultant_contract_id_fk() + " - " + obj.getProof_consult_contarct());
-					} else {
-						cell.setCellValue("");
-					}
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getThreepvc());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getPrepared_by_id_fk());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getDrawing_type_fk());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getApproval_authority_fk());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getRequired_date());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getGfc_released());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getDrawing_title());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getContractor_drawing_no());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getMrvc_drawing_no());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getDivision_drawing_no());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getHq_drawing_no());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getStage_fk());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getSubmitted_by());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getSubmitted_to());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getSubmission_purpose());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getSubmitted_date());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getRemarks());
-
-					rowNo++;
-				}
-
-				XSSFRow headingRow1 = sheet1.createRow(0);
-				String headerString1 = "Design Sequence Id,Revision No.,Drawing No.,Correspondence Letter No,Revision Date,Revision Status,Remarks,Upload File";
-				String[] firstHeaderStringArr1 = headerString1.split("\\,");
-
-				for (int i = 0; i < firstHeaderStringArr1.length; i++) {
-					Cell cell = headingRow1.createCell(i);
-					cell.setCellStyle(greenStyle);
-					cell.setCellValue(firstHeaderStringArr1[i]);
-				}
-
-				short rowNo1 = 1;
-				for (Design obj : dataRevisionsList) {
-					XSSFRow row = sheet1.createRow(rowNo1);
-					int c = 0;
-
-					Cell cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getDesign_seq_id());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getRevision());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getDrawing_no());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getCorrespondence_letter_no());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getRevision_date());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getRevision_status());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getRemarks());
-
-					cell = row.createCell(c++);
-					cell.setCellStyle(sectionStyle);
-					cell.setCellValue(obj.getUpload_file());
-
-					rowNo1++;
-				}
-
-				for (int columnIndex = 0; columnIndex < firstHeaderStringArr.length; columnIndex++) {
-					sheet.setColumnWidth(columnIndex, 25 * 200);
-				}
-				DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd-HHmmss");
-				Date date = new Date();
-				String fileName = "Design_" + dateFormat.format(date);
-
-				try {
-					/*
-					 * FileOutputStream fos = new FileOutputStream(fileDirectory +fileName+".xls");
-					 * workBook.write(fos); fos.flush();
-					 */
-
-					response.setContentType("application/.csv");
-					response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-					response.setContentType("application/vnd.ms-excel");
-					// add response header
-					response.addHeader("Content-Disposition", "attachment; filename=" + fileName + ".xlsx");
-
-					// copies all bytes from a file to an output stream
-					workBook.write(response.getOutputStream()); // Write workbook to response.
-					workBook.close();
-					// flushes output stream
-					response.getOutputStream().flush();
-
-					return ResponseEntity.ok(Map.of("success", dataExportSucess));
-					// attributes.addFlashAttribute();
-					// response.setContentType("application/vnd.ms-excel");
-					// response.setHeader("Content-Disposition", "attachment;
-					// filename=filename.xls");
-					// XSSFWorkbook workbook = new XSSFWorkbook ();
-					// ...
-					// Now populate workbook the usual way.
-					// ...
-					// workbook.write(response.getOutputStream()); // Write workbook to response.
-					// workbook.close();
-				} catch (FileNotFoundException e) {
-					// e.printStackTrace();
-					return ResponseEntity.ok(Map.of("error", dataExportInvalid));
-					// attributes.addFlashAttribute("error",dataExportInvalid);
-				} catch (IOException e) {
-					// e.printStackTrace();
-					return ResponseEntity.ok(Map.of("error", dataExportError));
-					// attributes.addFlashAttribute("error",dataExportError);
-				}
-			} else {
-				return ResponseEntity.ok(Map.of("error", dataExportNoData));
-				// attributes.addFlashAttribute("error",dataExportNoData);
-			}
-		} catch (Exception e) {
-			e.printStackTrace();
-			logger.error(
-					"exportDesign : : User Id - " + userId + " - User Name - " + userName + " - " + e.getMessage());
-			// attributes.addFlashAttribute("error", commonError);
-			return ResponseEntity.ok(Map.of("error", commonError));
-		}
-		// return view;
+	        @ModelAttribute Design design, RedirectAttributes attributes) {
+
+	    List<Design> dataList = new ArrayList<Design>();
+	    List<Design> dataStatusList = new ArrayList<Design>();
+	    String userId = null;
+	    String userName = null;
+	    try {
+	        User uObj = (User) session.getAttribute("user");
+	        userId = uObj.getUserId();
+	        userName = uObj.getUserName();
+
+	        dataList = designService.getDesignsForExport(design);
+	        dataStatusList = designService.getDesignStatusForExport(design);
+
+	        if (dataList != null && dataList.size() > 0) {
+	            XSSFWorkbook workBook = new XSSFWorkbook();
+	            XSSFSheet sheet = workBook.createSheet(WorkbookUtil.createSafeSheetName("Design"));
+	            XSSFSheet sheet1 = workBook.createSheet(WorkbookUtil.createSafeSheetName("Design Status"));
+
+	            workBook.setSheetOrder(sheet.getSheetName(), 0);
+	            workBook.setSheetOrder(sheet1.getSheetName(), 1);
+
+	            byte[] greenRGB = new byte[] { (byte) 146, (byte) 208, (byte) 80 };
+	            byte[] whiteRGB = new byte[] { (byte) 255, (byte) 255, (byte) 255 };
+
+	            boolean isWrapText = true;
+	            int fontSize = 9;
+	            String fontName = "Times New Roman";
+
+	            CellStyle greenStyle = cellFormating(workBook, greenRGB, HorizontalAlignment.CENTER,
+	                    VerticalAlignment.CENTER, isWrapText, true, false, fontSize, fontName);
+	            CellStyle sectionStyle = cellFormating(workBook, whiteRGB, HorizontalAlignment.LEFT,
+	                    VerticalAlignment.CENTER, isWrapText, false, false, fontSize, fontName);
+
+	            // ===== SHEET 1: Design =====
+	            XSSFRow headingRow = sheet.createRow(0);
+	            String headerString = "SWRPMISDrawingno.,Project,Contract,Approving Railway,Structure Type,Structure,"
+	                    + "Component,Prepared By,Consultant,Proof Consultant,3PVC,Drawing Type,Approval Authority,Required Date,"
+	                    + "GFC Release Date,Drawing Title,Agency Drawing No,SWR Drawing No,Divisional Drawing No,"
+	                    + "HQ Drawing No,Remarks";
+	            String[] headerArr = headerString.split("\\,");
+	            for (int i = 0; i < headerArr.length; i++) {
+	                Cell cell = headingRow.createCell(i);
+	                cell.setCellStyle(greenStyle);
+	                cell.setCellValue(headerArr[i]);
+	            }
+
+	            short rowNo = 1;
+	            for (Design obj : dataList) {
+	                XSSFRow row = sheet.createRow(rowNo);
+	                int c = 0;
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getDesign_seq_id()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getProject_id_fk()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getContract_id_fk()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getApproving_railway()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getStructure_type_fk()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getStructure_id_fk()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getComponent()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getPrepared_by_id_fk()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getConsultant_contract_id_fk()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getProof_consultant_contract_id_fk()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getThreepvc()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getDrawing_type_fk()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getApproval_authority_fk()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getRequired_date()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getGfc_released()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getDrawing_title()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getContractor_drawing_no()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getMrvc_drawing_no()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getDivision_drawing_no()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getHq_drawing_no()));
+	                row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getRemarks()));
+	                for (int cc = 0; cc < c; cc++) row.getCell(cc).setCellStyle(sectionStyle);
+	                rowNo++;
+	            }
+
+	            // ===== SHEET 2: Design Status =====
+	            XSSFRow headingRow1 = sheet1.createRow(0);
+	            String headerString1 = "Design Sequence Id,Drawing No,Stage,Submitted By Authority,Submitted By Department,"
+	                    + "Submitted By Official,Submitted To Authority,Submitted To Department,Submitted To Official,"
+	                    + "Purpose of Submission,Correspondence,Submitted Date,Remarks,Latest,Upload File";
+	            String[] headerArr1 = headerString1.split("\\,");
+	            for (int i = 0; i < headerArr1.length; i++) {
+	                Cell cell = headingRow1.createCell(i);
+	                cell.setCellStyle(greenStyle);
+	                cell.setCellValue(headerArr1[i]);
+	            }
+
+	            short rowNo1 = 1;
+	            if (dataStatusList != null) {
+	                for (Design obj : dataStatusList) {
+	                    XSSFRow row = sheet1.createRow(rowNo1);
+	                    int c = 0;
+	                    row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getDesign_seq_id()));
+	                    row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getDrawing_no()));
+	                    row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getStage_fk()));
+	                    row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getSubmitted_by_authority_disp()));
+	                    row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getSubmitted_by_department_disp()));
+	                    row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getSubmitted_by_official_disp()));
+	                    row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getSubmitted_to_authority_disp()));
+	                    row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getSubmitted_to_department_disp()));
+	                    row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getSubmitted_to_official_disp()));
+	                    row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getSubmission_purpose()));
+	                    row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getCorrespondence()));
+	                    row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getSubmitted_date()));
+	                    row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getRemarks()));
+	                    row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getLatest_disp()));
+	                    row.createCell(c++, CellType.STRING).setCellValue(nz(obj.getUpload_file()));
+	                    for (int cc = 0; cc < c; cc++) row.getCell(cc).setCellStyle(sectionStyle);
+	                    rowNo1++;
+	                }
+	            }
+
+	            for (int columnIndex = 0; columnIndex < headerArr.length; columnIndex++) {
+	                sheet.setColumnWidth(columnIndex, 25 * 200);
+	            }
+	            for (int columnIndex = 0; columnIndex < headerArr1.length; columnIndex++) {
+	                sheet1.setColumnWidth(columnIndex, 25 * 200);
+	            }
+
+	            DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd-HHmmss");
+	            String fileName = "Design_" + dateFormat.format(new Date());
+
+	            try {
+	                response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+	                response.addHeader("Content-Disposition", "attachment; filename=" + fileName + ".xlsx");
+	                workBook.write(response.getOutputStream());
+	                workBook.close();
+	                response.getOutputStream().flush();
+	                return ResponseEntity.ok(Map.of("success", dataExportSucess));
+	            } catch (FileNotFoundException e) {
+	                return ResponseEntity.ok(Map.of("error", dataExportInvalid));
+	            } catch (IOException e) {
+	                return ResponseEntity.ok(Map.of("error", dataExportError));
+	            }
+	        } else {
+	            return ResponseEntity.ok(Map.of("error", dataExportNoData));
+	        }
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        logger.error("exportDesign : User Id - " + userId + " - User Name - " + userName + " - " + e.getMessage());
+	        return ResponseEntity.ok(Map.of("error", commonError));
+	    }
 	}
 
+	private String nz(String s) { return s == null ? "" : s; }
 	private CellStyle cellFormating(XSSFWorkbook workBook, byte[] rgb, HorizontalAlignment hAllign,
 			VerticalAlignment vAllign, boolean isWrapText, boolean isBoldText, boolean isItalicText, int fontSize,
 			String fontName) {
@@ -1367,6 +1127,525 @@ public class DesignController {
 		style.setFont(font);
 
 		return style;
+	}
+//---------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+	private static final String DESIGN_TEMPLATE_FILENAME = "Designs_Drawings_Template.xlsx";
+
+	@GetMapping("/download-design-template")
+	public void downloadDesignTemplate(HttpServletResponse response) {
+	    try {
+	        Design refObj = new Design();
+
+	        List<Design> projects = designService.getProjectsListForDesignForm(refObj);
+	        List<Design> allContracts = designService.getContractsListForDesignForm(new Design());
+	        List<Design> approvingRailways = designService.getApprovingRailwayList();
+	        List<Design> drawingTypes = designService.drawingTypeList();
+	        List<Design> approvalAuthorities = designService.getApprovalAuthority();
+	        List<Design> preparedByList = designService.getPreparedByList();
+	        List<Design> submissionPurposes = designService.getSubmssionpurpose();
+	        List<Design> departmentList = designService.getDepartmentList();
+
+	        if (projects == null || projects.isEmpty())
+	            logger.error("downloadDesignTemplate(): projects list is empty — check project data");
+	        if (approvalAuthorities == null || approvalAuthorities.isEmpty())
+	            logger.error("downloadDesignTemplate(): approval authorities list is empty — check approval_authority data");
+
+	        List<String> submittedOrgValues = new ArrayList<>();
+	        if (approvalAuthorities != null) {
+	            for (Design a : approvalAuthorities) {
+	                if (!StringUtils.isEmpty(a.getApproval_authority_fk())) submittedOrgValues.add(a.getApproval_authority_fk());
+	            }
+	        }
+	        submittedOrgValues.add("Contractor");
+
+	        // ---- Organisation grouped by (Drawing Type + Stage), matching your live
+	        //      form's getOrganizationsByDrawingType() logic: drawing_approval_matrix
+	        //      authorities for that drawing type, with "Contractor" prepended only
+	        //      for stage = Review. Key format: "<sanitizedDrawingType>_<Stage>". ----
+	        Map<String, LinkedHashSet<String>> orgsByDrawingTypeStage = new LinkedHashMap<>();
+	        if (drawingTypes != null) {
+	            for (Design dt : drawingTypes) {
+	                String drawingType = dt.getDrawing_type_fk();
+	                if (StringUtils.isEmpty(drawingType)) continue;
+
+	                List<Design> matrix = designService.getDrawingApprovalMatrix(drawingType);
+	                List<String> authorities = new ArrayList<>();
+	                if (matrix != null) {
+	                    for (Design m : matrix) {
+	                        if (!StringUtils.isEmpty(m.getApprovalAuthority())) authorities.add(m.getApprovalAuthority());
+	                    }
+	                }
+	                String sanitizedType = sanitizeKey(drawingType);
+
+	                for (String a : authorities) addToParentMap(orgsByDrawingTypeStage, sanitizedType + "_Approval", a);
+
+	                addToParentMap(orgsByDrawingTypeStage, sanitizedType + "_Review", "Contractor");
+	                for (String a : authorities) addToParentMap(orgsByDrawingTypeStage, sanitizedType + "_Review", a);
+	            }
+	        }
+
+	        XSSFWorkbook workbook;
+	        try (InputStream is = getClass().getClassLoader()
+	                .getResourceAsStream("templates/" + DESIGN_TEMPLATE_FILENAME)) {
+	            if (is == null) throw new FileNotFoundException("Template not found on classpath at templates/" + DESIGN_TEMPLATE_FILENAME);
+	            workbook = new XSSFWorkbook(is);
+	        }
+
+	        XSSFCellStyle headerStyle = workbook.createCellStyle();
+	        Font headerFont = workbook.createFont();
+	        headerFont.setBold(true);
+	        headerStyle.setFont(headerFont);
+	        headerStyle.setFillForegroundColor(new XSSFColor(new byte[]{(byte)0x7F,(byte)0xB2,(byte)0x50}, null));
+	        headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+	        headerStyle.setBorderBottom(BorderStyle.THIN);
+	        headerStyle.setBorderTop(BorderStyle.THIN);
+	        headerStyle.setBorderLeft(BorderStyle.THIN);
+	        headerStyle.setBorderRight(BorderStyle.THIN);
+	        headerStyle.setAlignment(HorizontalAlignment.CENTER);
+
+	        XSSFCellStyle dataStyle = workbook.createCellStyle();
+	        dataStyle.setBorderBottom(BorderStyle.THIN);
+	        dataStyle.setBorderTop(BorderStyle.THIN);
+	        dataStyle.setBorderLeft(BorderStyle.THIN);
+	        dataStyle.setBorderRight(BorderStyle.THIN);
+	        dataStyle.setWrapText(true);
+	        dataStyle.setVerticalAlignment(org.apache.poi.ss.usermodel.VerticalAlignment.CENTER);
+
+	        String refSheetName = "Reference Data";
+	        int existingIdx = workbook.getSheetIndex(refSheetName);
+	        if (existingIdx != -1) workbook.removeSheetAt(existingIdx);
+	        XSSFSheet refSheet = workbook.createSheet(refSheetName);
+
+	        int col = 0;
+
+	        List<String> projectValues = new ArrayList<>();
+	        if (projects != null) {
+	            for (Design p : projects) {
+	                if (StringUtils.isEmpty(p.getProject_id())) continue;
+	                String label = p.getProject_id() + (StringUtils.isEmpty(p.getProject_name()) ? "" : " - " + p.getProject_name());
+	                projectValues.add(label);
+	            }
+	        }
+	        int projectColIndex = col;
+	        col = writeReferenceColumn(refSheet, col, "Project", projectValues, headerStyle, dataStyle);
+
+	        List<String> railwayValues = toValueList(approvingRailways, Design::getRailway_id);
+	        int railwayColIndex = col;
+	        col = writeReferenceColumn(refSheet, col, "Approving Railway", railwayValues, headerStyle, dataStyle);
+
+	        List<String> drawingTypeValues = toValueList(drawingTypes, Design::getDrawing_type_fk);
+	        int drawingTypeColIndex = col;
+	        col = writeReferenceColumn(refSheet, col, "Drawing Type", drawingTypeValues, headerStyle, dataStyle);
+
+	        List<String> approvalAuthorityValues = toValueList(approvalAuthorities, Design::getApproval_authority_fk);
+	        int approvalAuthorityColIndex = col;
+	        col = writeReferenceColumn(refSheet, col, "Approval Authority", approvalAuthorityValues, headerStyle, dataStyle);
+
+	        List<String> preparedByValues = toValueList(preparedByList, Design::getPrepared_by_id_fk);
+	        int preparedByColIndex = col;
+	        col = writeReferenceColumn(refSheet, col, "Prepared By", preparedByValues, headerStyle, dataStyle);
+
+	        List<String> submissionPurposeValues = toValueList(submissionPurposes, Design::getSubmission_purpose);
+	        int submissionPurposeColIndex = col;
+	        col = writeReferenceColumn(refSheet, col, "Submission Purpose", submissionPurposeValues, headerStyle, dataStyle);
+
+	        List<String> stageValues = Arrays.asList("Review", "Approval");
+	        int stageColIndex = col;
+	        col = writeReferenceColumn(refSheet, col, "Stage", stageValues, headerStyle, dataStyle);
+
+	        Map<String, LinkedHashSet<String>> contractsByProject = new LinkedHashMap<>();
+	        if (allContracts != null) {
+	            for (Design c : allContracts) {
+	                if (StringUtils.isEmpty(c.getProject_id_fk())) continue;
+	                String label = !StringUtils.isEmpty(c.getContract_short_name()) ? c.getContract_short_name() : c.getContract_name();
+	                if (StringUtils.isEmpty(label)) continue;
+	                addToParentMap(contractsByProject, c.getProject_id_fk(), label);
+	            }
+	        }
+	        col = writeParentGroupedField(workbook, refSheet, col, "Project", "Contract", "CONTRACT", contractsByProject, headerStyle, dataStyle);
+
+	        Map<String, LinkedHashSet<String>> structureTypesByProject = new LinkedHashMap<>();
+	        Map<String, LinkedHashSet<String>> structuresByProjectAndType = new LinkedHashMap<>();
+
+	        if (projects != null) {
+	            for (Design p : projects) {
+	                String projectId = p.getProject_id();
+	                if (StringUtils.isEmpty(projectId)) continue;
+
+	                Design typeFilter = new Design();
+	                typeFilter.setProject_id_fk(projectId);
+	                List<Design> structureTypesForProject = designService.getStructureTypesforDesign(typeFilter);
+	                if (structureTypesForProject == null) continue;
+
+	                for (Design st : structureTypesForProject) {
+	                    String structureType = st.getStructure_type_fk();
+	                    if (StringUtils.isEmpty(structureType)) continue;
+
+	                    addToParentMap(structureTypesByProject, projectId, structureType);
+
+	                    Design structFilter = new Design();
+	                    structFilter.setProject_id_fk(projectId);
+	                    structFilter.setStructure_type_fk(structureType);
+	                    List<Design> structuresOfType = designService.getStructureIdsforDesign(structFilter);
+	                    if (structuresOfType == null) continue;
+
+	                    String comboKey = projectId + "_" + structureType;
+	                    for (Design s : structuresOfType) {
+	                        if (StringUtils.isEmpty(s.getStructure_name())) continue;
+	                        addToParentMap(structuresByProjectAndType, comboKey, s.getStructure_name());
+	                    }
+	                }
+	            }
+	        }
+	        col = writeParentGroupedField(workbook, refSheet, col, "Project", "Structure Type", "STY", structureTypesByProject, headerStyle, dataStyle);
+	        col = writeParentGroupedField(workbook, refSheet, col, "Project+Type (internal)", "Structure", "STR", structuresByProjectAndType, headerStyle, dataStyle);
+
+	        int submittedOrgColIndex = col;
+	        col = writeReferenceColumn(refSheet, col, "Submitted Organisation ", submittedOrgValues, headerStyle, dataStyle);
+	        
+	        Map<String, LinkedHashSet<String>> departmentsByOrg = new LinkedHashMap<>();
+	        for (String org : submittedOrgValues) {
+	            try {
+	                List<Design> depts = designService.getDepartmentsByOrganization(org);
+	                if (depts != null) {
+	                    for (Design d : depts) {
+	                        if (StringUtils.isEmpty(d.getDepartment_name())) continue;
+	                        addToParentMap(departmentsByOrg, sanitizeKey(org), d.getDepartment_name());
+	                    }
+	                }
+	            } catch (Exception ignore) {}
+	        }
+	        col = writeParentGroupedField(workbook, refSheet, col, "Organisation", "Department", "DEPT", departmentsByOrg, headerStyle, dataStyle);
+
+	        Map<String, LinkedHashSet<String>> officialsByDept = new LinkedHashMap<>();
+	        if (departmentList != null) {
+	            for (Design d : departmentList) {
+	                String dept = d.getDepartment();
+	                String deptName = d.getDepartment_name();
+	                if (StringUtils.isEmpty(dept) || StringUtils.isEmpty(deptName)) continue;
+	                try {
+	                    List<Design> officials = designService.getOfficialsByDepartment(dept);
+	                    if (officials != null) {
+	                        for (Design o : officials) {
+	                            if (StringUtils.isEmpty(o.getUser_name())) continue;
+	                            addToParentMap(officialsByDept, sanitizeKey(deptName), o.getUser_name());
+	                        }
+	                    }
+	                } catch (Exception ignore) {}
+	            }
+	        }
+	        col = writeParentGroupedField(workbook, refSheet, col, "Department", "Official", "OFF", officialsByDept, headerStyle, dataStyle);
+
+	        int orgByDrawingTypeStageColIndex = col;
+	        col = writeParentGroupedField(workbook, refSheet, col, "Drawing Type + Stage (internal)", "Organisation", "ORG", orgsByDrawingTypeStage, headerStyle, dataStyle);
+
+	        // ---- Official (ID - Name) reference column — LAST, as requested ----
+	        List<String> officialRefValues = new ArrayList<>();
+	        if (departmentList != null) {
+	            for (Design d : departmentList) {
+	                String dept = d.getDepartment();
+	                if (StringUtils.isEmpty(dept)) continue;
+	                try {
+	                    List<Design> officials = designService.getOfficialsByDepartment(dept);
+	                    if (officials != null) {
+	                        for (Design o : officials) {
+	                            if (StringUtils.isEmpty(o.getUser_id())) continue;
+	                            officialRefValues.add(o.getUser_id() + (StringUtils.isEmpty(o.getUser_name()) ? "" : " - " + o.getUser_name()));
+	                        }
+	                    }
+	                } catch (Exception ignore) {}
+	            }
+	        }
+	        col = writeReferenceColumn(refSheet, col, "Official (ID - Name)", officialRefValues, headerStyle, dataStyle);
+
+	        hideColumnPair(refSheet, orgByDrawingTypeStageColIndex);
+
+	        // ================= Design sheet =================
+	        // Columns: 0 Sl.No,1 Project,2 Contract,3 Approving Railway,4 Structure Type,
+	        // 5 Structure,6 Component,...,10 Drawing Type,11 Approval Authority,...
+	        // (Structure Type stays BEFORE Structure — matches your actual current template;
+	        //  fill order runs right-to-left for that pair, harmless, just a UX note.)
+	        String designSheetName = "Design";
+	        int designFirstDataRow = 1;
+
+	        addFlatDropdown(workbook, refSheet, designSheetName, projectColIndex, projectValues.size(), 1, designFirstDataRow);
+	        addCascadingDropdown(workbook, designSheetName, 2, "CONTRACT", 1, designFirstDataRow, true);
+	        addFlatDropdown(workbook, refSheet, designSheetName, railwayColIndex, railwayValues.size(), 3, designFirstDataRow);
+	        addCascadingDropdown(workbook, designSheetName, 4, "STY", 1, designFirstDataRow, true);  // Structure Type (col E) <- Project (col B)
+	        addStructureDropdown(workbook, designSheetName, 5, 1, 4, designFirstDataRow);            // Structure (col F) <- Project (col B) + Structure Type (col E)
+	        addFlatDropdown(workbook, refSheet, designSheetName, preparedByColIndex, preparedByValues.size(), 7, designFirstDataRow);
+	        addFlatDropdown(workbook, refSheet, designSheetName, drawingTypeColIndex, drawingTypeValues.size(), 11, designFirstDataRow);
+	        addFlatDropdown(workbook, refSheet, designSheetName, approvalAuthorityColIndex, approvalAuthorityValues.size(), 12, designFirstDataRow);
+
+	        // ================= Design Status sheet =================
+	        // 0 Sl.No,1 Drawing No,2 Stage,3 Submitted By Authority,4 Submitted By Department,
+	        // 5 Submitted By Official,6 Submitted To Authority,7 Submitted To Department,
+	        // 8 Submitted To Official,9 Purpose of Submission,...
+	        String statusSheetName = "Design Status";
+	        int statusFirstDataRow = 1;
+
+	        addFlatDropdown(workbook, refSheet, statusSheetName, stageColIndex, stageValues.size(), 2, statusFirstDataRow);
+	        addDrawingTypeStageOrgDropdown(workbook, statusSheetName, 3, designSheetName, statusFirstDataRow); // By Authority
+	        addCascadingDropdown(workbook, statusSheetName, 4, "DEPT", 3, statusFirstDataRow, false, true);
+	        addCascadingDropdown(workbook, statusSheetName, 5, "OFF", 4, statusFirstDataRow, false, true);
+	        addDrawingTypeStageOrgDropdown(workbook, statusSheetName, 6, designSheetName, statusFirstDataRow); // To Authority
+	        addCascadingDropdown(workbook, statusSheetName, 7, "DEPT", 6, statusFirstDataRow, false, true);
+	        addCascadingDropdown(workbook, statusSheetName, 8, "OFF", 7, statusFirstDataRow, false, true);
+	        addFlatDropdown(workbook, refSheet, statusSheetName, submissionPurposeColIndex, submissionPurposeValues.size(), 9, statusFirstDataRow);
+
+	        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+	        response.addHeader("Content-Disposition", "attachment; filename=Design_Drawing_Template.xlsx");
+	        workbook.write(response.getOutputStream());
+	        workbook.close();
+	        response.getOutputStream().flush();
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        logger.error("downloadDesignTemplate() : " + e.getMessage());
+	        try {
+	            response.reset();
+	            response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Failed to generate template: " + e.getMessage());
+	        } catch (Exception ignore) {}
+	    }
+	}
+	
+	// ==================== helpers ====================
+
+	/** Organisation dropdown on Design Status, filtered by the linked Design row's
+	 *  Drawing Type (looked up via Sl.No) + this row's own Stage. Mirrors your
+	 *  live form's getOrganizationsByDrawingType(drawingType, stage). */
+	private void addDrawingTypeStageOrgDropdown(XSSFWorkbook workbook, String statusSheetName,
+	        int targetColIndex, String designSheetName, int firstDataRow) {
+	    XSSFSheet targetSheet = workbook.getSheet(statusSheetName);
+	    if (targetSheet == null) return;
+
+	    int row = firstDataRow + 1;
+	    String slNoRef = "$A" + row;
+	    String stageRef = "$C" + row;
+	    // Drawing Type is now column L (12th) on Design sheet, after Prepared By was inserted
+	    String drawingTypeLookup = "VLOOKUP(" + slNoRef + ",'" + designSheetName + "'!$A:$L,12,FALSE)";
+	    String keyExpr = "SUBSTITUTE(" + drawingTypeLookup + ",\" \",\"_\")&\"_\"&" + stageRef;
+	    String formula = "INDIRECT(\"ORG_\"&" + keyExpr + ")";
+
+	    applyDropdown(targetSheet, formula, targetColIndex, targetColIndex, firstDataRow, 500);
+	}
+	
+	/** Hides a parent|value column pair (plus the blank spacer column) written by writeParentGroupedField/writeReferenceColumn. */
+	private void hideColumnPair(XSSFSheet sheet, int firstColIndex) {
+	    sheet.setColumnHidden(firstColIndex, true);
+	    sheet.setColumnHidden(firstColIndex + 1, true);
+	}
+
+	private void addToParentMap(Map<String, LinkedHashSet<String>> map, String parentKey, String value) {
+	    if (StringUtils.isEmpty(value) || StringUtils.isEmpty(parentKey)) return;
+	    map.computeIfAbsent(parentKey, k -> new LinkedHashSet<>()).add(value);
+	}
+
+	private List<String> toValueList(List<Design> list, java.util.function.Function<Design, String> getter) {
+	    List<String> values = new ArrayList<>();
+	    if (list != null) {
+	        for (Design d : list) {
+	            String v = getter.apply(d);
+	            if (!StringUtils.isEmpty(v)) values.add(v);
+	        }
+	    }
+	    return values;
+	}
+
+	private int writeReferenceColumn(XSSFSheet sheet, int col, String header, List<String> values,
+	        XSSFCellStyle headerStyle, XSSFCellStyle dataStyle) {
+	    XSSFRow headerRow = sheet.getRow(0);
+	    if (headerRow == null) headerRow = sheet.createRow(0);
+	    Cell headerCell = headerRow.createCell(col);
+	    headerCell.setCellValue(header);
+	    headerCell.setCellStyle(headerStyle);
+
+	    if (values != null) {
+	        for (int r = 0; r < values.size(); r++) {
+	            XSSFRow row = sheet.getRow(r + 1);
+	            if (row == null) row = sheet.createRow(r + 1);
+	            Cell dataCell = row.createCell(col);
+	            dataCell.setCellValue(values.get(r) == null ? "" : values.get(r));
+	            dataCell.setCellStyle(dataStyle);
+	        }
+	    }
+	    sheet.setColumnWidth(col, 28 * 256);
+	    sheet.setColumnWidth(col + 1, 8 * 256);
+	    return col + 2;
+	}
+
+	/** Writes one ParentKey|ChildValue block, registers a named range per parent key slice. */
+	private int writeParentGroupedField(XSSFWorkbook workbook, XSSFSheet sheet, int col,
+	        String parentLabel, String childLabel, String namePrefix,
+	        Map<String, LinkedHashSet<String>> valuesByParent,
+	        XSSFCellStyle headerStyle, XSSFCellStyle dataStyle) {
+
+	    XSSFRow headerRow = sheet.getRow(0);
+	    if (headerRow == null) headerRow = sheet.createRow(0);
+	    writeCell(headerRow, col, parentLabel, headerStyle);
+	    writeCell(headerRow, col + 1, childLabel, headerStyle);
+
+	    int r = 1;
+	    for (Map.Entry<String, LinkedHashSet<String>> entry : valuesByParent.entrySet()) {
+	        String parentKey = entry.getKey();
+	        int startRow = r;
+	        for (String value : entry.getValue()) {
+	            XSSFRow row = sheet.getRow(r);
+	            if (row == null) row = sheet.createRow(r);
+	            writeCell(row, col, parentKey, dataStyle);
+	            writeCell(row, col + 1, value, dataStyle);
+	            r++;
+	        }
+	        int endRow = r - 1;
+	        if (endRow >= startRow) {
+	            registerNamedRange(workbook, sheet, namePrefix, parentKey, col + 1, startRow, endRow);
+	        }
+	    }
+
+	    sheet.setColumnWidth(col, 22 * 256);
+	    sheet.setColumnWidth(col + 1, 26 * 256);
+	    sheet.setColumnWidth(col + 2, 8 * 256);
+	    return col + 3;
+	}
+
+	private void registerNamedRange(XSSFWorkbook workbook, XSSFSheet sheet, String namePrefix, String parentKey,
+	        int dataColIndex, int startRowIdx, int endRowIdx) {
+	    // NOTE: assumes parentKey values (Project IDs, Structure IDs, Organisation names,
+	    // Department codes) contain only letters/digits/underscore. If any contain spaces
+	    // or special characters, the INDIRECT formula on the target sheet will fail to
+	    // resolve — this must be re-checked against your real data before go-live.
+	    String safeParentKey = parentKey.replaceAll("[^A-Za-z0-9_]", "_");
+	    String rangeName = namePrefix + "_" + safeParentKey;
+
+	    String colLetter = CellReference.convertNumToColString(dataColIndex);
+	    int excelStartRow = startRowIdx + 1;
+	    int excelEndRow = endRowIdx + 1;
+	    String formula = "'" + sheet.getSheetName() + "'!$" + colLetter + "$" + excelStartRow + ":$" + colLetter + "$" + excelEndRow;
+
+	    org.apache.poi.ss.usermodel.Name existing = workbook.getName(rangeName);
+	    if (existing != null) workbook.removeName(existing);
+
+	    org.apache.poi.ss.usermodel.Name name = workbook.createName();
+	    name.setNameName(rangeName);
+	    name.setRefersToFormula(formula);
+	}
+
+	private void writeCell(XSSFRow row, int col, String value, XSSFCellStyle style) {
+	    Cell cell = row.createCell(col);
+	    cell.setCellValue(value == null ? "" : value);
+	    cell.setCellStyle(style);
+	}
+
+	private void addFlatDropdown(XSSFWorkbook workbook, XSSFSheet refSheet, String targetSheetName,
+	        int refColIndex, int valueCount, int targetColIndex, int firstDataRow) {
+	    XSSFSheet targetSheet = workbook.getSheet(targetSheetName);
+	    if (targetSheet == null || valueCount == 0 || targetColIndex < 0) return;
+	    String colLetter = CellReference.convertNumToColString(refColIndex);
+	    String formula = "'" + refSheet.getSheetName() + "'!$" + colLetter + "$2:$" + colLetter + "$" + (valueCount + 1);
+	    applyDropdown(targetSheet, formula, targetColIndex, targetColIndex, firstDataRow, 500);
+	}
+
+	// ============================================================================
+	// Updated addCascadingDropdown — now takes a boolean for whether the parent
+	// column holds a composite "ID - Name" value that needs stripping before
+	// the INDIRECT lookup, same idea as LA's LEFT($A6,FIND(" - ",$A6)-1).
+	// ============================================================================
+	private void addCascadingDropdown(XSSFWorkbook workbook, String targetSheetName, int targetColIndex,
+	        String namePrefix, int parentColIndex, int firstDataRow, boolean parentIsComposite) {
+	    XSSFSheet targetSheet = workbook.getSheet(targetSheetName);
+	    if (targetSheet == null) return;
+	    String parentColLetter = CellReference.convertNumToColString(parentColIndex);
+	    String parentCellRef = "$" + parentColLetter + (firstDataRow + 1);
+
+	    String keyExpr;
+	    if (parentIsComposite) {
+	        // If the cell has " - Name" appended, take only the part before it.
+	        // If there's no " - " (e.g. blank or plain id), fall back to the raw cell value.
+	        keyExpr = "IF(ISNUMBER(FIND(\" - \"," + parentCellRef + "))," +
+	                  "LEFT(" + parentCellRef + ",FIND(\" - \"," + parentCellRef + ")-1)," +
+	                  parentCellRef + ")";
+	    } else {
+	        keyExpr = parentCellRef;
+	    }
+
+	    String formula = "INDIRECT(\"" + namePrefix + "_\"&" + keyExpr + ")";
+	    applyDropdown(targetSheet, formula, targetColIndex, targetColIndex, firstDataRow, 500);
+	}
+
+
+	private void applyDropdown(XSSFSheet sheet, String listFormula, int firstCol, int lastCol, int firstRow, int lastRow) {
+	    XSSFDataValidationHelper validationHelper = new XSSFDataValidationHelper(sheet);
+	    CellRangeAddressList addressList = new CellRangeAddressList(firstRow, lastRow, firstCol, lastCol);
+	    XSSFDataValidationConstraint constraint =
+	            (XSSFDataValidationConstraint) validationHelper.createFormulaListConstraint(listFormula);
+	    XSSFDataValidation validation = (XSSFDataValidation) validationHelper.createValidation(constraint, addressList);
+	    validation.setSuppressDropDownArrow(true);
+	    validation.setShowErrorBox(false);
+	    sheet.addValidationData(validation);
+	}
+	
+	/** Same sanitization Java applies to named-range keys — call this on any text
+	 *  key used to build a named-range prefix from data whose display value
+	 *  might contain spaces (Organisation, Department names). */
+	private String sanitizeKey(String value) {
+	    return value == null ? "" : value.trim().replaceAll("[^A-Za-z0-9_]", "_");
+	}
+
+	/** Overload: cascading dropdown where the PARENT column's text also needs
+	 *  space-to-underscore sanitization before the INDIRECT lookup (Organisation,
+	 *  Department names — clean words, only spaces, safe to SUBSTITUTE). */
+	private void addCascadingDropdown(XSSFWorkbook workbook, String targetSheetName, int targetColIndex,
+	        String namePrefix, int parentColIndex, int firstDataRow, boolean parentIsComposite, boolean sanitizeParentText) {
+	    XSSFSheet targetSheet = workbook.getSheet(targetSheetName);
+	    if (targetSheet == null) return;
+	    String parentColLetter = CellReference.convertNumToColString(parentColIndex);
+	    String parentCellRef = "$" + parentColLetter + (firstDataRow + 1);
+
+	    String keyExpr = sanitizeParentText
+	            ? "SUBSTITUTE(" + parentCellRef + ",\" \",\"_\")"
+	            : parentCellRef;
+
+	    String formula = "INDIRECT(\"" + namePrefix + "_\"&" + keyExpr + ")";
+	    applyDropdown(targetSheet, formula, targetColIndex, targetColIndex, firstDataRow, 500);
+	}
+	
+	private void addStructureDropdown(XSSFWorkbook workbook, String targetSheetName, int targetColIndex,
+	        int projectColIndex, int structureTypeColIndex, int firstDataRow) {
+	    XSSFSheet targetSheet = workbook.getSheet(targetSheetName);
+	    if (targetSheet == null) return;
+	    int row = firstDataRow + 1;
+	    String projColLetter = CellReference.convertNumToColString(projectColIndex);
+	    String typeColLetter = CellReference.convertNumToColString(structureTypeColIndex);
+	    String projRef = "$" + projColLetter + row;
+	    String typeRef = "$" + typeColLetter + row;
+
+	    String projectIdExpr = "IF(ISNUMBER(FIND(\" - \"," + projRef + ")),LEFT(" + projRef + ",FIND(\" - \"," + projRef + ")-1)," + projRef + ")";
+	    String comboExpr = "SUBSTITUTE(" + projectIdExpr + "&\"_\"&" + typeRef + ",\" \",\"_\")";
+	    String formula = "INDIRECT(\"STR_\"&" + comboExpr + ")";
+
+	    applyDropdown(targetSheet, formula, targetColIndex, targetColIndex, firstDataRow, 500);
+	}	
+	
+	//--------------------------------------------------------------------------------------------------------------------------------------------------
+	
+	@PostMapping(value = "/upload-designs")
+	public ResponseEntity<?> uploadDesigns(@RequestParam("designFile") MultipartFile designFile, HttpSession session) {
+	    try {
+	        if (designFile == null || designFile.isEmpty()) {
+	            return ResponseEntity.badRequest().body(Map.of("error", "No file uploaded"));
+	        }
+	        Map<String, Integer> result = designService.uploadDesignsFromExcel(designFile);
+	        String msg = result.get("inserted") + " new design(s) added, " +
+	                     result.get("updated") + " design(s) updated, " +
+	                     result.get("statusRows") + " status row(s) saved.";
+	        return ResponseEntity.ok(Map.of("success", msg));
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        logger.error("uploadDesigns : " + e.getMessage());
+	        return ResponseEntity.status(500).body(Map.of("error", "Upload failed: " + e.getMessage()));
+	    }
 	}
 
 	/*

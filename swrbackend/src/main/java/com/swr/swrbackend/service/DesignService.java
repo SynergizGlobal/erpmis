@@ -1,10 +1,12 @@
 package com.swr.swrbackend.service;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.swr.swrbackend.DTO.Design;
 import com.swr.swrbackend.DTO.RevisionCheckDTO;
@@ -286,5 +288,19 @@ public class DesignService implements IDesignService {
 	public List<Design> getOrganizationsByDrawingType(String drawingType, String stage, String designId) throws Exception {
 
 	    return designDao.getOrganizationsByDrawingType(drawingType, stage, designId);
+	}
+	
+	@Override
+	public List<Design> getDesignsForExport(Design obj) throws Exception {
+	    return designDao.getDesignsForExport(obj);
+	}
+	@Override
+	public List<Design> getDesignStatusForExport(Design obj) throws Exception {
+	    return designDao.getDesignStatusForExport(obj);
+	}
+
+	@Override
+	public Map<String, Integer> uploadDesignsFromExcel(MultipartFile file) throws Exception {
+	    return designDao.uploadDesignsFromExcel(file);
 	}
 }

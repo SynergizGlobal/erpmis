@@ -41,17 +41,26 @@ export default function DesignDrawing() {
 	const isDesignDrawingForm = location.pathname.endsWith("/add-design-form");
 
 
-	const handleSampleDownload = () => {
-	    const fileUrl = `${API_BASE_URL}/files/Template-upload/Designs_Drawings.xlsx`;
+	const handleSampleDownload = async () => {
+		try {
+			const res = await api.get(`${API_BASE_URL}/design/download-design-template`, {
+				responseType: "blob",
+				withCredentials: true,
+			});
 
-	    const link = document.createElement("a");
-	    link.href = fileUrl;
-	    link.download = "Designs_Drawings.xlsx";
-	    document.body.appendChild(link);
-	    link.click();
-	    link.remove();
+			const blobUrl = window.URL.createObjectURL(new Blob([res.data]));
+			const link = document.createElement("a");
+			link.href = blobUrl;
+			link.download = "Design_Drawing_Template.xlsx";
+			document.body.appendChild(link);
+			link.click();
+			link.remove();
+			window.URL.revokeObjectURL(blobUrl);
+		} catch (err) {
+			console.error("Error downloading design template:", err);
+			alert("Failed to download template.");
+		}
 	};
-
 
 	const designTotalPages = Math.max(1, Math.ceil(designTotalRows / designPerPage));
 	const uploadedFiltered = uploadedFile.filter((uf) => {

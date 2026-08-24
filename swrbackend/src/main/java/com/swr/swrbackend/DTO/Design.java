@@ -29,7 +29,10 @@ public class Design {
 	private String[] submitted_by_authority, submitted_by_official, 
     submitted_to_authority, submitted_to_official,
     submitted_by_department, submitted_to_department,  
-    status_remarks_arr, latest, design_status_ids;                          
+    status_remarks_arr, latest, design_status_ids;   
+	
+	private String submitted_by_authority_disp, submitted_by_department_disp, submitted_by_official_disp,
+    submitted_to_authority_disp, submitted_to_department_disp, submitted_to_official_disp, latest_disp;
 	
 	private String id, threepvc, drawing_no, structure_name, correspondence_letter_no,
     upload_file, design_file_id, design_id_fk, submission_purpose, structure_id_fk,

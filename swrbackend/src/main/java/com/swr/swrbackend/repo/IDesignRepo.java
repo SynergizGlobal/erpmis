@@ -1,6 +1,9 @@
 package com.swr.swrbackend.repo;
 
 import java.util.List;
+import java.util.Map;
+
+import org.springframework.web.multipart.MultipartFile;
 
 import com.swr.swrbackend.DTO.Design;
 import com.swr.swrbackend.DTO.RevisionCheckDTO;
@@ -114,5 +117,10 @@ public List<Design> structureList() throws Exception;
 	//List<Design> getOrganizationsByDrawingType(String drawingType, String stage) throws Exception;
 
 	List<Design> getOrganizationsByDrawingType(String drawingType, String stage, String designId) throws Exception;
+	
+	List<Design> getDesignsForExport(Design obj) throws Exception;
+	List<Design> getDesignStatusForExport(Design obj) throws Exception;
+	
+	Map<String, Integer> uploadDesignsFromExcel(MultipartFile file) throws Exception;
 
 }
