@@ -1138,23 +1138,15 @@ public class RFIServiceImpl implements RFIService {
 	            getRfiFilterCategory(request);
 
 	    return rfiRepository.getRfiFilterProjects(
-
 	            accessType,
-
 	            request.getUserId(),
-
 	            contracts,
-
 	            rfiCategory,
-
-	            request.getProjectId(),
-
 	            request.getContractId(),
-
 	            request.getItemId(),
-
 	            request.getMaterialId(),
-
+	            request.getStructureType(),
+	            request.getStructureId(),
 	            request.getQualityOrSafetyId()
 	    );
 	}
@@ -1180,23 +1172,15 @@ public class RFIServiceImpl implements RFIService {
 	            getRfiFilterCategory(request);
 
 	    return rfiRepository.getRfiFilterContracts(
-
 	            accessType,
-
 	            request.getUserId(),
-
 	            contracts,
-
 	            rfiCategory,
-
 	            request.getProjectId(),
-
-	            request.getContractId(),
-
 	            request.getItemId(),
-
 	            request.getMaterialId(),
-
+	            request.getStructureType(),
+	            request.getStructureId(),
 	            request.getQualityOrSafetyId()
 	    );
 	}
@@ -1213,12 +1197,13 @@ public class RFIServiceImpl implements RFIService {
 	    normalizeRfiFilter(request);
 
 	    /*
-	     * Structure Type is only applicable to
-	     * WORK / MATERIAL.
+	     * Structure Type is applicable for:
+	     * WORK
+	     * QUALITY_OR_SAFETY
+	     *
+	     * Not applicable for MATERIAL.
 	     */
-	    if (request.getRfiCategory()
-	            == RfiCategory.QUALITY_OR_SAFETY) {
-
+	    if (request.getRfiCategory() == RfiCategory.MATERIAL) {
 	        return Collections.emptyList();
 	    }
 
@@ -1232,22 +1217,14 @@ public class RFIServiceImpl implements RFIService {
 	            getRfiFilterCategory(request);
 
 	    return rfiRepository.getRfiFilterStructureTypes(
-
 	            accessType,
-
 	            request.getUserId(),
-
 	            contracts,
-
 	            rfiCategory,
-
 	            request.getProjectId(),
-
 	            request.getContractId(),
-
 	            request.getStructureId(),
-
-	            request.getStructureType()
+	            request.getQualityOrSafetyId()
 	    );
 	}
 
@@ -1263,12 +1240,13 @@ public class RFIServiceImpl implements RFIService {
 	    normalizeRfiFilter(request);
 
 	    /*
-	     * Structure is only applicable to
-	     * WORK / MATERIAL.
+	     * Structure is applicable for:
+	     * WORK
+	     * QUALITY_OR_SAFETY
+	     *
+	     * Not applicable for MATERIAL.
 	     */
-	    if (request.getRfiCategory()
-	            == RfiCategory.QUALITY_OR_SAFETY) {
-
+	    if (request.getRfiCategory() == RfiCategory.MATERIAL) {
 	        return Collections.emptyList();
 	    }
 
@@ -1282,22 +1260,14 @@ public class RFIServiceImpl implements RFIService {
 	            getRfiFilterCategory(request);
 
 	    return rfiRepository.getRfiFilterStructures(
-
 	            accessType,
-
 	            request.getUserId(),
-
 	            contracts,
-
 	            rfiCategory,
-
 	            request.getProjectId(),
-
 	            request.getContractId(),
-
-	            request.getStructureId(),
-
-	            request.getStructureType()
+	            request.getStructureType(),
+	            request.getQualityOrSafetyId()
 	    );
 	}
 
@@ -1313,13 +1283,9 @@ public class RFIServiceImpl implements RFIService {
 	    normalizeRfiFilter(request);
 
 	    /*
-	     * Item is applicable only for
-	     * QUALITY_OR_SAFETY.
+	     * Item is applicable ONLY for MATERIAL.
 	     */
-	    if (request.getRfiCategory() == RfiCategory.WORK
-	            || request.getRfiCategory()
-	                    == RfiCategory.MATERIAL) {
-
+	    if (request.getRfiCategory() != RfiCategory.MATERIAL) {
 	        return Collections.emptyList();
 	    }
 
@@ -1333,24 +1299,13 @@ public class RFIServiceImpl implements RFIService {
 	            getRfiFilterCategory(request);
 
 	    return rfiRepository.getRfiFilterItems(
-
 	            accessType,
-
 	            request.getUserId(),
-
 	            contracts,
-
 	            rfiCategory,
-
 	            request.getProjectId(),
-
 	            request.getContractId(),
-
-	            request.getItemId(),
-
-	            request.getMaterialId(),
-
-	            request.getQualityOrSafetyId()
+	            request.getMaterialId()
 	    );
 	}
 
@@ -1366,13 +1321,9 @@ public class RFIServiceImpl implements RFIService {
 	    normalizeRfiFilter(request);
 
 	    /*
-	     * Material is applicable only for
-	     * QUALITY_OR_SAFETY.
+	     * Material is applicable ONLY for MATERIAL.
 	     */
-	    if (request.getRfiCategory() == RfiCategory.WORK
-	            || request.getRfiCategory()
-	                    == RfiCategory.MATERIAL) {
-
+	    if (request.getRfiCategory() != RfiCategory.MATERIAL) {
 	        return Collections.emptyList();
 	    }
 
@@ -1386,24 +1337,13 @@ public class RFIServiceImpl implements RFIService {
 	            getRfiFilterCategory(request);
 
 	    return rfiRepository.getRfiFilterMaterials(
-
 	            accessType,
-
 	            request.getUserId(),
-
 	            contracts,
-
 	            rfiCategory,
-
 	            request.getProjectId(),
-
 	            request.getContractId(),
-
-	            request.getItemId(),
-
-	            request.getMaterialId(),
-
-	            request.getQualityOrSafetyId()
+	            request.getItemId()
 	    );
 	}
 
@@ -1419,13 +1359,12 @@ public class RFIServiceImpl implements RFIService {
 	    normalizeRfiFilter(request);
 
 	    /*
-	     * Quality / Safety is applicable only for
+	     * Quality / Safety is applicable ONLY for
 	     * QUALITY_OR_SAFETY.
 	     */
 	    if (request.getRfiCategory() != null
 	            && request.getRfiCategory()
 	                    != RfiCategory.QUALITY_OR_SAFETY) {
-
 	        return Collections.emptyList();
 	    }
 
@@ -1444,10 +1383,9 @@ public class RFIServiceImpl implements RFIService {
 	            contracts,
 	            request.getProjectId(),
 	            request.getContractId(),
-	            request.getItemId(),
-	            request.getMaterialId(),
-	            rfiCategory,
-	            request.getQualityOrSafetyId()
+	            request.getStructureType(),
+	            request.getStructureId(),
+	            rfiCategory
 	    );
 	}
 	

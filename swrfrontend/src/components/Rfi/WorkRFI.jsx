@@ -1226,7 +1226,7 @@ export default function WorkRFI() {
                                 >
                                     <option value="">Select Structure...</option>
                                     {structures.map(s => (
-                                        <option key={s.strip_chart_structure_id_fk} value={s.strip_chart_structure_id_fk}>
+                                        <option key={s.strip_chart_structure_id_fk} value={s.structure_id}>
                                             {s.strip_chart_structure_id_fk}
                                         </option>
                                     ))}

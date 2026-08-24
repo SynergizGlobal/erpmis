@@ -1663,7 +1663,7 @@ const Inspection = () => {
 		},
 		{
 		    Header: 'Inspection Qty',
-		    accessor: 'inspectionQty',
+		    accessor: 'totalQty',
 		    Cell: ({ value }) => value ?? '-'
 		},
 		{
@@ -2296,10 +2296,9 @@ const Inspection = () => {
 
 						    {/* ============================================================
 						        RFI CATEGORY
-						        ============================================================ */}
+						       ============================================================ */}
 
 						    <div className="filterOptions">
-
 						        <label>RFI Category:</label>
 
 						        <Select
@@ -2310,13 +2309,13 @@ const Inspection = () => {
 						            value={
 						                formState.rfiCategory
 						                    ? rfiCategoryOptions.find(
-						                        option =>
-						                            String(option.value) ===
-						                            String(formState.rfiCategory)
-						                    ) || {
-						                        value: formState.rfiCategory,
-						                        label: formState.rfiCategory
-						                    }
+						                          option =>
+						                              String(option.value) ===
+						                              String(formState.rfiCategory)
+						                      ) || {
+						                          value: formState.rfiCategory,
+						                          label: formState.rfiCategory
+						                      }
 						                    : null
 						            }
 
@@ -2325,18 +2324,24 @@ const Inspection = () => {
 						                const rfiCategory =
 						                    selected?.value || "";
 
+						                /*
+						                 * Category is the only filter which changes
+						                 * the visible filter group.
+						                 *
+						                 * Clear category-specific filters because
+						                 * they belong to the previous category.
+						                 */
 						                const updatedFilters = {
 						                    ...formState,
 
 						                    rfiCategory,
 
-						                    /*
-						                     * Clear all category-specific filters
-						                     */
 						                    structureType: "",
 						                    structureId: "",
+
 						                    itemId: "",
 						                    materialId: "",
+
 						                    qualityOrSafetyId: ""
 						                };
 
@@ -2347,16 +2352,14 @@ const Inspection = () => {
 						                );
 						            }}
 						        />
-
 						    </div>
 
 
 						    {/* ============================================================
 						        PROJECT
-						        ============================================================ */}
+						       ============================================================ */}
 
 						    <div className="filterOptions">
-
 						        <label>Project:</label>
 
 						        <Select
@@ -2367,10 +2370,10 @@ const Inspection = () => {
 						            value={
 						                formState.projectId
 						                    ? projectOptions.find(
-						                        option =>
-						                            String(option.value) ===
-						                            String(formState.projectId)
-						                    ) || null
+						                          option =>
+						                              String(option.value) ===
+						                              String(formState.projectId)
+						                      ) || null
 						                    : null
 						            }
 
@@ -2385,21 +2388,25 @@ const Inspection = () => {
 
 						                setFormState(updatedFilters);
 
+						                /*
+						                 * DO NOT clear Contract,
+						                 * Structure, Item, Material, etc.
+						                 *
+						                 * All selected filters must remain active.
+						                 */
 						                await reloadAllFiltersAndData(
 						                    updatedFilters
 						                );
 						            }}
 						        />
-
 						    </div>
 
 
 						    {/* ============================================================
 						        CONTRACT
-						        ============================================================ */}
+						       ============================================================ */}
 
 						    <div className="filterOptions">
-
 						        <label>Contract:</label>
 
 						        <Select
@@ -2410,10 +2417,10 @@ const Inspection = () => {
 						            value={
 						                formState.contractId
 						                    ? contractOptions.find(
-						                        option =>
-						                            String(option.value) ===
-						                            String(formState.contractId)
-						                    ) || null
+						                          option =>
+						                              String(option.value) ===
+						                              String(formState.contractId)
+						                      ) || null
 						                    : null
 						            }
 
@@ -2428,31 +2435,29 @@ const Inspection = () => {
 
 						                setFormState(updatedFilters);
 
+						                /*
+						                 * Keep Project and all other selected
+						                 * filters.
+						                 */
 						                await reloadAllFiltersAndData(
 						                    updatedFilters
 						                );
 						            }}
 						        />
-
 						    </div>
 
 
 						    {/* ============================================================
-						        WORK / MATERIAL
+						        WORK
 						        STRUCTURE TYPE + STRUCTURE
-						        ============================================================ */}
+						       ============================================================ */}
 
-						    {(
-						        formState.rfiCategory === "WORK" ||
-						        formState.rfiCategory === "MATERIAL"
-						    ) && (
-
+						    {formState.rfiCategory === "WORK" && (
 						        <>
 
 						            {/* ================= STRUCTURE TYPE ================= */}
 
 						            <div className="filterOptions">
-
 						                <label>Structure Type:</label>
 
 						                <Select
@@ -2463,10 +2468,12 @@ const Inspection = () => {
 						                    value={
 						                        formState.structureType
 						                            ? structureTypeOptions.find(
-						                                option =>
-						                                    String(option.value) ===
-						                                    String(formState.structureType)
-						                            ) || null
+						                                  option =>
+						                                      String(option.value) ===
+						                                      String(
+						                                          formState.structureType
+						                                      )
+						                              ) || null
 						                            : null
 						                    }
 
@@ -2476,15 +2483,16 @@ const Inspection = () => {
 						                            ...formState,
 
 						                            structureType:
-						                                selected?.value || "",
-
-						                            /*
-						                             * Structure depends on
-						                             * Structure Type.
-						                             */
-						                            structureId: ""
+						                                selected?.value || ""
 						                        };
 
+						                        /*
+						                         * IMPORTANT:
+						                         * Do NOT clear structureId.
+						                         *
+						                         * Backend will filter Structure based
+						                         * on the complete current combination.
+						                         */
 						                        setFormState(updatedFilters);
 
 						                        await reloadAllFiltersAndData(
@@ -2492,14 +2500,12 @@ const Inspection = () => {
 						                        );
 						                    }}
 						                />
-
 						            </div>
 
 
 						            {/* ================= STRUCTURE ================= */}
 
 						            <div className="filterOptions">
-
 						                <label>Structure:</label>
 
 						                <Select
@@ -2510,10 +2516,12 @@ const Inspection = () => {
 						                    value={
 						                        formState.structureId
 						                            ? structureOptions.find(
-						                                option =>
-						                                    String(option.value) ===
-						                                    String(formState.structureId)
-						                            ) || null
+						                                  option =>
+						                                      String(option.value) ===
+						                                      String(
+						                                          formState.structureId
+						                                      )
+						                              ) || null
 						                            : null
 						                    }
 
@@ -2526,6 +2534,9 @@ const Inspection = () => {
 						                                selected?.value || ""
 						                        };
 
+						                        /*
+						                         * Keep Structure Type selected.
+						                         */
 						                        setFormState(updatedFilters);
 
 						                        await reloadAllFiltersAndData(
@@ -2533,7 +2544,6 @@ const Inspection = () => {
 						                        );
 						                    }}
 						                />
-
 						            </div>
 
 						        </>
@@ -2542,31 +2552,31 @@ const Inspection = () => {
 
 						    {/* ============================================================
 						        QUALITY / SAFETY
-						        ITEM + MATERIAL + QUALITY/SAFETY
-						        ============================================================ */}
+						        STRUCTURE TYPE + STRUCTURE + QUALITY/SAFETY
+						       ============================================================ */}
 
 						    {formState.rfiCategory === "QUALITY_OR_SAFETY" && (
-
 						        <>
 
-						            {/* ================= ITEM ================= */}
+						            {/* ================= STRUCTURE TYPE ================= */}
 
 						            <div className="filterOptions">
-
-						                <label>Item:</label>
+						                <label>Structure Type:</label>
 
 						                <Select
-						                    options={itemOptions}
+						                    options={structureTypeOptions}
 						                    isClearable
-						                    placeholder="Select Item"
+						                    placeholder="Select Structure Type"
 
 						                    value={
-						                        formState.itemId
-						                            ? itemOptions.find(
-						                                option =>
-						                                    String(option.value) ===
-						                                    String(formState.itemId)
-						                            ) || null
+						                        formState.structureType
+						                            ? structureTypeOptions.find(
+						                                  option =>
+						                                      String(option.value) ===
+						                                      String(
+						                                          formState.structureType
+						                                      )
+						                              ) || null
 						                            : null
 						                    }
 
@@ -2575,21 +2585,14 @@ const Inspection = () => {
 						                        const updatedFilters = {
 						                            ...formState,
 
-						                            itemId:
-						                                selected?.value || "",
-
-						                            /*
-						                             * Material depends on Item.
-						                             */
-						                            materialId: "",
-
-						                            /*
-						                             * Quality/Safety depends on
-						                             * the current filter combination.
-						                             */
-						                            qualityOrSafetyId: ""
+						                            structureType:
+						                                selected?.value || ""
 						                        };
 
+						                        /*
+						                         * Do NOT clear Structure.
+						                         * Do NOT clear Quality/Safety.
+						                         */
 						                        setFormState(updatedFilters);
 
 						                        await reloadAllFiltersAndData(
@@ -2597,28 +2600,28 @@ const Inspection = () => {
 						                        );
 						                    }}
 						                />
-
 						            </div>
 
 
-						            {/* ================= MATERIAL ================= */}
+						            {/* ================= STRUCTURE ================= */}
 
 						            <div className="filterOptions">
-
-						                <label>Material:</label>
+						                <label>Structure:</label>
 
 						                <Select
-						                    options={materialOptions}
+						                    options={structureOptions}
 						                    isClearable
-						                    placeholder="Select Material"
+						                    placeholder="Select Structure"
 
 						                    value={
-						                        formState.materialId
-						                            ? materialOptions.find(
-						                                option =>
-						                                    String(option.value) ===
-						                                    String(formState.materialId)
-						                            ) || null
+						                        formState.structureId
+						                            ? structureOptions.find(
+						                                  option =>
+						                                      String(option.value) ===
+						                                      String(
+						                                          formState.structureId
+						                                      )
+						                              ) || null
 						                            : null
 						                    }
 
@@ -2627,16 +2630,14 @@ const Inspection = () => {
 						                        const updatedFilters = {
 						                            ...formState,
 
-						                            materialId:
-						                                selected?.value || "",
-
-						                            /*
-						                             * Reload Quality/Safety based
-						                             * on selected Material.
-						                             */
-						                            qualityOrSafetyId: ""
+						                            structureId:
+						                                selected?.value || ""
 						                        };
 
+						                        /*
+						                         * Keep Structure Type and
+						                         * Quality/Safety selected.
+						                         */
 						                        setFormState(updatedFilters);
 
 						                        await reloadAllFiltersAndData(
@@ -2644,14 +2645,12 @@ const Inspection = () => {
 						                        );
 						                    }}
 						                />
-
 						            </div>
 
 
 						            {/* ================= QUALITY / SAFETY ================= */}
 
 						            <div className="filterOptions">
-
 						                <label>Quality/Safety:</label>
 
 						                <Select
@@ -2662,12 +2661,13 @@ const Inspection = () => {
 						                    value={
 						                        formState.qualityOrSafetyId
 						                            ? qualitySafetyOptions.find(
-						                                option =>
-						                                    String(option.value) ===
-						                                    String(
-						                                        formState.qualityOrSafetyId
-						                                    )
-						                            ) || null
+						                                  option =>
+						                                      String(option.value) ===
+						                                      String(
+						                                          formState
+						                                              .qualityOrSafetyId
+						                                      )
+						                              ) || null
 						                            : null
 						                    }
 
@@ -2680,6 +2680,10 @@ const Inspection = () => {
 						                                selected?.value || ""
 						                        };
 
+						                        /*
+						                         * Keep Project, Contract,
+						                         * Structure Type and Structure.
+						                         */
 						                        setFormState(updatedFilters);
 
 						                        await reloadAllFiltersAndData(
@@ -2687,7 +2691,108 @@ const Inspection = () => {
 						                        );
 						                    }}
 						                />
+						            </div>
 
+						        </>
+						    )}
+
+
+						    {/* ============================================================
+						        MATERIAL
+						        ITEM + MATERIAL
+						       ============================================================ */}
+
+						    {formState.rfiCategory === "MATERIAL" && (
+						        <>
+
+						            {/* ================= ITEM ================= */}
+
+						            <div className="filterOptions">
+						                <label>Item:</label>
+
+						                <Select
+						                    options={itemOptions}
+						                    isClearable
+						                    placeholder="Select Item"
+
+						                    value={
+						                        formState.itemId
+						                            ? itemOptions.find(
+						                                  option =>
+						                                      String(option.value) ===
+						                                      String(
+						                                          formState.itemId
+						                                      )
+						                              ) || null
+						                            : null
+						                    }
+
+						                    onChange={async selected => {
+
+						                        const updatedFilters = {
+						                            ...formState,
+
+						                            itemId:
+						                                selected?.value || ""
+						                        };
+
+						                        /*
+						                         * IMPORTANT:
+						                         * Do NOT clear Material.
+						                         *
+						                         * Item + Material are both filters.
+						                         */
+						                        setFormState(updatedFilters);
+
+						                        await reloadAllFiltersAndData(
+						                            updatedFilters
+						                        );
+						                    }}
+						                />
+						            </div>
+
+
+						            {/* ================= MATERIAL ================= */}
+
+						            <div className="filterOptions">
+						                <label>Material:</label>
+
+						                <Select
+						                    options={materialOptions}
+						                    isClearable
+						                    placeholder="Select Material"
+
+						                    value={
+						                        formState.materialId
+						                            ? materialOptions.find(
+						                                  option =>
+						                                      String(option.value) ===
+						                                      String(
+						                                          formState.materialId
+						                                      )
+						                              ) || null
+						                            : null
+						                    }
+
+						                    onChange={async selected => {
+
+						                        const updatedFilters = {
+						                            ...formState,
+
+						                            materialId:
+						                                selected?.value || ""
+						                        };
+
+						                        /*
+						                         * Keep Item selected.
+						                         */
+						                        setFormState(updatedFilters);
+
+						                        await reloadAllFiltersAndData(
+						                            updatedFilters
+						                        );
+						                    }}
+						                />
 						            </div>
 
 						        </>
@@ -2696,7 +2801,7 @@ const Inspection = () => {
 
 						    {/* ============================================================
 						        CLEAR FILTERS
-						        ============================================================ */}
+						       ============================================================ */}
 
 						    <button
 						        type="button"

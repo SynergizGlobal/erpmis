@@ -1857,7 +1857,6 @@ export default function RfiLogList() {
 					       ============================================================ */}
 
 					    <div className="filterOptions">
-
 					        <label>RFI Category:</label>
 
 					        <Select
@@ -1871,10 +1870,7 @@ export default function RfiLogList() {
 					                          option =>
 					                              String(option.value) ===
 					                              String(formState.rfiCategory)
-					                      ) || {
-					                          value: formState.rfiCategory,
-					                          label: formState.rfiCategory
-					                      }
+					                      ) || null
 					                    : null
 					            }
 
@@ -1883,75 +1879,80 @@ export default function RfiLogList() {
 					                const rfiCategory =
 					                    selected?.value || "";
 
+					                /*
+					                 * Category changes the visible filter group,
+					                 * so old category-specific values must be removed.
+					                 */
 					                const nextFilters = {
 					                    ...formState,
-
 					                    rfiCategory,
-
 					                    projectId: "",
 					                    contractId: "",
-
-					                    structureId: null,
 					                    structureType: "",
-
+					                    structureId: null,
 					                    itemId: null,
 					                    materialId: "",
-
 					                    qualityOrSafetyId: null
 					                };
 
 					                setFormState(nextFilters);
 
-					                /*
-					                 * Clear dependent options.
-					                 */
 					                setProjectOptions([]);
 					                setContractOptions([]);
-
 					                setStructureTypeOptions([]);
 					                setStructureOptions([]);
-
 					                setItemOptions([]);
 					                setMaterialOptions([]);
-
 					                setQualitySafetyOptions([]);
 
 					                /*
-					                 * Load filters based on selected
-					                 * RFI category.
+					                 * PROJECT + CONTRACT are visible for all categories.
 					                 */
 					                await Promise.all([
 					                    loadProjects(nextFilters),
-					                    loadContracts(nextFilters),
-					                    loadItems(nextFilters),
-					                    loadMaterials(nextFilters),
-					                    loadQualitySafety(nextFilters)
+					                    loadContracts(nextFilters)
 					                ]);
 
 					                /*
-					                 * Structure filters are applicable
-					                 * only for WORK and MATERIAL.
+					                 * WORK
 					                 */
-					                if (
-					                    rfiCategory === "WORK" ||
-					                    rfiCategory === "MATERIAL"
-					                ) {
+					                if (rfiCategory === "WORK") {
 
 					                    await Promise.all([
 					                        loadStructureTypes(nextFilters),
 					                        loadStructures(nextFilters)
 					                    ]);
+					                }
 
-					                } else {
+					                /*
+					                 * MATERIAL
+					                 */
+					                if (rfiCategory === "MATERIAL") {
 
-					                    setStructureTypeOptions([]);
-					                    setStructureOptions([]);
+					                    await Promise.all([
+					                        loadItems(nextFilters),
+					                        loadMaterials(nextFilters)
+					                    ]);
+					                }
+
+					                /*
+					                 * QUALITY / SAFETY
+					                 */
+					                if (
+					                    rfiCategory ===
+					                    "QUALITY_OR_SAFETY"
+					                ) {
+
+					                    await Promise.all([
+					                        loadStructureTypes(nextFilters),
+					                        loadStructures(nextFilters),
+					                        loadQualitySafety(nextFilters)
+					                    ]);
 					                }
 
 					                await fetchRfiLogs(nextFilters);
 					            }}
 					        />
-
 					    </div>
 
 
@@ -1960,7 +1961,6 @@ export default function RfiLogList() {
 					       ============================================================ */}
 
 					    <div className="filterOptions">
-
 					        <label>Project:</label>
 
 					        <Select
@@ -1980,78 +1980,56 @@ export default function RfiLogList() {
 
 					            onChange={async selected => {
 
-					                const projectId =
-					                    selected?.value || "";
-
 					                const nextFilters = {
 					                    ...formState,
-
-					                    projectId,
-
-					                    /*
-					                     * Project changed.
-					                     * Reset everything dependent on project.
-					                     */
-					                    contractId: "",
-
-					                    structureId: null,
-					                    structureType: "",
-
-					                    itemId: null,
-					                    materialId: "",
-
-					                    qualityOrSafetyId: null
+					                    projectId: selected?.value || ""
 					                };
 
 					                setFormState(nextFilters);
 
 					                /*
-					                 * Clear old dependent options.
-					                 */
-					                setContractOptions([]);
-
-					                setStructureTypeOptions([]);
-					                setStructureOptions([]);
-
-					                setItemOptions([]);
-					                setMaterialOptions([]);
-
-					                setQualitySafetyOptions([]);
-
-					                /*
-					                 * Reload dependent filters.
+					                 * FILTER ALL OTHER VISIBLE FILTERS
 					                 */
 					                await Promise.all([
-					                    loadContracts(nextFilters),
-					                    loadItems(nextFilters),
-					                    loadMaterials(nextFilters),
-					                    loadQualitySafety(nextFilters)
+					                    loadProjects(nextFilters),
+					                    loadContracts(nextFilters)
 					                ]);
 
-					                /*
-					                 * Structure filters only for
-					                 * WORK and MATERIAL.
-					                 */
 					                if (
-					                    nextFilters.rfiCategory === "WORK" ||
-					                    nextFilters.rfiCategory === "MATERIAL"
+					                    nextFilters.rfiCategory === "WORK"
 					                ) {
 
 					                    await Promise.all([
 					                        loadStructureTypes(nextFilters),
 					                        loadStructures(nextFilters)
 					                    ]);
+					                }
 
-					                } else {
+					                if (
+					                    nextFilters.rfiCategory === "MATERIAL"
+					                ) {
 
-					                    setStructureTypeOptions([]);
-					                    setStructureOptions([]);
+					                    await Promise.all([
+					                        loadItems(nextFilters),
+					                        loadMaterials(nextFilters)
+					                    ]);
+					                }
+
+					                if (
+					                    nextFilters.rfiCategory ===
+					                    "QUALITY_OR_SAFETY"
+					                ) {
+
+					                    await Promise.all([
+					                        loadStructureTypes(nextFilters),
+					                        loadStructures(nextFilters),
+					                        loadQualitySafety(nextFilters)
+					                    ]);
 					                }
 
 					                await fetchRfiLogs(nextFilters);
 					            }}
 					        />
-
 					    </div>
 
 
@@ -2060,7 +2038,6 @@ export default function RfiLogList() {
 					       ============================================================ */}
 
 					    <div className="filterOptions">
-
 					        <label>Contract:</label>
 
 					        <Select
@@ -2080,82 +2057,68 @@ export default function RfiLogList() {
 
 					            onChange={async selected => {
 
-					                const contractId =
-					                    selected?.value || "";
-
 					                const nextFilters = {
 					                    ...formState,
-
-					                    contractId,
-
-					                    structureId: null,
-					                    structureType: "",
-
-					                    itemId: null,
-					                    materialId: "",
-
-					                    qualityOrSafetyId: null
+					                    contractId: selected?.value || ""
 					                };
 
 					                setFormState(nextFilters);
 
 					                /*
-					                 * Clear dependent options.
-					                 */
-					                setStructureTypeOptions([]);
-					                setStructureOptions([]);
-
-					                setItemOptions([]);
-					                setMaterialOptions([]);
-
-					                setQualitySafetyOptions([]);
-
-					                /*
-					                 * Project and contract are
-					                 * mutually dependent.
+					                 * FILTER ALL OTHER VISIBLE FILTERS
 					                 */
 					                await Promise.all([
 					                    loadProjects(nextFilters),
-					                    loadItems(nextFilters),
-					                    loadMaterials(nextFilters),
-					                    loadQualitySafety(nextFilters)
+					                    loadContracts(nextFilters)
 					                ]);
 
-					                /*
-					                 * Load structure filters for
-					                 * WORK / MATERIAL.
-					                 */
 					                if (
-					                    nextFilters.rfiCategory === "WORK" ||
-					                    nextFilters.rfiCategory === "MATERIAL"
+					                    nextFilters.rfiCategory === "WORK"
 					                ) {
 
 					                    await Promise.all([
 					                        loadStructureTypes(nextFilters),
 					                        loadStructures(nextFilters)
 					                    ]);
+					                }
 
-					                } else {
+					                if (
+					                    nextFilters.rfiCategory === "MATERIAL"
+					                ) {
 
-					                    setStructureTypeOptions([]);
-					                    setStructureOptions([]);
+					                    await Promise.all([
+					                        loadItems(nextFilters),
+					                        loadMaterials(nextFilters)
+					                    ]);
+					                }
+
+					                if (
+					                    nextFilters.rfiCategory ===
+					                    "QUALITY_OR_SAFETY"
+					                ) {
+
+					                    await Promise.all([
+					                        loadStructureTypes(nextFilters),
+					                        loadStructures(nextFilters),
+					                        loadQualitySafety(nextFilters)
+					                    ]);
 					                }
 
 					                await fetchRfiLogs(nextFilters);
 					            }}
 					        />
-
 					    </div>
 
 
 					    {/* ============================================================
 					        STRUCTURE TYPE
-					        Only WORK / MATERIAL
+					        WORK + QUALITY_OR_SAFETY
 					       ============================================================ */}
 
 					    {(
 					        formState.rfiCategory === "WORK" ||
-					        formState.rfiCategory === "MATERIAL"
+					        formState.rfiCategory ===
+					            "QUALITY_OR_SAFETY"
 					    ) && (
 
 					        <div className="filterOptions">
@@ -2171,48 +2134,43 @@ export default function RfiLogList() {
 					                    formState.structureType
 					                        ? structureTypeOptions.find(
 					                              option =>
-					                                  option.value ===
-					                                  formState.structureType
+					                                  String(option.value) ===
+					                                  String(
+					                                      formState.structureType
+					                                  )
 					                          ) || null
 					                        : null
 					                }
 
 					                onChange={async selected => {
 
-					                    const structureType =
-					                        selected?.value || "";
-
 					                    const nextFilters = {
 					                        ...formState,
-
-					                        structureType,
-
-					                        structureId: null,
-
-					                        itemId: null,
-					                        materialId: "",
-
-					                        qualityOrSafetyId: null
+					                        structureType:
+					                            selected?.value || ""
 					                    };
 
 					                    setFormState(nextFilters);
 
 					                    /*
-					                     * Structure type changed.
+					                     * FILTER EVERY OTHER VISIBLE FILTER
 					                     */
-					                    setStructureOptions([]);
-
-					                    setItemOptions([]);
-					                    setMaterialOptions([]);
-
-					                    setQualitySafetyOptions([]);
-
 					                    await Promise.all([
-					                        loadStructures(nextFilters),
-					                        loadItems(nextFilters),
-					                        loadMaterials(nextFilters),
-					                        loadQualitySafety(nextFilters)
+					                        loadProjects(nextFilters),
+					                        loadContracts(nextFilters),
+					                        loadStructureTypes(nextFilters),
+					                        loadStructures(nextFilters)
 					                    ]);
+
+					                    if (
+					                        nextFilters.rfiCategory ===
+					                        "QUALITY_OR_SAFETY"
+					                    ) {
+
+					                        await loadQualitySafety(
+					                            nextFilters
+					                        );
+					                    }
 
 					                    await fetchRfiLogs(nextFilters);
 					                }}
@@ -2224,12 +2182,13 @@ export default function RfiLogList() {
 
 					    {/* ============================================================
 					        STRUCTURE
-					        Only WORK / MATERIAL
+					        WORK + QUALITY_OR_SAFETY
 					       ============================================================ */}
 
 					    {(
 					        formState.rfiCategory === "WORK" ||
-					        formState.rfiCategory === "MATERIAL"
+					        formState.rfiCategory ===
+					            "QUALITY_OR_SAFETY"
 					    ) && (
 
 					        <div className="filterOptions">
@@ -2255,36 +2214,35 @@ export default function RfiLogList() {
 
 					                onChange={async selected => {
 
-					                    const structureId =
-					                        selected?.value !== undefined
-					                            ? Number(selected.value)
-					                            : null;
-
 					                    const nextFilters = {
 					                        ...formState,
-
-					                        structureId,
-
-					                        itemId: null,
-					                        materialId: "",
-
-					                        qualityOrSafetyId: null
+					                        structureId:
+					                            selected?.value !== undefined
+					                                ? Number(selected.value)
+					                                : null
 					                    };
 
 					                    setFormState(nextFilters);
 
 					                    /*
-					                     * Structure changed.
+					                     * FILTER EVERY OTHER VISIBLE FILTER
 					                     */
-					                    setItemOptions([]);
-					                    setMaterialOptions([]);
-					                    setQualitySafetyOptions([]);
-
 					                    await Promise.all([
-					                        loadItems(nextFilters),
-					                        loadMaterials(nextFilters),
-					                        loadQualitySafety(nextFilters)
+					                        loadProjects(nextFilters),
+					                        loadContracts(nextFilters),
+					                        loadStructureTypes(nextFilters),
+					                        loadStructures(nextFilters)
 					                    ]);
+
+					                    if (
+					                        nextFilters.rfiCategory ===
+					                        "QUALITY_OR_SAFETY"
+					                    ) {
+
+					                        await loadQualitySafety(
+					                            nextFilters
+					                        );
+					                    }
 
 					                    await fetchRfiLogs(nextFilters);
 					                }}
@@ -2296,10 +2254,10 @@ export default function RfiLogList() {
 
 					    {/* ============================================================
 					        ITEM
-					        Only QUALITY_OR_SAFETY
+					        MATERIAL ONLY
 					       ============================================================ */}
 
-					    {formState.rfiCategory === "QUALITY_OR_SAFETY" && (
+					    {formState.rfiCategory === "MATERIAL" && (
 
 					        <div className="filterOptions">
 
@@ -2315,39 +2273,33 @@ export default function RfiLogList() {
 					                        ? itemOptions.find(
 					                              option =>
 					                                  Number(option.value) ===
-					                                  Number(formState.itemId)
+					                                  Number(
+					                                      formState.itemId
+					                                  )
 					                          ) || null
 					                        : null
 					                }
 
 					                onChange={async selected => {
 
-					                    const itemId =
-					                        selected?.value !== undefined
-					                            ? Number(selected.value)
-					                            : null;
-
 					                    const nextFilters = {
 					                        ...formState,
-
-					                        itemId,
-
-					                        materialId: "",
-
-					                        qualityOrSafetyId: null
+					                        itemId:
+					                            selected?.value !== undefined
+					                                ? Number(selected.value)
+					                                : null
 					                    };
 
 					                    setFormState(nextFilters);
 
 					                    /*
-					                     * Item changed.
+					                     * FILTER EVERY OTHER VISIBLE FILTER
 					                     */
-					                    setMaterialOptions([]);
-					                    setQualitySafetyOptions([]);
-
 					                    await Promise.all([
-					                        loadMaterials(nextFilters),
-					                        loadQualitySafety(nextFilters)
+					                        loadProjects(nextFilters),
+					                        loadContracts(nextFilters),
+					                        loadItems(nextFilters),
+					                        loadMaterials(nextFilters)
 					                    ]);
 
 					                    await fetchRfiLogs(nextFilters);
@@ -2360,10 +2312,10 @@ export default function RfiLogList() {
 
 					    {/* ============================================================
 					        MATERIAL
-					        Only QUALITY_OR_SAFETY
+					        MATERIAL ONLY
 					       ============================================================ */}
 
-					    {formState.rfiCategory === "QUALITY_OR_SAFETY" && (
+					    {formState.rfiCategory === "MATERIAL" && (
 
 					        <div className="filterOptions">
 
@@ -2388,31 +2340,25 @@ export default function RfiLogList() {
 
 					                onChange={async selected => {
 
-					                    const materialId =
-					                        selected?.value || "";
-
 					                    const nextFilters = {
 					                        ...formState,
-
-					                        materialId,
-
-					                        qualityOrSafetyId: null
+					                        materialId:
+					                            selected?.value || ""
 					                    };
 
 					                    setFormState(nextFilters);
 
 					                    /*
-					                     * Material changed.
+					                     * FILTER EVERY OTHER VISIBLE FILTER
 					                     */
-					                    setQualitySafetyOptions([]);
+					                    await Promise.all([
+					                        loadProjects(nextFilters),
+					                        loadContracts(nextFilters),
+					                        loadItems(nextFilters),
+					                        loadMaterials(nextFilters)
+					                    ]);
 
-					                    await loadQualitySafety(
-					                        nextFilters
-					                    );
-
-					                    await fetchRfiLogs(
-					                        nextFilters
-					                    );
+					                    await fetchRfiLogs(nextFilters);
 					                }}
 					            />
 
@@ -2422,14 +2368,11 @@ export default function RfiLogList() {
 
 					    {/* ============================================================
 					        QUALITY / SAFETY
-					        Only QUALITY_OR_SAFETY
-
-					        IMPORTANT:
-					        value = rfi_description.id
-					        label = rfi_description
+					        QUALITY_OR_SAFETY ONLY
 					       ============================================================ */}
 
-					    {formState.rfiCategory === "QUALITY_OR_SAFETY" && (
+					    {formState.rfiCategory ===
+					        "QUALITY_OR_SAFETY" && (
 
 					        <div className="filterOptions">
 
@@ -2446,7 +2389,8 @@ export default function RfiLogList() {
 					                              option =>
 					                                  Number(option.value) ===
 					                                  Number(
-					                                      formState.qualityOrSafetyId
+					                                      formState
+					                                          .qualityOrSafetyId
 					                                  )
 					                          ) || null
 					                        : null
@@ -2454,36 +2398,28 @@ export default function RfiLogList() {
 
 					                onChange={async selected => {
 
-					                    const qualityOrSafetyId =
-					                        selected?.value !== undefined
-					                            ? Number(selected.value)
-					                            : null;
-
 					                    const nextFilters = {
 					                        ...formState,
-
-					                        qualityOrSafetyId
+					                        qualityOrSafetyId:
+					                            selected?.value !== undefined
+					                                ? Number(selected.value)
+					                                : null
 					                    };
 
 					                    setFormState(nextFilters);
 
 					                    /*
-					                     * No other filter needs to be
-					                     * cleared here because this is
-					                     * the final dependent filter.
-					                     *
-					                     * Backend uses this ID against:
-					                     *
-					                     * rfi_data.rfi_description
-					                     *
-					                     * Example:
-					                     * "1,5,12,20"
-					                     *
-					                     * selected ID = 12
+					                     * FILTER EVERY OTHER VISIBLE FILTER
 					                     */
-					                    await fetchRfiLogs(
-					                        nextFilters
-					                    );
+					                    await Promise.all([
+					                        loadProjects(nextFilters),
+					                        loadContracts(nextFilters),
+					                        loadStructureTypes(nextFilters),
+					                        loadStructures(nextFilters),
+					                        loadQualitySafety(nextFilters)
+					                    ]);
+
+					                    await fetchRfiLogs(nextFilters);
 					                }}
 					            />
 
@@ -2492,7 +2428,7 @@ export default function RfiLogList() {
 
 
 					    {/* ============================================================
-					        CLEAR FILTERS
+					        CLEAR
 					       ============================================================ */}
 
 					    <button
