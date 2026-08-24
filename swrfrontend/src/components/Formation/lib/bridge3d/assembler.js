@@ -9,7 +9,7 @@
 //  or "5 slabs"). A single span of PSC slabs on two abutments reproduces
 //  the original monitor exactly.
 // ════════════════════════════════════════════════════════════════
-import { THREE } from './infra.js';
+import * as THREE from 'three';
 import { PARTS } from './parts.js';
 import { DIMENSIONS } from './dimensions.js';
 import { scaleSeqState, RSC, dbActive, dbStateFor } from './status.js';

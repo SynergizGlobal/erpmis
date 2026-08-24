@@ -240,11 +240,11 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
           </NavLink>
         </li>
 
-        {/* Quick Links */}
+        {/* RDSO Digital Library */}
         <li>
           <NavLink to="/rdso-digital-library" className={({ isActive }) => isActive ? styles.activeLink : undefined}>
             {/* <img src={quickLinksIcon} width="25" height="25" /> */}
-            <span className={styles.navIcon}>🔗</span>
+            <span className={styles.navIcon}>📃</span>
             <div className={styles.navName}>RDSO Digital Library</div>
           </NavLink>
         </li>

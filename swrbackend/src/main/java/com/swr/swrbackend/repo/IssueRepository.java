@@ -60,6 +60,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getIssuesCategoryList(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getIssuesCategoryList()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "\r\n"
@@ -85,6 +86,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getIssuesPriorityList() throws Exception {
+		System.out.println("IssueRepository.getIssuesPriorityList()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "select priority from issue_priority";
@@ -97,6 +99,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getContractsListFilter(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getContractsListFilter()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "SELECT contract_id_fk,c.contract_id,contract_name,contract_short_name " + "from issue i "
@@ -209,6 +212,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getDepartmentsListFilter(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getDepartmentsListFilter()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "SELECT c.contract_department as department_fk, department,department_name " + "from issue i "
@@ -324,6 +328,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getCategoryListFilter(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getCategoryListFilter()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "SELECT category_fk " + "from issue i "
@@ -438,6 +443,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getResponsiblePersonsListFilter(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getResponsiblePersonsListFilter()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "SELECT responsible_person,u.user_name " + "from issue i "
@@ -552,6 +558,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getStatusListFilter(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getStatusListFilter()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "SELECT status_fk " + "from issue i "
@@ -664,6 +671,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getHODListFilterInIssue(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getHODListFilterInIssue()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "SELECT hod_user_id_fk, u.user_name, u.designation " + "from issue i "
@@ -808,6 +816,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getIssuesList(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getIssuesList()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "select issue_id,contract_id_fk,d.department_name,c.contract_short_name,title,"
@@ -933,6 +942,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getProjectsListForIssueForm(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getProjectsListForIssueForm()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "";
@@ -982,6 +992,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getContractsListForIssueForm(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getContractsListForIssueForm()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "";
@@ -1038,6 +1049,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getIssuesStatusList() throws Exception {
+		System.out.println("IssueRepository.getIssuesStatusList()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "select status from issue_status";
@@ -1050,6 +1062,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getIssueTitlesList(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getIssueTitlesList()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "select short_description,issues_related_to from issue_category_title ";
@@ -1073,6 +1086,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getDepartmentList() throws Exception {
+		System.out.println("IssueRepository.getDepartmentList()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "select department as department_fk,department_name from department where department <> 'MGMT'";
@@ -1085,6 +1099,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getRailwayList() throws Exception {
+		System.out.println("IssueRepository.getRailwayList()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "SELECT railway_id,railway_name from railway";
@@ -1099,6 +1114,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getReportedByList() throws Exception {
+		System.out.println("IssueRepository.getReportedByList()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "SELECT user_id as reported_by_user_id,designation as reported_by_designation "
@@ -1115,6 +1131,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getResponsiblePersonList(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getResponsiblePersonList()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "SELECT user_id as responsible_person_user_id,designation as responsible_person_designation, user_name as responsible_person "
@@ -1141,6 +1158,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getEscalatedToList() throws Exception {
+		System.out.println("IssueRepository.getEscalatedToList()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "SELECT user_id as escalated_to_user_id,user_name,designation as escalated_to_designation "
@@ -1158,6 +1176,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getOtherOrganizationsList() throws Exception {
+		System.out.println("IssueRepository.getOtherOrganizationsList()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "SELECT issue_other_organization as other_organization from issue_other_organization";
@@ -1170,6 +1189,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getIssueFileTypes() throws Exception {
+		System.out.println("IssueRepository.getIssueFileTypes()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "SELECT issue_file_type from issue_file_type";
@@ -1182,6 +1202,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getStructures(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getStructures()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "select distinct structure from activities_view ";
@@ -1204,6 +1225,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getComponents(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getComponents()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "select distinct component from activities_view ";
@@ -1226,6 +1248,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getStructureListForIssue(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getStructureListForIssue()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "select distinct structure from p6_activities a "
@@ -1249,6 +1272,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getComponentListForIssue(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getComponentListForIssue()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "select distinct component from p6_activities a "
@@ -2401,6 +2425,7 @@ public class IssueRepository implements IIssueRepo {
 
 	@Override
 	public List<Issue> getActionTakens(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getActionTakens()");
 		List<Issue> objsList = null;
 		try {
 			String qry = "select comment,created_by,created_date,u.user_name from issue_history i left join \"user\" u on u.user_id=i.created_by where 0=0  ";
@@ -2519,6 +2544,7 @@ public class IssueRepository implements IIssueRepo {
 //	}
 
 	public Issue getIssue(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getIssue()");
 		Issue iObj = null;
 
 		try {

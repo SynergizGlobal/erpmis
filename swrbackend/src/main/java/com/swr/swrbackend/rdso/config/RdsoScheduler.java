@@ -17,6 +17,6 @@ public class RdsoScheduler {
     @Scheduled(fixedDelayString = "${rdso.crawler.fixed-delay-ms:259200000}", initialDelayString = "${rdso.crawler.initial-delay-ms:60000}")
     public void scheduledCrawl() {
         if (!enabled) return;
-        try { crawler.execute(crawler.queue("SYSTEM", "SCHEDULED")); } catch (IllegalStateException ignored) { }
+        try { crawler.queue("SYSTEM", "SCHEDULED"); } catch (IllegalStateException ignored) { }
     }
 }
