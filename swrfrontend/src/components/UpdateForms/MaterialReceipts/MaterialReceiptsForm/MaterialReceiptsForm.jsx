@@ -1,58 +1,52 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { FaUpload, FaTrash } from "react-icons/fa";
 import styles from "./MaterialReceiptsForm.module.css";
+import api from "../../../../api/axiosInstance";
+import { API_BASE_URL } from "../../../../config";
 
 export default function MaterialReceiptsForm() {
-
   const { id } = useParams();
   const isEditMode = !!id;
 
   const navigate = useNavigate();
+  const [projectOptions, setProjectOptions] = useState([]);
+  const [sectionOptions, setSectionOptions] = useState([]);
+  const [contractOptions, setContractOptions] = useState([]);
 
   /* =====================================================
      FORM DATA
   ===================================================== */
 
-  const [formData, setFormData] = useState({
-    project: isEditMode
-      ? "Doubling Hospet–Hubballi"
-      : "",
-    section: isEditMode
-      ? "Hospet – Hubballi"
-      : "",
-    contract: isEditMode
-      ? "SWR/HPL/HL/CI/01"
-      : "",
-    workPackage: isEditMode
-      ? "Earthwork"
-      : "",
-    material: isEditMode
-      ? "Borrow Soil"
-      : "",
-    supplier: isEditMode
-      ? "ABC Suppliers"
-      : "",
-    batchLotNo: isEditMode
-      ? "BOS-08082026-01"
-      : "",
-    invoiceNo: isEditMode
-      ? "INV-784512"
-      : "",
-    vehicleChallanNo: isEditMode
-      ? "KA-34-M-1234"
-      : "",
-    dateOfDelivery: isEditMode
-      ? "2026-08-08"
-      : "",
-    quantityReceived: isEditMode
-      ? "650.000"
-      : "",
-    unit: isEditMode
-      ? "Cum"
-      : "",
-    remarks: ""
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    getValues,
+    watch,
+    formState: { errors }
+  } = useForm({
+    shouldFocusError: true,
+    mode: "onBlur",
+    defaultValues: {
+      project: isEditMode ? "Doubling Hospet–Hubballi" : "",
+      section: isEditMode ? "Hospet – Hubballi" : "",
+      contract: isEditMode ? "SWR/HPL/HL/CI/01" : "",
+      workPackage: isEditMode ? "Earthwork" : "",
+      material: isEditMode ? "Borrow Soil" : "",
+      supplier: isEditMode ? "ABC Suppliers" : "",
+      batchLotNo: isEditMode ? "BOS-08082026-01" : "",
+      invoiceNo: isEditMode ? "INV-784512" : "",
+      vehicleChallanNo: isEditMode ? "KA-34-M-1234" : "",
+      dateOfDelivery: isEditMode ? "2026-08-08" : "",
+      quantityReceived: isEditMode ? "650.000" : "",
+      unit: isEditMode ? "Cum" : "",
+      remarks: ""
+    }
   });
+
+  const selectedProject = watch("project");
 
   /* =====================================================
      DOCUMENTS
@@ -122,33 +116,64 @@ export default function MaterialReceiptsForm() {
     reviewDate: ""
   });
 
-  /* =====================================================
-     FORM CHANGE
-  ===================================================== */
+  useEffect(() => {
+    api
+      .get(`${API_BASE_URL}/material-receipt/dropdown-projects`)
+      .then((res) => {
+        if (res.data.success) {
+          console.log("All project", res.data.data);
+          setProjectOptions([...res.data.data]);
+        }
+      })
+      .catch((err) => console.error("Error loading projects:", err));
+  }, []);
 
-  const handleChange = (e) => {
+  useEffect(() => {
+    if (selectedProject) {
+      setSectionOptions([]);
 
-    const {
-      name,
-      value
-    } = e.target;
+      api
+        .get(`${API_BASE_URL}/material-receipt/dropdown-sections`, {
+          params: { projectIdFk: selectedProject }
+        })
+        .then((res) => {
+          if (res.data.success) {
+            console.log("All sections", res.data.data);
+            setSectionOptions([...res.data.data]);
+          }
+        })
+        .catch((err) => console.error("Error loading sections:", err));
+    } else {
+      setSectionOptions([]);
+    }
+  }, [selectedProject]);
 
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value
-    }));
-  };
+  useEffect(() => {
+    if (selectedProject) {
+      setContractOptions([]);
+
+      api
+        .get(`${API_BASE_URL}/material-receipt/dropdown-contracts`, {
+          params: { projectIdFk: selectedProject }
+        })
+        .then((res) => {
+          if (res.data.success) {
+            console.log("All contracts", res.data.data);
+            setContractOptions([...res.data.data]);
+          }
+        })
+        .catch((err) => console.error("Error loading contracts:", err));
+    } else {
+      setContractOptions([]);
+    }
+  }, [selectedProject]);
 
   /* =====================================================
      REVIEW CHANGE
   ===================================================== */
 
   const handleReviewChange = (e) => {
-
-    const {
-      name,
-      value
-    } = e.target;
+    const { name, value } = e.target;
 
     setReviewData((prev) => ({
       ...prev,
@@ -161,7 +186,6 @@ export default function MaterialReceiptsForm() {
   ===================================================== */
 
   const handleUpload = (id, e) => {
-
     const file = e.target.files?.[0];
 
     if (!file) {
@@ -185,7 +209,6 @@ export default function MaterialReceiptsForm() {
   ===================================================== */
 
   const handleDeleteDocument = (id) => {
-
     setDocuments((prev) =>
       prev.map((doc) =>
         doc.id === id
@@ -202,18 +225,12 @@ export default function MaterialReceiptsForm() {
      SUBMIT
   ===================================================== */
 
-  const handleSubmit = (e) => {
-
-    e.preventDefault();
-
+  const onSubmit = (formData) => {
     console.log("Material Receipt Data:", formData);
     console.log("Documents:", documents);
 
     if (isEditMode) {
-      console.log(
-        "Engineer Review:",
-        reviewData
-      );
+      console.log("Engineer Review:", reviewData);
 
       alert("Material Receipt updated successfully.");
     } else {
@@ -228,6 +245,7 @@ export default function MaterialReceiptsForm() {
   ===================================================== */
 
   const handleSaveDraft = () => {
+    const formData = getValues();
 
     console.log("Draft Data:", formData);
     console.log("Draft Documents:", documents);
@@ -248,240 +266,128 @@ export default function MaterialReceiptsForm() {
   };
 
   return (
-
-    <div
-      className={`${styles.container} container-padding`}
-    >
-
+    <div className={`${styles.container} container-padding`}>
       <div className="card">
-
         {/* =================================================
             HEADER
         ================================================= */}
 
         <div className="formHeading">
-
           <h2 className="center-align ps-relative">
-
-            {isEditMode
-              ? "Material Receipt"
-              : "Material Receipt Form"}
-
+            {isEditMode ? "Material Receipt" : "Material Receipt Form"}
           </h2>
-
         </div>
 
-
         <div className={`innerPage ${styles.materialReceiptFormInner}`}>
-
-          <form onSubmit={handleSubmit}>
-
+          <form onSubmit={handleSubmit(onSubmit)}>
             {/* =================================================
                 MATERIAL RECEIPT DETAILS
             ================================================= */}
 
             <h6 className="d-flex align-items-center mt-1 mb-2">
+              <span className={styles.sectionNumber}>1</span>
 
-              <span className={styles.sectionNumber}>
-                1
-              </span>
-
-              <span className="ms-1">
-                Material Receipt Details
-              </span>
-
+              <span className="ms-1">Material Receipt Details</span>
             </h6>
 
-
             <div className="form-row">
-
               {/* PROJECT */}
 
               <div className="form-field">
-
                 <label>
                   Project <span className="red">*</span>
                 </label>
 
                 <select
-                  name="project"
-                  value={formData.project}
-                  onChange={handleChange}
+                  {...register("project", {
+                    required: "Project is required",
+                    onChange: () => {
+                      setValue("section", "");
+                      setValue("contract", "");
+                    }
+                  })}
                   className="form-control"
-                  disabled={isEditMode}
+                  disabled={isEditMode || !projectOptions.length}
                 >
-
-                  <option value="">
-                    Select Project
-                  </option>
-
-                  <option>
-                    Doubling Hospet–Hubballi
-                  </option>
-
-                  <option>
-                    Ballari–Chikjajur
-                  </option>
-
-                  <option>
-                    Devangere–Harhar
-                  </option>
-
-                  <option>
-                    Chindwara–Hosadurga
-                  </option>
-
-                  <option>
-                    Tumakuru–Kadur
-                  </option>
-
+                  <option value="">Select Project</option>
+                  {projectOptions.map((opt) => (
+                    <option
+                      value={opt.projectIdFk}
+                      key={opt.projectIdFk}
+                    >{`${opt.projectIdFk}- ${opt.projectName}`}</option>
+                  ))}
                 </select>
-
+                {errors.project && (
+                  <span className="red">{errors.project.message}</span>
+                )}
               </div>
-
 
               {/* SECTION */}
 
               <div className="form-field">
-
                 <label>
                   Section <span className="red">*</span>
                 </label>
 
                 <select
-                  name="section"
-                  value={formData.section}
-                  onChange={handleChange}
+                  {...register("section", {
+                    required: "Section is required"
+                  })}
                   className="form-control"
+                  disabled={!selectedProject}
                 >
-
-                  <option value="">
-                    Select Section
-                  </option>
-
-                  <option>
-                    Hospet – Hubballi
-                  </option>
-
-                  <option>
-                    Ballari – Chikjajur
-                  </option>
-
-                  <option>
-                    Dvg – Harhar
-                  </option>
-
-                  <option>
-                    Chd – Hosadurga
-                  </option>
-
-                  <option>
-                    Trnk – Kadur
-                  </option>
-
+                  <option value="">Select Section</option>
+                  {sectionOptions.map((opt) => (
+                    <option value={opt.section_id} key={opt.section_id}>
+                      {`${opt.section_id}- ${opt.section_name}`}
+                    </option>
+                  ))}
                 </select>
-
+                {errors.section && (
+                  <span className="red">{errors.section.message}</span>
+                )}
               </div>
-
 
               {/* CONTRACT */}
 
               <div className="form-field">
-
                 <label>
                   Contract <span className="red">*</span>
                 </label>
 
                 <select
-                  name="contract"
-                  value={formData.contract}
-                  onChange={handleChange}
+                  {...register("contract", {
+                    required: "Contract is required"
+                  })}
                   className="form-control"
+                  disabled={!selectedProject}
                 >
-
-                  <option value="">
-                    Select Contract
-                  </option>
-
-                  <option>
-                    SWR/HPL/HL/CI/01
-                  </option>
-
-                  <option>
-                    SWR/HPL/HL/CI/02
-                  </option>
-
-                  <option>
-                    SWR/BLR/CKJ/01
-                  </option>
-
-                  <option>
-                    SWR/DVG/HRG/01
-                  </option>
-
+                  <option value="">Select Contract</option>
+                  {contractOptions.map((opt) => (
+                    <option value={opt.id} key={opt.id}>
+                      {`${opt.id}- ${opt.name}`}
+                    </option>
+                  ))}
                 </select>
-
+                {errors.contract && (
+                  <span className="red">{errors.contract.message}</span>
+                )}
               </div>
-
-
-              {/* WORK PACKAGE */}
-
-              <div className="form-field">
-
-                <label>
-                  Work Package
-                </label>
-
-                <select
-                  name="workPackage"
-                  value={formData.workPackage}
-                  onChange={handleChange}
-                  className="form-control"
-                >
-
-                  <option value="">
-                    Select Work Package
-                  </option>
-
-                  <option>
-                    Earthwork
-                  </option>
-
-                  <option>
-                    Bridge Works
-                  </option>
-
-                  <option>
-                    Track Works
-                  </option>
-
-                  <option>
-                    Structures
-                  </option>
-
-                </select>
-
-              </div>
-
 
               {/* MATERIAL */}
 
               <div className="form-field">
-
                 <label>
                   Material <span className="red">*</span>
                 </label>
 
                 <select
-                  name="material"
-                  value={formData.material}
-                  onChange={handleChange}
+                  {...register("material", {
+                    required: "Material is required"
+                  })}
                   className="form-control"
                 >
-
-                  <option value="">
-                    Select Material
-                  </option>
+                  <option value="">Select Material</option>
 
                   <option>Borrow Soil</option>
                   <option>M-Sand</option>
@@ -493,36 +399,35 @@ export default function MaterialReceiptsForm() {
                   <option>GSB</option>
                   <option>Concrete</option>
                   <option>Fly Ash</option>
-
                 </select>
-
+                {errors.material && (
+                  <span className="red">{errors.material.message}</span>
+                )}
               </div>
-
 
               {/* SUPPLIER */}
 
               <div className="form-field">
-
                 <label>
-                  Source / Supplier
+                  Source / Supplier <span className="red">*</span>
                 </label>
 
                 <input
                   type="text"
-                  name="supplier"
-                  value={formData.supplier}
-                  onChange={handleChange}
+                  {...register("supplier", {
+                    required: "Source / Supplier is required"
+                  })}
                   className="form-control"
                   placeholder="Enter Source / Supplier"
                 />
-
+                {errors.supplier && (
+                  <span className="red">{errors.supplier.message}</span>
+                )}
               </div>
-
 
               {/* BATCH */}
 
               <div className="form-field">
-
                 <label>
                   Batch / Lot No.
                   <span className="red">*</span>
@@ -530,61 +435,46 @@ export default function MaterialReceiptsForm() {
 
                 <input
                   type="text"
-                  name="batchLotNo"
-                  value={formData.batchLotNo}
-                  onChange={handleChange}
+                  {...register("batchLotNo", {
+                    required: "Batch / Lot No. is required"
+                  })}
                   className="form-control"
                   placeholder="Enter Batch / Lot No."
                 />
-
+                {errors.batchLotNo && (
+                  <span className="red">{errors.batchLotNo.message}</span>
+                )}
               </div>
-
 
               {/* INVOICE */}
 
               <div className="form-field">
-
-                <label>
-                  Invoice No. <span className="red">*</span>
-                </label>
+                <label>Invoice No.</label>
 
                 <input
                   type="text"
-                  name="invoiceNo"
-                  value={formData.invoiceNo}
-                  onChange={handleChange}
+                  {...register("invoiceNo")}
                   className="form-control"
                   placeholder="Enter Invoice No."
                 />
-
               </div>
-
 
               {/* VEHICLE */}
 
               <div className="form-field">
-
-                <label>
-                  Vehicle / Challan No.
-                  <span className="red">*</span>
-                </label>
+                <label>Vehicle / Challan No.</label>
 
                 <input
                   type="text"
-                  name="vehicleChallanNo"
-                  value={formData.vehicleChallanNo}
-                  onChange={handleChange}
+                  {...register("vehicleChallanNo")}
                   className="form-control"
                   placeholder="Enter Vehicle / Challan No."
                 />
-
               </div>
-
 
               {/* DATE */}
 
               <div className="form-field">
-
                 <label>
                   Date of Delivery
                   <span className="red">*</span>
@@ -592,420 +482,275 @@ export default function MaterialReceiptsForm() {
 
                 <input
                   type="date"
-                  name="dateOfDelivery"
-                  value={formData.dateOfDelivery}
-                  onChange={handleChange}
+                  {...register("dateOfDelivery", {
+                    required: "Date of Delivery is required"
+                  })}
                   className="form-control"
                 />
-
+                {errors.dateOfDelivery && (
+                  <span className="red">{errors.dateOfDelivery.message}</span>
+                )}
               </div>
-
 
               {/* QUANTITY */}
 
               <div className="form-field">
-
                 <label>
                   Quantity Received
                   <span className="red">*</span>
                 </label>
 
                 <div className={styles.quantityRow}>
-
                   <input
                     type="number"
                     step="0.001"
-                    name="quantityReceived"
-                    value={formData.quantityReceived}
-                    onChange={handleChange}
+                    {...register("quantityReceived", {
+                      required: "Quantity Received is required",
+                      validate: (value) =>
+                        Number(value) > 0 ||
+                        "Quantity must be greater than zero"
+                    })}
                     className="form-control"
                     placeholder="Enter Quantity"
                   />
 
                   <select
-                    name="unit"
-                    value={formData.unit}
-                    onChange={handleChange}
+                    {...register("unit", {
+                      required: "Unit is required"
+                    })}
                     className="form-control"
                   >
-
-                    <option value="">
-                      Select Unit
-                    </option>
+                    <option value="">Select Unit</option>
 
                     <option>Cum</option>
                     <option>MT</option>
                     <option>Bag</option>
                     <option>Nos</option>
                     <option>Kg</option>
-
                   </select>
-
                 </div>
-
+                {errors.quantityReceived && (
+                  <span className="red">{errors.quantityReceived.message}</span>
+                )}
+                {errors.unit && (
+                  <span className="red">{errors.unit.message}</span>
+                )}
               </div>
-
 
               {/* REMARKS */}
 
               <div className="form-field">
-
-                <label>
-                  Remarks
-                </label>
+                <label>Remarks</label>
 
                 <textarea
-                  name="remarks"
-                  value={formData.remarks}
-                  onChange={handleChange}
+                  {...register("remarks")}
                   className="form-control"
                   placeholder="Enter Remarks (Optional)"
                   rows="2"
                 />
-
               </div>
-
             </div>
-
 
             {/* =================================================
     DOCUMENT CHECKLIST
 ================================================= */}
 
-<h6 className="d-flex align-items-center mt-2 mb-1">
+            <h6 className="d-flex align-items-center mt-2 mb-1">
+              <span className={styles.sectionNumber}>2</span>
 
-  <span className={styles.sectionNumber}>
-    2
-  </span>
+              <span className="ms-1">Documents Checklist</span>
+            </h6>
 
-  <span className="ms-1">
-    Documents Checklist
-  </span>
+            <small className={styles.sectionHint}>
+              Upload all required documents for this material receipt.
+            </small>
 
-</h6>
-
-<small className={styles.sectionHint}>
-  Upload all required documents for this material receipt.
-</small>
-
-
-{/* =================================================
+            {/* =================================================
     ADD MODE - TABLE
 ================================================= */}
 
-{!isEditMode && (
+            {!isEditMode && (
+              <div className="row mt-1 mb-2">
+                <div className="table-responsive dataTable">
+                  <table className="table table-bordered align-middle">
+                    <thead className="table-light">
+                      <tr>
+                        <th>Document Name</th>
 
-  <div className="row mt-1 mb-2">
+                        <th>Description</th>
 
-    <div className="table-responsive dataTable">
+                        <th>Upload</th>
+                      </tr>
+                    </thead>
 
-      <table className="table table-bordered align-middle">
+                    <tbody>
+                      {documents.map((doc) => (
+                        <tr key={doc.id}>
+                          <td>
+                            <span className={styles.documentIcon}>📄</span>
 
-        <thead className="table-light">
+                            {doc.name}
+                          </td>
 
-          <tr>
+                          <td>{doc.file ? doc.file.name : doc.description}</td>
 
-            <th>
-              Document Name
-            </th>
+                          <td className="text-center">
+                            {doc.file ? (
+                              <button
+                                type="button"
+                                className="btn btn-outline-danger"
+                                onClick={() => handleDeleteDocument(doc.id)}
+                              >
+                                <FaTrash size={11} />
+                              </button>
+                            ) : (
+                              <label className={styles.uploadBtn}>
+                                <FaUpload size={10} />
 
-            <th>
-              Description
-            </th>
+                                <span>Upload</span>
 
-            <th>
-              Upload
-            </th>
+                                <input
+                                  type="file"
+                                  hidden
+                                  onChange={(e) => handleUpload(doc.id, e)}
+                                />
+                              </label>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
 
-          </tr>
-
-        </thead>
-
-        <tbody>
-
-          {documents.map((doc) => (
-
-            <tr key={doc.id}>
-
-              <td>
-
-                <span className={styles.documentIcon}>
-                  📄
-                </span>
-
-                {doc.name}
-
-              </td>
-
-              <td>
-
-                {doc.file
-                  ? doc.file.name
-                  : doc.description}
-
-              </td>
-
-              <td className="text-center">
-
-                {doc.file ? (
-
-                  <button
-                    type="button"
-                    className="btn btn-outline-danger"
-                    onClick={() =>
-                      handleDeleteDocument(doc.id)
-                    }
-                  >
-                    <FaTrash size={11} />
-                  </button>
-
-                ) : (
-
-                  <label className={styles.uploadBtn}>
-
-                    <FaUpload size={10} />
-
-                    <span>
-                      Upload
-                    </span>
-
-                    <input
-                      type="file"
-                      hidden
-                      onChange={(e) =>
-                        handleUpload(
-                          doc.id,
-                          e
-                        )
-                      }
-                    />
-
-                  </label>
-
-                )}
-
-              </td>
-
-            </tr>
-
-          ))}
-
-        </tbody>
-
-      </table>
-
-    </div>
-
-  </div>
-
-)}
-
-
-  {/* =================================================
+            {/* =================================================
       EDIT MODE - DOCUMENT CARDS
   ================================================= */}
 
-  {isEditMode && (
+            {isEditMode && (
+              <div className={styles.editDocumentsGrid}>
+                {documents.map((doc) => (
+                  <div key={doc.id} className={styles.documentCard}>
+                    {/* DOCUMENT HEADER */}
 
-    <div className={styles.editDocumentsGrid}>
+                    <div className={styles.documentCardHeader}>
+                      <div className={styles.documentCardTitle}>
+                        <span className={styles.documentIcon}>📄</span>
 
-      {documents.map((doc) => (
+                        <span>{doc.name}</span>
+                      </div>
 
-        <div
-          key={doc.id}
-          className={styles.documentCard}
-        >
+                      <span
+                        className={
+                          doc.name.includes("*")
+                            ? styles.requiredBadge
+                            : styles.optionalBadge
+                        }
+                      >
+                        {doc.name.includes("*") ? "Required" : "Optional"}
+                      </span>
+                    </div>
 
-          {/* DOCUMENT HEADER */}
+                    {/* DOCUMENT DESCRIPTION */}
 
-          <div className={styles.documentCardHeader}>
+                    <div className={styles.documentCardDescription}>
+                      {doc.description}
+                    </div>
 
-            <div className={styles.documentCardTitle}>
+                    {/* UPLOADED FILE */}
 
-              <span className={styles.documentIcon}>
-                📄
-              </span>
+                    {doc.file ? (
+                      <div className={styles.uploadedFile}>
+                        <div className={styles.uploadedFileInfo}>
+                          <span className={styles.fileSuccess}>✓</span>
 
-              <span>
-                {doc.name}
-              </span>
+                          <span className={styles.fileName}>
+                            {doc.file.name}
+                          </span>
+                        </div>
 
-            </div>
+                        <button
+                          type="button"
+                          className={styles.deleteDocumentBtn}
+                          onClick={() => handleDeleteDocument(doc.id)}
+                          title="Delete document"
+                        >
+                          <FaTrash size={11} />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className={styles.documentUploadArea}>
+                        <label className={styles.editUploadBtn}>
+                          <FaUpload size={11} />
 
-            <span
-              className={
-                doc.name.includes("*")
-                  ? styles.requiredBadge
-                  : styles.optionalBadge
-              }
-            >
-              {doc.name.includes("*")
-                ? "Required"
-                : "Optional"}
-            </span>
+                          <span>Upload</span>
 
-          </div>
-
-
-          {/* DOCUMENT DESCRIPTION */}
-
-          <div className={styles.documentCardDescription}>
-
-            {doc.description}
-
-          </div>
-
-
-          {/* UPLOADED FILE */}
-
-          {doc.file ? (
-
-            <div className={styles.uploadedFile}>
-
-              <div className={styles.uploadedFileInfo}>
-
-                <span className={styles.fileSuccess}>
-                  ✓
-                </span>
-
-                <span className={styles.fileName}>
-                  {doc.file.name}
-                </span>
-
+                          <input
+                            type="file"
+                            hidden
+                            onChange={(e) => handleUpload(doc.id, e)}
+                          />
+                        </label>
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
-
-              <button
-                type="button"
-                className={styles.deleteDocumentBtn}
-                onClick={() =>
-                  handleDeleteDocument(doc.id)
-                }
-                title="Delete document"
-              >
-                <FaTrash size={11} />
-              </button>
-
-            </div>
-
-          ) : (
-
-            <div className={styles.documentUploadArea}>
-
-              <label className={styles.editUploadBtn}>
-
-                <FaUpload size={11} />
-
-                <span>
-                  Upload
-                </span>
-
-                <input
-                  type="file"
-                  hidden
-                  onChange={(e) =>
-                    handleUpload(
-                      doc.id,
-                      e
-                    )
-                  }
-                />
-
-              </label>
-
-            </div>
-
-          )}
-
-        </div>
-
-      ))}
-
-    </div>
-
-  )}
-
+            )}
 
             {/* =================================================
                 ENGINEER REVIEW - EDIT ONLY
             ================================================= */}
 
             {isEditMode && (
-
               <>
-
                 <h6 className="d-flex align-items-center mt-2 mb-1">
+                  <span className={styles.sectionNumber}>3</span>
 
-                  <span className={styles.sectionNumber}>
-                    3
-                  </span>
+                  <span className="ms-1">Engineer Review</span>
 
-                  <span className="ms-1">
-                    Engineer Review
-                  </span>
-
-                  <span className={styles.pendingBadge}>
-                    Pending
-                  </span>
-
+                  <span className={styles.pendingBadge}>Pending</span>
                 </h6>
 
-
                 <div className="form-row">
-
                   {/* VERIFIED QUANTITY */}
 
                   <div className="form-field">
-
                     <label>
                       Verified Quantity
                       <span className="red">*</span>
                     </label>
 
                     <div className={styles.quantityRow}>
-
                       <input
                         type="number"
                         step="0.001"
                         name="verifiedQuantity"
-                        value={
-                          reviewData.verifiedQuantity
-                        }
-                        onChange={
-                          handleReviewChange
-                        }
+                        value={reviewData.verifiedQuantity}
+                        onChange={handleReviewChange}
                         className="form-control"
                       />
 
                       <select
                         name="unit"
-                        value={
-                          reviewData.unit
-                        }
-                        onChange={
-                          handleReviewChange
-                        }
+                        value={reviewData.unit}
+                        onChange={handleReviewChange}
                         className="form-control"
                       >
-
-                        <option value="">
-                          Select
-                        </option>
+                        <option value="">Select</option>
 
                         <option>Cum</option>
                         <option>MT</option>
                         <option>Bag</option>
-
                       </select>
-
                     </div>
-
                   </div>
-
 
                   {/* ACCEPTED / REJECTED */}
 
                   <div className="form-field">
-
                     <label>
                       Accepted / Rejected
                       <span className="red">*</span>
@@ -1013,60 +758,36 @@ export default function MaterialReceiptsForm() {
 
                     <select
                       name="acceptedRejected"
-                      value={
-                        reviewData.acceptedRejected
-                      }
-                      onChange={
-                        handleReviewChange
-                      }
+                      value={reviewData.acceptedRejected}
+                      onChange={handleReviewChange}
                       className="form-control"
                     >
+                      <option value="">Select</option>
 
-                      <option value="">
-                        Select
-                      </option>
+                      <option value="Accepted">Accepted</option>
 
-                      <option value="Accepted">
-                        Accepted
-                      </option>
-
-                      <option value="Rejected">
-                        Rejected
-                      </option>
-
+                      <option value="Rejected">Rejected</option>
                     </select>
-
                   </div>
-
 
                   {/* REMARKS */}
 
                   <div className="form-field">
-
-                    <label>
-                      Remarks
-                    </label>
+                    <label>Remarks</label>
 
                     <textarea
                       name="remarks"
-                      value={
-                        reviewData.remarks
-                      }
-                      onChange={
-                        handleReviewChange
-                      }
+                      value={reviewData.remarks}
+                      onChange={handleReviewChange}
                       className="form-control"
                       placeholder="Enter remarks (optional)"
                       rows="3"
                     />
-
                   </div>
-
 
                   {/* REVIEWED BY */}
 
                   <div className="form-field">
-
                     <label>
                       Reviewed By
                       <span className="red">*</span>
@@ -1074,36 +795,21 @@ export default function MaterialReceiptsForm() {
 
                     <select
                       name="reviewedBy"
-                      value={
-                        reviewData.reviewedBy
-                      }
-                      onChange={
-                        handleReviewChange
-                      }
+                      value={reviewData.reviewedBy}
+                      onChange={handleReviewChange}
                       className="form-control"
                     >
+                      <option value="">Select Engineer</option>
 
-                      <option value="">
-                        Select Engineer
-                      </option>
+                      <option>Engineer 1</option>
 
-                      <option>
-                        Engineer 1
-                      </option>
-
-                      <option>
-                        Engineer 2
-                      </option>
-
+                      <option>Engineer 2</option>
                     </select>
-
                   </div>
-
 
                   {/* REVIEW DATE */}
 
                   <div className="form-field">
-
                     <label>
                       Review Date
                       <span className="red">*</span>
@@ -1112,30 +818,20 @@ export default function MaterialReceiptsForm() {
                     <input
                       type="date"
                       name="reviewDate"
-                      value={
-                        reviewData.reviewDate
-                      }
-                      onChange={
-                        handleReviewChange
-                      }
+                      value={reviewData.reviewDate}
+                      onChange={handleReviewChange}
                       className="form-control"
                     />
-
                   </div>
-
                 </div>
-
               </>
-
             )}
-
 
             {/* =================================================
                 BUTTONS
             ================================================= */}
 
             <div className="form-post-buttons">
-
               <button
                 type="button"
                 className="btn btn-primary"
@@ -1144,14 +840,9 @@ export default function MaterialReceiptsForm() {
                 SAVE AS DRAFT
               </button>
 
-
               {isEditMode ? (
-
                 <>
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                  >
+                  <button type="submit" className="btn btn-primary">
                     ✓ Accept
                   </button>
 
@@ -1159,34 +850,22 @@ export default function MaterialReceiptsForm() {
                     type="button"
                     className="btn btn-danger"
                     onClick={() => {
-
                       setReviewData((prev) => ({
                         ...prev,
-                        acceptedRejected:
-                          "Rejected"
+                        acceptedRejected: "Rejected"
                       }));
 
-                      alert(
-                        "Material Receipt marked as rejected."
-                      );
-
+                      alert("Material Receipt marked as rejected.");
                     }}
                   >
                     ✕ Reject
                   </button>
                 </>
-
               ) : (
-
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                >
+                <button type="submit" className="btn btn-primary">
                   SUBMIT
                 </button>
-
               )}
-
 
               <button
                 type="button"
@@ -1195,15 +874,10 @@ export default function MaterialReceiptsForm() {
               >
                 CANCEL
               </button>
-
             </div>
-
           </form>
-
         </div>
-
       </div>
-
     </div>
   );
 }
