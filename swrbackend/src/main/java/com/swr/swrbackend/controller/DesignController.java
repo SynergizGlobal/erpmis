@@ -1168,9 +1168,7 @@ public class DesignController {
 	        submittedOrgValues.add("Contractor");
 
 	        // ---- Organisation grouped by (Drawing Type + Stage), matching your live
-	        //      form's getOrganizationsByDrawingType() logic: drawing_approval_matrix
-	        //      authorities for that drawing type, with "Contractor" prepended only
-	        //      for stage = Review. Key format: "<sanitizedDrawingType>_<Stage>". ----
+
 	        Map<String, LinkedHashSet<String>> orgsByDrawingTypeStage = new LinkedHashMap<>();
 	        if (drawingTypes != null) {
 	            for (Design dt : drawingTypes) {
@@ -1370,10 +1368,7 @@ public class DesignController {
 	        hideColumnPair(refSheet, orgByDrawingTypeStageColIndex);
 
 	        // ================= Design sheet =================
-	        // Columns: 0 Sl.No,1 Project,2 Contract,3 Approving Railway,4 Structure Type,
-	        // 5 Structure,6 Component,...,10 Drawing Type,11 Approval Authority,...
-	        // (Structure Type stays BEFORE Structure — matches your actual current template;
-	        //  fill order runs right-to-left for that pair, harmless, just a UX note.)
+
 	        String designSheetName = "Design";
 	        int designFirstDataRow = 1;
 
@@ -1419,10 +1414,7 @@ public class DesignController {
 	}
 	
 	// ==================== helpers ====================
-
-	/** Organisation dropdown on Design Status, filtered by the linked Design row's
-	 *  Drawing Type (looked up via Sl.No) + this row's own Stage. Mirrors your
-	 *  live form's getOrganizationsByDrawingType(drawingType, stage). */
+	
 	private void addDrawingTypeStageOrgDropdown(XSSFWorkbook workbook, String statusSheetName,
 	        int targetColIndex, String designSheetName, int firstDataRow) {
 	    XSSFSheet targetSheet = workbook.getSheet(statusSheetName);
@@ -1554,11 +1546,6 @@ public class DesignController {
 	    applyDropdown(targetSheet, formula, targetColIndex, targetColIndex, firstDataRow, 500);
 	}
 
-	// ============================================================================
-	// Updated addCascadingDropdown — now takes a boolean for whether the parent
-	// column holds a composite "ID - Name" value that needs stripping before
-	// the INDIRECT lookup, same idea as LA's LEFT($A6,FIND(" - ",$A6)-1).
-	// ============================================================================
 	private void addCascadingDropdown(XSSFWorkbook workbook, String targetSheetName, int targetColIndex,
 	        String namePrefix, int parentColIndex, int firstDataRow, boolean parentIsComposite) {
 	    XSSFSheet targetSheet = workbook.getSheet(targetSheetName);
@@ -1637,13 +1624,21 @@ public class DesignController {
 	
 	//--------------------------------------------------------------------------------------------------------------------------------------------------
 	
-	@PostMapping(value = "/upload-designs")
+	
+@PostMapping(value = "/upload-designs")
 	public ResponseEntity<?> uploadDesigns(@RequestParam("designFile") MultipartFile designFile, HttpSession session) {
+	    String userId = null;
 	    try {
-	        if (designFile == null || designFile.isEmpty()) {
-	            return ResponseEntity.badRequest().body(Map.of("error", "No file uploaded"));
-	        }
-	        Map<String, Integer> result = designService.uploadDesignsFromExcel(designFile);
+	        User uObj = (User) session.getAttribute("user");
+	        userId = uObj.getUserId();
+	    } catch (Exception ignore) {}
+
+	    if (designFile == null || designFile.isEmpty()) {
+	        return ResponseEntity.badRequest().body(Map.of("error", "No file uploaded"));
+	    }
+
+	    try {
+	        Map<String, Integer> result = designService.uploadDesignsFromExcel(designFile, userId);
 	        String msg = result.get("inserted") + " new design(s) added, " +
 	                     result.get("updated") + " design(s) updated, " +
 	                     result.get("statusRows") + " status row(s) saved.";
@@ -1651,6 +1646,18 @@ public class DesignController {
 	    } catch (Exception e) {
 	        e.printStackTrace();
 	        logger.error("uploadDesigns : " + e.getMessage());
+
+	        try {
+	            Design logObj = new Design();
+	            logObj.setStatus("Failed");
+	            logObj.setRemarks("Something went wrong: " + e.getMessage());
+	            logObj.setUploaded_by_user_id_fk(userId);
+	            logObj.setUploaded_file(designFile.getOriginalFilename());
+	            designService.saveDesignDataUploadFile(logObj);
+	        } catch (Exception logEx) {
+	            logEx.printStackTrace();
+	        }
+
 	        return ResponseEntity.status(500).body(Map.of("error", "Upload failed: " + e.getMessage()));
 	    }
 	}
