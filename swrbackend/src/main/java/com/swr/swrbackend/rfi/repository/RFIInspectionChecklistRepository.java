@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.swr.swrbackend.rfi.dto.EnclosureChecklistDescriptionProjection;
 import com.swr.swrbackend.rfi.entity.ChecklistDescription;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.entity.RFIChecklistItem;
@@ -50,4 +51,27 @@ public interface RFIInspectionChecklistRepository extends JpaRepository<RFICheck
     		        @Param("rfiId") Long rfiId,
     		        @Param("rfiDescription") String rfiDescription,
     		        @Param("enclosureName") String enclosureName);
+    
+    @Query(value = """
+    	    SELECT
+    	        c.id AS id,
+    	        c.checklist_description AS checklistDescription,
+    	        CASE
+    	            WHEN EXISTS (
+    	                SELECT 1
+    	                FROM rfi_checklist_item rci
+    	                WHERE rci.chk_des_id = c.id
+    	            )
+    	            THEN FALSE
+    	            ELSE TRUE
+    	        END AS canBeDeleted
+    	    FROM checklist_description c
+    	    WHERE c.master_id = :id
+    	    ORDER BY c.id
+    	    """, nativeQuery = true)
+    	List<EnclosureChecklistDescriptionProjection>
+    	findAllChecklistDescriptionByEnclosureMastersId(
+    	        @Param("id") Long id
+    	);
+    
 }

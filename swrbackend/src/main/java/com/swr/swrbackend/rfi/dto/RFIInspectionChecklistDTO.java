@@ -8,11 +8,11 @@ import lombok.Data;
 public class RFIInspectionChecklistDTO {
     private Long checklistId;
     private Long rfiId;
-    private Long enclosureId;
-    private Long rfiDescriptionId;
+    private String enclosureId;
+    private String rfiDescriptionId;
     private String gradeOfConcrete;
     private List<ChecklistRowDTO> checklistRows = new ArrayList<>();
-    private String enclosureName;   // optional, display only now
-    private String rfiDescription;  // optional, display only now
+    private String enclosureName;  
+    private String rfiDescription; 
     private String uploadedBy;
 }

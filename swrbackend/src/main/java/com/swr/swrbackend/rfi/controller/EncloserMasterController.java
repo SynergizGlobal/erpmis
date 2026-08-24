@@ -21,6 +21,7 @@ import com.swr.swrbackend.rfi.dto.BulkChecklistDescriptionResponse;
 import com.swr.swrbackend.rfi.dto.CheckListDescriptionDto;
 import com.swr.swrbackend.rfi.dto.CheckListResponse;
 import com.swr.swrbackend.rfi.dto.ChecklistResponseDTO;
+import com.swr.swrbackend.rfi.dto.EnclosureChecklistDescriptionProjection;
 import com.swr.swrbackend.rfi.dto.EnclosureListDto;
 import com.swr.swrbackend.rfi.dto.EnclosureNameDto;
 import com.swr.swrbackend.rfi.dto.RfiEnclosureDTO;
@@ -105,8 +106,12 @@ public class EncloserMasterController {
     }
 
     @GetMapping("/get/{id}")
-    public ResponseEntity<List<ChecklistDescription>> findAllByEncloserMaster(@PathVariable Long id) {
-        return ResponseEntity.ok(checklistDescriptionService.findAllByEn(id));
+    public ResponseEntity<List<EnclosureChecklistDescriptionProjection>>
+    findAllByEncloserMaster(@PathVariable Long id) {
+
+        return ResponseEntity.ok(
+            checklistDescriptionService.findAllByEn(id)
+        );
     }
 
     @GetMapping("/description")

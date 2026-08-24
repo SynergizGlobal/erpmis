@@ -116,7 +116,6 @@ export default function InspectionForm() {
 	const [dateOfInspection, setDateOfInspection] = useState('');
 	const [timeOfInspection, setTimeOfInspection] = useState('');
 	const [enclosuresData, setEnclosuresData] = useState([]);
-	const [enclosureActions, setEnclosureActions] = useState({});
 	const [overallComments, setOverallComments] = useState('');
 	const [overallComments2, setOverallComments2] = useState('');
 
@@ -131,32 +130,25 @@ export default function InspectionForm() {
 	const [rectifyMessage, setRectifyMessage] = useState("");
 	const [isTestReportUploaded, setIsTestReportUploaded]=useState(false);
 
-	const [isChecklistSubmitting,setIsChecklistSubmitting ] = useState  (false);
 	
 	const [testInSiteOrLab, setTestInSiteOrLab] = useState("");
 
 
 
 	const contractorSubmitted =
-		rfiData?.inspectionDetails?.some(
-			d => d.uploadedBy === "CON" &&
-				d.workStatus?.toUpperCase() === "SUBMITTED"
-		) || false;
+	    Number(rfiData?.conWorkStatus) === 1;
 
 	const engineerSubmitted =
-		rfiData?.inspectionDetails?.some(
-			d => d.uploadedBy === "Engg" &&
-				d.workStatus?.toUpperCase() === "SUBMITTED"
-		) || false;
-
+	    Number(rfiData?.enggWorkStatus) === 1;
 
 	const getDisabled = () => {
-		if (isEngineer) {
-			return engineerSubmitted;
-		} else {
-			return contractorSubmitted;
-		}
+	    if (isEngineer) {
+	        return engineerSubmitted;
+	    }
+
+	    return contractorSubmitted;
 	};
+	
 
 	const [customUnits, setCustomUnits] = useState({
 		Length: [],
@@ -849,76 +841,137 @@ export default function InspectionForm() {
 	    uniqueKey,
 	    checklistData,
 	    grade,
-	    rfiDescription // keep for display/back-compat only
+	    rfiDescription
 	) => {
 
 	    const row = enclosuresData.find(e => e.id === id);
-	    const enclosure = row?.enclosure || '';
+
+	    const enclosure = row?.enclosure || "";
+
 	    const enclosureId = row?.enclosureId;
 	    const rfiDescriptionId = row?.rfiDescriptionId;
 
+	    // Prefer the value from the row, but keep the function parameter
+	    // as a fallback.
+	    const description =
+	        row?.rfiDescription ||
+	        rfiDescription ||
+	        "";
+
 	    if (!enclosureId || !rfiDescriptionId) {
-	        alert("Missing enclosure/description id — cannot save checklist");
+	        alert(
+	            "Missing enclosure ID or RFI description ID — cannot save checklist"
+	        );
 	        return;
 	    }
 
 	    const dto = {
 	        rfiId: rfiData.id,
+
+	        // New ID-based fields
 	        enclosureId: enclosureId,
 	        rfiDescriptionId: rfiDescriptionId,
-	        enclosureName: enclosure,       // optional, keep only if backend still wants it for display
-	        rfiDescription: rfiDescription, // optional, same
+
+	        // Keep these only if backend needs them for display/backward compatibility
+	        enclosureName: enclosure,
+	        rfiDescription: description,
+
 	        gradeOfConcrete: grade || "",
+
 	        uploadedBy: deptFK,
+
 	        checklistRows: checklistData.map(row => ({
 	            checklistDescriptionId: row.checklistDescId,
 	            description: row.description,
+
 	            contractorStatus: row.contractorStatus,
 	            engineerStatus: row.engineerStatus,
+
 	            contractorRemark: row.contractorRemark,
 	            aeRemark: row.aeRemark
 	        }))
 	    };
 
+	    console.log("Checklist payload:", dto);
+
 	    const formData = new FormData();
 	    formData.append("data", JSON.stringify(dto));
 
 	    try {
-	        const res = await fetch(`${API_BASE_URL}/rfi/saveChecklist`, {
-	            method: "POST",
-	            body: formData,
-	            credentials: "include",
-	        });
+
+	        const res = await fetch(
+	            `${API_BASE_URL}/rfi/saveChecklist`,
+	            {
+	                method: "POST",
+	                body: formData,
+	                credentials: "include",
+	            }
+	        );
 
 	        if (!res.ok) {
+
 	            const errorText = await res.text();
-	            alert(`Checklist save failed: ${res.status} - ${errorText}`);
+
+	            console.error(
+	                "Checklist save failed:",
+	                res.status,
+	                errorText
+	            );
+
+	            alert(
+	                `Checklist save failed: ${res.status} - ${errorText}`
+	            );
+
 	            return;
 	        }
 
-	        console.log("Checklist save response:", await res.text());
+	        const responseText = await res.text();
+
+	        console.log(
+	            "Checklist save response:",
+	            responseText
+	        );
 
 	        setEnclosureStates(prev => ({
 	            ...prev,
+
 	            [uniqueKey]: {
 	                ...prev[uniqueKey],
+
 	                checklist: checklistData,
+
 	                gradeOfConcrete: grade,
+
 	                contractorChecklistDone:
-	                    deptFK !== "engg" ? true : prev[uniqueKey]?.contractorChecklistDone,
+	                    deptFK?.toLowerCase() !== "engg"
+	                        ? true
+	                        : prev[uniqueKey]?.contractorChecklistDone,
+
 	                engineerChecklistDone:
-	                    deptFK === "engg" ? true : prev[uniqueKey]?.engineerChecklistDone
+	                    deptFK?.toLowerCase() === "engg"
+	                        ? true
+	                        : prev[uniqueKey]?.engineerChecklistDone
 	            }
 	        }));
 
-	        setEnclosureActions(prev => ({ ...prev, [uniqueKey]: "EDIT" }));
+
 	        setChecklistPopup(null);
+
 	        alert("Checklist saved successfully");
+
 	        await fetchRfiDataUpdateState(rfiData.id);
 
 	    } catch (err) {
-	        console.error("Checklist save failed:", err);
-	        alert("Checklist save failed: " + err.message);
+
+	        console.error(
+	            "Checklist save failed:",
+	            err
+	        );
+
+	        alert(
+	            "Checklist save failed: " +
+	            err.message
+	        );
 	    }
 	};
 	
@@ -1211,7 +1264,7 @@ export default function InspectionForm() {
 	    const isEngg = deptFK?.toLowerCase() === "engg";
 	    const isCon = !isEngg;
 
-	    const rfiId = rfiData?.id || id; // fall back to the route param — rfiData.id may not be loaded yet
+	    const rfiId = rfiData?.id || id; 
 
 	    if (!rfiId) {
 	        alert("RFI ID is missing. Please reload the page and try again.");
@@ -2881,40 +2934,79 @@ export default function InspectionForm() {
 		
 
 		useEffect(() => {
-			const fetchData = async () => {
-				setLoading(true);
-				try {
-					
-					if (data && data.checklist && data.checklist.length > 0) {
-						// Use existing data from props (must include action!)
-						setChecklistData(data.checklist);
-						setGradeOfConcrete(data.gradeOfConcrete || '');
-						setIsExistingData(data.action === 'EDIT');
-					} else {
-						// Fetch data from API
-						const result = await fetchChecklistData(rfiData.id, enclosureName, rfiDescription);
-						if (result?.checklist) {
-							setChecklistData(result.checklist);
-							setGradeOfConcrete(result.gradeOfConcrete || '');
-							setIsExistingData(result.action === 'EDIT');
-						} else {
-							setChecklistData([]);
-							setIsExistingData(false);
-						}
-					}
-				} catch (error) {
-					console.error("Error loading checklist data:", error);
-					setChecklistData([]);
-					setIsExistingData(false);
-				} finally {
-					setLoading(false);
-				}
-			};
 
-			if (rfiData?.id && enclosureName) {
-				fetchData();
-			}
-		}, []);
+		    const fetchData = async () => {
+
+		        if (!rfiData?.id || !enclosureName || !rfiDescription) {
+		            return;
+		        }
+
+		        setLoading(true);
+
+		        try {
+
+		            console.log("Fetching checklist data from API:", {
+		                rfiId: rfiData.id,
+		                enclosureName,
+		                rfiDescription
+		            });
+
+		            const result = await fetchChecklistData(
+		                rfiData.id,
+		                enclosureName,
+		                rfiDescription
+		            );
+
+		            console.log("Checklist API result:", result);
+
+		            if (result?.checklist?.length > 0) {
+
+		                setChecklistData(result.checklist);
+
+		                setGradeOfConcrete(
+		                    result.gradeOfConcrete || ''
+		                );
+
+		                setIsExistingData(
+		                    result.action === 'EDIT'
+		                );
+
+		            } else {
+
+		                setChecklistData([]);
+
+		                setGradeOfConcrete('');
+
+		                setIsExistingData(false);
+		            }
+
+		        } catch (error) {
+
+		            console.error(
+		                "Error loading checklist data:",
+		                error
+		            );
+
+		            setChecklistData([]);
+
+		            setGradeOfConcrete('');
+
+		            setIsExistingData(false);
+
+		        } finally {
+
+		            setLoading(false);
+		        }
+		    };
+
+		    fetchData();
+
+		}, [
+		    rfiData?.id,
+		    enclosureName,
+		    rfiDescription,
+		    fetchChecklistData
+		]);
 		
 		
 		
@@ -3105,7 +3197,7 @@ export default function InspectionForm() {
 
 					<div className="form-row">
 						<div className="form-fields flex-1">
-							<label>Name Of Work:</label>
+							<label>Name Of Contract:</label>
 							<input type="text" readOnly value={rfiData.contract || ''} />
 						</div>
 						<div className="form-fields flex-2">
@@ -3646,10 +3738,14 @@ export default function InspectionForm() {
 														        <>
 														            <button
 														                className="hover-blue-btn"
-														                onClick={() => {
-														                    console.log("OPENING", e.uniqueKey);
-														                    setChecklistPopup(e);
-														                }}
+																		onClick={() => {
+																		    console.log("OPENING", e.uniqueKey);
+
+																		    setChecklistPopup({
+																		        ...e,
+																		        displayDescription: e.rfiDescription
+																		    });
+																		}}
 														            >
 														                {getDisabled() ? "View" : "Open"}
 														            </button>

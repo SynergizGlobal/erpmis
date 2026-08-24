@@ -115,15 +115,9 @@ const InspectionReferenceForm = () => {
 		}
 	}, [selectedOption, API_BASE_URL]);
 
-
-
-	
-	
-	
 	
 
 	const fetchChecklistItems = async () => {
-
 	    if (!subOptionId) {
 	        setChecklistItems([]);
 	        return;
@@ -132,30 +126,23 @@ const InspectionReferenceForm = () => {
 	    setIsChecklistLoading(true);
 
 	    try {
-
 	        const res = await axios.get(
 	            `${API_BASE_URL}/api/v1/enclouser/get/${subOptionId}`
 	        );
 
-	        const checklistItems =
-	            (res.data || []).map(
-	                (item, index) => ({
-	                    id: item.id,
-	                    sno: index + 1,
-	                    description:
-	                        item.checklistDescription ||
-	                        "No description available"
-	                })
-	            );
+	        const checklistItems = (res.data || []).map((item, index) => ({
+	            id: item.id,
+	            sno: index + 1,
+	            description:
+	                item.checklistDescription ||
+	                "No description available",
+	            canBeDeleted: item.canBeDeleted === true
+	        }));
 
-	        setChecklistItems(
-	            checklistItems
-	        );
-
+	        setChecklistItems(checklistItems);
 	        setSecondPageIndex(0);
 
 	    } catch (err) {
-
 	        console.error(
 	            "Error fetching checklist:",
 	            err
@@ -164,10 +151,11 @@ const InspectionReferenceForm = () => {
 	        setChecklistItems([]);
 
 	    } finally {
-
 	        setIsChecklistLoading(false);
 	    }
 	};
+	
+	
 	
 	
 	useEffect(() => {
@@ -443,7 +431,6 @@ const InspectionReferenceForm = () => {
 	};
 
 	// Table 2: Checklist Description Columns
-
 	const table2Columns = useMemo(
 	    () => [
 	        {
@@ -473,56 +460,63 @@ const InspectionReferenceForm = () => {
 	                );
 	            },
 	        },
-			{
-			    Header: "Actions",
-			    accessor: "actions",
-			    Cell: ({ row }) => {
-			        const item = row.original;
-			        const isEditing = editingId === item.id;
 
-			        return isEditing ? (
-			            <div className="irf-edit-inline">
-			                <button
-			                    type="button"
-			                    onClick={() =>
-			                        handleUpdateDescription(item.id)
-			                    }
-			                    className="irf-btn-save btn btn-primary"
-			                >
-			                    Save
-			                </button>
+	        {
+	            Header: "Actions",
+	            accessor: "actions",
+	            Cell: ({ row }) => {
+	                const item = row.original;
+	                const isEditing = editingId === item.id;
 
-			                <button
-			                    type="button"
-			                    onClick={cancelEditing}
-			                    className="irf-btn-cancel btn btn-white"
-			                >
-			                    Cancel
-			                </button>
-			            </div>
-			        ) : (
-			            <div className="irf-action-buttons">
-			                <button
-			                    type="button"
-			                    onClick={() => startEditing(item)}
-			                    className="irf-btn-edit"
-			                >
-			                    Edit
-			                </button>
+	                return isEditing ? (
+	                    <div className="irf-edit-inline">
 
-			                <button
-			                    type="button"
-			                    onClick={() =>
-			                        handleDeleteDescription(item.id)
-			                    }
-			                    className="irf-btn-delete"
-			                >
-			                    Delete
-			                </button>
-			            </div>
-			        );
-			    },
-			},
+	                        <button
+	                            type="button"
+	                            onClick={() =>
+	                                handleUpdateDescription(item.id)
+	                            }
+	                            className="irf-btn-save btn btn-primary"
+	                        >
+	                            Save
+	                        </button>
+
+	                        <button
+	                            type="button"
+	                            onClick={cancelEditing}
+	                            className="irf-btn-cancel btn btn-white"
+	                        >
+	                            Cancel
+	                        </button>
+
+	                    </div>
+	                ) : (
+	                    <div className="irf-action-buttons">
+
+	                        <button
+	                            type="button"
+	                            onClick={() => startEditing(item)}
+	                            className="irf-btn-edit"
+	                        >
+	                            Edit
+	                        </button>
+
+	                        {item.canBeDeleted && (
+	                            <button
+	                                type="button"
+	                                onClick={() =>
+	                                    handleDeleteDescription(item.id)
+	                                }
+	                                className="irf-btn-delete"
+	                            >
+	                                Delete
+	                            </button>
+	                        )}
+
+	                    </div>
+	                );
+	            },
+	        },
 	    ],
 	    [
 	        editingId,

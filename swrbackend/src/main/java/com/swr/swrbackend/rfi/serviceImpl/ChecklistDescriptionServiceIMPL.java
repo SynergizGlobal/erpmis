@@ -22,6 +22,7 @@ import com.swr.swrbackend.rfi.dto.ChecklistDTO;
 import com.swr.swrbackend.rfi.dto.ChecklistItemsDTO;
 import com.swr.swrbackend.rfi.dto.ChecklistProjection;
 import com.swr.swrbackend.rfi.dto.ChecklistResponseDTO;
+import com.swr.swrbackend.rfi.dto.EnclosureChecklistDescriptionProjection;
 import com.swr.swrbackend.rfi.entity.ChecklistDescription;
 import com.swr.swrbackend.rfi.entity.RFIChecklistItem;
 import com.swr.swrbackend.rfi.entity.RfiEnclosureMaster;
@@ -227,8 +228,10 @@ public class ChecklistDescriptionServiceIMPL {
     }
 
     @Transactional(readOnly = true)
-    public List<ChecklistDescription> findAllByEn(Long id) {
-        return descriptionRepository.findAllChecklistDescriptionByEnclosureMastersId(id);
+    public List<EnclosureChecklistDescriptionProjection> findAllByEn(Long id) {
+
+        return checklistItemRepository
+                .findAllChecklistDescriptionByEnclosureMastersId(id);
     }
 
 
