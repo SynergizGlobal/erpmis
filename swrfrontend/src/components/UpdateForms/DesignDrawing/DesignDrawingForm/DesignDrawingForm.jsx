@@ -27,8 +27,6 @@ export default function DesignDrawingForm() {
 	const [revisionStatusOptions, setRevisionStatusOptions] = useState([]);
 	const [approvalAuthorityOptions, setApprovalAuthorityOptions] = useState([]);
 	const [structureOptions, setStructureOptions] = useState([]);
-
-	// ✅ NEW: Store all structure types and structures for initial display
 	const [allStructureTypes, setAllStructureTypes] = useState([]);
 	const [allStructures, setAllStructures] = useState([]);
 	
@@ -98,10 +96,8 @@ export default function DesignDrawingForm() {
 	const [submittedByOfficials, setSubmittedByOfficials] = useState({});
 	const [submittedToOfficials, setSubmittedToOfficials] = useState({});
 
-	// ✅ useRef guard — prevents double row in StrictMode or re-render
 	const didInitDrawingStatus = useRef(false);
 
-	// ✅ NEW: Fetch ALL structure types (without project filter)
 	const fetchAllStructureTypes = async () => {
 		try {
 			const response = await fetch(
@@ -126,7 +122,6 @@ export default function DesignDrawingForm() {
 		}
 	};
 
-	// ✅ NEW: Fetch ALL structures (without project/structure type filter)
 	const fetchAllStructures = async () => {
 		try {
 			const response = await fetch(
@@ -225,7 +220,7 @@ export default function DesignDrawingForm() {
 					})) || []
 				);
 
-				//  es
+				
 				setRevisionStatusOptions(
 					data.revisionStatuses?.map(r => ({
 						value: r.revision_status,
@@ -563,7 +558,7 @@ export default function DesignDrawingForm() {
 
 	// ✅ UPDATED: Fetch Structure IDs when Structure Type changes
 	const fetchStructureIdsForType = async (projectId, structureType) => {
-		// If no project or no structure type selected, show all structures
+	
 		if (!projectId || !structureType) {
 			setStructureOptions(allStructures);
 			setValue("structure_id_fk", null);
@@ -764,10 +759,8 @@ export default function DesignDrawingForm() {
 	    const drawingType = watch("drawing_type_fk")?.value;
 	    const stage = watch(`drawingStatusFields.${rowIndex}.stage_fks`);
 
-	    console.log("🔍 loadOrganizations called", { rowIndex, drawingType, stage });
-
 	    if (!drawingType || !stage) {
-	        console.log("🛑 Aborting - missing drawingType or stage", { drawingType, stage });
+	        console.log("Aborting - missing drawingType or stage", { drawingType, stage });
 	        return;
 	    }
 
@@ -778,13 +771,11 @@ export default function DesignDrawingForm() {
 			    params: { drawingType, stage, designId: designId || "" }
 			});
 
-			console.log("✅ API response:", res.status, res.data);
-			console.log("🧪 typeof res.data:", typeof res.data, "isArray:", Array.isArray(res.data));
 			if (res.data && typeof res.data === "object") {
-			    console.log("🧪 res.data keys:", Object.keys(res.data));
+			    console.log("res.data keys:", Object.keys(res.data));
 			}
 
-			// Defensive normalization — handle array, wrapped-object, or single-object responses
+
 			const rawList = Array.isArray(res.data)
 			    ? res.data
 			    : (res.data && Array.isArray(res.data.data))
@@ -802,12 +793,10 @@ export default function DesignDrawingForm() {
 			    orgs = [{ value: "Contractor", label: "Contractor" }, ...orgs];
 			}
 
-			console.log("📋 Final orgs for row", rowIndex, orgs);
-
 			setSubmittedByOrganizations(prev => ({ ...prev, [rowIndex]: orgs }));
 			setSubmittedToOrganizations(prev => ({ ...prev, [rowIndex]: orgs }));
 	    } catch (e) {
-	        console.log("❌ API call FAILED:", e);
+	        console.log("API call FAILED:", e);
 	        console.log("Error response:", e.response?.status, e.response?.data);
 	    }
 	};
@@ -839,7 +828,6 @@ export default function DesignDrawingForm() {
 
 			const formData = new FormData();
 
-			// Required fields
 			formData.append("design_id", designId);
 			formData.append("design_seq_id", designDetails?.design_seq_id || "");
 
@@ -855,7 +843,6 @@ export default function DesignDrawingForm() {
 				"prepared_by_id_fk",
 			]);
 
-			// Simple fields
 			Object.keys(data).forEach((key) => {
 				if (key !== "revisionDetailsFields" && key !== "drawingStatusFields") {
 					if (data[key] != null) formData.append(key, data[key]);
