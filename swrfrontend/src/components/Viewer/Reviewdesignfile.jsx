@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
+import { API_BASE_URL } from "../../config";
 import "./Viewer.css";
 import {
   FaFolderOpen, FaProjectDiagram, FaChevronDown, FaChevronRight,
@@ -44,6 +45,8 @@ export default function ReviewDesignFile() {
   const signatureCanvasRef= useRef(null);
   const isDrawingRef      = useRef(false);
   const exportAreaRef     = useRef(null);
+  const dwgFileRef = useRef(null);
+  const [designId, setDesignId] = useState(null);
 
   // ── Load status ──────────────────────────────────────────────────────
   const [status,     setStatus]     = useState("idle"); // idle|fetching|uploading|translating|ready|error
@@ -258,10 +261,18 @@ export default function ReviewDesignFile() {
         setStatus("fetching");
         setStatusMsg(`Fetching "${filename}"...`);
 
-        const fileRes = await fetch(`/design/${encodeURIComponent(filename)}`);
+        const match = filename.match(/^(\d+)_(.*)$/);
+        const parsedDesignId  = match ? match[1] : null;
+        const actualFilename  = match ? match[2] : filename;
+
+        setDesignId(parsedDesignId);   // ← store for fetchSubmitterEmail later
+        console.log("Design ID:", parsedDesignId, "Filename:", actualFilename);
+
+        const fileRes = await fetch(`/design/${encodeURIComponent(actualFilename)}`);
         if (!fileRes.ok) throw new Error("File not found in design folder");
         const fileBlob = await fileRes.blob();
-        const file = new File([fileBlob], filename);
+        const file = new File([fileBlob], actualFilename);
+        dwgFileRef.current = file;   // ← keep original DWG for email attachment
 
         setStatus("uploading");
         setStatusMsg("Uploading to APS...");
@@ -299,6 +310,19 @@ export default function ReviewDesignFile() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filename]);
+  
+  const fetchSubmitterEmail = async () => {
+    if (!designId) return;
+    try {
+      const res  = await fetch(`${API_BASE_URL}/design/ajax/getSubmitterEmail?designId=${encodeURIComponent(designId)}`);
+      const data = await res.json();
+      if (data.success && data.email) {
+        setEmailTo(data.email);
+      }
+    } catch (err) {
+      console.error("Failed to fetch submitter email:", err);
+    }
+  };
 
   // ─── Markup helpers ──────────────────────────────────────────────────────
   const activateTool = (modeName) => {
@@ -458,34 +482,105 @@ export default function ReviewDesignFile() {
       });
     } catch (e) { /* backend optional */ }
   };
+  const buildReviewPdf = async () => {
+    const canvas  = await captureCanvas();
+    const imgData = canvas.toDataURL("image/png");
+    const pdf     = new jsPDF({ orientation: "landscape", unit: "mm", format: "a3" });
+    const pdfW    = pdf.internal.pageSize.getWidth();
+    const pdfH    = pdf.internal.pageSize.getHeight();
 
-  // ─── Save review (JSON) ─────────────────────────────────────────────────────
+    pdf.setFillColor(26, 58, 107);
+    pdf.rect(0, 0, pdfW, 14, "F");
+    pdf.setTextColor(255, 255, 255);
+    pdf.setFontSize(13);
+    pdf.text("SWR PMIS BIM Platform — Model Export", 10, 9);
+    pdf.setFontSize(9);
+    pdf.text(`Exported: ${new Date().toLocaleString()}`, pdfW - 70, 9);
+
+    pdf.addImage(imgData, "PNG", 0, 14, pdfW, pdfH - 50);
+
+    const yPos = pdfH - 34;
+    pdf.setFillColor(240, 243, 248);
+    pdf.rect(0, yPos, pdfW, 34, "F");
+    pdf.setTextColor(26, 58, 107);
+    pdf.setFontSize(9);
+    pdf.setFont(undefined, "bold");
+    pdf.text("REVIEW SUMMARY", 10, yPos + 6);
+    pdf.setFont(undefined, "normal");
+    pdf.setTextColor(50, 50, 50);
+
+    if (appliedStamps.length > 0) {
+      pdf.setFont(undefined, "bold");
+      pdf.text("Stamps:", 10, yPos + 13);
+      pdf.setFont(undefined, "normal");
+      appliedStamps.forEach((s, i) => {
+        pdf.text(`• ${s.label} — ${s.appliedBy} (${s.element})`, 10, yPos + 18 + i * 4);
+      });
+    }
+
+    const openComments = comments.filter(c => c.status === "Open");
+    if (openComments.length > 0) {
+      const cx = pdfW / 3;
+      pdf.setFont(undefined, "bold");
+      pdf.text("Comments:", cx, yPos + 13);
+      pdf.setFont(undefined, "normal");
+      openComments.slice(0, 4).forEach((c, i) => {
+        pdf.text(`• ${c.text} (${c.author})`, cx, yPos + 18 + i * 4);
+      });
+    }
+
+    if (signatures.length > 0) {
+      const sx = (pdfW / 3) * 2;
+      pdf.setFont(undefined, "bold");
+      pdf.text("Signatures:", sx, yPos + 13);
+      pdf.setFont(undefined, "normal");
+      let sigX = sx;
+      for (const sig of signatures.slice(0, 3)) {
+        try {
+          pdf.addImage(sig.image, "PNG", sigX, yPos + 16, 28, 10);
+          pdf.text(`${sig.name} (${sig.role})`, sigX, yPos + 28);
+          sigX += 36;
+        } catch (e) { /* skip */ }
+      }
+    }
+
+    if (currentUrn) {
+      pdf.setFontSize(7);
+      pdf.setTextColor(150, 150, 150);
+      pdf.text(`URN: ${currentUrn}`, 10, pdfH - 3);
+    }
+
+    return pdf.output("blob"); // return as Blob instead of triggering download
+  };
+  const [savingRevision, setSavingRevision] = useState(false);
   const saveToFolder = async () => {
-    const reviewData = {
-      urn:        currentUrn,
-      exportedAt: new Date().toLocaleString(),
-      exportedBy: "Admin",
-      element:    selectedNodeData?.name || "Full Model",
-      stamps:     appliedStamps,
-      comments:   comments,
-      signatures: signatures.map(s => ({ name: s.name, role: s.role, timestamp: s.timestamp })),
-      remarks:    savedRemarks,
-      markups:    savedMarkups.map(m => ({ label: m.label, timestamp: m.timestamp, author: m.author })),
-    };
-
-    const blob = new Blob([JSON.stringify(reviewData, null, 2)], { type: "application/json" });
-    const a    = document.createElement("a");
-    a.href     = URL.createObjectURL(blob);
-    a.download = `SWR_Review_${Date.now()}.json`;
-    a.click();
+    if (!filename) { alert("No file loaded"); return; }
+    setSavingRevision(true);
 
     try {
-      await fetch(`${API}/api/remarks/save-review`, {
-        method:  "POST",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify(reviewData)
-      });
-    } catch (e) { /* backend optional */ }
+      // Recover the plain filename (strip the "<designId>_" prefix if present)
+      const match = filename.match(/^(\d+)_(.*)$/);
+      const actualFilename = match ? match[2] : filename;
+
+      const pdfBlob = await buildReviewPdf();
+
+      const formData = new FormData();
+      formData.append("originalFilename", actualFilename);
+      formData.append("file", pdfBlob, "review.pdf");
+
+      const res  = await fetch(`${API}/design/save-revision`, { method: "POST", body: formData });
+      const data = await res.json();
+
+      if (data.success) {
+        alert(`Saved as ${data.fileName} in the design folder`);
+      } else {
+        alert("Save failed: " + data.message);
+      }
+    } catch (err) {
+      alert("Save error: " + err.message);
+    } finally {
+      setSavingRevision(false);
+    }
   };
 
   // ─── Export capture (shared by PNG / PDF / Email) ───────────────────────
@@ -704,14 +799,37 @@ export default function ReviewDesignFile() {
   const blobToBase64 = (blob) =>
     new Promise((resolve, reject) => {
       const reader = new FileReader();
+
       reader.onloadend = () => {
         const result = reader.result || "";
-        const base64 = result.includes(",") ? result.split(",")[1] : result;
+
+        const base64 = result.includes(",")
+          ? result.split(",")[1]
+          : result;
+
+        console.log("Blob size:", blob.size);
+        console.log("Blob type:", blob.type);
+        console.log("Base64 length:", base64.length);
+
+        if (!base64 || base64.length === 0) {
+          reject(
+            new Error("Captured image is empty and cannot be attached.")
+          );
+          return;
+        }
+
         resolve(base64);
       };
-      reader.onerror = () => reject(new Error("Could not read the captured image for attaching."));
+
+      reader.onerror = () =>
+        reject(
+          new Error("Could not read the captured image for attaching.")
+        );
+
       reader.readAsDataURL(blob);
     });
+	
+	
 
   // ─── Send Email ────────────────────────────────────────────────────────────
   // NOTE: the backend's /api/email/send-review expects a JSON body with an
@@ -720,59 +838,80 @@ export default function ReviewDesignFile() {
   // "contentType" instead of "content_type") is what produced the 422
   // "field required: body.attachments.0.content_type" error.
   const sendEmail = async () => {
-    if (!emailTo.trim()) { alert("Enter recipient email"); return; }
+    if (!emailTo.trim()) {
+      alert("Enter recipient email");
+      return;
+    }
+
     setEmailSending(true);
 
     try {
-      // scale 1 (not the default 2) — a full-res @2x capture, base64-encoded,
-      // was tripping the server's request-size limit (413 Content Too Large).
       const canvas = await captureCanvas(1);
-      const blob   = await canvasToValidPngBlob(canvas); // throws if capture came back empty/tainted
-      const base64Content = await blobToBase64(blob);
 
-      const attachments = [
-        {
-          filename:     `SWR_PMIS_Review_${Date.now()}.png`,
-          content_type: "image/png",
-          content:      base64Content,
-        },
-      ];
+      const blob = await canvasToValidPngBlob(canvas);
+
+      console.log("Attachment blob size:", blob.size);
+      console.log("Attachment content type:", blob.type);
+
+      if (!blob || blob.size === 0) {
+        throw new Error("Generated attachment is empty.");
+      }
+
+      const fileName = `SWR_PMIS_Review_${Date.now()}.png`;
 
       const formData = new FormData();
-      formData.append("to",          emailTo);
-      formData.append("subject",     emailSubject);
-      formData.append("body",        buildEmailHtml());
-      formData.append("attachments", JSON.stringify(attachments));
+
+      formData.append("to", emailTo);
+      formData.append("subject", emailSubject);
+      formData.append("body", buildEmailHtml());
+
+      // IMPORTANT: Spring controller expects "file"
+      formData.append("file", blob, fileName);
 
       const res = await fetch(`${API}/api/email/send-review`, {
         method: "POST",
-        body:   formData, // no Content-Type header — browser sets the multipart boundary
+        body: formData
       });
 
-      // Read the body as text first — a rejected request (413, 500, etc.) can
-      // come back with an empty or non-JSON body, and calling res.json()
-      // directly on that throws "Unexpected end of JSON input" instead of
-      // showing the real problem.
       const rawText = await res.text();
+
       let data = null;
-      try { data = rawText ? JSON.parse(rawText) : null; } catch (e) { /* not JSON */ }
+
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch (e) {
+        // Response is not JSON
+      }
 
       if (!res.ok) {
         const detail = data?.message || rawText || res.statusText;
-        alert(`Email failed (HTTP ${res.status}): ${detail || "no further detail from server"}`);
+
+        alert(
+          `Email failed (HTTP ${res.status}): ${
+            detail || "no further detail from server"
+          }`
+        );
+
         return;
       }
 
       if (data?.success) {
         alert("Email sent successfully to " + emailTo);
+
         setShowEmailModal(false);
         setEmailTo("");
         setEmailBody("");
       } else {
-        alert("Email failed: " + (data?.message || "Unknown error"));
+        alert(
+          "Email failed: " +
+            (data?.message || "Unknown error")
+        );
       }
+
     } catch (err) {
+      console.error("Email error:", err);
       alert("Email error: " + err.message);
+
     } finally {
       setEmailSending(false);
     }
@@ -823,7 +962,7 @@ export default function ReviewDesignFile() {
           <button className="ribbonBtn" onClick={exportScreenshot} disabled={status !== "ready"}><FaDownload /> PNG</button>
           <button className="ribbonBtn" onClick={exportPdf} disabled={status !== "ready"}><FaFilePdf /> PDF</button>
           <button className="ribbonBtn" onClick={saveToFolder} disabled={status !== "ready"}><FaFolder /> Save</button>
-          <button className="ribbonBtn" onClick={() => setShowEmailModal(true)} disabled={status !== "ready"}><FaEnvelope /> Email</button>
+          <button className="ribbonBtn" onClick={() => { fetchSubmitterEmail(); setShowEmailModal(true); }} disabled={status !== "ready"}><FaEnvelope /> Email</button>
         </div>
 
         {statusMsg && (

@@ -66,6 +66,8 @@ public class RFI_DTO {
 	private String measurementType;
 	private String measurementValue;
 	private String assignedPersonUserId;
+	
+	private String createdByUserId;
 
 
 	private String chainageFrom;

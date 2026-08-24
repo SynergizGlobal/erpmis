@@ -20,6 +20,8 @@ import com.swr.swrbackend.rfi.dto.RFI_DTO;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.service.RFIService;
 
+import jakarta.servlet.http.HttpSession;
+
 @RestController
 @RequestMapping("/rfi/api")
 public class RFICategoryController {
@@ -29,8 +31,12 @@ public class RFICategoryController {
 
     // ---------- Work RFI ----------
     @PostMapping("/workRfi/create")
-    public ResponseEntity<?> createWork(@RequestBody RFI_DTO dto) {
+    public ResponseEntity<?> createWork(@RequestBody RFI_DTO dto,HttpSession session) {
         try {
+        	
+       	    String userId = (String) session.getAttribute("userId");  
+       	    dto.setCreatedByUserId(userId);
+       	    
             return ResponseEntity.ok(rfiService.create(dto, RfiCategory.WORK));
         } catch (Exception e) {
             e.printStackTrace();
@@ -125,8 +131,10 @@ public class RFICategoryController {
 
     // ---------- Material RFI ----------
     @PostMapping("/materialRfi/create")
-    public ResponseEntity<?> createMaterial(@RequestBody RFI_DTO dto) {
+    public ResponseEntity<?> createMaterial(@RequestBody RFI_DTO dto,HttpSession session) {
         try {
+       	    String userId = (String) session.getAttribute("userId");  
+       	    dto.setCreatedByUserId(userId);
             return ResponseEntity.ok(rfiService.create(dto, RfiCategory.MATERIAL));
         } catch (Exception e) {
             e.printStackTrace();
@@ -171,8 +179,12 @@ public class RFICategoryController {
 
     // ---------- Quality RFI ----------
     @PostMapping("/qualityRfi/create")
-    public ResponseEntity<?> createQuality(@RequestBody RFI_DTO dto) {
+    public ResponseEntity<?> createQuality(@RequestBody RFI_DTO dto,HttpSession session) {
         try {
+        	
+       	    String userId = (String) session.getAttribute("userId");  
+       	    dto.setCreatedByUserId(userId);
+       	    
             return ResponseEntity.ok(rfiService.create(dto, RfiCategory.QUALITY_OR_SAFETY));
         } catch (Exception e) {
             e.printStackTrace();

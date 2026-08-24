@@ -7,6 +7,20 @@ import api from "../../api/axiosInstance";
 // rfi_enclosure_master columns: id, action, encloser_name, check_list_title,
 // rfi_category. Chip label prefers check_list_title, falls back to
 // encloser_name (check_list_title is NULL for every current row).
+
+function getRfiDescriptionId(d, idx) {
+    const id = d.id ?? d.rfiDescriptionId ?? d.rfi_description_id ?? d.descriptionId ?? d.description_id;
+    if (id === undefined || id === null || id === "") {
+        // eslint-disable-next-line no-console
+        console.warn(
+            "RFI description object has no recognizable id field. Falling back to array index. Raw object:",
+            d
+        );
+        return `idx-${idx}`;
+    }
+    return String(id);
+}
+
 function getEnclosureId(e) {
     const id = e.id ?? e.enclosureId ?? e.enclosure_id ?? e.encloserId ?? e.encloser_id;
     return id === undefined || id === null ? "" : String(id);
@@ -184,6 +198,7 @@ export default function QualitySafetyRFI() {
     const [structureTypes, setStructureTypes] = useState([]);
     const [structures, setStructures] = useState([]);
     const [contractorReps, setContractorReps] = useState([]);
+	
 
     // RFI Description is literally two fixed options -- Quality or Safety --
     // and picking one directly determines the RfiCategory this RFI is
@@ -191,10 +206,8 @@ export default function QualitySafetyRFI() {
     // hardcoded, same way Work RFI's Type of RFI options are hardcoded
     // rather than fetched.
     const [selectedRfiDescriptions, setSelectedRfiDescriptions] = useState([]);
-    const RFI_DESCRIPTION_OPTIONS = [
-        { key: "QUALITY", label: "Quality" },
-        { key: "SAFETY", label: "Safety" },
-    ];
+	
+	const [rfiDescriptions, setRfiDescriptions] = useState([]);
 
     const [enclosures, setEnclosures] = useState([]);
     const [selectedEnclosures, setSelectedEnclosures] = useState([]);
@@ -289,41 +302,37 @@ export default function QualitySafetyRFI() {
             .catch(() => setStructures([]));
     }, [form.contract, form.structureType]);
 
-    // Enclosures, scoped to whichever category (Quality/Safety) is
-    // currently selected via RFI Description.
-    useEffect(() => {
-        if (selectedRfiDescriptions.length === 0) {
-            setEnclosures([]);
-            setSelectedEnclosures([]);
-            return;
-        }
-        const category = selectedRfiDescriptions[selectedRfiDescriptions.length - 1];
-        fetch(`${API_BASE_URL}/rfi/api/enclosures?rfiCategory=${category}`, { credentials: "include" })
-            .then(r => {
-                if (!r.ok) {
-                    return r.text().then(text => {
-                        throw new Error(`HTTP ${r.status}: ${text}`);
-                    });
-                }
-                return r.json();
-            })
-            .then(data => {
-                // Temporary diagnostic log -- check the browser console:
-                // does this print real enclosure objects, an empty array
-                // (meaning the fetch succeeded but found nothing for this
-                // category), or nothing at all (meaning the request failed)?
-                console.log(`Enclosures response for rfiCategory=${category}:`, data);
-                setEnclosures(Array.isArray(data) ? data : []);
-            })
-            .catch(err => {
-                console.error(`Error loading enclosures for rfiCategory=${category}:`, err);
-                setEnclosures([]);
-            });
-    }, [selectedRfiDescriptions]);
+	useEffect(() => {
+	    fetch(`${API_BASE_URL}/rfi/api/enclosures?rfiCategory=QUALITY_OR_SAFETY`, { credentials: "include" })
+	        .then(r => r.json())
+	        .then(data => setEnclosures(Array.isArray(data) ? data : []))
+	        .catch(() => setEnclosures([]));
+	}, []);
 
-    // Edit mode: fetch the existing RFI and pre-fill the form. Only one
-    // combined endpoint exists now (RfiCategory.QUALITY_OR_SAFETY), so no
-    // category needs to be known up front to pick an endpoint.
+
+	useEffect(() => {
+	    fetch(`${API_BASE_URL}/rfi/api/rfi-descriptions-by-category?rfiCategory=QUALITY_OR_SAFETY`, { credentials: "include" })
+	        .then(r => {
+	            if (!r.ok) {
+	                return r.text().then(text => {
+	                    throw new Error(`HTTP ${r.status}: ${text}`);
+	                });
+	            }
+	            return r.json();
+	        })
+	        .then(data => {
+	            // Temporary diagnostic log -- check the browser console:
+	            // does this print real description objects, an empty array,
+	            // or nothing at all (meaning the fetch itself failed)?
+	            console.log("Material RFI descriptions response:", data);
+	            setRfiDescriptions(Array.isArray(data) ? data : []);
+	        })
+	        .catch(err => {
+	            console.error("Error loading Material RFI descriptions:", err);
+	            setRfiDescriptions([]);
+	        });
+	}, []);
+	
     useEffect(() => {
         if (!editingRfiId) return;
 
@@ -368,7 +377,9 @@ export default function QualitySafetyRFI() {
     const handleRfiDescriptionToggle = (idStr) => {
         // Quality/Safety are mutually exclusive -- selecting one replaces
         // any previous selection instead of adding to it.
-        setSelectedRfiDescriptions(prev => (prev.includes(idStr) ? [] : [idStr]));
+        setSelectedRfiDescriptions		(prev =>
+		            prev.includes(idStr) ? prev.filter(id => id !== idStr) : [...prev, idStr]
+		        );
     };
     const clearAllRfiDescriptions = () => setSelectedRfiDescriptions([]);
 
@@ -413,7 +424,7 @@ export default function QualitySafetyRFI() {
 
     const handleCreate = async () => {
         if (!form.project || !form.contract) {
-            alert("Please select Project and Contract before creating the RFI.");
+            alert("Please select Project and Contract");
             return;
         }
         if (!form.structureType) {
@@ -432,7 +443,13 @@ export default function QualitySafetyRFI() {
             alert("Please select at least one Enclosure.");
             return;
         }
-        const pickedLabel = selectedRfiDescriptions[0];
+        const selectedId   = selectedRfiDescriptions[0];
+        const selectedDesc = rfiDescriptions.find(
+            d => getRfiDescriptionId(d, rfiDescriptions.indexOf(d)) === selectedId
+        );
+        const pickedLabel = (selectedDesc?.rfiDescription ?? selectedDesc?.description ?? selectedDesc?.name ?? "")
+            .trim()
+            .toLowerCase();
 
         const payload = {
             ...form,
@@ -459,7 +476,7 @@ export default function QualitySafetyRFI() {
                 throw new Error(serverMessage || `Request failed with status ${res.status}`);
             }
             alert(
-                `${pickedLabel === "SAFETY" ? "Safety" : "Quality"} RFI ${isEditMode ? "updated" : "created"} successfully.`
+                `${pickedLabel === "safety" ? "Safety" : "Quality"} RFI ${isEditMode ? "updated" : "created"} successfully.`
             );
             if (!isEditMode) {
                 resetForm();
@@ -492,7 +509,7 @@ export default function QualitySafetyRFI() {
                 <div className="form-row">
 
                     <div className="form-field">
-                        <label>Project *</label>
+                        <label>Project <span className={styles.required}>*</span></label>
                         <select
                             className="form-control"
                             value={form.project}
@@ -508,7 +525,7 @@ export default function QualitySafetyRFI() {
                     </div>
 
                     <div className="form-field">
-                        <label>Contract *</label>
+                        <label>Contract <span className={styles.required}>*</span></label>
                         <select
                             className="form-control"
                             value={form.contract}
@@ -524,7 +541,7 @@ export default function QualitySafetyRFI() {
                     </div>
 
                     <div className="form-field">
-                        <label>Structure Type *</label>
+                        <label>Structure Type <span className={styles.required}>*</span></label>
                         <select
                             className="form-control"
                             value={form.structureType}
@@ -542,7 +559,7 @@ export default function QualitySafetyRFI() {
 
                 {/* ── Structure ── */}
                     <div className="form-field">
-                        <label>Structure *</label>
+                        <label>Structure <span className={styles.required}>*</span></label>
                         <select
                             className="form-control"
                             value={form.structure}
@@ -559,48 +576,50 @@ export default function QualitySafetyRFI() {
                     </div>
 
                 {/* ── RFI Description (Quality / Safety) ── */}
-                    <div className="form-field">
-                        <label>RFI Description *</label>
-                        <TagMultiSelect
-                            options={RFI_DESCRIPTION_OPTIONS}
-                            selectedKeys={selectedRfiDescriptions}
-                            onToggle={handleRfiDescriptionToggle}
-                            onClearAll={clearAllRfiDescriptions}
-                            placeholder="Select Quality or Safety..."
-                            emptyLabel="No more options"
-                        />
-                    </div>
+				<div className="form-field">
+				    <label>RFI Description</label>
+				    <TagMultiSelect
+				        options={rfiDescriptions.map((d, idx) => ({
+				            key: getRfiDescriptionId(d, idx),
+				            label: d.rfiDescription ?? d.description ?? d.name,
+				        }))}
+				        selectedKeys={selectedRfiDescriptions}
+				        onToggle={handleRfiDescriptionToggle}
+				        onClearAll={clearAllRfiDescriptions}
+				        placeholder="Select RFI description(s)..."
+				        emptyLabel="No descriptions available"
+				    />
+				</div>
 
-                    <div className="form-field">
-                        <label>Enclosures *</label>
-                        <TagMultiSelect
-                            options={enclosures.map(e => ({
-                                key: getEnclosureId(e),
-                                label: getEnclosureLabel(e),
-                            }))}
-                            selectedKeys={selectedEnclosures}
-                            onToggle={handleEnclosureToggle}
-                            onClearAll={clearAllEnclosures}
-                            placeholder="Select enclosures..."
-                            disabled={selectedRfiDescriptions.length === 0}
-                            emptyLabel={enclosures.length === 0 ? "Select RFI Description first" : "All enclosures selected"}
-                        />
-                    </div>
+				<div className="form-field">
+				    <label>Enclosures</label>
+				    <TagMultiSelect
+				        options={enclosures.map(e => ({
+				            key: getEnclosureId(e),
+				            label: getEnclosureLabel(e),
+				        }))}
+				        selectedKeys={selectedEnclosures}
+				        onToggle={handleEnclosureToggle}
+				        onClearAll={clearAllEnclosures}
+				        placeholder="Select enclosures..."
+				        emptyLabel={enclosures.length === 0 ? "No enclosures available." : "All enclosures selected"}
+				    />
+				</div>
 
                 {/* ── Action / Type of RFI / Contractor Representative -- matching Work RFI exactly ── */}
 
                     <div className="form-field">
-                        <label>Action *</label>
+                        <label>Action <span className={styles.required}>*</span></label>
 						<select
 						    className="form-control"
 						    value={form.action}
 						    onChange={e => handleChange("action", e.target.value)}
 						    disabled={!isEditMode}
 						>
-						    <option value="Create" disabled={isEditMode}>Create</option>
-						    <option value="Reschedule">Reschedule</option>
-						    <option value="Update">Update</option>
-						    <option value="Reassign">Reassign</option>
+						{!isEditMode && <option value="Create">Create</option>}
+						<option value="Reschedule">Reschedule</option>
+						<option value="Update">Update</option>
+						<option value="Reassign">Reassign</option>
 						</select>
                     </div>
 
@@ -618,7 +637,7 @@ export default function QualitySafetyRFI() {
                     </div>
 
                     <div className="form-field">
-                        <label>Name of Contractor's Representative *</label>
+                        <label>Name of Contractor's Representative <span className={styles.required}>*</span></label>
                         <select
                             className="form-control"
                             value={form.contractorRepresentative}
@@ -637,7 +656,7 @@ export default function QualitySafetyRFI() {
                 {/* ── Date of Submission / Time / Date of Inspection ── */}
 
                     <div className="form-field">
-                        <label>Date of Submission of RFI *</label>
+                        <label>Date of Submission of RFI <span className={styles.required}>*</span></label>
                         <input
                             className="form-control"
                             type="date"
@@ -647,7 +666,7 @@ export default function QualitySafetyRFI() {
                     </div>
 
                     <div className="form-field">
-                        <label>Time of Inspection *</label>
+                        <label>Time of Inspection <span className={styles.required}>*</span></label>
                         <input
                             className="form-control"
                             type="time"
@@ -657,7 +676,7 @@ export default function QualitySafetyRFI() {
                     </div>
 
                     <div className="form-field">
-                        <label>Date of Inspection *</label>
+                        <label>Date of Inspection <span className={styles.required}>*</span></label>
                         <input
                             className="form-control"
                             type="date"

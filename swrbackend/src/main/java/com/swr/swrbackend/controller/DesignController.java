@@ -1,6 +1,8 @@
 package com.swr.swrbackend.controller;
 
+import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Writer;
@@ -17,6 +19,8 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.apache.poi.ss.util.CellReference;
@@ -78,6 +82,9 @@ import jakarta.servlet.http.HttpSession;
 @RestController
 @RequestMapping("/design")
 public class DesignController {
+	
+    @Value("${design.folder.path}")
+    private String designFolderPath;		
 
 	@Autowired
 	private IDesignService designService;
@@ -3114,4 +3121,85 @@ public class DesignController {
 
 		return dateStr;
 	}
+	
+	@GetMapping(value = "/ajax/getSubmitterEmail")
+	public ResponseEntity<Map<String, Object>> getSubmitterEmail(@RequestParam("designId") String designId) {
+		try {
+			String email = designService.getSubmitterEmail(designId);
+ 
+			if (StringUtils.isEmpty(email)) {
+				return ResponseEntity.ok(Map.of("success", false, "message", "No submitter email found for this design"));
+			}
+ 
+			return ResponseEntity.ok(Map.of("success", true, "email", email));
+ 
+		} catch (Exception e) {
+			e.printStackTrace();
+			logger.error("getSubmitterEmail : " + e.getMessage());
+			return ResponseEntity.ok(Map.of("success", false, "message", "Server error looking up submitter email"));
+		}
+	}	
+	
+	
+    @PostMapping("/save-revision")
+    public ResponseEntity<?> saveRevision(
+            @RequestParam("originalFilename") String originalFilename,
+            @RequestParam("file") MultipartFile file) {
+ 
+        try {
+            if (file == null || file.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of(
+                        "success", false, "message", "No file received"));
+            }
+ 
+            File folder = new File(designFolderPath);
+            if (!folder.exists()) {
+                return ResponseEntity.badRequest().body(Map.of(
+                        "success", false, "message", "Design folder not found: " + designFolderPath));
+            }
+ 
+            // Base name without extension, e.g. "20241111 Approved GAD BR 75 (Well) A2"
+            String baseName = originalFilename.contains(".")
+                    ? originalFilename.substring(0, originalFilename.lastIndexOf('.'))
+                    : originalFilename;
+ 
+            // Match existing files like: R3_20241111 Approved GAD BR 75 (Well) A2.pdf
+            Pattern revisionPattern = Pattern.compile(
+                    "^R(\\d+)_" + Pattern.quote(baseName) + "\\.pdf$", Pattern.CASE_INSENSITIVE);
+ 
+            int highestRevision = 0;
+            File[] existingFiles = folder.listFiles();
+            if (existingFiles != null) {
+                for (File f : existingFiles) {
+                    Matcher m = revisionPattern.matcher(f.getName());
+                    if (m.matches()) {
+                        int rev = Integer.parseInt(m.group(1));
+                        if (rev > highestRevision) highestRevision = rev;
+                    }
+                }
+            }
+ 
+            int nextRevision = highestRevision + 1;
+            String newFileName = "R" + nextRevision + "_" + baseName + ".pdf";
+            File targetFile = new File(folder, newFileName);
+ 
+            try (FileOutputStream fos = new FileOutputStream(targetFile)) {
+                fos.write(file.getBytes());
+            }
+ 
+            return ResponseEntity.ok(Map.of(
+                    "success", true,
+                    "fileName", newFileName,
+                    "revision", nextRevision,
+                    "message", "Saved as " + newFileName
+            ));
+ 
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).body(Map.of(
+                    "success", false,
+                    "message", "Failed to save revision: " + e.getMessage()
+            ));
+        }
+    }	
 }

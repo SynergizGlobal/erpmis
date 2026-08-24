@@ -504,7 +504,7 @@ export default function CreateMaterialRfi() {
 
     const handleCreate = async () => {
         if (!form.project || !form.contract) {
-            alert("Please select Project and Contract before creating the RFI.");
+            alert("Please select Project and Contract.");
             return;
         }
         if (!form.item) {
@@ -577,7 +577,8 @@ export default function CreateMaterialRfi() {
     };
 
     const handleCancel = () => {
-        resetForm();
+        //resetForm();
+		navigate(-1);
     };
 
     return (
@@ -600,7 +601,7 @@ export default function CreateMaterialRfi() {
                 <div className="form-row">
 
                     <div className="form-field">
-                        <label>Project</label>
+                        <label>Project<span className={styles.required}>*</span></label>
                         <select
                             name="project"
                             value={form.project}
@@ -617,7 +618,7 @@ export default function CreateMaterialRfi() {
                     </div>
 
                     <div className="form-field">
-                        <label>Contract</label>
+                        <label>Contract<span className={styles.required}>*</span></label>
                         <select
                             name="contract"
                             value={form.contract}
@@ -634,7 +635,7 @@ export default function CreateMaterialRfi() {
                     </div>
 
                     <div className="form-field">
-                        <label>Item</label>
+                        <label>Item<span className={styles.required}>*</span></label>
                         <select
                             name="item"
                             value={form.item}
@@ -651,7 +652,7 @@ export default function CreateMaterialRfi() {
                     </div>
 
                     <div className="form-field">
-                        <label>Material</label>
+                        <label>Material<span className={styles.required}>*</span></label>
                         <TagMultiSelect
                             options={materialOptions.map(m => ({
                                 key: getMaterialId(m),
@@ -667,7 +668,7 @@ export default function CreateMaterialRfi() {
                     </div>
 
                     <div className="form-field">
-                        <label>Batch/Lot No.</label>
+                        <label>Batch/Lot No.<span className={styles.required}>*</span></label>
                         <input
                             name="batchNo"
                             value={form.batchNo}
@@ -691,7 +692,7 @@ export default function CreateMaterialRfi() {
                     </div>
 
                     <div className="form-field">
-                        <label>Inspection Type</label>
+                        <label>Inspection Type<span className={styles.required}>*</span></label>
                         <select
                             name="inspectionType"
                             value={form.inspectionType}
@@ -708,7 +709,7 @@ export default function CreateMaterialRfi() {
                     </div>
 
                     <div className="form-field">
-                        <label>Date of Inspection</label>
+                        <label>Date of Inspection<span className={styles.required}>*</span></label>
                         <input
                             type="date"
                             name="inspectionDate"
@@ -718,7 +719,7 @@ export default function CreateMaterialRfi() {
                     </div>
 
                     <div className="form-field">
-                        <label>Time of Inspection</label>
+                        <label>Time of Inspection<span className={styles.required}>*</span></label>
                         <input
                             type="time"
                             name="inspectionTime"
@@ -728,7 +729,7 @@ export default function CreateMaterialRfi() {
                     </div>
 
                     <div className="form-field">
-                        <label>Contractor Representative</label>
+                        <label>Contractor Representative<span className={styles.required}>*</span></label>
                         <select
                             name="contractorRepresentative"
                             value={form.contractorRepresentative}
@@ -744,7 +745,7 @@ export default function CreateMaterialRfi() {
                     </div>
 
                     <div className="form-field">
-                        <label>RFI Description</label>
+                        <label>RFI Description<span className={styles.required}>*</span></label>
                         <TagMultiSelect
                             options={rfiDescriptions.map((d, idx) => ({
                                 key: getRfiDescriptionId(d, idx),
@@ -759,7 +760,7 @@ export default function CreateMaterialRfi() {
                     </div>
 
                     <div className="form-field">
-                        <label>Enclosures</label>
+                        <label>Enclosures<span className={styles.required}>*</span></label>
                         <TagMultiSelect
                             options={enclosures.map(e => ({
                                 key: getEnclosureId(e),
@@ -776,7 +777,7 @@ export default function CreateMaterialRfi() {
                 </div>
                 <div className="form-row">
                     <div className="form-field">
-                        <label>Description</label>
+                        <label>Description<span className={styles.required}>*</span></label>
                         <textarea
                             rows={3}
                             name="description"
@@ -794,11 +795,11 @@ export default function CreateMaterialRfi() {
                             <tr>
                                 <th style={{ width: "80px" }}>S.No.</th>
                                 <th style={{ width: "600px" }}>Material</th>
-                                <th style={{ minWidth: "100px" }}>Inspection Quantity</th>
+                                <th style={{ minWidth: "100px" }}>Inspection Quantity<span className={styles.required}>*</span></th>
                                 <th style={{ minWidth: "100px" }}>Unit</th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody>	
                             {materialRows.length === 0 && (
                                 <tr>
                                     <td colSpan={4} className="center-align">

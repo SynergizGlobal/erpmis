@@ -3898,6 +3898,25 @@ public class DesignRepository implements IDesignRepo {
 		        return null;
 		    }
 		}
+
+
+		public String getSubmitterEmail(String designId) {
+
+		    String sql = """
+		        SELECT u.email_id
+		        FROM design_status s
+		        INNER JOIN "user" u
+		            ON u.user_id = s.submitted_by_official
+		        WHERE s.design_id_fk = ?
+		        LIMIT 1
+		        """;
+
+		    return jdbcTemplate.queryForObject(
+		        sql,
+		        String.class,
+		        Long.valueOf(designId)
+		    );
+		}
 		
 }
 

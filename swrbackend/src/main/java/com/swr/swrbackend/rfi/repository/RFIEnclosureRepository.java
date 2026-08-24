@@ -41,7 +41,6 @@ public interface RFIEnclosureRepository extends JpaRepository<RFIEnclosure, Long
 	@Query(value = "SELECT " +
 	        "id AS id, " +
 	        "encloser_name AS encloserName, " +
-	        "check_list_title AS checkListTitle, " +
 	        "rfi_category::text AS rfiCategory " +
 	        "FROM rfi_enclosure_master " +
 	        "WHERE rfi_category::text = :rfiCategory",

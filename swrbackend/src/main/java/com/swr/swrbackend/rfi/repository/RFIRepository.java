@@ -5982,8 +5982,15 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 	        """, nativeQuery = true)
 	    List<ContractInfoProjection> getContractorRepresentatives();	
 	
-    @Query("SELECT r FROM RFI r WHERE (r.isDeleted IS NULL OR r.isDeleted = false) AND r.rfiCategory = :category")
-    List<RFI> findAllActiveByCategory(@Param("category") RfiCategory category);
+	@Query("""
+		   select r 
+		    FROM RFI r
+		    WHERE (r.isDeleted IS NULL OR r.isDeleted = false)
+		      AND r.rfiCategory = :category
+		""")
+		List<RFI> findAllActiveByCategory(
+		        @Param("category") RfiCategory category
+		);
 
     Optional<RFI> findByIdAndRfiCategory(Long id, RfiCategory category);
     

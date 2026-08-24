@@ -8,7 +8,6 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.swr.swrbackend.rfi.dto.DescriptionEnclosureDTO;
-import com.swr.swrbackend.rfi.dto.DescriptionEnclosureProjection;
 import com.swr.swrbackend.rfi.entity.RfiDescription;
 
 @Repository

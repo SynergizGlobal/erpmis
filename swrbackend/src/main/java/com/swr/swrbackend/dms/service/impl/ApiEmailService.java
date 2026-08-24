@@ -90,8 +90,8 @@ public class ApiEmailService {
 
                     Map<String, Object> attachment = new HashMap<>();
                     attachment.put("filename", attachmentFileName);
-                    attachment.put("contentType", contentType != null ? contentType : "application/octet-stream");
-                    attachment.put("content", base64);
+                    attachment.put("content_type", contentType);
+                    attachment.put("content_base64", base64);
 
                     attachments.add(attachment);
                 }

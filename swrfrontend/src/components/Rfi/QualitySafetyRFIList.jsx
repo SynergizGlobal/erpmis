@@ -61,21 +61,50 @@ function StatusBadge({ status }) {
     );
 }
 
+
+function RfiDescriptionCell({ value }) {
+    if (!value) return <span style={{ color: "#1f2937" }}>-</span>;
+    const parts = String(value)
+        .split(",")
+        .map(s => s.trim())
+        .filter(Boolean);
+
+    if (parts.length === 0) return <span style={{ color: "#1f2937" }}>-</span>;
+
+    return (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {parts.map((part, i) => (
+                <span
+                    key={`${part}-${i}`}
+                    style={{
+                        display: "inline-block",
+                        padding: "2px 9px",
+                        borderRadius: 999,
+                        fontSize: 12,
+                        fontWeight: 600,
+                        background: "#f1f5f9",
+                        color: "#334155",
+                        whiteSpace: "nowrap",
+                    }}
+                >
+                    {part}
+                </span>
+            ))}
+        </div>
+    );
+}
+
 function exportToCsv(rows) {
     const headers = [
-        "RFI ID", "Project", "Structure Type", "RFI Description",
-        "Assigned Contractor", "Raised Date", "Scheduled On",
-        "Contractor Submitted On", "Status",
+        "RFI ID", "Project", "Structure Type",
+        "Raised Date", "Scheduled On", "Status",
     ];
     const csvRows = rows.map(item => [
         item.rfi_Id ?? "",
         item.project ?? "",
         item.structureType ?? "",
-        item.rfiDescription ?? "",
-        item.nameOfRepresentative ?? "",
         formatDate(item.createdAt),
         formatDateTime(item.dateOfInspection),
-        formatDate(item.contractor_submitted_date),
         item.status ?? "",
     ]);
 
@@ -180,9 +209,8 @@ export default function QualitySafetyRFIList() {
     };
 
     const columns = [
-        "RFI ID", "Category", "Project", "Structure Type", "RFI Description",
-        "Assigned Contractor", "Raised Date", "Scheduled On",
-        "Contractor Submitted On", "Status", "Actions",
+        "RFI ID", "Category", "Project", "Structure Type",
+        "Raised Date", "Scheduled On", "Status", "Actions",
     ];
 
     return (
@@ -425,13 +453,8 @@ export default function QualitySafetyRFIList() {
                                         </td>
                                         <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.project ?? "-"}</td>
                                         <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.structureType ?? "-"}</td>
-                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.rfiDescription ?? "-"}</td>
-                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.nameOfRepresentative ?? "-"}</td>
                                         <td style={{ padding: "12px 16px", color: "#6b7280" }}>{formatDate(item.createdAt)}</td>
                                         <td style={{ padding: "12px 16px", color: "#6b7280" }}>{formatDateTime(item.dateOfInspection)}</td>
-                                        <td style={{ padding: "12px 16px", color: "#6b7280" }}>
-                                            {formatDate(item.contractor_submitted_date)}
-                                        </td>
                                         <td style={{ padding: "12px 16px" }}>
                                             <StatusBadge status={item.status} />
                                         </td>
