@@ -1,6 +1,7 @@
 package com.swr.swrbackend.rfi.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,14 +16,17 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.swr.swrbackend.rfi.constants.RfiCategory;
+import com.swr.swrbackend.rfi.dto.BulkChecklistDescriptionDto;
+import com.swr.swrbackend.rfi.dto.BulkChecklistDescriptionResponse;
 import com.swr.swrbackend.rfi.dto.CheckListDescriptionDto;
 import com.swr.swrbackend.rfi.dto.CheckListResponse;
+import com.swr.swrbackend.rfi.dto.ChecklistResponseDTO;
+import com.swr.swrbackend.rfi.dto.EnclosureChecklistDescriptionProjection;
+import com.swr.swrbackend.rfi.dto.EnclosureListDto;
 import com.swr.swrbackend.rfi.dto.EnclosureNameDto;
 import com.swr.swrbackend.rfi.dto.RfiEnclosureDTO;
 import com.swr.swrbackend.rfi.entity.ChecklistDescription;
-import com.swr.swrbackend.rfi.dto.ChecklistResponseDTO;
 import com.swr.swrbackend.rfi.entity.RfiEnclosureMaster;
-import com.swr.swrbackend.rfi.repository.ChecklistDescriptionRepository;
 import com.swr.swrbackend.rfi.service.EncloserMasterService;
 import com.swr.swrbackend.rfi.serviceImpl.ChecklistDescriptionServiceIMPL;
 
@@ -37,7 +41,6 @@ public class EncloserMasterController {
 
     private final EncloserMasterService service;
     private final ChecklistDescriptionServiceIMPL checklistDescriptionService;
-    private final ChecklistDescriptionRepository descriptionRepository;
 
     @GetMapping("/by-action")
     public ResponseEntity<List<RfiEnclosureDTO>> getEnclosuresByAction(
@@ -48,14 +51,51 @@ public class EncloserMasterController {
         return ResponseEntity.ok(enclosureList);
     }
 
-    @PostMapping("/addDesctiption/{id}")
-    public ResponseEntity<List<ChecklistDescription>> addCheckListDescription(@PathVariable Long id, @RequestBody CheckListDescriptionDto dto) {
+    @PostMapping("/addChecklistDescriptions/{id}")
+    public ResponseEntity<?> addChecklistDescriptions(
+            @PathVariable Long id,
+            @RequestBody BulkChecklistDescriptionDto dto) {
 
+        try {
 
-        return ResponseEntity.ok(checklistDescriptionService.save(id, dto));
+            BulkChecklistDescriptionResponse response =
+                    checklistDescriptionService
+                            .saveBulkChecklistDescriptions(
+                                    id,
+                                    dto
+                            );
+
+            return ResponseEntity.ok(response);
+
+        } catch (IllegalArgumentException e) {
+
+            return ResponseEntity.badRequest()
+                    .body(
+                            Map.of(
+                                    "message",
+                                    e.getMessage()
+                            )
+                    );
+
+        } catch (EntityNotFoundException e) {
+
+            return ResponseEntity.notFound().build();
+
+        } catch (Exception e) {
+
+            e.printStackTrace();
+
+            return ResponseEntity.internalServerError()
+                    .body(
+                            Map.of(
+                                    "message",
+                                    "Error adding checklist descriptions."
+                            )
+                    );
+        }
     }
 
-    @PutMapping("/update/{id}")
+    @PutMapping("/update-checklist-description/{id}")
     public ResponseEntity<List<ChecklistDescription>> updateCheckListDescription(@PathVariable Long id, @RequestBody CheckListDescriptionDto dto) {
         return ResponseEntity.ok(checklistDescriptionService.update(id, dto));
     }
@@ -66,8 +106,12 @@ public class EncloserMasterController {
     }
 
     @GetMapping("/get/{id}")
-    public ResponseEntity<List<ChecklistDescription>> findAllByEncloserMaster(@PathVariable Long id) {
-        return ResponseEntity.ok(checklistDescriptionService.findAllByEn(id));
+    public ResponseEntity<List<EnclosureChecklistDescriptionProjection>>
+    findAllByEncloserMaster(@PathVariable Long id) {
+
+        return ResponseEntity.ok(
+            checklistDescriptionService.findAllByEn(id)
+        );
     }
 
     @GetMapping("/description")
@@ -142,10 +186,15 @@ public class EncloserMasterController {
 
     
     @GetMapping("/enclosure_list")
-    public ResponseEntity<List<RfiEnclosureMaster>> getAllEnclosures() {
-        List<RfiEnclosureMaster> enclosures = service.getAllEnclosures(); // make sure you have this method in service
+    public ResponseEntity<List<EnclosureListDto>> getAllEnclosures() {
+
+        List<EnclosureListDto> enclosures =
+                service.getAllEnclosures();
+
         return ResponseEntity.ok(enclosures);
     }
+    
+    
 
     @PutMapping("/updateEnclosureName/{id}")
     public ResponseEntity<RfiEnclosureMaster> updateEnclosure(@PathVariable Long id, @RequestBody EnclosureNameDto dto) {

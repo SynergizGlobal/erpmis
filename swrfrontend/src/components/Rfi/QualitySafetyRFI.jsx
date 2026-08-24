@@ -1,22 +1,210 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import styles from "./QualitySafetyRFI.module.css";
 import { API_BASE_URL } from "../../config";
+import api from "../../api/axiosInstance";
+
+// rfi_enclosure_master columns: id, action, encloser_name, check_list_title,
+// rfi_category. Chip label prefers check_list_title, falls back to
+// encloser_name (check_list_title is NULL for every current row).
+function getEnclosureId(e) {
+    const id = e.id ?? e.enclosureId ?? e.enclosure_id ?? e.encloserId ?? e.encloser_id;
+    return id === undefined || id === null ? "" : String(id);
+}
+
+function getEnclosureLabel(e) {
+    return (
+        e.checkListTitle ?? e.check_list_title ?? e.checklist_title ??
+        e.encloserName ?? e.encloser_name ?? e.enclosure_name ??
+        getEnclosureId(e)
+    );
+}
+
+function resolveStructureId(structures, selectedLabel) {
+    if (!selectedLabel) return null;
+    const match = structures.find(s => s.strip_chart_structure_id_fk === selectedLabel);
+    const realId = match?.structure_id ?? match?.structureId ?? match?.real_structure_id;
+    return realId !== undefined && realId !== null && realId !== "" ? String(realId) : null;
+}
+
+// Same tolerant contractor-rep field mapping as Work RFI.
+function getRepId(r) {
+    const id = r.userId ?? r.user_id ?? r.id ?? r.repId ?? r.rep_id ??
+        r.representativeId ?? r.representative_id ?? r.contractorRepresentativeId;
+    return id === undefined || id === null ? "" : String(id);
+}
+
+function getRepName(r) {
+    return (
+        r.userName ?? r.user_name ?? r.name ?? r.repName ?? r.rep_name ??
+        r.representativeName ?? r.representative_name ?? r.contractorRepresentativeName ??
+        getRepId(r)
+    );
+}
+
+// Chip-style multi-select, styled inline.
+function TagMultiSelect({ options, selectedKeys, onToggle, onClearAll, placeholder, disabled, emptyLabel }) {
+    const [open, setOpen] = useState(false);
+    const containerRef = useRef(null);
+
+    useEffect(() => {
+        function handleClickOutside(e) {
+            if (containerRef.current && !containerRef.current.contains(e.target)) {
+                setOpen(false);
+            }
+        }
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
+    }, []);
+
+    const selectedOptions = selectedKeys
+        .map(key => options.find(o => o.key === key))
+        .filter(Boolean);
+    const remainingOptions = options.filter(o => !selectedKeys.includes(o.key));
+
+    return (
+        <div ref={containerRef} style={{ position: "relative" }}>
+            <div
+                onClick={() => !disabled && setOpen(o => !o)}
+                style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: 6,
+                    minHeight: 36,
+                    padding: "4px 8px",
+                    border: `1px solid ${open ? "#3b82f6" : "#cbd5e1"}`,
+                    borderRadius: 6,
+                    background: disabled ? "#f1f5f9" : "#fff",
+                    cursor: disabled ? "not-allowed" : "text",
+                    boxShadow: open ? "0 0 0 3px rgba(59,130,246,0.15)" : "none",
+                }}
+            >
+                {selectedOptions.length === 0 && (
+                    <span style={{ color: "#94a3b8", fontSize: 14, padding: "0 4px" }}>
+                        {placeholder}
+                    </span>
+                )}
+                {selectedOptions.map(opt => (
+                    <span
+                        key={opt.key}
+                        style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 6,
+                            background: "#e2e8f0",
+                            color: "#1e293b",
+                            borderRadius: 4,
+                            padding: "3px 6px",
+                            fontSize: 13,
+                        }}
+                    >
+                        {opt.label}
+                        <span
+                            role="button"
+                            aria-label={`Remove ${opt.label}`}
+                            onClick={e => {
+                                e.stopPropagation();
+                                if (!disabled) onToggle(opt.key);
+                            }}
+                            style={{ cursor: disabled ? "not-allowed" : "pointer", fontWeight: "bold", lineHeight: 1 }}
+                        >
+                            ✕
+                        </span>
+                    </span>
+                ))}
+
+                <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
+                    {selectedOptions.length > 0 && !disabled && (
+                        <span
+                            role="button"
+                            aria-label="Clear all"
+                            onClick={e => {
+                                e.stopPropagation();
+                                onClearAll();
+                            }}
+                            style={{ cursor: "pointer", color: "#64748b", fontWeight: "bold" }}
+                        >
+                            ✕
+                        </span>
+                    )}
+                    <span style={{ color: "#94a3b8", fontSize: 11 }}>▾</span>
+                </span>
+            </div>
+
+            {open && !disabled && (
+                <div
+                    style={{
+                        position: "absolute",
+                        zIndex: 20,
+                        top: "calc(100% + 4px)",
+                        left: 0,
+                        right: 0,
+                        maxHeight: 220,
+                        overflowY: "auto",
+                        background: "#fff",
+                        border: "1px solid #cbd5e1",
+                        borderRadius: 6,
+                        boxShadow: "0 6px 16px rgba(15,23,42,0.12)",
+                    }}
+                >
+                    {remainingOptions.length === 0 && (
+                        <div style={{ padding: "8px 10px", fontSize: 13, color: "#94a3b8" }}>
+                            {emptyLabel || "No more options"}
+                        </div>
+                    )}
+                    {remainingOptions.map(opt => (
+                        <div
+                            key={opt.key}
+                            onClick={() => onToggle(opt.key)}
+                            style={{ padding: "8px 10px", fontSize: 14, cursor: "pointer" }}
+                            onMouseEnter={e => (e.currentTarget.style.background = "#f1f5f9")}
+                            onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
+                        >
+                            {opt.label}
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
 
 export default function QualitySafetyRFI() {
+
+    const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    // Only one combined endpoint (qualitySafetyRfi) exists now -- no
+    // category needs to travel in the URL.
+    const editingRfiId = searchParams.get("qualitysafetyrfiid");
+    const [isEditMode] = useState(!!editingRfiId);
 
     const [projects, setProjects] = useState([]);
     const [contracts, setContracts] = useState([]);
     const [structureTypes, setStructureTypes] = useState([]);
-    const [rfiDescriptions, setRfiDescriptions] = useState([]);
-    const [rfiTypes, setRfiTypes] = useState([]);
+    const [structures, setStructures] = useState([]);
     const [contractorReps, setContractorReps] = useState([]);
+
+    // RFI Description is literally two fixed options -- Quality or Safety --
+    // and picking one directly determines the RfiCategory this RFI is
+    // submitted under. Not fetched from any endpoint; the two values are
+    // hardcoded, same way Work RFI's Type of RFI options are hardcoded
+    // rather than fetched.
+    const [selectedRfiDescriptions, setSelectedRfiDescriptions] = useState([]);
+    const RFI_DESCRIPTION_OPTIONS = [
+        { key: "QUALITY", label: "Quality" },
+        { key: "SAFETY", label: "Safety" },
+    ];
+
+    const [enclosures, setEnclosures] = useState([]);
+    const [selectedEnclosures, setSelectedEnclosures] = useState([]);
 
     const [form, setForm] = useState({
         project: "",
         contract: "",
         structureType: "",
-        rfiDescription: "",
-        action: "",
+        structure: "",
+        action: "Create",
         typeOfRfi: "",
         contractorRepresentative: "",
         dateOfSubmission: "",
@@ -27,42 +215,179 @@ export default function QualitySafetyRFI() {
 
     const [saving, setSaving] = useState(false);
 
-    useEffect(() => {
-        Promise.all([
-            fetch(`${API_BASE_URL}/rfi/api/projects`).then(r => r.json()).catch(() => []),
-            fetch(`${API_BASE_URL}/rfi/api/contracts`).then(r => r.json()).catch(() => []),
-            fetch(`${API_BASE_URL}/rfi/api/structureTypes`).then(r => r.json()).catch(() => []),
-            fetch(`${API_BASE_URL}/rfi/api/rfiTypes`).then(r => r.json()).catch(() => []),
-            fetch(`${API_BASE_URL}/rfi/api/contractorRepresentatives`).then(r => r.json()).catch(() => []),
-        ])
-            .then(([projs, conts, sTypes, rTypes, reps]) => {
-                setProjects(Array.isArray(projs) ? projs : []);
-                setContracts(Array.isArray(conts) ? conts : []);
-                setStructureTypes(Array.isArray(sTypes) ? sTypes : []);
-                setRfiTypes(Array.isArray(rTypes) ? rTypes : []);
-                setContractorReps(Array.isArray(reps) ? reps : []);
+    const loadInitialData = () => {
+        api.post(`${API_BASE_URL}/newActivitiesUpdate`, {}, { withCredentials: true })
+            .then(res => {
+                setProjects(res.data.projectsList || []);
+                setContracts(res.data.contractsList || []);
             })
-            .catch(err => console.error(err));
+            .catch(err => {
+                console.error("Error loading initial data:", err);
+                setProjects([]);
+                setContracts([]);
+            });
+    };
+
+    useEffect(() => {
+        loadInitialData();
+
+        api.get(`${API_BASE_URL}/api/work-representatives`, { withCredentials: true })
+            .then(res => {
+                const list = Array.isArray(res.data) ? res.data : (res.data?.data || []);
+                setContractorReps(list);
+            })
+            .catch(() => setContractorReps([]));
     }, []);
 
-    // Structure Type -> RFI Description options (Quality/Safety RFI
-    // skips Structure/Component/Element/Activity entirely)
+    // Contract list is scoped to the selected Project -- same cascading
+    // pattern as Work RFI.
     useEffect(() => {
-        if (!form.structureType) {
-            setRfiDescriptions([]);
+        if (!form.project) {
+            loadInitialData();
             return;
         }
-        fetch(`${API_BASE_URL}/rfi/api/rfiDescriptions?structureTypeId=${form.structureType}`)
-            .then(r => r.json())
-            .then(data => setRfiDescriptions(Array.isArray(data) ? data : []))
-            .catch(() => setRfiDescriptions([]));
-    }, [form.structureType]);
+        api.post(
+            `${API_BASE_URL}/getContractListForProject`,
+            { project_id_fk: form.project },
+            { withCredentials: true }
+        )
+            .then(res => setContracts(res.data?.contractsList || []))
+            .catch(err => {
+                console.error("Error loading contracts:", err);
+                setContracts([]);
+            });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [form.project]);
+
+    // Structure Types, scoped to the selected Contract.
+    useEffect(() => {
+        if (!form.contract) {
+            setStructureTypes([]);
+            return;
+        }
+        api.post(
+            `${API_BASE_URL}/ajax/getStructureTypesInActivitiesUpdate`,
+            { contract_id_fk: form.contract },
+            { withCredentials: true }
+        )
+            .then(res => setStructureTypes(res.data || []))
+            .catch(() => setStructureTypes([]));
+    }, [form.contract]);
+
+    // Structures, scoped to Contract + Structure Type.
+    useEffect(() => {
+        if (!form.contract || !form.structureType) {
+            setStructures([]);
+            return;
+        }
+        api.post(
+            `${API_BASE_URL}/ajax/getNewActivitiesUpdateStructures`,
+            { contract_id_fk: form.contract, structure_type_fk: form.structureType },
+            { withCredentials: true }
+        )
+            .then(res => setStructures(res.data || []))
+            .catch(() => setStructures([]));
+    }, [form.contract, form.structureType]);
+
+    // Enclosures, scoped to whichever category (Quality/Safety) is
+    // currently selected via RFI Description.
+    useEffect(() => {
+        if (selectedRfiDescriptions.length === 0) {
+            setEnclosures([]);
+            setSelectedEnclosures([]);
+            return;
+        }
+        const category = selectedRfiDescriptions[selectedRfiDescriptions.length - 1];
+        fetch(`${API_BASE_URL}/rfi/api/enclosures?rfiCategory=${category}`, { credentials: "include" })
+            .then(r => {
+                if (!r.ok) {
+                    return r.text().then(text => {
+                        throw new Error(`HTTP ${r.status}: ${text}`);
+                    });
+                }
+                return r.json();
+            })
+            .then(data => {
+                // Temporary diagnostic log -- check the browser console:
+                // does this print real enclosure objects, an empty array
+                // (meaning the fetch succeeded but found nothing for this
+                // category), or nothing at all (meaning the request failed)?
+                console.log(`Enclosures response for rfiCategory=${category}:`, data);
+                setEnclosures(Array.isArray(data) ? data : []);
+            })
+            .catch(err => {
+                console.error(`Error loading enclosures for rfiCategory=${category}:`, err);
+                setEnclosures([]);
+            });
+    }, [selectedRfiDescriptions]);
+
+    // Edit mode: fetch the existing RFI and pre-fill the form. Only one
+    // combined endpoint exists now (RfiCategory.QUALITY_OR_SAFETY), so no
+    // category needs to be known up front to pick an endpoint.
+    useEffect(() => {
+        if (!editingRfiId) return;
+
+        api.get(`${API_BASE_URL}/rfi/api/qualityRfi/${editingRfiId}`, { withCredentials: true })
+            .then(res => {
+                const rfi = res.data;
+                if (!rfi) return;
+
+                const enclosureIds = rfi.enclosuresList
+                    ?? (rfi.enclosures ? rfi.enclosures.split(",") : []);
+
+                setForm(prev => ({
+                    ...prev,
+                    project: rfi.project ?? "",
+                    contract: rfi.contractId ?? "",
+                    structureType: rfi.structureType ?? "",
+                    structure: rfi.structure ?? "",
+                    action: rfi.action ?? "Create",
+                    typeOfRfi: rfi.typeOfRFI ?? "",
+                    contractorRepresentative: rfi.userIdOfRepresentative ?? "",
+                    dateOfSubmission: rfi.dateOfSubmission ?? "",
+                    timeOfInspection: rfi.timeOfInspection ?? "",
+                    dateOfInspection: rfi.dateOfInspection ?? "",
+                    description: rfi.description ?? "",
+                }));
+                // Which of Quality/Safety was picked is stored in
+                // rfi.rfiDescription itself (comma-joined, same mechanism
+                // Work RFI uses for its real descriptions) -- not in
+                // rfiCategory, which is always QUALITY_OR_SAFETY for every
+                // row saved through this page.
+                const rfiDescriptionIds = rfi.rfiDescriptionList
+                    ?? (rfi.rfiDescription ? rfi.rfiDescription.split(",") : []);
+                setSelectedRfiDescriptions(rfiDescriptionIds);
+                setSelectedEnclosures(enclosureIds);
+            })
+            .catch(err => {
+                console.error("Error loading Quality/Safety RFI for edit:", err);
+                alert("Could not load this RFI for editing.");
+            });
+    }, [editingRfiId]);
+
+    const handleRfiDescriptionToggle = (idStr) => {
+        // Quality/Safety are mutually exclusive -- selecting one replaces
+        // any previous selection instead of adding to it.
+        setSelectedRfiDescriptions(prev => (prev.includes(idStr) ? [] : [idStr]));
+    };
+    const clearAllRfiDescriptions = () => setSelectedRfiDescriptions([]);
+
+    const handleEnclosureToggle = (idStr) => {
+        setSelectedEnclosures(prev =>
+            prev.includes(idStr) ? prev.filter(id => id !== idStr) : [...prev, idStr]
+        );
+    };
+    const clearAllEnclosures = () => setSelectedEnclosures([]);
 
     const handleChange = (field, value) => {
         setForm(prev => {
             const next = { ...prev, [field]: value };
             if (field === "structureType") {
-                next.rfiDescription = "";
+                next.structure = "";
+            }
+            if (field === "contract") {
+                next.structureType = "";
+                next.structure = "";
             }
             return next;
         });
@@ -73,8 +398,8 @@ export default function QualitySafetyRFI() {
             project: "",
             contract: "",
             structureType: "",
-            rfiDescription: "",
-            action: "",
+            structure: "",
+            action: "Create",
             typeOfRfi: "",
             contractorRepresentative: "",
             dateOfSubmission: "",
@@ -82,6 +407,8 @@ export default function QualitySafetyRFI() {
             dateOfInspection: "",
             description: "",
         });
+        setSelectedRfiDescriptions([]);
+        setSelectedEnclosures([]);
     };
 
     const handleCreate = async () => {
@@ -89,25 +416,58 @@ export default function QualitySafetyRFI() {
             alert("Please select Project and Contract before creating the RFI.");
             return;
         }
-        if (!form.rfiDescription) {
-            alert("Please select an RFI Description.");
+        if (!form.structureType) {
+            alert("Please select Structure Type.");
             return;
         }
+        if (!form.structure) {
+            alert("Please select Structure.");
+            return;
+        }
+        if (selectedRfiDescriptions.length === 0) {
+            alert("Please select RFI Description (Quality or Safety).");
+            return;
+        }
+        if (selectedEnclosures.length === 0) {
+            alert("Please select at least one Enclosure.");
+            return;
+        }
+        const pickedLabel = selectedRfiDescriptions[0];
+
+        const payload = {
+            ...form,
+            rfiDescriptions: selectedRfiDescriptions,
+            enclosures: selectedEnclosures,
+			structureId: resolveStructureId(structures, form.structure),
+        };
 
         setSaving(true);
         try {
-            const res = await fetch(`${API_BASE_URL}/rfi/api/qualitySafetyRfi/create`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                credentials: "include",
-                body: JSON.stringify(form),
-            });
-            if (!res.ok) throw new Error("Failed to create RFI");
-            alert("Quality/Safety RFI created successfully.");
-            resetForm();
+            const res = await fetch(
+                isEditMode
+                    ? `${API_BASE_URL}/rfi/api/qualityRfi/${editingRfiId}`
+                    : `${API_BASE_URL}/rfi/api/qualityRfi/create`,
+                {
+                    method: isEditMode ? "PUT" : "POST",
+                    headers: { "Content-Type": "application/json" },
+                    credentials: "include",
+                    body: JSON.stringify(payload),
+                }
+            );
+            if (!res.ok) {
+                const serverMessage = await res.text().catch(() => "");
+                throw new Error(serverMessage || `Request failed with status ${res.status}`);
+            }
+            alert(
+                `${pickedLabel === "SAFETY" ? "Safety" : "Quality"} RFI ${isEditMode ? "updated" : "created"} successfully.`
+            );
+            if (!isEditMode) {
+                resetForm();
+            }
+            navigate(-1);
         } catch (err) {
             console.error(err);
-            alert("Something went wrong while creating the RFI.");
+            alert(`Server error: ${err.message}`);
         } finally {
             setSaving(false);
         }
@@ -122,7 +482,7 @@ export default function QualitySafetyRFI() {
 
             <div className="formHeading">
                 <h2 className="center-align">
-                    Quality/Safety RFI
+                    {isEditMode ? "Edit Quality/Safety RFI" : "Quality/Safety RFI"}
                 </h2>
             </div>
 
@@ -140,8 +500,8 @@ export default function QualitySafetyRFI() {
                         >
                             <option value="">Select...</option>
                             {projects.map(p => (
-                                <option key={p.project_id ?? p.id} value={p.project_id ?? p.id}>
-                                    {p.project_name ?? p.name}
+                                <option key={p.project_id} value={p.project_id}>
+                                    {p.project_name}
                                 </option>
                             ))}
                         </select>
@@ -156,8 +516,8 @@ export default function QualitySafetyRFI() {
                         >
                             <option value="">Select...</option>
                             {contracts.map(c => (
-                                <option key={c.contract_id ?? c.id} value={c.contract_id ?? c.id}>
-                                    {c.contract_name ?? c.name}
+                                <option key={c.contract_id} value={c.contract_id}>
+                                    {c.contract_short_name}
                                 </option>
                             ))}
                         </select>
@@ -169,47 +529,79 @@ export default function QualitySafetyRFI() {
                             className="form-control"
                             value={form.structureType}
                             onChange={e => handleChange("structureType", e.target.value)}
+                            disabled={!form.contract}
                         >
                             <option value="">Select...</option>
                             {structureTypes.map(t => (
-                                <option key={t.id ?? t.structure_type_id} value={t.id ?? t.structure_type_id}>
-                                    {t.name ?? t.structure_type_name}
+                                <option key={t.structure_type} value={t.structure_type}>
+                                    {t.structure_type}
                                 </option>
                             ))}
                         </select>
                     </div>
 
-
-                {/* ── RFI Description ── */}
+                {/* ── Structure ── */}
                     <div className="form-field">
-                        <label>RFI Description *</label>
+                        <label>Structure *</label>
                         <select
                             className="form-control"
-                            value={form.rfiDescription}
-                            onChange={e => handleChange("rfiDescription", e.target.value)}
+                            value={form.structure}
+                            onChange={e => handleChange("structure", e.target.value)}
                             disabled={!form.structureType}
                         >
-                            <option value="">Select...</option>
-                            {rfiDescriptions.map(d => (
-                                <option key={d.id} value={d.id}>
-                                    {d.name ?? d.description}
-                                </option>
-                            ))}
+                            <option value="">Select Structure...</option>
+							{structures.map(s => (
+							    <option key={s.strip_chart_structure_id_fk} value={s.structure_id ?? s.strip_chart_structure_id_fk}>
+							        {s.strip_chart_structure_id_fk}
+							    </option>
+							))}
                         </select>
                     </div>
 
-                {/* ── Action / Type of RFI / Contractor Representative ── */}
-                
+                {/* ── RFI Description (Quality / Safety) ── */}
+                    <div className="form-field">
+                        <label>RFI Description *</label>
+                        <TagMultiSelect
+                            options={RFI_DESCRIPTION_OPTIONS}
+                            selectedKeys={selectedRfiDescriptions}
+                            onToggle={handleRfiDescriptionToggle}
+                            onClearAll={clearAllRfiDescriptions}
+                            placeholder="Select Quality or Safety..."
+                            emptyLabel="No more options"
+                        />
+                    </div>
+
+                    <div className="form-field">
+                        <label>Enclosures *</label>
+                        <TagMultiSelect
+                            options={enclosures.map(e => ({
+                                key: getEnclosureId(e),
+                                label: getEnclosureLabel(e),
+                            }))}
+                            selectedKeys={selectedEnclosures}
+                            onToggle={handleEnclosureToggle}
+                            onClearAll={clearAllEnclosures}
+                            placeholder="Select enclosures..."
+                            disabled={selectedRfiDescriptions.length === 0}
+                            emptyLabel={enclosures.length === 0 ? "Select RFI Description first" : "All enclosures selected"}
+                        />
+                    </div>
+
+                {/* ── Action / Type of RFI / Contractor Representative -- matching Work RFI exactly ── */}
 
                     <div className="form-field">
                         <label>Action *</label>
-                        <input
-                            className="form-control"
-                            type="text"
-                            placeholder="Action"
-                            value={form.action}
-                            onChange={e => handleChange("action", e.target.value)}
-                        />
+						<select
+						    className="form-control"
+						    value={form.action}
+						    onChange={e => handleChange("action", e.target.value)}
+						    disabled={!isEditMode}
+						>
+						    <option value="Create" disabled={isEditMode}>Create</option>
+						    <option value="Reschedule">Reschedule</option>
+						    <option value="Update">Update</option>
+						    <option value="Reassign">Reassign</option>
+						</select>
                     </div>
 
                     <div className="form-field">
@@ -220,11 +612,8 @@ export default function QualitySafetyRFI() {
                             onChange={e => handleChange("typeOfRfi", e.target.value)}
                         >
                             <option value="">Select...</option>
-                            {rfiTypes.map(t => (
-                                <option key={t.id} value={t.id}>
-                                    {t.name ?? t.type_name}
-                                </option>
-                            ))}
+                            <option value="Regular RFI">Regular RFI</option>
+                            <option value="Spot RFI">Spot RFI</option>
                         </select>
                     </div>
 
@@ -236,9 +625,9 @@ export default function QualitySafetyRFI() {
                             onChange={e => handleChange("contractorRepresentative", e.target.value)}
                         >
                             <option value="">Select Representative...</option>
-                            {contractorReps.map(r => (
-                                <option key={r.id ?? r.user_id} value={r.id ?? r.user_id}>
-                                    {r.name ?? r.user_name}
+                            {contractorReps.map((r, idx) => (
+                                <option key={getRepId(r) || `rep-${idx}`} value={getRepId(r)}>
+                                    {getRepName(r)}
                                 </option>
                             ))}
                         </select>
@@ -302,7 +691,7 @@ export default function QualitySafetyRFI() {
                         onClick={handleCreate}
                         disabled={saving}
                     >
-                        {saving ? "Creating..." : "Create"}
+                        {saving ? (isEditMode ? "Saving..." : "Creating...") : (isEditMode ? "Update" : "Create")}
                     </button>
                     <button
                         className={styles.btnCancel}

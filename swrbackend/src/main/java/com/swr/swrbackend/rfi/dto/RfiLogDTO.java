@@ -1,33 +1,48 @@
 package com.swr.swrbackend.rfi.dto;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
-@Data
-@AllArgsConstructor
-@NoArgsConstructor
-public class RfiLogDTO {
-	private long id;
-    private String rfiId;
-    private String structure;
-    private String rfiDescription;
-    private String rfiRequestedBy;
-    private String department;
-    private String person;
-    private String dateRaised;
-    private String conRespondedDate;
-    private String enggRespondedDate;
-    private String enggApproval;
-    private String status;
-    private String eStatus;
-    private String notes;
-    private String validationStatus;
-    private String project;
-    private String work;
-    private String contract;
-	private String nameOfRepresentative;
-	private String txnId;
 
 
+public interface RfiLogDTO {
+
+    Long getId();
+
+    String getRfiId();
+
+    String getRfiCategory();
+
+    String getStructure();
+
+    String getRfiDescription();
+
+    String getRfiRequestedBy();
+
+    String getDepartment();
+
+    String getPerson();
+
+    String getDateRaised();
+
+    String getConRespondedDate();
+
+    String getEnggRespondedDate();
+
+    String getEnggApproval();
+
+    String getStatus();
+
+    String getEStatus();
+
+    String getNotes();
+
+    String getValidationStatus();
+
+    String getProject();
+
+    String getWork();
+
+    String getContract();
+
+    String getNameOfRepresentative();
+
+    String getTxnId();
 }

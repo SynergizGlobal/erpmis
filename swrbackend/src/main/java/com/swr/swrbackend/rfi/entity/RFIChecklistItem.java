@@ -29,7 +29,6 @@ public class RFIChecklistItem {
     @JoinColumn(name = "rfi_id_fk", referencedColumnName = "id")
     @JsonBackReference
     @ToString.Exclude
-    @JsonIgnore
     private RFI rfi;
     
     
@@ -38,14 +37,16 @@ public class RFIChecklistItem {
 
      @Column(name = "con_status")
      private String contractorStatus;
+     
      @Column(name="ae_status")
      private String engineerStatus;
 
-     @Column(name = "ae_remark")
-     private String aeRemark;
 
      @Column(name = "contractor_remark")
      private String contractorRemark;
+
+     @Column(name = "ae_remark")
+     private String aeRemark;
      
      
      @Column(name="enclosure_name")
@@ -53,6 +54,12 @@ public class RFIChecklistItem {
      
      @Column(name="rfi_description")
      private String rfiDescription;
+     
+     @Column(name = "enclosure_id_fk")
+     private String enclosureIdFk;
+
+     @Column(name = "rfi_description_id_fk")
+     private String rfiDescriptionIdFk;
      
      @Column(name="uploaded_by")
      private String uploadedby;

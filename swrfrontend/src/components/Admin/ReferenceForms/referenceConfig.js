@@ -82,6 +82,14 @@ export const referencePages = {
 			name: "Design Executives",
 			url: "/swrpmis/designExecutives",
 		},
+		{
+			name: "Approval Matrix",
+			url: "/swrpmis/approvalMatrix",
+		},
+		{
+			name: "Organization Department",
+			url: "/swrpmis/organizationDepartment",
+		},
 	],
 
 	"Execution & Monitoring": [
@@ -247,7 +255,6 @@ export const referencePages = {
 		},
 	],
 
-	
 	"Quality Inspection": [
 		
 		{
@@ -283,6 +290,7 @@ export const referencePages = {
 		},
 	],
 
+	
 	"Safety": [
 		
 		{

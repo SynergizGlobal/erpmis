@@ -3,14 +3,24 @@ package com.swr.swrbackend.rfi.service;
 import java.util.List;
 
 import com.swr.swrbackend.rfi.constants.EnumValidation;
+import com.swr.swrbackend.rfi.dto.ContractFilterDto;
 import com.swr.swrbackend.rfi.dto.GetRfiDTO;
+import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
+import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiDetailsDTO;
 import com.swr.swrbackend.rfi.dto.RfiValidateDTO;
+import com.swr.swrbackend.rfi.dto.ValidationFilterRequestDto;
 
 public interface RfiValidationService {
 
-	List<GetRfiDTO> showValidations(String UserRole, String UserType, String UserId, String Department,
-			String UserName, String desingation);
+	List<GetRfiDTO> showValidations(
+	        String userRole,
+	        String userType,
+	        String userId,
+	        String department,
+	        String userName,
+	        String designation,
+	        ValidationFilterRequestDto request);
 
 	boolean validateRfi(RfiValidateDTO dto);
 
@@ -18,19 +28,28 @@ public interface RfiValidationService {
 
 	RfiDetailsDTO getRfiPreview(Long rfiId);
 	
-	List<String> getValidationProjectFilter(
+	List<ProjectFilterDto> getValidationProjectFilter(
 	        String userRole,
 	        String userType,
 	        String userId,
 	        String department,
-	        String contract);
+	        ValidationFilterRequestDto request);
 
-	List<String> getValidationContractFilter(
+
+	List<ContractFilterDto> getValidationContractFilter(
 	        String userRole,
 	        String userType,
 	        String userId,
 	        String department,
-	        String project);
+	        ValidationFilterRequestDto request);
+
+
+	List<RfiCategoryFilterDto> getValidationRfiCategoryFilter(
+	        String userRole,
+	        String userType,
+	        String userId,
+	        String department,
+	        ValidationFilterRequestDto request);
 	
 	
 }

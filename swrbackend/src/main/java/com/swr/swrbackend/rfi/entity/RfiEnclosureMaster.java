@@ -29,9 +29,6 @@ public class RfiEnclosureMaster {
 
     @Column(name= "encloser_name",nullable = false)
     private String encloserName;
-    
-    @Column(name= "check_list_title")
-    private String checkListTitle;
 
     private String action;
     

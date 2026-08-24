@@ -1,9 +1,11 @@
 package com.swr.swrbackend.rfi.dto;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -12,6 +14,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class RFI_DTO {
 
 	private Long id;
@@ -19,9 +22,17 @@ public class RFI_DTO {
 	private String contractId;
 	private String structureType;
 	private String action;
+
+	// Payload sends "typeOfRfi" (lowercase 'fi'); Jackson's default getter-based
+	// property naming would otherwise derive "typeOfRFI" from this field and
+	// silently fail to bind -- explicit @JsonProperty removes the ambiguity.
+	@JsonProperty("typeOfRfi")
 	private String typeOfRFI;
+
 	private String nameOfRepresentative;
 	private String userIdOfRepresentative;
+
+	private String contractorRepresentative;
 
 	private List<String> enclosures;
 	private String location;
@@ -36,10 +47,18 @@ public class RFI_DTO {
 	private String work;
 	private String contract;
 	private String structure;
-	private List<String> element;
-	private List<String> activity;
+	
+	private String structureId;   
+	
+	private String item;
+	private String batchNo;
+
+
+	private String element;
+	private String activity;
+	private String rfiDescription;
+
 	private List<String> p6ActivityIdFk;
-	private List<String> rfiDescription;
 	private List<String> pmisCalcFk;
 	private String status;
 	private String contractor;
@@ -49,6 +68,46 @@ public class RFI_DTO {
 	private String assignedPersonUserId;
 
 
+	private String chainageFrom;
+	private String chainageTo;
+	private String layer;
+	
+	private Integer inspectionType;
 
+	private String rfiRequired;
 
+	private String boqItemRequired;
+	private String boqItem;
+
+	private List<String> selectedActivities;
+	private List<String> selectedRfiDescriptions;
+	private List<String> selectedEnclosures;
+	private List<String> rfiDescriptions;
+
+	private List<ActivityRowDTO> activities;
+
+	@Data
+	@NoArgsConstructor
+	@AllArgsConstructor
+	public static class ActivityRowDTO {
+		private String key;
+		private String id;
+		private String activity;
+		private String unit;
+		private String scope;
+		private String completed;
+		private String inspectionQty;
+	}
+	
+	private List<MaterialRowDTO> materials;
+
+	@Data
+	@NoArgsConstructor
+	@AllArgsConstructor
+	public static class MaterialRowDTO {
+	    private String id;
+	    private String materialName;
+	    private String quantity;
+	    private String unit;
+	}
 }

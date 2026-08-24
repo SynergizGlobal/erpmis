@@ -4,26 +4,64 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.util.List;
 
-import org.springframework.web.bind.annotation.RequestBody;
-
+import com.swr.swrbackend.rfi.dto.ContractFilterDto;
+import com.swr.swrbackend.rfi.dto.ItemFilterDto;
+import com.swr.swrbackend.rfi.dto.MaterialFilterDto;
+import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
+import com.swr.swrbackend.rfi.dto.QualitySafetyFilterDto;
+import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiLogDTO;
 import com.swr.swrbackend.rfi.dto.RfiLogFetchDTO;
+import com.swr.swrbackend.rfi.dto.RfiLogFilterRequestDto;
 import com.swr.swrbackend.rfi.dto.RfiLogWrappedDTO;
+import com.swr.swrbackend.rfi.dto.StructureFilterDto;
+import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
 
 public interface RfiLogService {
 	
 	
-	public List<RfiLogDTO> listAllRfiLog(RfiLogFetchDTO obj);
-
+	List<RfiLogDTO> listFilteredRfiLog(
+	        RfiLogFilterRequestDto request);
+	
 	public  RfiLogWrappedDTO getRfiDetails(Long rfiId);
 
 	public File getSignedPdfByTxnId(String txnId) throws FileNotFoundException;
 	
 	
-	public List<String> getProjectsFilter(@RequestBody RfiLogFetchDTO obj,String contract);
+	// ============================================================
+	// RFI LOG FILTER METHODS
+	// ============================================================
 
-	public List<String> getContractsFilter(@RequestBody RfiLogFetchDTO obj,String project);
+	List<RfiCategoryFilterDto> getRfiCategoryFilter(
+	        RfiLogFilterRequestDto request);
 
+
+	List<ProjectFilterDto> getProjectsFilter(
+	        RfiLogFilterRequestDto request);
+
+
+	List<ContractFilterDto> getContractsFilter(
+	        RfiLogFilterRequestDto request);
+
+
+	List<StructureTypeFilterDto> getStructureTypesFilter(
+	        RfiLogFilterRequestDto request);
+
+
+	List<StructureFilterDto> getStructuresFilter(
+	        RfiLogFilterRequestDto request);
+
+
+	List<ItemFilterDto> getItemsFilter(
+	        RfiLogFilterRequestDto request);
+
+
+	List<MaterialFilterDto> getMaterialsFilter(
+	        RfiLogFilterRequestDto request);
+
+
+	List<QualitySafetyFilterDto> getQualitySafetyFilter(
+	        RfiLogFilterRequestDto request);
 
 	
 

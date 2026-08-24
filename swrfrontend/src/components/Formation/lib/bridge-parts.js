@@ -42,7 +42,7 @@ const ph = (g, M, role, o, x, y, z, ry) => { const obj = PART_SHAPES[role](M, o)
 function tag(obj, meta) { if (obj) { obj.userData = Object.assign({ part: true }, meta); obj.name = meta.id || obj.name; } return obj; }
 const srcOf = (lib, r) => (lib[r] && lib[r].ok) ? 'FBX' : 'placeholder';
 
-function support(g, M, lib, sup, x, end, Y0, W, idx, nSup) {
+function support(g, M, lib, sup, x, end, Y0, W, idx, nSup, girderFam, rNib) {
   const f = sup.foundation || {}, ft = f.type || 'Pile Foundation', nP = (f.piles || []).length, nL = Math.max(1, (sup.lifts || []).length || 3);
   const sl = end ? `A${idx === 0 ? 1 : 2}` : `P${idx}`;                  // support label: abutments A1/A2, piers P1..
   let base = 1.3;
@@ -56,21 +56,25 @@ function support(g, M, lib, sup, x, end, Y0, W, idx, nSup) {
 
   const capH = 1.1, top = Y0 - capH, segH = (top - base) / nL;
   if (end) {
-    const farEnd = idx === nSup - 1, aRy = farEnd ? Math.PI : 0;                    // flip the FAR abutment 180° so its seat faces the span and wings point outward
-    const hasRW = has(lib, 'return_wall');
-    tag(has(lib, 'abutment') ? put(g, lib, 'abutment', x, base, 0, aRy) : ph(g, M, 'abutment', { h: top - base, w: 6, d: W + 1.2, wings: !hasRW, footing: false }, x, base, 0, aRy), { id: `${sl}-ABUT`, role: 'abutment', label: `Abutment ${sl}`, group: sl, kind: 'Abutment', source: srcOf(lib, 'abutment') });
-    if (hasRW) {   // separate return-wall FBX → place on LEFT & RIGHT ends, each SPLAYED OUTWARD toward the connecting roads
-      const dirX = farEnd ? 1 : -1, halfW = W / 2 + 0.3;
-      for (const side of [1, -1]) { const ry = (dirX < 0 ? Math.PI : 0) + side * 0.6, cxw = x + dirX * 0.6;
-        tag(put(g, lib, 'return_wall', cxw, base, side * halfW, ry), { id: `${sl}-RWALL-${side > 0 ? 'L' : 'R'}`, role: 'return_wall', label: `${sl} · return wall ${side > 0 ? 'left' : 'right'}`, group: sl, kind: 'Return wall', source: 'FBX' });
-      }
-    }
+    const farEnd = idx === nSup - 1, aRy = farEnd ? Math.PI : 0, outX = farEnd ? 1 : -1;   // outward = away from the span
+    // abutment WITHOUT baked-in wings — Return wall, Wing/Dirt wall and Approach slab are now their OWN parts (per the nomenclature)
+    tag(has(lib, 'abutment') ? put(g, lib, 'abutment', x, base, 0, aRy) : ph(g, M, 'abutment', { h: top - base, w: 6, d: W + 1.2, wings: false, footing: false }, x, base, 0, aRy), { id: `${sl}-ABUT`, role: 'abutment', label: `Abutment ${sl}`, group: sl, kind: 'Abutment', source: srcOf(lib, 'abutment') });
+    tag(has(lib, 'return_wall') ? put(g, lib, 'return_wall', x + outX * 0.6, base, 0, aRy)
+        : ph(g, M, 'return_wall', { w: 6, t: 0.5, W, ...(rNib || {}) }, x + outX * 0.5, base, 0, aRy),
+      { id: `${sl}-RWALL`, role: 'return_wall', label: `${sl} · return wall`, group: sl, kind: 'Return wall', source: srcOf(lib, 'return_wall') });
+    tag(ph(g, M, 'wing_wall', { h: top - base + 0.2, w: 6, W }, x + outX * 0.5, base, 0, aRy),
+      { id: `${sl}-WING`, role: 'wing_wall', label: `${sl} · wing / dirt wall`, group: sl, kind: 'Wing/Dirt wall', source: 'ph' });
+    if (girderFam) tag(ph(g, M, 'approach_slab', { W, len: 4.5 }, x + outX * 3.4, Y0, 0),   // approach slab: girders only (not slab bridges, per nomenclature)
+      { id: `${sl}-APPR`, role: 'approach_slab', label: `${sl} · approach slab`, group: sl, kind: 'Approach slab', source: 'ph' });
   }
   else for (let l = 0; l < nL; l++) {                                   // stack pier lifts
     const yy = base + l * segH;
     tag(has(lib, 'pier_lift') ? put(g, lib, 'pier_lift', x, yy, 0) : ph(g, M, 'pier_lift', { w: 3, h: segH - 0.06, d: 3.4 }, x, yy, 0), { id: `${sl}-LIFT-${l + 1}`, role: 'pier_lift', label: `${sl} · lift ${l + 1}`, group: sl, kind: 'Pier lift', source: srcOf(lib, 'pier_lift') });
   }
   tag(has(lib, 'pier_cap') ? put(g, lib, 'pier_cap', x, top, 0) : ph(g, M, 'pier_cap', { w: end ? 5.4 : 3.4, h: capH, d: W + 1.4, peds: Math.max(2, Math.round(W / 2.5)) }, x, top, 0), { id: `${sl}-CAP`, role: 'pier_cap', label: `${sl} · cap`, group: sl, kind: 'Cap', source: srcOf(lib, 'pier_cap') });
+  // Bearing / Pedestal — a tracked PMIS component; sits on the cap under each span end (girders only, not slabs)
+  if (girderFam) tag(ph(g, M, 'bearing', { s: Math.min(2, Math.max(1.1, W / 3)) }, x, top + capH, 0),
+    { id: `${sl}-BEAR`, role: 'bearing', label: `${sl} · bearing / pedestal`, group: sl, kind: 'Bearing/Pedestal', source: 'ph' });
 }
 
 const ROLE_BY_KIND = { pscSlab:'psc_slab', rccSlab:'rcc_slab', pscGirder:'psc_girder', iGirder:'steel_girder', steelGirder:'steel_girder', compositeGirder:'composite_girder', boxGirder:'box_girder', rccBoxGirder:'box_girder', twinBoxGirder:'box_girder', owg:'owg', cableStayed:'cable_stayed' };
@@ -86,7 +90,7 @@ function deck(g, M, lib, a, bb, W, dy, lines, sl, show) {
 function span(g, M, lib, sp, a, bb, Y0, W, idx, show) {
   const L = bb - a, cx = (a + bb) / 2, kind = sp.memberKind || 'pscSlab', role = ROLE_BY_KIND[kind] || 'psc_girder';
   const nG = Math.max(1, (sp.members || []).length || 5), SLABT = 0.28, sl = `S${idx + 1}`;
-  const DECKTOP = Y0 + 1.9;                                   // ONE common track level → every span lines up level
+  const DECKTOP = Y0 + 2.4;                                   // common track level, raised so the girder sits ABOVE the bearing pad
   const single = (kind === 'boxGirder' || kind === 'rccBoxGirder' || kind === 'twinBoxGirder' || kind === 'owg' || kind === 'cableStayed');
   if (single) {
     if (kind === 'owg') {
@@ -110,7 +114,7 @@ function span(g, M, lib, sp, a, bb, Y0, W, idx, show) {
   for (let j = 0; j < nG; j++) { const z = -W / 2 + pitch / 2 + j * pitch;
     tag(has(lib, role) ? put(g, lib, role, cx, memberY, z, 0, L / (lib[role].size.x || L)) : ph(g, M, role, { L: L - 0.3, w: slab ? pitch * 0.82 : pitch * 0.5, h: GD, deck: false }, cx, memberY, z), { id: `${sl}-${slab ? 'SLAB' : 'GIRDER'}-${j + 1}`, role, label: `${sl} · ${slab ? 'slab' : 'girder'} ${j + 1}`, group: sl, kind, source: srcOf(lib, role) });
   }
-  tag(has(lib, 'deck_slab') ? put(g, lib, 'deck_slab', cx, DECKTOP - SLABT, 0, 0, L / (lib.deck_slab.size.x || L)) : ph(g, M, 'deck_slab', { L, W, h: SLABT }, cx, DECKTOP - SLABT, 0), { id: `${sl}-DECKSLAB`, role: 'deck_slab', label: `${sl} · deck slab`, group: sl, kind, source: srcOf(lib, 'deck_slab') });
+  if (!slab) tag(has(lib, 'deck_slab') ? put(g, lib, 'deck_slab', cx, DECKTOP - SLABT, 0, 0, L / (lib.deck_slab.size.x || L)) : ph(g, M, 'deck_slab', { L, W, h: SLABT }, cx, DECKTOP - SLABT, 0), { id: `${sl}-DECKSLAB`, role: 'deck_slab', label: `${sl} · deck slab`, group: sl, kind, source: srcOf(lib, 'deck_slab') });   // slab bridge IS the deck — no separate deck slab
   deck(g, M, lib, a, bb, W, DECKTOP, sp.lines, sl, show);
 }
 
@@ -135,9 +139,12 @@ function culvert(g, M, lib, config) {
     ['box_top_haunch', 'Top haunch', 'box_top_haunch', 'notstarted'],
     ['box_top_slab', 'Top slab', 'box_top_slab', 'notstarted'],
     ['box_return_wall', 'Return walls', 'box_return_wall', 'notstarted'],
+    ['box_wing_wall', 'Wing walls', 'box_wing_wall', 'notstarted'],
   ];
+  const rNib = config.returnNib || {};                          // optional return-wall tip params (from the part builder)
   comps.forEach(([builder, label, role, status]) => {
-    tag(has(lib, role) ? put(g, lib, role, 0, 0, 0) : ph(g, M, builder, dims, 0, 0, 0), { id: `BOX-${role.replace('box_', '').toUpperCase()}`, role, label, group: 'BOX', kind, status, source: srcOf(lib, role) });
+    const o = role === 'box_return_wall' ? { ...dims, ...rNib } : dims;
+    tag(has(lib, role) ? put(g, lib, role, 0, 0, 0) : ph(g, M, builder, o, 0, 0, 0), { id: `BOX-${role.replace('box_', '').toUpperCase()}`, role, label, group: 'BOX', kind, status, source: srcOf(lib, role) });
   });
 }
 
@@ -154,7 +161,9 @@ export function buildBridge(config, lib, M) {
   const show = meta.show || {};                                                     // optional deck-furniture parts (track / parapet) — off unless requested
   const xs = []; let x = 0; for (let i = 0; i < supports.length; i++) { if (i > 0) x += (spans[i - 1] && spans[i - 1].length) || 24; xs.push(x); }
   const mid = (xs[0] + xs[xs.length - 1]) / 2;
-  supports.forEach((sup, i) => support(g, M, lib, sup, xs[i] - mid, i === 0 || i === supports.length - 1, Y0, W, i, supports.length));
+  const girderFam = spans.some(sp => !/slab/i.test(sp.memberKind || 'pscSlab'));   // bearings + approach slabs are girder-only
+  const rNib = config.returnNib || {};                                             // optional return-wall tip params (part builder)
+  supports.forEach((sup, i) => support(g, M, lib, sup, xs[i] - mid, i === 0 || i === supports.length - 1, Y0, W, i, supports.length, girderFam, rNib));
   spans.forEach((sp, i) => span(g, M, lib, { ...sp, lines }, xs[i] - mid, xs[i + 1] - mid, Y0, W, i, show));
   return { group: g, bounds: { len: (xs[xs.length - 1] - xs[0]) || 30, height: Y0 + 7, W }, status, parts: collectParts(g) };
 }

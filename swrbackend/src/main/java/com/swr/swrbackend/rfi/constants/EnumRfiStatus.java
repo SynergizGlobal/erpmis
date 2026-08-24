@@ -17,5 +17,6 @@ public enum EnumRfiStatus {
 	    INSPECTION_DONE,
 	    CANCELLED,
 	    DELETED,
+	    AE_INSP_DONE
 
 }

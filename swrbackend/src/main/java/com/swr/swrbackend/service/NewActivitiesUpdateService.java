@@ -75,5 +75,7 @@ public interface NewActivitiesUpdateService {
 
 	public List<StripChart> getLastUpdateRows(StripChart obj) throws Exception;
 
+	public List<StripChart> getP6ActivityScopeDetails(StripChart obj) throws Exception;
+
 	
 }

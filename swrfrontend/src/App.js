@@ -1,3 +1,9 @@
+import QualityTestRegister from "./components/UpdateForms/QualityTestRegister/QualityTestRegister";
+import Trash from "./components/Mail/Trash/Trash";
+import Drafts from "./components/Mail/Drafts/Drafts";
+import SentMail from "./components/Mail/SentMail/SentMail";
+import MaterialReceiptsForm from "./components/UpdateForms/MaterialReceipts/MaterialReceiptsForm/MaterialReceiptsForm";
+import MaterialReceipts from "./components/UpdateForms/MaterialReceipts/MaterialReceipts";
 import InspectionMaterialMaster from "./components/Admin/ReferenceForms/ReferenceFormsList/InspectionMaterialMaster/InspectionMaterialMaster";
 import InspectionDocumentsMaster from "./components/Admin/ReferenceForms/ReferenceFormsList/InspectionDocumentsMaster/InspectionDocumentsMaster";
 import ComposeMail from "./components/Mail/ComposeMail/ComposeMail";
@@ -22,7 +28,7 @@ import InspectionType from "./components/Admin/ReferenceForms/ReferenceFormsList
 import TestSubCategory from "./components/Admin/ReferenceForms/ReferenceFormsList/TestSubCategory/TestSubCategory";
 import TestCategory from "./components/Admin/ReferenceForms/ReferenceFormsList/TestCategory/TestCategory";
 import InspectionItems from "./components/Admin/ReferenceForms/ReferenceFormsList/InspectionItems/InspectionItems";
-import LetterViewPage from './components/UpdateForms/Dms/Correspondence/LetterViewPage';
+import LetterViewPage from "./components/UpdateForms/Dms/Correspondence/LetterViewPage";
 import DeleteActivities from "./components/Admin/DeleteActivities/DeleteActivities";
 import ActivitiesExportReport from "./components/Reports/ActivitiesExportReport/ActivitiesExportReport";
 import LandAcquisitionReport from "./components/Reports/LandAcquisitionReport/LandAcquisitionReport";
@@ -188,51 +194,35 @@ import ExecutionStripChart from "./components/Works/ExecutionStripChart";
 import Design from "./components/Works/Design";
 import FortnightMeeting from "./components/Modules/FortnightMeeting";
 import DrawingStatus from "./components/Modules/DrawingStatus";
-import ForgotPassword from './components/Login/ForgotPassword';
+import ForgotPassword from "./components/Login/ForgotPassword";
 import MyProfile from "./components/MyProfile/MyProfile";
 import Settings from "./components/Settings/Settings";
-import Viewer from "./components/Viewer/Viewer";
-
-
+import Viewer from "./components/Viewer/Reviewdesignfile";
 import GisMap from "./components/Viewer/GisMap";
 import HelpandSupport from "./components/Admin/Users/HelpSupport";
 import ChatBox from "./components/ChatBox/ChatBox";
 import AssignedChats from "./components/ChatBox/AssignedChats";
 import TutorialVideos from "./components/TutorialVideos/TutorialVideos";
 import RFIDashboard from "./components/Rfi/RfiDashboard";
-import MaterialRFI from "./components/Rfi/CreateMaterialRfi/CreateMaterialRfi";
+import MaterialRFI from "./components/Rfi/CreateMaterialRfi/MaterialRFIList";
 import WorkRFI from "./components/Rfi/WorkRFI";
+import WorkRFIList from "./components/Rfi/WorkRFIList";
+import QualitySafetyRFIList from "./components/Rfi/QualitySafetyRFIList";
 import QualitySafetyRFI from "./components/Rfi/QualitySafetyRFI";
-
-
 import RfiItem from "./components/Admin/ReferenceForms/ReferenceFormsList/RfiItem/RfiItem";
 import RfiMaterial from "./components/Admin/ReferenceForms/ReferenceFormsList/RfiMaterial/RfiMaterial";
-import InspectionReferenceForm from './components/Rfi/InspectionReferenceForm/InspectionReferenceForm';
-
+import InspectionReferenceForm from "./components/Rfi/InspectionReferenceForm/InspectionReferenceForm";
 import FAQ from "./components/Faq/FAQ";
-
-
 import Inspection from "./components/Rfi/Inspection/Inspection";
-
-
 import InspectionForm from "./components/Rfi/InspectionForm/InspectionForm";
-
 import Validation from "./components/Rfi/Validation/Validation";
-
 import RfiLogList from "./components/Rfi/RfiLogList/RfiLogList";
-
 import RfiLog from "./components/Rfi/RfiLog/RfiLog";
-
-
 import CreatedRfi from "./components/Rfi/CreatedRfi/CreatedRfi";
-
-
 import AssignExecutive from "./components/Rfi/AssignExecutive/AssignExecutive";
-
 import BridgeViewer from "./components/Formation/BridgeViewer";
 import BridgeList from "./components/Formation/BridgeList";
 import FormationDashboard from "./components/Formation/FormationDashboard";
-
 
 /*import ProjectPerformance from "./components/Modules/ProjectPerformance";
 import TimelineSchedule from "./components/Modules/TimelineSchedule";
@@ -250,296 +240,454 @@ function App() {
   const [message, setMessage] = useState("Loading...");
   const isAuthenticated = localStorage.getItem("token");
   useEffect(() => {
-    fetch(`${API_BASE_URL}/api/test`).then(res => {
-      if (!res.ok) throw new Error("Network error");
-      return res.text();
-    }).then(data => setMessage(data)).catch(() => setMessage("❌ Could not connect to backend"));
+    fetch(`${API_BASE_URL}/api/test`)
+      .then((res) => {
+        if (!res.ok) throw new Error("Network error");
+        return res.text();
+      })
+      .then((data) => setMessage(data))
+      .catch(() => setMessage("❌ Could not connect to backend"));
   }, []);
-  return <PageTitleProvider>
-		<BrowserRouter basename="/swrpmis">
-			<QueryClientProvider client={queryClient}>
-              <Routes>
-                  <Route path="/login" element={<Login />} />
-                  <Route path="/forgot-password" element={<ForgotPassword />} />
+  return (
+    <PageTitleProvider>
+      <BrowserRouter basename="/swrpmis">
+        <QueryClientProvider client={queryClient}>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
 
+            <Route
+              path="/"
+              element={
+                isAuthenticated ? (
+                  <Navigate to="/home" />
+                ) : (
+                  <Navigate to="/login" />
+                )
+              }
+            />
+            <Route
+              path="/"
+              element={isAuthenticated ? <Layout /> : <Navigate to="/login" />}
+            >
+              <Route path="home" element={<Home />} />
+              <Route path="footer" element={<Footer />} />
+              <Route path="sidebar" element={<Sidebar />} />
+              <Route path="header" element={<Header />} />
+              <Route path="about" element={<About />} />
+              <Route path="dashboard" element={<Dashboard />} />
+              <Route path="my-profile" element={<MyProfile />} />
+              <Route path="settings" element={<Settings />} />
 
-                  <Route path="rfi-inspection" element={<Inspection />} />
+              <Route path="/3dviewer" element={<Viewer />} />
+              <Route path="/gis-map" element={<GisMap />} />
 
-                  
+              <Route path="/formation" element={<FormationDashboard />} />
+              <Route path="/bridges" element={<BridgeList />} />
+              <Route path="/bridge-viewer" element={<BridgeViewer />} />
 
-                  <Route path="rfi-log-List" element={<RfiLogList />} />
+              <Route
+                path="work-overview-dashboard"
+                element={<WorkOverviewDashboard />}
+              />
+              <Route
+                path="project-overview-dashboard"
+                element={<ProjectOverviewDashboard />}
+              />
+              <Route
+                path="execution-overview-dashboard"
+                element={<ExecutionOverviewDashboard />}
+              />
+              <Route
+                path="execution-overview-dashboard-contractlevel"
+                element={<ExecutionOverviewDashboardContractLevel />}
+              />
+              <Route
+                path="contract-overview-dashboard"
+                element={<ContractOverviewDashboard />}
+              />
+              <Route
+                path="progress-table-dashboard"
+                element={<ProgressTableDashboard />}
+              />
+              <Route
+                path="site-photos-by-project-level/:projectId"
+                element={<SitePhotosByProjectLevel />}
+              />
+              <Route
+                path="timeline-schedule-dashboard"
+                element={<TimelineScheduleDashboard />}
+              />
+              <Route
+                path="issues-overview-dashboard"
+                element={<IssuesDashboard />}
+              />
+              <Route
+                path="monthwise-progress-dashboard"
+                element={<MonthwiseProgress />}
+              />
+              <Route
+                path="monthwise-plan-dashboard"
+                element={<MonthwisePlan />}
+              />
+              <Route
+                path="daily-progress-dashboard"
+                element={<DailyProgress />}
+              />
+              <Route path="gis-map-dashboard" element={<GISMap />} />
+              <Route path="site-photos-dashboard" element={<SitePhotos />} />
 
-                  
+              <Route path="/chatbox" element={<ChatBox />} />
+              <Route path="/support/chats" element={<AssignedChats />} />
+              <Route path="/helpandsupport" element={<HelpandSupport />} />
 
-                  <Route path="rfi-log" element={<RfiLog />} />
+              <Route path="/faq" element={<FAQ />} />
+              <Route path="/tutorialvideos" element={<TutorialVideos />} />
 
+              <Route path="/rfi/material" element={<MaterialRFI />} />
+              <Route path="/rfi/work" element={<WorkRFI />} />
+              <Route path="/rfi/workrfilist" element={<WorkRFIList />} />
+              <Route
+                path="/rfi/quality-safety"
+                element={<QualitySafetyRFIList />}
+              />
 
-                  <Route path="rfi-assign-executive" element={<AssignExecutive />} />
-				  
+              <Route path="rfi-inspection" element={<Inspection />} />
 
+              <Route path="rfi-log-List" element={<RfiLogList />} />
 
-                  <Route path="rfi-update" element={<CreatedRfi />} />
+              <Route path="rfi-log" element={<RfiLog />} />
 
-		  
+              <Route path="rfi-update" element={<CreatedRfi />} />
 
-                  <Route path="/" element={isAuthenticated ? <Navigate to="/home" /> : <Navigate to="/login" />} />
-                  <Route path="/" element={isAuthenticated ? <Layout /> : <Navigate to="/login" />}>
-                      <Route path="home" element={<Home />} />
-                      <Route path="footer" element={<Footer />} />
-                      <Route path="sidebar" element={<Sidebar />} />
-                      <Route path="header" element={<Header />} />
-                      <Route path="about" element={<About />} />
-                      <Route path="dashboard" element={<Dashboard />} />
-                      <Route path="my-profile" element={<MyProfile />} />
-                      <Route path="settings" element={<Settings />} />
+              <Route
+                path="/rfi/create-quality"
+                element={<QualitySafetyRFI />}
+              />
+              <Route
+                path="rfi-assign-executive"
+                element={<AssignExecutive />}
+              />
 
-                      <Route path="/3dviewer" element={<Viewer />} />
-					  <Route path="/gis-map" element={<GisMap />} />
-					  
-					  <Route path="/formation" element={<FormationDashboard />} />
-					  <Route path="/bridges" element={<BridgeList />} />
-					  <Route path="/bridge-viewer" element={<BridgeViewer />} />
-				  
+              <Route path="/rfidashboard" element={<RFIDashboard />} />
 
-                      <Route path="work-overview-dashboard" element={<WorkOverviewDashboard />} />
-                      <Route path="project-overview-dashboard" element={<ProjectOverviewDashboard />} />
-                      <Route path="execution-overview-dashboard" element={<ExecutionOverviewDashboard />} />
-                      <Route path="execution-overview-dashboard-contractlevel" element={<ExecutionOverviewDashboardContractLevel />} />
-                      <Route path="contract-overview-dashboard" element={<ContractOverviewDashboard />} />
-                      <Route path="progress-table-dashboard" element={<ProgressTableDashboard />} />
-					  <Route path="site-photos-by-project-level/:projectId" element={<SitePhotosByProjectLevel />} />
-                      <Route path="timeline-schedule-dashboard" element={<TimelineScheduleDashboard />} />
-                      <Route path="issues-overview-dashboard" element={<IssuesDashboard />} />
-                      <Route path="monthwise-progress-dashboard" element={<MonthwiseProgress />} />
-                      <Route path="monthwise-plan-dashboard" element={<MonthwisePlan />} />
-                      <Route path="daily-progress-dashboard" element={<DailyProgress />} />
-                      <Route path="gis-map-dashboard" element={<GISMap />} />
-                      <Route path="site-photos-dashboard" element={<SitePhotos />} />
-					  
-					  <Route path="/chatbox" element={<ChatBox />} />
-					  <Route path="/support/chats" element={<AssignedChats />} />
-					  <Route path="/helpandsupport" element={<HelpandSupport />} />
+              <Route path="updateforms" element={<UpdateForms />}>
+                <Route path="project" element={<Project />}>
+                  <Route path="projectform" element={<ProjectForm />} />
+                </Route>
 
+                <Route path="work" element={<Work />}>
+                  <Route path="workform" element={<WorkForm />} />
+                </Route>
 
-					  <Route path="/faq" element={<FAQ />} />
-					  <Route path="/tutorialvideos" element={<TutorialVideos />} />		
-					  
-					  <Route path="/rfi/material" element={<MaterialRFI />} />
-					  <Route path="/rfi/work" element={<WorkRFI />} />
-					  <Route path="/rfi/quality-safety" element={<QualitySafetyRFI />} />					  
-					  				  
+                <Route path="land-acquisition" element={<LandAcquisition />}>
+                  <Route
+                    path="landacquisitionform"
+                    element={<LandAcquisitionForm />}
+                  />
+                </Route>
 
-					  <Route path="/rfidashboard" element={<RFIDashboard />} />
+                <Route
+                  path="landacquisitionprocess"
+                  element={<LandAcquisitionProcess />}
+                />
 
-						<Route path="updateforms" element={<UpdateForms />}>
-							<Route path="project" element={<Project />}>
-								<Route path="projectform" element={<ProjectForm />} />
-							</Route>
+                <Route
+                  path="landacquisitionprocess/landacquisitionprocessform"
+                  element={<LandAcquisitionProcessForm />}
+                />
 
-							<Route path="work" element={<Work />}>
-								<Route path="workform" element={<WorkForm />} />
-							</Route>
+                <Route
+                  path="landacquisitionprocess/landacquisitionprocessform/:id"
+                  element={<LandAcquisitionProcessForm />}
+                />
 
-							<Route path="land-acquisition" element={<LandAcquisition />}>
-							  <Route path="landacquisitionform" element={<LandAcquisitionForm />} />
-						  </Route>
-						  
-						  
+                <Route path="design" element={<DesignDrawing />}>
+                  <Route
+                    path="add-design-form"
+                    element={<DesignDrawingForm />}
+                  />
+                </Route>
 
-						  <Route path="landacquisitionprocess" element={<LandAcquisitionProcess />} />
+                <Route path="ganttbarchart" element={<GanttBarChart />} />
 
-						  <Route path="landacquisitionprocess/landacquisitionprocessform" element={<LandAcquisitionProcessForm />} />
+                <Route path="contract" element={<Contract />}>
+                  <Route path="add-contract-form" element={<ContractForm />} />
+                </Route>
 
-						  <Route path="landacquisitionprocess/landacquisitionprocessform/:id" element={<LandAcquisitionProcessForm />} />
+                <Route path="utilityshifting" element={<UtilityShifting />}>
+                  <Route
+                    path="add-utility-shifting"
+                    element={<UtilityShiftingForm />}
+                  />
+                </Route>
 
-						  <Route path="design" element={<DesignDrawing />}>
-								<Route path="add-design-form" element={<DesignDrawingForm />} />
-							</Route>
+                <Route path="structure-form" element={<UpdateStructure />}>
+                  <Route
+                    path="get-structure-form"
+                    element={<UpdateStructureForm />}
+                  />
+                </Route>
 
-							<Route path="ganttbarchart" element={<GanttBarChart />} />
+                <Route path="contractor" element={<Contractor />}>
+                  <Route
+                    path="add-contractor-form"
+                    element={<ContractorForm />}
+                  />
+                </Route>
 
-							<Route path="contract" element={<Contract />}>
-								<Route path="add-contract-form" element={<ContractForm />} />
-							</Route>
+                <Route path="structure" element={<AddStructure />}>
+                  <Route
+                    path="addstructureform"
+                    element={<AddStructureForm />}
+                  />
+                </Route>
 
-							<Route path="utilityshifting" element={<UtilityShifting />}>
-								<Route path="add-utility-shifting" element={<UtilityShiftingForm />} />
-							</Route>
+                <Route path="p6-new-data" element={<P6NewData />} />
+                <Route
+                  path="new-activities-update"
+                  element={<NewActivitiesUpdate />}
+                />
+                <Route path="modify-actuals" element={<ModifyActuals />} />
+                <Route
+                  path="progress-approval-page"
+                  element={<ValidateData />}
+                />
+                <Route path="issues" element={<Issues />}>
+                  <Route path="issuesform" element={<IssuesForm />} />
+                </Route>
+                <Route
+                  path="issues/issuesform/:issue_id"
+                  element={<IssuesForm />}
+                ></Route>
+                <Route path="dms" element={<Dms />}>
+                  <Route
+                    index
+                    element={<Navigate to="correspondence" replace />}
+                  />
+                  <Route path="correspondence" element={<Correspondence />} />
+                  <Route path="dms-documents" element={<DmsDocuments />} />
+                  <Route path="folders" element={<Folders />} />
+                  <Route path="filterform" element={<FilterForm />} />
+                </Route>
 
-							<Route path="structure-form" element={<UpdateStructure />}>
-								<Route path="get-structure-form" element={<UpdateStructureForm />} />
-							</Route>
+                <Route path="materialreceipts" element={<MaterialReceipts />}>
+                  <Route
+                    path="materialreceiptsform"
+                    element={<MaterialReceiptsForm />}
+                  />
+                  <Route
+                    path="materialreceiptsform/:id"
+                    element={<MaterialReceiptsForm />}
+                  />
+                </Route>
 
-							<Route path="contractor" element={<Contractor />}>
-								<Route path="add-contractor-form" element={<ContractorForm />} />
-							</Route>
+                <Route path="dmstable" element={<DmsTable />} />
+                <Route path="safety" element={<Safety />}>
+                  <Route path="safetyform" element={<SafetyForm />} />
+                </Route>
 
-							<Route path="structure" element={<AddStructure />}>
-								<Route path="addstructureform" element={<AddStructureForm />} />
-							</Route>
+                <Route
+                  path="qualitytestregister"
+                  element={<QualityTestRegister />}
+                />
+              </Route>
+              <Route path="letter-view" element={<LetterViewPage />} />
+              <Route path="works" element={<Works />} />
 
-							<Route path="p6-new-data" element={<P6NewData />} />
-							<Route path="new-activities-update" element={<NewActivitiesUpdate />} />
-							<Route path="modify-actuals" element={<ModifyActuals />} />
-							<Route path="progress-approval-page" element={<ValidateData />} />
-							<Route path="issues" element={<Issues />}>
-								<Route path="issuesform" element={<IssuesForm />} />
-							</Route>
-							<Route path="issues/issuesform/:issue_id" element={<IssuesForm />}></Route>
-							<Route path="dms" element={<Dms />}>
-								<Route index element={<Navigate to="correspondence" replace />} />
-								<Route path="correspondence" element={<Correspondence />} />
-								<Route path="dms-documents" element={<DmsDocuments />} />
-								<Route path="folders" element={<Folders />} />
-								<Route path="filterform" element={<FilterForm />} />
-							</Route>
+              <Route
+                path="execution-overview/:projectId"
+                element={<ExecutionOverview />}
+              />
+              <Route
+                path="timeline-schedule/:projectId"
+                element={<TimelineSchedule />}
+              />
+              <Route
+                path="progress-chart/:projectId"
+                element={<ProgressChart />}
+              />
+              <Route
+                path="progress-table/:projectId"
+                element={<ProgressTable />}
+              />
+              <Route
+                path="project-weightages/:projectId"
+                element={<ProjectWeightages />}
+              />
+              <Route
+                path="contracts-overview/:projectId"
+                element={<ContractsOverview />}
+              />
+              <Route
+                path="in-progress/:projectId"
+                element={<ContractsOverviewInProgress />}
+              />
+              <Route
+                path="completed/:projectId"
+                element={<ContractsOverviewCompleted />}
+              />
+              <Route
+                path="land-acquisition/:projectId"
+                element={<LandAcquisitionDashboard />}
+              />
+              <Route
+                path="land-strip-chart/:projectId"
+                element={<LandAcquisitionStripChart />}
+              />
+              <Route
+                path="land-details/:projectId"
+                element={<LandAcquisitionDetails />}
+              />
+              <Route path="issues/:projectId" element={<IssuesOverview />} />
+              <Route
+                path="issue-pending/:projectId"
+                element={<IssuesPendingDashboard />}
+              />
+              <Route
+                path="utility-shifting/:projectId"
+                element={<UtilityShiftingDashboard />}
+              />
+              <Route
+                path="utility-strip-chart/:projectId"
+                element={<UtilityShiftingStripChart />}
+              />
+              <Route
+                path="utility-shifting-details/:projectId"
+                element={<UtilityShiftingDetails />}
+              />
+              <Route
+                path="utility-shifting-map/:projectId"
+                element={<UtilityShiftingMap />}
+              />
+              <Route
+                path="execution-strip-chart/:projectId"
+                element={<ExecutionStripChart />}
+              />
+              <Route path="design/:projectId" element={<Design />} />
+              <Route
+                path="daily-progress-by-project-level/:projectId"
+                element={<DailyProgressByProjectLevel />}
+              />
 
-							<Route path="dmstable" element={<DmsTable />} />
-							<Route path="safety" element={<Safety />}>
-								<Route path="safetyform" element={<SafetyForm />} />
-							</Route>
-						</Route>
-						<Route path="letter-view" element={<LetterViewPage />} />
-						<Route path="works" element={<Works />} />
-					
-						<Route path="execution-overview/:projectId" element={<ExecutionOverview />} />
-						<Route path="timeline-schedule/:projectId" element={<TimelineSchedule />} />
-						<Route path="progress-chart/:projectId" element={<ProgressChart />} />
-						<Route path="progress-table/:projectId" element={<ProgressTable />} />
-						<Route path="project-weightages/:projectId" element={<ProjectWeightages />} />
-						<Route path="contracts-overview/:projectId" element={<ContractsOverview />} />
-						<Route path="in-progress/:projectId" element={<ContractsOverviewInProgress />} />
-						<Route path="completed/:projectId" element={<ContractsOverviewCompleted />} />
-						<Route path="land-acquisition/:projectId" element={<LandAcquisitionDashboard />} />
-						<Route path="land-strip-chart/:projectId" element={<LandAcquisitionStripChart />} />
-						<Route path="land-details/:projectId" element={<LandAcquisitionDetails />} />
-						<Route path="issues/:projectId" element={<IssuesOverview />} />
-						<Route path="issue-pending/:projectId" element={<IssuesPendingDashboard />} />
-						<Route path="utility-shifting/:projectId" element={<UtilityShiftingDashboard />} />	
-						<Route path="utility-strip-chart/:projectId" element={<UtilityShiftingStripChart />} />
-						<Route path="utility-shifting-details/:projectId" element={<UtilityShiftingDetails />} />
-						<Route path="utility-shifting-map/:projectId" element={<UtilityShiftingMap />} />
-						<Route path="execution-strip-chart/:projectId" element={<ExecutionStripChart />} />
-						<Route path="design/:projectId" element={<Design />} />
-						<Route path="daily-progress-by-project-level/:projectId" element={<DailyProgressByProjectLevel />} />	
+              <Route
+                path="modules/fortnight-meeting"
+                element={<FortnightMeeting />}
+              />
+              <Route
+                path="modules/drawing-status"
+                element={<DrawingStatus />}
+              />
 
-						<Route path="modules/fortnight-meeting" element={<FortnightMeeting />} />
-						<Route path="modules/drawing-status" element={<DrawingStatus />} />
+              {/* <Route path="modules/project-performance" element={<ProjectPerformance />} /> */}
+              {/* <Route path="modules/timeline-schedule" element={<TimelineSchedule />} /> */}
+              {/* <Route path="modules/bg-insurance-dashboard" element={<BGInsuranceDashboard />} /> */}
+              {/* <Route path="modules/usage-analysis-dashboard" element={<UsageAnalysisDashboard />} /> */}
+              {/* <Route path="modules/contractwise-physical-progress" element={<ContractwisePhysicalProgress />} /> */}
+              {/* <Route path="modules/componentwise-progress" element={<ComponentwiseProgress />} /> */}
+              {/* <Route path="modules/progress-table" element={<ProgressTable />} /> */}
+              {/* <Route path="modules/contract-status" element={<ContractStatus />} /> */}
+              {/* <Route path="modules/issues" element={<Issues />} /> */}
+              <Route path="documents" element={<Documents />}>
+                <Route path="codes-and-manuals" element={<CodesAndManuals />} />
+                <Route
+                  path="policiesandcirculars"
+                  element={<PoliciesAndCirculars />}
+                />
+              </Route>
 
-						{/* <Route path="modules/project-performance" element={<ProjectPerformance />} /> */}
-						{/* <Route path="modules/timeline-schedule" element={<TimelineSchedule />} /> */}
-						{/* <Route path="modules/bg-insurance-dashboard" element={<BGInsuranceDashboard />} /> */}
-						{/* <Route path="modules/usage-analysis-dashboard" element={<UsageAnalysisDashboard />} /> */}
-						{/* <Route path="modules/contractwise-physical-progress" element={<ContractwisePhysicalProgress />} /> */}
-						{/* <Route path="modules/componentwise-progress" element={<ComponentwiseProgress />} /> */}
-						{/* <Route path="modules/progress-table" element={<ProgressTable />} /> */}
-						{/* <Route path="modules/contract-status" element={<ContractStatus />} /> */}
-						{/* <Route path="modules/issues" element={<Issues />} /> */}						
-										<Route path="documents" element={<Documents />}>
-							<Route path="codes-and-manuals" element={<CodesAndManuals />} />
-							<Route path="policiesandcirculars" element={<PoliciesAndCirculars />} />
-						</Route>
-						
-						
-						<Route path="admin" element={<Admin />}>
-							<Route path="users" element={<Users />}>
-								<Route path="userform" element={<UserForm />} />
-							</Route>
-							<Route path="access-dashboards" element={<Dashboards />}>
-								<Route path="dashboardform" element={<DashboardForm />} />
-							</Route>
-							<Route path="reference-forms" element={<ReferenceForms />} />
-							<Route path="access-forms" element={<Forms />}>
-							<Route path="formsform" element={<FormsForm />} />
-							
-							
-						</Route>
-						<Route path="dashboards-menu-submenu" element={<DashboardsMenuSubMenu />} />
-						<Route path="custom-report" element={<CustomReport />} />
-						<Route path="template-upload" element={<TemplateUpload />} />
-						<Route path="delete-activities" element={<DeleteActivities />} />
-						
-						<Route path="access-reports" element={<ReportsAccess />} />
-						<Route path="get-report" element={<ReportsAccessForm />} />
-							<Route path="left-menu" element={<OverviewDashboard />} />
-						</Route>
-						<Route path="rfi" element={<RfiHome />} >
-  							<Route path="creatematerialrfi" element={<CreateMaterialRfi />} />
-  							<Route path="inspection" element={<Inspection />} />
-							<Route path="rfi-inspection-form" element={<InspectionForm />} />
-							<Route path="rfi-validation" element={<Validation />} />
-						</Route>
+              <Route path="admin" element={<Admin />}>
+                <Route path="users" element={<Users />}>
+                  <Route path="userform" element={<UserForm />} />
+                </Route>
+                <Route path="access-dashboards" element={<Dashboards />}>
+                  <Route path="dashboardform" element={<DashboardForm />} />
+                </Route>
+                <Route path="reference-forms" element={<ReferenceForms />} />
+                <Route path="access-forms" element={<Forms />}>
+                  <Route path="formsform" element={<FormsForm />} />
+                </Route>
+                <Route
+                  path="dashboards-menu-submenu"
+                  element={<DashboardsMenuSubMenu />}
+                />
+                <Route path="custom-report" element={<CustomReport />} />
+                <Route path="template-upload" element={<TemplateUpload />} />
+                <Route
+                  path="delete-activities"
+                  element={<DeleteActivities />}
+                />
 
-						<Route path="mailsidebar" element={<MailSidebar />} />
-						<Route path="mailtopbar" element={<MailTopbar />} />
-						<Route path="mail" element={<Mail />}>
-		  					<Route path="inbox" element={<Inbox />} />
-							<Route path="composemail" element={<ComposeMail />} />
-						</Route>
-						
-						<Route path="bank-guarantee-type" element={<BankGuaranteeType />} />
-						<Route path="dashboard-type" element={<DashboardType />} />
-				   
-						<Route path="user-type" element={<UserType />} />
-						<Route path="general-status" element={<GeneralStatus />} />
-						<Route path="executionStatus" element={<ExecutionStatus />} />
-						<Route path="yesOrNoStatus" element={<YesOrNoStatus />} />
-						<Route path="structureType" element={<StructureType />} />
-						<Route path="contractFileType" element={<ContractFileType />} />
-						<Route path="contractorSpecialization" element={<ContractorSpecialization />} />
-						<Route path="contractType" element={<ContractType />} />
-						<Route path="contractExecutives" element={<ContractExecutives />} />
-						<Route path="insuranceType" element={<InsuranceType />} />
-						<Route path="inspectionitems" element={<InspectionItems />} />
-						<Route path="testcategory" element={<TestCategory />} />
-						<Route path="testsubcategory" element={<TestSubCategory />} />
-						<Route path="inspectiontype" element={<InspectionType />} />
-						<Route path="testparameters" element={<TestParameters />} />
-						<Route path="revisionStatus" element={<RevisionStatus />} />
-						<Route path="bankName" element={<BankName />} />
-						<Route path="utilityCategory" element={<UtilityCategory />} />
-						<Route path="inspectiondocumentsmaster" element={<InspectionDocumentsMaster />} />
-						<Route path="inspectionmaterialmaster" element={<InspectionMaterialMaster />} />
+                <Route path="access-reports" element={<ReportsAccess />} />
+                <Route path="get-report" element={<ReportsAccessForm />} />
+                <Route path="left-menu" element={<OverviewDashboard />} />
+              </Route>
+              <Route path="rfi" element={<RfiHome />}>
+                <Route
+                  path="creatematerialrfi"
+                  element={<CreateMaterialRfi />}
+                />
+                <Route path="inspection" element={<Inspection />} />
+                <Route
+                  path="rfi-inspection-form"
+                  element={<InspectionForm />}
+                />
+                <Route path="rfi-validation" element={<Validation />} />
+              </Route>
 
-						<Route path="safetycategory" element={<SafetyCategory />} />
-						<Route path="safetyimpact" element={<SafetyImpact />} />
-						<Route path="safetyrootcause" element={<SafetyRootCause />} />
-						<Route path="safetystatus" element={<SafetyStatus />} />
-				
-						<Route path="utilityExecutionagency" element={<UtilityExecutionAgency />} />
-						<Route path="utilityRequirementstage" element={<UtilityRequirementStage />} />
-						<Route path="utilityStatus" element={<UtilityStatus />} />
-						<Route path="utilityTypes" element={<UtilityTypes />} />
-						<Route path="utilityShiftingfiletyp" element={<UtilityShiftingFileTyp />} />
-						<Route path="utilityShiftingexecutives" element={<UtilityShiftingExecutives />} />
-	
-						<Route path="asBuiltStatus" element={<AsBuiltStatus />} />
-						<Route path="drawingType" element={<DrawingType />} />
-						<Route path="approvalAuthority" element={<ApprovalAuthority />} />
-						<Route path="designStage" element={<Stage />} />
-						<Route path="submittedBy" element={<SubmittedBy />} />
-						<Route path="designFileType" element={<DesignFileType />} />
-						<Route path="purposeOfSubmission" element={<PurposeOfSubmission />} />
-						<Route path="designExecutives" element={<DesignExecutives />} />
-						<Route path="designapprovalmatrix" element={<DesignApprovalMatrix />} />
-						<Route path="approvalMatrix" element={<ApprovalMatrix />} />
-						<Route path="organizationdepartment" element={<OrganizationDepartment />} />
+              <Route path="mailsidebar" element={<MailSidebar />} />
+              <Route path="mailtopbar" element={<MailTopbar />} />
+              <Route path="mail" element={<Mail />}>
+                <Route path="inbox" element={<Inbox />} />
+                <Route path="composemail" element={<ComposeMail />} />
+                <Route path="sentmail" element={<SentMail />} />
+                <Route path="drafts" element={<Drafts />} />
+                <Route path="trash" element={<Trash />} />
+              </Route>
 
-						<Route path="issueFileType" element={<IssueFileType />} />
-						<Route path="issuePriority" element={<IssuePriority />} />
-						<Route path="issueOtherOrganisation" element={<IssueOtherOrganisation />} />
-						<Route path="issueStatus" element={<IssueStatus />} />
-						<Route path="issueContractCategory" element={<IssueContractCategory />} />
-						<Route path="issueCategory" element={<IssueCategory />} />
-						<Route path="issueCategoryTitle" element={<IssueCategoryTitle />} />
+              <Route
+                path="bank-guarantee-type"
+                element={<BankGuaranteeType />}
+              />
+              <Route path="dashboard-type" element={<DashboardType />} />
 
-						<Route path="laExecutives" element={<LandAcquisitionExecutives />} />
-						<Route path="laLandStatus" element={<LALandStatus />} />
-						<Route path="laStatus" element={<LAStatus />} />
-						<Route path="laFileType" element={<LAFileType />} />
-						<Route path="laLandType" element={<LALandType />} />
-						<Route path="lacategory" element={<LACategory />} />
-						<Route path="laSubCategory" element={<LASubCategory />} />
+              <Route path="user-type" element={<UserType />} />
+              <Route path="general-status" element={<GeneralStatus />} />
+              <Route path="executionStatus" element={<ExecutionStatus />} />
+              <Route path="yesOrNoStatus" element={<YesOrNoStatus />} />
+              <Route path="structureType" element={<StructureType />} />
+              <Route path="contractFileType" element={<ContractFileType />} />
+              <Route
+                path="contractorSpecialization"
+                element={<ContractorSpecialization />}
+              />
+              <Route path="contractType" element={<ContractType />} />
+              <Route
+                path="contractExecutives"
+                element={<ContractExecutives />}
+              />
+              <Route path="insuranceType" element={<InsuranceType />} />
+              <Route path="inspectionitems" element={<InspectionItems />} />
+              <Route path="testcategory" element={<TestCategory />} />
+              <Route path="testsubcategory" element={<TestSubCategory />} />
+              <Route path="inspectiontype" element={<InspectionType />} />
+              <Route path="testparameters" element={<TestParameters />} />
+              <Route path="revisionStatus" element={<RevisionStatus />} />
+              <Route path="bankName" element={<BankName />} />
+              <Route path="utilityCategory" element={<UtilityCategory />} />
+              <Route
+                path="inspectiondocumentsmaster"
+                element={<InspectionDocumentsMaster />}
+              />
+              <Route
+                path="inspectionmaterialmaster"
+                element={<InspectionMaterialMaster />}
+              />
+
+              <Route path="safetycategory" element={<SafetyCategory />} />
+              <Route path="safetyimpact" element={<SafetyImpact />} />
+              <Route path="safetyrootcause" element={<SafetyRootCause />} />
+              <Route path="safetystatus" element={<SafetyStatus />} />
 
 
 						<Route path="modules" element={<Modules />} />
@@ -565,24 +713,144 @@ function App() {
                       <Route path="utility-report" element={<UtilityReport />} />
 					  <Route path="rdso-digital-library" element={<RdsoDigitalLibrary />} />
 
-                      <Route path="/rfi-item-form" element={<RfiItem />} />
-                      <Route path="/rfi-material-form" element={<RfiMaterial />} />
-                      <Route path="/rfi-inspection-reference-form" element={<InspectionReferenceForm />}
-                      />
+              <Route
+                path="utilityExecutionagency"
+                element={<UtilityExecutionAgency />}
+              />
+              <Route
+                path="utilityRequirementstage"
+                element={<UtilityRequirementStage />}
+              />
+              <Route path="utilityStatus" element={<UtilityStatus />} />
+              <Route path="utilityTypes" element={<UtilityTypes />} />
+              <Route
+                path="utilityShiftingfiletyp"
+                element={<UtilityShiftingFileTyp />}
+              />
+              <Route
+                path="utilityShiftingexecutives"
+                element={<UtilityShiftingExecutives />}
+              />
 
+              <Route path="asBuiltStatus" element={<AsBuiltStatus />} />
+              <Route path="drawingType" element={<DrawingType />} />
+              <Route path="approvalAuthority" element={<ApprovalAuthority />} />
+              <Route path="designStage" element={<Stage />} />
+              <Route path="submittedBy" element={<SubmittedBy />} />
+              <Route path="designFileType" element={<DesignFileType />} />
+              <Route
+                path="purposeOfSubmission"
+                element={<PurposeOfSubmission />}
+              />
+              <Route path="designExecutives" element={<DesignExecutives />} />
+              <Route
+                path="designapprovalmatrix"
+                element={<DesignApprovalMatrix />}
+              />
+              <Route path="approvalMatrix" element={<ApprovalMatrix />} />
+              <Route
+                path="organizationdepartment"
+                element={<OrganizationDepartment />}
+              />
 
-						
-					</Route>
-					<Route path="*" element={<div style={{
-            textAlign: "center",
-            marginTop: "20%"
-          }}>
-						<h2>{message}</h2>
-					</div>} />
-					
-				</Routes>
-			</QueryClientProvider>
-		</BrowserRouter>
-	</PageTitleProvider>;
+              <Route path="issueFileType" element={<IssueFileType />} />
+              <Route path="issuePriority" element={<IssuePriority />} />
+              <Route
+                path="issueOtherOrganisation"
+                element={<IssueOtherOrganisation />}
+              />
+              <Route path="issueStatus" element={<IssueStatus />} />
+              <Route
+                path="issueContractCategory"
+                element={<IssueContractCategory />}
+              />
+              <Route path="issueCategory" element={<IssueCategory />} />
+              <Route
+                path="issueCategoryTitle"
+                element={<IssueCategoryTitle />}
+              />
+
+              <Route
+                path="laExecutives"
+                element={<LandAcquisitionExecutives />}
+              />
+              <Route path="laLandStatus" element={<LALandStatus />} />
+              <Route path="laStatus" element={<LAStatus />} />
+              <Route path="laFileType" element={<LAFileType />} />
+              <Route path="laLandType" element={<LALandType />} />
+              <Route path="lacategory" element={<LACategory />} />
+              <Route path="laSubCategory" element={<LASubCategory />} />
+
+              <Route path="modules" element={<Modules />} />
+
+              <Route path="reports" element={<Reports />} />
+              <Route
+                path="/reports/contracts/:reportNo"
+                element={<ContractReport />}
+              />
+              <Route
+                path="activitiesexportreport"
+                element={<ActivitiesExportReport />}
+              />
+              <Route path="issues" element={<Issues />} />
+              <Route
+                path="pendingissuesreport"
+                element={<PendingIssuesReport />}
+              />
+              <Route
+                path="issuesdetailsreport"
+                element={<IssuesDetailsReport />}
+              />
+              <Route
+                path="landacquisitionreport"
+                element={<LandAcquisitionReport />}
+              />
+
+              <Route
+                path="/reports/insurance-contractual-letters"
+                element={<InsuranceContractualLetters />}
+              />
+              <Route
+                path="/reports/BG-Contractual-Letters"
+                element={<BGContractualLetters />}
+              />
+              <Route
+                path="/reports/doc-contractual-letters"
+                element={<DateofCompletionLetters />}
+              />
+              <Route path="department" element={<Department />} />
+              <Route path="projectType" element={<ProjectType />} />
+              <Route path="railway" element={<Railway />} />
+              <Route path="documentType" element={<DocumentType />} />
+              <Route path="buildingType" element={<BuildingType />} />
+              <Route path="stationComponents" element={<Components />} />
+              <Route path="formationActivity" element={<FormationActivity />} />
+              <Route path="utility-report" element={<UtilityReport />} />
+
+              <Route path="/rfi-item-form" element={<RfiItem />} />
+              <Route path="/rfi-material-form" element={<RfiMaterial />} />
+              <Route
+                path="/rfi-inspection-reference-form"
+                element={<InspectionReferenceForm />}
+              />
+            </Route>
+            <Route
+              path="*"
+              element={
+                <div
+                  style={{
+                    textAlign: "center",
+                    marginTop: "20%"
+                  }}
+                >
+                  <h2>{message}</h2>
+                </div>
+              }
+            />
+          </Routes>
+        </QueryClientProvider>
+      </BrowserRouter>
+    </PageTitleProvider>
+  );
 }
 export default App;

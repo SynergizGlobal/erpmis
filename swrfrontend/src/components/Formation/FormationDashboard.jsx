@@ -1,22 +1,29 @@
-import React, { useMemo, useRef } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useFormation } from "./hooks/useFormation";
 import { buildRows } from "./utils/formationRender";
 import { setBridgeSelection } from "./services/bridgeConfigStore";
 import "./styles/formation.css";
 
-// React port of run/formation.html. Renders the same 3km-row SVG strip;
-// clicking a bridge stashes its config (sessionStorage, same mechanism
-// the original used) and routes to the 3D viewer instead of doing a
-// location.href to bridge-generator-fbx.html.
-export default function FormationDashboard() {
-  const { data, error, loading, reload } = useFormation();
+const ZOOM_OPTIONS = [
+  { value: 3000, label: "3 km / row" },
+  { value: 1500, label: "1.5 km / row" },
+  { value: 1000, label: "1 km / row" },
+  { value: 500, label: "500 m / row" },
+];
+
+export default function FormationDashboard({ projectId } = {}) {
+  const { data, error, loading, reload } = useFormation(projectId);
   const navigate = useNavigate();
   const rowsRef = useRef(null);
+  const [section, setSection] = useState("__all__");
+  const [mPerRow, setMPerRow] = useState(3000);
 
-  // buildRows() is a straight port of main()'s row-building loop; it also
-  // returns `placed`, the idx -> {sel,cfg,...} lookup the click handler needs.
-  const built = useMemo(() => (data ? buildRows(data) : null), [data]);
+
+  const built = useMemo(
+    () => (data ? buildRows(data, { section, mPerRow }) : null),
+    [data, section, mPerRow]
+  );
 
   if (error) {
     return (
@@ -49,6 +56,8 @@ export default function FormationDashboard() {
     ? "West Central Railway · Formation Alignment"
     : "PMIS · Formation Alignment";
   const anyProg = (data.bridges || []).some((b) => (b.structPct || 0) > 0);
+  const sections = data.sections || [];
+  const incompleteCount = data.incompleteCount || 0;
 
   function handleRowsClick(ev) {
     const g = ev.target.closest(".bridge");
@@ -70,22 +79,82 @@ export default function FormationDashboard() {
     <div className="formation-page">
       <header>
         <div>
-          <h1 id="title">{title}</h1>
           <div className="sub" id="sub">
             {src}
-            {data.project ? ` · Project ${data.project}` : ""} · live from PMIS
+            {data.project ? ` · Project ${data.project}` : ""} · <b>view-only</b>{" "}
+            (vw_execution_stripchart_overview) — <b>{(data.bridges || []).length}</b> structures built
+            {incompleteCount > 0 && (
+              <>
+                {" · "}
+                <b style={{ color: "#b5651d" }}>
+                  {incompleteCount} data incomplete (hidden until the view has their parts)
+                </b>
+              </>
+            )}
             {!anyProg && (
               <>
                 {" "}
-                · <b style={{ color: "#b5651d" }}>no progress recorded yet — all shown as Not started</b>
+                · <b style={{ color: "#b5651d" }}>no progress yet</b>
               </>
             )}
-            {" "}— each row spans 3&nbsp;km. Click a bridge to open its 3D model.
+            {" "}— each row spans {(mPerRow / 1000).toFixed(mPerRow < 1000 ? 2 : 1)}&nbsp;km. Click a bridge to
+            open its 3D model.
           </div>
         </div>
-        <button className="reload-btn" onClick={reload} title="Re-query the database">
-          ⟳ Reload
-        </button>
+        <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
+          <label style={{ fontSize: 11, fontWeight: 700, color: "#64748b", letterSpacing: ".04em" }}>
+            SECTION{" "}
+            <select
+              value={section}
+              onChange={(ev) => setSection(ev.target.value)}
+              style={{
+                font: "inherit",
+                fontSize: 12,
+                fontWeight: 600,
+                marginLeft: 4,
+                padding: "6px 9px",
+                border: "1px solid #cbd5e1",
+                borderRadius: 8,
+                background: "#fff",
+                color: "#0f172a",
+              }}
+            >
+              <option value="__all__">All sections</option>
+              {sections.map((sc) => (
+                <option key={sc} value={sc}>
+                  {sc}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label style={{ fontSize: 11, fontWeight: 700, color: "#64748b", letterSpacing: ".04em" }}>
+            ZOOM{" "}
+            <select
+              value={mPerRow}
+              onChange={(ev) => setMPerRow(+ev.target.value)}
+              style={{
+                font: "inherit",
+                fontSize: 12,
+                fontWeight: 600,
+                marginLeft: 4,
+                padding: "6px 9px",
+                border: "1px solid #cbd5e1",
+                borderRadius: 8,
+                background: "#fff",
+                color: "#0f172a",
+              }}
+            >
+              {ZOOM_OPTIONS.map((z) => (
+                <option key={z.value} value={z.value}>
+                  {z.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="reload-btn" onClick={reload} title="Re-query the database">
+            ⟳ Reload
+          </button>
+        </div>
       </header>
 
       <div className="legend">
@@ -108,7 +177,6 @@ export default function FormationDashboard() {
         <span><i style={{ background: "#8d99ae" }} />Blanketing</span>
       </div>
 
-      {/* SVG pattern def: diagonal hatch used to mark CUTTING segments */}
       <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true">
         <defs>
           <pattern id="cutHatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">

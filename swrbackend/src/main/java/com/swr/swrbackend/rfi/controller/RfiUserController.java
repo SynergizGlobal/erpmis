@@ -18,10 +18,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.swr.swrbackend.entity.User;
 import com.swr.swrbackend.rfi.dto.UserDTO;
 import com.swr.swrbackend.rfi.dto.UserProfileDTO;
 import com.swr.swrbackend.rfi.dto.UserUpdateDTO;
 import com.swr.swrbackend.rfi.repository.RfiSwrUserRepository;
+import com.swr.swrbackend.rfi.service.RFIService;
 import com.swr.swrbackend.rfi.service.UserService;
 
 import lombok.RequiredArgsConstructor;
@@ -39,6 +41,9 @@ public class RfiUserController {
 	@Autowired
 	private final UserService userService;
 	
+	@Autowired
+	private final RFIService rfiService;	
+	
 	private final RfiSwrUserRepository userRepository;
 	
 	@Value("${rfi.dsc.storage-path}")
@@ -50,6 +55,11 @@ public class RfiUserController {
             .map(user -> new UserDTO(user.getUserId(), user.getUserName()))
             .collect(Collectors.toList());
     }
+	
+	@GetMapping("/work-representatives")
+	public ResponseEntity<List<User>> getWorkRepresentatives() {
+	    return ResponseEntity.ok(userService.getWorkInspectionRepresentatives());
+	}
 	
 	@GetMapping("/profile/{userId}")
 	public ResponseEntity<?> getUserProfile(@PathVariable String userId) {

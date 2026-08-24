@@ -73,7 +73,9 @@ public class RFIInspectionChecklistServicImpl implements RFIInspectionChecklistS
 	                // ➕ Create new
 	                checklist = new RFIChecklistItem();
 	                checklist.setRfi(inspection);
+	                checklist.setEnclosureIdFk(dto.getEnclosureId());
 	                checklist.setEnclosureName(dto.getEnclosureName());
+	                checklist.setRfiDescriptionIdFk(dto.getRfiDescriptionId());
 	                checklist.setRfiDescription(dto.getRfiDescription());
 	                checklist.setUploadedby(deptFk);
 	                checklist.setChecklistDescription(description);

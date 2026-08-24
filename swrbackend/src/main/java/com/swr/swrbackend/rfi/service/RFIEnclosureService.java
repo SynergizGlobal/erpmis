@@ -7,6 +7,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.swr.swrbackend.rfi.dto.EnclosureFileDto;
 import com.swr.swrbackend.rfi.dto.InspectionStatus;
 import com.swr.swrbackend.rfi.dto.RFIInspectionAutofillDTO;
+import com.swr.swrbackend.rfi.dto.RfiEnclosureDTO;
 import com.swr.swrbackend.rfi.dto.TestType;
 
 public interface RFIEnclosureService {
@@ -28,7 +29,12 @@ public interface RFIEnclosureService {
 
 
 
-	void deleteSingleFile(Long id, String deptFk);
+    void deleteSingleFile(
+            Long enclosureUploadedFileId,
+            String deptFk
+    );
+    
+	public List<RfiEnclosureDTO> getRfiEnclosures(String rfiCategory);
 
 
 

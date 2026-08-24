@@ -294,13 +294,13 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 		      </li>
 
 		      <li>
-		        <NavLink to="rfi/creatematerialrfi">
+		        <NavLink to="rfi/material">
 		          Create Material RFI
 		        </NavLink>
 		      </li>
 
 		      <li>
-		        <NavLink to="/rfi/work">
+		        <NavLink to="/rfi/workrfilist">
 		          Create Work RFI
 		        </NavLink>
 		      </li>
@@ -324,7 +324,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 		      </li>
 
 		      <li>
-		        <NavLink to="/rfi/rfi-log-List">
+		        <NavLink to="/rfi-log-List">
 		          RFI Log
 		        </NavLink>
 		      </li>
@@ -373,8 +373,14 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 		        </NavLink>
 		      </li>
 
+          <li>
+		        <NavLink to="mail/sentmail">
+		          Sent Mail
+		        </NavLink>
+		      </li>
+
 		      <li>
-		        <NavLink to="mail/draft">
+		        <NavLink to="mail/drafts">
 		          Draft
 		        </NavLink>
 		      </li>
@@ -385,11 +391,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 		        </NavLink>
 		      </li>
 
-		      <li>
-		        <NavLink to="mail/important">
-		          Important
-		        </NavLink>
-		      </li>
+		      
 
 		    </ul>
 		  )}

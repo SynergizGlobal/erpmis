@@ -1,5 +1,6 @@
 package com.swr.swrbackend.rfi.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -18,4 +19,10 @@ public interface RfiSwrUserRepository extends JpaRepository<User, String> {
 	    @Query(value = "SELECT user_name FROM \"user\" WHERE user_id = :userId", nativeQuery = true)
 	    public String findUserNameByUserId(@Param("userId") String userId);
 
+	    @Query(value = "SELECT u.* " +
+	            "FROM user_permissions up " +
+	            "LEFT JOIN \"user\" u ON u.user_id = up.user_id " +
+	            "WHERE up.permission_type = 'work' AND up.can_inspect = true",
+	    nativeQuery = true)
+	List<User> findWorkInspectionRepresentatives();
 	}

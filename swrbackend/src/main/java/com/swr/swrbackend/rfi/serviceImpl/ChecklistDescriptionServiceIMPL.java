@@ -2,21 +2,28 @@ package com.swr.swrbackend.rfi.serviceImpl;
 
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.swr.swrbackend.rfi.constants.InspectionWorkFlowStatus;
+import com.swr.swrbackend.rfi.dto.BulkChecklistDescriptionDto;
+import com.swr.swrbackend.rfi.dto.BulkChecklistDescriptionResponse;
 import com.swr.swrbackend.rfi.dto.CheckListDescriptionDto;
 import com.swr.swrbackend.rfi.dto.CheckListResponse;
 import com.swr.swrbackend.rfi.dto.ChecklistDTO;
 import com.swr.swrbackend.rfi.dto.ChecklistItemsDTO;
 import com.swr.swrbackend.rfi.dto.ChecklistProjection;
-import com.swr.swrbackend.rfi.entity.ChecklistDescription;
 import com.swr.swrbackend.rfi.dto.ChecklistResponseDTO;
+import com.swr.swrbackend.rfi.dto.EnclosureChecklistDescriptionProjection;
+import com.swr.swrbackend.rfi.entity.ChecklistDescription;
 import com.swr.swrbackend.rfi.entity.RFIChecklistItem;
 import com.swr.swrbackend.rfi.entity.RfiEnclosureMaster;
 import com.swr.swrbackend.rfi.repository.ChecklistDescriptionRepository;
@@ -47,6 +54,161 @@ public class ChecklistDescriptionServiceIMPL {
 
         return descriptionRepository.findAllChecklistDescriptionByEnclosureMastersId(id);
     }
+    
+    
+    @Transactional
+    public BulkChecklistDescriptionResponse saveBulkChecklistDescriptions(
+            Long masterId,
+            BulkChecklistDescriptionDto dto) {
+
+        RfiEnclosureMaster enclosureMaster =
+                masterRepository.findById(masterId)
+                        .orElseThrow(() ->
+                                new EntityNotFoundException(
+                                        "Checklist id not found"
+                                )
+                        );
+
+        if (dto == null
+                || dto.checklistDescriptions() == null
+                || dto.checklistDescriptions().isEmpty()) {
+
+            throw new IllegalArgumentException(
+                    "At least one checklist description is required."
+            );
+        }
+
+        /*
+         * Clean input values.
+         */
+        List<String> checklistDescriptions =
+                dto.checklistDescriptions()
+                        .stream()
+                        .filter(Objects::nonNull)
+                        .map(String::trim)
+                        .filter(value -> !value.isEmpty())
+                        .toList();
+
+        if (checklistDescriptions.isEmpty()) {
+
+            throw new IllegalArgumentException(
+                    "At least one valid checklist description is required."
+            );
+        }
+
+        /*
+         * Remove duplicates entered in the same request.
+         *
+         * Keeps the first entered value.
+         */
+        Map<String, String> uniqueMap =
+                checklistDescriptions.stream()
+                        .collect(Collectors.toMap(
+                                value -> value.toLowerCase(),
+                                value -> value,
+                                (existing, duplicate) -> existing,
+                                LinkedHashMap::new
+                        ));
+
+        List<String> uniqueChecklistDescriptions =
+                new ArrayList<>(
+                        uniqueMap.values()
+                );
+
+        /*
+         * Normalize values for DB comparison.
+         */
+        List<String> normalizedDescriptions =
+                uniqueChecklistDescriptions
+                        .stream()
+                        .map(String::toLowerCase)
+                        .toList();
+
+        /*
+         * Find descriptions which already exist
+         * for this enclosure master.
+         */
+        List<ChecklistDescription> existingDescriptions =
+                descriptionRepository
+                        .findExistingChecklistDescriptions(
+                                masterId,
+                                normalizedDescriptions
+                        );
+
+        Set<String> existingDescriptionSet =
+                existingDescriptions
+                        .stream()
+                        .map(
+                                ChecklistDescription
+                                        ::getChecklistDescription
+                        )
+                        .filter(Objects::nonNull)
+                        .map(String::trim)
+                        .map(String::toLowerCase)
+                        .collect(Collectors.toSet());
+
+        /*
+         * Identify duplicates.
+         */
+        List<String> duplicateChecklistDescriptions =
+                uniqueChecklistDescriptions
+                        .stream()
+                        .filter(value ->
+                                existingDescriptionSet.contains(
+                                        value.toLowerCase()
+                                )
+                        )
+                        .toList();
+
+        /*
+         * Save only new checklist descriptions.
+         */
+        List<ChecklistDescription> newChecklistDescriptions =
+                uniqueChecklistDescriptions
+                        .stream()
+                        .filter(value ->
+                                !existingDescriptionSet.contains(
+                                        value.toLowerCase()
+                                )
+                        )
+                        .map(value -> {
+
+                            ChecklistDescription checklistDescription =
+                                    new ChecklistDescription();
+
+                            checklistDescription
+                                    .setChecklistDescription(
+                                            value
+                                    );
+
+                            checklistDescription
+                                    .setEnclosureMasters(
+                                            enclosureMaster
+                                    );
+
+                            return checklistDescription;
+
+                        })
+                        .toList();
+
+        List<ChecklistDescription> savedChecklistDescriptions =
+                new ArrayList<>();
+
+        if (!newChecklistDescriptions.isEmpty()) {
+
+            savedChecklistDescriptions =
+                    descriptionRepository.saveAll(
+                            newChecklistDescriptions
+                    );
+        }
+
+        return new BulkChecklistDescriptionResponse(
+                savedChecklistDescriptions,
+                duplicateChecklistDescriptions
+        );
+    }
+    
+    
 
     @Transactional
     public List<ChecklistDescription> update(Long id, CheckListDescriptionDto dto) {
@@ -66,8 +228,10 @@ public class ChecklistDescriptionServiceIMPL {
     }
 
     @Transactional(readOnly = true)
-    public List<ChecklistDescription> findAllByEn(Long id) {
-        return descriptionRepository.findAllChecklistDescriptionByEnclosureMastersId(id);
+    public List<EnclosureChecklistDescriptionProjection> findAllByEn(Long id) {
+
+        return checklistItemRepository
+                .findAllChecklistDescriptionByEnclosureMastersId(id);
     }
 
 
@@ -80,7 +244,6 @@ public class ChecklistDescriptionServiceIMPL {
                         proj.getId(),
                         proj.getEnclosername(),
                         proj.getAction(),
-                        proj.getChecklisttitle(),
                         proj.getChecklistDescription()
                 ))
                 .collect(Collectors.toList());
@@ -111,7 +274,7 @@ public class ChecklistDescriptionServiceIMPL {
                     byChecklistDescription.stream().filter(item -> item.getChecklistDescription().getId().equals(res.getChecklistDescId()))
                             .findFirst().orElse(null);
             if(matchedItem != null) {
-            	res.setEnclosureName(matchedItem.getEnclosureName());
+//            	res.setEnclosureName(matchedItem.getEnclosureName());
                 res.setEngineerStatus(matchedItem.getEngineerStatus());
                 res.setContractorStatus(matchedItem.getContractorStatus());
                 res.setContractorRemarks(matchedItem.getContractorRemark());

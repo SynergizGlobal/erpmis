@@ -1,9 +1,10 @@
 // formationService.js
 // Thin wrapper around the 4 endpoints FormationController.java exposes
-// (same shapes as the old serve_swr.py prototype, now served by your
-// Spring Boot app):
-//   GET /api/p02        -> { source, project, bridges[], formation[], earthwork[] }
-//   GET /api/earthwork   -> just the earthwork[] array
+// (same shapes as the updated view-only serve_swr.py prototype, now served
+// by your Spring Boot app):
+//   GET /api/p02        -> { source, project, bridges[], formation[], earthwork[],
+//                            incomplete[], incompleteCount, sections[] }
+//   GET /api/earthwork   -> just the earthwork[] array (flat {kind,fromM,toM,layers,qty,pct})
 //   GET /api/bridges     -> [{ id, name, type, cls, ncomp, pct }]
 //   GET /api/bridge?s=<structure name> -> { structure, type, cls, project, components[] }
 import axios from "axios";
@@ -12,15 +13,22 @@ import { API_BASE_URL } from "../../../config";
 const client = axios.create({
   baseURL: API_BASE_URL,
   headers: { "Cache-Control": "no-cache" },
+  timeout: 15000, // was unset -> a hung request (backend down, bad route, silent CORS
+                  // failure) spun forever with no error surfaced, ever. Now it fails
+                  // loud after 15s instead of leaving the UI stuck on "Loading...".
 });
 
-export async function getFormationData() {
-  const { data } = await client.get("/api/p02");
+export async function getFormationData(projectId) {
+  const { data } = await client.get("/api/p02", {
+    params: projectId ? { project: projectId } : undefined,
+  });
   return data; // { source, project, bridges, formation, earthwork }
 }
 
-export async function getEarthwork() {
-  const { data } = await client.get("/api/earthwork");
+export async function getEarthwork(projectId) {
+  const { data } = await client.get("/api/earthwork", {
+    params: projectId ? { project: projectId } : undefined,
+  });
   return data;
 }
 

@@ -356,3 +356,26 @@
 		flex-direction: column;
 	}
 }
+
+.table-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	width: 100%;
+	margin-bottom: 15px;
+}
+
+.left-align {
+	display: flex;
+	justify-content: flex-start;
+	flex: 1;
+}
+
+.right-align {
+	display: flex;
+	justify-content: flex-end;
+	flex: 1;
+}
+.section-heading {
+    text-align: center;
+}

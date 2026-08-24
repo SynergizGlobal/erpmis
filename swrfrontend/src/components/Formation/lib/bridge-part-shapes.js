@@ -164,17 +164,33 @@ export const PART_SHAPES = {
       holder.add(ww); holder.position.set(0, baseY, s * (d / 2 - 0.3)); holder.rotation.y = s * 0.6; g.add(holder);
     }
     return g; },
-  return_wall(M, o = {}) { const g = new THREE.Group(), l = o.l || 9, h = o.h || 5, t = o.t || 0.6, fH = 0.9;
-    box(g, M.PIER, l + 0.6, fH, t + 1.4, 0, fH / 2, 0);                            // footing slab
-    const l2 = l / 2, hLow = h * 0.42, S = new THREE.Shape();                       // SLOPED top: tall at -x end, sloping straight down to the +x end
-    S.moveTo(-l2, 0); S.lineTo(l2, 0); S.lineTo(l2, hLow); S.lineTo(-l2, h); S.closePath();
-    const ge = new THREE.ExtrudeGeometry(S, { depth: t, bevelEnabled: false }); ge.translate(0, 0, -t / 2);
-    const wall = sh(new THREE.Mesh(ge, M.PIER)); wall.position.y = fH; g.add(wall);
+  // RETURN wall — the BASE under the wing: a low strip running OUTWARD along the road, with a small 90° nib at the far end
+  return_wall(M, o = {}) { const g = new THREE.Group(), w = o.w || 6, W = o.W || 8, baseH = 0.9, t = o.t || 0.5, rl = w * 1.7;   // rl matches the wing wall length
+    const nib = (o.nib != null ? o.nib : 1), nibH = o.nibH || 1.6, nibLen = o.nibLen || 1.6, nibDir = (o.nibDir != null ? o.nibDir : 1);
+    for (const s of [-1, 1]) {
+      const holder = new THREE.Group();
+      box(holder, M.PIER, rl, baseH, t + 0.4, -rl / 2, baseH / 2, 0);              // base slab UNDER the wing (0 → -rl, full length)
+      if (nib) box(holder, M.PIER, t, nibH, nibLen, -rl, nibH / 2, nibDir * s * nibLen / 2);   // upturned tip at the outer end
+      holder.position.set(0, 0, s * (W / 2 - 0.3)); holder.rotation.y = s * 0.7; g.add(holder);   // SAME z + splay as the wing
+    }
     return g; },
-  bearing(M, o = {}) { const g = new THREE.Group(), s = o.s || 1.5;
-    box(g, M.CAP, s * 1.4, 0.5, s * 1.4, 0, 0.25, 0);
-    for (let i = 0; i < 3; i++) box(g, i === 1 ? M.STEEL : M.BEAR, s, 0.16, s, 0, 0.6 + i * 0.18, 0);
-    box(g, M.STEEL, s * 0.95, 0.06, s * 0.95, 0, 0.6 + 3 * 0.18, 0);
+  // wing / dirt wall — two trapezoidal walls that SPLAY OUTWARD from the abutment (retain the approach fill)
+  wing_wall(M, o = {}) { const g = new THREE.Group(), H = o.h || 5, w = o.w || 6, W = o.W || 8;
+    for (const s of [-1, 1]) {
+      const rl = w * 1.7, holder = new THREE.Group(), ww = trapezWall(M, rl, H, 0.5);
+      ww.position.x = -rl / 2;                                                       // tall end at the pivot, sloping down going outward
+      holder.add(ww); holder.position.set(0, 0, s * (W / 2 - 0.3)); holder.rotation.y = s * 0.7; g.add(holder);
+    }
+    return g; },
+  // approach slab — a flat RCC slab on the approach side, at deck level
+  approach_slab(M, o = {}) { const g = new THREE.Group(), W = o.W || 8, len = o.len || 4.5, th = 0.35;
+    box(g, M.DECK, len, th, W + 0.4, 0, th / 2, 0);
+    box(g, M.PIER, len, 0.35, W + 0.9, 0, -0.2, 0);                                  // ballast wall / bed under the slab
+    return g; },
+  bearing(M, o = {}) { const g = new THREE.Group(), s = o.s || 1.5;   // thin pad (~0.4 m) so the girder sits ON it
+    box(g, M.CAP,   s * 1.3,  0.16, s * 1.3,  0, 0.08, 0);            // pedestal on the cap
+    box(g, M.BEAR,  s,        0.16, s,        0, 0.24, 0);            // elastomeric bearing
+    box(g, M.STEEL, s * 0.95, 0.06, s * 0.95, 0, 0.35, 0);           // top plate (~0.4 total)
     return g; },
 
   // SUPERSTRUCTURE
@@ -266,13 +282,29 @@ export const PART_SHAPES = {
       g.add(haunchPrism(m, D.len, D.haunch, cx + D.cw / 2, yT, -1, -1)); } return g; },
   box_top_slab(M, o = {}) { const g = new THREE.Group(), m = o.mat || M.CONC, D = boxDims(o);
     box(g, m, D.len, D.wallT, D.OW, 0, D.wallT + D.ch + D.wallT / 2, 0); return g; },                    // top slab
-  box_return_wall(M, o = {}) { const g = new THREE.Group(), m = o.mat || M.PIER, D = boxDims(o), rl = D.OH, h = D.OH * 0.95, t = 0.4;
-    for (const sx of [1, -1]) for (const sz of [1, -1]) {                                               // return walls at BOTH openings & BOTH sides, splaying OUTWARD
-      const S = new THREE.Shape(); S.moveTo(0, 0); S.lineTo(rl, 0); S.lineTo(rl, h * 0.4); S.lineTo(0, h); S.closePath();  // tall at the box, sloping down going outward
+  // RETURN walls — turn 90° to the box: run ACROSS (perpendicular) at each opening, sticking out sideways
+  // RETURN wall — the BASE under each wing: a low strip splayed out with the wing, plus a small 90° nib at the far end
+  box_return_wall(M, o = {}) { const g = new THREE.Group(), m = o.mat || M.PIER, D = boxDims(o), rl = D.OH, baseH = 0.7, t = 0.4;
+    const nib = (o.nib != null ? o.nib : 1), nibH = o.nibH || 1.6, nibLen = o.nibLen || 1.6;
+    const dirs = o.nibDirs || [1, 1, -1, -1];    // baked per-corner tip dirs (from part builder)
+    let i = 0;
+    for (const sx of [1, -1]) for (const sz of [1, -1]) {
+      const holder = new THREE.Group();
+      box(holder, m, rl, baseH, t, rl / 2, baseH / 2, 0);          // low base strip under the wing (runs outward)
+      const dir = (dirs[i] != null ? dirs[i] : -1); i++;
+      if (nib) box(holder, m, t, nibH, nibLen, rl, nibH / 2, dir * sz * nibLen / 2);   // 90° tip; each corner in/out independently
+      holder.position.set(sx * D.len / 2, 0, sz * (D.OW / 2)); holder.rotation.y = (sx > 0 ? 0 : Math.PI) + (-sx * sz * 0.7); g.add(holder);
+    }
+    return g; },
+  // WING walls — SPLAYED panels flaring outward from each corner (retain the approach fill)
+  box_wing_wall(M, o = {}) { const g = new THREE.Group(), m = o.mat || M.PIER, D = boxDims(o), rl = D.OH, h = D.OH * 0.9, t = 0.4;
+    for (const sx of [1, -1]) for (const sz of [1, -1]) {
+      const S = new THREE.Shape(); S.moveTo(0, 0); S.lineTo(rl, 0); S.lineTo(rl, 1.6); S.lineTo(0, h); S.closePath();   // wing END height = tip height (1.6), so they meet
       const ge = new THREE.ExtrudeGeometry(S, { depth: t, bevelEnabled: false }); ge.translate(0, 0, -t / 2);
       const holder = new THREE.Group(); holder.add(sh(new THREE.Mesh(ge, m)));
-      holder.position.set(sx * D.len / 2, 0, sz * (D.OW / 2)); holder.rotation.y = (sx > 0 ? 0 : Math.PI) + (-sx * sz * 0.6); g.add(holder);
-    } return g; },
+      holder.position.set(sx * D.len / 2, 0, sz * (D.OW / 2)); holder.rotation.y = (sx > 0 ? 0 : Math.PI) + (-sx * sz * 0.7); g.add(holder);
+    }
+    return g; },
   box_assembled(M, o = {}) { const g = new THREE.Group(), c = o.colors || { found: M.PIER, bottom: M.CONC, side: M.CONC, mid: M.CONC, topHaunch: M.CONC, topSlab: M.CONC, returnWall: M.PIER };
     g.add(PART_SHAPES.box_open_foundation(M, { ...o, mat: c.found }));
     g.add(PART_SHAPES.box_bottom(M, { ...o, mat: c.bottom }));

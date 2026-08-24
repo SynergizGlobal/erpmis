@@ -1,5 +1,6 @@
 package com.swr.swrbackend.rfi.service;
 
+import java.util.List;
 import java.util.Optional;
 
 import com.swr.swrbackend.entity.User;
@@ -19,5 +20,7 @@ public interface UserService {
 	 boolean saveUserSignature(String userId, String eSignResponse, String signerName);
 	 
 	 public Optional<User> findById(String userId);
+
+	 List<User> getWorkInspectionRepresentatives();
 
 }

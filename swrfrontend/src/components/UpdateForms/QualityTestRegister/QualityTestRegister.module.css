@@ -1,0 +1,744 @@
+.container {
+  background-color: #f9f9f9;
+  border-radius: 8px;
+}
+
+.actionButtons {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.filterRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 20px;
+  align-items: end;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  padding: 24px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.filterRow select {
+  padding: 6px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  min-width: 120px;
+}
+
+.filterRow input {
+  padding: 6px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  min-width: 120px;
+}
+
+.templateDownloadSection {
+  position: relative;
+  display: inline-block;
+}
+
+.templateDownloadBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: #fff; /* white text like other buttons */
+  cursor: pointer;
+  position: relative;
+  white-space: nowrap;
+}
+
+.templateDownloadSectionPopup {
+  display: none;
+  position: absolute;
+  top: calc(100% + 0px);
+  right: 0;
+  padding-top: 4px;
+  z-index: 200;
+}
+/* Hide list by default */
+.templateDownloadList {
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  min-width: 220px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+/* Show list on hover of the parent button */
+.templateDownloadBtn:hover .templateDownloadSectionPopup {
+  display: block;
+}
+
+.templateDownloadList li a {
+  display: block;
+  padding: 10px 16px;
+  font-size: 13px;
+  color: #444;
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: 0;
+}
+
+.templateDownloadList li a:hover {
+  background-color: #f5f5f5;
+  color: #000;
+  border-radius: 0;
+}
+
+/* Divider between items */
+.templateDownloadList li + li {
+  border-top: 1px solid #eee;
+}
+
+.container {
+  background-color: #f9f9f9;
+  border-radius: 8px;
+}
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--primary-color);
+  color: #fff;
+  padding: 10px 20px;
+  border-radius: 6px;
+}
+
+.actions button {
+  margin-left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.filterRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 20px;
+  align-items: end;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  padding: 24px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.filterRow select {
+  padding: 6px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  min-width: 120px;
+}
+
+.tableWrapper {
+  margin-top: 20px;
+  background: #fff;
+  overflow-x: auto;
+}
+
+.projectTable {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 0px;
+}
+
+.projectTable th {
+  background: var(--primary-color);
+  color: white;
+  padding: 12px;
+  text-align: left;
+  white-space: normal;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  line-height: 1.4;
+  min-width: 80px;
+}
+
+.projectTable td {
+  padding: 8px;
+  border-bottom: 1px solid #ddd;
+}
+
+.projectTable tr:nth-child(even) {
+  background: #f4f7ff;
+}
+
+@media (max-width: 992px) {
+  .filterRow {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 20px;
+  }
+  .projectTable thead tr th {
+    min-width: 100px;
+  }
+  .filterOptions {
+    flex: 0 0 46%;
+  }
+}
+
+/* -------------------------
+  Table Top Row (Search + Entries)
+------------------------- */
+.tableTopRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.entriesSection {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.entriesSelect {
+  padding: 5px 12px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+/* -------------------------
+  Search Bar
+------------------------- */
+.searchWrapper {
+  position: relative;
+}
+
+.searchWrapper {
+  position: relative;
+}
+
+.searchInput {
+  padding: 8px 40px 8px 15px;
+  border-radius: 20px;
+  border: 1px solid #ccc;
+  outline: none;
+  width: 240px;
+}
+
+.searchIcon {
+  position: absolute;
+  right: 12px;
+  top: 7px;
+  font-size: 18px;
+  color: #2e3a71;
+}
+
+.clear-icon {
+  position: absolute;
+  right: 10px;
+  top: 7px;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+/* ------- Pagination ------- */
+.paginationBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.paginationBtns {
+  display: flex;
+  gap: 8px;
+}
+
+.paginationBtns button {
+  padding: 6px 12px;
+  border: 1px solid #bbb;
+  background: #fff;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.activePage {
+  background: #2e3a71 !important;
+  color: white !important;
+}
+
+@media (max-width: 992px) {
+  .filterRow {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 20px;
+  }
+  .projectTable thead tr th {
+    min-width: 100px;
+  }
+  .filterOptions {
+    flex: 0 0 46%;
+  }
+  input {
+    min-width: auto !important;
+  }
+}
+
+.searchBox {
+  display: flex;
+  align-items: center;
+  margin-left: auto; /* pushes it to the right within the flex row */
+  width: 220px; /* was likely full-width or ~350px before */
+}
+
+.searchInputSmall {
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-bottom: 2px solid #c0392b; /* matches the red underline in screenshot 3 */
+  font-size: 0.85rem;
+}
+
+.searchInputSmall:focus {
+  outline: none;
+  border-bottom-color: #a93226;
+}
+
+/* Action buttons in table */
+.actionButtons {
+  display: flex;
+  gap: 6px;
+}
+
+.actionButtons button {
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.noRecords {
+  text-align: center;
+  padding: 20px;
+  color: #666;
+  font-style: italic;
+}
+
+/* Table cell alignment */
+.projectTable th,
+.projectTable td {
+  text-align: left;
+  vertical-align: middle;
+}
+
+.projectTable td {
+  white-space: nowrap;
+}
+
+.projectTable th {
+  background: var(--primary-color);
+  color: white;
+  padding: 12px;
+  font-weight: 600;
+  font-size: 13px;
+  white-space: normal;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  line-height: 1.4;
+  min-width: 80px;
+  vertical-align: middle;
+}
+
+.projectTable td {
+  padding: 10px;
+  font-size: 13px;
+}
+
+.receiptId {
+  font-weight: 600;
+  color: #2e3a71;
+}
+
+/* Contract cell styling */
+.contractCell {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Material cell styling */
+.materialCell {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Batch/Lot No cell styling */
+.batchLotNoCell {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Quantity received cell */
+.qtyReceivedCell {
+  text-align: right;
+  font-family: monospace;
+}
+
+/* Unit cell */
+.unitCell {
+  text-align: center;
+}
+
+/* Engineer Status - Gradient Tags */
+.statusApproved {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: white;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-block;
+  box-shadow: 0 2px 4px rgba(16, 185, 129, 0.3);
+}
+
+.statusPending {
+  background: linear-gradient(135deg, #fde68a 0%, #fcd34d 100%);
+  color: #92620a;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-block;
+  box-shadow: 0 2px 4px rgba(252, 211, 77, 0.3);
+}
+
+.statusReturned {
+  background: linear-gradient(135deg, #fb923c 0%, #ea580c 100%);
+  color: white;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-block;
+  box-shadow: 0 2px 4px rgba(251, 146, 60, 0.3);
+}
+
+.statusNCRRaised {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: white;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-block;
+  box-shadow: 0 2px 4px rgba(239, 68, 68, 0.3);
+}
+
+.statusNotStarted {
+  background: linear-gradient(135deg, #9ca3af 0%, #6b7280 100%);
+  color: white;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-block;
+  box-shadow: 0 2px 4px rgba(156, 163, 175, 0.3);
+}
+
+/* Contract Status - Gradient Tags */
+.contractStatusSubmitted {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  color: white;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-block;
+  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);
+}
+
+.contractStatusNotStarted {
+  background: linear-gradient(135deg, #d1d5db 0%, #9ca3af 100%);
+  color: white;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-block;
+  box-shadow: 0 2px 4px rgba(209, 213, 219, 0.3);
+}
+
+.contractStatusPending {
+  background: linear-gradient(135deg, #fde68a 0%, #fcd34d 100%);
+  color: #92620a;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-block;
+  box-shadow: 0 2px 4px rgba(252, 211, 77, 0.3);
+}
+
+.filterRow button {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Enhanced Filter Styling */
+.filterOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 180px;
+}
+
+.filterOptions label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 4px;
+}
+
+.filterOptions select,
+.filterOptions input {
+  padding: 12px 16px;
+  border: 2px solid #e5e7eb;
+  border-radius: 8px;
+  font-size: 14px;
+  background: white;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.filterOptions select:focus,
+.filterOptions input:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.filterOptions select:hover,
+.filterOptions input:hover {
+  border-color: #d1d5db;
+}
+
+/* Clear Button Styling */
+.filterRow button {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  color: white;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 4px rgba(239, 68, 68, 0.2);
+  white-space: nowrap;
+  min-height: 48px;
+}
+
+.filterRow button:hover {
+  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+  box-shadow: 0 4px 8px rgba(239, 68, 68, 0.3);
+  transform: translateY(-1px);
+}
+
+.filterRow button:active {
+  transform: translateY(0);
+}
+
+/* Page Title Styling */
+.pageTitle {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  color: #1f2937;
+  letter-spacing: -0.025em;
+}
+
+/* Action Buttons Styling */
+.actionButtons button {
+  padding: 12px 20px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.2);
+}
+
+.actionButtons button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(59, 130, 246, 0.3);
+}
+
+/* Search Bar Improvements */
+.searchBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: white;
+  padding: 16px 20px;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  margin-bottom: 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.showEntriesCount {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  color: #6b7280;
+  font-weight: 500;
+}
+
+.showEntriesCount select {
+  padding: 8px 12px;
+  border: 2px solid #e5e7eb;
+  border-radius: 6px;
+  font-size: 14px;
+  background: white;
+}
+
+/* Search Box Enhanced Styling */
+.searchBox {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-width: 300px;
+}
+
+.searchBox input {
+  width: 100%;
+  padding: 12px 48px 12px 16px;
+  border: 2px solid #e5e7eb;
+  border-radius: 25px;
+  font-size: 14px;
+  background: white;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.searchBox input:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.searchBox input::placeholder {
+  color: #9ca3af;
+}
+
+.searchBox button {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  z-index: 2;
+}
+
+.searchBox button:hover {
+  color: #3b82f6;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .filterRow {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .pageHeadContainer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+
+  .searchBar {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .searchBox {
+    min-width: auto;
+  }
+}
+
+/* Enhanced Table Styling */
+.table-responsive {
+  background: white;
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+}
+
+.projectTable {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+}
+
+.projectTable th {
+  background: var(--primary-color);
+  color: white;
+  padding: 12px;
+  font-weight: 600;
+  font-size: 13px;
+  white-space: normal;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  line-height: 1.4;
+  min-width: 80px;
+  vertical-align: middle;
+}
+
+.projectTable td {
+  padding: 14px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid #f3f4f6;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.projectTable tr:nth-child(even) {
+  background: #f9fafb;
+}
+
+.projectTable tr:hover {
+  background: #f3f4f6;
+  transition: background-color 0.2s ease;
+}
+
+/* Container Background */
+.container {
+  background-color: #f9f9f9;
+}

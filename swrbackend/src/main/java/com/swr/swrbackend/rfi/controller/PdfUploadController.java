@@ -3,9 +3,11 @@ package com.swr.swrbackend.rfi.controller;
 import java.awt.Color;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -13,13 +15,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,18 +30,22 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.swr.swrbackend.rfi.constants.ESignStatus;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.repository.RFIRepository;
+
+import lombok.RequiredArgsConstructor;
+
+
 
 
 
 @RestController
 @RequestMapping("/rfi")
+@RequiredArgsConstructor
 public class PdfUploadController {
 	
-	@Autowired
-	RFIRepository rfiRepository;
+	
+	private final RFIRepository rfiRepository;
 
     @Value("${rfi.pdf.storage-path}")
     private String pdfStoragePath;
@@ -60,20 +66,64 @@ public class PdfUploadController {
         }
 
         String safeRfiId = rfiId.replaceAll("[^a-zA-Z0-9_-]", "_");
-        Path filePath = dirPath.resolve(safeRfiId + ".pdf");
+        Path finalPath = dirPath.resolve(safeRfiId + ".pdf");
 
-        System.out.println("Saving PDF to: " + filePath.toAbsolutePath());
-        System.out.println("Directory writable? " + Files.isWritable(dirPath));
+        // Write to a unique temp file first — avoids colliding with any lock
+        // on the final filename, and avoids partial/corrupt files if the
+        // write is interrupted midway.
+        Path tempPath = dirPath.resolve(safeRfiId + "_" + UUID.randomUUID() + ".tmp");
 
-        try {
-            pdfFile.transferTo(filePath.toFile());
-        } catch (IOException e) {
-            e.printStackTrace();
-            return ResponseEntity.status(500).body("Failed to save PDF: " + e.getMessage());
+        IOException lastError = null;
+        boolean written = false;
+
+        // Retry a few times — handles transient locks from OneDrive sync,
+        // antivirus scanning, or a lingering read handle from another request.
+        for (int attempt = 1; attempt <= 3 && !written; attempt++) {
+            try {
+                pdfFile.transferTo(tempPath.toFile());
+                written = true;
+            } catch (IOException e) {
+                lastError = e;
+                System.err.println("Attempt " + attempt + " failed writing temp file: " + e.getMessage());
+                try {
+                    Thread.sleep(300L * attempt); // small backoff: 300ms, 600ms, 900ms
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                }
+            }
         }
 
-        return ResponseEntity.ok("PDF saved successfully at: " + filePath.toAbsolutePath());
+        if (!written) {
+            // Clean up any partial temp file
+            try { Files.deleteIfExists(tempPath); } catch (IOException ignored) {}
+            System.err.println("Failed to save PDF after retries: " + lastError);
+            return ResponseEntity.status(500)
+                    .body("Failed to save PDF after multiple attempts: "
+                            + (lastError != null ? lastError.getMessage() : "unknown error"));
+        }
+
+        // Move into place atomically where possible; falls back to normal move
+        // if the filesystem doesn't support atomic moves across the given paths.
+        try {
+            try {
+                Files.move(tempPath, finalPath,
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException amnse) {
+                Files.move(tempPath, finalPath, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            try { Files.deleteIfExists(tempPath); } catch (IOException ignored) {}
+            System.err.println("Failed to move temp file into place: " + e.getMessage());
+            return ResponseEntity.status(500)
+                    .body("Failed to finalize PDF save: " + e.getMessage());
+        }
+
+        return ResponseEntity.ok("PDF saved successfully at: " + finalPath.toAbsolutePath());
     }
+    
+    
+    
     private List<String> wrapText(String text, float maxWidth, PDFont font, float fontSize) throws IOException {
         List<String> lines = new ArrayList<>();
         StringBuilder currentLine = new StringBuilder();
@@ -120,7 +170,7 @@ public class PdfUploadController {
     ) throws IOException {
 
         if (pdfFile.isEmpty()) {
-            return ResponseEntity.badRequest().body("Uploaded PDF is empty.");
+            return ResponseEntity.badRequest().body("Generated PDF is empty.");
         }
 
         Long longRfiId = Long.parseLong(rfiId);
@@ -130,9 +180,7 @@ public class PdfUploadController {
         }
 
         RFI rfi = rfiOpt.get();
-        if (!rfi.getEStatus().equals(ESignStatus.CON_SUCCESS)) {
-            return ResponseEntity.badRequest().body("RFI Not Submitted By Contractor!");
-        }
+
 
         String txnId = rfi.getTxn_id();
         File pdfDir = new File(pdfStoragePath);

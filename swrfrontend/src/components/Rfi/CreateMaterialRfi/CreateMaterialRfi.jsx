@@ -1,328 +1,848 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import styles from './CreateMaterialRfi.module.css';
+import { API_BASE_URL } from "../../../config";
+import api from "../../../api/axiosInstance";
+
+
+// rfi_enclosure_master columns: id, action, encloser_name, check_list_title,
+// rfi_category. Chip label prefers check_list_title, falls back to
+// encloser_name (check_list_title is NULL for every current row in that
+// table, per the master data sample).
+// Contractor-rep API responses have been observed with several different
+// key names depending on backend/version -- same tolerant lookup used on
+// the Work RFI page.
+function getRepId(r) {
+    const id = r.userId ?? r.user_id ?? r.id ?? r.repId ?? r.rep_id ??
+        r.representativeId ?? r.representative_id ?? r.contractorRepresentativeId;
+    return id === undefined || id === null ? "" : String(id);
+}
+
+function getRepName(r) {
+    return (
+        r.userName ?? r.user_name ?? r.name ?? r.repName ?? r.rep_name ??
+        r.representativeName ?? r.representative_name ?? r.contractorRepresentativeName ??
+        getRepId(r)
+    );
+}
+
+function getEnclosureId(e) {
+    const id = e.id ?? e.enclosureId ?? e.enclosure_id ?? e.encloserId ?? e.encloser_id;
+    return id === undefined || id === null ? "" : String(id);
+}
+
+function getEnclosureLabel(e) {
+    return (
+        e.checkListTitle ?? e.check_list_title ?? e.checklist_title ??
+        e.encloserName ?? e.encloser_name ?? e.enclosure_name ??
+        getEnclosureId(e)
+    );
+}
+
+function getRfiDescriptionId(d, idx) {
+    const id = d.id ?? d.rfiDescriptionId ?? d.rfi_description_id ?? d.descriptionId ?? d.description_id;
+    if (id === undefined || id === null || id === "") {
+        // eslint-disable-next-line no-console
+        console.warn(
+            "RFI description object has no recognizable id field. Falling back to array index. Raw object:",
+            d
+        );
+        return `idx-${idx}`;
+    }
+    return String(id);
+}
+
+// inspection_sub_category rows -- ASSUMPTION: subCategoryId/subCategoryName
+// are the real column names (only item_id_fk/category_id_fk were confirmed).
+// Tolerant fallbacks included in case the real names differ slightly.
+function getMaterialId(m) {
+    const id = m.subCategoryId ?? m.sub_category_id ?? m.id;
+    return id === undefined || id === null ? "" : String(id);
+}
+
+function getMaterialLabel(m) {
+    return m.subCategoryName ?? m.sub_category_name ?? m.name ?? getMaterialId(m);
+}
+
+// Chip-style multi-select, styled via this file's own CSS module classes.
+function TagMultiSelect({ options, selectedKeys, onToggle, onClearAll, placeholder, disabled, emptyLabel }) {
+    const [open, setOpen] = useState(false);
+    const containerRef = useRef(null);
+
+    useEffect(() => {
+        function handleClickOutside(e) {
+            if (containerRef.current && !containerRef.current.contains(e.target)) {
+                setOpen(false);
+            }
+        }
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
+    }, []);
+
+    const selectedOptions = selectedKeys
+        .map(key => options.find(o => o.key === key))
+        .filter(Boolean);
+    const remainingOptions = options.filter(o => !selectedKeys.includes(o.key));
+
+    return (
+        <div ref={containerRef} className={styles.tagWrapper}>
+            <div
+                className={`${styles.tagBox} ${disabled ? styles.tagBoxDisabled : ""} ${open ? styles.tagBoxOpen : ""}`}
+                onClick={() => !disabled && setOpen(o => !o)}
+            >
+                {selectedOptions.length === 0 && (
+                    <span className={styles.tagPlaceholder}>{placeholder}</span>
+                )}
+                {selectedOptions.map(opt => (
+                    <span key={opt.key} className={styles.tagChip}>
+                        {opt.label}
+                        <span
+                            className={styles.tagChipRemove}
+                            role="button"
+                            aria-label={`Remove ${opt.label}`}
+                            onClick={e => {
+                                e.stopPropagation();
+                                if (!disabled) onToggle(opt.key);
+                            }}
+                        >
+                            ✕
+                        </span>
+                    </span>
+                ))}
+
+                <span className={styles.tagBoxControls}>
+                    {selectedOptions.length > 0 && !disabled && (
+                        <span
+                            className={styles.tagClearAll}
+                            role="button"
+                            aria-label="Clear all"
+                            onClick={e => {
+                                e.stopPropagation();
+                                onClearAll();
+                            }}
+                        >
+                            ✕
+                        </span>
+                    )}
+                    <span className={styles.tagChevron}>▾</span>
+                </span>
+            </div>
+
+            {open && !disabled && (
+                <div className={styles.tagDropdown}>
+                    {remainingOptions.length === 0 && (
+                        <div className={styles.tagDropdownEmpty}>{emptyLabel || "No more options"}</div>
+                    )}
+                    {remainingOptions.map(opt => (
+                        <div key={opt.key} className={styles.tagOption} onClick={() => onToggle(opt.key)}>
+                            {opt.label}
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
 
 export default function CreateMaterialRfi() {
-   const materialOptions = [
-    {
-      id: "1",
-      name: "Concrete",
-      items: [
-        "Cement OPC 53",
-        "River Sand",
-        "20mm Aggregate",
-        "Admixture"
-      ]
-    },
-    {
-      id: "2",
-      name: "Steel",
-      items: [
-        "Fe500 8mm",
-        "Fe500 10mm",
-        "Fe500 12mm",
-        "Fe500 16mm"
-      ]
-    },
-    {
-      id: "3",
-      name: "Electrical",
-      items: [
-        "Copper Cable",
-        "PVC Pipe",
-        "Junction Box"
-      ]
-    }
-  ];
 
-  const [form, setForm] = useState({
-    project: "",
-    contract: "",
-    item: "",
-    material: "",
-    batchNo: "",
-    location: "",
-    inspectionType: "",
-    inspectionDate: "",
-    inspectionTime: "",
-    contractorRepresentative: "",
-    description: ""
-  });
+    const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    // Following the same convention confirmed for Work RFI
+    // (/swrpmis/rfi/work?workrfiid=X) -- adjust if this page's real route
+    // uses a different param name.
+    const editingRfiId = searchParams.get("materialrfiid");
+    const [isEditMode] = useState(!!editingRfiId);
 
-  const [materialRows, setMaterialRows] = useState([]);
+    const [projects, setProjects] = useState([]);
+    const [contracts, setContracts] = useState([]);
+    const [items, setItems] = useState([]);
+    const [inspectionTypes, setInspectionTypes] = useState([]);
+    const [contractorReps, setContractorReps] = useState([]);
 
-  const handleChange = e => {
-    const { name, value } = e.target;
+    // Materials for the selected Item (inspection_sub_category, filtered to
+    // the "Materials check" category) -- a multi-select, driving the table
+    // below (one row per selected material).
+    const [materialOptions, setMaterialOptions] = useState([]);
+    const [selectedMaterials, setSelectedMaterials] = useState([]);
+    const [materialRows, setMaterialRows] = useState([]);
 
-    setForm(prev => ({
-      ...prev,
-      [name]: value
-    }));
+    const [loadingOptions, setLoadingOptions] = useState(true);
+    const [optionsError, setOptionsError] = useState("");
 
-    if (name === "material") {
-      const selected = materialOptions.find(
-        x => x.id === value
-      );
+    const [rfiDescriptions, setRfiDescriptions] = useState([]);
+    const [selectedRfiDescriptions, setSelectedRfiDescriptions] = useState([]);
 
-      if (selected) {
-        setMaterialRows(
-          selected.items.map((item, index) => ({
-            sno: index + 1,
-            material: item,
-            quantity: ""
-          }))
+    const [enclosures, setEnclosures] = useState([]);
+    const [selectedEnclosures, setSelectedEnclosures] = useState([]);
+
+    const [locatingUser, setLocatingUser] = useState(false);
+
+    const [form, setForm] = useState({
+        project: "",
+        contract: "",
+        item: "",
+        batchNo: "",
+        location: "",
+        inspectionType: "",
+        inspectionDate: "",
+        inspectionTime: "",
+        contractorRepresentative: "",
+        description: "",
+    });
+
+    const [saving, setSaving] = useState(false);
+
+    const loadInitialData = () => {
+        api.post(`${API_BASE_URL}/newActivitiesUpdate`, {}, { withCredentials: true })
+            .then(res => {
+                setProjects(res.data.projectsList || []);
+                setContracts(res.data.contractsList || []);
+            })
+            .catch(err => {
+                console.error("Error loading initial data:", err);
+                setProjects([]);
+                setContracts([]);
+            });
+    };
+
+    useEffect(() => {
+        setLoadingOptions(true);
+        setOptionsError("");
+        loadInitialData();
+        Promise.all([
+            api.get(`${API_BASE_URL}/rfi/api/inspectionItems`, { withCredentials: true }).then(r => r.data).catch(() => []),
+            api.get(`${API_BASE_URL}/rfi/api/inspectionTypes`, { withCredentials: true }).then(r => r.data).catch(() => []),
+        ])
+            .then(([itms, insTypes]) => {
+                setItems(Array.isArray(itms) ? itms : []);
+                setInspectionTypes(Array.isArray(insTypes) ? insTypes : []);
+            })
+            .catch(err => {
+                console.error("Error loading Material RFI dropdown data:", err);
+                setOptionsError("Could not load form options. Please refresh and try again.");
+            })
+            .finally(() => setLoadingOptions(false));
+    }, []);
+
+    // Contract list is scoped to the selected Project, same cascading
+    // pattern as Work RFI.
+    useEffect(() => {
+        if (!form.project) {
+            loadInitialData();
+            return;
+        }
+        api.post(
+            `${API_BASE_URL}/getContractListForProject`,
+            { project_id_fk: form.project },
+            { withCredentials: true }
+        )
+            .then(res => setContracts(res.data?.contractsList || []))
+            .catch(err => {
+                console.error("Error loading contracts:", err);
+                setContracts([]);
+            });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [form.project]);
+
+    // Materials depend on the selected Item -- inspection_sub_category
+    // filtered by item_id_fk + the "Materials check" category.
+    useEffect(() => {
+        if (!form.item) {
+            setMaterialOptions([]);
+            setSelectedMaterials([]);
+            setMaterialRows([]);
+            return;
+        }
+        api.get(`${API_BASE_URL}/rfi/api/materialsByItem`, {
+            params: { itemId: form.item },
+            withCredentials: true,
+        })
+            .then(res => setMaterialOptions(Array.isArray(res.data) ? res.data : []))
+            .catch(err => {
+                console.error("Error loading materials for item:", err);
+                setMaterialOptions([]);
+            });
+    }, [form.item]);
+
+    // Enclosures master list (rfi_enclosure_master), scoped to Material RFIs.
+    useEffect(() => {
+        fetch(`${API_BASE_URL}/rfi/api/enclosures?rfiCategory=MATERIAL`, { credentials: "include" })
+            .then(r => r.json())
+            .then(data => setEnclosures(Array.isArray(data) ? data : []))
+            .catch(() => setEnclosures([]));
+    }, []);
+
+    // Contractor representatives, same endpoint/pattern as Work RFI.
+    useEffect(() => {
+        api.get(`${API_BASE_URL}/api/work-representatives`, { withCredentials: true })
+            .then(res => {
+                const list = Array.isArray(res.data) ? res.data : (res.data?.data || []);
+                setContractorReps(list);
+            })
+            .catch(() => setContractorReps([]));
+    }, []);
+
+    // RFI Description is scoped purely by category (all Material RFI
+    // descriptions), independent of which material is selected -- fetched
+    // once on mount, not tied to selectedMaterials.
+    useEffect(() => {
+        fetch(`${API_BASE_URL}/rfi/api/rfi-descriptions-by-category?rfiCategory=MATERIAL`, { credentials: "include" })
+            .then(r => {
+                if (!r.ok) {
+                    return r.text().then(text => {
+                        throw new Error(`HTTP ${r.status}: ${text}`);
+                    });
+                }
+                return r.json();
+            })
+            .then(data => {
+                // Temporary diagnostic log -- check the browser console:
+                // does this print real description objects, an empty array,
+                // or nothing at all (meaning the fetch itself failed)?
+                console.log("Material RFI descriptions response:", data);
+                setRfiDescriptions(Array.isArray(data) ? data : []);
+            })
+            .catch(err => {
+                console.error("Error loading Material RFI descriptions:", err);
+                setRfiDescriptions([]);
+            });
+    }, []);
+
+    // Edit mode: fetch the existing RFI and pre-fill the form.
+    useEffect(() => {
+        if (!editingRfiId) return;
+
+        api.get(`${API_BASE_URL}/rfi/api/materialRfi/${editingRfiId}`, { withCredentials: true })
+            .then(res => {
+                const rfi = res.data;
+                if (!rfi) return;
+
+                const rfiDescriptionIds = rfi.rfiDescriptionList
+                    ?? (rfi.rfiDescription ? rfi.rfiDescription.split(",") : []);
+                const enclosureIds = rfi.enclosuresList
+                    ?? (rfi.enclosures ? rfi.enclosures.split(",") : []);
+
+                // materials_rfi child rows only carry a numeric material id
+                // + inspectionQuantity (no unit column exists on that table,
+                // and no item association -- so unit can't be restored, and
+                // the material's real name can't be resolved until
+                // form.item is set below and the materialsByItem fetch
+                // populates materialOptions). Set a placeholder name now;
+                // the "keep table rows in sync" effect upgrades it to the
+                // real name once materialOptions loads, while preserving
+                // the quantity set here.
+                const savedMaterials = Array.isArray(rfi.materialsRfiList) ? rfi.materialsRfiList : [];
+                const materialIds = savedMaterials.map(m => String(m.materialName));
+                setSelectedMaterials(materialIds);
+                setMaterialRows(
+                    savedMaterials.map(m => ({
+                        id: String(m.materialName),
+                        materialName: `Material #${m.materialName}`,
+                        quantity: m.inspectionQuantity !== null && m.inspectionQuantity !== undefined
+                            ? String(m.inspectionQuantity) : "",
+                        unit: "",
+                    }))
+                );
+
+                setForm(prev => ({
+                    ...prev,
+                    project: rfi.project ?? "",
+                    contract: rfi.contractId ?? "",
+                    item: rfi.item ?? "",
+                    batchNo: rfi.batchLotNo ?? "",
+                    location: rfi.location ?? "",
+                    inspectionType: rfi.inspectionType ?? "",
+                    inspectionDate: rfi.dateOfInspection ?? "",
+                    inspectionTime: rfi.timeOfInspection ?? "",
+                    contractorRepresentative: rfi.userIdOfRepresentative ?? "",
+                    description: rfi.description ?? "",
+                }));
+                setSelectedRfiDescriptions(rfiDescriptionIds);
+                setSelectedEnclosures(enclosureIds);
+            })
+            .catch(err => {
+                console.error("Error loading Material RFI for edit:", err);
+                alert("Could not load this RFI for editing.");
+            });
+    }, [editingRfiId]);
+
+    const handleRfiDescriptionToggle = (idStr) => {
+        setSelectedRfiDescriptions(prev =>
+            prev.includes(idStr) ? prev.filter(id => id !== idStr) : [...prev, idStr]
         );
-      } else {
+    };
+    const clearAllRfiDescriptions = () => setSelectedRfiDescriptions([]);
+
+    const handleEnclosureToggle = (idStr) => {
+        setSelectedEnclosures(prev =>
+            prev.includes(idStr) ? prev.filter(id => id !== idStr) : [...prev, idStr]
+        );
+    };
+    const clearAllEnclosures = () => setSelectedEnclosures([]);
+
+    const handleMaterialToggle = (idStr) => {
+        setSelectedMaterials(prev => {
+            const already = prev.includes(idStr);
+            const next = already ? prev.filter(id => id !== idStr) : [...prev, idStr];
+            return next;
+        });
+    };
+    const clearAllMaterials = () => {
+        setSelectedMaterials([]);
         setMaterialRows([]);
-      }
-    }
-  };
+    };
 
-  const handleQtyChange = (index, value) => {
-    const updated = [...materialRows];
-    updated[index].quantity = value;
-    setMaterialRows(updated);
-  };
+    // Keep the table rows in sync with the material multi-select above it.
+    // Always refresh materialName from materialOptions when a real match is
+    // found (so a saved edit's "Material #<id>" placeholder upgrades to the
+    // real name once options load), while preserving any existing
+    // quantity/unit the user (or the edit-mode prefill) already set.
+    useEffect(() => {
+        setMaterialRows(prev => {
+            const existingById = Object.fromEntries(prev.map(r => [r.id, r]));
+            return selectedMaterials.map(id => {
+                const material = materialOptions.find(m => getMaterialId(m) === id);
+                const existing = existingById[id];
+                return {
+                    id,
+                    materialName: material ? getMaterialLabel(material) : (existing?.materialName ?? id),
+                    quantity: existing?.quantity ?? "",
+                    unit: existing?.unit ?? "",
+                };
+            });
+        });
+    }, [selectedMaterials, materialOptions]);
 
-    const handleUnitChange = (index, value) => {
-    const updated = [...materialRows];
-    updated[index].unit = value;
-    setMaterialRows(updated);
-  };
+    const handleChange = e => {
+        const { name, value } = e.target;
+        setForm(prev => ({ ...prev, [name]: value }));
+    };
 
-  return (
-    <div className="card">
+    const handleQtyChange = (rowId, value) => {
+        setMaterialRows(prev =>
+            prev.map(row => (row.id === rowId ? { ...row, quantity: value } : row))
+        );
+    };
 
-      <div className="formHeading">
-        <h2 className="center-align">
-          Material RFI
-        </h2>
-      </div>
+    const handleUnitChange = (rowId, value) => {
+        setMaterialRows(prev =>
+            prev.map(row => (row.id === rowId ? { ...row, unit: value } : row))
+        );
+    };
 
-      <div className="innerPage">
+    // Live location: clicking the (empty) Location field captures the
+    // browser's current GPS position, then reverse-geocodes it into a
+    // completed address via OpenStreetMap's free Nominatim API. Falls back
+    // to raw "lat, lng" if the geocoding call fails.
+    // NOTE: Nominatim's free public endpoint is rate-limited (~1 req/sec)
+    // and its usage policy isn't meant for high-volume production use --
+    // if this form sees heavy traffic, switch to a paid geocoding provider
+    // (e.g. Google Maps Geocoding API) with a proper API key instead.
+    const handleLocationClick = () => {
+        if (form.location) return;
+        if (!navigator.geolocation) {
+            alert("Geolocation is not supported by this browser.");
+            return;
+        }
+        setLocatingUser(true);
+        navigator.geolocation.getCurrentPosition(
+            async position => {
+                const { latitude, longitude } = position.coords;
+                try {
+                    const res = await fetch(
+                        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`
+                    );
+                    const data = await res.json();
+                    const address = data?.display_name;
+                    setForm(prev => ({
+                        ...prev,
+                        location: address || `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`,
+                    }));
+                } catch (err) {
+                    console.error("Reverse geocoding failed, falling back to raw coordinates:", err);
+                    setForm(prev => ({
+                        ...prev,
+                        location: `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`,
+                    }));
+                } finally {
+                    setLocatingUser(false);
+                }
+            },
+            err => {
+                console.error("Error getting current location:", err);
+                alert("Could not capture live location. Please enter it manually.");
+                setLocatingUser(false);
+            },
+            { enableHighAccuracy: true, timeout: 10000 }
+        );
+    };
 
-        <div className="form-row">
+    const handleLocationBlur = () => {
+        // Standard blur -- the value is already committed via onChange.
+        // Placeholder for future validation if a specific format is required.
+    };
 
-          <div className="form-field">
-            <label>Project</label>
-            <select
-              name="project"
-              value={form.project}
-              onChange={handleChange}
-            >
-              <option value="">Select</option>
-              <option>P01</option>
-              <option>P02</option>
-            </select>
-          </div>
+    const resetForm = () => {
+        setForm({
+            project: "",
+            contract: "",
+            item: "",
+            batchNo: "",
+            location: "",
+            inspectionType: "",
+            inspectionDate: "",
+            inspectionTime: "",
+            contractorRepresentative: "",
+            description: "",
+        });
+        setSelectedMaterials([]);
+        setMaterialRows([]);
+        setSelectedRfiDescriptions([]);
+        setSelectedEnclosures([]);
+    };
 
-          <div className="form-field">
-            <label>Contract</label>
-            <select
-              name="contract"
-              value={form.contract}
-              onChange={handleChange}
-            >
-              <option value="">Select</option>
-              <option>Contract A</option>
-              <option>Contract B</option>
-            </select>
-          </div>
+    const handleCreate = async () => {
+        if (!form.project || !form.contract) {
+            alert("Please select Project and Contract before creating the RFI.");
+            return;
+        }
+        if (!form.item) {
+            alert("Please select an Item.");
+            return;
+        }
+        if (materialRows.length === 0) {
+            alert("Please select at least one Material.");
+            return;
+        }
+        if (selectedRfiDescriptions.length === 0) {
+            alert("Please select at least one RFI Description.");
+            return;
+        }
+        if (selectedEnclosures.length === 0) {
+            alert("Please select at least one Enclosure.");
+            return;
+        }
 
-          <div className="form-field">
-            <label>Item</label>
-            <select
-              name="item"
-              value={form.item}
-              onChange={handleChange}
-            >
-              <option value="">Select</option>
-              <option>Bridge</option>
-              <option>Station</option>
-            </select>
-          </div>
+        const payload = {
+            ...form,
+            // RFI_DTO's fields are named dateOfInspection/timeOfInspection
+            // (matching Work RFI's form field names), but this form's own
+            // state uses inspectionDate/inspectionTime -- add the correctly
+            // named keys explicitly so Jackson actually binds them, instead
+            // of silently dropping the mismatched ones via
+            // @JsonIgnoreProperties(ignoreUnknown = true).
+            dateOfInspection: form.inspectionDate,
+            timeOfInspection: form.inspectionTime,
+            materials: materialRows,
+            rfiDescriptions: selectedRfiDescriptions,
+            enclosures: selectedEnclosures,
+        };
 
-          <div className="form-field">
-            <label>Material</label>
-            <select
-              name="material"
-              value={form.material}
-              onChange={handleChange}
-            >
-              <option value="">Select</option>
+        setSaving(true);
+        try {
+            const res = isEditMode
+                ? await api.put(`${API_BASE_URL}/rfi/api/materialRfi/${editingRfiId}`, payload, { withCredentials: true })
+                : await api.post(`${API_BASE_URL}/rfi/api/materialRfi/create`, payload, { withCredentials: true });
 
-              {materialOptions.map(x => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </select>
-          </div>
+            const savedRfiId = res.data?.rfi_Id ?? res.data?.id;
+            alert(
+                savedRfiId
+                    ? `Material RFI ${savedRfiId} ${isEditMode ? "updated" : "created"} successfully.`
+                    : `Material RFI ${isEditMode ? "updated" : "created"} successfully.`
+            );
+            if (!isEditMode) {
+                resetForm();
+            }
+            // Using browser "back" instead of a guessed route -- this
+            // reliably returns the user to whichever page they actually
+            // came from (almost certainly the Material RFI list), without
+            // depending on a hardcoded URL that's never been confirmed
+            // against the app's real router config.
+            navigate(-1);
+        } catch (err) {
+            console.error(`Error ${isEditMode ? "updating" : "creating"} Material RFI:`, err);
+            if (err.response) {
+                const serverMessage =
+                    typeof err.response.data === "string"
+                        ? err.response.data
+                        : err.response.data?.message || JSON.stringify(err.response.data);
+                alert("Server error: " + serverMessage);
+            } else {
+                alert("Failed to save Material RFI. Please check your connection and try again.");
+            }
+        } finally {
+            setSaving(false);
+        }
+    };
 
-          <div className="form-field">
-            <label>Batch/Lot No.</label>
-            <input
-              name="batchNo"
-              value={form.batchNo}
-              onChange={handleChange}
-            />
-          </div>
+    const handleCancel = () => {
+        resetForm();
+    };
 
-          <div className="form-field">
-            <label>Location</label>
-            <input
-              name="location"
-              value={form.location}
-              onChange={handleChange}
-            />
-          </div>
+    return (
+        <div className="card">
 
-          <div className="form-field">
-            <label>Inspection Type</label>
-            <select
-              name="inspectionType"
-              value={form.inspectionType}
-              onChange={handleChange}
-            >
-              <option value="">Select</option>
-              <option>Visual</option>
-              <option>Lab Test</option>
-            </select>
-          </div>
+            <div className="formHeading">
+                <h2 className="center-align">
+                    {isEditMode ? "Edit Material RFI" : "Material RFI"}
+                </h2>
+            </div>
 
-          <div className="form-field">
-            <label>Date of Inspection</label>
-            <input
-              type="date"
-              name="inspectionDate"
-              value={form.inspectionDate}
-              onChange={handleChange}
-            />
-          </div>
+            <div className="innerPage">
 
-          <div className="form-field">
-            <label>Time of Inspection</label>
-            <input
-              type="time"
-              name="inspectionTime"
-              value={form.inspectionTime}
-              onChange={handleChange}
-            />
-          </div>
+                {optionsError && (
+                    <div className="center-align" style={{ color: "#b91c1c", marginBottom: 12 }}>
+                        {optionsError}
+                    </div>
+                )}
 
-          <div className="form-field">
-            <label>Contractor Representative</label>
-            <input
-              name="contractorRepresentative"
-              value={form.contractorRepresentative}
-              onChange={handleChange}
-            />
-          </div>
+                <div className="form-row">
+
+                    <div className="form-field">
+                        <label>Project</label>
+                        <select
+                            name="project"
+                            value={form.project}
+                            onChange={handleChange}
+                            disabled={loadingOptions}
+                        >
+                            <option value="">Select</option>
+                            {projects.map(p => (
+                                <option key={p.project_id ?? p.id} value={p.project_id ?? p.id}>
+                                    {p.project_name ?? p.name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="form-field">
+                        <label>Contract</label>
+                        <select
+                            name="contract"
+                            value={form.contract}
+                            onChange={handleChange}
+                            disabled={loadingOptions}
+                        >
+                            <option value="">Select</option>
+                            {contracts.map(c => (
+                                <option key={c.contract_id ?? c.id} value={c.contract_id ?? c.id}>
+                                    {c.contract_short_name ?? c.contract_name ?? c.name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="form-field">
+                        <label>Item</label>
+                        <select
+                            name="item"
+                            value={form.item}
+                            onChange={handleChange}
+                            disabled={loadingOptions}
+                        >
+                            <option value="">Select</option>
+                            {items.map(it => (
+                                <option key={it.itemId ?? it.item_id} value={it.itemId ?? it.item_id}>
+                                    {it.itemName ?? it.item_name} {it.itemCode ? `(${it.itemCode})` : ""}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="form-field">
+                        <label>Material</label>
+                        <TagMultiSelect
+                            options={materialOptions.map(m => ({
+                                key: getMaterialId(m),
+                                label: getMaterialLabel(m),
+                            }))}
+                            selectedKeys={selectedMaterials}
+                            onToggle={handleMaterialToggle}
+                            onClearAll={clearAllMaterials}
+                            placeholder="Select material(s)..."
+                            disabled={!form.item}
+                            emptyLabel={!form.item ? "Select an Item first" : "No materials available"}
+                        />
+                    </div>
+
+                    <div className="form-field">
+                        <label>Batch/Lot No.</label>
+                        <input
+                            name="batchNo"
+                            value={form.batchNo}
+                            onChange={handleChange}
+                        />
+                    </div>
+
+                    <div className="form-field">
+                        <label>
+                            Location {locatingUser && <span style={{ fontSize: 11, color: "#6b7280" }}>(locating...)</span>}
+                        </label>
+                        <input
+                            name="location"
+                            value={form.location}
+                            onChange={handleChange}
+                            onClick={handleLocationClick}
+                            onBlur={handleLocationBlur}
+                            placeholder="Click to capture live location"
+                            readOnly={locatingUser}
+                        />
+                    </div>
+
+                    <div className="form-field">
+                        <label>Inspection Type</label>
+                        <select
+                            name="inspectionType"
+                            value={form.inspectionType}
+                            onChange={handleChange}
+                            disabled={loadingOptions}
+                        >
+                            <option value="">Select</option>
+                            {inspectionTypes.map(t => (
+                                <option key={t.inspTypeId ?? t.insp_type_id} value={t.inspTypeId ?? t.insp_type_id}>
+                                    {t.type ?? t.inspection_type_name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="form-field">
+                        <label>Date of Inspection</label>
+                        <input
+                            type="date"
+                            name="inspectionDate"
+                            value={form.inspectionDate}
+                            onChange={handleChange}
+                        />
+                    </div>
+
+                    <div className="form-field">
+                        <label>Time of Inspection</label>
+                        <input
+                            type="time"
+                            name="inspectionTime"
+                            value={form.inspectionTime}
+                            onChange={handleChange}
+                        />
+                    </div>
+
+                    <div className="form-field">
+                        <label>Contractor Representative</label>
+                        <select
+                            name="contractorRepresentative"
+                            value={form.contractorRepresentative}
+                            onChange={handleChange}
+                        >
+                            <option value="">Select Representative...</option>
+                            {contractorReps.map((r, idx) => (
+                                <option key={getRepId(r) || `rep-${idx}`} value={getRepId(r)}>
+                                    {getRepName(r)}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="form-field">
+                        <label>RFI Description</label>
+                        <TagMultiSelect
+                            options={rfiDescriptions.map((d, idx) => ({
+                                key: getRfiDescriptionId(d, idx),
+                                label: d.rfiDescription ?? d.description ?? d.name,
+                            }))}
+                            selectedKeys={selectedRfiDescriptions}
+                            onToggle={handleRfiDescriptionToggle}
+                            onClearAll={clearAllRfiDescriptions}
+                            placeholder="Select RFI description(s)..."
+                            emptyLabel="No descriptions available"
+                        />
+                    </div>
+
+                    <div className="form-field">
+                        <label>Enclosures</label>
+                        <TagMultiSelect
+                            options={enclosures.map(e => ({
+                                key: getEnclosureId(e),
+                                label: getEnclosureLabel(e),
+                            }))}
+                            selectedKeys={selectedEnclosures}
+                            onToggle={handleEnclosureToggle}
+                            onClearAll={clearAllEnclosures}
+                            placeholder="Select enclosures..."
+                            emptyLabel={enclosures.length === 0 ? "No enclosures available." : "All enclosures selected"}
+                        />
+                    </div>
+
+                </div>
+                <div className="form-row">
+                    <div className="form-field">
+                        <label>Description</label>
+                        <textarea
+                            rows={3}
+                            name="description"
+                            value={form.description}
+                            onChange={handleChange}
+                        />
+                    </div>
+                </div>
+
+                <br />
+
+                <div className={`dataTable table-responsive ${styles.tableWrapper}`}>
+                    <table className="table table-bordered align-middle">
+                        <thead>
+                            <tr>
+                                <th style={{ width: "80px" }}>S.No.</th>
+                                <th style={{ width: "600px" }}>Material</th>
+                                <th style={{ minWidth: "100px" }}>Inspection Quantity</th>
+                                <th style={{ minWidth: "100px" }}>Unit</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {materialRows.length === 0 && (
+                                <tr>
+                                    <td colSpan={4} className="center-align">
+                                        Select Material
+                                    </td>
+                                </tr>
+                            )}
+                            {materialRows.map((row, index) => (
+                                <tr key={row.id}>
+                                    <td>{index + 1}</td>
+                                    <td>{row.materialName}</td>
+                                    <td>
+                                        <input
+                                            type="number"
+                                            className={styles.qtyInput}
+                                            value={row.quantity}
+                                            onChange={e => handleQtyChange(row.id, e.target.value)}
+                                        />
+                                    </td>
+                                    <td>
+                                        <input
+                                            type="text"
+                                            className={styles.unitInput}
+                                            value={row.unit}
+                                            onChange={e => handleUnitChange(row.id, e.target.value)}
+                                        />
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div className="form-post-buttons">
+                    <button className="btn btn-primary" onClick={handleCreate} disabled={saving}>
+                        {saving ? (isEditMode ? "Saving..." : "Creating...") : (isEditMode ? "Update" : "Create")}
+                    </button>
+                    <button className="btn btn-white" onClick={handleCancel} disabled={saving}>
+                        Cancel
+                    </button>
+                </div>
+
+            </div>
 
         </div>
-        <div className="form-row">
-          <div className="form-field">
-            <label>Description</label>
-            <textarea
-              rows={3}
-              name="description"
-              value={form.description}
-              onChange={handleChange}
-            />
-          </div>
-
-        </div>
-
-        <br />
-
-        <div className={`dataTable table-responsive ${styles.tableWrapper}`}>
-
-          <table className="table table-bordered align-middle">
-
-            <thead>
-
-              <tr>
-                <th style={{ width: "80px" }}>S.No.</th>
-                <th style={{ width: "600px" }}>Material</th>
-                <th style={{ minWidth: "100px" }}>
-                  Inspection Quantity
-                </th>
-                <th style={{ minWidth: "100px" }}>
-                  Unit
-                </th>
-              </tr>
-
-            </thead>
-
-            <tbody>
-
-              {materialRows.length === 0 && (
-
-                <tr>
-                  <td colSpan={3} className="center-align">
-                    Select Material
-                  </td>
-                </tr>
-
-              )}
-
-              {materialRows.map((row, index) => (
-
-                <tr key={index}>
-
-                  <td>{row.sno}</td>
-
-                  <td>{row.material}</td>
-
-                  <td>
-
-                    <input
-                      type="number"
-                      className={styles.qtyInput}
-                      value={row.quantity}
-                      onChange={e =>
-                        handleQtyChange(index, e.target.value)
-                      }
-                    />
-
-                  </td>
-
-                  <td>
-
-                    <input
-                      type="text"
-                      className={styles.unitInput}
-                      value={row.unit}
-                      onChange={e =>
-                        handleUnitChange(index, e.target.value)
-                      }
-                    />
-
-                  </td>
-
-                </tr>
-
-              ))}
-
-            </tbody>
-
-          </table>
-
-        </div>
-
-        <div className="form-post-buttons">
-
-          <button className="btn btn-primary">
-            Create
-          </button>
-
-          <button className="btn btn-white">
-            Cancel
-          </button>
-
-        </div>
-
-      </div>
-
-    </div>
-  );
+    );
 }

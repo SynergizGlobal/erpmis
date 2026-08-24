@@ -15,4 +15,5 @@ public class RfiDescriptionResponseDto {
     private String enclosureIds;
     private String enclosures;
     private String rfiCategory;
+    private Boolean canDelete;
 }

@@ -70,6 +70,16 @@ public class RFI {
 	
 	@Column(name = "reason_for_delete")
 	private String reasonForDelete;
+	
+	@Column(name = "item")
+	private Integer item;   
+	
+	@Column(name = "inspection_type")
+	private Integer inspectionType;
+	
+	
+	@Column(name = "batch_lot_no")
+	private String batchLotNo;	
 
 
 	@Column(name = "rfi_description", length = 1000)
@@ -151,8 +161,27 @@ public class RFI {
     @Column(name="contract_id")
     private String contractId;
     
+    @Column(name = "project_id")
+    private String projectId;
+
+    @Column(name = "structure_id")
+    private Integer structureId;
+    
     @Column(name = "dy_hod_user_id")
     private String dyHodUserId;
+    
+    @Column(name = "chainage_from")
+    private String chainageFrom;
+
+    @Column(name = "chainage_to")
+    private String chainageTo;
+
+    @Column(name = "layer")
+    private String layer;
+    
+    @OneToMany(mappedBy = "rfi", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonManagedReference
+    private List<WorksRfiActivity> worksRfiActivities = new ArrayList<>();
     
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
@@ -162,7 +191,12 @@ public class RFI {
 
     @OneToMany(mappedBy = "rfi", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonManagedReference
-    private List<RfiValidation> rfiValidations;   
+    private List<RfiValidation> rfiValidations;  
+    
+    
+    @OneToMany(mappedBy = "rfi", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonManagedReference
+    private List<MaterialsRfi> materialsRfiList = new ArrayList<>();    
 
 	@OneToMany(mappedBy = "rfi", cascade = CascadeType.ALL, orphanRemoval = true)
 	@JsonManagedReference
@@ -194,6 +228,13 @@ public class RFI {
 
     @Column(name = "engineer_esign_done")
     private Boolean engineerEsignDone = false;
+    
+    
+    @Column(name = "rfi_required")
+    private String rfiRequired;
+
+    @Column(name = "boq_item")
+    private String boqItem;
 
     
     public List<String> getEnclosuresList() {
@@ -205,6 +246,30 @@ public class RFI {
     public void setEnclosuresList(List<String> enclosuresList) {
         this.enclosures = (enclosuresList != null && !enclosuresList.isEmpty())
                 ? String.join(",", enclosuresList)
+                : null;
+    }
+
+    public List<String> getActivityList() {
+        return (activity != null && !activity.isEmpty())
+                ? Arrays.asList(activity.split(","))
+                : new ArrayList<>();
+    }
+
+    public void setActivityList(List<String> activityList) {
+        this.activity = (activityList != null && !activityList.isEmpty())
+                ? String.join(",", activityList)
+                : null;
+    }
+
+    public List<String> getRfiDescriptionList() {
+        return (rfiDescription != null && !rfiDescription.isEmpty())
+                ? Arrays.asList(rfiDescription.split(","))
+                : new ArrayList<>();
+    }
+
+    public void setRfiDescriptionList(List<String> rfiDescriptionList) {
+        this.rfiDescription = (rfiDescriptionList != null && !rfiDescriptionList.isEmpty())
+                ? String.join(",", rfiDescriptionList)
                 : null;
     }
     

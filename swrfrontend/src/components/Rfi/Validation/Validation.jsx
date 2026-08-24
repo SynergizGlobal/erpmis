@@ -37,15 +37,26 @@ export default function Validation() {
 	const [commentsList, setCommentList] = useState({});
 	const [submittingList, setSubmittingList] = useState({});
 
-	const [rfiTypeOptions, setRfiTypeOptions] = useState([]);
+	const [rfiCategoryOptions, setRfiCategoryOptions] = useState([]);
 	const [projectOptions, setProjectOptions] = useState([]);
 	const [contractOptions, setContractOptions] = useState([]);
 
 	const [formState, setFormState] = useState({
-		rfiType: "",
-		project: "",
-		contract: "",
+	    rfiCategory: "",
+	    projectId: "",
+	    contractId: ""
 	});
+	
+	
+	const buildFilterPayload = (filters = formState) => {
+	    return {
+	        projectId: filters.projectId || "",
+	        contractId: filters.contractId || "",
+	        rfiCategory: filters.rfiCategory || ""
+	    };
+	};
+	
+	
 
 	const canValidate = isITAdmin || isDyHOD;
 	const isReadOnlyUser = !canValidate;
@@ -61,45 +72,82 @@ export default function Validation() {
 	};
 
 
-	const fetchValidations = () => {
-		axios
-			.get(`${API_BASE_URL}/api/validation/getRfiValidations`, {
-				withCredentials: true,
-				headers: {
-					"Content-Type": "application/json",
-					Accept: "application/json",
-				},
-			})
-			.then((res) => {
-				const data = Array.isArray(res.data) ? res.data : [];
+	const fetchValidations = async (filters = formState) => {
 
-				setMessage("");
+	    try {
 
-				setRfiList(data);
-				setRemarksList(data.map(item => item.remarks || ""));
-				setStatusList(data.map(item => item.status || ""));
-				setCommentList(data.map(item => item.comment || ""));
-				setEditModeList(data.map(() => false));
-				setSubmittedList(
-					data.map(item => item.remarks && item.status)
-				);
+	        const payload = buildFilterPayload(filters);
 
-				if (data.length === 0) {
-					setMessage("No RFI validations found.");
-				}
-			})
-			.catch((err) => {
-				console.error("Error fetching RFI validations:", err);
+	        console.log(
+	            "========== VALIDATION LIST PAYLOAD =========="
+	        );
 
-				setRfiList([]);
-				setRemarksList([]);
-				setStatusList([]);
-				setCommentList([]);
-				setEditModeList([]);
-				setSubmittedList([]);
+	        console.log(
+	            JSON.stringify(payload, null, 2)
+	        );
 
-				setMessage("Error loading RFI validations.");
-			});
+	        const res = await axios.post(
+	            `${API_BASE_URL}/api/validation/getRfiValidations`,
+	            payload,
+	            {
+	                withCredentials: true,
+	                headers: {
+	                    "Content-Type": "application/json",
+	                    Accept: "application/json"
+	                }
+	            }
+	        );
+
+	        const data = Array.isArray(res.data)
+	            ? res.data
+	            : [];
+
+	        setMessage("");
+
+	        setRfiList(data);
+
+	        setRemarksList(
+	            data.map(item => item.remarks || "")
+	        );
+
+	        setStatusList(
+	            data.map(item => item.status || "")
+	        );
+
+	        setCommentList(
+	            data.map(item => item.comment || "")
+	        );
+
+	        setEditModeList(
+	            data.map(() => false)
+	        );
+
+	        setSubmittedList(
+	            data.map(item => item.remarks && item.status)
+	        );
+
+	        if (data.length === 0) {
+	            setMessage("No RFI validations found.");
+	        }
+
+	    } catch (err) {
+
+	        console.error(
+	            "Error fetching RFI validations:",
+	            err
+	        );
+
+	        setRfiList([]);
+	        setRemarksList([]);
+	        setStatusList([]);
+	        setCommentList([]);
+	        setEditModeList([]);
+	        setSubmittedList([]);
+
+	        setMessage(
+	            "Error loading RFI validations."
+	        );
+	    }
 	};
 
 
@@ -109,93 +157,196 @@ export default function Validation() {
 	}, []);
 
 	
-	const loadRfiType = async (project = "") => {
-		try {
-			const res = await axios.get(
-				`${API_BASE_URL}/api/validation/filter-rfi-type`,
-				{
-					params: { project },
-					withCredentials: true
-				}
-			);
+	const loadRfiCategories = async (
+	    filters = formState
+	) => {
 
-			setRfiTypeOptions(
-				(res.data || []).map(item => ({
-					value: item,
-					label: item
-				}))
-			);
-		} catch (err) {
-			console.error("Error loading Rfi Type:", err);
-		}
+	    try {
+
+	        const payload = buildFilterPayload(filters);
+
+	        console.log(
+	            "RFI CATEGORY FILTER PAYLOAD:",
+	            payload
+	        );
+
+	        const res = await axios.post(
+	            `${API_BASE_URL}/api/validation/filter-rfi-category`,
+	            payload,
+	            {
+	                withCredentials: true,
+	                headers: {
+	                    "Content-Type": "application/json",
+	                    Accept: "application/json"
+	                }
+	            }
+	        );
+
+	        const result = Array.isArray(res.data)
+	            ? res.data
+	            : [];
+
+	        setRfiCategoryOptions(
+	            result.map(item => ({
+	                value: item.rfiCategory,
+	                label: item.rfiCategory
+	            }))
+	        );
+
+	    } catch (err) {
+
+	        console.error(
+	            "Error loading RFI categories:",
+	            err
+	        );
+
+	        setRfiCategoryOptions([]);
+	    }
 	};
 	
-	const loadProjects = async (contract = "") => {
-		try {
-			const res = await axios.get(
-				`${API_BASE_URL}/api/validation/filter-project`,
-				{
-					params: { contract },
-					withCredentials: true
-				}
-			);
+	
+	
+	const loadProjects = async (
+	    filters = formState
+	) => {
 
-			setProjectOptions(
-				(res.data || []).map(item => ({
-					value: item,
-					label: item
-				}))
-			);
-		} catch (err) {
-			console.error("Error loading projects:", err);
-		}
+	    try {
+
+	        const payload = buildFilterPayload(filters);
+
+	        console.log(
+	            "PROJECT FILTER PAYLOAD:",
+	            payload
+	        );
+
+	        const res = await axios.post(
+	            `${API_BASE_URL}/api/validation/filter-project`,
+	            payload,
+	            {
+	                withCredentials: true,
+	                headers: {
+	                    "Content-Type": "application/json",
+	                    Accept: "application/json"
+	                }
+	            }
+	        );
+
+	        const result = Array.isArray(res.data)
+	            ? res.data
+	            : [];
+
+	        setProjectOptions(
+	            result.map(item => ({
+	                value: item.projectId,
+	                label: item.projectName
+	            }))
+	        );
+
+	    } catch (err) {
+
+	        console.error(
+	            "Error loading projects:",
+	            err
+	        );
+
+	        setProjectOptions([]);
+	    }
 	};
 	
 	
 	
-	const loadContracts = async (project = "") => {
-		try {
-			const res = await axios.get(
-				`${API_BASE_URL}/api/validation/filter-contract`,
-				{
-					params: { project },
-					withCredentials: true
-				}
-			);
+	const loadContracts = async (
+	    filters = formState
+	) => {
 
-			setContractOptions(
-				(res.data || []).map(item => ({
-					value: item,
-					label: item
-				}))
-			);
-		} catch (err) {
-			console.error("Error loading contracts:", err);
-		}
+	    try {
+
+	        const payload = buildFilterPayload(filters);
+
+	        console.log(
+	            "CONTRACT FILTER PAYLOAD:",
+	            payload
+	        );
+
+	        const res = await axios.post(
+	            `${API_BASE_URL}/api/validation/filter-contract`,
+	            payload,
+	            {
+	                withCredentials: true,
+	                headers: {
+	                    "Content-Type": "application/json",
+	                    Accept: "application/json"
+	                }
+	            }
+	        );
+
+	        const result = Array.isArray(res.data)
+	            ? res.data
+	            : [];
+
+	        setContractOptions(
+	            result.map(item => ({
+	                value: item.contractId,
+	                label: item.contractName
+	            }))
+	        );
+
+	    } catch (err) {
+
+	        console.error(
+	            "Error loading contracts:",
+	            err
+	        );
+
+	        setContractOptions([]);
+	    }
 	};
+	
+	
 	
 	useEffect(() => {
-		loadRfiType("");
-		loadProjects("");
-		loadContracts("");
+
+	    const initialLoad = async () => {
+
+	        const emptyFilters = {
+	            projectId: "",
+	            contractId: "",
+	            rfiCategory: ""
+	        };
+
+	        await Promise.all([
+	            loadRfiCategories(emptyFilters),
+	            loadProjects(emptyFilters),
+	            loadContracts(emptyFilters),
+	            fetchValidations(emptyFilters)
+	        ]);
+	    };
+
+	    initialLoad();
+
 	}, []);
+	
+	
+	
 
 	const handleClearFilters = async () => {
 
-		setFormState(prev => ({
-			...prev,
-			rfiType: "",
-			project: "",
-			contract: ""
-		}));
-		
-		setSearchText('');
+	    const emptyFilters = {
+	        projectId: "",
+	        contractId: "",
+	        rfiCategory: ""
+	    };
 
-		await Promise.all([
-			loadRfiType(""),
-			loadProjects(""),
-			loadContracts("")
-		]);
+	    setFormState(emptyFilters);
+
+	    setSearchText("");
+
+	    await Promise.all([
+	        loadRfiCategories(emptyFilters),
+	        loadProjects(emptyFilters),
+	        loadContracts(emptyFilters),
+	        fetchValidations(emptyFilters)
+	    ]);
 	};
 
 	const updateRemark = (idx, value) => {
@@ -1131,102 +1282,152 @@ export default function Validation() {
 						<div className="innerPage">
 							<div className="filterRow">
 
-									<div className="filterOptions">
-										<label>Rfi Type:</label>
+							<div className="filterOptions">
 
-										<Select
-											options={rfiTypeOptions}
-											isClearable
-											placeholder="Select Rfi Type"
-											value={
-												formState.rfiType
-													? {
-															value: formState.rfiType,
-															label: formState.rfiType,
-													  }
-													: null
-											}
-											onChange={async (selected) => {
-												const rfiType = selected?.value || "";
+							    <label>RFI Category:</label>
 
-												setFormState((prev) => ({
-													...prev,
-													rfiType,
-												}));
+							    <Select
+							        options={rfiCategoryOptions}
+							        isClearable
+							        placeholder="Select RFI Category"
 
-												if (rfiType) {
-													await loadProjects(rfiType);
-												} else {
-													await loadProjects("");
-												}
-											}}
-										/>
-									</div>
+							        value={
+							            formState.rfiCategory
+							                ? {
+							                    value: formState.rfiCategory,
+							                    label: formState.rfiCategory
+							                }
+							                : null
+							        }
 
+							        onChange={async (selected) => {
+
+							            const rfiCategory =
+							                selected?.value || "";
+
+							            const updatedFilters = {
+							                ...formState,
+							                rfiCategory
+							            };
+
+							            setFormState(updatedFilters);
+
+							            /*
+							             * Category changes available
+							             * projects and contracts.
+							             */
+
+							            await Promise.all([
+							                loadProjects(updatedFilters),
+							                loadContracts(updatedFilters),
+							                fetchValidations(updatedFilters)
+							            ]);
+							        }}
+							    />
+
+							</div>
+							
+							
 									{/* Project */}
 									<div className="filterOptions">
-										<label>Project:</label>
 
-										<Select
-											options={projectOptions}
-											isClearable
-											placeholder="Select Project"
-											value={
-												formState.project
-													? {
-															value: formState.project,
-															label: formState.project,
-													  }
-													: null
-											}
-											onChange={async (selected) => {
-												const project = selected?.value || "";
+									    <label>Project:</label>
 
-												setFormState((prev) => ({
-													...prev,
-													project,
-												}));
+									    <Select
+									        options={projectOptions}
+									        isClearable
+									        placeholder="Select Project"
 
-												if (project) {
-													await loadContracts(project);
-												} else {
-													await loadContracts("");
-												}
-											}}
-										/>
+									        value={
+									            formState.projectId
+									                ? {
+									                    value: formState.projectId,
+									                    label:
+									                        projectOptions.find(
+									                            option =>
+									                                option.value === formState.projectId
+									                        )?.label || formState.projectId
+									                }
+									                : null
+									        }
+
+									        onChange={async (selected) => {
+
+									            const projectId =
+									                selected?.value || "";
+
+									            const updatedFilters = {
+									                ...formState,
+									                projectId
+									            };
+
+									            setFormState(updatedFilters);
+
+									            /*
+									             * Project changes contracts.
+									             *
+									             * Category remains selected.
+									             */
+
+									            await Promise.all([
+									                loadContracts(updatedFilters),
+									                loadRfiCategories(updatedFilters),
+									                fetchValidations(updatedFilters)
+									            ]);
+									        }}
+									    />
+
 									</div>
 
 									{/* Contract */}
 									<div className="filterOptions">
-										<label>Contract:</label>
 
-										<Select
-											options={contractOptions}
-											isClearable
-											placeholder="Select Contract"
-											value={
-												formState.contract
-													? {
-															value: formState.contract,
-															label: formState.contract,
-													  }
-													: null
-											}
-											onChange={async (selected) => {
-												const contract = selected?.value || "";
+									    <label>Contract:</label>
 
-												setFormState((prev) => ({
-													...prev,
-													contract,
-												}));
+									    <Select
+									        options={contractOptions}
+									        isClearable
+									        placeholder="Select Contract"
 
-												if (contract) {
-													await loadProjects(contract);
-												} else {
-													await loadProjects("");
-												}
-											}}
-										/>
+									        value={
+									            formState.contractId
+									                ? {
+									                    value: formState.contractId,
+									                    label:
+									                        contractOptions.find(
+									                            option =>
+									                                option.value === formState.contractId
+									                        )?.label || formState.contractId
+									                }
+									                : null
+									        }
+
+									        onChange={async (selected) => {
+
+									            const contractId =
+									                selected?.value || "";
+
+									            const updatedFilters = {
+									                ...formState,
+									                contractId
+									            };
+
+									            setFormState(updatedFilters);
+
+									            /*
+									             * Contract changes projects.
+									             *
+									             * Category remains selected.
+									             */
+
+									            await Promise.all([
+									                loadProjects(updatedFilters),
+									                loadRfiCategories(updatedFilters),
+									                fetchValidations(updatedFilters)
+									            ]);
+									        }}
+									    />
+
 									</div>
 
 										<button
@@ -1278,7 +1479,7 @@ export default function Validation() {
 						<table className="validation-table datatable" border={1} >
 							<thead>
 								<tr>
-									<th>Rfi Type</th>
+									<th>Rfi Category</th>
 									<th>RFI ID</th>
 									<th>Preview</th>
 									<th>Download</th>
@@ -1307,7 +1508,7 @@ export default function Validation() {
 
 											return (
 												<tr key={globalIndex}>
-													<td>{rfi.rfiType}</td>
+													<td>{rfi.rfiCategory}</td>
 													<td>{rfi.stringRfiId}</td>
 
 													<td>
@@ -1532,48 +1733,53 @@ export default function Validation() {
 						
 						</div>
 
-						<div>
-							<span>
-								Showing{" "}
-								{filteredRfiList.length === 0
-									? 0
-									: pageIndex * pageSize + 1}{" "}
-								to{" "}
-								{Math.min(
-									(pageIndex + 1) * pageSize,
-									filteredRfiList.length
-								)}{" "}
-								of {filteredRfiList.length} entries
-							</span>
+                <div className="paginationBar">
+                    <span>
+                        Showing{" "}
+                        {filteredRfiList.length === 0
+                            ? 0
+                            : pageIndex * pageSize + 1}{" "}
+                        to{" "}
+                        {Math.min(
+                            (pageIndex + 1) * pageSize,
+                            filteredRfiList.length
+                        )}{" "}
+                        of {filteredRfiList.length} entries
+                    </span>
 
-							<button
-								onClick={() =>
-									setPageIndex((prev) =>
-										Math.max(prev - 1, 0)
-									)
-								}
-								disabled={pageIndex === 0}
-							>
-								&laquo;
-							</button>
+                    <div className="paginationBtns">
 
-							<span style={{ margin: "0 10px" }}>
-								Page {pageIndex + 1} of {pageCount}
-							</span>
+                        <button
+                            onClick={() =>
+                                setPageIndex((prev) =>
+                                    Math.max(prev - 1, 0)
+                                )
+                            }
+                            disabled={pageIndex === 0}
+                        >
+                            &laquo;
+                        </button>
 
-							<button
-								onClick={() =>
-									setPageIndex((prev) =>
-										Math.min(
-											prev + 1,
-											pageCount - 1
-										)
-									)
-								}
-								disabled={pageIndex >= pageCount - 1}
-							>
-								&raquo;
-							</button>
+                        <span style={{ margin: "0 10px" }}>
+                            Page {pageIndex + 1} of {pageCount}
+                        </span>
+
+
+
+                        <button
+                            onClick={() =>
+                                setPageIndex((prev) =>
+                                    Math.min(
+                                        prev + 1,
+                                        pageCount - 1
+                                    )
+                                )
+                            }
+                            disabled={pageIndex >= pageCount - 1}
+                        >
+                            &raquo;
+                        </button>
+                    </div>
 						</div>
 					</div>
 		

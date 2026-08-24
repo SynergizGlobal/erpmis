@@ -1,0 +1,129 @@
+package com.swr.swrbackend.controller;
+
+import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import com.swr.swrbackend.DTO.ApiResponseDTO;
+import com.swr.swrbackend.DTO.ProjectDropdownDTO;
+import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
+import com.swr.swrbackend.DTO.SectionDropdownDTO;
+import com.swr.swrbackend.dms.dto.ContractDTO;
+import com.swr.swrbackend.entity.User;
+import com.swr.swrbackend.service.IMaterialReceiptService;
+import com.swr.swrbackend.service.IUserService;
+import jakarta.servlet.http.HttpSession;
+
+@RestController
+@RequestMapping("/material-receipt")
+public class MaterialReceiptController {
+	    
+        @Autowired
+		private IMaterialReceiptService service;
+		
+	    
+		@Autowired
+		private IUserService userService;
+	  
+
+	@GetMapping("/dropdown-projects")
+	public ResponseEntity<ApiResponseDTO<List<ProjectDropdownDTO>>> getProjectsList(
+	        @RequestParam(value = "projectIdFk", required = false) String projectIdFk,
+	        HttpSession session) {
+
+	    try {
+	        User user = (User) session.getAttribute("user");
+	        if (user == null) {
+	            return ResponseEntity
+	                    .status(HttpStatus.UNAUTHORIZED)
+	                    .body(ApiResponseDTO.error("Session expired. Please login again."));
+	        }
+
+	     
+	        QualityInspectionRequestDTO requestDTO = new QualityInspectionRequestDTO();
+	        requestDTO.setUserId(user.getUserId());
+	        requestDTO.setUserType(user.getUserTypeFk());                             
+	        requestDTO.setUserRoleCode(userService.getRoleCode(user.getUserRoleNameFk()));
+	     
+	        if (projectIdFk != null) {
+	            requestDTO.setProjectIdFk(projectIdFk);
+	        }
+
+	        List<ProjectDropdownDTO> projectsList =
+	                service.getProjectsListForQualityInspection(requestDTO);
+                   if (projectsList != null) {
+               // projectsList.forEach(p -> p.setInspectedBy(user.getUserName()));
+            }
+	        return ResponseEntity.ok(ApiResponseDTO.success(projectsList));
+
+	    } catch (Exception e) {
+	 
+	        return ResponseEntity
+	                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                .body(ApiResponseDTO.error("Failed to load projects. Please try again."));
+	    }
+	}
+	
+	  @GetMapping("/dropdown-sections")
+	    public ResponseEntity<ApiResponseDTO<List<SectionDropdownDTO>>> getSections(
+	            @RequestParam(value = "projectIdFk", required = false) String projectId) {
+	        try {
+	            List<SectionDropdownDTO> sectionList =
+	            		service.getSections(projectId);
+	 
+	            return ResponseEntity.ok(ApiResponseDTO.success(sectionList));
+	 
+	        } catch (Exception e) {
+	          
+	            return ResponseEntity
+	                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                    .body(ApiResponseDTO.error("Failed to load sections."));
+	        }
+	    }
+	  
+	  @GetMapping("/dropdown-contracts")
+	    public ResponseEntity<ApiResponseDTO<List<ContractDTO>>> getContractsList(
+	            @RequestParam(value = "projectIdFk", required = false) String projectIdFk,
+	            HttpSession session) {
+	        try {
+	 
+	          
+	            User user = (User) session.getAttribute("user");
+	            if (user == null) {
+	                return ResponseEntity
+	                        .status(HttpStatus.UNAUTHORIZED)
+	                        .body(ApiResponseDTO.error("Session expired. Please login again."));
+	            }
+	 
+	         
+	            QualityInspectionRequestDTO requestDTO = new QualityInspectionRequestDTO();
+	            requestDTO.setUserId(user.getUserId());
+	            requestDTO.setUserType(user.getUserTypeFk());                                     // raw FK matches constant
+	            requestDTO.setUserRoleCode(userService.getRoleCode(user.getUserRoleNameFk()));     // resolved "IT Admin" → "IT"
+	 
+	       
+	            if (projectIdFk != null && !projectIdFk.trim().isEmpty()) {
+	                requestDTO.setProjectIdFk(projectIdFk.trim());
+	            }
+	 
+	  
+	          
+	            List<ContractDTO> contractsList =
+	                    service.getContractsListForQualityInspection(requestDTO);
+	 
+	            return ResponseEntity.ok(ApiResponseDTO.success(contractsList));
+	 
+	        } catch (Exception e) {
+	          
+	            return ResponseEntity
+	                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                    .body(ApiResponseDTO.error("Failed to load contracts."));
+	        }
+	    }
+	
+	
+}

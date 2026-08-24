@@ -668,6 +668,14 @@ input, select, textarea{
   min-width: 120px;
   width: 100%;
 }
+.filterRow input {
+  padding: 6px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  min-width: 120px;
+  width: 100%;
+}
+
 .filterOptions{
   width: 100%;
 }

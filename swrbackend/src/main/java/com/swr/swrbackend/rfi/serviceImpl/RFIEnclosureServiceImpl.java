@@ -20,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.swr.swrbackend.rfi.dto.EnclosureFileDto;
 import com.swr.swrbackend.rfi.dto.InspectionStatus;
 import com.swr.swrbackend.rfi.dto.RFIInspectionAutofillDTO;
+import com.swr.swrbackend.rfi.dto.RfiEnclosureDTO;
 import com.swr.swrbackend.rfi.dto.TestType;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.entity.RFIEnclosure;
@@ -152,32 +153,76 @@ public class RFIEnclosureServiceImpl implements RFIEnclosureService {
 	}
 
 	@Override
-	public void deleteSingleFile(Long id, String deptFk) {
-		RFIEnclosure file = enclosureRepository.findById(id)
-				.orElseThrow(() -> new IllegalArgumentException("Invalid file ID"));
+	public void deleteSingleFile(
+	        Long enclosureUploadedFileId,
+	        String deptFk) {
 
-		// Normalize deptFk
-		String currentUser = deptFk.equalsIgnoreCase("CONTRACTOR") ? "CON"
-				: deptFk.equalsIgnoreCase("ENGG") ? "ENGG" : deptFk;
+	    RFIEnclosure file = enclosureRepository
+	            .findById(enclosureUploadedFileId)
+	            .orElseThrow(() ->
+	                    new IllegalArgumentException(
+	                            "Invalid uploaded file ID"
+	                    )
+	            );
 
-		String fileOwner = file.getUploadedBy().trim().toUpperCase();
+	    // Normalize department/user type
+	    String currentUser;
 
-		if (!fileOwner.equals(currentUser.toUpperCase())) {
-			throw new SecurityException("You cannot delete files uploaded by " + file.getUploadedBy());
-		}
+	    if (deptFk == null || deptFk.trim().isEmpty()) {
+	        throw new SecurityException(
+	                "User department information not found"
+	        );
+	    }
 
-		// Delete physical file
-		try {
-			String path = file.getEnclosureUploadFile();
-			if (path != null) {
-				Files.deleteIfExists(Paths.get(path));
-			}
-		} catch (IOException e) {
-			throw new RuntimeException("File delete error: " + e.getMessage(), e);
-		}
+	    if (deptFk.equalsIgnoreCase("CONTRACTOR")) {
 
-		// Delete DB record
-		enclosureRepository.delete(file);
+	        currentUser = "CON";
+
+	    } else if (deptFk.equalsIgnoreCase("ENGG")) {
+
+	        currentUser = "ENGG";
+
+	    } else {
+
+	        currentUser = deptFk.trim();
+	    }
+
+	    String uploadedBy =
+	            file.getUploadedBy() != null
+	                    ? file.getUploadedBy().trim().toUpperCase()
+	                    : "";
+
+	    // Security check
+	    if (!uploadedBy.equals(currentUser.toUpperCase())) {
+
+	        throw new SecurityException(
+	                "You cannot delete files uploaded by "
+	                        + file.getUploadedBy()
+	        );
+	    }
+
+	    // Delete physical file
+	    try {
+
+	        String path = file.getEnclosureUploadFile();
+
+	        if (path != null && !path.trim().isEmpty()) {
+
+	            Files.deleteIfExists(
+	                    Paths.get(path)
+	            );
+	        }
+
+	    } catch (IOException e) {
+
+	        throw new RuntimeException(
+	                "File delete error: "
+	                        + e.getMessage(),
+	                e
+	        );
+	    }
+
+	    enclosureRepository.delete(file);
 	}
 
 	@Override
@@ -246,5 +291,12 @@ public class RFIEnclosureServiceImpl implements RFIEnclosureService {
 			throw new Exception("Failed to store " + file.getOriginalFilename(), e);
 		}
 	}
+
+
+
+    @Override
+    public List<RfiEnclosureDTO> getRfiEnclosures(String rfiCategory) {
+        return enclosureRepository.findEnclosureOptionsByCategory(rfiCategory);
+    }
 
 }

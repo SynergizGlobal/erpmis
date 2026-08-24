@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.swr.swrbackend.rfi.dto.EnclosureDTO;
+import com.swr.swrbackend.rfi.dto.RfiEnclosureDTO;
 import com.swr.swrbackend.rfi.entity.RFIEnclosure;
 
 public interface RFIEnclosureRepository extends JpaRepository<RFIEnclosure, Long> {
@@ -36,6 +37,16 @@ public interface RFIEnclosureRepository extends JpaRepository<RFIEnclosure, Long
 	List<RFIEnclosure> findAllByRfi_IdAndEnclosureNameAndUploadedBy(Long rfiId, String enclosureName, String uploadedBy);
 
 	Optional<RFIEnclosure> findByIdAndUploadedBy(Long id, String uploadedBy);
+
+	@Query(value = "SELECT " +
+	        "id AS id, " +
+	        "encloser_name AS encloserName, " +
+	        "check_list_title AS checkListTitle, " +
+	        "rfi_category::text AS rfiCategory " +
+	        "FROM rfi_enclosure_master " +
+	        "WHERE rfi_category::text = :rfiCategory",
+	        nativeQuery = true)
+	List<RfiEnclosureDTO> findEnclosureOptionsByCategory(@Param("rfiCategory") String rfiCategory);
 
 
 }

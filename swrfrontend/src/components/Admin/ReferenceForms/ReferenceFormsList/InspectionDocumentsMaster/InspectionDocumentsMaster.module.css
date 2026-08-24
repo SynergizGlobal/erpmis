@@ -1,33 +1,176 @@
 .container {
-  padding: 24px;
-  background: var(--background);
-  min-height: 90vh;
+  background-color: #fff;
+  border-radius: 8px;
 }
 
-/* =========================
-   HEADER
-========================= */
-
-.pageHeader {
-  margin-bottom: 18px;
+.topActions {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 15px;
 }
 
-.pageHeader h2 {
-  margin: 0;
-  color: var(--primary-text);
-  font-size: 22px;
-  font-weight: 700;
+.searchBox {
+  display: flex;
+  justify-content: center;
+  position: relative;
+  margin-bottom: 15px;
 }
 
-/* =========================
-   TABLE
-========================= */
+.searchBox input {
+  width: 300px;
+  padding: 6px 28px 6px 8px;
+}
+
+.clear {
+  position: absolute;
+  right: calc(50% - 150px);
+  top: 6px;
+  cursor: pointer;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th{
+  text-align: left;
+}
+
+.table td {
+  padding: 10px;
+  border-bottom: 1px solid #ddd;
+}
+
+.actionCol {
+  width: 120px;
+  text-align: center;
+}
+
+.actionButtons {
+  display: flex;
+  justify-content: center;
+}
+
+.actionButtons button:not(:last-child) {
+  margin-right: 8px;
+}
+.editBtn {
+  background: var(--primary-color);
+  color: white;
+  border: none;
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.deleteBtn {
+  background: #f44336;
+  color: white;
+  border: none;
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.footerText {
+  margin-top: 10px;
+}
 
 .tableWrapper {
   width: 100%;
   overflow-x: auto;
   background: var(--white);
   border: 1px solid var(--borders-cards);
+  box-shadow: var(--shadows-cards);
+}
+
+.materialTable {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.materialTable th {
+  padding: 10px 8px;
+  background: var(--table-header-background);
+  color: var(--table-header-text);
+  border: 1px solid var(--white);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.materialTable td {
+  padding: 10px 8px;
+  height: 42px;
+  border: 1px solid var(--table-borders);
+  color: var(--table-text);
+  text-align: center;
+  font-size: 13px;
+}
+
+.materialTable th:nth-child(1),
+.materialTable td:nth-child(1) {
+  width: 18%;
+}
+
+.materialTable th:nth-child(2),
+.materialTable td:nth-child(2) {
+  width: 25%;
+}
+
+.materialTable th:nth-child(3),
+.materialTable td:nth-child(3) {
+  width: 22%;
+}
+
+.materialTable th:nth-child(4),
+.materialTable td:nth-child(4) {
+  width: 17%;
+}
+
+.materialTable th:nth-child(5),
+.materialTable td:nth-child(5) {
+  width: 18%;
+}
+
+.materialRow {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.materialTable tbody tr:nth-child(4n + 1) {
+  background: var(--table-odd-rows);
+}
+
+.materialRow:hover {
+  background: var(--table-hover);
+}
+
+.expandedRow {
+  background: var(--table-hover) !important;
+}
+
+
+/* =========================================================
+   EXPANDED SUB ROW
+========================================================= */
+
+.subRowContainer {
+  background: var(--background) !important;
+}
+
+.subRowCell {
+  padding: 14px 20px !important;
+  background: var(--background);
+}
+
+.subTableWrapper {
+  width: 92%;
+  margin: 0 auto;
+  border: 1px solid var(--inner-card-border);
+  background: var(--white);
   box-shadow: var(--shadows-cards);
 }
 
@@ -38,22 +181,21 @@
 }
 
 .documentTable th {
+  padding: 8px 7px;
   background: var(--table-header-background);
   color: var(--table-header-text);
-  padding: 10px 12px;
   border: 1px solid var(--white);
   text-align: center;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .documentTable td {
-  padding: 9px 12px;
+  padding: 8px 7px;
   border: 1px solid var(--table-borders);
   color: var(--table-text);
   text-align: center;
-  font-size: 13px;
-  height: 42px;
+  font-size: 12px;
 }
 
 .documentTable tbody tr:nth-child(odd) {
@@ -63,122 +205,6 @@
 .documentTable tbody tr:nth-child(even) {
   background: var(--table-even-rows);
 }
-
-.documentTable tbody tr:hover {
-  background: var(--table-hover);
-}
-
-/* Column widths */
-
-.documentTable th:nth-child(1),
-.documentTable td:nth-child(1) {
-  width: 25%;
-}
-
-.documentTable th:nth-child(2),
-.documentTable td:nth-child(2) {
-  width: 50%;
-}
-
-.documentTable th:nth-child(3),
-.documentTable td:nth-child(3) {
-  width: 25%;
-}
-
-/* =========================
-   EDIT INPUT
-========================= */
-
-.editInput {
-  width: 95%;
-  height: 32px;
-  padding: 5px 8px;
-  border: 1px solid var(--borders-inputs);
-  border-radius: 5px;
-  background: var(--white);
-  color: var(--primary-text);
-  text-align: center;
-  outline: none;
-}
-
-.editInput:focus {
-  border-color: var(--accent-blue);
-  box-shadow: var(--shadows-inputs);
-}
-
-/* =========================
-   EDIT BUTTON
-========================= */
-
-.editBtn {
-  border: none;
-  background: var(--accent-blue);
-  color: var(--white);
-  padding: 6px 16px;
-  border-radius: 5px;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.editBtn:hover {
-  background: var(--primary-blue);
-}
-
-/* =========================
-   EDIT ACTIONS
-========================= */
-
-.editActions {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-}
-
-.saveBtn {
-  border: none;
-  background: var(--success);
-  color: var(--white);
-  padding: 6px 12px;
-  border-radius: 5px;
-  cursor: pointer;
-  font-size: 12px;
-}
-
-.cancelBtn {
-  border: none;
-  background: var(--railway-red);
-  color: var(--white);
-  padding: 6px 12px;
-  border-radius: 5px;
-  cursor: pointer;
-  font-size: 12px;
-}
-
-/* =========================
-   ADD BUTTON
-========================= */
-
-.addButtonWrapper {
-  margin-top: 18px;
-}
-
-.addBtn {
-  border: none;
-  background: var(--primary-blue);
-  color: var(--white);
-  padding: 9px 22px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.addBtn:hover {
-  background: var(--secondary-blue);
-}
-
 /* =========================
    MODAL
 ========================= */
