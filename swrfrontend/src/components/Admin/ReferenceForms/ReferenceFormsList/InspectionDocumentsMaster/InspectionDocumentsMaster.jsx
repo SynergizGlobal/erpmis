@@ -49,6 +49,7 @@ export default function InspectionDocumentsMaster() {
   });
 
   const [savingAdd, setSavingAdd] = useState(false);
+  const [addError, setAddError] = useState("");
 
   /* =========================================================
      SEARCH
@@ -255,6 +256,8 @@ export default function InspectionDocumentsMaster() {
 
     const { name, value } = e.target;
 
+    setAddError("");
+
     setNewDocument((prev) => ({
       ...prev,
       [name]: value,
@@ -271,7 +274,13 @@ export default function InspectionDocumentsMaster() {
       documentName: "",
     });
 
+    setAddError("");
     setShowAddPopup(true);
+  };
+
+  const handleCloseAdd = () => {
+    setAddError("");
+    setShowAddPopup(false);
   };
 
   /* =========================================================
@@ -282,19 +291,17 @@ export default function InspectionDocumentsMaster() {
 
     e.preventDefault();
 
-	  if (!newDocument.documentName.trim()) {
-		  Swal.fire({
-			  icon: "warning",
-			  title: "Missing Document",
-			  text: "Please enter Document.",
-		  });
-		  return;
-	  }
+    if (!newDocument.documentName.trim()) {
+      setAddError("Please enter Document.");
+      return;
+    }
 
-	  if (isDuplicateDocumentName(newDocument.documentName)) {
-		  Swal.fire({ icon: "warning", title: "Duplicate Document", text: "A document with this name already exists." });
-		  return;
-	  }
+    if (isDuplicateDocumentName(newDocument.documentName)) {
+      setAddError("A document with this name already exists.");
+      return;
+    }
+
+    setAddError("");
     setSavingAdd(true);
 
     try {
@@ -318,6 +325,7 @@ export default function InspectionDocumentsMaster() {
         documentName: "",
       });
 
+      setAddError("");
       setShowAddPopup(false);
 
       /*
@@ -335,11 +343,7 @@ export default function InspectionDocumentsMaster() {
         showConfirmButton: false,
       });
     } catch (err) {
-      Swal.fire({
-        icon: "error",
-        title: "Error",
-        text: err.message || "Failed to add document.",
-      });
+      setAddError(err.message || "Failed to add document.");
     } finally {
       setSavingAdd(false);
     }
@@ -764,9 +768,7 @@ export default function InspectionDocumentsMaster() {
 
         <div
           className={styles.modalOverlay}
-          onClick={() =>
-            setShowAddPopup(false)
-          }
+          onClick={handleCloseAdd}
         >
 
           <div
@@ -787,9 +789,7 @@ export default function InspectionDocumentsMaster() {
               <button
                 type="button"
                 className={styles.closeBtn}
-                onClick={() =>
-                  setShowAddPopup(false)
-                }
+                onClick={handleCloseAdd}
               >
                 ×
               </button>
@@ -836,9 +836,22 @@ export default function InspectionDocumentsMaster() {
                   name="documentName"
                   value={newDocument.documentName}
                   onChange={handleNewDocumentChange}
+                  className={addError ? styles.errorInput : ""}
                   placeholder="Enter document name"
+                  aria-invalid={Boolean(addError)}
+                  aria-describedby={addError ? "add-document-error" : undefined}
                   autoFocus
                 />
+
+                {addError && (
+                  <span
+                    id="add-document-error"
+                    className={styles.errorText}
+                    role="alert"
+                  >
+                    {addError}
+                  </span>
+                )}
 
               </div>
 
@@ -849,9 +862,7 @@ export default function InspectionDocumentsMaster() {
                 <button
                   type="button"
                   className={styles.modalCancelBtn}
-                  onClick={() =>
-                    setShowAddPopup(false)
-                  }
+                  onClick={handleCloseAdd}
                   disabled={savingAdd}
                 >
                   Cancel

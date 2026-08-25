@@ -313,6 +313,19 @@
   box-shadow: var(--shadows-inputs);
 }
 
+.formGroup input.errorInput,
+.formGroup input.errorInput:focus {
+  border-color: var(--railway-red);
+  box-shadow: 0 0 0 2px rgba(197, 24, 35, 0.12);
+}
+
+.errorText {
+  margin-top: 6px;
+  color: var(--railway-red);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
 .formGroup input:disabled {
   background: var(--background);
   color: var(--secondary-text);
