@@ -2,13 +2,17 @@ package com.swr.swrbackend.repo;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
+import com.swr.swrbackend.DTO.MaterialDocumentDTO;
+import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
 import com.swr.swrbackend.DTO.SectionDropdownDTO;
@@ -86,12 +90,6 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 		            throw new Exception("Failed to fetch projects for quality inspection", e);
 		        }
 		    }
-
-
-
-
-
-
 
 
 
@@ -198,5 +196,55 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 		        }
 		    }
 
+		   @Override
+		    public List<MaterialDropdownDTO> getMaterialsList() {
+		        String sql = "SELECT material_code, material_name FROM material_master ORDER BY material_name";
 
+		        return jdbcTemplate.query(sql, (rs, rowNum) ->
+		            new MaterialDropdownDTO(
+		                rs.getString("material_code"),
+		                rs.getString("material_name")
+		            )
+		        );
+		    }
+		   
+		   @Override
+		    public List<MaterialDocumentDTO> getDocumentsByMaterialNames(List<String> materialNames) {
+		        try {
+		            if (materialNames == null || materialNames.isEmpty()) {
+		                return new ArrayList<>();
+		            }
+
+		            // Build "?, ?, ?" — one placeholder per material name
+		            String placeholders = materialNames.stream()
+		                    .map(name -> "?")
+		                    .collect(Collectors.joining(", "));
+
+		            String qry =
+		                "SELECT mm.material_name AS materialName, " +
+		                "       dm.document_id AS documentId, " +
+		                "       dm.document_name AS documentName, " +
+		                "       md.mandatory AS mandatory, " +
+		                "       md.checklist AS checklist " +
+		                "FROM material_documents md " +
+		                "JOIN documents_master dm ON dm.document_id = md.document_id " +
+		                "JOIN material_master mm ON mm.material_code = md.material_code " +
+		                "WHERE LOWER(mm.material_name) IN (" + placeholders + ") " +
+		                "ORDER BY mm.material_name, dm.document_id";
+
+		            // Lowercase each param to match the LOWER() comparison
+		            Object[] params = materialNames.stream()
+		                    .map(name -> name.trim().toLowerCase())
+		                    .toArray();
+
+		            return jdbcTemplate.query(
+		                    qry,
+		                    params,
+		                    new BeanPropertyRowMapper<>(MaterialDocumentDTO.class)
+		            );
+
+		        } catch (Exception e) {
+		            throw new RuntimeException("Failed to fetch documents for the selected materials", e);
+		        }
+		    }
 }

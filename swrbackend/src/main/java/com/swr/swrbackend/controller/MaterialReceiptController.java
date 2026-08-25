@@ -1,6 +1,8 @@
 package com.swr.swrbackend.controller;
 
 import java.util.List;
+import java.util.stream.Collectors;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -9,6 +11,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.swr.swrbackend.DTO.ApiResponseDTO;
+import com.swr.swrbackend.DTO.MaterialDocumentDTO;
+import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
 import com.swr.swrbackend.DTO.SectionDropdownDTO;
@@ -125,5 +129,66 @@ public class MaterialReceiptController {
 	        }
 	    }
 	
-	
+	  @GetMapping("/dropdown-materials")
+	    public ResponseEntity<ApiResponseDTO<List<MaterialDropdownDTO>>> getMaterialsList(
+	            HttpSession session) {
+
+	        try {
+	            User user = (User) session.getAttribute("user");
+	            if (user == null) {
+	                return ResponseEntity
+	                        .status(HttpStatus.UNAUTHORIZED)
+	                        .body(ApiResponseDTO.error("Session expired. Please login again."));
+	            }
+
+	            List<MaterialDropdownDTO> materialsList = service.getMaterialsList();
+
+	            return ResponseEntity.ok(ApiResponseDTO.success(materialsList));
+
+	        } catch (Exception e) {
+
+	            return ResponseEntity
+	                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                    .body(ApiResponseDTO.error("Failed to load materials. Please try again."));
+	        }
+	    }
+
+	  
+	  @GetMapping("/documents-by-material")
+	  public ResponseEntity<ApiResponseDTO<List<MaterialDocumentDTO>>> getDocumentsByMaterialNames(
+	          @RequestParam(value = "materialName", required = true) List<String> materialNames,
+	          HttpSession session) {
+
+	      try {
+	          User user = (User) session.getAttribute("user");
+	          if (user == null) {
+	              return ResponseEntity
+	                      .status(HttpStatus.UNAUTHORIZED)
+	                      .body(ApiResponseDTO.error("Session expired. Please login again."));
+	          }
+
+	          if (materialNames == null || materialNames.isEmpty()
+	                  || materialNames.stream().allMatch(name -> name == null || name.trim().isEmpty())) {
+	              return ResponseEntity
+	                      .status(HttpStatus.BAD_REQUEST)
+	                      .body(ApiResponseDTO.error("At least one material name is required."));
+	          }
+
+	          List<String> cleanedNames = materialNames.stream()
+	                  .filter(name -> name != null && !name.trim().isEmpty())
+	                  .map(String::trim)
+	                  .collect(Collectors.toList());
+
+	          List<MaterialDocumentDTO> documentsList =
+	                  service.getDocumentsByMaterialNames(cleanedNames);
+
+	          return ResponseEntity.ok(ApiResponseDTO.success(documentsList));
+
+	      } catch (Exception e) {
+
+	          return ResponseEntity
+	                  .status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                  .body(ApiResponseDTO.error("Failed to load documents for the selected materials."));
+	      }
+	  }
 }

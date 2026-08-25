@@ -98,6 +98,15 @@ export default function InspectionMaterialMaster() {
     uom: "",
     documentList: [],
   });
+  
+  const isDuplicateMaterialName = (name, excludeCode = null) => {
+    const trimmed = name.trim().toLowerCase();
+    return materials.some(
+      (m) =>
+        m.materialName.trim().toLowerCase() === trimmed &&
+        m.materialCode !== excludeCode
+    );
+  };
 
   /* =========================================================
      FETCH MATERIALS (GET /api/material-master)
@@ -385,6 +394,16 @@ export default function InspectionMaterialMaster() {
       return;
     }
 
+	if (isDuplicateMaterialName(editMaterial.materialName, editMaterial.materialCode)) {
+	  Swal.fire({
+		target: document.querySelector(`.${styles.editModal}`),
+	    icon: "warning",
+	    title: "Duplicate Name",
+	    text: "A material with this name already exists.",
+	  });
+	  return;
+	}
+	
     if (!editMaterial.uom.trim()) {
       Swal.fire({
         icon: "warning",
@@ -594,6 +613,16 @@ export default function InspectionMaterialMaster() {
       });
       return;
     }
+	
+	if (isDuplicateMaterialName(newMaterial.materialName)) {
+	    Swal.fire({
+		  target: document.querySelector(`.${styles.editModal}`),
+	      icon: "warning",
+	      title: "Duplicate Name",
+	      text: "A material with this name already exists.",
+	    });
+	    return;
+	  }
 
     if (!newMaterial.uom.trim()) {
       Swal.fire({

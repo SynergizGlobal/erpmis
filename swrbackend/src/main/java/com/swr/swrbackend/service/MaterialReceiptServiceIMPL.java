@@ -5,6 +5,8 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.swr.swrbackend.DTO.MaterialDocumentDTO;
+import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
 import com.swr.swrbackend.DTO.SectionDropdownDTO;
@@ -38,4 +40,19 @@ public class MaterialReceiptServiceIMPL implements IMaterialReceiptService {
 		
 		return repository.getContractsListForQualityInspection(requestDTO);
 	}
+
+
+	@Override
+	public List<MaterialDropdownDTO> getMaterialsList() {
+	
+		return repository.getMaterialsList();
+	}
+
+
+	@Override
+	public List<MaterialDocumentDTO> getDocumentsByMaterialNames(List<String> materialNames) {
+	    return repository.getDocumentsByMaterialNames(materialNames);
+	}
+	
+	
 }

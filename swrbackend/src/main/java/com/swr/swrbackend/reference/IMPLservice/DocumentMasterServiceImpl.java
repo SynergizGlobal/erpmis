@@ -33,6 +33,10 @@ public class DocumentMasterServiceImpl implements DocumentMasterService {
         if (document.getDocumentName() == null || document.getDocumentName().trim().isEmpty()) {
             throw new IllegalArgumentException("Document name is required");
         }
+        if (documentMasterRepository.existsByName(document.getDocumentName(), null)) {
+            throw new IllegalArgumentException(
+                "A document with this name already exists: " + document.getDocumentName());
+        }
         return documentMasterRepository.save(document);
     }
 
@@ -40,6 +44,10 @@ public class DocumentMasterServiceImpl implements DocumentMasterService {
     public DocumentMaster updateDocument(DocumentMaster document) {
         if (document.getDocumentName() == null || document.getDocumentName().trim().isEmpty()) {
             throw new IllegalArgumentException("Document name is required");
+        }
+        if (documentMasterRepository.existsByName(document.getDocumentName(), document.getDocumentId())) {
+            throw new IllegalArgumentException(
+                "A document with this name already exists: " + document.getDocumentName());
         }
         return documentMasterRepository.update(document);
     }

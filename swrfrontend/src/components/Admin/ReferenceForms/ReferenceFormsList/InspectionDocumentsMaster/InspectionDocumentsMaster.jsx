@@ -137,7 +137,11 @@ export default function InspectionDocumentsMaster() {
       });
       return;
     }
-
+	
+	if (isDuplicateDocumentName(editData.documentName, documentId)) {
+	  Swal.fire({ icon: "warning", title: "Duplicate Document", text: "A document with this name already exists." });
+	  return;
+	}
     setSavingEdit(true);
 
     try {
@@ -278,15 +282,19 @@ export default function InspectionDocumentsMaster() {
 
     e.preventDefault();
 
-    if (!newDocument.documentName.trim()) {
-      Swal.fire({
-        icon: "warning",
-        title: "Missing Document",
-        text: "Please enter Document.",
-      });
-      return;
-    }
+	  if (!newDocument.documentName.trim()) {
+		  Swal.fire({
+			  icon: "warning",
+			  title: "Missing Document",
+			  text: "Please enter Document.",
+		  });
+		  return;
+	  }
 
+	  if (isDuplicateDocumentName(newDocument.documentName)) {
+		  Swal.fire({ icon: "warning", title: "Duplicate Document", text: "A document with this name already exists." });
+		  return;
+	  }
     setSavingAdd(true);
 
     try {
@@ -395,6 +403,15 @@ export default function InspectionDocumentsMaster() {
     }
 
     setCurrentPage(page);
+  };
+  
+  const isDuplicateDocumentName = (name, excludeId = null) => {
+    const trimmed = name.trim().toLowerCase();
+    return documents.some(
+      (d) =>
+        d.documentName.trim().toLowerCase() === trimmed &&
+        d.documentId !== excludeId
+    );
   };
 
   /* =========================================================
