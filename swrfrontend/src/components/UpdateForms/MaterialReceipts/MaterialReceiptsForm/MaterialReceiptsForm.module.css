@@ -8,8 +8,9 @@
 
 /* Section number used beside:
    1 Material Receipt Details
-   2 Documents Checklist
-   3 Engineer Review
+   2 Material Details
+   3 Documents Checklist
+   4 Engineer Review
 */
 
 .sectionNumber {
@@ -48,6 +49,65 @@
 
 .quantityRow .form-control {
   min-width: 0;
+}
+
+/* Material details */
+
+.materialActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.materialTable {
+  min-width: 1100px;
+}
+
+.materialTable th {
+  white-space: nowrap;
+}
+
+.materialTable td {
+  min-width: 145px;
+}
+
+.materialTable .serialColumn,
+.materialTable td:first-child {
+  min-width: 65px;
+  width: 65px;
+}
+
+.materialTable .unitColumn {
+  min-width: 105px;
+  width: 105px;
+}
+
+.materialTable .quantityColumn {
+  min-width: 130px;
+  width: 130px;
+}
+
+.materialTable .actionColumn,
+.materialTable td:last-child {
+  min-width: 80px;
+  width: 80px;
+}
+
+.materialControl {
+  width: 100%;
+  min-width: 0;
+}
+
+.disabledAction:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.totalRow {
+  background: var(--table-even-rows);
+  font-weight: 600;
 }
 
 /* Document icon */

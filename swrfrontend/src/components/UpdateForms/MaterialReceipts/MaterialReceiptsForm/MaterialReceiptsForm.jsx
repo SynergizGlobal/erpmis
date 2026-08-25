@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
-import { FaUpload, FaTrash } from "react-icons/fa";
+import { FaFileExcel, FaPlus, FaUpload, FaTrash } from "react-icons/fa";
 import styles from "./MaterialReceiptsForm.module.css";
 import api from "../../../../api/axiosInstance";
 import { API_BASE_URL } from "../../../../config";
@@ -14,6 +14,7 @@ export default function MaterialReceiptsForm() {
   const [projectOptions, setProjectOptions] = useState([]);
   const [sectionOptions, setSectionOptions] = useState([]);
   const [contractOptions, setContractOptions] = useState([]);
+  const [materialRows, setMaterialRows] = useState([{ id: 1 }]);
 
   /* =====================================================
      FORM DATA
@@ -34,14 +35,11 @@ export default function MaterialReceiptsForm() {
       section: isEditMode ? "Hospet – Hubballi" : "",
       contract: isEditMode ? "SWR/HPL/HL/CI/01" : "",
       workPackage: isEditMode ? "Earthwork" : "",
-      material: isEditMode ? "Borrow Soil" : "",
       supplier: isEditMode ? "ABC Suppliers" : "",
       batchLotNo: isEditMode ? "BOS-08082026-01" : "",
       invoiceNo: isEditMode ? "INV-784512" : "",
       vehicleChallanNo: isEditMode ? "KA-34-M-1234" : "",
       dateOfDelivery: isEditMode ? "2026-08-08" : "",
-      quantityReceived: isEditMode ? "650.000" : "",
-      unit: isEditMode ? "Cum" : "",
       remarks: ""
     }
   });
@@ -182,6 +180,14 @@ export default function MaterialReceiptsForm() {
   };
 
   /* =====================================================
+     MATERIAL ROWS
+  ===================================================== */
+
+  const handleAddMaterialRow = () => {
+    setMaterialRows((prev) => [...prev, { id: prev[prev.length - 1].id + 1 }]);
+  };
+
+  /* =====================================================
      DOCUMENT UPLOAD
   ===================================================== */
 
@@ -287,7 +293,7 @@ export default function MaterialReceiptsForm() {
             <h6 className="d-flex align-items-center mt-1 mb-2">
               <span className={styles.sectionNumber}>1</span>
 
-              <span className="ms-1">Material Receipt Details</span>
+              <span className="ms-1">Receipt Details</span>
             </h6>
 
             <div className="form-row">
@@ -371,37 +377,6 @@ export default function MaterialReceiptsForm() {
                 </select>
                 {errors.contract && (
                   <span className="red">{errors.contract.message}</span>
-                )}
-              </div>
-
-              {/* MATERIAL */}
-
-              <div className="form-field">
-                <label>
-                  Material <span className="red">*</span>
-                </label>
-
-                <select
-                  {...register("material", {
-                    required: "Material is required"
-                  })}
-                  className="form-control"
-                >
-                  <option value="">Select Material</option>
-
-                  <option>Borrow Soil</option>
-                  <option>M-Sand</option>
-                  <option>Cement</option>
-                  <option>Steel</option>
-                  <option>ACC</option>
-                  <option>Sand</option>
-                  <option>Bitumen</option>
-                  <option>GSB</option>
-                  <option>Concrete</option>
-                  <option>Fly Ash</option>
-                </select>
-                {errors.material && (
-                  <span className="red">{errors.material.message}</span>
                 )}
               </div>
 
@@ -492,51 +467,6 @@ export default function MaterialReceiptsForm() {
                 )}
               </div>
 
-              {/* QUANTITY */}
-
-              <div className="form-field">
-                <label>
-                  Quantity Received
-                  <span className="red">*</span>
-                </label>
-
-                <div className={styles.quantityRow}>
-                  <input
-                    type="number"
-                    step="0.001"
-                    {...register("quantityReceived", {
-                      required: "Quantity Received is required",
-                      validate: (value) =>
-                        Number(value) > 0 ||
-                        "Quantity must be greater than zero"
-                    })}
-                    className="form-control"
-                    placeholder="Enter Quantity"
-                  />
-
-                  <select
-                    {...register("unit", {
-                      required: "Unit is required"
-                    })}
-                    className="form-control"
-                  >
-                    <option value="">Select Unit</option>
-
-                    <option>Cum</option>
-                    <option>MT</option>
-                    <option>Bag</option>
-                    <option>Nos</option>
-                    <option>Kg</option>
-                  </select>
-                </div>
-                {errors.quantityReceived && (
-                  <span className="red">{errors.quantityReceived.message}</span>
-                )}
-                {errors.unit && (
-                  <span className="red">{errors.unit.message}</span>
-                )}
-              </div>
-
               {/* REMARKS */}
 
               <div className="form-field">
@@ -552,11 +482,151 @@ export default function MaterialReceiptsForm() {
             </div>
 
             {/* =================================================
+                MATERIAL DETAILS
+            ================================================= */}
+
+            <h6 className="d-flex align-items-center mt-2 mb-1">
+              <span className={styles.sectionNumber}>2</span>
+              <span className="ms-1">Material Details</span>
+            </h6>
+
+            <div className={styles.materialActions}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handleAddMaterialRow}
+              >
+                <FaPlus size={10} />
+                <span>Add Item</span>
+              </button>
+
+              <button type="button" className="btn btn-white">
+                <FaFileExcel size={11} />
+                <span>Import from Excel</span>
+              </button>
+            </div>
+
+            <div className="row mt-1 mb-2">
+              <div className="table-responsive dataTable">
+                <table
+                  className={`table table-bordered align-middle ${styles.materialTable}`}
+                >
+                  <thead className="table-light">
+                    <tr>
+                      <th className={styles.serialColumn}>Sr. No.</th>
+                      <th>
+                        Material <span className="red">*</span>
+                      </th>
+                      <th>Specification / Grade</th>
+                      <th>Size / Type</th>
+                      <th className={styles.unitColumn}>
+                        Unit <span className="red">*</span>
+                      </th>
+                      <th className={styles.quantityColumn}>
+                        Quantity <span className="red">*</span>
+                      </th>
+                      <th>Remarks</th>
+                      <th className={styles.actionColumn}>Action</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {materialRows.map((row, index) => (
+                      <tr key={row.id}>
+                        <td>{index + 1}</td>
+                        <td>
+                          <select
+                            className={`form-control ${styles.materialControl}`}
+                            defaultValue=""
+                          >
+                            <option value="">Select Material</option>
+                            <option>Borrow Soil</option>
+                            <option>M-Sand</option>
+                            <option>Cement</option>
+                            <option>Steel</option>
+                            <option>ACC</option>
+                            <option>Sand</option>
+                            <option>Bitumen</option>
+                            <option>GSB</option>
+                            <option>Concrete</option>
+                            <option>Fly Ash</option>
+                          </select>
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            className={`form-control ${styles.materialControl}`}
+                            placeholder="Enter Specification / Grade"
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            className={`form-control ${styles.materialControl}`}
+                            placeholder="Enter Size / Type"
+                          />
+                        </td>
+                        <td>
+                          <select
+                            className={`form-control ${styles.materialControl}`}
+                            defaultValue=""
+                          >
+                            <option value="">Select Unit</option>
+                            <option>Cum</option>
+                            <option>MT</option>
+                            <option>Bag</option>
+                            <option>Nos</option>
+                            <option>Kg</option>
+                          </select>
+                        </td>
+                        <td>
+                          <input
+                            type="number"
+                            step="0.001"
+                            className={`form-control ${styles.materialControl}`}
+                            placeholder="Enter Quantity"
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            className={`form-control ${styles.materialControl}`}
+                            placeholder="Enter Remarks"
+                          />
+                        </td>
+                        <td className="text-center">
+                          <button
+                            type="button"
+                            className={`btn btn-outline-danger ${styles.disabledAction}`}
+                            disabled
+                            title="Delete functionality is not available"
+                          >
+                            <FaTrash size={11} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+
+                  <tfoot>
+                    <tr className={styles.totalRow}>
+                      <td colSpan="5" className="text-end">
+                        Total Quantity (All Items)
+                      </td>
+                      <td>—</td>
+                      <td colSpan="2"></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+
+            {/* =================================================
     DOCUMENT CHECKLIST
 ================================================= */}
 
             <h6 className="d-flex align-items-center mt-2 mb-1">
-              <span className={styles.sectionNumber}>2</span>
+              <span className={styles.sectionNumber}>3</span>
 
               <span className="ms-1">Documents Checklist</span>
             </h6>
@@ -707,7 +777,7 @@ export default function MaterialReceiptsForm() {
             {isEditMode && (
               <>
                 <h6 className="d-flex align-items-center mt-2 mb-1">
-                  <span className={styles.sectionNumber}>3</span>
+                  <span className={styles.sectionNumber}>4</span>
 
                   <span className="ms-1">Engineer Review</span>
 
