@@ -1,0 +1,48 @@
+package com.swr.swrbackend.service;
+
+import java.io.IOException;
+import java.util.List;
+
+import org.springframework.web.multipart.MultipartFile;
+
+import com.swr.swrbackend.DTO.CreateMailRequest;
+import com.swr.swrbackend.DTO.DirectSendMailRequest;
+import com.swr.swrbackend.DTO.InboxMailDTO;
+import com.swr.swrbackend.DTO.MailDetailsDTO;
+import com.swr.swrbackend.DTO.SendMailRequest;
+import com.swr.swrbackend.entity.Mail;
+import com.swr.swrbackend.entity.MailRecipient;
+
+public interface MailService {
+
+	List<Mail> getDrafts(String userId);
+
+	void sendMail(Long mailId, SendMailRequest request, List<MultipartFile> files, String loggedInUserId);
+
+	List<Mail> getSentMails(String userId);
+
+	List<InboxMailDTO> getInbox(String userId);
+
+
+	void markAsRead(Long mailId, String userId);
+
+//	void sendDirectMail(DirectSendMailRequest request, String loggedInUserId);
+
+	void sendDirectMail(DirectSendMailRequest request, List<MultipartFile> files, String loggedInUserId);
+
+	String generateReferenceId();
+
+	Mail saveDraft(CreateMailRequest request, List<MultipartFile> files, String userId) throws IOException;
+
+	Mail updateDraft(Long mailId, CreateMailRequest request, List<MultipartFile> files, String userId) throws IOException;
+
+//	MailDetailsDTO getMailById(Long mailId);
+	
+	Mail getMailById(Long mailId);
+
+	MailDetailsDTO getMailDetailsById(Long mailId);
+
+	
+
+
+}

@@ -1,351 +1,1079 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+
 import {
-  Search,
-  Filter,
-  Pencil,
-  Trash2,
-  ChevronLeft,
-  ChevronRight,
+	Search,
+	Filter,
+	Pencil,
+	Trash2,
+	ChevronLeft,
+	ChevronRight,
 } from "lucide-react";
 
-import styles from './Drafts.module.css';
+import { useNavigate } from "react-router-dom";
+
+import styles from "./Drafts.module.css";
+
+import { API_BASE_URL } from "../../../config.js";
 
 export default function Drafts() {
 
-  const [drafts, setDrafts] = useState([
-    {
-      id: "DRAFT-001",
-      subject: "Safety Compliance Report",
-      modified: "May 24, 2025",
-      time: "10:20 AM",
-    },
-    {
-      id: "DRAFT-002",
-      subject: "Quarterly Maintenance Plan",
-      modified: "May 23, 2025",
-      time: "03:15 PM",
-    },
-    {
-      id: "DRAFT-003",
-      subject: "New Project Proposal",
-      modified: "May 22, 2025",
-      time: "11:05 AM",
-    },
-    {
-      id: "DRAFT-004",
-      subject: "Training Program Schedule",
-      modified: "May 21, 2025",
-      time: "04:30 PM",
-    },
-  ]);
+	const navigate = useNavigate();
 
-  const [search, setSearch] = useState("");
-  const [showFilter, setShowFilter] = useState(false);
+	// =========================================================
+	// STATE
+	// =========================================================
 
-  const [page, setPage] = useState(1);
-  const [entriesPerPage, setEntriesPerPage] = useState(10);
+	const [drafts, setDrafts] = useState([]);
 
-  const filteredDrafts = useMemo(() => {
+	const [loading, setLoading] = useState(true);
 
-    return drafts.filter((draft) =>
-      `${draft.subject} ${draft.modified}`
-        .toLowerCase()
-        .includes(search.toLowerCase())
-    );
+	const [error, setError] = useState("");
 
-  }, [drafts, search]);
+	const [search, setSearch] = useState("");
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(
-      filteredDrafts.length / entriesPerPage
-    )
-  );
+	const [showFilter, setShowFilter] = useState(false);
 
-  const currentPage = Math.min(page, totalPages);
+	const [page, setPage] = useState(1);
 
-  const startIndex =
-    (currentPage - 1) * entriesPerPage;
+	const [entriesPerPage, setEntriesPerPage] = useState(10);
 
-  const displayedDrafts =
-    filteredDrafts.slice(
-      startIndex,
-      startIndex + entriesPerPage
-    );
 
+	// =========================================================
+	// GET DRAFTS
+	// =========================================================
 
-  const handleDelete = (id) => {
+	useEffect(() => {
 
-    const confirmed = window.confirm(
-      "Move this draft to Trash?"
-    );
+		fetchDrafts();
 
-    if (!confirmed) return;
+	}, []);
 
-    setDrafts((prev) =>
-      prev.filter((draft) =>
-        draft.id !== id
-      )
-    );
-  };
 
+	const fetchDrafts = async () => {
 
-  const handleEdit = (draft) => {
+		try {
 
-    console.log(
-      "Edit draft:",
-      draft
-    );
+			setLoading(true);
 
-    // Later navigate to Compose Mail
-    // navigate(`/mail/compose/${draft.id}`);
-  };
+			setError("");
 
+			console.log("=================================");
+			console.log("GET DRAFTS");
+			console.log(
+				"URL:",
+				`${API_BASE_URL}/api/mail/drafts`
+			);
+			console.log("=================================");
 
-  return (
 
-    <div className={styles.pageContainer}>
+			const response = await fetch(
+				`${API_BASE_URL}/api/mail/drafts`,
+				{
+					method: "GET",
+					credentials: "include",
+					headers: {
+						Accept: "application/json",
+					},
+				}
+			);
 
-      {/* ================= HEADER ================= */}
 
-      <div className={styles.pageHeader}>
+			console.log(
+				"Draft API status:",
+				response.status
+			);
 
-        <div>
 
-          <h1>Drafts</h1>
+			// =================================================
+			// SESSION EXPIRED
+			// =================================================
 
-          <span>
-            {drafts.length} draft messages
-          </span>
+			if (response.status === 401) {
 
-        </div>
+				throw new Error(
+					"Your session has expired. Please login again."
+				);
 
-        <div className={styles.headerActions}>
+			}
 
-          <div className={styles.searchBox}>
 
-            <Search size={16} />
+			// =================================================
+			// ERROR
+			// =================================================
 
-            <input
-              type="text"
-              placeholder="Search drafts..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-            />
+			if (!response.ok) {
 
-          </div>
+				const message = await response.text();
 
-          <button
-            className={styles.filterButton}
-            onClick={() =>
-              setShowFilter(!showFilter)
-            }
-          >
+				throw new Error(
+					message || "Failed to load drafts"
+				);
 
-            <Filter size={15} />
+			}
 
-            Filter
 
-          </button>
+			// =================================================
+			// RESPONSE
+			// =================================================
 
-        </div>
+			const data = await response.json();
 
-      </div>
+			console.log(
+				"DRAFT API RESPONSE:",
+				data
+			);
+
+
+			if (Array.isArray(data)) {
+
+				setDrafts(data);
+
+			} else {
+
+				console.warn(
+					"Draft API did not return an array:",
+					data
+				);
+
+				setDrafts([]);
+
+			}
+
+		} catch (err) {
+
+			console.error(
+				"Failed to load drafts:",
+				err
+			);
+
+			setError(
+				err.message ||
+				"Failed to load drafts"
+			);
+
+			setDrafts([]);
+
+		} finally {
+
+			setLoading(false);
+
+		}
+
+	};
+
+
+	// =========================================================
+	// FORMAT DATE
+	// =========================================================
+
+	const formatDate = (dateValue) => {
+		if (!dateValue) {
+			return {
+				date: "-",
+				time: "",
+			};
+		}
+
+		let date;
+
+		// =====================================================
+		// JAVA LocalDateTime ARRAY
+		// [year, month, day, hour, minute, second, nano]
+		// =====================================================
+		if (Array.isArray(dateValue)) {
+			const [
+				year,
+				month,
+				day,
+				hour = 0,
+				minute = 0,
+				second = 0,
+				nano = 0
+			] = dateValue;
 
+			date = new Date(
+				year,
+				month - 1,
+				day,
+				hour,
+				minute,
+				second,
+				Math.floor(nano / 1000000)
+			);
+		}
 
-      {/* ================= FILTER ================= */}
+		// =====================================================
+		// NORMAL STRING DATE
+		// =====================================================
+		else if (typeof dateValue === "string") {
+			date = new Date(dateValue);
+		}
 
-      {showFilter && (
+		// =====================================================
+		// NUMBER TIMESTAMP
+		// =====================================================
+		else if (typeof dateValue === "number") {
+			date = new Date(dateValue);
+		}
 
-        <div className={styles.filterPanel}>
+		else {
+			return {
+				date: "-",
+				time: "",
+			};
+		}
 
-          <button
-            className={styles.filterOption}
-            onClick={() => {
-              setSearch("");
-              setShowFilter(false);
-            }}
-          >
-            All Drafts
-          </button>
+		// =====================================================
+		// INVALID DATE
+		// =====================================================
+		if (isNaN(date.getTime())) {
+			return {
+				date: "-",
+				time: "",
+			};
+		}
 
-        </div>
+		// =====================================================
+		// FORMAT DATE
+		// =====================================================
+		return {
+			date: date.toLocaleDateString("en-IN", {
+				day: "2-digit",
+				month: "short",
+				year: "numeric",
+			}),
 
-      )}
+			time: date.toLocaleTimeString("en-IN", {
+				hour: "2-digit",
+				minute: "2-digit",
+				second: "2-digit",
+				hour12: true,
+			}),
+		};
+	};
 
+	// =========================================================
+	// SEARCH
+	// =========================================================
 
-      {/* ================= TABLE ================= */}
+	const filteredDrafts = useMemo(() => {
 
-      <div className={styles.tableCard}>
+		const searchValue =
+			search.trim().toLowerCase();
 
-        <table className={styles.mailTable}>
 
-          <thead>
+		if (!searchValue) {
 
-            <tr>
+			return drafts;
 
-              <th>Subject</th>
-              <th>Last Modified</th>
-              <th className={styles.actionHeader}>
-                Action
-              </th>
+		}
 
-            </tr>
 
-          </thead>
+		return drafts.filter((draft) => {
 
-          <tbody>
+			const subject =
+				draft.subject || "";
 
-            {displayedDrafts.length > 0 ? (
+			const referenceId =
+				draft.referenceId || "";
 
-              displayedDrafts.map((draft) => (
+			const body =
+				draft.body || "";
 
-                <tr key={draft.id}>
+			const createdAt =
+				draft.createdAt || "";
 
-                  <td className={styles.draftSubject}>
-                    {draft.subject}
-                  </td>
+			const updatedAt =
+				draft.updatedAt || "";
 
-                  <td>
 
-                    <div className={styles.dateCell}>
+			return `${subject}
+                    ${referenceId}
+                    ${body}
+                    ${createdAt}
+                    ${updatedAt}`
+				.toLowerCase()
+				.includes(searchValue);
 
-                      <span>
-                        {draft.modified}
-                      </span>
+		});
 
-                      <small>
-                        {draft.time}
-                      </small>
+	}, [drafts, search]);
 
-                    </div>
 
-                  </td>
+	// =========================================================
+	// PAGINATION
+	// =========================================================
 
-                  <td>
+	const totalPages = Math.max(
+		1,
+		Math.ceil(
+			filteredDrafts.length /
+			entriesPerPage
+		)
+	);
 
-                    <div className={styles.rowActions}>
 
-                      <button
-                        className={styles.iconButton}
-                        title="Edit Draft"
-                        onClick={() =>
-                          handleEdit(draft)
-                        }
-                      >
-                        <Pencil size={15} />
-                      </button>
+	const currentPage = Math.min(
+		page,
+		totalPages
+	);
 
-                      <button
-                        className={`${styles.iconButton} ${styles.deleteIcon}`}
-                        title="Delete Draft"
-                        onClick={() =>
-                          handleDelete(draft.id)
-                        }
-                      >
-                        <Trash2 size={15} />
-                      </button>
 
-                    </div>
+	const startIndex =
+		(currentPage - 1) *
+		entriesPerPage;
 
-                  </td>
 
-                </tr>
+	const displayedDrafts =
+		filteredDrafts.slice(
+			startIndex,
+			startIndex + entriesPerPage
+		);
 
-              ))
 
-            ) : (
+	// =========================================================
+	// EDIT DRAFT
+	// =========================================================
 
-              <tr>
+	const handleEdit = (draft) => {
 
-                <td
-                  colSpan="3"
-                  className={styles.noRecords}
-                >
-                  No drafts found
-                </td>
+		console.log(
+			"================================="
+		);
 
-              </tr>
+		console.log(
+			"EDIT DRAFT CLICKED"
+		);
 
-            )}
+		console.log(
+			"Draft:",
+			draft
+		);
 
-          </tbody>
+		console.log(
+			"Draft ID:",
+			draft?.id
+		);
 
-        </table>
+		console.log(
+			"================================="
+		);
 
-      </div>
 
+		if (!draft) {
 
-      {/* ================= FOOTER ================= */}
+			console.error(
+				"Draft object is missing"
+			);
 
-      <div className={styles.tableFooter}>
+			return;
 
-        <div className={styles.entriesInfo}>
+		}
 
-          Showing{" "}
-          {filteredDrafts.length === 0
-            ? 0
-            : startIndex + 1}
-          -
-          {Math.min(
-            startIndex + entriesPerPage,
-            filteredDrafts.length
-          )}{" "}
-          of {filteredDrafts.length} entries
 
-        </div>
+		if (!draft.id) {
 
+			console.error(
+				"Draft ID is missing:",
+				draft
+			);
 
-        <div className={styles.pagination}>
+			alert(
+				"Unable to open draft because draft ID is missing."
+			);
 
-          <button
-            disabled={currentPage === 1}
-            onClick={() =>
-              setPage((p) => p - 1)
-            }
-          >
-            <ChevronLeft size={15} />
-          </button>
+			return;
 
-          {Array.from(
-            { length: totalPages },
-            (_, i) => i + 1
-          ).map((number) => (
+		}
 
-            <button
-              key={number}
-              className={
-                currentPage === number
-                  ? styles.activePage
-                  : ""
-              }
-              onClick={() =>
-                setPage(number)
-              }
-            >
-              {number}
-            </button>
 
-          ))}
+		// =====================================================
+		// OPEN COMPOSE WITH DRAFT ID
+		// =====================================================
 
-          <button
-            disabled={
-              currentPage === totalPages
-            }
-            onClick={() =>
-              setPage((p) => p + 1)
-            }
-          >
-            <ChevronRight size={15} />
-          </button>
+		navigate(
+			`/mail/compose/${draft.id}`
+		);
 
-        </div>
+	};
 
-      </div>
 
-    </div>
-  );
+	// =========================================================
+	// SUBJECT CLICK
+	// =========================================================
+
+	const handleSubjectClick = (draft) => {
+
+		handleEdit(draft);
+
+	};
+
+
+	// =========================================================
+	// DELETE
+	// =========================================================
+
+	const handleDelete = async (id) => {
+
+		const confirmed =
+			window.confirm(
+				"Move this draft to Trash?"
+			);
+
+
+		if (!confirmed) {
+
+			return;
+
+		}
+
+
+		console.log(
+			"DELETE DRAFT:",
+			id
+		);
+
+
+		// Backend delete API is not available yet.
+
+		alert(
+			"Delete Draft API is not implemented yet."
+		);
+
+	};
+
+
+	// =========================================================
+	// PAGE CHANGE
+	// =========================================================
+
+	const changePage = (newPage) => {
+
+		if (
+			newPage < 1 ||
+			newPage > totalPages
+		) {
+
+			return;
+
+		}
+
+		setPage(newPage);
+
+	};
+
+
+	// =========================================================
+	// ENTRIES CHANGE
+	// =========================================================
+
+	const handleEntriesChange = (event) => {
+
+		const value =
+			Number(event.target.value);
+
+		setEntriesPerPage(value);
+
+		setPage(1);
+
+	};
+
+
+	// =========================================================
+	// LOADING
+	// =========================================================
+
+	if (loading) {
+
+		return (
+
+			<div
+				className={
+					styles.pageContainer
+				}
+			>
+
+				<div
+					className={
+						styles.noRecords
+					}
+				>
+
+					Loading drafts...
+
+				</div>
+
+			</div>
+
+		);
+
+	}
+
+
+	// =========================================================
+	// ERROR
+	// =========================================================
+
+	if (error) {
+
+		return (
+
+			<div
+				className={
+					styles.pageContainer
+				}
+			>
+
+				<div
+					className={
+						styles.pageHeader
+					}
+				>
+
+					<div>
+
+						<h1>
+							Drafts
+						</h1>
+
+						<span>
+							Draft messages
+						</span>
+
+					</div>
+
+				</div>
+
+
+				<div
+					className={
+						styles.noRecords
+					}
+				>
+
+					{error}
+
+				</div>
+
+			</div>
+
+		);
+
+	}
+
+
+	// =========================================================
+	// UI
+	// =========================================================
+
+	return (
+
+		<div
+			className={
+				styles.pageContainer
+			}
+		>
+
+			{/* =================================================
+                HEADER
+            ================================================= */}
+
+			<div
+				className={
+					styles.pageHeader
+				}
+			>
+
+				<div>
+
+					<h1>
+						Drafts
+					</h1>
+
+					<span>
+
+						{drafts.length} draft
+						{drafts.length === 1
+							? ""
+							: "s"}{" "}
+						messages
+
+					</span>
+
+				</div>
+
+
+				<div
+					className={
+						styles.headerActions
+					}
+				>
+
+					{/* SEARCH */}
+
+					<div
+						className={
+							styles.searchBox
+						}
+					>
+
+						<Search size={16} />
+
+						<input
+							type="text"
+							placeholder="Search drafts..."
+							value={search}
+							onChange={(e) => {
+
+								setSearch(
+									e.target.value
+								);
+
+								setPage(1);
+
+							}}
+						/>
+
+					</div>
+
+
+					{/* FILTER */}
+
+					<button
+						type="button"
+						className={
+							styles.filterButton
+						}
+						onClick={() =>
+							setShowFilter(
+								!showFilter
+							)
+						}
+					>
+
+						<Filter size={15} />
+
+						Filter
+
+					</button>
+
+				</div>
+
+			</div>
+
+
+			{/* =================================================
+                FILTER PANEL
+            ================================================= */}
+
+			{showFilter && (
+
+				<div
+					className={
+						styles.filterPanel
+					}
+				>
+
+					<button
+						type="button"
+						className={
+							styles.filterOption
+						}
+						onClick={() => {
+
+							setSearch("");
+
+							setShowFilter(false);
+
+							setPage(1);
+
+						}}
+					>
+
+						All Drafts
+
+					</button>
+
+				</div>
+
+			)}
+
+
+			{/* =================================================
+                TABLE
+            ================================================= */}
+
+			<div
+				className={
+					styles.tableCard
+				}
+			>
+
+				<table
+					className={
+						styles.mailTable
+					}
+				>
+
+					<thead>
+
+						<tr>
+
+							<th>
+								Subject
+							</th>
+
+							<th>
+								Last Modified
+							</th>
+
+							<th
+								className={
+									styles.actionHeader
+								}
+							>
+								Action
+							</th>
+
+						</tr>
+
+					</thead>
+
+
+					<tbody>
+
+						{displayedDrafts.length > 0 ? (
+
+							displayedDrafts.map(
+								(draft) => {
+
+									const formatted =
+										formatDate(
+											draft.updatedAt ||
+											draft.createdAt
+										);
+
+
+									return (
+
+										<tr
+											key={
+												draft.id
+											}
+										>
+
+											{/* SUBJECT */}
+
+											<td
+												className={
+													styles.draftSubject
+												}
+												onClick={() =>
+													handleSubjectClick(
+														draft
+													)
+												}
+												style={{
+													cursor:
+														"pointer",
+												}}
+												title="Open Draft"
+											>
+
+												{draft.subject ||
+													"(No Subject)"}
+
+											</td>
+
+
+											{/* DATE */}
+
+											<td>
+
+												<div
+													className={
+														styles.dateCell
+													}
+												>
+
+													<span>
+														{
+															formatted.date
+														}
+													</span>
+
+													<small>
+														{
+															formatted.time
+														}
+													</small>
+
+												</div>
+
+											</td>
+
+
+											{/* ACTION */}
+
+											<td>
+
+												<div
+													className={
+														styles.rowActions
+													}
+												>
+
+													{/* EDIT */}
+
+													<button
+														type="button"
+														className={
+															styles.iconButton
+														}
+														title="Edit Draft"
+														onClick={() =>
+															handleEdit(
+																draft
+															)
+														}
+													>
+
+														<Pencil
+															size={15}
+														/>
+
+													</button>
+
+
+													{/* DELETE */}
+
+													<button
+														type="button"
+														className={`${styles.iconButton} ${styles.deleteIcon}`}
+														title="Delete Draft"
+														onClick={() =>
+															handleDelete(
+																draft.id
+															)
+														}
+													>
+
+														<Trash2
+															size={15}
+														/>
+
+													</button>
+
+												</div>
+
+											</td>
+
+										</tr>
+
+									);
+
+								}
+							)
+
+						) : (
+
+							<tr>
+
+								<td
+									colSpan="3"
+									className={
+										styles.noRecords
+									}
+								>
+
+									No drafts found
+
+								</td>
+
+							</tr>
+
+						)}
+
+					</tbody>
+
+				</table>
+
+			</div>
+
+
+			{/* =================================================
+                FOOTER
+            ================================================= */}
+
+			<div
+				className={
+					styles.tableFooter
+				}
+			>
+
+				{/* ENTRIES INFO */}
+
+				<div
+					className={
+						styles.entriesInfo
+					}
+				>
+
+					Showing{" "}
+
+					{filteredDrafts.length === 0
+						? 0
+						: startIndex + 1}
+
+					{" - "}
+
+					{Math.min(
+						startIndex +
+						entriesPerPage,
+						filteredDrafts.length
+					)}
+
+					{" "}of{" "}
+
+					{filteredDrafts.length}
+
+					{" "}entries
+
+				</div>
+
+
+				{/* ENTRIES PER PAGE */}
+
+				<div
+					style={{
+						display: "flex",
+						alignItems: "center",
+						gap: "8px",
+					}}
+				>
+
+					<span>
+						Show:
+					</span>
+
+					<select
+						value={
+							entriesPerPage
+						}
+						onChange={
+							handleEntriesChange
+						}
+					>
+
+						<option value="5">
+							5
+						</option>
+
+						<option value="10">
+							10
+						</option>
+
+						<option value="25">
+							25
+						</option>
+
+						<option value="50">
+							50
+						</option>
+
+					</select>
+
+				</div>
+
+
+				{/* PAGINATION */}
+
+				<div
+					className={
+						styles.pagination
+					}
+				>
+
+					<button
+						type="button"
+						disabled={
+							currentPage === 1
+						}
+						onClick={() =>
+							changePage(
+								currentPage - 1
+							)
+						}
+					>
+
+						<ChevronLeft
+							size={15}
+						/>
+
+					</button>
+
+
+					{Array.from(
+						{
+							length:
+								totalPages,
+						},
+						(_, index) =>
+							index + 1
+					).map(
+						(number) => (
+
+							<button
+								type="button"
+								key={
+									number
+								}
+								className={
+									currentPage ===
+										number
+										? styles.activePage
+										: ""
+								}
+								onClick={() =>
+									changePage(
+										number
+									)
+								}
+							>
+
+								{number}
+
+							</button>
+
+						)
+					)}
+
+
+					<button
+						type="button"
+						disabled={
+							currentPage ===
+							totalPages
+						}
+						onClick={() =>
+							changePage(
+								currentPage + 1
+							)
+						}
+					>
+
+						<ChevronRight
+							size={15}
+						/>
+
+					</button>
+
+				</div>
+
+			</div>
+
+		</div>
+
+	);
+
 }
