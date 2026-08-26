@@ -1,23 +1,23 @@
 package com.swr.swrbackend.repo;
 
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
-
 import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
+import com.swr.swrbackend.DTO.ReferenceItem;
 import com.swr.swrbackend.DTO.SectionDropdownDTO;
 import com.swr.swrbackend.common.CommonConstants;
 import com.swr.swrbackend.dms.dto.ContractDTO;
+
 
 @Repository
 public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
@@ -246,5 +246,19 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 		        } catch (Exception e) {
 		            throw new RuntimeException("Failed to fetch documents for the selected materials", e);
 		        }
+		    }
+		   @Override
+		   public List<ReferenceItem> findAllMaterials() {
+		        String sql = "SELECT material_code, material_name FROM material_master ORDER BY material_name";
+		        return jdbcTemplate.query(sql, (rs, rowNum) ->
+		            new ReferenceItem(rs.getString("material_code"), rs.getString("material_name"))
+		        );
+		    }
+		   @Override
+		   public List<ReferenceItem> findAllUoms() {
+		        String sql = "SELECT unit FROM unit ORDER BY unit";
+		        return jdbcTemplate.query(sql, (rs, rowNum) ->
+		            new ReferenceItem(rs.getString("unit"), rs.getString("unit"))
+		        );
 		    }
 }

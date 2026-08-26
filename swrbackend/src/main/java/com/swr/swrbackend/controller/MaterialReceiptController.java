@@ -4,15 +4,21 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
 import com.swr.swrbackend.DTO.ApiResponseDTO;
 import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
+import com.swr.swrbackend.DTO.MaterialItemImportDTO;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
 import com.swr.swrbackend.DTO.SectionDropdownDTO;
@@ -191,4 +197,71 @@ public class MaterialReceiptController {
 	                  .body(ApiResponseDTO.error("Failed to load documents for the selected materials."));
 	      }
 	  }
+	  
+	  @GetMapping("/download-template")
+	    public ResponseEntity<byte[]> downloadTemplate() {
+	        try {
+	            byte[] fileContent = service.generateTemplate();
+
+	            HttpHeaders headers = new HttpHeaders();
+	            headers.setContentType(MediaType.parseMediaType(
+	                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+	            headers.setContentDispositionFormData(
+	                "attachment", "Material_Items_Template.xlsx");
+
+	            return ResponseEntity.ok()
+	                    .headers(headers)
+	                    .body(fileContent);
+
+	        } catch (Exception e) {
+	        	
+	            return ResponseEntity
+	            		
+	                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                    .body(null);
+	        }
+	    }
+
+	    @PostMapping("/import-items")
+	    public ResponseEntity<ApiResponseDTO<List<MaterialItemImportDTO>>> importItems(
+	            @RequestParam("file") MultipartFile file,
+	            HttpSession session) {
+
+	        try {
+	            User user = (User) session.getAttribute("user");
+	            if (user == null) {
+	                return ResponseEntity
+	                        .status(HttpStatus.UNAUTHORIZED)
+	                        .body(ApiResponseDTO.error("Session expired. Please login again."));
+	            }
+
+	            if (file == null || file.isEmpty()) {
+	                return ResponseEntity
+	                        .status(HttpStatus.BAD_REQUEST)
+	                        .body(ApiResponseDTO.error("Please select a file to upload."));
+	            }
+
+	            String fileName = file.getOriginalFilename();
+	            if (fileName == null || !(fileName.endsWith(".xlsx") || fileName.endsWith(".xls"))) {
+	                return ResponseEntity
+	                        .status(HttpStatus.BAD_REQUEST)
+	                        .body(ApiResponseDTO.error("Only .xlsx or .xls files are supported."));
+	            }
+
+	            List<MaterialItemImportDTO> items = service.parseExcel(file);
+
+	            if (items.isEmpty()) {
+	                return ResponseEntity
+	                        .status(HttpStatus.BAD_REQUEST)
+	                        .body(ApiResponseDTO.error("No data rows found in the uploaded file."));
+	            }
+
+	            return ResponseEntity.ok(ApiResponseDTO.success(items));
+
+	        } catch (Exception e) {
+	            return ResponseEntity
+	                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                    .body(ApiResponseDTO.error("Failed to process the Excel file: " + e.getMessage()));
+	        }
+	    }
 }

@@ -2,8 +2,12 @@ package com.swr.swrbackend.service;
 
 import java.util.List;
 
+import org.springframework.web.multipart.MultipartFile;
+
+import com.itextpdf.io.exceptions.IOException;
 import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
+import com.swr.swrbackend.DTO.MaterialItemImportDTO;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
 import com.swr.swrbackend.DTO.SectionDropdownDTO;
@@ -20,4 +24,8 @@ public interface IMaterialReceiptService  {
 	List<MaterialDropdownDTO> getMaterialsList();
 
 	List<MaterialDocumentDTO> getDocumentsByMaterialNames(List<String> materialNames);
+
+	List<MaterialItemImportDTO> parseExcel(MultipartFile file)throws Exception;
+
+	byte[] generateTemplate() throws IOException, java.io.IOException;
 }
