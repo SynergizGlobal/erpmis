@@ -406,94 +406,192 @@ export default function QualitySafetyRFIList() {
                                 ))}
                             </tr>
                         </thead>
-                        <tbody>
-                            {loading && (
-                                <tr>
-                                    <td colSpan={columns.length} style={{ textAlign: "center", padding: 40, color: "#9ca3af" }}>
-                                        Loading...
-                                    </td>
-                                </tr>
-                            )}
-                            {!loading && paginatedData.length === 0 && (
-                                <tr>
-                                    <td colSpan={columns.length} style={{ textAlign: "center", padding: 40, color: "#9ca3af" }}>
-                                        No Quality/Safety RFIs found.
-                                    </td>
-                                </tr>
-                            )}
-                            {!loading &&
-                                paginatedData.map((item, idx) => (
-                                    <tr
-                                        key={item.id ?? item.rfi_Id ?? idx}
-                                        style={{
-                                            background: idx % 2 === 0 ? "#ffffff" : "#f9fafc",
-                                            borderBottom: "1px solid #f0f1f4",
-                                            transition: "background 0.1s ease",
-                                        }}
-                                        onMouseEnter={e => (e.currentTarget.style.background = "#eef2ff")}
-                                        onMouseLeave={e => (e.currentTarget.style.background = idx % 2 === 0 ? "#ffffff" : "#f9fafc")}
-                                    >
-                                        <td style={{ padding: "12px 16px", color: "#4338ca", fontWeight: 700 }}>
-                                            {item.rfi_Id ?? "-"}
-                                        </td>
-                                        <td style={{ padding: "12px 16px" }}>
-                                            <span
-                                                style={{
-                                                    display: "inline-block",
-                                                    padding: "3px 10px",
-                                                    borderRadius: 999,
-                                                    fontSize: 11.5,
-                                                    fontWeight: 700,
-                                                    background: item.rfiCategory === "SAFETY" ? "#fee2e2" : "#e0e7ff",
-                                                    color: item.rfiCategory === "SAFETY" ? "#991b1b" : "#3730a3",
-                                                }}
-                                            >
-                                                {item.rfiCategory ?? "-"}
-                                            </span>
-                                        </td>
-                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.project ?? "-"}</td>
-                                        <td style={{ padding: "12px 16px", color: "#1f2937" }}>{item.structureType ?? "-"}</td>
-                                        <td style={{ padding: "12px 16px", color: "#6b7280" }}>{formatDate(item.createdAt)}</td>
-                                        <td style={{ padding: "12px 16px", color: "#6b7280" }}>{formatDateTime(item.dateOfInspection)}</td>
-                                        <td style={{ padding: "12px 16px" }}>
-                                            <StatusBadge status={item.status} />
-                                        </td>
-                                        <td style={{ padding: "12px 16px", whiteSpace: "nowrap" }}>
-                                            <button
-                                                onClick={() => handleEdit(item.id, item.rfiCategory)}
-                                                style={{
-                                                    background: "#ecfdf5",
-                                                    color: "#047857",
-                                                    border: "1px solid #a7f3d0",
-                                                    borderRadius: 6,
-                                                    padding: "5px 13px",
-                                                    marginRight: 6,
-                                                    fontWeight: 600,
-                                                    fontSize: 12.5,
-                                                    cursor: "pointer",
-                                                }}
-                                            >
-                                                Edit
-                                            </button>
-                                            <button
-                                                onClick={() => handleDelete(item.id)}
-                                                style={{
-                                                    background: "#fef2f2",
-                                                    color: "#b91c1c",
-                                                    border: "1px solid #fecaca",
-                                                    borderRadius: 6,
-                                                    padding: "5px 13px",
-                                                    fontWeight: 600,
-                                                    fontSize: 12.5,
-                                                    cursor: "pointer",
-                                                }}
-                                            >
-                                                Delete
-                                            </button>
-                                        </td>
-                                    </tr>
-                                ))}
-                        </tbody>
+						<tbody>
+						    {loading && (
+						        <tr>
+						            <td
+						                colSpan={columns.length}
+						                style={{
+						                    textAlign: "center",
+						                    padding: 40,
+						                    color: "#9ca3af",
+						                }}
+						            >
+						                Loading...
+						            </td>
+						        </tr>
+						    )}
+
+						    {!loading && paginatedData.length === 0 && (
+						        <tr>
+						            <td
+						                colSpan={columns.length}
+						                style={{
+						                    textAlign: "center",
+						                    padding: 40,
+						                    color: "#9ca3af",
+						                }}
+						            >
+						                No Quality/Safety RFIs found.
+						            </td>
+						        </tr>
+						    )}
+
+						    {!loading &&
+						        paginatedData.map((item, idx) => (
+						            <tr
+						                key={item.id ?? item.rfiId ?? idx}
+						                style={{
+						                    background:
+						                        idx % 2 === 0 ? "#ffffff" : "#f9fafc",
+						                    borderBottom: "1px solid #f0f1f4",
+						                    transition: "background 0.1s ease",
+						                }}
+						                onMouseEnter={(e) =>
+						                    (e.currentTarget.style.background = "#eef2ff")
+						                }
+						                onMouseLeave={(e) =>
+						                    (e.currentTarget.style.background =
+						                        idx % 2 === 0
+						                            ? "#ffffff"
+						                            : "#f9fafc")
+						                }
+						            >
+						                {/* RFI ID */}
+						                <td
+						                    style={{
+						                        padding: "12px 16px",
+						                        color: "#4338ca",
+						                        fontWeight: 700,
+						                    }}
+						                >
+						                    {item.rfiId ?? "-"}
+						                </td>
+
+						                {/* CATEGORY */}
+						                <td style={{ padding: "12px 16px" }}>
+						                    <span
+						                        style={{
+						                            display: "inline-block",
+						                            padding: "3px 10px",
+						                            borderRadius: 999,
+						                            fontSize: 11.5,
+						                            fontWeight: 700,
+						                            background:
+						                                item.rfiCategory ===
+						                                "QUALITY_OR_SAFETY"
+						                                    ? "#fee2e2"
+						                                    : "#e0e7ff",
+						                            color:
+						                                item.rfiCategory ===
+						                                "QUALITY_OR_SAFETY"
+						                                    ? "#991b1b"
+						                                    : "#3730a3",
+						                        }}
+						                    >
+						                        {item.rfiCategory ?? "-"}
+						                    </span>
+						                </td>
+
+						                {/* PROJECT */}
+						                <td
+						                    style={{
+						                        padding: "12px 16px",
+						                        color: "#1f2937",
+						                    }}
+						                >
+						                    {item.projectName ?? "-"}
+						                </td>
+
+						                {/* STRUCTURE TYPE */}
+						                <td
+						                    style={{
+						                        padding: "12px 16px",
+						                        color: "#1f2937",
+						                    }}
+						                >
+						                    {item.structureType ?? "-"}
+						                </td>
+
+						                {/* RAISED DATE */}
+						                <td
+						                    style={{
+						                        padding: "12px 16px",
+						                        color: "#6b7280",
+						                    }}
+						                >
+						                    {item.dateOfSubmission ?? "-"}
+						                </td>
+
+						                {/* SCHEDULED ON */}
+						                <td
+						                    style={{
+						                        padding: "12px 16px",
+						                        color: "#6b7280",
+						                    }}
+						                >
+						                    {item.dateOfInspection
+						                        ? `${item.dateOfInspection}${
+						                              item.timeOfInspection
+						                                  ? ` ${item.timeOfInspection}`
+						                                  : ""
+						                          }`
+						                        : "-"}
+						                </td>
+
+						                {/* STATUS */}
+						                <td style={{ padding: "12px 16px" }}>
+						                    <StatusBadge status={item.rfiStatus} />
+						                </td>
+
+						                {/* ACTIONS */}
+						                <td
+						                    style={{
+						                        padding: "12px 16px",
+						                        whiteSpace: "nowrap",
+						                    }}
+						                >
+						                    <button
+						                        onClick={() =>
+						                            handleEdit(
+						                                item.id,
+						                                item.rfiCategory
+						                            )
+						                        }
+						                        style={{
+						                            background: "#ecfdf5",
+						                            color: "#047857",
+						                            border: "1px solid #a7f3d0",
+						                            borderRadius: 6,
+						                            padding: "5px 13px",
+						                            marginRight: 6,
+						                            fontWeight: 600,
+						                            fontSize: 12.5,
+						                            cursor: "pointer",
+						                        }}
+						                    >
+						                        Edit
+						                    </button>
+
+						                    <button
+						                        onClick={() => handleDelete(item.id)}
+						                        style={{
+						                            background: "#fef2f2",
+						                            color: "#b91c1c",
+						                            border: "1px solid #fecaca",
+						                            borderRadius: 6,
+						                            padding: "5px 13px",
+						                            fontWeight: 600,
+						                            fontSize: 12.5,
+						                            cursor: "pointer",
+						                        }}
+						                    >
+						                        Delete
+						                    </button>
+						                </td>
+						            </tr>
+						        ))}
+						</tbody>
                     </table>
                 </div>
 

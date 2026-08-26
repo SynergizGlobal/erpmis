@@ -9,6 +9,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class RfiReportDTO {
 
+    private String project;
     private String consultant;
     private String contract;
     private String contractor;
@@ -25,8 +26,13 @@ public class RfiReportDTO {
 
     private String rfiDescription;
     private String enclosures;
+    
+    private String item;
+    private String material;
+
     private String contractorRepresentative;
     private String clientRepresentative;
+
     private String descriptionByContractor;
 
     private String validationStatus;
@@ -38,7 +44,9 @@ public class RfiReportDTO {
 
     private String imagesUploadedByClient;
     private String imagesUploadedByContractor;
+    
 
+    private String testType;
     private String testStatus;
     private String testSiteDocumentsContractor;
     private String testResultContractor;
@@ -49,10 +57,13 @@ public class RfiReportDTO {
 
     private String attachmentData;
 
-    // Not part of query result
     private List<AttachmentFileDTO> attachments;
 
+    /*
+     * Constructor order MUST match the native query SELECT order.
+     */
     public RfiReportDTO(
+            String project,
             String consultant,
             String contract,
             String contractor,
@@ -66,6 +77,8 @@ public class RfiReportDTO {
             String proposedInspectionTime,
             String rfiDescription,
             String enclosures,
+            String item,
+            String material,
             String contractorRepresentative,
             String clientRepresentative,
             String descriptionByContractor,
@@ -76,6 +89,7 @@ public class RfiReportDTO {
             String selfieContractor,
             String imagesUploadedByClient,
             String imagesUploadedByContractor,
+            String testType,
             String testStatus,
             String testSiteDocumentsContractor,
             String testResultContractor,
@@ -84,6 +98,7 @@ public class RfiReportDTO {
             String enggSupportFilePaths,
             String attachmentData
     ) {
+        this.project = project;
         this.consultant = consultant;
         this.contract = contract;
         this.contractor = contractor;
@@ -100,8 +115,12 @@ public class RfiReportDTO {
 
         this.rfiDescription = rfiDescription;
         this.enclosures = enclosures;
+
+        this.item = item;
+        this.material = material;
         this.contractorRepresentative = contractorRepresentative;
         this.clientRepresentative = clientRepresentative;
+
         this.descriptionByContractor = descriptionByContractor;
 
         this.validationStatus = validationStatus;
@@ -113,7 +132,7 @@ public class RfiReportDTO {
 
         this.imagesUploadedByClient = imagesUploadedByClient;
         this.imagesUploadedByContractor = imagesUploadedByContractor;
-
+        this.testType = testType;
         this.testStatus = testStatus;
         this.testSiteDocumentsContractor = testSiteDocumentsContractor;
         this.testResultContractor = testResultContractor;

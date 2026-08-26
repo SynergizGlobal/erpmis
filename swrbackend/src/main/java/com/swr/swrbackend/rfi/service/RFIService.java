@@ -23,6 +23,7 @@ import com.swr.swrbackend.rfi.dto.RfiDescriptionDTO;
 import com.swr.swrbackend.rfi.dto.RfiFilterRequestDto;
 import com.swr.swrbackend.rfi.dto.RfiInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
+import com.swr.swrbackend.rfi.dto.RfiListRfiCategoryBased;
 import com.swr.swrbackend.rfi.dto.StructureFilterDto;
 import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
 import com.swr.swrbackend.rfi.entity.RFI;
@@ -136,8 +137,18 @@ public interface RFIService {
 
 
 	RFI create(RFI_DTO  rfi, RfiCategory category);
-    List<RFI> getAllByCategory(RfiCategory category);
-    Optional<RFI> getByIdAndCategory(Long id, RfiCategory category);
+	
+	
+	List<RfiListRfiCategoryBased> getRfiCategoryBasedList(
+	        RfiCategory category,
+	        String userId,
+	        String userRole,
+	        String userType,
+	        String userDepartment
+	);
+	
+	
+	Optional<RFI> getByIdAndCategory(Long id, RfiCategory category);
     RFI update(Long id, RFI_DTO dto, RfiCategory category);
 
     Map<String, Integer> getLayerRangeForStructureType(String structureType);

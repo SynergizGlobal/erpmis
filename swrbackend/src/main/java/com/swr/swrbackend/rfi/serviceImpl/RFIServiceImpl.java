@@ -42,11 +42,13 @@ import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
 import com.swr.swrbackend.rfi.dto.QualitySafetyFilterDto;
 import com.swr.swrbackend.rfi.dto.RFI_DTO;
 import com.swr.swrbackend.rfi.dto.RfiAttachmentDTO;
+import com.swr.swrbackend.rfi.dto.RfiCategoryPermissionDto;
 import com.swr.swrbackend.rfi.dto.RfiDTO;
 import com.swr.swrbackend.rfi.dto.RfiDescriptionDTO;
 import com.swr.swrbackend.rfi.dto.RfiFilterRequestDto;
 import com.swr.swrbackend.rfi.dto.RfiInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
+import com.swr.swrbackend.rfi.dto.RfiListRfiCategoryBased;
 import com.swr.swrbackend.rfi.dto.StructureFilterDto;
 import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
 import com.swr.swrbackend.rfi.dto.TaskCodeRequestDto;
@@ -1548,10 +1550,231 @@ public class RFIServiceImpl implements RFIService {
 	        return null;
 	    }
 	}
-    @Override
-    public List<RFI> getAllByCategory(RfiCategory category) {
-        return rfiRepository.findAllActiveByCategory(category);
-    }
+
+	
+	
+	
+	
+	@Override
+	public List<RfiListRfiCategoryBased> getRfiCategoryBasedList(
+	        RfiCategory category,
+	        String userId,
+	        String userRole,
+	        String userType,
+	        String userDepartment) {
+
+	    System.out.println("====================================================");
+	    System.out.println("RFI CATEGORY BASED LIST - START");
+	    System.out.println("====================================================");
+
+	    System.out.println("User ID         : " + userId);
+	    System.out.println("User Role       : " + userRole);
+	    System.out.println("User Type       : " + userType);
+	    System.out.println("User Department : " + userDepartment);
+	    System.out.println("RFI Category    : " + category);
+
+	    if (userId == null || userId.isBlank() || category == null) {
+	        System.out.println("ACCESS DENIED: User ID or category is null");
+	        return Collections.emptyList();
+	    }
+
+	    /*
+	     * ============================================================
+	     * 1. ADMIN CHECK
+	     *
+	     * Admin does NOT require RFI permission.
+	     * Admin can see ALL RFIs.
+	     * ============================================================
+	     */
+	    boolean isAdmin =
+	            "IT Admin".equalsIgnoreCase(userRole)
+	            || "Data Admin".equalsIgnoreCase(userRole)
+	            || "Super User".equalsIgnoreCase(userRole);
+
+	    if (isAdmin) {
+
+	        System.out.println("----------------------------------------------------");
+	        System.out.println("ACCESS TYPE : ADMIN");
+	        System.out.println("Reason      : User is Admin");
+	        System.out.println("Permission  : SKIPPED");
+	        System.out.println("Data Access : ALL RFI");
+	        System.out.println("----------------------------------------------------");
+
+	        List<RfiListRfiCategoryBased> result =
+	                rfiRepository.findRfiCategoryBasedList(
+	                        category.name(),
+	                        userId,
+	                        "ADMIN",
+	                        Collections.emptyList(),
+
+	                        // Admin does not need permissions
+	                        true,
+	                        true,
+	                        true,
+	                        true,
+	                        true
+	                );
+
+	        System.out.println(
+	                "ADMIN RESULT COUNT : "
+	                + (result != null ? result.size() : 0)
+	        );
+
+	        return result;
+	    }
+
+	    /*
+	     * ============================================================
+	     * 2. GET USER PERMISSION
+	     *
+	     * Only NON-ADMIN users reach this section.
+	     * ============================================================
+	     */
+	    RfiCategoryPermissionDto permission =
+	            rfiRepository.findRfiCategoryPermission(
+	                    userId,
+	                    category.name()
+	            );
+
+	    if (permission == null) {
+	        System.out.println("NO RFI PERMISSION RECORD FOUND");
+	        return Collections.emptyList();
+	    }
+
+	    System.out.println("----------------------------------------------------");
+	    System.out.println("USER PERMISSION");
+	    System.out.println("----------------------------------------------------");
+
+	    System.out.println("User ID      : " + userId);
+	    System.out.println("Category     : " + category.name());
+	    System.out.println("Can Create   : " + permission.isCanCreate());
+	    System.out.println("Can Inspect  : " + permission.isCanInspect());
+	    System.out.println("Can Verify   : " + permission.isCanVerify());
+	    System.out.println("Can Validate : " + permission.isCanValidate());
+	    System.out.println("Can View     : " + permission.isCanView());
+
+	    /*
+	     * ============================================================
+	     * 3. CHECK WHETHER USER HAS ANY RFI ACCESS
+	     * ============================================================
+	     */
+	    if (!permission.isCanCreate()
+	            && !permission.isCanInspect()
+	            && !permission.isCanVerify()
+	            && !permission.isCanValidate()
+	            && !permission.isCanView()) {
+
+	        System.out.println(
+	                "ACCESS DENIED: No CREATE / INSPECT / VERIFY / "
+	                + "VALIDATE / VIEW permission"
+	        );
+
+	        return Collections.emptyList();
+	    }
+
+	    /*
+	     * ============================================================
+	     * 4. RESOLVE DATA ACCESS TYPE
+	     * ============================================================
+	     */
+
+	    String accessType;
+
+	    if (permission.isCanCreate()) {
+
+	        accessType = "CONTRACTOR";
+
+	    } else if (permission.isCanInspect()) {
+
+	        accessType = "REPRESENTATIVE";
+
+	    } else if (permission.isCanVerify()) {
+
+	        accessType = "ENGINEER";
+
+	    } else if (permission.isCanValidate()) {
+
+	        accessType = "DYHOD";
+
+	    } else if (permission.isCanView()) {
+
+	        boolean isDyHOD =
+	                "DyHOD".equalsIgnoreCase(userType);
+
+	        if (isDyHOD) {
+
+	            accessType = "DYHOD";
+
+	        } else if ("Contractor".equalsIgnoreCase(userRole)) {
+
+	            accessType = "CONTRACTOR";
+
+	        } else if ("Engg".equalsIgnoreCase(userDepartment)) {
+
+	            accessType = "ENGINEER";
+
+	        } else if ("Contractor Rep".equalsIgnoreCase(userType)) {
+
+	            accessType = "REPRESENTATIVE";
+
+	        } else {
+
+	            accessType = "CREATED_BY";
+	        }
+
+	    } else {
+
+	        return Collections.emptyList();
+	    }
+
+	    /*
+	     * ============================================================
+	     * 5. CONTRACTS
+	     * ============================================================
+	     */
+
+	    List<String> contracts = Collections.emptyList();
+
+	    if ("CONTRACTOR".equals(accessType)) {
+
+	        contracts = Optional
+	                .ofNullable(
+	                        getAllowedContractsforContractor(userId)
+	                )
+	                .orElse(Collections.emptyList());
+
+	        if (contracts.isEmpty()) {
+	            return Collections.emptyList();
+	        }
+	    }
+
+	    /*
+	     * ============================================================
+	     * 6. FETCH RFI LIST
+	     * ============================================================
+	     */
+
+	    return rfiRepository.findRfiCategoryBasedList(
+	            category.name(),
+	            userId,
+	            accessType,
+	            contracts,
+	            permission.isCanCreate(),
+	            permission.isCanInspect(),
+	            permission.isCanVerify(),
+	            permission.isCanValidate(),
+	            permission.isCanView()
+	    );
+	}
+	
+	
+	
+	
+	
+	
+	
+	
+	
     @Override
     public RFI update(Long id, RFI_DTO dto, RfiCategory category) {
         RFI existing = rfiRepository.findByIdAndRfiCategory(id, category)

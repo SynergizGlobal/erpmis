@@ -22,9 +22,11 @@ import com.swr.swrbackend.rfi.dto.MaterialFilterDto;
 import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
 import com.swr.swrbackend.rfi.dto.QualitySafetyFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
+import com.swr.swrbackend.rfi.dto.RfiCategoryPermissionDto;
 import com.swr.swrbackend.rfi.dto.RfiDTO;
 import com.swr.swrbackend.rfi.dto.RfiDetailsLogDTO;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
+import com.swr.swrbackend.rfi.dto.RfiListRfiCategoryBased;
 import com.swr.swrbackend.rfi.dto.RfiLogDTO;
 import com.swr.swrbackend.rfi.dto.RfiLogFetchDTO;
 import com.swr.swrbackend.rfi.dto.RfiReportDTO;
@@ -1394,165 +1396,663 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 
 	@Query(value = """
 		    SELECT
-		      -- RFI base fields
-		      MAX(r.consultant) AS consultant,
-		      MAX(r.contract_short_name) AS contract,
-		      MAX(r.created_by) AS contractor,
-		      MAX(r.contract_id) AS "contractId",
-		      MAX(r.rfi_id) AS "rfiId",
-		      MAX(r.status) AS "rfiStatus",
-		      MAX(
-		          CONCAT(
-		              TO_CHAR(ico.inspection_date, 'MM-DD-YYYY'),
-		              ' ',
-		              TO_CHAR(ico.time_of_inspection, 'HH24:MI')
-		          )
-		      ) AS "conInspectedOn",
 
-		      MAX(
-		          CONCAT(
-		              TO_CHAR(ic.inspection_date, 'MM-DD-YYYY'),
-		              ' ',
-		              TO_CHAR(ic.time_of_inspection, 'HH24:MI')
-		          )
-		      ) AS "enggInspectedOn",
-		      MAX(ico.location) AS location,
-		      MAX(TO_CHAR(r.date_of_inspection, 'MM-DD-YYYY')) AS "proposedInspectionDate",
-		      MAX(TO_CHAR(r.time_of_inspection, 'HH24:MI')) AS "proposedInspectionTime",
+		        MAX(p.project_name) AS project,
 
-		      -- Description
-		      MAX(r.rfi_description) AS "rfiDescription",
-		      MAX(r.enclosures) AS enclosures,
-		      MAX(r.name_of_representative) AS "contractorRepresentative",
-		      MAX(r.assigned_person_client) AS "clientRepresentative",
-		      MAX(r.description) AS "descriptionByContractor",
+		        MAX(r.consultant) AS consultant,
 
-		      -- Validation
-		      MAX(v.action) AS "validationStatus",
-		      MAX(v.remarks) AS remarks,
-		      MAX(v.comment) AS "validationComments",
-		      -- Inspection details by role
-		      MAX(ic.selfie_path) AS "selfieClient",
-		      MAX(ico.selfie_path) AS "selfieContractor",
-		      MAX(ic.site_image) AS "imagesUploadedByClient",
-		      MAX(ico.site_image) AS "imagesUploadedByContractor",
-		      MAX(ic.test_insite_lab) AS "testStatus",
-		      MAX(ico.test_site_documents) AS "testSiteDocumentsContractor",
-		      MAX(ico.post_test_report_path) AS "testResultContractor",
-		      MAX(ic.post_test_report_path) AS "testResultEngineer",
-		      MAX(ico.supporting_documents) AS "conSupportFilePaths",
-		      MAX(ic.supporting_documents) AS "enggSupportFilePaths",
-		      MAX(ua.attachmentData) AS "attachmentData"
+		        MAX(c.contract_short_name) AS contract,
+
+		        MAX(r.created_by) AS contractor,
+
+		        MAX(r.contract_id) AS "contractId",
+
+		        MAX(r.rfi_id) AS "rfiId",
+
+		        MAX(r.status) AS "rfiStatus",
+
+		        MAX(
+		            CONCAT(
+		                TO_CHAR(ico.inspection_date, 'MM-DD-YYYY'),
+		                ' ',
+		                TO_CHAR(ico.time_of_inspection, 'HH24:MI')
+		            )
+		        ) AS "conInspectedOn",
+
+		        MAX(
+		            CONCAT(
+		                TO_CHAR(ic.inspection_date, 'MM-DD-YYYY'),
+		                ' ',
+		                TO_CHAR(ic.time_of_inspection, 'HH24:MI')
+		            )
+		        ) AS "enggInspectedOn",
+
+		        MAX(ico.location) AS location,
+
+		        MAX(
+		            TO_CHAR(
+		                r.date_of_inspection,
+		                'MM-DD-YYYY'
+		            )
+		        ) AS "proposedInspectionDate",
+
+		        MAX(
+		            TO_CHAR(
+		                r.time_of_inspection,
+		                'HH24:MI'
+		            )
+		        ) AS "proposedInspectionTime",
+
+		        MAX(description_data.rfi_description)
+		            AS "rfiDescription",
+
+		        MAX(enclosure_data.enclosures)
+		            AS enclosures,
+		            
+	            MAX(it.item_name) AS item,
+
+	            MAX(material_data.sub_category) AS material,
+
+		        MAX(rep.user_name)
+		            AS "contractorRepresentative",
+
+		        MAX(assigned.assigned_names)
+		            AS "clientRepresentative",
+
+		        MAX(r.description)
+		            AS "descriptionByContractor",
+
+		        MAX(v.action)
+		            AS "validationStatus",
+
+		        MAX(v.remarks)
+		            AS remarks,
+
+		        MAX(v.comment)
+		            AS "validationComments",
+
+		        MAX(ic.selfie_path)
+		            AS "selfieClient",
+
+		        MAX(ico.selfie_path)
+		            AS "selfieContractor",
+
+		        MAX(ic.site_image)
+		            AS "imagesUploadedByClient",
+
+		        MAX(ico.site_image)
+		            AS "imagesUploadedByContractor",
+		            
+		        MAX(ico.test_insite_lab)
+		            AS "testType",
+		            
+		        MAX(ic.inspection_status)
+		            AS "testStatus",
+
+		        MAX(ico.test_site_documents)
+		            AS "testSiteDocumentsContractor",
+
+		        MAX(ico.post_test_report_path)
+		            AS "testResultContractor",
+
+		        MAX(ic.post_test_report_path)
+		            AS "testResultEngineer",
+
+		        MAX(ico.supporting_documents)
+		            AS "conSupportFilePaths",
+
+		        MAX(ic.supporting_documents)
+		            AS "enggSupportFilePaths",
+
+		        MAX(ua.attachmentData)
+		            AS "attachmentData"
+
 		    FROM rfi_data r
-		      LEFT JOIN rfi_inspection_details ic
-		        ON r.id = ic.rfi_id_fk AND ic.uploaded_by = 'Engg'
-		      LEFT JOIN rfi_inspection_details ico
-		        ON r.id = ico.rfi_id_fk AND ico.uploaded_by != 'Engg'
-		      LEFT JOIN (
-		            SELECT v1.*
-		            FROM rfi_validation v1
-		            INNER JOIN (
-		                SELECT rfi_id_fk, MAX(validated_on) AS max_validated_on
-		                FROM rfi_validation
-		                GROUP BY rfi_id_fk
-		            ) v2
+
+		    LEFT JOIN project p
+		        ON r.project_id = p.project_id
+
+		    LEFT JOIN contract c
+		        ON r.contract_id = c.contract_id
+
+		    LEFT JOIN structure s
+		        ON r.structure_id = s.structure_id
+
+		    LEFT JOIN inspection_items it
+		        ON r.item = it.item_id
+
+		    LEFT JOIN LATERAL (
+		        SELECT
+		            STRING_AGG(
+		                a1.p6_activity_name,
+		                ', '
+		                ORDER BY a1.p6_activity_id
+		            ) AS activity
+		        FROM p6_activities a1
+		        WHERE a1.p6_activity_id::text = ANY(
+		            string_to_array(
+		                replace(
+		                    COALESCE(r.activity, ''),
+		                    ' ',
+		                    ''
+		                ),
+		                ','
+		            )
+		        )
+		    ) activity_data
+		        ON TRUE
+
+		    LEFT JOIN LATERAL (
+		        SELECT
+		            STRING_AGG(
+		                rd1.rfi_description,
+		                ', '
+		                ORDER BY rd1.id
+		            ) AS rfi_description
+		        FROM rfi_description rd1
+		        WHERE rd1.id::text = ANY(
+		            string_to_array(
+		                replace(
+		                    COALESCE(r.rfi_description, ''),
+		                    ' ',
+		                    ''
+		                ),
+		                ','
+		            )
+		        )
+		    ) description_data
+		        ON TRUE
+
+		    LEFT JOIN LATERAL (
+		        SELECT
+		            STRING_AGG(
+		                iscat.sub_category,
+		                ', '
+		                ORDER BY iscat.insp_sub_category_id
+		            ) AS sub_category
+		        FROM inspection_sub_category iscat
+		        WHERE iscat.insp_sub_category_id = ANY(
+		            string_to_array(
+		                replace(
+		                    COALESCE(r.material, ''),
+		                    ' ',
+		                    ''
+		                ),
+		                ','
+		            )::BIGINT[]
+		        )
+		    ) material_data
+		        ON TRUE
+
+		    LEFT JOIN "user" rep
+		        ON LOWER(TRIM(rep.user_id))
+		           = LOWER(TRIM(r.user_id_of_representative))
+
+		    LEFT JOIN "user" dyHod
+		        ON LOWER(TRIM(dyHod.user_id))
+		           = LOWER(TRIM(r.dy_hod_user_id))
+
+		    LEFT JOIN LATERAL (
+		        SELECT
+		            STRING_AGG(
+		                u.user_name,
+		                ', '
+		                ORDER BY u.user_name
+		            ) AS assigned_names
+		        FROM "user" u
+		        WHERE u.user_id = ANY(
+		            string_to_array(
+		                replace(
+		                    COALESCE(
+		                        r.assigned_person_userid,
+		                        ''
+		                    ),
+		                    ' ',
+		                    ''
+		                ),
+		                ','
+		            )
+		        )
+		    ) assigned
+		        ON TRUE
+
+		    LEFT JOIN LATERAL (
+		        SELECT
+		            STRING_AGG(
+		                em.encloser_name,
+		                ', '
+		                ORDER BY em.id
+		            ) AS enclosures
+		        FROM rfi_enclosure re
+		        JOIN rfi_enclosure_master em
+		            ON em.id::text = ANY(
+		                string_to_array(
+		                    replace(
+		                        COALESCE(
+		                            re.enclosure_name,
+		                            ''
+		                        ),
+		                        ' ',
+		                        ''
+		                    ),
+		                    ','
+		                )
+		            )
+		        WHERE re.rfi_id_fk = r.id
+		    ) enclosure_data
+		        ON TRUE
+
+		    LEFT JOIN LATERAL (
+		        SELECT
+		            d.inspection_date,
+		            d.time_of_inspection,
+		            d.location,
+		            d.selfie_path,
+		            d.site_image,
+		            d.test_insite_lab,
+		            d.test_site_documents,
+		            d.post_test_report_path,
+		            d.supporting_documents
+		        FROM rfi_inspection_details d
+		        WHERE d.rfi_id_fk = r.id
+		          AND d.uploaded_by != 'Engg'
+		        ORDER BY d.id DESC
+		        LIMIT 1
+		    ) ico
+		        ON TRUE
+
+		    LEFT JOIN LATERAL (
+		        SELECT
+		            d.inspection_date,
+		            d.time_of_inspection,
+		            d.location,
+		            d.selfie_path,
+		            d.site_image,
+		            d.inspection_status,
+		            d.post_test_report_path,
+		            d.supporting_documents
+		        FROM rfi_inspection_details d
+		        WHERE d.rfi_id_fk = r.id
+		          AND d.uploaded_by = 'Engg'
+		        ORDER BY d.id DESC
+		        LIMIT 1
+		    ) ic
+		        ON TRUE
+
+		    LEFT JOIN LATERAL (
+		        SELECT v1.*
+		        FROM rfi_validation v1
+		        INNER JOIN (
+		            SELECT
+		                rfi_id_fk,
+		                MAX(validated_on) AS max_validated_on
+		            FROM rfi_validation
+		            GROUP BY rfi_id_fk
+		        ) v2
 		            ON v1.rfi_id_fk = v2.rfi_id_fk
-		            AND v1.validated_on = v2.max_validated_on
-		        ) v ON v.rfi_id_fk = r.id
-		      LEFT JOIN rfi_enclosure re
-		        ON re.rfi_id_fk = r.id
-		      LEFT JOIN (
-		        SELECT rfi_id_fk,
-		               STRING_AGG(
-		                 CONCAT(file_name, '::', REPLACE(COALESCE(description,''),'::',''), '##'),
-		                 '||' ORDER BY id
-		               ) AS attachmentData
+		           AND v1.validated_on = v2.max_validated_on
+		    ) v
+		        ON v.rfi_id_fk = r.id
+
+		    LEFT JOIN (
+		        SELECT
+		            rfi_id_fk,
+		            STRING_AGG(
+		                CONCAT(
+		                    file_name,
+		                    '::',
+		                    REPLACE(
+		                        COALESCE(description, ''),
+		                        '::',
+		                        ''
+		                    ),
+		                    '##'
+		                ),
+		                '||'
+		                ORDER BY id
+		            ) AS attachmentData
 		        FROM rfi_attachments
 		        GROUP BY rfi_id_fk
-		    ) ua ON ua.rfi_id_fk = r.id
+		    ) ua
+		        ON ua.rfi_id_fk = r.id
+
 		    WHERE r.id = :id
+
 		    GROUP BY r.id
 		    """, nativeQuery = true)
 		List<RfiReportDTO> getRfiReportDetails(@Param("id") long id);
 
 	@Query(value = """
 		    SELECT
-		        MAX(r.project_name) AS project,
-		        MAX(r.contract_short_name) AS contract,
+		        MAX(p.project_name) AS project,
+		        MAX(c.contract_short_name) AS contract,
 		        MAX(r.contract_id) AS "contractId",
 		        MAX(r.structure_type) AS "structureType",
-		        MAX(r.structure) AS structure,
+		        MAX(s.structure) AS structure,
 		        MAX(r.component) AS component,
 		        MAX(r.element) AS element,
-		        MAX(r.activity) AS activity,
-		        MAX(r.rfi_description) AS "rfiDescription",
+
+		        MAX(activity_data.activity) AS activity,
+
+		        MAX(description_data.rfi_description) AS "rfiDescription",
+
 		        MAX(r.action) AS action,
 		        MAX(r.type_of_rfi) AS "typeOfRfi",
-		        MAX(r.name_of_representative) AS "contractorRepresentative",
-		        MAX(r.created_by) AS contractor,
-		        MAX(r.enclosures) AS enclosures,
+
+		        MAX(rep.user_name) AS "contractorRepresentative",
+
+		        MAX(assigned.assigned_names) AS contractor,
+
+		        MAX(enclosure_data.enclosures) AS enclosures,
 		        MAX(r.rfi_id) AS "rfiId",
 		        MAX(r.status) AS "rfiStatus",
 		        MAX(r.description) AS "descriptionByContractor",
-		        MAX(TO_CHAR(r.date_of_submission, 'YYYY-MM-DD')) AS "dateOfCreation",
-		        MAX(TO_CHAR(ico.inspection_date, 'YYYY-MM-DD')) AS "conInspDate",
-		        MAX(TO_CHAR(r.date_of_inspection, 'YYYY-MM-DD')) AS "proposedDateOfInspection",
-		        MAX(TO_CHAR(ic.inspection_date, 'YYYY-MM-DD')) AS "enggInspDate",
-		        MAX(TO_CHAR(r.time_of_inspection, 'HH24:MI:SS')) AS "proposedInspectionTime",
-		        MAX(TO_CHAR(ico.time_of_inspection, 'HH24:MI:SS')) AS "conInspTime",
+
+		        MAX(TO_CHAR(
+		            r.date_of_submission,
+		            'YYYY-MM-DD'
+		        )) AS "dateOfCreation",
+
+		        MAX(TO_CHAR(
+		            ico.inspection_date,
+		            'YYYY-MM-DD'
+		        )) AS "conInspDate",
+
+		        MAX(TO_CHAR(
+		            r.date_of_inspection,
+		            'YYYY-MM-DD'
+		        )) AS "proposedDateOfInspection",
+
+		        MAX(TO_CHAR(
+		            ic.inspection_date,
+		            'YYYY-MM-DD'
+		        )) AS "enggInspDate",
+
+		        MAX(TO_CHAR(
+		            r.time_of_inspection,
+		            'HH24:MI:SS'
+		        )) AS "proposedInspectionTime",
+
+		        MAX(TO_CHAR(
+		            ico.time_of_inspection,
+		            'HH24:MI:SS'
+		        )) AS "conInspTime",
+
 		        MAX(r.dy_hod_user_id) AS "dyHodUserId",
-		        MAX(r.assigned_person_client) AS "clientRepresentative",
+
+		        MAX(assigned.assigned_names) AS "clientRepresentative",
+
 		        MAX(r.client_department) AS "clientDepartment",
+
 		        MAX(ico.location) AS "conLocation",
 		        MAX(ic.location) AS "clientLocation",
 		        MAX(ico.chainage) AS chainage,
+
 		        MAX(v.action) AS "validationStatus",
 		        MAX(v.remarks) AS remarks,
 		        MAX(v.comment) AS "validationComments",
+
 		        MAX(ic.selfie_path) AS "selfieClient",
 		        MAX(ico.selfie_path) AS "selfieContractor",
+
 		        MAX(ic.site_image) AS "imagesUploadedByClient",
 		        MAX(ico.site_image) AS "imagesUploadedByContractor",
-		        MAX(ico.inspection_status) AS "typeOfTest",
-		        MAX(ic.test_insite_lab) AS "testStatus",
+
+		        MAX(ico.test_insite_lab) AS "typeOfTest",
+		        MAX(ic.inspection_status) AS "testStatus",
 		        MAX(ic.ae_remarks) AS "engineerRemarks",
+
 		        MAX(ico.test_site_documents) AS "testSiteDocumentsContractor",
 		        MAX(ico.post_test_report_path) AS "testResultContractor",
 		        MAX(ic.post_test_report_path) AS "testResultEngineer",
-		        NULL AS "dyHodUserName",
+
+		        /*
+		         * DYHOD USER NAME
+		         * Resolve dy_hod_user_id from user table
+		         */
+		        MAX(dyHod.user_name) AS "dyHodUserName",
+
 		        MAX(ico.supporting_documents) AS "conSupportFilePaths",
 		        MAX(ic.supporting_documents) AS "enggSupportFilePaths",
+
 		        MAX(ua.attachmentData) AS "attachmentData"
+
 		    FROM rfi_data r
-		    LEFT JOIN rfi_inspection_details ic
-		        ON r.id = ic.rfi_id_fk AND ic.uploaded_by = 'Engg'
-		    LEFT JOIN rfi_inspection_details ico
-		        ON r.id = ico.rfi_id_fk AND ico.uploaded_by != 'Engg'
-		    LEFT JOIN (
+
+		    LEFT JOIN project p
+		        ON r.project_id = p.project_id
+
+		    LEFT JOIN contract c
+		        ON r.contract_id = c.contract_id
+
+		    LEFT JOIN structure s
+		        ON r.structure_id = s.structure_id
+
+		    LEFT JOIN inspection_items it
+		        ON r.item = it.item_id
+
+		    LEFT JOIN LATERAL (
+		        SELECT
+		            STRING_AGG(
+		                a1.p6_activity_name,
+		                ', '
+		                ORDER BY a1.p6_activity_id
+		            ) AS activity
+		        FROM p6_activities a1
+		        WHERE a1.p6_activity_id::text = ANY(
+		            string_to_array(
+		                replace(
+		                    COALESCE(r.activity, ''),
+		                    ' ',
+		                    ''
+		                ),
+		                ','
+		            )
+		        )
+		    ) activity_data
+		        ON TRUE
+				LEFT JOIN LATERAL (
+				    SELECT
+				        STRING_AGG(
+				            enc.encloser_name,
+				            ', '
+				            ORDER BY enc.id
+				        ) AS enclosures
+				    FROM rfi_enclosure_master enc
+				    WHERE enc.id::text = ANY(
+				        string_to_array(
+				            replace(
+				                COALESCE(r.enclosures, ''),
+				                ' ',
+				                ''
+				            ),
+				            ','
+				        )
+				    )
+				) enclosure_data
+				    ON TRUE        
+		    LEFT JOIN LATERAL (
+		        SELECT
+		            STRING_AGG(
+		                rd1.rfi_description,
+		                ', '
+		                ORDER BY rd1.id
+		            ) AS rfi_description
+		        FROM rfi_description rd1
+		        WHERE rd1.id::text = ANY(
+		            string_to_array(
+		                replace(
+		                    COALESCE(r.rfi_description, ''),
+		                    ' ',
+		                    ''
+		                ),
+		                ','
+		            )
+		        )
+		    ) description_data
+		        ON TRUE
+
+		    /*
+		     * DYHOD USER
+		     */
+		    LEFT JOIN "user" dyHod
+		        ON LOWER(TRIM(dyHod.user_id))
+		           = LOWER(TRIM(r.dy_hod_user_id))
+
+		    /*
+		     * CONTRACTOR REPRESENTATIVE
+		     */
+		    LEFT JOIN "user" rep
+		        ON LOWER(TRIM(rep.user_id))
+		           = LOWER(TRIM(r.user_id_of_representative))
+
+		    /*
+		     * MATERIAL
+		     */
+		    LEFT JOIN LATERAL (
+		        SELECT
+		            STRING_AGG(
+		                iscat.sub_category,
+		                ', '
+		                ORDER BY iscat.insp_sub_category_id
+		            ) AS sub_category
+		        FROM inspection_sub_category iscat
+		        WHERE iscat.insp_sub_category_id = ANY(
+		            string_to_array(
+		                replace(
+		                    COALESCE(r.material, ''),
+		                    ' ',
+		                    ''
+		                ),
+		                ','
+		            )::BIGINT[]
+		        )
+		    ) material_data
+		        ON TRUE
+
+		    /*
+		     * ASSIGNED CLIENT USERS
+		     */
+		    LEFT JOIN LATERAL (
+		        SELECT
+		            STRING_AGG(
+		                u.user_name,
+		                ', '
+		                ORDER BY u.user_name
+		            ) AS assigned_names
+		        FROM "user" u
+		        WHERE u.user_id = ANY(
+		            string_to_array(
+		                replace(
+		                    COALESCE(
+		                        r.assigned_person_userid,
+		                        ''
+		                    ),
+		                    ' ',
+		                    ''
+		                ),
+		                ','
+		            )
+		        )
+		    ) assigned
+		        ON TRUE
+
+		    /*
+		     * CONTRACTOR INSPECTION
+		     */
+		    LEFT JOIN LATERAL (
+		        SELECT
+		            d.site_image,
+		            d.inspection_status,
+		            d.test_insite_lab,
+		            d.post_test_report_path,
+		            d.inspection_date,
+		            d.time_of_inspection,
+		            d.location,
+		            d.chainage,
+		            d.selfie_path,
+		            d.test_site_documents,
+		            d.supporting_documents
+		        FROM rfi_inspection_details d
+		        WHERE d.rfi_id_fk = r.id
+		          AND d.uploaded_by != 'Engg'
+		        ORDER BY d.id DESC
+		        LIMIT 1
+		    ) ico
+		        ON TRUE
+
+		    /*
+		     * ENGINEER INSPECTION
+		     */
+		    LEFT JOIN LATERAL (
+		        SELECT
+		            d.site_image,
+		            d.inspection_status,
+		            d.test_insite_lab,
+		            d.post_test_report_path,
+		            d.inspection_date,
+		            d.location,
+		            d.selfie_path,
+		            d.ae_remarks,
+		            d.supporting_documents
+		        FROM rfi_inspection_details d
+		        WHERE d.rfi_id_fk = r.id
+		          AND d.uploaded_by = 'Engg'
+		        ORDER BY d.id DESC
+		        LIMIT 1
+		    ) ic
+		        ON TRUE
+
+		    /*
+		     * LATEST VALIDATION
+		     */
+		    LEFT JOIN LATERAL (
 		        SELECT v1.*
 		        FROM rfi_validation v1
 		        INNER JOIN (
-		            SELECT rfi_id_fk, MAX(validated_on) AS max_validated_on
+		            SELECT
+		                rfi_id_fk,
+		                MAX(validated_on) AS max_validated_on
 		            FROM rfi_validation
 		            GROUP BY rfi_id_fk
 		        ) v2
-		        ON v1.rfi_id_fk = v2.rfi_id_fk
-		        AND v1.validated_on = v2.max_validated_on
-		    ) v ON v.rfi_id_fk = r.id
-		    LEFT JOIN rfi_enclosure re ON re.rfi_id_fk = r.id
+		            ON v1.rfi_id_fk = v2.rfi_id_fk
+		           AND v1.validated_on = v2.max_validated_on
+		    ) v
+		        ON v.rfi_id_fk = r.id
+
+		    /*
+		     * ATTACHMENTS
+		     */
 		    LEFT JOIN (
-		        SELECT rfi_id_fk,
-		               STRING_AGG(
-		                 CONCAT(file_name, '::', REPLACE(COALESCE(description,''),'::',''), '##'),
-		                 '||' ORDER BY id
-		               ) AS attachmentData
+		        SELECT
+		            rfi_id_fk,
+		            STRING_AGG(
+		                CONCAT(
+		                    file_name,
+		                    '::',
+		                    REPLACE(
+		                        COALESCE(description, ''),
+		                        '::',
+		                        ''
+		                    ),
+		                    '##'
+		                ),
+		                '||'
+		                ORDER BY id
+		            ) AS attachmentData
 		        FROM rfi_attachments
 		        GROUP BY rfi_id_fk
-		    ) ua ON ua.rfi_id_fk = r.id
+		    ) ua
+		        ON ua.rfi_id_fk = r.id
+
 		    WHERE r.id = :id
+
 		    GROUP BY r.id
 		    """, nativeQuery = true)
-		List<RfiDetailsLogDTO> getRfiReportDetailsRfiLog(@Param("id") long id);
+		List<RfiDetailsLogDTO> getRfiReportDetailsRfiLog(
+		        @Param("id") long id
+		);
 	
 	
 
@@ -5846,6 +6346,535 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 		List<RFI> findAllActiveByCategory(
 		        @Param("category") RfiCategory category
 		);
+	
+	
+	
+	
+	
+	
+	
+	// ============================================================
+	// RFI CATEGORY BASED LIST
+	// MATERIAL / WORK / QUALITY_OR_SAFETY
+	// ============================================================
+
+	@Query(value = """
+	    SELECT
+
+	        r.id AS id,
+
+	        r.rfi_id AS rfiId,
+
+	        r.rfi_category::text AS rfiCategory,
+
+	        p.project_name AS projectName,
+
+	        it.item_name AS item,
+
+	        material_data.sub_category AS material,
+
+	        r.location,
+
+	        r.batch_lot_no AS batchLotNo,
+
+	        s.structure AS structure,
+
+	        r.structure_type AS structureType,
+
+	        r.element AS element,
+
+	        rep.user_name AS nameOfRepresentative,
+
+	        assigned.assigned_names AS assignedPersonClient,
+
+	        c.contract_name AS contractName,
+
+	        TO_CHAR(
+	            r.date_of_submission,
+	            'DD-MM-YYYY'
+	        ) AS dateOfSubmission,
+
+	        TO_CHAR(
+	            r.date_of_inspection,
+	            'DD-MM-YYYY'
+	        ) AS dateOfInspection,
+
+	        TO_CHAR(
+	            r.time_of_inspection,
+	            'HH24:MI'
+	        ) AS timeOfInspection,
+
+	        TO_CHAR(
+	            (
+	                ico.inspection_date
+	                + ico.time_of_inspection
+	            ),
+	            'DD-MM-YYYY HH24:MI'
+	        ) AS contractorSubmittedOn,
+
+	        r.status AS rfiStatus
+
+	    FROM rfi_data r
+
+	    /*
+	     * ==========================
+	     * PROJECT
+	     * ==========================
+	     */
+	    LEFT JOIN project p
+	        ON r.project_id = p.project_id
+
+	    /*
+	     * ==========================
+	     * CONTRACT
+	     * ==========================
+	     */
+	    LEFT JOIN contract c
+	        ON r.contract_id = c.contract_id
+
+	    /*
+	     * ==========================
+	     * STRUCTURE
+	     * ==========================
+	     */
+	    LEFT JOIN structure s
+	        ON r.structure_id = s.structure_id
+
+	    /*
+	     * ==========================
+	     * ITEM
+	     * ==========================
+	     */
+	    LEFT JOIN inspection_items it
+	        ON r.item = it.item_id
+
+	    /*
+	     * ==========================
+	     * REPRESENTATIVE
+	     * ==========================
+	     */
+	    LEFT JOIN "user" rep
+	        ON rep.user_id =
+	           r.user_id_of_representative
+
+	    /*
+	     * ==========================
+	     * MATERIAL / SUB CATEGORY
+	     * ==========================
+	     */
+	    LEFT JOIN LATERAL (
+	        SELECT
+	            STRING_AGG(
+	                iscat.sub_category,
+	                ', '
+	                ORDER BY iscat.sub_category
+	            ) AS sub_category
+	        FROM inspection_sub_category iscat
+	        WHERE iscat.insp_sub_category_id = ANY(
+	            string_to_array(
+	                replace(
+	                    COALESCE(
+	                        r.material,
+	                        ''
+	                    ),
+	                    ' ',
+	                    ''
+	                ),
+	                ','
+	            )::BIGINT[]
+	        )
+	    ) material_data
+	        ON TRUE
+
+	    /*
+	     * ==========================
+	     * ASSIGNED PERSONS
+	     * ==========================
+	     */
+	    LEFT JOIN LATERAL (
+	        SELECT
+	            STRING_AGG(
+	                u.user_name,
+	                ', '
+	                ORDER BY u.user_name
+	            ) AS assigned_names
+	        FROM "user" u
+	        WHERE u.user_id = ANY(
+	            string_to_array(
+	                replace(
+	                    COALESCE(
+	                        r.assigned_person_userid,
+	                        ''
+	                    ),
+	                    ' ',
+	                    ''
+	                ),
+	                ','
+	            )
+	        )
+	    ) assigned
+	        ON TRUE
+
+	    /*
+	     * ==========================
+	     * CONTRACTOR INSPECTION
+	     * ==========================
+	     */
+	    LEFT JOIN LATERAL (
+	        SELECT
+	            d.inspection_date,
+	            d.time_of_inspection
+	        FROM rfi_inspection_details d
+	        WHERE d.rfi_id_fk = r.id
+	          AND d.uploaded_by != 'Engg'
+	        ORDER BY d.id DESC
+	        LIMIT 1
+	    ) ico
+	        ON TRUE
+
+	    WHERE
+
+	        /*
+	         * ========================================================
+	         * CATEGORY
+	         * ========================================================
+	         */
+	        r.rfi_category =
+	            CAST(
+	                :category AS rfi_category_enum
+	            )
+
+	        /*
+	         * ========================================================
+	         * NOT DELETED
+	         * ========================================================
+	         */
+	        AND r.status <> 'DELETED'
+
+	        /*
+	         * ========================================================
+	         * USER PERMISSION
+	         *
+	         * ADMIN:
+	         *     Permission check is completely skipped.
+	         *
+	         * NON-ADMIN:
+	         *     User must have at least one permission for the
+	         *     requested RFI category.
+	         *
+	         * ========================================================
+	         */
+	        AND (
+	            :accessType = 'ADMIN'
+
+	            OR EXISTS (
+	                SELECT 1
+	                FROM user_permissions up
+
+	                WHERE up.user_id = :userId
+
+	                  AND UPPER(up.module_name) = 'RFI'
+
+	                  AND (
+	                        /*
+	                         * MATERIAL
+	                         */
+	                        (
+	                            :category = 'MATERIAL'
+	                            AND UPPER(up.permission_type) =
+	                                'MATERIAL'
+	                        )
+
+	                        OR
+
+	                        /*
+	                         * WORK
+	                         */
+	                        (
+	                            :category = 'WORK'
+	                            AND UPPER(up.permission_type) =
+	                                'WORK'
+	                        )
+
+	                        OR
+
+	                        /*
+	                         * QUALITY / SAFETY
+	                         */
+	                        (
+	                            :category = 'QUALITY_OR_SAFETY'
+	                            AND UPPER(up.permission_type) IN (
+	                                'QUALITY',
+	                                'QUALITY_OR_SAFETY'
+	                            )
+	                        )
+	                  )
+
+	                  AND (
+	                        up.can_create = TRUE
+	                        OR up.can_inspect = TRUE
+	                        OR up.can_verify = TRUE
+	                        OR up.can_validate = TRUE
+	                        OR up.can_view = TRUE
+	                  )
+	            )
+	        )
+
+	        /*
+	         * ========================================================
+	         * ACCESS CONTROL
+	         *
+	         * ADMIN:
+	         *     ALL RFI DATA
+	         *
+	         * CREATE:
+	         *     CONTRACTOR
+	         *
+	         * INSPECT:
+	         *     REPRESENTATIVE
+	         *
+	         * VERIFY:
+	         *     ENGINEER
+	         *
+	         * VALIDATE:
+	         *     DYHOD
+	         *
+	         * VIEW:
+	         *     SAME ROLE-BASED DATA ACCESS
+	         *
+	         * ========================================================
+	         */
+	        AND (
+
+	            /*
+	             * ====================================================
+	             * ADMIN
+	             *
+	             * Admin sees everything.
+	             * ====================================================
+	             */
+	            :accessType = 'ADMIN'
+
+	            OR
+
+	            /*
+	             * ====================================================
+	             * CONTRACTOR
+	             *
+	             * CREATE OR VIEW
+	             *
+	             * Contractor can see only their allowed contracts.
+	             * ====================================================
+	             */
+	            (
+	                :accessType = 'CONTRACTOR'
+
+	                AND (
+	                    :canCreate = TRUE
+	                    OR :canView = TRUE
+	                )
+
+	                AND r.contract_id IN (:contracts)
+	            )
+
+	            OR
+
+	            /*
+	             * ====================================================
+	             * REPRESENTATIVE
+	             *
+	             * INSPECT OR VIEW
+	             *
+	             * Representative can see RFIs assigned to them.
+	             * ====================================================
+	             */
+	            (
+	                :accessType = 'REPRESENTATIVE'
+
+	                AND (
+	                    :canInspect = TRUE
+	                    OR :canView = TRUE
+	                )
+
+	                AND LOWER(
+	                    r.user_id_of_representative
+	                ) = LOWER(:userId)
+	            )
+
+	            OR
+
+	            /*
+	             * ====================================================
+	             * ENGINEER
+	             *
+	             * VERIFY OR VIEW
+	             *
+	             * Engineer can see RFIs assigned to them.
+	             * ====================================================
+	             */
+	            (
+	                :accessType = 'ENGINEER'
+
+	                AND (
+	                    :canVerify = TRUE
+	                    OR :canView = TRUE
+	                )
+
+	                AND r.assigned_person_userid LIKE
+	                    CONCAT(
+	                        '%',
+	                        :userId,
+	                        '%'
+	                    )
+	            )
+
+	            OR
+
+	            /*
+	             * ====================================================
+	             * DYHOD
+	             *
+	             * VALIDATE OR VIEW
+	             *
+	             * DyHOD can see RFIs assigned to them.
+	             * ====================================================
+	            */
+	            (
+	                :accessType = 'DYHOD'
+
+	                AND (
+	                    :canValidate = TRUE
+	                    OR :canView = TRUE
+	                )
+
+	                AND r.dy_hod_user_id = :userId
+	            )
+
+	            OR
+
+	            /*
+	             * ====================================================
+	             * CREATED BY
+	             *
+	             * VIEW
+	             * ====================================================
+	             */
+	            (
+	                :accessType = 'CREATED_BY'
+
+	                AND :canView = TRUE
+
+	                AND r.created_by_user_id = :userId
+	            )
+	        )
+
+	    ORDER BY r.id DESC
+
+	    """, nativeQuery = true)
+	List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
+
+	        @Param("category")
+	        String category,
+
+	        @Param("userId")
+	        String userId,
+
+	        @Param("accessType")
+	        String accessType,
+
+	        @Param("contracts")
+	        List<String> contracts,
+
+	        @Param("canCreate")
+	        boolean canCreate,
+
+	        @Param("canInspect")
+	        boolean canInspect,
+
+	        @Param("canVerify")
+	        boolean canVerify,
+
+	        @Param("canValidate")
+	        boolean canValidate,
+
+	        @Param("canView")
+	        boolean canView
+	);
+	
+	
+	
+	
+	
+	
+	
+	
+	@Query(value = """
+		    SELECT
+
+		        COALESCE(
+		            BOOL_OR(up.can_create),
+		            FALSE
+		        ) AS canCreate,
+
+		        COALESCE(
+		            BOOL_OR(up.can_inspect),
+		            FALSE
+		        ) AS canInspect,
+
+		        COALESCE(
+		            BOOL_OR(up.can_verify),
+		            FALSE
+		        ) AS canVerify,
+
+		        COALESCE(
+		            BOOL_OR(up.can_validate),
+		            FALSE
+		        ) AS canValidate,
+
+		        COALESCE(
+		            BOOL_OR(up.can_view),
+		            FALSE
+		        ) AS canView
+
+		    FROM user_permissions up
+
+		    WHERE up.user_id = :userId
+
+		      AND UPPER(up.module_name) = 'RFI'
+
+		      AND UPPER(up.permission_type) =
+		          CASE
+
+		              WHEN UPPER(:category) = 'MATERIAL'
+		                  THEN 'MATERIAL'
+
+		              WHEN UPPER(:category) = 'WORK'
+		                  THEN 'WORK'
+
+		              WHEN UPPER(:category) = 'QUALITY_OR_SAFETY'
+		                  THEN 'QUALITY'
+
+		          END
+
+		    """, nativeQuery = true)
+		RfiCategoryPermissionDto findRfiCategoryPermission(
+
+		        @Param("userId")
+		        String userId,
+
+		        @Param("category")
+		        String category
+		);
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
 
     Optional<RFI> findByIdAndRfiCategory(Long id, RfiCategory category);
     

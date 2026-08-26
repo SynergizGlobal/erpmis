@@ -15,14 +15,60 @@ public interface RFIEnclosureRepository extends JpaRepository<RFIEnclosure, Long
 	
 	List<RFIEnclosure> findByRfiIdAndEnclosureName(Long rfiId, String enclosureName);
 	
-	 @Query(value = "SELECT " +
-	            "description as rfiDescription, " +
-	            "enclosure_name AS enclosureName, " +
-	            "enclosure_upload_file AS file " +
-	            "FROM rfi_enclosure " +
-	            "WHERE rfi_id_fk = :rfiId",
-	            nativeQuery = true)
-	    List<EnclosureDTO> findEnclosuresByRfiId(@Param("rfiId") Long rfiId);
+	@Query(value = """
+		    SELECT
+		        description_data.rfi_description AS rfiDescription,
+		        enclosure_data.enclosures AS enclosureName,
+		        re.enclosure_upload_file AS file
+		    FROM rfi_enclosure re
+
+		    LEFT JOIN LATERAL (
+		        SELECT
+		            STRING_AGG(
+		                rd.rfi_description,
+		                ', '
+		                ORDER BY rd.id
+		            ) AS rfi_description
+		        FROM rfi_description rd
+		        WHERE rd.id::text = ANY(
+		            string_to_array(
+		                replace(
+		                    COALESCE(re.description, ''),
+		                    ' ',
+		                    ''
+		                ),
+		                ','
+		            )
+		        )
+		    ) description_data
+		        ON TRUE
+
+		    LEFT JOIN LATERAL (
+		        SELECT
+		            STRING_AGG(
+		                em.encloser_name,
+		                ', '
+		                ORDER BY em.id
+		            ) AS enclosures
+		        FROM rfi_enclosure_master em
+		        WHERE em.id::text = ANY(
+		            string_to_array(
+		                replace(
+		                    COALESCE(re.enclosure_name, ''),
+		                    ' ',
+		                    ''
+		                ),
+		                ','
+		            )
+		        )
+		    ) enclosure_data
+		        ON TRUE
+
+		    WHERE re.rfi_id_fk = :rfiId
+		    """, nativeQuery = true)
+		List<EnclosureDTO> findEnclosuresByRfiId(
+		        @Param("rfiId") Long rfiId
+		);
 	 
 	 
 	 List<RFIEnclosure> findAllByRfi_IdAndEnclosureName(Long rfiId, String enclosureName);

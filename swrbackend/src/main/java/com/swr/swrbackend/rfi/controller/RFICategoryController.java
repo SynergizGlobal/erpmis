@@ -45,12 +45,43 @@ public class RFICategoryController {
     }
 
     @GetMapping("/workRfi/list")
-    public ResponseEntity<?> listWork() {
+    public ResponseEntity<?> listWork(
+            HttpSession session) {
+
         try {
-            return ResponseEntity.ok(rfiService.getAllByCategory(RfiCategory.WORK));
+
+            String userId =
+                    (String) session.getAttribute("userId");
+
+            String userRole =
+                    (String) session.getAttribute("userRoleNameFk");
+
+            String userType =
+                    (String) session.getAttribute("userTypeFk");
+
+            String userDepartment =
+                    (String) session.getAttribute("departmentFk");
+
+            return ResponseEntity.ok(
+                    rfiService.getRfiCategoryBasedList(
+                            RfiCategory.WORK,
+                            userId,
+                            userRole,
+                            userType,
+                            userDepartment
+                    )
+            );
+
         } catch (Exception e) {
+
             e.printStackTrace();
-            return ResponseEntity.status(500).body("Error while fetching Work RFIs: " + e.getMessage());
+
+            return ResponseEntity
+                    .status(500)
+                    .body(
+                        "Error while fetching Work RFIs: "
+                        + e.getMessage()
+                    );
         }
     }
     
@@ -143,12 +174,43 @@ public class RFICategoryController {
     }
 
     @GetMapping("/materialRfi/list")
-    public ResponseEntity<?> listMaterial() {
+    public ResponseEntity<?> listMaterial(
+            HttpSession session) {
+
         try {
-            return ResponseEntity.ok(rfiService.getAllByCategory(RfiCategory.MATERIAL));
+
+            String userId =
+                    (String) session.getAttribute("userId");
+
+            String userRole =
+                    (String) session.getAttribute("userRoleNameFk");
+
+            String userType =
+                    (String) session.getAttribute("userTypeFk");
+
+            String userDepartment =
+                    (String) session.getAttribute("departmentFk");
+
+            return ResponseEntity.ok(
+                    rfiService.getRfiCategoryBasedList(
+                            RfiCategory.MATERIAL,
+                            userId,
+                            userRole,
+                            userType,
+                            userDepartment
+                    )
+            );
+
         } catch (Exception e) {
+
             e.printStackTrace();
-            return ResponseEntity.status(500).body("Error while fetching Material RFIs: " + e.getMessage());
+
+            return ResponseEntity
+                    .status(500)
+                    .body(
+                        "Error while fetching Material RFIs: "
+                        + e.getMessage()
+                    );
         }
     }
 
@@ -193,12 +255,43 @@ public class RFICategoryController {
     }
 
     @GetMapping("/qualityRfi/list")
-    public ResponseEntity<?> listQuality() {
+    public ResponseEntity<?> listQuality(
+            HttpSession session) {
+
         try {
-            return ResponseEntity.ok(rfiService.getAllByCategory(RfiCategory.QUALITY_OR_SAFETY));
+
+            String userId =
+                    (String) session.getAttribute("userId");
+
+            String userRole =
+                    (String) session.getAttribute("userRoleNameFk");
+
+            String userType =
+                    (String) session.getAttribute("userTypeFk");
+
+            String userDepartment =
+                    (String) session.getAttribute("departmentFk");
+
+            return ResponseEntity.ok(
+                    rfiService.getRfiCategoryBasedList(
+                            RfiCategory.QUALITY_OR_SAFETY,
+                            userId,
+                            userRole,
+                            userType,
+                            userDepartment
+                    )
+            );
+
         } catch (Exception e) {
+
             e.printStackTrace();
-            return ResponseEntity.status(500).body("Error while fetching Quality RFIs: " + e.getMessage());
+
+            return ResponseEntity
+                    .status(500)
+                    .body(
+                        "Error while fetching Quality/Safety RFIs: "
+                        + e.getMessage()
+                    );
         }
     }
     

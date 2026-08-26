@@ -58,7 +58,6 @@ public class RfiDetailsLogDTO {
 
     private List<AttachmentFileDTO> attachments;
 
-    // Full constructor for native query mapping
     public RfiDetailsLogDTO(
             String project,
             String contract,
@@ -152,6 +151,6 @@ public class RfiDetailsLogDTO {
         this.dyHodUserName = dyHodUserName;
         this.conSupportFilePaths = conSupportFilePaths;
         this.enggSupportFilePaths = enggSupportFilePaths;
-        this.attachmentData  = attachmentData;
+        this.attachmentData = attachmentData;
     }
 }
