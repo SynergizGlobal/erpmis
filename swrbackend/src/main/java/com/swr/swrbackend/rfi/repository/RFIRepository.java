@@ -47,84 +47,117 @@ public interface RFIRepository extends JpaRepository<RFI, Long> {
 	
 	
 	@Query(value = """
-	        SELECT
-	            r.id AS id,
-	            r.rfi_id AS "rfi_Id",
-	            p.project_name AS project,
-	            c.contract_short_name AS contract,
-	            r.structure_type AS "structureType",
-	            s.structure AS structure,
-	            a.p6_activity_name AS activity,
-	            rd.rfi_description AS "rfiDescription",
-	            r.description AS description,
-	            COALESCE(ico.chainage, ie.chainage) AS chainage,
-	            ico.location AS "conLocation",
-	            ie.location AS "engineerLocation",
-	            r.time_of_inspection AS "timeOfInspection",
-	            r.date_of_inspection AS "dateOfInspection",
-	            rep.user_name AS "nameOfRepresentative",
-	            r.rfi_category AS "rfiCategory",
-	            r.rfi_required AS "rfiRequired",
-	            ico.work_status AS "conWorkStatus",
-	            ie.work_status AS "enggWorkStatus",
-	            ico.site_image AS "conSiteImgs",
-	            ie.site_image AS "enggSiteImgs",
-	            ico.description_enclosure AS "conDescriptionEnclosure",
-	            ie.description_enclosure AS "enggDescriptionEnclosure",
-				ico.description_enclosure AS "conDescriptionEnclosure",
-	            ie.description_enclosure AS "enggDescriptionEnclosure",
-	            ie.rectify_message AS "rectifyMessage",
-	            ico.test_insite_lab AS "testInSiteOrLab",
-	            ico.test_site_documents AS "testReport",
-	            ie.inspection_status AS "inspectionStatus",
-	            ie.ae_remarks AS "aeRemarks",
-	            r.e_sign_status AS "eSignStatus",
-	            ico.id AS "conInspectionId",
-	            ie.id AS "enggInspectionId"
-
-	        FROM rfi_data r
-
-	        LEFT JOIN project p ON r.project_id = p.project_id
-	        LEFT JOIN contract c ON r.contract_id = c.contract_id
-	        LEFT JOIN structure s ON r.structure_id = s.structure_id
-
-	        LEFT JOIN LATERAL (
-	            SELECT STRING_AGG(a1.p6_activity_name, ', ' ORDER BY a1.p6_activity_id) AS p6_activity_name
-	            FROM p6_activities a1
-	            WHERE a1.p6_activity_id::text = ANY(
-	                string_to_array(REPLACE(COALESCE(r.activity, ''), ' ', ''), ',')
-	            )
-	        ) a ON TRUE
-
-	        LEFT JOIN LATERAL (
-	            SELECT STRING_AGG(rd1.rfi_description, ', ' ORDER BY rd1.id) AS rfi_description
-	            FROM rfi_description rd1
-	            WHERE rd1.id::text = ANY(
-	                string_to_array(REPLACE(COALESCE(r.rfi_description, ''), ' ', ''), ',')
-	            )
-	        ) rd ON TRUE
-
-	        LEFT JOIN "user" rep ON r.user_id_of_representative = rep.user_id
-
-	        LEFT JOIN LATERAL (
-	            SELECT *
-	            FROM rfi_inspection_details d
-	            WHERE d.rfi_id_fk = r.id
-	              AND d.uploaded_by = 'CON'
-	            ORDER BY d.id DESC
-	            LIMIT 1
-	        ) ico ON TRUE
-
-	        LEFT JOIN LATERAL (
-	            SELECT *
-	            FROM rfi_inspection_details d
-	            WHERE d.rfi_id_fk = r.id
-	              AND d.uploaded_by = 'Engg'
-	            ORDER BY d.id DESC
-	            LIMIT 1
-	        ) ie ON TRUE
-
-	        WHERE r.id = :id
+				         SELECT
+			    r.id AS id,
+			    r.rfi_id AS "rfi_Id",
+			    p.project_name AS project,
+			    c.contract_short_name AS contract,
+			    r.structure_type AS "structureType",
+			    s.structure AS structure,
+			    a.p6_activity_name AS activity,
+			    rd.rfi_description AS "rfiDescription",
+			    r.description AS description,
+			    COALESCE(ico.chainage, ie.chainage) AS chainage,
+			
+			    ico.location AS "conLocation",
+			    ie.location AS "engineerLocation",
+			
+			    r.time_of_inspection AS "timeOfInspection",
+			    r.date_of_inspection AS "dateOfInspection",
+			    TO_CHAR(r.created_at, 'DD-MM-YYYY HH24:MI') AS "createdAt",
+			
+			    rep.user_name AS "nameOfRepresentative",
+			    r.rfi_category AS "rfiCategory",
+			    r.rfi_required AS "rfiRequired",
+			
+			    ico.work_status AS "conWorkStatus",
+			    ie.work_status AS "enggWorkStatus",
+			
+			    ico.site_image AS "conSiteImgs",
+			    ie.site_image AS "enggSiteImgs",
+			
+			    ico.description_enclosure AS "conDescriptionEnclosure",
+			    ie.description_enclosure AS "enggDescriptionEnclosure",
+			
+			    ico.supporting_documents AS "conSupDocs",
+			    ie.supporting_documents AS "enggSupDocs",
+			
+			    ie.rectify_message AS "rectifyMessage",
+			
+			    ico.test_insite_lab AS "testInSiteOrLab",
+			    ico.test_site_documents AS "testReport",
+			
+			    ie.inspection_status AS "inspectionStatus",
+			    ie.ae_remarks AS "aeRemarks",
+			
+			    r.e_sign_status AS "eSignStatus",
+			
+			    ico.id AS "conInspectionId",
+			    ie.id AS "enggInspectionId"
+			
+			FROM rfi_data r
+			
+			LEFT JOIN project p
+			    ON r.project_id = p.project_id
+			
+			LEFT JOIN contract c
+			    ON r.contract_id = c.contract_id
+			
+			LEFT JOIN structure s
+			    ON r.structure_id = s.structure_id
+			
+			LEFT JOIN LATERAL (
+			    SELECT
+			        STRING_AGG(
+			            a1.p6_activity_name,
+			            ', ' ORDER BY a1.p6_activity_id
+			        ) AS p6_activity_name
+			    FROM p6_activities a1
+			    WHERE a1.p6_activity_id::text = ANY(
+			        string_to_array(
+			            REPLACE(COALESCE(r.activity, ''), ' ', ''),
+			            ','
+			        )
+			    )
+			) a ON TRUE
+			
+			LEFT JOIN LATERAL (
+			    SELECT
+			        STRING_AGG(
+			            rd1.rfi_description,
+			            ', ' ORDER BY rd1.id
+			        ) AS rfi_description
+			    FROM rfi_description rd1
+			    WHERE rd1.id::text = ANY(
+			        string_to_array(
+			            REPLACE(COALESCE(r.rfi_description, ''), ' ', ''),
+			            ','
+			        )
+			    )
+			) rd ON TRUE
+			
+			LEFT JOIN "user" rep
+			    ON r.user_id_of_representative = rep.user_id
+			
+			LEFT JOIN LATERAL (
+			    SELECT *
+			    FROM rfi_inspection_details d
+			    WHERE d.rfi_id_fk = r.id
+			      AND d.uploaded_by = 'CON'
+			    ORDER BY d.id DESC
+			    LIMIT 1
+			) ico ON TRUE
+			
+			LEFT JOIN LATERAL (
+			    SELECT *
+			    FROM rfi_inspection_details d
+			    WHERE d.rfi_id_fk = r.id
+			      AND d.uploaded_by = 'Engg'
+			    ORDER BY d.id DESC
+			    LIMIT 1
+			) ie ON TRUE
+			
+			WHERE r.id = :id;
 	        """, nativeQuery = true)
 	List<RfiDTO> findRfiDetailsNative(@Param("id") Long id);
 	
@@ -1221,7 +1254,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 	
 	int countByCreatedBy(String createdBy);
 
-	@Query(value = "SELECT r.id, r.status , i.test_insite_lab as ApprovalStatus FROM rfi_data r \r\n"
+	@Query(value = "SELECT r.id, r.status , i.inspection_status as ApprovalStatus FROM rfi_data r \r\n"
 			+ "left join rfi_inspection_details i \r\n" + "on r.id = i.rfi_id_fk and uploaded_by = 'Engg'\r\n"
 			+ "WHERE r.id = :id", nativeQuery = true)
 	Optional<RfiStatusProjection> findStatusById(@Param("id") Long id);

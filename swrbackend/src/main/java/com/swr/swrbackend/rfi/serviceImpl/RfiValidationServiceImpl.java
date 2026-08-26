@@ -482,7 +482,7 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 			}
 			
 	// Sending email to the creator of the RFI.		
-	        emailService.sendValidationMail(rfi, validation);
+//	        emailService.sendValidationMail(rfi, validation);
 		}
 
 		return true;

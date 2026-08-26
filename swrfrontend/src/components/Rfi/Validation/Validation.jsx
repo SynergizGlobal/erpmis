@@ -11,7 +11,7 @@ import { API_BASE_URL } from "../../../config";
 
 import viewIcon from "../../../assets/images/rfi/view.png";
 import downloadIcon from "../../../assets/images/rfi/download-arrow.png"
-
+import swrLogo from "../../../assets/images/rfi/swrlogo.png";
 
 const getExtension = (filename) => {
 	return filename?.split('.').pop()?.toLowerCase();
@@ -503,588 +503,1861 @@ export default function Validation() {
 		return btoa(binary);
 	};
 
-	const generatePDF = async (inspectionList, checklistItems, enclosures, measurements,) => {
-		const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-		const externalPdfBlobs = [];
-		const seenPdfUrls = new Set();
-		const safe = (val) => val || '---';
-
-		const pageWidth = doc.internal.pageSize.getWidth();
-		const pageHeight = doc.internal.pageSize.getHeight();
-		const margin = 10;
-		const imageWidth = 120
-		const imageHeight = 100;
-		const lineHeight = 6;
-		let rfiName = null;
-		const hasNonEnglish = (txt = "") => /[^\x00-\x7F]/.test(String(txt || ""));
-		
-		
-		
-		const logoUrl = "../../../assets/images/rfi/swrlogo.png";
-
-		let logo = null;
-
-		try {
-		    logo = await toBase64(logoUrl);
-		} catch (err) {
-		    console.error("Failed to load logo:", err);
-		}
-		
-		
-
-		for (let idx = 0; idx < inspectionList.length; idx++) {
-			const inspection = inspectionList[idx];
-			rfiName = inspection.rfiId;
-
-			if (idx !== 0) doc.addPage();
-			let y = margin;
-			doc.setFontSize(14).setFont(undefined, 'bold');
-			doc.text('West Central Railway', pageWidth / 2, y, { align: 'center' });
-			const logoSize = 25;
-
-			if (logo) {
-			    doc.addImage(
-			        logo,
-			        'PNG',
-			        5,      // left side
-			        3,      // move up
-			        logoSize,
-			        logoSize
-			    );
-			}
-			y += 18;
-			doc.setFontSize(14).setFont(undefined, 'bold');
-			doc.text('REQUEST FOR INSPECTION (RFI) REPORT', pageWidth / 2, y, { align: 'center' });
-			y += 5;
-
-			doc.setLineWidth(0.5);
-			doc.line(margin, y, pageWidth - margin, y);
-
-			y += 5;
-			doc.setFontSize(10).setFont(undefined, 'normal');
-
-
-			const bottomMargin = 20;
-
-			const ensureSpace = (neededHeight) => {
-				if (y + neededHeight > pageHeight - bottomMargin) {
-					doc.addPage();
-					y = margin;
-				}
-			};
-
-			// ---------- TOP HEADER ROW ----------
-			ensureSpace(15);
-
-			const statusText =
-				inspection.testStatus === "Rejected"
-					? "Rejected"
-					: inspection.rfiStatus === "INSPECTION_DONE"
-						? "Closed"
-						: "Active";
-
-			const statusColor =
-				statusText === "Rejected"
-					? [255, 0, 0]
-					: statusText === "Closed"
-						? [0, 102, 204]
-						: [0, 128, 0];
-
-
-
-			doc.autoTable({
-				startY: y,
-				body: [[
-					{ content: "Client:\nWest Central Railway", styles: { fontStyle: "bold" } },
-					{
-						content: "RFI Status:",
-						styles: {
-							fontStyle: "bold",
-							halign: "right",
-						},
-					},
-				]],
-				theme: "plain",
-				styles: { fontSize: 10, valign: "top" },
-				columnStyles: {
-					0: { halign: "left" },
-					1: { halign: "right" },
-				},
-				didDrawCell: function(data) {
-					if (data.section === "body" && data.column.index === 1) {
-						const x = data.cell.x + data.cell.width;
-						const y = data.cell.y + 12;
-
-						doc.setFont("helvetica", "bold");
-						doc.setFontSize(10);
-						doc.setTextColor(...statusColor);
-
-						doc.text(statusText, x - 2, y, { align: "right" });
-
-						doc.setTextColor(0, 0, 0);
-					}
-				},
-			});
-
-
-			y = doc.lastAutoTable.finalY + 6;
-
-
-			const fields = [
-			    ["Consultant", inspection.consultant],
-			    ["Contract", inspection.contract],
-			    ["Contractor", inspection.contractor],
-			    ["Contract ID", inspection.contractId],
-			    ["RFI ID", inspection.rfiId],
-			    ["Location", inspection.location],
-			    ["Proposed Date", inspection.proposedInspectionDate],
-			    ["Proposed Time", inspection.proposedInspectionTime],
-			    ["Contractor Inspected On", inspection.conInspectedOn],
-			    ["Client Inspected On", inspection.enggInspectedOn],
-			    ["RFI Description", inspection.rfiDescription],
-			    ["Enclosures", inspection.enclosures],
-			    ["Contractor's Representative", inspection.contractorRepresentative],
-			    ["Client Representative", inspection.clientRepresentative],
-			    ["Test Report Approval By Inspector", inspection.testStatus],
-			    ["Description by Contractor", inspection.descriptionByContractor]
-			].map(([label, value]) => [
-			    label,
-			    value?.toString().trim() || "N/A"
-			]);
-			
-
-			if (!cachedBase64) {
-				cachedBase64 = await loadFontAsBase64("/fonts/NotoSansDevanagari-Regular.ttf");
-			}
-
-			doc.addFileToVFS("NotoSansDevanagari-Regular.ttf", cachedBase64);
-			doc.addFont("NotoSansDevanagari-Regular.ttf", "NotoSans", "normal");
-
-
-			doc.autoTable({
-				startY: y,
-				body: fields,
-				styles: { fontSize: 9 },
-				theme: "plain",
-				columnStyles: { 0: { fontStyle: "bold" } },
-
-				// ✅ apply font to Location value column only
-				didParseCell: function(data) {
-					if (data.section !== "body") return;
-
-					// row.raw is like: ["Location", "...."]
-					const row = data.row.raw;
-					const label = row?.[0];
-
-					// value column is index 1
-					if (label === "Location" && data.column.index === 1 && hasNonEnglish(data.cell.raw)) {
-						data.cell.styles.font = "NotoSans";
-					}
-				}
-			});
-
-
-
-
-			y = doc.lastAutoTable.finalY || (y + 20);
-			ensureSpace(lineHeight);
-
-			if (measurements && (Array.isArray(measurements) ? measurements.length > 0 : true)) {
-				const measurementArray = Array.isArray(measurements) ? measurements : [measurements];
-
-				y += 10;
-				doc.setFont(undefined, "bold").setFontSize(12);
-				ensureSpace(lineHeight);
-				ensureSpace(30);
-				doc.text("Measurement Details", pageWidth / 2, y, { align: "center" });
-				ensureSpace(lineHeight);
-				doc.autoTable({
-					startY: y + 5,
-					head: [["Type", "Length", "Breadth", "Height", "Count", "Total Quantity"]],
-					body: measurementArray.map((m) => [
-						safe(m.measurementType),
-						safe(m.l),
-						safe(m.b),
-						safe(m.h),
-						safe(m.no),
-						safe(m.totalQty),
-					]),
-					styles: { fontSize: 9 },
-					headStyles: { fillColor: [0, 102, 153], textColor: 255 },
-					theme: "grid",
-				});
-				y = doc.lastAutoTable.finalY || (y + 20);
-				ensureSpace(lineHeight);
-			}
-			rfiName = inspection.rfiId;
-			ensureSpace(lineHeight);
-			
-			
-			
-			
-			
-			
-
-				if (checklistItems && checklistItems.length > 0) {
-
-				    ensureSpace(lineHeight);
-
-				    for (const item of checklistItems) {
-
-				        y += 10;
-
-				        doc.setFont(undefined, "bold");
-				        doc.setFontSize(12);
-
-				        doc.text(
-				            `${safe(item.rfiDescription)} / ${safe(item.enclosureName)}`,
-				            pageWidth / 2,
-				            y,
-				            { align: "center" }
-				        );
-
-				        y += 6;
-
-				        if (item.gradeOfConcrete) {
-				            doc.setFont(undefined, "normal");
-				            doc.setFontSize(10);
-
-				            doc.text(
-				                `Grade Of Concrete : ${item.gradeOfConcrete}`,
-				                15,
-				                y
-				            );
-
-				            y += 5;
-				        }
-
-				        const validRows = (item.checklist || []).filter(
-				            row =>
-				                row.conStatus ||
-				                row.aeStatus ||
-				                row.contractorRemark ||
-				                row.aeRemark
-				        );
-
-				        if (validRows.length === 0) {
-				            continue;
-				        }
-
-				        doc.autoTable({
-				            startY: y + 5,
-				            head: [[
-				                "#",
-				                "Description",
-				                "Contractor Status",
-				                "AE Status",
-				                "Contractor Remarks",
-				                "AE Remarks"
-				            ]],
-				            body: validRows.map((row, i) => [
-				                i + 1,
-				                safe(row.checklistDescription),
-				                safe(row.conStatus),
-				                safe(row.aeStatus),
-				                safe(row.contractorRemark),
-				                safe(row.aeRemark)
-				            ]),
-				            styles: {
-				                fontSize: 9
-				            },
-				            headStyles: {
-				                fillColor: [0, 102, 153],
-				                textColor: 255
-				            },
-				            theme: "grid"
-				        });
-
-				        y = doc.lastAutoTable.finalY + 10;
-				    }
-
-				    ensureSpace(lineHeight);
-				}
-
-			y += 15;
-			ensureSpace(lineHeight);
-
-			doc.setFont(undefined, "bold").setFontSize(11).text("Validation Status & Remarks:", margin, y);
-			y += lineHeight;
-			ensureSpace(lineHeight);
-			doc.setFont(undefined, "bold").setFontSize(11).text("Status:", margin + 10, y);
-			doc.setFont(undefined, "normal").setFontSize(11).text(safe(inspection.validationStatus), margin + 30, y);
-			y += lineHeight;
-			doc.setFont(undefined, "bold").setFontSize(11).text("Remarks:", margin + 10, y);
-			doc.setFont(undefined, "normal").setFontSize(11).text(safe(inspection.remarks), margin + 30, y);
-			y += lineHeight;
-			ensureSpace(lineHeight);
-			doc.setFont(undefined, "bold").setFontSize(11).text("Comment:", margin + 10, y);
-
-			doc.setFont(undefined, "normal").setFontSize(9);
-			// ----- COMMENT LABEL -----
-			doc.setFont(undefined, "bold")
-				.setFontSize(11)
-				.text("Comment:", margin + 10, y);
-
-			// ----- COMMENT VALUE (WRAPPED) -----
-			doc.setFont(undefined, "normal")
-				.setFontSize(9);
-
-			const commentText = safe(inspection.validationComments) || "";
-
-
-			const maxWidth = pageWidth - margin - (margin + 30);
-			const wrappedText = doc.splitTextToSize(commentText, maxWidth);
-
-			ensureSpace(wrappedText.length * 5);
-
-			doc.text(wrappedText, margin + 30, y);
-			y += wrappedText.length * 5;
-
-			y += 15;
-			ensureSpace(lineHeight);
-			const imageSection = async (label, paths, x = margin, yPos = y, options = {}) => {
-				if (!paths || !paths.trim()) return;
-				const files = paths.split(',').map(f => f.trim()).filter(Boolean);
-				if (!files.length) return;
-
-				const align = options.align || "left";
-
-				if (align === "center") {
-					doc.setFont(undefined, 'bold');
-					const textWidth = doc.getTextWidth(`${label}:`);
-					const centerX = (pageWidth - textWidth) / 2;
-					doc.text(`${label}:`, centerX, yPos);
-				} else {
-					doc.setFont(undefined, 'bold').text(`${label}:`, margin, yPos);
-				}
-				yPos += 5;
-
-				for (const file of files) {
-					if (!file) continue;
-
-					const fileUrl = `${fileBaseURL}?filepath=${encodeURIComponent(file)}`;
-
-					const isPdfFile =
-						typeof file === "string" &&
-						file.trim().toLowerCase().endsWith(".pdf");
-
-					if (isPdfFile) {
-						const response = await fetch(fileUrl);
-						if (response.ok) {
-							externalPdfBlobs.push(await response.blob());
-						}
-						continue;
-					}
-
-					const imgData = await toBase64(fileUrl);
-					if (imgData) {
-						if (yPos + imageHeight > pageHeight - 20) {
-							doc.addPage();
-							yPos = margin;
-						}
-
-						let imgX = margin;
-						if (align === "center") {
-							imgX = (pageWidth - imageWidth) / 2;
-						}
-
-						doc.addImage(imgData, "JPEG", imgX, yPos, imageWidth, imageHeight);
-						yPos += imageHeight + 5;
-					} else {
-						// placeholder
-						doc.rect(margin, yPos, imageWidth, imageHeight);
-						doc.text("Image not available", margin + 3, yPos + 20);
-						yPos += imageHeight + 5;
-					}
-				}
-
-				y = yPos;
-			};
-
-			ensureSpace(lineHeight);
-
-			const parseFilePaths = (filePaths) => {
-				if (!filePaths) return [];
-
-				if (Array.isArray(filePaths)) return filePaths;
-
-				const trimmed = filePaths.trim();
-
-				if (trimmed.startsWith("[")) {
-					try {
-						const arr = JSON.parse(trimmed);
-						return arr.map(obj => obj.filePath || obj).filter(Boolean);
-					} catch {
-						return [];
-					}
-				}
-
-				if (trimmed.includes("||")) {
-					return trimmed.split("||").map(f => f.trim()).filter(Boolean);
-				}
-
-				return [trimmed];
-			};
-			const handlePdfOrImage = async (label, filePaths) => {
-				const files = parseFilePaths(filePaths);
-				if (!files.length) return;
-
-				for (const file of files) {
-					const fileUrl = `${fileBaseURL}?filepath=${encodeURIComponent(file)}`;
-
-					const isPdfFile =
-						typeof file === "string" &&
-						file.trim().toLowerCase().endsWith(".pdf");
-
-					if (isPdfFile) {
-						if (!seenPdfUrls.has(fileUrl)) {
-							seenPdfUrls.add(fileUrl);
-							const response = await fetch(fileUrl);
-							if (response.ok) {
-								externalPdfBlobs.push(await response.blob());
-							}
-						}
-						continue;
-					}
-
-					const imgData = await toBase64(fileUrl);
-					if (imgData) {
-						doc.addPage();
-
-						const pageWidth = doc.internal.pageSize.getWidth();
-						const pageHeight = doc.internal.pageSize.getHeight();
-
-						doc.setFont("helvetica", "bold");
-						doc.setFontSize(16);
-						doc.text(label, pageWidth / 2, 20, { align: "center" });
-
-						const imgWidth = pageWidth * 0.8;
-						const imgHeight = pageHeight * 0.6;
-						const x = (pageWidth - imgWidth) / 2;
-						const y = (pageHeight - imgHeight) / 2;
-
-						doc.addImage(imgData, "JPEG", x, y, imgWidth, imgHeight);
-					}
-				}
-			};
-			const handlePdfOrImageForFileName = async (label, input, dir) => {
-				let files = [];
-
-				// ✅ Case 1: input is array (attachments array)
-				if (Array.isArray(input)) {
-					files = input
-						.map(a => a?.fileName)
-						.filter(f => typeof f === "string" && f.trim());
-				}
-
-				// ✅ Case 2: input is string (support file paths)
-				else {
-					files = parseFilePaths(input);
-				}
-
-				if (!files.length) return;
-
-				for (const file of files) {
-					const fileUrl =
-						`${fileBaseURLForFileName}` +
-						`?fileName=${encodeURIComponent(file)}` +
-						`&dir=${encodeURIComponent(dir || "")}`;
-
-					const isPdfFile =
-						typeof file === "string" &&
-						file.trim().toLowerCase().endsWith(".pdf");
-
-					// ✅ PDF add as blob
-					if (isPdfFile) {
-						if (!seenPdfUrls.has(fileUrl)) {
-							seenPdfUrls.add(fileUrl);
-
-							const response = await fetch(fileUrl, { credentials: "include" });
-							if (response.ok) {
-								externalPdfBlobs.push(await response.blob());
-							}
-						}
-						continue;
-					}
-
-					// ✅ Image add into jsPDF
-					const imgData = await toBase64(fileUrl);
-					if (imgData) {
-						doc.addPage();
-
-						const pageWidth = doc.internal.pageSize.getWidth();
-						const pageHeight = doc.internal.pageSize.getHeight();
-
-						doc.setFont("helvetica", "bold");
-						doc.setFontSize(16);
-						doc.text(label, pageWidth / 2, 20, { align: "center" });
-
-						const imgWidth = pageWidth * 0.8;
-						const imgHeight = pageHeight * 0.6;
-						const x = (pageWidth - imgWidth) / 2;
-						const y = (pageHeight - imgHeight) / 2;
-
-						doc.addImage(imgData, "JPEG", x, y, imgWidth, imgHeight);
-					}
-				}
-			};
-
-			ensureSpace(lineHeight);
-			await imageSection('Contractor Selfie', inspection.selfieContractor, margin, y, { align: "center" });
-			y += 10;
-
-			ensureSpace(lineHeight);
-			await imageSection('Contractor Site Images', inspection.imagesUploadedByContractor, margin, y, { align: "center" });
-			y += 15;
-
-			ensureSpace(lineHeight);
-			await imageSection('Inspector Selfie', inspection.selfieClient, margin, y, { align: "center" });
-			y += 10;
-
-			ensureSpace(lineHeight);
-			await imageSection('Inspector Site Images', inspection.imagesUploadedByClient, margin, y, { align: "center" });
-			y += 15;
-
-			ensureSpace(lineHeight);
-			if (enclosures && enclosures.length > 0) {
-				for (const enc of enclosures) {
-					await handlePdfOrImage(enc.enclosureName, enc.file);
-				}
-			}
-			ensureSpace(lineHeight);
-			await handlePdfOrImageForFileName(
-				"Supporting Docs uploaded_by Contractor",
-				inspection.conSupportFilePaths,
-				"support"
-			);
-
-			await handlePdfOrImageForFileName(
-				"Supporting Docs uploaded_by Engineer",
-				inspection.enggSupportFilePaths,
-				"support"
-			);
-
-			await handlePdfOrImageForFileName(
-				"Attached Files",
-				inspection.attachments,
-				"attachment"
-			);
-			await handlePdfOrImage('Test Result uploaded_by Contractor', inspection.testResultContractor);
-			await handlePdfOrImage('Test Result uploaded_by Engineer', inspection.testResultEngineer);
-			await handlePdfOrImage('Test Report', inspection.testSiteDocumentsContractor);
-
-
-		}
-		const mergedBlob = await mergeWithExternalPdfs(doc, externalPdfBlobs);
-
-		return {
-			blob: mergedBlob,
-			fileName: rfiName
-				? `${rfiName}_RfiReport.pdf`
-				: `RfiReport_${Date.now()}.pdf`
-		};
-
-	};
+
+	
+	
+	
+const generatePDF = async (
+    inspectionList,
+    checklistItems,
+    enclosures,
+    measurements
+) => {
+
+    const doc = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4"
+    });
+
+    const externalPdfBlobs = [];
+    const seenPdfUrls = new Set();
+
+    const safe = (value) => {
+        if (
+            value === null ||
+            value === undefined ||
+            String(value).trim() === ""
+        ) {
+            return "---";
+        }
+
+        return String(value).trim();
+    };
+
+    const pageWidth =
+        doc.internal.pageSize.getWidth();
+
+    const pageHeight =
+        doc.internal.pageSize.getHeight();
+
+    const margin = 10;
+    const bottomMargin = 20;
+
+    const imageWidth = 120;
+    const imageHeight = 100;
+
+    let rfiName = null;
+
+
+    const hasNonEnglish = (text = "") =>
+        /[^\x00-\x7F]/.test(
+            String(text || "")
+        );
+
+
+    const getImageFormat = (data) => {
+
+        if (
+            !data ||
+            typeof data !== "string"
+        ) {
+            return "JPEG";
+        }
+
+        const value =
+            data.toLowerCase();
+
+        if (
+            value.startsWith(
+                "data:image/png"
+            )
+        ) {
+            return "PNG";
+        }
+
+        if (
+            value.startsWith(
+                "data:image/jpeg"
+            ) ||
+            value.startsWith(
+                "data:image/jpg"
+            )
+        ) {
+            return "JPEG";
+        }
+
+        if (
+            value.startsWith(
+                "data:image/webp"
+            )
+        ) {
+            return "WEBP";
+        }
+
+        return "JPEG";
+    };
+
+
+    const safeToBase64 = async (url) => {
+
+        try {
+
+            const response =
+                await fetch(
+                    url,
+                    {
+                        credentials: "include"
+                    }
+                );
+
+            if (!response.ok) {
+
+                console.error(
+                    "Image request failed:",
+                    response.status,
+                    url
+                );
+
+                return null;
+            }
+
+            const blob =
+                await response.blob();
+
+            if (
+                !blob.type ||
+                !blob.type.startsWith("image/")
+            ) {
+
+                console.error(
+                    "Expected image but received:",
+                    blob.type,
+                    url
+                );
+
+                return null;
+            }
+
+            return await new Promise(
+                (resolve, reject) => {
+
+                    const reader =
+                        new FileReader();
+
+                    reader.onloadend =
+                        () => resolve(
+                            reader.result
+                        );
+
+                    reader.onerror =
+                        reject;
+
+                    reader.readAsDataURL(
+                        blob
+                    );
+                }
+            );
+
+        } catch (error) {
+
+            console.error(
+                "Error loading image:",
+                url,
+                error
+            );
+
+            return null;
+        }
+    };
+
+
+    let logo = null;
+
+    try {
+
+        logo =
+            await toBase64(swrLogo);
+
+    } catch (error) {
+
+        console.error(
+            "Failed to load logo:",
+            error
+        );
+
+        try {
+
+            logo =
+                await safeToBase64(
+                    swrLogo
+                );
+
+        } catch (logoError) {
+
+            console.error(
+                "Logo fallback failed:",
+                logoError
+            );
+
+            logo = null;
+        }
+    }
+
+
+    for (
+        let idx = 0;
+        idx < inspectionList.length;
+        idx++
+    ) {
+
+        const inspection =
+            inspectionList[idx];
+
+        rfiName =
+            inspection.rfiId;
+
+
+        if (idx !== 0) {
+            doc.addPage();
+        }
+
+
+        // ========================================================
+        // PAGE 1 - HEADER
+        // ========================================================
+
+        let y = margin;
+
+
+        doc.setFontSize(14);
+        doc.setFont(
+            undefined,
+            "bold"
+        );
+
+        doc.text(
+            "West Central Railway",
+            pageWidth / 2,
+            y,
+            {
+                align: "center"
+            }
+        );
+
+
+        const logoSize = 25;
+
+        if (logo) {
+
+            try {
+
+                doc.addImage(
+                    logo,
+                    getImageFormat(logo),
+                    5,
+                    3,
+                    logoSize,
+                    logoSize
+                );
+
+            } catch (error) {
+
+                console.error(
+                    "Failed to add logo:",
+                    error
+                );
+            }
+        }
+
+
+        y += 18;
+
+
+        doc.setFontSize(14);
+
+        doc.text(
+            "REQUEST FOR INSPECTION (RFI) REPORT",
+            pageWidth / 2,
+            y,
+            {
+                align: "center"
+            }
+        );
+
+
+        y += 5;
+
+
+        doc.setLineWidth(0.5);
+
+        doc.line(
+            margin,
+            y,
+            pageWidth - margin,
+            y
+        );
+
+
+        y += 5;
+
+
+        // ========================================================
+        // STATUS
+        // ========================================================
+
+        const statusText =
+            inspection.testStatus === "Rejected"
+                ? "Rejected"
+                : inspection.rfiStatus ===
+                    "INSPECTION_DONE"
+                    ? "Closed"
+                    : "Active";
+
+
+        const statusColor =
+            statusText === "Rejected"
+                ? [255, 0, 0]
+                : statusText === "Closed"
+                    ? [0, 102, 204]
+                    : [0, 128, 0];
+
+
+        autoTable(doc, {
+
+            startY: y,
+
+            body: [[
+
+                {
+                    content:
+                        "Client:\nWest Central Railway",
+
+                    styles: {
+                        fontStyle: "bold"
+                    }
+                },
+
+                {
+                    content:
+                        "RFI Status:",
+
+                    styles: {
+                        fontStyle: "bold",
+                        halign: "right"
+                    }
+                }
+
+            ]],
+
+            theme: "plain",
+
+            styles: {
+                fontSize: 10,
+                valign: "top"
+            },
+
+            columnStyles: {
+
+                0: {
+                    halign: "left"
+                },
+
+                1: {
+                    halign: "right"
+                }
+            },
+
+            didDrawCell(data) {
+
+                if (
+                    data.section === "body" &&
+                    data.column.index === 1
+                ) {
+
+                    const x =
+                        data.cell.x +
+                        data.cell.width;
+
+                    const statusY =
+                        data.cell.y + 12;
+
+
+                    doc.setFont(
+                        "helvetica",
+                        "bold"
+                    );
+
+                    doc.setFontSize(10);
+
+                    doc.setTextColor(
+                        ...statusColor
+                    );
+
+
+                    doc.text(
+                        statusText,
+                        x - 2,
+                        statusY,
+                        {
+                            align: "right"
+                        }
+                    );
+
+
+                    doc.setTextColor(
+                        0,
+                        0,
+                        0
+                    );
+                }
+            }
+        });
+
+
+        y =
+            doc.lastAutoTable.finalY + 5;
+
+
+        // ========================================================
+        // RFI FIELDS
+        // ========================================================
+
+        const fields = [
+
+            [
+                "Consultant",
+                inspection.consultant
+            ],
+
+            [
+                "Contract",
+                inspection.contract
+            ],
+
+            [
+                "Contractor",
+                inspection.contractor
+            ],
+
+            [
+                "Contract ID",
+                inspection.contractId
+            ],
+
+            [
+                "RFI ID",
+                inspection.rfiId
+            ],
+
+            [
+                "Location",
+                inspection.location
+            ],
+
+            [
+                "Proposed Date",
+                inspection.proposedInspectionDate
+            ],
+
+            [
+                "Proposed Time",
+                inspection.proposedInspectionTime
+            ],
+
+            [
+                "Contractor Inspected On",
+                inspection.conInspectedOn
+            ],
+
+            [
+                "Client Inspected On",
+                inspection.enggInspectedOn
+            ],
+
+            [
+                "RFI Description",
+                inspection.rfiDescription
+            ],
+
+            [
+                "Enclosures",
+                inspection.enclosures
+            ],
+
+            [
+                "Contractor's Representative",
+                inspection.contractorRepresentative
+            ],
+
+            [
+                "Client Representative",
+                inspection.clientRepresentative
+            ],
+
+            [
+                "Test Report Approval By Inspector",
+                inspection.testStatus
+            ],
+
+            [
+                "Description by Contractor",
+                inspection.descriptionByContractor
+            ]
+
+        ].map(
+            ([label, value]) => [
+                label,
+                safe(value)
+            ]
+        );
+
+
+        if (!cachedBase64) {
+
+            cachedBase64 =
+                await loadFontAsBase64(
+                    "/fonts/NotoSansDevanagari-Regular.ttf"
+                );
+        }
+
+
+        doc.addFileToVFS(
+            "NotoSansDevanagari-Regular.ttf",
+            cachedBase64
+        );
+
+
+        doc.addFont(
+            "NotoSansDevanagari-Regular.ttf",
+            "NotoSans",
+            "normal"
+        );
+
+
+        autoTable(doc, {
+
+            startY: y,
+
+            body: fields,
+
+            theme: "plain",
+
+            styles: {
+                fontSize: 9,
+                cellPadding: 2,
+                overflow: "linebreak"
+            },
+
+            columnStyles: {
+
+                0: {
+                    fontStyle: "bold",
+                    cellWidth: 55
+                },
+
+                1: {
+                    cellWidth: 125
+                }
+            },
+
+            didParseCell(data) {
+
+                if (
+                    data.section !== "body"
+                ) {
+                    return;
+                }
+
+
+                const row =
+                    data.row?.raw;
+
+                const label =
+                    row?.[0];
+
+
+                if (
+                    label === "Location" &&
+                    data.column.index === 1 &&
+                    hasNonEnglish(
+                        data.cell.raw
+                    )
+                ) {
+
+                    data.cell.styles.font =
+                        "NotoSans";
+                }
+            }
+        });
+
+
+        y =
+            doc.lastAutoTable.finalY + 8;
+
+
+        // ========================================================
+        // VALIDATION
+        // ========================================================
+
+        doc.setFont(
+            undefined,
+            "bold"
+        );
+
+        doc.setFontSize(11);
+
+        doc.text(
+            "Validation Status & Remarks:",
+            margin,
+            y
+        );
+
+
+        y += 7;
+
+
+        doc.setFontSize(10);
+
+        doc.setFont(
+            undefined,
+            "bold"
+        );
+
+        doc.text(
+            "Status:",
+            margin + 10,
+            y
+        );
+
+
+        doc.setFont(
+            undefined,
+            "normal"
+        );
+
+        doc.text(
+            safe(
+                inspection.validationStatus
+            ),
+            margin + 30,
+            y
+        );
+
+
+        y += 6;
+
+
+        doc.setFont(
+            undefined,
+            "bold"
+        );
+
+        doc.text(
+            "Remarks:",
+            margin + 10,
+            y
+        );
+
+
+        doc.setFont(
+            undefined,
+            "normal"
+        );
+
+
+        const remarks =
+            safe(
+                inspection.remarks
+            );
+
+
+        const textWidth =
+            pageWidth -
+            margin -
+            (margin + 30);
+
+
+        const wrappedRemarks =
+            doc.splitTextToSize(
+                remarks,
+                textWidth
+            );
+
+
+        doc.text(
+            wrappedRemarks,
+            margin + 30,
+            y
+        );
+
+
+        y +=
+            wrappedRemarks.length * 5 +
+            4;
+
+
+        doc.setFont(
+            undefined,
+            "bold"
+        );
+
+
+        doc.text(
+            "Comment:",
+            margin + 10,
+            y
+        );
+
+
+        doc.setFont(
+            undefined,
+            "normal"
+        );
+
+
+        const comment =
+            safe(
+                inspection.validationComments
+            );
+
+
+        const wrappedComment =
+            doc.splitTextToSize(
+                comment,
+                textWidth
+            );
+
+
+        doc.text(
+            wrappedComment,
+            margin + 30,
+            y
+        );
+
+
+        // ========================================================
+        // PAGE 2 - MEASUREMENT + CHECKLIST
+        // ========================================================
+
+        doc.addPage();
+
+        y = margin;
+
+
+        // ========================================================
+        // MEASUREMENT
+        // ========================================================
+
+        if (
+            measurements &&
+            (
+                Array.isArray(
+                    measurements
+                )
+                    ? measurements.length > 0
+                    : true
+            )
+        ) {
+
+            const measurementArray =
+                Array.isArray(
+                    measurements
+                )
+                    ? measurements
+                    : [measurements];
+
+
+            doc.setFont(
+                undefined,
+                "bold"
+            );
+
+            doc.setFontSize(12);
+
+
+            doc.text(
+                "Measurement Details",
+                pageWidth / 2,
+                y,
+                {
+                    align: "center"
+                }
+            );
+
+
+            y += 7;
+
+
+            autoTable(doc, {
+
+                startY: y,
+
+                head: [[
+                    "Type",
+                    "Length",
+                    "Breadth",
+                    "Height",
+                    "Count",
+                    "Total Quantity"
+                ]],
+
+                body:
+                    measurementArray.map(
+                        (m) => [
+
+                            safe(
+                                m.measurementType
+                            ),
+
+                            safe(m.l),
+
+                            safe(m.b),
+
+                            safe(m.h),
+
+                            safe(m.no),
+
+                            safe(
+                                m.totalQty
+                            )
+                        ]
+                    ),
+
+                theme: "grid",
+
+                styles: {
+                    fontSize: 9,
+                    cellPadding: 2
+                },
+
+                headStyles: {
+                    fillColor: [
+                        0,
+                        102,
+                        153
+                    ],
+                    textColor: 255,
+                    fontStyle: "bold"
+                }
+            });
+
+
+            y =
+                doc.lastAutoTable.finalY +
+                10;
+        }
+
+
+        // ========================================================
+        // CHECKLIST
+        // ========================================================
+
+        if (
+            checklistItems &&
+            checklistItems.length > 0
+        ) {
+
+            doc.setFont(
+                undefined,
+                "bold"
+            );
+
+            doc.setFontSize(12);
+
+
+            doc.text(
+                "Checklist",
+                pageWidth / 2,
+                y,
+                {
+                    align: "center"
+                }
+            );
+
+
+            y += 8;
+
+
+            for (
+                const item
+                of checklistItems
+            ) {
+
+                const validRows =
+                    (
+                        item.checklist ||
+                        []
+                    ).filter(
+                        (row) =>
+                            row.conStatus ||
+                            row.aeStatus ||
+                            row.contractorRemark ||
+                            row.aeRemark
+                    );
+
+
+                if (
+                    validRows.length === 0
+                ) {
+                    continue;
+                }
+
+
+                /*
+                 * If the current page does not
+                 * have enough room, continue
+                 * checklist on another page.
+                 */
+
+                if (
+                    y >
+                    pageHeight - 55
+                ) {
+
+                    doc.addPage();
+
+                    y = margin;
+                }
+
+
+                doc.setFont(
+                    undefined,
+                    "bold"
+                );
+
+                doc.setFontSize(10);
+
+
+                doc.text(
+                    `${safe(item.rfiDescription)} / ${safe(item.enclosureName)}`,
+                    margin,
+                    y
+                );
+
+
+                y += 6;
+
+
+                if (
+                    item.gradeOfConcrete
+                ) {
+
+                    doc.setFont(
+                        undefined,
+                        "normal"
+                    );
+
+                    doc.setFontSize(10);
+
+
+                    doc.text(
+                        `Grade Of Concrete : ${safe(item.gradeOfConcrete)}`,
+                        margin,
+                        y
+                    );
+
+
+                    y += 6;
+                }
+
+
+                autoTable(doc, {
+
+                    startY: y,
+
+                    head: [[
+                        "#",
+                        "Description",
+                        "Contractor Status",
+                        "AE Status",
+                        "Contractor Remarks",
+                        "AE Remarks"
+                    ]],
+
+                    body:
+                        validRows.map(
+                            (
+                                row,
+                                index
+                            ) => [
+
+                                index + 1,
+
+                                safe(
+                                    row.checklistDescription
+                                ),
+
+                                safe(
+                                    row.conStatus
+                                ),
+
+                                safe(
+                                    row.aeStatus
+                                ),
+
+                                safe(
+                                    row.contractorRemark
+                                ),
+
+                                safe(
+                                    row.aeRemark
+                                )
+                            ]
+                        ),
+
+                    theme: "grid",
+
+                    styles: {
+                        fontSize: 8,
+                        cellPadding: 2,
+                        overflow:
+                            "linebreak",
+                        valign:
+                            "middle"
+                    },
+
+                    headStyles: {
+                        fillColor: [
+                            0,
+                            102,
+                            153
+                        ],
+                        textColor: 255,
+                        fontStyle:
+                            "bold"
+                    },
+
+                    columnStyles: {
+
+                        0: {
+                            cellWidth: 8
+                        },
+
+                        1: {
+                            cellWidth: 52
+                        },
+
+                        2: {
+                            cellWidth: 30
+                        },
+
+                        3: {
+                            cellWidth: 25
+                        },
+
+                        4: {
+                            cellWidth: 35
+                        },
+
+                        5: {
+                            cellWidth: 35
+                        }
+                    }
+                });
+
+
+                y =
+                    doc.lastAutoTable.finalY +
+                    8;
+            }
+        }
+
+
+        // ========================================================
+        // PAGE 3 - IMAGES / DOCUMENTS
+        // ========================================================
+
+        doc.addPage();
+
+        y = margin;
+
+
+        const imageSection =
+            async (
+                label,
+                paths,
+                options = {}
+            ) => {
+
+                if (
+                    !paths ||
+                    typeof paths !==
+                        "string" ||
+                    !paths.trim()
+                ) {
+                    return;
+                }
+
+
+                const files =
+                    paths
+                        .split(",")
+                        .map(
+                            (file) =>
+                                file.trim()
+                        )
+                        .filter(Boolean);
+
+
+                if (
+                    files.length === 0
+                ) {
+                    return;
+                }
+
+
+                const align =
+                    options.align ||
+                    "left";
+
+
+                for (
+                    const file
+                    of files
+                ) {
+
+                    const fileUrl =
+                        `${fileBaseURL}?filepath=${encodeURIComponent(file)}`;
+
+
+                    const isPdf =
+                        file
+                            .toLowerCase()
+                            .endsWith(".pdf");
+
+
+                    if (isPdf) {
+
+                        try {
+
+                            if (
+                                !seenPdfUrls.has(
+                                    fileUrl
+                                )
+                            ) {
+
+                                seenPdfUrls.add(
+                                    fileUrl
+                                );
+
+
+                                const response =
+                                    await fetch(
+                                        fileUrl,
+                                        {
+                                            credentials:
+                                                "include"
+                                        }
+                                    );
+
+
+                                if (
+                                    response.ok
+                                ) {
+
+                                    const blob =
+                                        await response.blob();
+
+
+                                    if (
+                                        blob.type ===
+                                        "application/pdf"
+                                    ) {
+
+                                        externalPdfBlobs.push(
+                                            blob
+                                        );
+                                    }
+                                }
+
+                            }
+
+                        } catch (error) {
+
+                            console.error(
+                                "Error fetching PDF:",
+                                fileUrl,
+                                error
+                            );
+                        }
+
+
+                        continue;
+                    }
+
+
+                    const imgData =
+                        await safeToBase64(
+                            fileUrl
+                        );
+
+
+                    if (!imgData) {
+                        continue;
+                    }
+
+
+                    if (
+                        y +
+                            imageHeight +
+                            15 >
+                        pageHeight -
+                            bottomMargin
+                    ) {
+
+                        doc.addPage();
+
+                        y = margin;
+                    }
+
+
+                    doc.setFont(
+                        undefined,
+                        "bold"
+                    );
+
+                    doc.setFontSize(11);
+
+
+                    if (
+                        align === "center"
+                    ) {
+
+                        doc.text(
+                            `${label}:`,
+                            pageWidth / 2,
+                            y,
+                            {
+                                align:
+                                    "center"
+                            }
+                        );
+
+                    } else {
+
+                        doc.text(
+                            `${label}:`,
+                            margin,
+                            y
+                        );
+                    }
+
+
+                    y += 5;
+
+
+                    let imageX =
+                        margin;
+
+
+                    if (
+                        align === "center"
+                    ) {
+
+                        imageX =
+                            (
+                                pageWidth -
+                                imageWidth
+                            ) / 2;
+                    }
+
+
+                    try {
+
+                        doc.addImage(
+                            imgData,
+                            getImageFormat(
+                                imgData
+                            ),
+                            imageX,
+                            y,
+                            imageWidth,
+                            imageHeight
+                        );
+
+
+                        y +=
+                            imageHeight +
+                            10;
+
+                    } catch (error) {
+
+                        console.error(
+                            "Failed to add image:",
+                            fileUrl,
+                            error
+                        );
+                    }
+                }
+            };
+
+
+        const parseFilePaths =
+            (filePaths) => {
+
+                if (!filePaths) {
+                    return [];
+                }
+
+
+                if (
+                    Array.isArray(
+                        filePaths
+                    )
+                ) {
+
+                    return filePaths;
+                }
+
+
+                const value =
+                    String(
+                        filePaths
+                    ).trim();
+
+
+                if (
+                    value.startsWith("[")
+                ) {
+
+                    try {
+
+                        const parsed =
+                            JSON.parse(value);
+
+
+                        return parsed
+                            .map(
+                                (item) =>
+                                    item.filePath ||
+                                    item.fileName ||
+                                    item
+                            )
+                            .filter(Boolean);
+
+                    } catch {
+
+                        return [];
+                    }
+                }
+
+
+                if (
+                    value.includes("||")
+                ) {
+
+                    return value
+                        .split("||")
+                        .map(
+                            (item) =>
+                                item.trim()
+                        )
+                        .filter(Boolean);
+                }
+
+
+                return [
+                    value
+                ];
+            };
+
+
+        const handlePdfOrImage =
+            async (
+                label,
+                filePaths
+            ) => {
+
+                const files =
+                    parseFilePaths(
+                        filePaths
+                    );
+
+
+                for (
+                    const file
+                    of files
+                ) {
+
+                    const fileUrl =
+                        `${fileBaseURL}?filepath=${encodeURIComponent(file)}`;
+
+
+                    const isPdf =
+                        String(file)
+                            .toLowerCase()
+                            .endsWith(".pdf");
+
+
+                    if (isPdf) {
+
+                        try {
+
+                            if (
+                                !seenPdfUrls.has(
+                                    fileUrl
+                                )
+                            ) {
+
+                                seenPdfUrls.add(
+                                    fileUrl
+                                );
+
+
+                                const response =
+                                    await fetch(
+                                        fileUrl,
+                                        {
+                                            credentials:
+                                                "include"
+                                        }
+                                    );
+
+
+                                if (
+                                    response.ok
+                                ) {
+
+                                    const blob =
+                                        await response.blob();
+
+
+                                    if (
+                                        blob.type ===
+                                        "application/pdf"
+                                    ) {
+
+                                        externalPdfBlobs.push(
+                                            blob
+                                        );
+                                    }
+                                }
+                            }
+
+                        } catch (error) {
+
+                            console.error(
+                                "Error fetching PDF:",
+                                fileUrl,
+                                error
+                            );
+                        }
+
+
+                        continue;
+                    }
+
+
+                    const imgData =
+                        await safeToBase64(
+                            fileUrl
+                        );
+
+
+                    if (!imgData) {
+                        continue;
+                    }
+
+
+                    doc.addPage();
+
+                    y = margin;
+
+
+                    doc.setFont(
+                        "helvetica",
+                        "bold"
+                    );
+
+                    doc.setFontSize(14);
+
+
+                    doc.text(
+                        label,
+                        pageWidth / 2,
+                        y,
+                        {
+                            align:
+                                "center"
+                        }
+                    );
+
+
+                    const imgWidth =
+                        pageWidth * 0.8;
+
+                    const imgHeight =
+                        pageHeight * 0.6;
+
+
+                    const imageX =
+                        (
+                            pageWidth -
+                            imgWidth
+                        ) / 2;
+
+
+                    const imageY =
+                        (
+                            pageHeight -
+                            imgHeight
+                        ) / 2;
+
+
+                    try {
+
+                        doc.addImage(
+                            imgData,
+                            getImageFormat(
+                                imgData
+                            ),
+                            imageX,
+                            imageY,
+                            imgWidth,
+                            imgHeight
+                        );
+
+                    } catch (error) {
+
+                        console.error(
+                            "Failed to add attachment image:",
+                            error
+                        );
+                    }
+                }
+            };
+
+
+        const handlePdfOrImageForFileName =
+            async (
+                label,
+                input,
+                dir
+            ) => {
+
+                let files = [];
+
+
+                if (
+                    Array.isArray(input)
+                ) {
+
+                    files =
+                        input
+                            .map(
+                                (item) =>
+                                    item?.fileName ||
+                                    item?.filePath
+                            )
+                            .filter(Boolean);
+
+                } else {
+
+                    files =
+                        parseFilePaths(
+                            input
+                        );
+                }
+
+
+                for (
+                    const file
+                    of files
+                ) {
+
+                    const fileUrl =
+                        `${fileBaseURLForFileName}` +
+                        `?fileName=${encodeURIComponent(file)}` +
+                        `&dir=${encodeURIComponent(
+                            dir || ""
+                        )}`;
+
+
+                    const isPdf =
+                        String(file)
+                            .toLowerCase()
+                            .endsWith(".pdf");
+
+
+                    if (isPdf) {
+
+                        try {
+
+                            if (
+                                !seenPdfUrls.has(
+                                    fileUrl
+                                )
+                            ) {
+
+                                seenPdfUrls.add(
+                                    fileUrl
+                                );
+
+
+                                const response =
+                                    await fetch(
+                                        fileUrl,
+                                        {
+                                            credentials:
+                                                "include"
+                                        }
+                                    );
+
+
+                                if (
+                                    response.ok
+                                ) {
+
+                                    const blob =
+                                        await response.blob();
+
+
+                                    if (
+                                        blob.type ===
+                                        "application/pdf"
+                                    ) {
+
+                                        externalPdfBlobs.push(
+                                            blob
+                                        );
+                                    }
+                                }
+                            }
+
+                        } catch (error) {
+
+                            console.error(
+                                "Error fetching PDF:",
+                                fileUrl,
+                                error
+                            );
+                        }
+
+
+                        continue;
+                    }
+
+
+                    const imgData =
+                        await safeToBase64(
+                            fileUrl
+                        );
+
+
+                    if (!imgData) {
+                        continue;
+                    }
+
+
+                    doc.addPage();
+
+                    y = margin;
+
+
+                    doc.setFont(
+                        "helvetica",
+                        "bold"
+                    );
+
+                    doc.setFontSize(14);
+
+
+                    doc.text(
+                        label,
+                        pageWidth / 2,
+                        y,
+                        {
+                            align:
+                                "center"
+                        }
+                    );
+
+
+                    const imgWidth =
+                        pageWidth * 0.8;
+
+                    const imgHeight =
+                        pageHeight * 0.6;
+
+
+                    const imageX =
+                        (
+                            pageWidth -
+                            imgWidth
+                        ) / 2;
+
+
+                    const imageY =
+                        (
+                            pageHeight -
+                            imgHeight
+                        ) / 2;
+
+
+                    try {
+
+                        doc.addImage(
+                            imgData,
+                            getImageFormat(
+                                imgData
+                            ),
+                            imageX,
+                            imageY,
+                            imgWidth,
+                            imgHeight
+                        );
+
+                    } catch (error) {
+
+                        console.error(
+                            "Failed to add file image:",
+                            error
+                        );
+                    }
+                }
+            };
+
+
+        // ========================================================
+        // IMAGES
+        // ========================================================
+
+        await imageSection(
+            "Contractor Selfie",
+            inspection.selfieContractor,
+            {
+                align: "center"
+            }
+        );
+
+
+        await imageSection(
+            "Contractor Site Images",
+            inspection.imagesUploadedByContractor,
+            {
+                align: "center"
+            }
+        );
+
+
+        await imageSection(
+            "Inspector Selfie",
+            inspection.selfieClient,
+            {
+                align: "center"
+            }
+        );
+
+
+        await imageSection(
+            "Inspector Site Images",
+            inspection.imagesUploadedByClient,
+            {
+                align: "center"
+            }
+        );
+
+
+        // ========================================================
+        // ENCLOSURES
+        // ========================================================
+
+        if (
+            enclosures &&
+            enclosures.length > 0
+        ) {
+
+            for (
+                const enclosure
+                of enclosures
+            ) {
+
+                await handlePdfOrImage(
+                    enclosure.enclosureName,
+                    enclosure.file
+                );
+            }
+        }
+
+
+        // ========================================================
+        // SUPPORTING DOCUMENTS
+        // ========================================================
+
+        await handlePdfOrImageForFileName(
+            "Supporting Docs uploaded_by Contractor",
+            inspection.conSupportFilePaths,
+            "support"
+        );
+
+
+        await handlePdfOrImageForFileName(
+            "Supporting Docs uploaded_by Engineer",
+            inspection.enggSupportFilePaths,
+            "support"
+        );
+
+
+        // ========================================================
+        // ATTACHMENTS
+        // ========================================================
+
+        await handlePdfOrImageForFileName(
+            "Attached Files",
+            inspection.attachments,
+            "attachment"
+        );
+
+
+        // ========================================================
+        // TEST DOCUMENTS
+        // ========================================================
+
+        await handlePdfOrImage(
+            "Test Result uploaded_by Contractor",
+            inspection.testResultContractor
+        );
+
+
+        await handlePdfOrImage(
+            "Test Result uploaded_by Engineer",
+            inspection.testResultEngineer
+        );
+
+
+        await handlePdfOrImage(
+            "Test Report",
+            inspection.testSiteDocumentsContractor
+        );
+    }
+
+
+    // ============================================================
+    // MERGE EXTERNAL PDFS
+    // ============================================================
+
+    const mergedBlob =
+        await mergeWithExternalPdfs(
+            doc,
+            externalPdfBlobs
+        );
+
+
+    return {
+        blob: mergedBlob,
+
+        fileName:
+            rfiName
+                ? `${rfiName}_RfiReport.pdf`
+                : `RfiReport_${Date.now()}.pdf`
+    };
+};
+	
+	
+	
+	
+	
 
 
 	//handle download method for hte table download button
@@ -1718,7 +2991,7 @@ export default function Validation() {
 										})
 								) : (
 									<tr>
-										<td colSpan={6}>
+										<td colSpan={7}>
 											<div
 												className="alert alert-info text-center"
 												role="alert"

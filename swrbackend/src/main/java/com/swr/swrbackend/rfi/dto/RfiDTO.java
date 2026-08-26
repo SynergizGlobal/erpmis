@@ -1,6 +1,5 @@
 package com.swr.swrbackend.rfi.dto;
 
-
 public interface RfiDTO {
 
     Long getId();
@@ -31,6 +30,8 @@ public interface RfiDTO {
 
     String getDateOfInspection();
 
+    String getCreatedAt();
+
     String getNameOfRepresentative();
 
     String getRfiCategory();
@@ -40,10 +41,6 @@ public interface RfiDTO {
     String getConWorkStatus();
 
     String getEnggWorkStatus();
-    
-    Long getConInspectionId();
-    
-    Long getEnggInspectionId();
 
     String getConSiteImgs();
 
@@ -52,6 +49,10 @@ public interface RfiDTO {
     String getConDescriptionEnclosure();
 
     String getEnggDescriptionEnclosure();
+
+    String getConSupDocs();
+
+    String getEnggSupDocs();
 
     String getRectifyMessage();
 
@@ -62,6 +63,10 @@ public interface RfiDTO {
     String getInspectionStatus();
 
     String getAeRemarks();
-    
+
     String getESignStatus();
+
+    Long getConInspectionId();
+
+    Long getEnggInspectionId();
 }
