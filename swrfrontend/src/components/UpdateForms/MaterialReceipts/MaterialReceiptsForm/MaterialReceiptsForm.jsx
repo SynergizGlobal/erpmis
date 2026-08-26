@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
 import { FaFileExcel, FaPlus, FaUpload, FaTrash } from "react-icons/fa";
@@ -14,7 +14,12 @@ export default function MaterialReceiptsForm() {
   const [projectOptions, setProjectOptions] = useState([]);
   const [sectionOptions, setSectionOptions] = useState([]);
   const [contractOptions, setContractOptions] = useState([]);
-  const [materialRows, setMaterialRows] = useState([{ id: 1 }]);
+  const [materialOptions, setMaterialOptions] = useState([]);
+  const [materialState, setMaterialState] = useState({
+    rows: [{ id: 1, materialCode: "" }],
+    detailsByCode: {}
+  });
+  const nextMaterialRowId = useRef(2);
 
   /* =====================================================
      FORM DATA
@@ -115,6 +120,10 @@ export default function MaterialReceiptsForm() {
   });
 
   useEffect(() => {
+    console.log({materialState})
+  }, [materialState])
+
+  useEffect(() => {
     api
       .get(`${API_BASE_URL}/material-receipt/dropdown-projects`)
       .then((res) => {
@@ -124,6 +133,17 @@ export default function MaterialReceiptsForm() {
         }
       })
       .catch((err) => console.error("Error loading projects:", err));
+  }, []);
+
+  useEffect(() => {
+    api
+      .get(`${API_BASE_URL}/material-receipt/dropdown-materials`)
+      .then((res) => {
+        if (res.data.success) {
+          setMaterialOptions([...res.data.data]);
+        }
+      })
+      .catch((err) => console.error("Error loading materials:", err));
   }, []);
 
   useEffect(() => {
@@ -184,7 +204,111 @@ export default function MaterialReceiptsForm() {
   ===================================================== */
 
   const handleAddMaterialRow = () => {
-    setMaterialRows((prev) => [...prev, { id: prev[prev.length - 1].id + 1 }]);
+    const rowId = nextMaterialRowId.current;
+    nextMaterialRowId.current += 1;
+
+    setMaterialState((prev) => ({
+      ...prev,
+      rows: [...prev.rows, { id: rowId, materialCode: "" }]
+    }));
+  };
+
+  const handleMaterialSelectionChange = (rowId, newMaterialCode) => {
+    const selectedMaterial = materialOptions.find(
+      (material) => material.materialCode === newMaterialCode
+    );
+
+    setMaterialState((prev) => {
+      const currentRow = prev.rows.find((row) => row.id === rowId);
+
+      if (!currentRow || currentRow.materialCode === newMaterialCode) {
+        return prev;
+      }
+
+      const isDuplicate =
+        Boolean(newMaterialCode) &&
+        prev.rows.some(
+          (row) => row.id !== rowId && row.materialCode === newMaterialCode
+        );
+
+      if ((newMaterialCode && !selectedMaterial) || isDuplicate) {
+        return prev;
+      }
+
+      const nextDetailsByCode = { ...prev.detailsByCode };
+
+      if (currentRow.materialCode) {
+        delete nextDetailsByCode[currentRow.materialCode];
+      }
+
+      if (newMaterialCode) {
+        nextDetailsByCode[newMaterialCode] = {
+          materialCode: newMaterialCode,
+          materialName: selectedMaterial.materialName,
+          specification: "",
+          size: "",
+          unit: "",
+          quantity: "",
+          remarks: ""
+        };
+      }
+
+      return {
+        rows: prev.rows.map((row) =>
+          row.id === rowId
+            ? { ...row, materialCode: newMaterialCode }
+            : row
+        ),
+        detailsByCode: nextDetailsByCode
+      };
+    });
+  };
+
+  const handleMaterialDetailChange = (materialCode, field, value) => {
+    setMaterialState((prev) => {
+      const materialDetails = prev.detailsByCode[materialCode];
+
+      if (!materialDetails) {
+        return prev;
+      }
+
+      return {
+        ...prev,
+        detailsByCode: {
+          ...prev.detailsByCode,
+          [materialCode]: {
+            ...materialDetails,
+            [field]: value
+          }
+        }
+      };
+    });
+  };
+
+  const handleDeleteMaterialRow = (rowId) => {
+    setMaterialState((prev) => {
+      const rowToDelete = prev.rows.find((row) => row.id === rowId);
+
+      if (!rowToDelete) {
+        return prev;
+      }
+
+      const nextDetailsByCode = { ...prev.detailsByCode };
+
+      if (rowToDelete.materialCode) {
+        delete nextDetailsByCode[rowToDelete.materialCode];
+      }
+
+      const nextRows =
+        prev.rows.length === 1
+          ? [{ ...rowToDelete, materialCode: "" }]
+          : prev.rows.filter((row) => row.id !== rowId);
+
+      return {
+        rows: nextRows,
+        detailsByCode: nextDetailsByCode
+      };
+    });
   };
 
   /* =====================================================
@@ -531,25 +655,41 @@ export default function MaterialReceiptsForm() {
                   </thead>
 
                   <tbody>
-                    {materialRows.map((row, index) => (
-                      <tr key={row.id}>
+                    {materialState.rows.map((row, index) => {
+                      const materialDetails =
+                        materialState.detailsByCode[row.materialCode];
+                      const availableMaterialOptions = materialOptions.filter(
+                        (material) =>
+                          !materialState.rows.some(
+                            (otherRow) =>
+                              otherRow.id !== row.id &&
+                              otherRow.materialCode === material.materialCode
+                          )
+                      );
+
+                      return (
+                        <tr key={row.id}>
                         <td>{index + 1}</td>
                         <td>
                           <select
                             className={`form-control ${styles.materialControl}`}
-                            defaultValue=""
+                            value={row.materialCode}
+                            onChange={(e) =>
+                              handleMaterialSelectionChange(
+                                row.id,
+                                e.target.value
+                              )
+                            }
                           >
                             <option value="">Select Material</option>
-                            <option>Borrow Soil</option>
-                            <option>M-Sand</option>
-                            <option>Cement</option>
-                            <option>Steel</option>
-                            <option>ACC</option>
-                            <option>Sand</option>
-                            <option>Bitumen</option>
-                            <option>GSB</option>
-                            <option>Concrete</option>
-                            <option>Fly Ash</option>
+                            {availableMaterialOptions.map((material) => (
+                              <option
+                                key={material.materialCode}
+                                value={material.materialCode}
+                              >
+                                {material.materialName}
+                              </option>
+                            ))}
                           </select>
                         </td>
                         <td>
@@ -557,6 +697,15 @@ export default function MaterialReceiptsForm() {
                             type="text"
                             className={`form-control ${styles.materialControl}`}
                             placeholder="Enter Specification / Grade"
+                            value={materialDetails?.specification || ""}
+                            disabled={!materialDetails}
+                            onChange={(e) =>
+                              handleMaterialDetailChange(
+                                row.materialCode,
+                                "specification",
+                                e.target.value
+                              )
+                            }
                           />
                         </td>
                         <td>
@@ -564,12 +713,29 @@ export default function MaterialReceiptsForm() {
                             type="text"
                             className={`form-control ${styles.materialControl}`}
                             placeholder="Enter Size / Type"
+                            value={materialDetails?.size || ""}
+                            disabled={!materialDetails}
+                            onChange={(e) =>
+                              handleMaterialDetailChange(
+                                row.materialCode,
+                                "size",
+                                e.target.value
+                              )
+                            }
                           />
                         </td>
                         <td>
                           <select
                             className={`form-control ${styles.materialControl}`}
-                            defaultValue=""
+                            value={materialDetails?.unit || ""}
+                            disabled={!materialDetails}
+                            onChange={(e) =>
+                              handleMaterialDetailChange(
+                                row.materialCode,
+                                "unit",
+                                e.target.value
+                              )
+                            }
                           >
                             <option value="">Select Unit</option>
                             <option>Cum</option>
@@ -585,6 +751,15 @@ export default function MaterialReceiptsForm() {
                             step="0.001"
                             className={`form-control ${styles.materialControl}`}
                             placeholder="Enter Quantity"
+                            value={materialDetails?.quantity || ""}
+                            disabled={!materialDetails}
+                            onChange={(e) =>
+                              handleMaterialDetailChange(
+                                row.materialCode,
+                                "quantity",
+                                e.target.value
+                              )
+                            }
                           />
                         </td>
                         <td>
@@ -592,20 +767,30 @@ export default function MaterialReceiptsForm() {
                             type="text"
                             className={`form-control ${styles.materialControl}`}
                             placeholder="Enter Remarks"
+                            value={materialDetails?.remarks || ""}
+                            disabled={!materialDetails}
+                            onChange={(e) =>
+                              handleMaterialDetailChange(
+                                row.materialCode,
+                                "remarks",
+                                e.target.value
+                              )
+                            }
                           />
                         </td>
                         <td className="text-center">
                           <button
                             type="button"
-                            className={`btn btn-outline-danger ${styles.disabledAction}`}
-                            disabled
-                            title="Delete functionality is not available"
+                            className="btn btn-outline-danger"
+                            onClick={() => handleDeleteMaterialRow(row.id)}
+                            title="Delete material"
                           >
                             <FaTrash size={11} />
                           </button>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
 
                   <tfoot>
