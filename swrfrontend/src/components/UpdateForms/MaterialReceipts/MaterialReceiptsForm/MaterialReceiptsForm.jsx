@@ -1,10 +1,29 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router-dom";
-import { FaFileExcel, FaPlus, FaUpload, FaTrash } from "react-icons/fa";
+import {
+  FaDownload,
+  FaFileExcel,
+  FaPlus,
+  FaUpload,
+  FaTrash
+} from "react-icons/fa";
 import styles from "./MaterialReceiptsForm.module.css";
 import api from "../../../../api/axiosInstance";
 import { API_BASE_URL } from "../../../../config";
+
+const createEmptyMaterialRow = (id) => ({
+  id,
+  materialCode: "",
+  materialName: "",
+  specification: "",
+  size: "",
+  unit: "",
+  quantity: "",
+  remarks: ""
+});
+
+const MATERIAL_UNIT_OPTIONS = ["Cum", "MT", "Bag", "Nos", "Kg"];
 
 export default function MaterialReceiptsForm() {
   const { id } = useParams();
@@ -15,10 +34,12 @@ export default function MaterialReceiptsForm() {
   const [sectionOptions, setSectionOptions] = useState([]);
   const [contractOptions, setContractOptions] = useState([]);
   const [materialOptions, setMaterialOptions] = useState([]);
-  const [materialState, setMaterialState] = useState({
-    rows: [{ id: 1, materialCode: "" }],
-    detailsByCode: {}
-  });
+  const [selectedImportFile, setSelectedImportFile] = useState(null);
+  const [isImporting, setIsImporting] = useState(false);
+  const [materialRows, setMaterialRows] = useState([
+    createEmptyMaterialRow(1)
+  ]);
+  const importFileInputRef = useRef(null);
   const nextMaterialRowId = useRef(2);
 
   /* =====================================================
@@ -120,10 +141,6 @@ export default function MaterialReceiptsForm() {
   });
 
   useEffect(() => {
-    console.log({materialState})
-  }, [materialState])
-
-  useEffect(() => {
     api
       .get(`${API_BASE_URL}/material-receipt/dropdown-projects`)
       .then((res) => {
@@ -207,108 +224,166 @@ export default function MaterialReceiptsForm() {
     const rowId = nextMaterialRowId.current;
     nextMaterialRowId.current += 1;
 
-    setMaterialState((prev) => ({
-      ...prev,
-      rows: [...prev.rows, { id: rowId, materialCode: "" }]
-    }));
+    setMaterialRows((rows) => [
+      ...rows,
+      createEmptyMaterialRow(rowId)
+    ]);
   };
 
-  const handleMaterialSelectionChange = (rowId, newMaterialCode) => {
+  const handleMaterialSelectionChange = (
+    rowId,
+    newMaterialCode
+  ) => {
     const selectedMaterial = materialOptions.find(
       (material) => material.materialCode === newMaterialCode
     );
 
-    setMaterialState((prev) => {
-      const currentRow = prev.rows.find((row) => row.id === rowId);
+    if (newMaterialCode && !selectedMaterial) {
+      return;
+    }
 
-      if (!currentRow || currentRow.materialCode === newMaterialCode) {
-        return prev;
-      }
+    setMaterialRows((rows) =>
+      rows.map((row) => {
+        if (
+          row.id !== rowId ||
+          row.materialCode === newMaterialCode
+        ) {
+          return row;
+        }
 
-      const isDuplicate =
-        Boolean(newMaterialCode) &&
-        prev.rows.some(
-          (row) => row.id !== rowId && row.materialCode === newMaterialCode
-        );
-
-      if ((newMaterialCode && !selectedMaterial) || isDuplicate) {
-        return prev;
-      }
-
-      const nextDetailsByCode = { ...prev.detailsByCode };
-
-      if (currentRow.materialCode) {
-        delete nextDetailsByCode[currentRow.materialCode];
-      }
-
-      if (newMaterialCode) {
-        nextDetailsByCode[newMaterialCode] = {
+        return {
+          ...createEmptyMaterialRow(row.id),
           materialCode: newMaterialCode,
-          materialName: selectedMaterial.materialName,
-          specification: "",
-          size: "",
-          unit: "",
-          quantity: "",
-          remarks: ""
+          materialName: selectedMaterial?.materialName || ""
         };
-      }
-
-      return {
-        rows: prev.rows.map((row) =>
-          row.id === rowId
-            ? { ...row, materialCode: newMaterialCode }
-            : row
-        ),
-        detailsByCode: nextDetailsByCode
-      };
-    });
+      })
+    );
   };
 
-  const handleMaterialDetailChange = (materialCode, field, value) => {
-    setMaterialState((prev) => {
-      const materialDetails = prev.detailsByCode[materialCode];
-
-      if (!materialDetails) {
-        return prev;
-      }
-
-      return {
-        ...prev,
-        detailsByCode: {
-          ...prev.detailsByCode,
-          [materialCode]: {
-            ...materialDetails,
-            [field]: value
-          }
-        }
-      };
-    });
+  const handleMaterialDetailChange = (rowId, field, value) => {
+    setMaterialRows((rows) =>
+      rows.map((row) =>
+        row.id === rowId ? { ...row, [field]: value } : row
+      )
+    );
   };
 
   const handleDeleteMaterialRow = (rowId) => {
-    setMaterialState((prev) => {
-      const rowToDelete = prev.rows.find((row) => row.id === rowId);
+    setMaterialRows((rows) => {
+      const rowExists = rows.some((row) => row.id === rowId);
 
-      if (!rowToDelete) {
-        return prev;
+      if (!rowExists) {
+        return rows;
       }
 
-      const nextDetailsByCode = { ...prev.detailsByCode };
-
-      if (rowToDelete.materialCode) {
-        delete nextDetailsByCode[rowToDelete.materialCode];
+      if (rows.length === 1) {
+        return [createEmptyMaterialRow(rows[0].id)];
       }
 
-      const nextRows =
-        prev.rows.length === 1
-          ? [{ ...rowToDelete, materialCode: "" }]
-          : prev.rows.filter((row) => row.id !== rowId);
-
-      return {
-        rows: nextRows,
-        detailsByCode: nextDetailsByCode
-      };
+      return rows.filter((row) => row.id !== rowId);
     });
+  };
+
+  const handleImportFileChange = async (event) => {
+    const input = event.target;
+    const file = input.files?.[0];
+
+    if (!file) return;
+
+    setSelectedImportFile(file);
+    setIsImporting(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await api.post(
+        `${API_BASE_URL}/material-receipt/import-items`,
+        formData
+      );
+
+      if (!response.data?.success) {
+        alert(
+          response.data?.message ||
+            "Failed to process the Excel file."
+        );
+        return;
+      }
+
+      const items = Array.isArray(response.data.data)
+        ? response.data.data
+        : [];
+
+      if (items.length === 0) {
+        alert("No material rows were returned from the Excel file.");
+        return;
+      }
+
+      const invalidRows = items.filter(
+        (item) => item.errorMessage?.trim()
+      );
+
+      if (invalidRows.length > 0) {
+        const validationMessage = invalidRows
+          .map(
+            (item) =>
+              `Row ${item.rowNumber}: ${item.errorMessage}`
+          )
+          .join("\n");
+
+        alert(
+          `The Excel file contains invalid rows:\n${validationMessage}`
+        );
+        return;
+      }
+
+      const importedRows = items.map((item, index) => ({
+        id: index + 1,
+        materialCode: item.materialCode ?? "",
+        materialName: item.material ?? "",
+        specification: item.specification ?? "",
+        size: item.sizeType ?? "",
+        unit: item.unit ?? "",
+        quantity:
+          item.quantity === null || item.quantity === undefined
+            ? ""
+            : String(item.quantity),
+        remarks: item.remarks ?? ""
+      }));
+
+      setMaterialRows(importedRows);
+      nextMaterialRowId.current = importedRows.length + 1;
+    } catch (error) {
+      console.error("Error importing material items:", error);
+      alert(
+        error.response?.data?.message ||
+          "Failed to process the Excel file. Please try again."
+      );
+    } finally {
+      setIsImporting(false);
+      input.value = "";
+    }
+  };
+
+  const handleDownloadTemplate = async () => {
+    try {
+      const response = await api.get(
+        `${API_BASE_URL}/material-receipt/download-template`,
+        { responseType: "blob" }
+      );
+
+      const url = window.URL.createObjectURL(response.data);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = "Material_Items_Template.xlsx";
+      link.click();
+
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Error downloading material template:", error);
+      alert("Failed to download template. Please try again.");
+    }
   };
 
   /* =====================================================
@@ -356,6 +431,8 @@ export default function MaterialReceiptsForm() {
   ===================================================== */
 
   const onSubmit = (formData) => {
+    if (isImporting) return;
+
     console.log("Material Receipt Data:", formData);
     console.log("Documents:", documents);
 
@@ -375,6 +452,8 @@ export default function MaterialReceiptsForm() {
   ===================================================== */
 
   const handleSaveDraft = () => {
+    if (isImporting) return;
+
     const formData = getValues();
 
     console.log("Draft Data:", formData);
@@ -619,15 +698,51 @@ export default function MaterialReceiptsForm() {
                 type="button"
                 className="btn btn-primary"
                 onClick={handleAddMaterialRow}
+                disabled={isImporting}
               >
                 <FaPlus size={10} />
                 <span>Add Item</span>
               </button>
 
-              <button type="button" className="btn btn-white">
+              <button
+                type="button"
+                className="btn btn-white"
+                onClick={() => importFileInputRef.current?.click()}
+                disabled={isImporting}
+              >
                 <FaFileExcel size={11} />
-                <span>Import from Excel</span>
+                <span>
+                  {isImporting ? "Processing..." : "Import from Excel"}
+                </span>
               </button>
+
+              <input
+                ref={importFileInputRef}
+                type="file"
+                accept=".xls,.xlsx"
+                onChange={handleImportFileChange}
+                disabled={isImporting}
+                hidden
+              />
+
+              <button
+                type="button"
+                className="btn btn-white"
+                onClick={handleDownloadTemplate}
+                disabled={isImporting}
+              >
+                <FaDownload size={11} />
+                <span>Download Template</span>
+              </button>
+
+              {selectedImportFile && (
+                <small
+                  className="text-muted"
+                  title={selectedImportFile.name}
+                >
+                  Selected: {selectedImportFile.name}
+                </small>
+              )}
             </div>
 
             <div className="row mt-1 mb-2">
@@ -655,17 +770,16 @@ export default function MaterialReceiptsForm() {
                   </thead>
 
                   <tbody>
-                    {materialState.rows.map((row, index) => {
-                      const materialDetails =
-                        materialState.detailsByCode[row.materialCode];
-                      const availableMaterialOptions = materialOptions.filter(
+                    {materialRows.map((row, index) => {
+                      const hasMaterialOption = materialOptions.some(
                         (material) =>
-                          !materialState.rows.some(
-                            (otherRow) =>
-                              otherRow.id !== row.id &&
-                              otherRow.materialCode === material.materialCode
-                          )
+                          material.materialCode === row.materialCode
                       );
+                      const unitOptions =
+                        row.unit &&
+                        !MATERIAL_UNIT_OPTIONS.includes(row.unit)
+                          ? [...MATERIAL_UNIT_OPTIONS, row.unit]
+                          : MATERIAL_UNIT_OPTIONS;
 
                       return (
                         <tr key={row.id}>
@@ -674,6 +788,7 @@ export default function MaterialReceiptsForm() {
                           <select
                             className={`form-control ${styles.materialControl}`}
                             value={row.materialCode}
+                            disabled={isImporting}
                             onChange={(e) =>
                               handleMaterialSelectionChange(
                                 row.id,
@@ -682,7 +797,12 @@ export default function MaterialReceiptsForm() {
                             }
                           >
                             <option value="">Select Material</option>
-                            {availableMaterialOptions.map((material) => (
+                            {row.materialCode && !hasMaterialOption && (
+                              <option value={row.materialCode}>
+                                {row.materialName || row.materialCode}
+                              </option>
+                            )}
+                            {materialOptions.map((material) => (
                               <option
                                 key={material.materialCode}
                                 value={material.materialCode}
@@ -697,11 +817,11 @@ export default function MaterialReceiptsForm() {
                             type="text"
                             className={`form-control ${styles.materialControl}`}
                             placeholder="Enter Specification / Grade"
-                            value={materialDetails?.specification || ""}
-                            disabled={!materialDetails}
+                            value={row.specification}
+                            disabled={isImporting || !row.materialCode}
                             onChange={(e) =>
                               handleMaterialDetailChange(
-                                row.materialCode,
+                                row.id,
                                 "specification",
                                 e.target.value
                               )
@@ -713,11 +833,11 @@ export default function MaterialReceiptsForm() {
                             type="text"
                             className={`form-control ${styles.materialControl}`}
                             placeholder="Enter Size / Type"
-                            value={materialDetails?.size || ""}
-                            disabled={!materialDetails}
+                            value={row.size}
+                            disabled={isImporting || !row.materialCode}
                             onChange={(e) =>
                               handleMaterialDetailChange(
-                                row.materialCode,
+                                row.id,
                                 "size",
                                 e.target.value
                               )
@@ -727,22 +847,22 @@ export default function MaterialReceiptsForm() {
                         <td>
                           <select
                             className={`form-control ${styles.materialControl}`}
-                            value={materialDetails?.unit || ""}
-                            disabled={!materialDetails}
+                            value={row.unit}
+                            disabled={isImporting || !row.materialCode}
                             onChange={(e) =>
                               handleMaterialDetailChange(
-                                row.materialCode,
+                                row.id,
                                 "unit",
                                 e.target.value
                               )
                             }
                           >
                             <option value="">Select Unit</option>
-                            <option>Cum</option>
-                            <option>MT</option>
-                            <option>Bag</option>
-                            <option>Nos</option>
-                            <option>Kg</option>
+                            {unitOptions.map((unit) => (
+                              <option key={unit} value={unit}>
+                                {unit}
+                              </option>
+                            ))}
                           </select>
                         </td>
                         <td>
@@ -751,11 +871,11 @@ export default function MaterialReceiptsForm() {
                             step="0.001"
                             className={`form-control ${styles.materialControl}`}
                             placeholder="Enter Quantity"
-                            value={materialDetails?.quantity || ""}
-                            disabled={!materialDetails}
+                            value={row.quantity}
+                            disabled={isImporting || !row.materialCode}
                             onChange={(e) =>
                               handleMaterialDetailChange(
-                                row.materialCode,
+                                row.id,
                                 "quantity",
                                 e.target.value
                               )
@@ -767,11 +887,11 @@ export default function MaterialReceiptsForm() {
                             type="text"
                             className={`form-control ${styles.materialControl}`}
                             placeholder="Enter Remarks"
-                            value={materialDetails?.remarks || ""}
-                            disabled={!materialDetails}
+                            value={row.remarks}
+                            disabled={isImporting || !row.materialCode}
                             onChange={(e) =>
                               handleMaterialDetailChange(
-                                row.materialCode,
+                                row.id,
                                 "remarks",
                                 e.target.value
                               )
@@ -783,6 +903,7 @@ export default function MaterialReceiptsForm() {
                             type="button"
                             className="btn btn-outline-danger"
                             onClick={() => handleDeleteMaterialRow(row.id)}
+                            disabled={isImporting}
                             title="Delete material"
                           >
                             <FaTrash size={11} />
@@ -1091,19 +1212,25 @@ export default function MaterialReceiptsForm() {
                 type="button"
                 className="btn btn-primary"
                 onClick={handleSaveDraft}
+                disabled={isImporting}
               >
                 SAVE AS DRAFT
               </button>
 
               {isEditMode ? (
                 <>
-                  <button type="submit" className="btn btn-primary">
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={isImporting}
+                  >
                     ✓ Accept
                   </button>
 
                   <button
                     type="button"
                     className="btn btn-danger"
+                    disabled={isImporting}
                     onClick={() => {
                       setReviewData((prev) => ({
                         ...prev,
@@ -1117,7 +1244,11 @@ export default function MaterialReceiptsForm() {
                   </button>
                 </>
               ) : (
-                <button type="submit" className="btn btn-primary">
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={isImporting}
+                >
                   SUBMIT
                 </button>
               )}
