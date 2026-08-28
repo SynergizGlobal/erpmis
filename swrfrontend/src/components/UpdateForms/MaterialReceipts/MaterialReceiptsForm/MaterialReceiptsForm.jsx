@@ -4,8 +4,9 @@ import { useNavigate, useParams } from "react-router-dom";
 import {
   FaDownload,
   FaFileExcel,
+  FaPaperclip,
   FaPlus,
-  FaUpload,
+  FaRegFileAlt,
   FaTrash
 } from "react-icons/fa";
 import styles from "./MaterialReceiptsForm.module.css";
@@ -555,13 +556,18 @@ export default function MaterialReceiptsForm() {
                 MATERIAL RECEIPT DETAILS
             ================================================= */}
 
-            <h6 className="d-flex align-items-center mt-1 mb-2">
-              <span className={styles.sectionNumber}>1</span>
+            <section
+              className={styles.receiptDetailsSection}
+              aria-labelledby="receipt-details-title"
+            >
+              <h6
+                id="receipt-details-title"
+                className={styles.sectionHeading}
+              >
+                Receipt Details
+              </h6>
 
-              <span className="ms-1">Receipt Details</span>
-            </h6>
-
-            <div className="form-row">
+              <div className="form-row">
               {/* PROJECT */}
 
               <div className="form-field">
@@ -744,18 +750,25 @@ export default function MaterialReceiptsForm() {
                   rows="2"
                 />
               </div>
-            </div>
+              </div>
+            </section>
 
             {/* =================================================
                 MATERIAL DETAILS
             ================================================= */}
 
-            <h6 className="d-flex align-items-center mt-2 mb-1">
-              <span className={styles.sectionNumber}>2</span>
-              <span className="ms-1">Material Details</span>
-            </h6>
+            <section
+              className={styles.materialDetailsSection}
+              aria-labelledby="material-details-title"
+            >
+              <h6
+                id="material-details-title"
+                className={styles.sectionHeading}
+              >
+                Material Details
+              </h6>
 
-            <div className={styles.materialActions}>
+              <div className={styles.materialActions}>
               <button
                 type="button"
                 className="btn btn-primary"
@@ -805,17 +818,17 @@ export default function MaterialReceiptsForm() {
                   Selected: {selectedImportFile.name}
                 </small>
               )}
-            </div>
+              </div>
 
-            <div className="row mt-1 mb-2">
-              <div
-                ref={materialTableContainerRef}
-                className={`table-responsive dataTable ${
-                  materialRows.length > MATERIAL_ROW_SCROLL_THRESHOLD
-                    ? styles.scrollableMaterialTable
-                    : ""
-                }`}
-              >
+              <div className="row mt-1 mb-2">
+                <div
+                  ref={materialTableContainerRef}
+                  className={`table-responsive dataTable ${
+                    materialRows.length > MATERIAL_ROW_SCROLL_THRESHOLD
+                      ? styles.scrollableMaterialTable
+                      : ""
+                  }`}
+                >
                 <table
                   className={`table table-bordered align-middle ${styles.materialTable}`}
                 >
@@ -992,158 +1005,151 @@ export default function MaterialReceiptsForm() {
                       <td colSpan="2"></td>
                     </tr>
                   </tfoot>
-                </table>
-              </div>
-            </div>
-
-            {/* =================================================
-    DOCUMENT CHECKLIST
-================================================= */}
-
-            <h6 className="d-flex align-items-center mt-2 mb-1">
-              <span className={styles.sectionNumber}>3</span>
-
-              <span className="ms-1">Documents Checklist</span>
-            </h6>
-
-            <small className={styles.sectionHint}>
-              Upload all required documents for this material receipt.
-            </small>
-
-            {/* =================================================
-    ADD MODE - TABLE
-================================================= */}
-
-            {!isEditMode && (
-              <div className="row mt-1 mb-2">
-                <div className="table-responsive dataTable">
-                  <table className="table table-bordered align-middle">
-                    <thead className="table-light">
-                      <tr>
-                        <th>Document Name</th>
-
-                        <th>Description</th>
-
-                        <th>Upload</th>
-                      </tr>
-                    </thead>
-
-                    <tbody>
-                      {documents.map((doc) => (
-                        <tr key={doc.id}>
-                          <td>
-                            <span className={styles.documentIcon}>📄</span>
-
-                            {doc.name}
-                          </td>
-
-                          <td>{doc.file ? doc.file.name : doc.description}</td>
-
-                          <td className="text-center">
-                            {doc.file ? (
-                              <button
-                                type="button"
-                                className="btn btn-outline-danger"
-                                onClick={() => handleDeleteDocument(doc.id)}
-                              >
-                                <FaTrash size={11} />
-                              </button>
-                            ) : (
-                              <label className={styles.uploadBtn}>
-                                <FaUpload size={10} />
-
-                                <span>Upload</span>
-
-                                <input
-                                  type="file"
-                                  hidden
-                                  onChange={(e) => handleUpload(doc.id, e)}
-                                />
-                              </label>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
                   </table>
                 </div>
               </div>
-            )}
 
-            {/* =================================================
-      EDIT MODE - DOCUMENT CARDS
-  ================================================= */}
+              {/* =================================================
+    DOCUMENT CHECKLIST
+================================================= */}
 
-            {isEditMode && (
-              <div className={styles.editDocumentsGrid}>
-                {documents.map((doc) => (
-                  <div key={doc.id} className={styles.documentCard}>
-                    {/* DOCUMENT HEADER */}
+              <section
+                className={styles.documentChecklist}
+                aria-labelledby="document-checklist-title"
+              >
+              <header className={styles.documentChecklistHeader}>
+                <div className={styles.documentChecklistIntro}>
+                  <h6
+                    id="document-checklist-title"
+                    className={styles.documentSubsectionHeading}
+                  >
+                    Document Checklist
+                  </h6>
 
-                    <div className={styles.documentCardHeader}>
-                      <div className={styles.documentCardTitle}>
-                        <span className={styles.documentIcon}>📄</span>
+                  <p>
+                    Upload all required documents for this material receipt.
+                    (Document requirement is as per Material Master
+                    configuration)
+                  </p>
+                </div>
 
-                        <span>{doc.name}</span>
-                      </div>
+                <div
+                  className={styles.documentLegend}
+                  aria-label="Document status legend"
+                >
+                  <span className={styles.legendItem}>
+                    <FaPaperclip
+                      className={styles.uploadedIcon}
+                      aria-hidden="true"
+                    />
+                    Uploaded
+                  </span>
 
-                      <span
-                        className={
-                          doc.name.includes("*")
-                            ? styles.requiredBadge
-                            : styles.optionalBadge
-                        }
-                      >
-                        {doc.name.includes("*") ? "Required" : "Optional"}
-                      </span>
-                    </div>
+                  <span className={styles.legendItem}>
+                    <FaPaperclip
+                      className={styles.notUploadedIcon}
+                      aria-hidden="true"
+                    />
+                    Not Uploaded
+                  </span>
 
-                    {/* DOCUMENT DESCRIPTION */}
+                  <span className={styles.legendItem}>
+                    <span className={styles.mandatoryMark}>*</span>
+                    Mandatory
+                  </span>
+                </div>
+              </header>
 
-                    <div className={styles.documentCardDescription}>
-                      {doc.description}
-                    </div>
+              <div className={styles.documentList} role="list">
+                {documents.map((doc) => {
+                  const trimmedName = doc.name.trim();
+                  const isRequired = trimmedName.endsWith("*");
+                  const displayName = trimmedName.replace(/\s*\*+$/, "");
 
-                    {/* UPLOADED FILE */}
+                  return (
+                    <div
+                      key={doc.id}
+                      className={styles.documentRow}
+                      role="listitem"
+                    >
+                      <FaRegFileAlt
+                        className={styles.documentTypeIcon}
+                        aria-hidden="true"
+                      />
 
-                    {doc.file ? (
-                      <div className={styles.uploadedFile}>
-                        <div className={styles.uploadedFileInfo}>
-                          <span className={styles.fileSuccess}>✓</span>
-
-                          <span className={styles.fileName}>
-                            {doc.file.name}
+                      <div className={styles.documentDetails}>
+                        <div className={styles.documentName}>
+                          <span className={styles.documentNameText}>
+                            {displayName}
                           </span>
+
+                          {isRequired && (
+                            <span
+                              className={styles.mandatoryMark}
+                              aria-label="Mandatory"
+                            >
+                              *
+                            </span>
+                          )}
                         </div>
 
-                        <button
-                          type="button"
-                          className={styles.deleteDocumentBtn}
-                          onClick={() => handleDeleteDocument(doc.id)}
-                          title="Delete document"
-                        >
-                          <FaTrash size={11} />
-                        </button>
+                        {doc.file && (
+                          <div
+                            className={styles.documentFileName}
+                            title={doc.file.name}
+                          >
+                            {doc.file.name}
+                          </div>
+                        )}
                       </div>
-                    ) : (
-                      <div className={styles.documentUploadArea}>
-                        <label className={styles.editUploadBtn}>
-                          <FaUpload size={11} />
 
-                          <span>Upload</span>
+                      <div className={styles.documentActions}>
+                        {doc.file ? (
+                          <>
+                            <span className={styles.documentStatus}>
+                              <FaPaperclip
+                                className={styles.uploadedIcon}
+                                aria-hidden="true"
+                              />
+                              <span className={styles.visuallyHidden}>
+                                Uploaded
+                              </span>
+                            </span>
 
-                          <input
-                            type="file"
-                            hidden
-                            onChange={(e) => handleUpload(doc.id, e)}
-                          />
-                        </label>
+                            <button
+                              type="button"
+                              className={styles.removeDocumentButton}
+                              onClick={() => handleDeleteDocument(doc.id)}
+                              aria-label={`Remove ${displayName}`}
+                              title="Remove uploaded document"
+                            >
+                              <FaTrash aria-hidden="true" />
+                            </button>
+                          </>
+                        ) : (
+                          <label className={styles.uploadDocumentButton}>
+                            <FaPaperclip aria-hidden="true" />
+
+                            <span className={styles.visuallyHidden}>
+                              Upload {displayName}
+                            </span>
+
+                            <input
+                              type="file"
+                              className={styles.visuallyHidden}
+                              onChange={(event) =>
+                                handleUpload(doc.id, event)
+                              }
+                            />
+                          </label>
+                        )}
                       </div>
-                    )}
-                  </div>
-                ))}
+                    </div>
+                  );
+                })}
               </div>
-            )}
+              </section>
+            </section>
 
             {/* =================================================
                 ENGINEER REVIEW - EDIT ONLY
