@@ -62,7 +62,37 @@
 }
 
 .materialTable {
+  width: 100%;
   min-width: 1100px;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.scrollableMaterialTable {
+  width: 100%;
+  min-width: 0;
+  max-height: 356px;
+  overflow-x: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.scrollableMaterialTable .materialTable thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--table-header-background);
+  color: var(--table-header-text);
+  box-shadow: 0 1px 0 var(--table-borders);
+}
+
+.scrollableMaterialTable .materialTable tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--table-even-rows);
+  box-shadow: 0 -1px 0 var(--table-borders);
 }
 
 .materialTable th {

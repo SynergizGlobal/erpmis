@@ -23,7 +23,37 @@ const createEmptyMaterialRow = (id) => ({
   remarks: ""
 });
 
+const calculateTotalQuantity = (rows) => {
+  const eligibleRows = rows
+    .map((row) => ({
+      unit: String(row.unit ?? "").trim().toLowerCase(),
+      quantityText: String(row.quantity ?? "").trim()
+    }))
+    .filter(({ unit, quantityText }) => {
+      if (!unit || !quantityText) return false;
+      return Number.isFinite(Number(quantityText));
+    });
+
+  if (eligibleRows.length === 0) {
+    return "—";
+  }
+
+  const units = new Set(eligibleRows.map(({ unit }) => unit));
+
+  if (units.size !== 1) {
+    return "—";
+  }
+
+  const total = eligibleRows.reduce(
+    (sum, { quantityText }) => sum + Number(quantityText),
+    0
+  );
+
+  return String(Number(total.toFixed(3)));
+};
+
 const MATERIAL_UNIT_OPTIONS = ["Cum", "MT", "Bag", "Nos", "Kg"];
+const MATERIAL_ROW_SCROLL_THRESHOLD = 5;
 
 export default function MaterialReceiptsForm() {
   const { id } = useParams();
@@ -41,6 +71,9 @@ export default function MaterialReceiptsForm() {
   ]);
   const importFileInputRef = useRef(null);
   const nextMaterialRowId = useRef(2);
+  const materialTableContainerRef = useRef(null);
+  const shouldScrollToNewRowRef = useRef(false);
+  const totalQuantity = calculateTotalQuantity(materialRows);
 
   /* =====================================================
      FORM DATA
@@ -141,6 +174,34 @@ export default function MaterialReceiptsForm() {
   });
 
   useEffect(() => {
+    if (!shouldScrollToNewRowRef.current) {
+      return undefined;
+    }
+
+    shouldScrollToNewRowRef.current = false;
+
+    if (materialRows.length <= MATERIAL_ROW_SCROLL_THRESHOLD) {
+      return undefined;
+    }
+
+    const frameId = window.requestAnimationFrame(() => {
+      const container = materialTableContainerRef.current;
+
+      if (container) {
+        container.scrollTo({
+          top: Math.max(
+            0,
+            container.scrollHeight - container.clientHeight
+          ),
+          behavior: "smooth"
+        });
+      }
+    });
+
+    return () => window.cancelAnimationFrame(frameId);
+  }, [materialRows.length]);
+
+  useEffect(() => {
     api
       .get(`${API_BASE_URL}/material-receipt/dropdown-projects`)
       .then((res) => {
@@ -223,6 +284,7 @@ export default function MaterialReceiptsForm() {
   const handleAddMaterialRow = () => {
     const rowId = nextMaterialRowId.current;
     nextMaterialRowId.current += 1;
+    shouldScrollToNewRowRef.current = true;
 
     setMaterialRows((rows) => [
       ...rows,
@@ -534,14 +596,10 @@ export default function MaterialReceiptsForm() {
               {/* SECTION */}
 
               <div className="form-field">
-                <label>
-                  Section <span className="red">*</span>
-                </label>
+                <label>Section</label>
 
                 <select
-                  {...register("section", {
-                    required: "Section is required"
-                  })}
+                  {...register("section")}
                   className="form-control"
                   disabled={!selectedProject}
                 >
@@ -552,9 +610,6 @@ export default function MaterialReceiptsForm() {
                     </option>
                   ))}
                 </select>
-                {errors.section && (
-                  <span className="red">{errors.section.message}</span>
-                )}
               </div>
 
               {/* CONTRACT */}
@@ -627,14 +682,21 @@ export default function MaterialReceiptsForm() {
               {/* INVOICE */}
 
               <div className="form-field">
-                <label>Invoice No.</label>
+                <label>
+                  Invoice No. <span className="red">*</span>
+                </label>
 
                 <input
                   type="text"
-                  {...register("invoiceNo")}
+                  {...register("invoiceNo", {
+                    required: "Invoice No. is required"
+                  })}
                   className="form-control"
                   placeholder="Enter Invoice No."
                 />
+                {errors.invoiceNo && (
+                  <span className="red">{errors.invoiceNo.message}</span>
+                )}
               </div>
 
               {/* VEHICLE */}
@@ -746,7 +808,14 @@ export default function MaterialReceiptsForm() {
             </div>
 
             <div className="row mt-1 mb-2">
-              <div className="table-responsive dataTable">
+              <div
+                ref={materialTableContainerRef}
+                className={`table-responsive dataTable ${
+                  materialRows.length > MATERIAL_ROW_SCROLL_THRESHOLD
+                    ? styles.scrollableMaterialTable
+                    : ""
+                }`}
+              >
                 <table
                   className={`table table-bordered align-middle ${styles.materialTable}`}
                 >
@@ -919,7 +988,7 @@ export default function MaterialReceiptsForm() {
                       <td colSpan="5" className="text-end">
                         Total Quantity (All Items)
                       </td>
-                      <td>—</td>
+                      <td>{totalQuantity}</td>
                       <td colSpan="2"></td>
                     </tr>
                   </tfoot>
