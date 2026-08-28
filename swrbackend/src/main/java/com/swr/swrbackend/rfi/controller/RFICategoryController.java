@@ -123,6 +123,20 @@ public class RFICategoryController {
             e.printStackTrace();
             return ResponseEntity.status(500).body("Error while fetching inspection types: " + e.getMessage());
         }
+    } 
+    
+    @GetMapping("/ajax/getScopeForChainageActivity")
+    public ResponseEntity<?> getScopeForChainageActivity(
+            @RequestParam("structure_type") String structureType,
+            @RequestParam("chainage_from") Integer chainageFrom,
+            @RequestParam("chainage_to") Integer chainageTo,
+            @RequestParam("layer") Integer layer) {
+        try {
+            return ResponseEntity.ok(rfiService.getScopeForChainageActivity(structureType, chainageFrom, chainageTo, layer));
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).body("Error while getting scope details: " + e.getMessage());
+        }
     }   
     
     @GetMapping("/ajax/getLayerRangeForStructureType")

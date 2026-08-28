@@ -178,6 +178,10 @@ export default function CreateMaterialRfi() {
 
     const [locatingUser, setLocatingUser] = useState(false);
 
+    // NOTE: dateOfSubmission added to initial state (defaults to today) --
+    // previously missing here, so the disabled input's value was never
+    // actually part of `form`, and it silently dropped out of the payload
+    // on save.
     const [form, setForm] = useState({
         project: "",
         contract: "",
@@ -189,6 +193,7 @@ export default function CreateMaterialRfi() {
         inspectionTime: "",
         contractorRepresentative: "",
         description: "",
+        dateOfSubmission: new Date().toISOString().split("T")[0],
     });
 
     const [saving, setSaving] = useState(false);
@@ -357,6 +362,7 @@ export default function CreateMaterialRfi() {
                     inspectionTime: rfi.timeOfInspection ?? "",
                     contractorRepresentative: rfi.userIdOfRepresentative ?? "",
                     description: rfi.description ?? "",
+                    dateOfSubmission: rfi.dateOfSubmission ?? prev.dateOfSubmission,
                 }));
                 setSelectedRfiDescriptions(rfiDescriptionIds);
                 setSelectedEnclosures(enclosureIds);
@@ -431,14 +437,7 @@ export default function CreateMaterialRfi() {
         );
     };
 
-    // Live location: clicking the (empty) Location field captures the
-    // browser's current GPS position, then reverse-geocodes it into a
-    // completed address via OpenStreetMap's free Nominatim API. Falls back
-    // to raw "lat, lng" if the geocoding call fails.
-    // NOTE: Nominatim's free public endpoint is rate-limited (~1 req/sec)
-    // and its usage policy isn't meant for high-volume production use --
-    // if this form sees heavy traffic, switch to a paid geocoding provider
-    // (e.g. Google Maps Geocoding API) with a proper API key instead.
+
     const handleLocationClick = () => {
         if (form.location) return;
         if (!navigator.geolocation) {
@@ -495,6 +494,7 @@ export default function CreateMaterialRfi() {
             inspectionTime: "",
             contractorRepresentative: "",
             description: "",
+            dateOfSubmission: new Date().toISOString().split("T")[0],
         });
         setSelectedMaterials([]);
         setMaterialRows([]);
@@ -515,12 +515,47 @@ export default function CreateMaterialRfi() {
             alert("Please select at least one Material.");
             return;
         }
+        // NEW: validation for the remaining required (*) fields that had
+        // no check before.
+        if (!form.batchNo) {
+            alert("Please enter Batch/Lot No.");
+            return;
+        }
+        if (!form.inspectionType) {
+            alert("Please select Inspection Type.");
+            return;
+        }
+        if (!form.inspectionDate) {
+            alert("Please select Date of Inspection.");
+            return;
+        }
+        if (!form.dateOfSubmission) {
+            alert("Date of Submission of RFI is required.");
+            return;
+        }
+        if (!form.inspectionTime) {
+            alert("Please select Time of Inspection.");
+            return;
+        }
+        if (!form.contractorRepresentative) {
+            alert("Please select a Contractor Representative.");
+            return;
+        }
         if (selectedRfiDescriptions.length === 0) {
             alert("Please select at least one RFI Description.");
             return;
         }
         if (selectedEnclosures.length === 0) {
             alert("Please select at least one Enclosure.");
+            return;
+        }
+        if (!form.description || !form.description.trim()) {
+            alert("Please enter a Description.");
+            return;
+        }
+        const missingQty = materialRows.find(row => !row.quantity || String(row.quantity).trim() === "");
+        if (missingQty) {
+            alert(`Please enter Inspection Quantity for "${missingQty.materialName}".`);
             return;
         }
 
@@ -676,20 +711,17 @@ export default function CreateMaterialRfi() {
                         />
                     </div>
 
-                    <div className="form-field">
-                        <label>
-                            Location {locatingUser && <span style={{ fontSize: 11, color: "#6b7280" }}>(locating...)</span>}
-                        </label>
-                        <input
-                            name="location"
-                            value={form.location}
-                            onChange={handleChange}
-                            onClick={handleLocationClick}
-                            onBlur={handleLocationBlur}
-                            placeholder="Click to capture live location"
-                            readOnly={locatingUser}
-                        />
-                    </div>
+					<div className="form-field">
+					    <label>
+					        Location {locatingUser && <span style={{ fontSize: 11, color: "#6b7280" }}>(locating...)</span>}
+					    </label>
+					    <input
+					        name="location"
+					        value={form.location}
+					        onChange={handleChange}
+					        placeholder="Location"
+					    />
+					</div>
 
                     <div className="form-field">
                         <label>Inspection Type<span className={styles.required}>*</span></label>
@@ -717,6 +749,17 @@ export default function CreateMaterialRfi() {
                             onChange={handleChange}
                         />
                     </div>
+					<div className="form-field">
+					    <label>Date of Submission of RFI <span className={styles.required}>*</span></label>
+					    <input
+					        className="form-control"
+					        type="date"
+					        name="dateOfSubmission"
+					        value={form.dateOfSubmission}
+					        onChange={handleChange}
+					        disabled
+					    />
+					</div>					
 
                     <div className="form-field">
                         <label>Time of Inspection<span className={styles.required}>*</span></label>

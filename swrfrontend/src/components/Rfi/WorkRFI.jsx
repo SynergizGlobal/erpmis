@@ -323,7 +323,7 @@ export default function WorkRFI() {
     useEffect(() => {
         clearRfiContext();
     }, []);
-	
+
 	useEffect(() => {
 	    loadInitialData();
 
@@ -346,7 +346,7 @@ export default function WorkRFI() {
 	    })
 	        .then(res => setEnclosures(Array.isArray(res.data) ? res.data : (res.data?.data || [])))
 	        .catch(() => setEnclosures([]));
-	}, []);	
+	}, []);
 
 
 	useEffect(() => {
@@ -465,6 +465,22 @@ export default function WorkRFI() {
             .catch(() => setStructures([]));
     }, [form.contract, form.structureType, isSearchWork]);
 
+    // On edit-load, the saved "structure" value might be the display label
+    // (strip_chart_structure_id_fk) rather than the dropdown's id (structure_id).
+    // Once the structures list is in, snap it to the matching id so the select
+    // shows the right option -- without touching component/element/activity.
+    useEffect(() => {
+        if (!editLoaded || !structures.length || !form.structure) return;
+        const matchesById = structures.some(s => String(s.structure_id) === String(form.structure));
+        if (matchesById) return;
+        const matchByLabel = structures.find(
+            s => String(s.strip_chart_structure_id_fk) === String(form.structure)
+        );
+        if (matchByLabel) {
+            setForm(prev => ({ ...prev, structure: matchByLabel.structure_id }));
+        }
+    }, [editLoaded, structures, form.structure]);
+
     useEffect(() => {
         if (isSearchWork || !form.contract || !form.structure || !form.structureType) {
             setComponents([]);
@@ -503,7 +519,7 @@ export default function WorkRFI() {
     }, [form.contract, form.structure, form.structureType, form.component, isSearchWork]);
     useEffect(() => {
         if (showsAdditionalChainage) {
-            setActivities(form.structureType ? [{ strip_chart_activity_name: form.structureType }] : []);
+            setActivities(form.structureType ? [{ strip_chart_activity_name: form.structureType, id: "0" }] : []);
             return;
         }
 
@@ -814,9 +830,9 @@ export default function WorkRFI() {
         const value = e.target.value.trim();
         if (value === "") return;
         const num = Number(value);
-        if (!Number.isInteger(num) || num % 25 !== 0) {
+        if (!Number.isInteger(num) || num % 10 !== 0) {
             alert(
-                `${field === "chainageFrom" ? "Chainage From" : "Chainage To"} must be a whole number divisible by 25. Please re-enter.`
+                `${field === "chainageFrom" ? "Chainage From" : "Chainage To"} must be a whole number divisible by 10. Please re-enter.`
             );
             handleChange(field, "");
         }
@@ -831,9 +847,9 @@ export default function WorkRFI() {
 	        return { ...prev, selectedRfiDescriptions: nextSelected };
 	    });
 	};
-	
-	
-	
+
+
+
 	const handleActivityCheck = (idStr) => {
 	    setForm(prev => {
 	        const already = prev.selectedActivities.includes(idStr);
@@ -861,15 +877,16 @@ export default function WorkRFI() {
 	        if (!activityObj) return prev;
 
 	        if (showsAdditionalChainage) {
+	            fetchScopeDetailsForChainageActivity(activityObj, idStr);
 	            return [
 	                ...prev,
 	                {
 	                    key: idStr,
 	                    id: "0",
 	                    activity: activityObj.strip_chart_activity_name,
-	                    unit: "",
-	                    scope: "",
-	                    completed: "",
+						unit: activityObj.unit || "",
+						scope: activityObj.scope || "",
+						completed: activityObj.completed || "",
 	                    inspectionQty: "",
 	                },
 	            ];
@@ -892,7 +909,45 @@ export default function WorkRFI() {
 	    });
 	};
 	
-	
+	const fetchScopeDetailsForChainageActivity = (activityObj, rowKey) => {
+	    if (!form.structureType || !form.chainageFrom || !form.chainageTo || !form.layer) return;
+	    api.get(`${API_BASE_URL}/rfi/api/ajax/getScopeForChainageActivity`, {
+	        params: {
+	            structure_type: form.structureType,
+	            from_chainage: form.chainageFrom,
+	            to_chainage: form.chainageTo,
+	            layer: form.layer,
+	        },
+	        withCredentials: true,
+	    })
+	        .then(res => {
+	            const match = res.data;
+				console.log(match);
+	            if (!match) return;
+	            setActivityRows(prev =>
+	                prev.map(row =>
+	                    row.key === rowKey
+	                        ? {
+	                              ...row,
+	                              unit: match.unit ?? row.unit,
+	                              scope: match.scope ?? row.scope,
+	                              completed: match.completed ?? row.completed,
+	                          }
+	                        : row
+	                )
+	            );
+	        })
+	        .catch(err => {
+	            console.error(
+	                "Error loading scope details for chainage-based activity",
+	                activityObj.strip_chart_activity_name,
+	                err
+	            );
+	        });
+	};
+
+
+
 	const handleInspectionQtyChange = (rowKey, value) => {
 	    setActivityRows(prev =>
 	        prev.map(row => (row.key === rowKey ? { ...row, inspectionQty: value } : row))
@@ -1015,12 +1070,12 @@ export default function WorkRFI() {
                 }
                 const chFromNum = Number(form.chainageFrom);
                 const chToNum = Number(form.chainageTo);
-                if (!Number.isNaN(chFromNum) && chFromNum % 25 !== 0) {
-                    alert("Chainage From must be a multiple of 25.");
+                if (!Number.isNaN(chFromNum) && chFromNum % 10 !== 0) {
+                    alert("Chainage From must be a multiple of 10.");
                     return;
                 }
-                if (!Number.isNaN(chToNum) && chToNum % 25 !== 0) {
-                    alert("Chainage To must be a multiple of 25.");
+                if (!Number.isNaN(chToNum) && chToNum % 10 !== 0) {
+                    alert("Chainage To must be a multiple of 10.");
                     return;
                 }
                 if (!form.layer) {
@@ -1114,7 +1169,7 @@ export default function WorkRFI() {
             if (!isEditMode) {
                 resetForm();
             }
-            navigate("/swrpmis/rfi/workrfilist");
+            navigate("/rfi/workrfilist");
         } catch (err) {
             console.error(`Error ${isEditMode ? "updating" : "creating"} Work RFI:`, err);
             if (err.response) {
@@ -1134,7 +1189,7 @@ export default function WorkRFI() {
     const handleCancel = () => {
         resetForm();
     };
-	
+
 	function getActivityKey(a, idx) {
 	    const candidate = a.strip_chart_activity_id ?? a.activity_id ?? a.activityId ?? a.p6_activity_id ?? a.id;
 	    if (candidate === undefined || candidate === null || candidate === "") {
@@ -1249,27 +1304,21 @@ export default function WorkRFI() {
                                 </select>
                             </div>
 
-                            <div className={styles.formField}>
-                                <label>
-                                    Element {!showsAdditionalChainage && <Required />}
-                                </label>
-								<select
-								    value={form.structureId ?? ""}
-								    onChange={e => handleChange("structureId", e.target.value)}
-								    disabled={!form.structureType}
-								>
-								    <option value="">Select Structure...</option>
-
-								    {structures.map(s => (
-								        <option
-								            key={s.strip_chart_structure_id_fk}
-								            value={String(s.strip_chart_structure_id_fk)}
-								        >
-								            {s.strip_chart_structure_id_fk}
-								        </option>
-								    ))}
-								</select>
-                            </div>
+							<div className={styles.formField}>
+							    <label>Element <Required /></label>
+							    <select
+							        value={form.element}
+							        onChange={e => handleChange("element", e.target.value)}
+							        disabled={!form.component}
+							    >
+							        <option value="">Select Element...</option>
+							        {elements.map(el => (
+							            <option key={el.strip_chart_component_id} value={el.strip_chart_component_id}>
+							                {el.strip_chart_component_id}
+							            </option>
+							        ))}
+							    </select>
+							</div>
                         </div>
                     )}
 
@@ -1325,7 +1374,7 @@ export default function WorkRFI() {
                                 style={{ gridColumn: "1 / -1", marginTop: 4 }}
                             >
                                 <span style={{ color: "#e11d48", fontSize: 12.5, fontWeight: 600 }}>
-                                    * Chainages From &amp; To shall be multiples of 25 (must be divisible by 25, no decimals).
+                                    * Chainages From &amp; To shall be multiples of 10 (must be divisible by 10, no decimals).
                                 </span>
                             </div>
                         </div>
@@ -1471,14 +1520,15 @@ export default function WorkRFI() {
                             </div>
 
                             <div className={styles.formRow}>
-                                <div className={styles.formField}>
-                                    <label>Date of Submission of RFI <Required /></label>
-                                    <input
-                                        type="date"
-                                        value={form.dateOfSubmission}
-                                        onChange={e => handleChange("dateOfSubmission", e.target.value)}
-                                    />
-                                </div>
+							<div className={styles.formField}>
+							    <label>Date of Submission of RFI <Required /></label>
+							    <input
+							        type="date"
+							        value={form.dateOfSubmission || new Date().toISOString().split("T")[0]}
+							        onChange={e => handleChange("dateOfSubmission", e.target.value)}
+							        disabled
+							    />
+							</div>
 
                                 <div className={styles.formField}>
                                     <label>Time of Inspection <Required /></label>

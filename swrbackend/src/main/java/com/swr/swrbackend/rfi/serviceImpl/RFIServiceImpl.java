@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.swr.swrbackend.entity.Contract;
 import com.swr.swrbackend.entity.User;
 import com.swr.swrbackend.rfi.constants.EnumRfiStatus;
 import com.swr.swrbackend.rfi.constants.RfiCategory;
@@ -135,6 +137,16 @@ public class RFIServiceImpl implements RFIService {
 		} else {
 			rfiId = String.format("%s_%s_%s_%s", contractId, dto.getActivity(), rfiNumber, revision);
 		}
+		
+	    Contract contract = contractRepository.findById(contractId)
+	            .orElseThrow(() -> new RuntimeException("Contract not found for ID: " + contractId));
+
+	    String dyHodUserId = contract.getDyHodUserIdFk();
+	    if (dyHodUserId == null || dyHodUserId.isBlank()) {
+	        throw new RuntimeException("No Dy HOD configured for contract: " + contractShortName);
+	    }
+	    
+		
 		RFI rfi = new RFI();
 		rfi.setRfi_Id(rfiId);
 		rfi.setContract(dto.getContract());
@@ -144,6 +156,7 @@ public class RFIServiceImpl implements RFIService {
 		rfi.setStructureType(dto.getStructureType());
 		rfi.setStructure(dto.getStructure());
 		rfi.setComponent(dto.getComponent());
+		rfi.setDyHodUserId(dyHodUserId);
 		rfi.setElement(
 		        dto.getElement() != null
 		                ? String.join(",", dto.getElement())
@@ -2010,6 +2023,26 @@ public class RFIServiceImpl implements RFIService {
         result.put("minLayer", found ? min : 1);
         result.put("maxLayer", found ? max : 0);
         return result;
+    }
+    
+    @Override
+    public Map<String, Object> getScopeForChainageActivity(
+            String structureType, Integer fromChainage, Integer toChainage, Integer layer) {
+        List<Object[]> rows = rfiRepository.findScopeAndCompletedForChainage(structureType, fromChainage, toChainage);
+        for (Object[] row : rows) {
+            String activityName = (String) row[0];
+            if (activityName == null) continue;
+            Matcher m = LAYER_PATTERN.matcher(activityName.trim());
+            if (m.matches() && Integer.parseInt(m.group(1)) == layer) {
+                Map<String, Object> result = new HashMap<>();
+                result.put("activityName", activityName);
+                result.put("unit", row[1]);
+                result.put("scope", row[2]);
+                result.put("completed", row[3]);
+                return result;
+            }
+        }
+        return null;
     }
     
     @Override

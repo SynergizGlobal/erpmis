@@ -655,15 +655,16 @@ export default function QualitySafetyRFI() {
 
                 {/* ── Date of Submission / Time / Date of Inspection ── */}
 
-                    <div className="form-field">
-                        <label>Date of Submission of RFI <span className={styles.required}>*</span></label>
-                        <input
-                            className="form-control"
-                            type="date"
-                            value={form.dateOfSubmission}
-                            onChange={e => handleChange("dateOfSubmission", e.target.value)}
-                        />
-                    </div>
+				<div className="form-field">
+				    <label>Date of Submission of RFI <span className={styles.required}>*</span></label>
+				    <input
+				        className="form-control"
+				        type="date"
+				        value={form.dateOfSubmission || new Date().toISOString().split("T")[0]}
+				        onChange={e => handleChange("dateOfSubmission", e.target.value)}
+				        disabled
+				    />
+				</div>
 
                     <div className="form-field">
                         <label>Time of Inspection <span className={styles.required}>*</span></label>
