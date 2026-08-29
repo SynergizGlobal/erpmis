@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,6 +18,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.swr.swrbackend.DTO.ApiResponseDTO;
 import com.swr.swrbackend.DTO.MaterialDocumentDTO;
+import com.swr.swrbackend.DTO.MaterialDocumentsRequestDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialItemImportDTO;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
@@ -160,9 +162,12 @@ public class MaterialReceiptController {
 	    }
 
 	  
-	  @GetMapping("/documents-by-material")
+	  @PostMapping(
+	          value = "/documents-by-material",
+	          consumes = MediaType.APPLICATION_JSON_VALUE
+	  )
 	  public ResponseEntity<ApiResponseDTO<List<MaterialDocumentDTO>>> getDocumentsByMaterialNames(
-	          @RequestParam(value = "materialName", required = true) List<String> materialNames,
+	          @RequestBody(required = false) MaterialDocumentsRequestDTO request,
 	          HttpSession session) {
 
 	      try {
@@ -172,6 +177,9 @@ public class MaterialReceiptController {
 	                      .status(HttpStatus.UNAUTHORIZED)
 	                      .body(ApiResponseDTO.error("Session expired. Please login again."));
 	          }
+
+	          List<String> materialNames =
+	                  request == null ? null : request.getMaterialNames();
 
 	          if (materialNames == null || materialNames.isEmpty()
 	                  || materialNames.stream().allMatch(name -> name == null || name.trim().isEmpty())) {

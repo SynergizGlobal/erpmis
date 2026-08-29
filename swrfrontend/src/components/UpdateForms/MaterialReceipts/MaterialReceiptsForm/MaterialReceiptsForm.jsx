@@ -56,6 +56,57 @@ const calculateTotalQuantity = (rows) => {
 const MATERIAL_UNIT_OPTIONS = ["Cum", "MT", "Bag", "Nos", "Kg"];
 const MATERIAL_ROW_SCROLL_THRESHOLD = 5;
 
+const getUniqueMaterialNames = (rows) => {
+  const materialNames = new Map();
+
+  rows.forEach((row) => {
+    const materialName = String(row.materialName ?? "").trim();
+    const normalizedName = materialName.toLowerCase();
+
+    if (materialName && !materialNames.has(normalizedName)) {
+      materialNames.set(normalizedName, materialName);
+    }
+  });
+  return Array.from(materialNames.values());
+};
+
+const normalizeDocuments = (data, previousDocuments) => {
+  console.log(data, previousDocuments, 'norm1')
+  const previousDocumentsById = new Map(
+    previousDocuments.map((document) => [
+      String(document.documentId),
+      document
+    ])
+  );
+  const documentsById = new Map();
+
+  (Array.isArray(data) ? data : []).forEach((item) => {
+    if (item?.checklist !== true || item.documentId == null) {
+      return;
+    }
+
+    const documentKey = String(item.documentId);
+    const existingDocument = documentsById.get(documentKey);
+
+    if (existingDocument) {
+      existingDocument.mandatory =
+        existingDocument.mandatory || Boolean(item.mandatory);
+      return;
+    }
+
+    documentsById.set(documentKey, {
+      id: item.documentId,
+      documentId: item.documentId,
+      name: String(item.documentName ?? "").trim(),
+      mandatory: Boolean(item.mandatory),
+      checklist: true,
+      file: previousDocumentsById.get(documentKey)?.file ?? null
+    });
+  });
+
+  return Array.from(documentsById.values());
+};
+
 export default function MaterialReceiptsForm() {
   const { id } = useParams();
   const isEditMode = !!id;
@@ -74,7 +125,9 @@ export default function MaterialReceiptsForm() {
   const nextMaterialRowId = useRef(2);
   const materialTableContainerRef = useRef(null);
   const shouldScrollToNewRowRef = useRef(false);
+  const documentRequestIdRef = useRef(0);
   const totalQuantity = calculateTotalQuantity(materialRows);
+  const hasSelectedMaterials = getUniqueMaterialNames(materialRows).length > 0;
 
   /* =====================================================
      FORM DATA
@@ -110,56 +163,8 @@ export default function MaterialReceiptsForm() {
      DOCUMENTS
   ===================================================== */
 
-  const [documents, setDocuments] = useState([
-    {
-      id: 1,
-      name: "Invoice / Tax Invoice *",
-      description: "Supplier invoice for this material",
-      file: null
-    },
-    {
-      id: 2,
-      name: "Delivery Challan *",
-      description: "Material delivery challan / LR",
-      file: null
-    },
-    {
-      id: 3,
-      name: "Manufacturer Test Certificate (MTC) *",
-      description: "Manufacturer test certificate (if applicable)",
-      file: null
-    },
-    {
-      id: 4,
-      name: "Material Photograph *",
-      description: "Clear photograph of material at site",
-      file: null
-    },
-    {
-      id: 5,
-      name: "Source Approval",
-      description: "Source approval / quarry license (if applicable)",
-      file: null
-    },
-    {
-      id: 6,
-      name: "Weigh Bridge Slip",
-      description: "Weight slip (if applicable)",
-      file: null
-    },
-    {
-      id: 7,
-      name: "Source Approval / Quarry License",
-      description: "Optional",
-      file: null
-    },
-    {
-      id: 8,
-      name: "Other Documents",
-      description: "Optional",
-      file: null
-    }
-  ]);
+  const [documents, setDocuments] = useState([]);
+  const [isLoadingDocuments, setIsLoadingDocuments] = useState(false);
 
   /* =====================================================
      ENGINEER REVIEW
@@ -278,6 +283,59 @@ export default function MaterialReceiptsForm() {
     }));
   };
 
+  const refreshDocumentsForRows = async (rows) => {
+    const uniqueMaterialNames = getUniqueMaterialNames(rows);
+    const requestId = ++documentRequestIdRef.current;
+
+    if (uniqueMaterialNames.length === 0) {
+      setDocuments([]);
+      setIsLoadingDocuments(false);
+      return;
+    }
+
+    setIsLoadingDocuments(true);
+
+    try {
+      const response = await api.post(
+        `${API_BASE_URL}/material-receipt/documents-by-material`,
+        { materialNames: uniqueMaterialNames }
+      );
+
+      if (!response.data?.success) {
+        throw new Error(
+          response.data?.message ||
+            "Failed to load documents for the selected materials."
+        );
+      }
+
+      if (requestId !== documentRequestIdRef.current) {
+        return;
+      }
+
+      setDocuments((previousDocuments) =>
+        normalizeDocuments(
+          response.data.data,
+          previousDocuments
+        )
+      );
+    } catch (error) {
+      if (requestId !== documentRequestIdRef.current) {
+        return;
+      }
+
+      console.error("Error loading material documents:", error);
+      alert(
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to load documents for the selected materials."
+      );
+    } finally {
+      if (requestId === documentRequestIdRef.current) {
+        setIsLoadingDocuments(false);
+      }
+    }
+  };
+
   /* =====================================================
      MATERIAL ROWS
   ===================================================== */
@@ -297,19 +355,22 @@ export default function MaterialReceiptsForm() {
     rowId,
     newMaterialCode
   ) => {
+    const currentRow = materialRows.find((row) => row.id === rowId);
     const selectedMaterial = materialOptions.find(
       (material) => material.materialCode === newMaterialCode
     );
 
-    if (newMaterialCode && !selectedMaterial) {
+    if (
+      !currentRow ||
+      currentRow.materialCode === newMaterialCode ||
+      (newMaterialCode && !selectedMaterial)
+    ) {
       return;
     }
 
-    setMaterialRows((rows) =>
-      rows.map((row) => {
+    const updatedRows = materialRows.map((row) => {
         if (
-          row.id !== rowId ||
-          row.materialCode === newMaterialCode
+          row.id !== rowId
         ) {
           return row;
         }
@@ -319,8 +380,11 @@ export default function MaterialReceiptsForm() {
           materialCode: newMaterialCode,
           materialName: selectedMaterial?.materialName || ""
         };
-      })
-    );
+      });
+
+    setMaterialRows(updatedRows);
+
+    void refreshDocumentsForRows(updatedRows);
   };
 
   const handleMaterialDetailChange = (rowId, field, value) => {
@@ -332,19 +396,19 @@ export default function MaterialReceiptsForm() {
   };
 
   const handleDeleteMaterialRow = (rowId) => {
-    setMaterialRows((rows) => {
-      const rowExists = rows.some((row) => row.id === rowId);
+    const rowExists = materialRows.some((row) => row.id === rowId);
 
-      if (!rowExists) {
-        return rows;
-      }
+    if (!rowExists) {
+      return;
+    }
 
-      if (rows.length === 1) {
-        return [createEmptyMaterialRow(rows[0].id)];
-      }
+    const updatedRows =
+      materialRows.length === 1
+        ? [createEmptyMaterialRow(materialRows[0].id)]
+        : materialRows.filter((row) => row.id !== rowId);
 
-      return rows.filter((row) => row.id !== rowId);
-    });
+    setMaterialRows(updatedRows);
+    void refreshDocumentsForRows(updatedRows);
   };
 
   const handleImportFileChange = async (event) => {
@@ -416,6 +480,7 @@ export default function MaterialReceiptsForm() {
 
       setMaterialRows(importedRows);
       nextMaterialRowId.current = importedRows.length + 1;
+      await refreshDocumentsForRows(importedRows);
     } catch (error) {
       console.error("Error importing material items:", error);
       alert(
@@ -1060,18 +1125,33 @@ export default function MaterialReceiptsForm() {
                 </div>
               </header>
 
-              <div className={styles.documentList} role="list">
-                {documents.map((doc) => {
-                  const trimmedName = doc.name.trim();
-                  const isRequired = trimmedName.endsWith("*");
-                  const displayName = trimmedName.replace(/\s*\*+$/, "");
+              {isLoadingDocuments && (
+                <div
+                  className={styles.documentLoadingState}
+                  role="status"
+                  aria-live="polite"
+                >
+                  Updating document checklist...
+                </div>
+              )}
 
-                  return (
-                    <div
-                      key={doc.id}
-                      className={styles.documentRow}
-                      role="listitem"
-                    >
+              <div className={styles.documentList} role="list">
+                {documents.length === 0 && !isLoadingDocuments ? (
+                  <div className={styles.documentEmptyState}>
+                    {hasSelectedMaterials
+                      ? "No checklist documents are configured for the selected materials."
+                      : "Select a material to load its document checklist."}
+                  </div>
+                ) : (
+                  documents.map((doc) => {
+                    const displayName = doc.name;
+
+                    return (
+                      <div
+                        key={doc.id}
+                        className={styles.documentRow}
+                        role="listitem"
+                      >
                       <FaRegFileAlt
                         className={styles.documentTypeIcon}
                         aria-hidden="true"
@@ -1083,7 +1163,7 @@ export default function MaterialReceiptsForm() {
                             {displayName}
                           </span>
 
-                          {isRequired && (
+                          {doc.mandatory && (
                             <span
                               className={styles.mandatoryMark}
                               aria-label="Mandatory"
@@ -1144,9 +1224,10 @@ export default function MaterialReceiptsForm() {
                           </label>
                         )}
                       </div>
-                    </div>
-                  );
-                })}
+                      </div>
+                    );
+                  })
+                )}
               </div>
               </section>
             </section>

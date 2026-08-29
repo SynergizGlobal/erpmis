@@ -205,6 +205,19 @@
   border-radius: 8px;
 }
 
+.documentLoadingState {
+  margin-bottom: 8px;
+  color: var(--secondary-text);
+  font-size: 13px;
+}
+
+.documentEmptyState {
+  padding: 22px 20px;
+  color: var(--secondary-text);
+  font-size: 13px;
+  text-align: center;
+}
+
 .documentRow {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) 76px;
