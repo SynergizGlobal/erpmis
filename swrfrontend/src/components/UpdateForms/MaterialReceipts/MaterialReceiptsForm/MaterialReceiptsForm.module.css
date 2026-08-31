@@ -108,6 +108,15 @@
   min-width: 145px;
 }
 
+.materialTable tbody td {
+  vertical-align: top;
+}
+
+.materialTable tbody td:first-child,
+.materialTable tbody td:last-child {
+  vertical-align: middle;
+}
+
 .materialTable .serialColumn,
 .materialTable td:first-child {
   min-width: 65px;
@@ -133,6 +142,33 @@
 .materialControl {
   width: 100%;
   min-width: 0;
+}
+
+.materialTable tbody .materialControl {
+  height: 36px;
+  padding: 4px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--primary-text);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.materialTable tbody select.materialControl {
+  padding-right: 24px;
+}
+
+.materialTable tbody .materialControl[aria-invalid="true"] {
+  border-bottom-color: var(--color-red);
+}
+
+.materialValidationError {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-red) !important;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: left;
 }
 
 .disabledAction:disabled {

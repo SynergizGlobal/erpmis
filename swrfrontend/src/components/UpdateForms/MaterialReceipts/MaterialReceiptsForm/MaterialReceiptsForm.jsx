@@ -1,5 +1,16 @@
-import React, { useEffect, useRef, useState } from "react";
-import { useForm } from "react-hook-form";
+import React, {
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from "react";
+import {
+  Controller,
+  useFieldArray,
+  useForm,
+  useWatch
+} from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   FaDownload,
@@ -10,11 +21,11 @@ import {
   FaTrash
 } from "react-icons/fa";
 import styles from "./MaterialReceiptsForm.module.css";
+import { createMaterialReceiptSchema } from "./MaterialReceiptsForm.schema";
 import api from "../../../../api/axiosInstance";
 import { API_BASE_URL } from "../../../../config";
 
-const createEmptyMaterialRow = (id) => ({
-  id,
+const createEmptyMaterialRow = () => ({
   materialCode: "",
   materialName: "",
   specification: "",
@@ -118,31 +129,33 @@ export default function MaterialReceiptsForm() {
   const [materialOptions, setMaterialOptions] = useState([]);
   const [selectedImportFile, setSelectedImportFile] = useState(null);
   const [isImporting, setIsImporting] = useState(false);
-  const [materialRows, setMaterialRows] = useState([
-    createEmptyMaterialRow(1)
-  ]);
   const importFileInputRef = useRef(null);
-  const nextMaterialRowId = useRef(2);
   const materialTableContainerRef = useRef(null);
   const shouldScrollToNewRowRef = useRef(false);
   const documentRequestIdRef = useRef(0);
-  const totalQuantity = calculateTotalQuantity(materialRows);
-  const hasSelectedMaterials = getUniqueMaterialNames(materialRows).length > 0;
+  const validationSchema = useMemo(
+    () => createMaterialReceiptSchema(isEditMode),
+    [isEditMode]
+  );
 
   /* =====================================================
      FORM DATA
   ===================================================== */
 
   const {
+    control,
     register,
     handleSubmit,
     setValue,
     getValues,
+    trigger,
     watch,
-    formState: { errors }
+    formState: { errors, isSubmitted }
   } = useForm({
+    resolver: zodResolver(validationSchema),
     shouldFocusError: true,
     mode: "onBlur",
+    reValidateMode: "onChange",
     defaultValues: {
       project: isEditMode ? "Doubling Hospet–Hubballi" : "",
       section: isEditMode ? "Hospet – Hubballi" : "",
@@ -153,9 +166,34 @@ export default function MaterialReceiptsForm() {
       invoiceNo: isEditMode ? "INV-784512" : "",
       vehicleChallanNo: isEditMode ? "KA-34-M-1234" : "",
       dateOfDelivery: isEditMode ? "2026-08-08" : "",
-      remarks: ""
+      remarks: "",
+      materialRows: [createEmptyMaterialRow()]
     }
   });
+
+  const {
+    fields: materialFields,
+    append,
+    remove,
+    replace
+  } = useFieldArray({
+    control,
+    name: "materialRows"
+  });
+
+  const watchedMaterialRows = useWatch({
+    control,
+    name: "materialRows",
+    defaultValue: [createEmptyMaterialRow()]
+  });
+  const materialRows = useMemo(
+    () => watchedMaterialRows ?? [],
+    [watchedMaterialRows]
+  );
+
+  const totalQuantity = calculateTotalQuantity(materialRows);
+  const hasSelectedMaterials =
+    getUniqueMaterialNames(materialRows).length > 0;
 
   const selectedProject = watch("project");
 
@@ -186,7 +224,7 @@ export default function MaterialReceiptsForm() {
 
     shouldScrollToNewRowRef.current = false;
 
-    if (materialRows.length <= MATERIAL_ROW_SCROLL_THRESHOLD) {
+    if (materialFields.length <= MATERIAL_ROW_SCROLL_THRESHOLD) {
       return undefined;
     }
 
@@ -205,7 +243,13 @@ export default function MaterialReceiptsForm() {
     });
 
     return () => window.cancelAnimationFrame(frameId);
-  }, [materialRows.length]);
+  }, [materialFields.length]);
+
+  useEffect(() => {
+    if (!isEditMode && isSubmitted) {
+      void trigger("materialRows");
+    }
+  }, [isEditMode, isSubmitted, materialRows, trigger]);
 
   useEffect(() => {
     api
@@ -341,21 +385,19 @@ export default function MaterialReceiptsForm() {
   ===================================================== */
 
   const handleAddMaterialRow = () => {
-    const rowId = nextMaterialRowId.current;
-    nextMaterialRowId.current += 1;
     shouldScrollToNewRowRef.current = true;
 
-    setMaterialRows((rows) => [
-      ...rows,
-      createEmptyMaterialRow(rowId)
-    ]);
+    append(createEmptyMaterialRow(), {
+      shouldFocus: false
+    });
   };
 
   const handleMaterialSelectionChange = (
-    rowId,
+    rowIndex,
     newMaterialCode
   ) => {
-    const currentRow = materialRows.find((row) => row.id === rowId);
+    const currentRows = getValues("materialRows") ?? [];
+    const currentRow = currentRows[rowIndex];
     const selectedMaterial = materialOptions.find(
       (material) => material.materialCode === newMaterialCode
     );
@@ -368,46 +410,46 @@ export default function MaterialReceiptsForm() {
       return;
     }
 
-    const updatedRows = materialRows.map((row) => {
-        if (
-          row.id !== rowId
-        ) {
-          return row;
-        }
+    const updatedRow = {
+      ...createEmptyMaterialRow(),
+      materialCode: newMaterialCode,
+      materialName: selectedMaterial?.materialName || ""
+    };
+    const updatedRows = currentRows.map((row, index) =>
+      index === rowIndex ? updatedRow : row
+    );
 
-        return {
-          ...createEmptyMaterialRow(row.id),
-          materialCode: newMaterialCode,
-          materialName: selectedMaterial?.materialName || ""
-        };
-      });
-
-    setMaterialRows(updatedRows);
+    setValue(
+      `materialRows.${rowIndex}`,
+      updatedRow,
+      {
+        shouldDirty: true,
+        shouldTouch: true,
+        shouldValidate: !isEditMode && isSubmitted
+      }
+    );
 
     void refreshDocumentsForRows(updatedRows);
   };
 
-  const handleMaterialDetailChange = (rowId, field, value) => {
-    setMaterialRows((rows) =>
-      rows.map((row) =>
-        row.id === rowId ? { ...row, [field]: value } : row
-      )
-    );
-  };
+  const handleDeleteMaterialRow = (rowIndex) => {
+    const currentRows = getValues("materialRows") ?? [];
 
-  const handleDeleteMaterialRow = (rowId) => {
-    const rowExists = materialRows.some((row) => row.id === rowId);
-
-    if (!rowExists) {
+    if (!currentRows[rowIndex]) {
       return;
     }
 
     const updatedRows =
-      materialRows.length === 1
-        ? [createEmptyMaterialRow(materialRows[0].id)]
-        : materialRows.filter((row) => row.id !== rowId);
+      currentRows.length === 1
+        ? [createEmptyMaterialRow()]
+        : currentRows.filter((_, index) => index !== rowIndex);
 
-    setMaterialRows(updatedRows);
+    if (currentRows.length === 1) {
+      replace(updatedRows);
+    } else {
+      remove(rowIndex);
+    }
+
     void refreshDocumentsForRows(updatedRows);
   };
 
@@ -464,8 +506,7 @@ export default function MaterialReceiptsForm() {
         return;
       }
 
-      const importedRows = items.map((item, index) => ({
-        id: index + 1,
+      const importedRows = items.map((item) => ({
         materialCode: item.materialCode ?? "",
         materialName: item.material ?? "",
         specification: item.specification ?? "",
@@ -478,8 +519,7 @@ export default function MaterialReceiptsForm() {
         remarks: item.remarks ?? ""
       }));
 
-      setMaterialRows(importedRows);
-      nextMaterialRowId.current = importedRows.length + 1;
+      replace(importedRows);
       await refreshDocumentsForRows(importedRows);
     } catch (error) {
       console.error("Error importing material items:", error);
@@ -642,7 +682,6 @@ export default function MaterialReceiptsForm() {
 
                 <select
                   {...register("project", {
-                    required: "Project is required",
                     onChange: () => {
                       setValue("section", "");
                       setValue("contract", "");
@@ -691,9 +730,7 @@ export default function MaterialReceiptsForm() {
                 </label>
 
                 <select
-                  {...register("contract", {
-                    required: "Contract is required"
-                  })}
+                  {...register("contract")}
                   className="form-control"
                   disabled={!selectedProject}
                 >
@@ -718,9 +755,7 @@ export default function MaterialReceiptsForm() {
 
                 <input
                   type="text"
-                  {...register("supplier", {
-                    required: "Source / Supplier is required"
-                  })}
+                  {...register("supplier")}
                   className="form-control"
                   placeholder="Enter Source / Supplier"
                 />
@@ -739,9 +774,7 @@ export default function MaterialReceiptsForm() {
 
                 <input
                   type="text"
-                  {...register("batchLotNo", {
-                    required: "Batch / Lot No. is required"
-                  })}
+                  {...register("batchLotNo")}
                   className="form-control"
                   placeholder="Enter Batch / Lot No."
                 />
@@ -759,9 +792,7 @@ export default function MaterialReceiptsForm() {
 
                 <input
                   type="text"
-                  {...register("invoiceNo", {
-                    required: "Invoice No. is required"
-                  })}
+                  {...register("invoiceNo")}
                   className="form-control"
                   placeholder="Enter Invoice No."
                 />
@@ -793,9 +824,7 @@ export default function MaterialReceiptsForm() {
 
                 <input
                   type="date"
-                  {...register("dateOfDelivery", {
-                    required: "Date of Delivery is required"
-                  })}
+                  {...register("dateOfDelivery")}
                   className="form-control"
                 />
                 {errors.dateOfDelivery && (
@@ -889,13 +918,13 @@ export default function MaterialReceiptsForm() {
                 <div
                   ref={materialTableContainerRef}
                   className={`table-responsive dataTable ${
-                    materialRows.length > MATERIAL_ROW_SCROLL_THRESHOLD
+                    materialFields.length > MATERIAL_ROW_SCROLL_THRESHOLD
                       ? styles.scrollableMaterialTable
                       : ""
                   }`}
                 >
                 <table
-                  className={`table table-bordered align-middle ${styles.materialTable}`}
+                  className={`table table-bordered ${styles.materialTable}`}
                 >
                   <thead className="table-light">
                     <tr>
@@ -917,7 +946,13 @@ export default function MaterialReceiptsForm() {
                   </thead>
 
                   <tbody>
-                    {materialRows.map((row, index) => {
+                    {materialFields.map((field, index) => {
+                      const row =
+                        materialRows[index] ??
+                        field ??
+                        createEmptyMaterialRow();
+                      const rowErrors =
+                        errors.materialRows?.[index] ?? {};
                       const hasMaterialOption = materialOptions.some(
                         (material) =>
                           material.materialCode === row.materialCode
@@ -929,79 +964,107 @@ export default function MaterialReceiptsForm() {
                           : MATERIAL_UNIT_OPTIONS;
 
                       return (
-                        <tr key={row.id}>
+                        <tr key={field.id}>
                         <td>{index + 1}</td>
                         <td>
-                          <select
-                            className={`form-control ${styles.materialControl}`}
-                            value={row.materialCode}
-                            disabled={isImporting}
-                            onChange={(e) =>
-                              handleMaterialSelectionChange(
-                                row.id,
-                                e.target.value
-                              )
-                            }
-                          >
-                            <option value="">Select Material</option>
-                            {row.materialCode && !hasMaterialOption && (
-                              <option value={row.materialCode}>
-                                {row.materialName || row.materialCode}
-                              </option>
-                            )}
-                            {materialOptions.map((material) => (
-                              <option
-                                key={material.materialCode}
-                                value={material.materialCode}
+                          <Controller
+                            control={control}
+                            name={`materialRows.${index}.materialCode`}
+                            render={({ field: materialField }) => (
+                              <select
+                                {...materialField}
+                                id={`material-${field.id}`}
+                                value={materialField.value ?? ""}
+                                onChange={(event) =>
+                                  handleMaterialSelectionChange(
+                                    index,
+                                    event.target.value
+                                  )
+                                }
+                                className={`form-control ${styles.materialControl} ${
+                                  rowErrors.materialCode
+                                    ? "is-invalid"
+                                    : ""
+                                }`}
+                                disabled={isImporting}
+                                aria-required={!isEditMode}
+                                aria-invalid={Boolean(
+                                  rowErrors.materialCode
+                                )}
+                                aria-describedby={
+                                  rowErrors.materialCode
+                                    ? `material-${field.id}-error`
+                                    : undefined
+                                }
                               >
-                                {material.materialName}
-                              </option>
-                            ))}
-                          </select>
+                                <option value="">Select Material</option>
+                                {row.materialCode &&
+                                  !hasMaterialOption && (
+                                    <option value={row.materialCode}>
+                                      {row.materialName ||
+                                        row.materialCode}
+                                    </option>
+                                  )}
+                                {materialOptions.map((material) => (
+                                  <option
+                                    key={material.materialCode}
+                                    value={material.materialCode}
+                                  >
+                                    {material.materialName}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          />
+                          <input
+                            type="hidden"
+                            {...register(
+                              `materialRows.${index}.materialName`
+                            )}
+                          />
+                          {rowErrors.materialCode?.message && (
+                            <div
+                              id={`material-${field.id}-error`}
+                              className={`invalid-feedback d-block ${styles.materialValidationError}`}
+                            >
+                              {rowErrors.materialCode.message}
+                            </div>
+                          )}
                         </td>
                         <td>
                           <input
                             type="text"
+                            {...register(
+                              `materialRows.${index}.specification`
+                            )}
                             className={`form-control ${styles.materialControl}`}
                             placeholder="Enter Specification / Grade"
-                            value={row.specification}
                             disabled={isImporting || !row.materialCode}
-                            onChange={(e) =>
-                              handleMaterialDetailChange(
-                                row.id,
-                                "specification",
-                                e.target.value
-                              )
-                            }
                           />
                         </td>
                         <td>
                           <input
                             type="text"
+                            {...register(`materialRows.${index}.size`)}
                             className={`form-control ${styles.materialControl}`}
                             placeholder="Enter Size / Type"
-                            value={row.size}
                             disabled={isImporting || !row.materialCode}
-                            onChange={(e) =>
-                              handleMaterialDetailChange(
-                                row.id,
-                                "size",
-                                e.target.value
-                              )
-                            }
                           />
                         </td>
                         <td>
                           <select
-                            className={`form-control ${styles.materialControl}`}
-                            value={row.unit}
+                            id={`unit-${field.id}`}
+                            {...register(`materialRows.${index}.unit`)}
+                            className={`form-control ${styles.materialControl} ${
+                              rowErrors.unit ? "is-invalid" : ""
+                            }`}
                             disabled={isImporting || !row.materialCode}
-                            onChange={(e) =>
-                              handleMaterialDetailChange(
-                                row.id,
-                                "unit",
-                                e.target.value
-                              )
+                            aria-required={!isEditMode}
+                            aria-invalid={Boolean(rowErrors.unit)}
+                            aria-describedby={
+                              rowErrors.unit
+                                ? `unit-${field.id}-error`
+                                : undefined
                             }
                           >
                             <option value="">Select Unit</option>
@@ -1011,45 +1074,61 @@ export default function MaterialReceiptsForm() {
                               </option>
                             ))}
                           </select>
+                          {rowErrors.unit?.message && (
+                            <div
+                              id={`unit-${field.id}-error`}
+                              className={`invalid-feedback d-block ${styles.materialValidationError}`}
+                            >
+                              {rowErrors.unit.message}
+                            </div>
+                          )}
                         </td>
                         <td>
                           <input
+                            id={`quantity-${field.id}`}
                             type="number"
                             step="0.001"
-                            className={`form-control ${styles.materialControl}`}
+                            {...register(
+                              `materialRows.${index}.quantity`
+                            )}
+                            className={`form-control ${styles.materialControl} ${
+                              rowErrors.quantity ? "is-invalid" : ""
+                            }`}
                             placeholder="Enter Quantity"
-                            value={row.quantity}
                             disabled={isImporting || !row.materialCode}
-                            onChange={(e) =>
-                              handleMaterialDetailChange(
-                                row.id,
-                                "quantity",
-                                e.target.value
-                              )
+                            aria-required={!isEditMode}
+                            aria-invalid={Boolean(rowErrors.quantity)}
+                            aria-describedby={
+                              rowErrors.quantity
+                                ? `quantity-${field.id}-error`
+                                : undefined
                             }
                           />
+                          {rowErrors.quantity?.message && (
+                            <div
+                              id={`quantity-${field.id}-error`}
+                              className={`invalid-feedback d-block ${styles.materialValidationError}`}
+                            >
+                              {rowErrors.quantity.message}
+                            </div>
+                          )}
                         </td>
                         <td>
                           <input
                             type="text"
+                            {...register(`materialRows.${index}.remarks`)}
                             className={`form-control ${styles.materialControl}`}
                             placeholder="Enter Remarks"
-                            value={row.remarks}
                             disabled={isImporting || !row.materialCode}
-                            onChange={(e) =>
-                              handleMaterialDetailChange(
-                                row.id,
-                                "remarks",
-                                e.target.value
-                              )
-                            }
                           />
                         </td>
                         <td className="text-center">
                           <button
                             type="button"
                             className="btn btn-outline-danger"
-                            onClick={() => handleDeleteMaterialRow(row.id)}
+                            onClick={() =>
+                              handleDeleteMaterialRow(index)
+                            }
                             disabled={isImporting}
                             title="Delete material"
                           >
@@ -1073,6 +1152,15 @@ export default function MaterialReceiptsForm() {
                   </table>
                 </div>
               </div>
+
+              {errors.materialRows?.root?.message && (
+                  <div
+                    className={`${styles.materialValidationError} mt-2`}
+                    role="alert"
+                  >
+                    {errors.materialRows.root.message}
+                  </div>
+                )}
 
               {/* =================================================
     DOCUMENT CHECKLIST
