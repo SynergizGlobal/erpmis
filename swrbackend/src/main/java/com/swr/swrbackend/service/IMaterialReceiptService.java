@@ -8,10 +8,14 @@ import com.itextpdf.io.exceptions.IOException;
 import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialItemImportDTO;
+import com.swr.swrbackend.DTO.MaterialReceiptRequestDTO;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
+import com.swr.swrbackend.DTO.ReceiptDecisionRequestDTO;
 import com.swr.swrbackend.DTO.SectionDropdownDTO;
 import com.swr.swrbackend.dms.dto.ContractDTO;
+
+import jakarta.xml.bind.ValidationException;
 
 public interface IMaterialReceiptService  {
 
@@ -28,4 +32,8 @@ public interface IMaterialReceiptService  {
 	List<MaterialItemImportDTO> parseExcel(MultipartFile file)throws Exception;
 
 	byte[] generateTemplate() throws IOException, java.io.IOException;
+
+	String saveMaterialReceipt(MaterialReceiptRequestDTO requestDTO) throws ValidationException;
+
+	void decideMaterialReceipt(ReceiptDecisionRequestDTO requestDTO) throws ValidationException ;
 }

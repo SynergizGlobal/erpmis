@@ -73,6 +73,7 @@ public class CommonConstants {
 	public final static String CONTRACT_FILE_SAVING_PATH = base_path+"/CONTRACT_FILES/";
 	public final static String DESIGN_REVISION_FILES = base_path+"/DESIGN_REVISION_FILES/";
 	public final static String QUALITY_INSPECTION_FILES = base_path+ "/QUALITY_INSPECTION_FILES/";
+	public final static String MATERIAL_RECEIPT = base_path+ "/MATERIAL_RECEIPT_FILES/";
 	public final static String DESIGN_FILE_SAVING_PATH = base_path+"/DESIGN_FILES/";
 	public final static String DESIGN_STATUS_FILE_SAVING_PATH = base_path+"/DESIGN_STATUS_FILES/";
 	public final static String SAFETYEQUIPMENT_FILE_SAVING_PATH = base_path+"/SAFETY_EQUIPMENT_FILES/";

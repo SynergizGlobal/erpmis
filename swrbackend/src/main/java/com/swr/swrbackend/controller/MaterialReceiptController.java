@@ -1,8 +1,9 @@
 package com.swr.swrbackend.controller;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -13,22 +14,29 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.swr.swrbackend.DTO.ApiResponseDTO;
 import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDocumentsRequestDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialItemImportDTO;
+import com.swr.swrbackend.DTO.MaterialReceiptDto;
+import com.swr.swrbackend.DTO.MaterialReceiptRequestDTO;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
+import com.swr.swrbackend.DTO.ReceiptDecisionDto;
+import com.swr.swrbackend.DTO.ReceiptDecisionRequestDTO;
 import com.swr.swrbackend.DTO.SectionDropdownDTO;
 import com.swr.swrbackend.dms.dto.ContractDTO;
 import com.swr.swrbackend.entity.User;
 import com.swr.swrbackend.service.IMaterialReceiptService;
 import com.swr.swrbackend.service.IUserService;
 import jakarta.servlet.http.HttpSession;
+import jakarta.xml.bind.ValidationException;
 
 @RestController
 @RequestMapping("/material-receipt")
@@ -270,6 +278,92 @@ public class MaterialReceiptController {
 	            return ResponseEntity
 	                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
 	                    .body(ApiResponseDTO.error("Failed to process the Excel file: " + e.getMessage()));
+	        }
+	    }
+
+
+	    @PostMapping(value = "/save", consumes = {"multipart/form-data"})
+	    public ResponseEntity<ApiResponseDTO<Map<String, Object>>> saveMaterialReceipt(
+	            @RequestPart("payload") String receiptJson,
+	            @RequestPart(value = "receiptDocumentFiles[]", required = false) MultipartFile[] receiptDocumentFiles,
+	            HttpSession session) throws ValidationException {
+
+	        try {
+	            User user = (User) session.getAttribute("user");
+	            if (user == null) {
+	                return ResponseEntity
+	                        .status(HttpStatus.UNAUTHORIZED)
+	                        .body(ApiResponseDTO.error("Session expired. Please login again."));
+	            }
+
+	            ObjectMapper objectMapper = new ObjectMapper();
+	            objectMapper.registerModule(new JavaTimeModule());
+	            MaterialReceiptDto dto = objectMapper.readValue(receiptJson, MaterialReceiptDto.class);
+
+	            if (receiptDocumentFiles != null && receiptDocumentFiles.length > 0) {
+	                dto.setReceiptDocumentFiles(receiptDocumentFiles);
+	            }
+
+	            MaterialReceiptRequestDTO requestDTO = new MaterialReceiptRequestDTO();
+	            requestDTO.setUserId(user.getUserId());
+	            requestDTO.setUserType(user.getUserTypeFk());
+	            requestDTO.setUserRoleCode(userService.getRoleCode(user.getUserRoleNameFk()));
+	            requestDTO.setUserName(user.getUserName());
+	            requestDTO.setReceipt(dto);
+
+	            String receiptId = service.saveMaterialReceipt(requestDTO);
+
+	            Map<String, Object> result = new HashMap<>();
+	            result.put("receiptId", receiptId);
+	            result.put("status", dto.getStatus());
+
+	            return ResponseEntity.ok(ApiResponseDTO.success(result));
+
+	        } catch (Exception e) {
+	        	  e.printStackTrace();  
+	            return ResponseEntity
+	                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                    .body(ApiResponseDTO.error("Failed to save material receipt. Please try again."));
+	        }
+}
+	    
+	    @PostMapping("/decision")
+	    public ResponseEntity<ApiResponseDTO<Map<String, Object>>> decideMaterialReceipt(
+	            @RequestBody ReceiptDecisionDto dto,
+	            HttpSession session) {
+
+	        try {
+	            User user = (User) session.getAttribute("user");
+	            if (user == null) {
+	                return ResponseEntity
+	                        .status(HttpStatus.UNAUTHORIZED)
+	                        .body(ApiResponseDTO.error("Session expired. Please login again."));
+	            }
+
+	            ReceiptDecisionRequestDTO requestDTO = new ReceiptDecisionRequestDTO();
+	            requestDTO.setUserId(user.getUserId());
+	            requestDTO.setUserType(user.getUserTypeFk());
+	            requestDTO.setUserRoleCode(userService.getRoleCode(user.getUserRoleNameFk()));
+	            requestDTO.setUserName(user.getUserName());
+	            requestDTO.setDecision(dto);
+
+	            service.decideMaterialReceipt(requestDTO);
+
+	            Map<String, Object> result = new HashMap<>();
+	            result.put("receiptId", dto.getReceiptId());
+	            result.put("decision", dto.getDecision());
+
+	            return ResponseEntity.ok(ApiResponseDTO.success(result));
+
+	        } catch (ValidationException ve) {
+	            return ResponseEntity
+	                    .status(HttpStatus.BAD_REQUEST)
+	                    .body(ApiResponseDTO.error(ve.getMessage()));
+
+	        } catch (Exception e) {
+	            return ResponseEntity
+	                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                    .body(ApiResponseDTO.error("Failed to record decision. Please try again."));
 	        }
 	    }
 }

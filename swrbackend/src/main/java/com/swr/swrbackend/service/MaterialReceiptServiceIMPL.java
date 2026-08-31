@@ -22,17 +22,25 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.itextpdf.io.exceptions.IOException;
 import com.itextpdf.io.source.ByteArrayOutputStream;
+import com.swr.swrbackend.DTO.ItemDecisionDto;
 import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialItemImportDTO;
+import com.swr.swrbackend.DTO.MaterialReceiptDto;
+import com.swr.swrbackend.DTO.MaterialReceiptRequestDTO;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
+import com.swr.swrbackend.DTO.ReceiptDecisionDto;
+import com.swr.swrbackend.DTO.ReceiptDecisionRequestDTO;
+import com.swr.swrbackend.DTO.ReceiptDocumentDto;
+import com.swr.swrbackend.DTO.ReceiptItemDto;
 import com.swr.swrbackend.DTO.ReferenceItem;
 import com.swr.swrbackend.DTO.SectionDropdownDTO;
 import com.swr.swrbackend.dms.dto.ContractDTO;
 import com.swr.swrbackend.reference.model.MaterialMaster;
 import com.swr.swrbackend.repo.IMaterialReceiptRepo;
 
+import jakarta.xml.bind.ValidationException;
 
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddressList;
@@ -45,6 +53,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 @Service
@@ -300,4 +309,109 @@ public class MaterialReceiptServiceIMPL implements IMaterialReceiptService {
         }
         return null;
     }
+
+    @Override
+    public String saveMaterialReceipt(MaterialReceiptRequestDTO requestDTO) throws ValidationException {
+        MaterialReceiptDto dto = requestDTO.getReceipt();
+        String userId = requestDTO.getUserId();
+
+        if (dto.getItems() == null || dto.getItems().isEmpty())
+            throw new ValidationException("At least one material line item is required.");
+
+        String currentStatus = null;
+        if (dto.getReceiptId() != null) {
+            currentStatus = repository.getStatus(dto.getReceiptId());
+            if (!"DRAFT".equals(currentStatus) && !"RETURNED".equals(currentStatus))
+                throw new ValidationException("Receipt can no longer be edited in its current status.");
+        }
+
+        if ("SUBMITTED".equals(dto.getStatus())) {
+            if (dto.getBatchLotNo() == null || dto.getBatchLotNo().isBlank())
+                throw new ValidationException("Batch/Lot No. is mandatory.");
+            if (dto.getDeliveryDate() != null && dto.getDeliveryDate().isAfter(LocalDate.now()))
+                throw new ValidationException("Delivery date cannot be in the future.");
+            for (ReceiptItemDto item : dto.getItems()) {
+                if (item.getQuantity() == null || item.getQuantity().compareTo(BigDecimal.ZERO) <= 0)
+                    throw new ValidationException("Quantity must be greater than zero.");
+            }
+            checkMandatoryDocuments(dto);
+        }
+
+        boolean isResubmission = dto.getReceiptId() != null
+                && "SUBMITTED".equals(dto.getStatus())
+                && "RETURNED".equals(currentStatus);
+
+        if (dto.getReceiptDocumentFiles() != null) {
+            attachUploadedFilePaths(dto);
+        }
+
+        return repository.save(dto, requestDTO.getUserId(), requestDTO.getUserName(), requestDTO.getUserRoleCode(), isResubmission);
+    }
+
+    private void attachUploadedFilePaths(MaterialReceiptDto dto) {
+        MultipartFile[] files = dto.getReceiptDocumentFiles();
+        List<ReceiptDocumentDto> docs = dto.getDocuments();
+        for (int i = 0; i < files.length && i < docs.size(); i++) {
+            String savedPath = repository.store(files[i]);
+            docs.get(i).setFilePath(savedPath);
+        }
+    }
+
+    private void checkMandatoryDocuments(MaterialReceiptDto dto) throws ValidationException {
+//        List<String> mandatoryDocTypes = repository.getMandatoryDocTypes(dto.getItems());
+//        Set<String> uploadedTypes = dto.getDocuments() == null
+//                ? Set.of()
+//                : dto.getDocuments().stream().map(ReceiptDocumentDto::getDocType).collect(Collectors.toSet());
+//        List<String> missing = mandatoryDocTypes.stream().filter(t -> !uploadedTypes.contains(t)).toList();
+//        if (!missing.isEmpty())
+//            throw new ValidationException("Missing mandatory documents: " + String.join(", ", missing));
+              
+    }
+
+
+    @Override
+    public void decideMaterialReceipt(ReceiptDecisionRequestDTO requestDTO) throws ValidationException {
+        ReceiptDecisionDto dto = requestDTO.getDecision();
+        String engineerId = requestDTO.getUserId();
+
+        if (dto.getReceiptId() == null || dto.getReceiptId().isBlank())
+            throw new ValidationException("Receipt ID is required.");
+
+        if (dto.getDecision() == null ||
+            !List.of("ACCEPT", "RETURN", "REJECT").contains(dto.getDecision()))
+            throw new ValidationException("Decision must be ACCEPT, RETURN, or REJECT.");
+
+        String currentStatus = repository.getStatus(dto.getReceiptId());
+        if (!"SUBMITTED".equals(currentStatus) && !"PENDING".equals(currentStatus))
+            throw new ValidationException("Only submitted receipts pending review can be decided.");
+
+        if ("RETURN".equals(dto.getDecision()) && (dto.getRemarks() == null || dto.getRemarks().isBlank()))
+            throw new ValidationException("Remarks are mandatory when returning a receipt.");
+
+        String newStatus = switch (dto.getDecision()) {
+            case "ACCEPT" -> "ACCEPTED";
+            case "RETURN" -> "RETURNED";
+            case "REJECT" -> "REJECTED";
+            default -> throw new ValidationException("Invalid decision.");
+        };
+
+        // apply engineer's per-item verification first
+        if (dto.getItems() != null) {
+            for (ItemDecisionDto item : dto.getItems()) {
+            	repository.updateItemVerification(item.getItemId(), item.getVerifiedQuantity(), item.getEngineerItemRemarks());
+            }
+        }
+
+        int roundNo = repository.getRevisionNo(dto.getReceiptId());
+
+        repository.recordDecision(dto.getReceiptId(), newStatus, dto.getDecision(),
+                dto.getRemarks(), engineerId, requestDTO.getUserName(), roundNo);
+
+//        if ("ACCEPT".equals(dto.getDecision())) {
+//            testGenerationService.generateTestObligations(dto.getReceiptId());
+//        }
+
+      //  notificationService.notifyDecision(dto.getReceiptId(), newStatus);
+    }
+
 }
