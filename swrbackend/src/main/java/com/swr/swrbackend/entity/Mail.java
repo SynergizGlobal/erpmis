@@ -83,6 +83,13 @@ public class Mail {
     @Column(name = "priority", length = 20)
     private MailPriority priority = MailPriority.NORMAL;
 
+    
+    @Column(name = "parent_mail_id")
+    private Long parentMailId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "mail_action", length = 20)
+    private com.swr.swrbackend.DTO.MailAction mailAction;
     @PrePersist
     protected void onCreate() {
         if (createdAt == null) {

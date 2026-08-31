@@ -2,6 +2,7 @@ import QualityTestRegister from "./components/UpdateForms/QualityTestRegister/Qu
 import Trash from "./components/Mail/Trash/Trash";
 import Drafts from "./components/Mail/Drafts/Drafts";
 import SentMail from "./components/Mail/SentMail/SentMail";
+import Important from "./components/Mail/Important/Important";
 import MaterialReceiptsForm from "./components/UpdateForms/MaterialReceipts/MaterialReceiptsForm/MaterialReceiptsForm";
 import MaterialReceipts from "./components/UpdateForms/MaterialReceipts/MaterialReceipts";
 import InspectionMaterialMaster from "./components/Admin/ReferenceForms/ReferenceFormsList/InspectionMaterialMaster/InspectionMaterialMaster";
@@ -643,6 +644,7 @@ function App() {
 								<Route path="sentmail" element={<SentMail />} />
 								<Route path="drafts" element={<Drafts />} />
 								<Route path="trash" element={<Trash />} />
+								<Route path="important" element={<Important />} />
 							</Route>
 
 							<Route

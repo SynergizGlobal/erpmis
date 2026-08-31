@@ -47,5 +47,9 @@ public class SendMailRequest {
      * Documents selected using Link Document.
      */
     private List<Long> linkedDocumentIds = new ArrayList<>();
+    
+    private Long parentMailId;
+
+    private MailAction action = MailAction.NORMAL;
 }
 

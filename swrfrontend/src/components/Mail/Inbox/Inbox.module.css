@@ -32,7 +32,142 @@
     box-shadow:var(--shadows-cards);
     display:flex;
     flex-direction:column;
-    overflow:hidden;
+    overflow:auto;
+}
+
+/* =========================================================
+   MAIL BODY
+========================================================= */
+
+.mailBody {
+    flex: none;
+    overflow: visible;
+    padding: 24px;
+    color: var(--table-text);
+    line-height: 1.8;
+    font-size: 15px;
+}
+
+/* =========================================================
+   ATTACHMENTS
+========================================================= */
+
+.attachmentSection {
+    flex: none;
+}
+
+/* =========================================================
+   REPLY COMPOSER
+========================================================= */
+
+.replyComposer {
+    margin: 20px 24px 24px;
+    border: 1px solid var(--borders-cards);
+    border-radius: 10px;
+    background: var(--white);
+    overflow: hidden;
+}
+
+.replyComposerHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--table-borders);
+    background: var(--background);
+    color: var(--primary-text);
+}
+
+.replyField {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--table-borders);
+}
+
+.replyField label {
+    width: 60px;
+    flex-shrink: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--secondary-text);
+}
+
+.replyField input {
+    flex: 1;
+    border: none;
+    outline: none;
+    padding: 8px 0;
+    font-size: 14px;
+    color: var(--primary-text);
+    background: transparent;
+}
+
+.replyBodyWrapper {
+    padding: 16px;
+}
+
+.replyBody {
+    width: 100%;
+    min-height: 180px;
+    resize: vertical;
+    box-sizing: border-box;
+    border: 1px solid var(--borders-inputs);
+    border-radius: 8px;
+    padding: 12px;
+    outline: none;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--primary-text);
+}
+
+.replyBody:focus {
+    border-color: var(--accent-blue);
+    box-shadow: var(--shadows-inputs);
+}
+
+.quotedMessage {
+    margin-top: 15px;
+    padding: 12px 15px;
+    border-left: 3px solid #cbd5e1;
+    background: #f8fafc;
+    color: var(--secondary-text);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.replyActions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+    border-top: 1px solid var(--table-borders);
+}
+
+.replyActions button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.replyAttachments {
+    padding: 10px 16px;
+    border-top: 1px solid var(--table-borders);
+    background: #f8fafc;
+    font-size: 13px;
+}
+
+.replyAttachmentItem {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: 6px 8px 0 0;
+    padding: 5px 9px;
+    border: 1px solid var(--borders-cards);
+    border-radius: 6px;
+    background: white;
 }
 
 /* ===========================
@@ -687,4 +822,121 @@
         min-width:100%;
     }
 
+}
+.actionComposer {
+    width: 100%;
+    margin-top: 20px;
+    padding: 20px;
+    background: #ffffff;
+    border: 1px solid #d9d9d9;
+    border-radius: 8px;
+    box-sizing: border-box;
+}
+
+.actionComposerHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e5e5e5;
+}
+
+.actionComposerHeader h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.closeActionButton {
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: transparent;
+    font-size: 24px;
+    cursor: pointer;
+}
+
+.actionField {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 15px;
+}
+
+.actionField label {
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.actionField input,
+.actionField textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #cccccc;
+    border-radius: 5px;
+    outline: none;
+    box-sizing: border-box;
+    font-size: 14px;
+}
+
+.actionField input:focus,
+.actionField textarea:focus {
+    border-color: #888888;
+}
+
+.actionField textarea {
+    min-height: 180px;
+    resize: vertical;
+    font-family: inherit;
+}
+
+.quotedMail {
+    margin-top: 15px;
+    padding: 12px;
+    border-left: 3px solid #cccccc;
+    background: #f8f8f8;
+}
+
+.quotedHeader {
+    margin-bottom: 10px;
+    font-size: 13px;
+    color: #666666;
+}
+
+.quotedBody {
+    font-size: 14px;
+    color: #444444;
+}
+
+.actionComposerFooter {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 15px;
+    border-top: 1px solid #e5e5e5;
+}
+
+.cancelActionButton {
+    padding: 9px 18px;
+    border: 1px solid #cccccc;
+    background: #ffffff;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.sendActionButton {
+    padding: 9px 20px;
+    border: none;
+    background: #1976d2;
+    color: white;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.sendActionButton:disabled,
+.cancelActionButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }

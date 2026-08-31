@@ -8,8 +8,12 @@ import org.springframework.web.multipart.MultipartFile;
 import com.swr.swrbackend.DTO.CreateMailRequest;
 import com.swr.swrbackend.DTO.DirectSendMailRequest;
 import com.swr.swrbackend.DTO.InboxMailDTO;
+import com.swr.swrbackend.DTO.MailActionRequest;
+import com.swr.swrbackend.DTO.MailActionResponse;
 import com.swr.swrbackend.DTO.MailDetailsDTO;
 import com.swr.swrbackend.DTO.SendMailRequest;
+import com.swr.swrbackend.DTO.SentMailDTO;
+import com.swr.swrbackend.DTO.StarredMailDTO;
 import com.swr.swrbackend.entity.Mail;
 import com.swr.swrbackend.entity.MailRecipient;
 
@@ -19,10 +23,19 @@ public interface MailService {
 
 	void sendMail(Long mailId, SendMailRequest request, List<MultipartFile> files, String loggedInUserId);
 
-	List<Mail> getSentMails(String userId);
+	List<SentMailDTO> getSentMails(String userId);
 
 	List<InboxMailDTO> getInbox(String userId);
 
+	MailActionResponse reply(Long mailId, MailActionRequest request, String loggedInUserId) throws Exception;
+
+	MailActionResponse replyAll(Long mailId, MailActionRequest request, String loggedInUserId) throws Exception;
+
+	MailActionResponse forward(Long mailId, MailActionRequest request, String loggedInUserId) throws Exception;
+
+	MailActionResponse performMailAction(Long mailId, MailActionRequest request, String loggedInUserId) throws Exception;
+
+//	List<?> getInbox(String loggedInUserId);
 
 	void markAsRead(Long mailId, String userId);
 
@@ -34,15 +47,17 @@ public interface MailService {
 
 	Mail saveDraft(CreateMailRequest request, List<MultipartFile> files, String userId) throws IOException;
 
-	Mail updateDraft(Long mailId, CreateMailRequest request, List<MultipartFile> files, String userId) throws IOException;
+	Mail updateDraft(Long mailId, CreateMailRequest request, List<MultipartFile> files, String userId)
+			throws IOException;
 
 //	MailDetailsDTO getMailById(Long mailId);
-	
+
 	Mail getMailById(Long mailId);
 
 	MailDetailsDTO getMailDetailsById(Long mailId);
 
-	
+	boolean toggleStar(Long mailId, String userId);
 
+	List<StarredMailDTO> getStarredMails(String userId);
 
 }

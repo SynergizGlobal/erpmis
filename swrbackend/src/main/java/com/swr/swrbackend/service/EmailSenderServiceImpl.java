@@ -1190,69 +1190,7 @@ public class EmailSenderServiceImpl implements EmailSenderService {
 
 	        String json =
 	                mapper.writeValueAsString(mailMap);
-	        System.out.println("========== JSON SENT TO MAIL API ==========");
-	        System.out.println(json);
-	        System.out.println("===========================================q");
-
-	        // =====================================================
-	        // LOG PAYLOAD INFORMATION
-	        // =====================================================
-
-	        log.info("========== MAIL API PAYLOAD ==========");
-
-	        log.info(
-	                "TO              : {}",
-	                toList
-	        );
-
-	        log.info(
-	                "CC              : {}",
-	                ccList
-	        );
-
-	        log.info(
-	                "BCC             : {}",
-	                bccList
-	        );
-
-	        log.info(
-	                "SUBJECT         : {}",
-	                subject
-	        );
-
-	        log.info(
-	                "CATEGORY        : {}",
-	                category
-	        );
-
-	        log.info(
-	                "REQUIRED RESPONSE : {}",
-	                requiredResponse
-	        );
-
-	        log.info(
-	                "RESPONSE DATE   : {}",
-	                responseDate
-	        );
-
-	        log.info(
-	                "PRIORITY        : {}",
-	                priority
-	        );
-
-	        log.info(
-	                "ATTACHMENT COUNT: {}",
-	                attachmentList.size()
-	        );
-
-	        // Don't log complete JSON because it contains
-	        // Base64 attachment data.
-
-	        log.debug(
-	                "Mail API JSON payload: {}",
-	                json
-	        );
-
+	     
 	        // =====================================================
 	        // SET HTTP REQUEST BODY
 	        // =====================================================
@@ -1264,15 +1202,7 @@ public class EmailSenderServiceImpl implements EmailSenderService {
 	                )
 	        );
 
-	        // =====================================================
-	        // SEND REQUEST
-	        // =====================================================
-
-	        log.info(
-	                "Calling Mail API endpoint: {}",
-	                endpoint
-	        );
-
+	    
 	        try (CloseableHttpResponse response =
 	                     client.execute(post)) {
 
@@ -1297,19 +1227,7 @@ public class EmailSenderServiceImpl implements EmailSenderService {
 	                            )
 	                            : "";
 
-	            // =================================================
-	            // LOG RESPONSE
-	            // =================================================
-
-	            log.info(
-	                    "MAIL API STATUS: {}",
-	                    status
-	            );
-
-	            log.info(
-	                    "MAIL API RESPONSE: {}",
-	                    responseBody
-	            );
+	           
 
 	            // =================================================
 	            // VALIDATE RESPONSE
@@ -1326,9 +1244,7 @@ public class EmailSenderServiceImpl implements EmailSenderService {
 	                );
 	            }
 
-	            log.info(
-	                    "========== MAIL API SUCCESS =========="
-	            );
+	           
 	        }
 	    }
 	}

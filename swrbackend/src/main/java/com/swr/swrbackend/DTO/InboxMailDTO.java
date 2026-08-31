@@ -1,6 +1,8 @@
 package com.swr.swrbackend.DTO;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -30,10 +32,15 @@ public class InboxMailDTO {
     private boolean replied;
     private LocalDateTime repliedAt;
 
-    // Mail information
+    // =========================
+    // MAIL INFORMATION
+    // =========================
+
     private String subject;
     private String body;
+
     private String senderId;
+    private String senderEmail;
 
     private LocalDateTime createdAt;
     private LocalDateTime sentAt;
@@ -42,5 +49,38 @@ public class InboxMailDTO {
     private boolean draft;
     private boolean archived;
     private boolean deleted;
-    private String senderEmail;
+
+    // =========================
+    // MAIL DETAILS
+    // =========================
+
+    private String referenceId;
+
+    private String category;
+
+    private String priority;
+
+    private Boolean requiredResponse;
+
+    private LocalDate targetResponseDate;
+
+    // =========================
+    // TAGS
+    // =========================
+
+    private List<String> tags;
+
+    // =========================
+    // ATTACHMENTS
+    // =========================
+
+    private List<MailAttachmentDTO> attachments;
+
+    // =========================
+    // DOCUMENTS
+    // =========================
+
+    private List<Long> repositoryDocumentIds;
+
+    private List<Long> linkedDocumentIds;
 }

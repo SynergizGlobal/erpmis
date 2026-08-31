@@ -21,11 +21,15 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.swr.swrbackend.DTO.CreateMailRequest;
 import com.swr.swrbackend.DTO.DirectSendMailRequest;
 import com.swr.swrbackend.DTO.InboxMailDTO;
+import com.swr.swrbackend.DTO.MailActionRequest;
+import com.swr.swrbackend.DTO.MailActionResponse;
 import com.swr.swrbackend.DTO.MailDetailsDTO;
 import com.swr.swrbackend.DTO.SendMailRequest;
 import com.swr.swrbackend.entity.Mail;
 import com.swr.swrbackend.entity.MailRecipient;
 import com.swr.swrbackend.service.MailService;
+import com.swr.swrbackend.DTO.SentMailDTO;
+import com.swr.swrbackend.DTO.StarredMailDTO;
 
 import jakarta.servlet.http.HttpSession;
 
@@ -202,11 +206,11 @@ public class MailController {
 	}
 
 	// Sent Mail
-	@GetMapping("/sent/{userId}")
-	public ResponseEntity<List<Mail>> getSentMails(@PathVariable String userId) {
-
-		return ResponseEntity.ok(mailService.getSentMails(userId));
-	}
+//	@GetMapping("/sent/{userId}")
+//	public ResponseEntity<List<Mail>> getSentMails(@PathVariable String userId) {
+//
+//		return ResponseEntity.ok(mailService.getSentMails(userId));
+//	}
 
 	// Inbox
 	// =========================================================
@@ -239,14 +243,11 @@ public class MailController {
 					.body("Failed to get inbox: " + e.getMessage());
 		}
 	}
-	
-	@GetMapping("/{mailId}")
-	public ResponseEntity<MailDetailsDTO> getMail(
-	        @PathVariable Long mailId) {
 
-	    return ResponseEntity.ok(
-	        mailService.getMailDetailsById(mailId)
-	    );
+	@GetMapping("/{mailId}")
+	public ResponseEntity<MailDetailsDTO> getMail(@PathVariable Long mailId) {
+
+		return ResponseEntity.ok(mailService.getMailDetailsById(mailId));
 	}
 	// Get Mail
 //	@GetMapping("/{mailId}")
@@ -262,12 +263,275 @@ public class MailController {
 //	}
 
 	// Mark as Read
-	@PutMapping("/{mailId}/read/{userId}")
-	public ResponseEntity<String> markAsRead(@PathVariable Long mailId, @PathVariable String userId) {
+//	@PutMapping("/{mailId}/read/{userId}")
+//	public ResponseEntity<String> markAsRead(@PathVariable Long mailId, @PathVariable String userId) {
+//
+//		mailService.markAsRead(mailId, userId);
+//
+//		return ResponseEntity.ok("Mail marked as read");
+//	}
+//	
 
-		mailService.markAsRead(mailId, userId);
+	@PostMapping("/{mailId}/reply")
+	public ResponseEntity<?> reply(@PathVariable Long mailId, @RequestBody MailActionRequest request,
+			HttpSession session) {
 
-		return ResponseEntity.ok("Mail marked as read");
+		try {
+
+			String userId = (String) session.getAttribute("userId");
+
+			if (userId == null) {
+
+				return ResponseEntity.status(401).body("User not logged in");
+			}
+
+			request.setParentMailId(mailId);
+
+			MailActionResponse response = mailService.reply(mailId, request, userId);
+
+			return ResponseEntity.ok(response);
+
+		} catch (Exception e) {
+
+			e.printStackTrace();
+
+			return ResponseEntity.badRequest().body(e.getMessage());
+		}
 	}
+
+	// ============================================================
+	// REPLY ALL
+	// ============================================================
+
+	@PostMapping("/{mailId}/reply-all")
+	public ResponseEntity<?> replyAll(@PathVariable Long mailId, @RequestBody MailActionRequest request,
+			HttpSession session) {
+
+		try {
+
+			String userId = (String) session.getAttribute("userId");
+
+			if (userId == null) {
+
+				return ResponseEntity.status(401).body("User not logged in");
+			}
+
+			request.setParentMailId(mailId);
+
+			MailActionResponse response = mailService.replyAll(mailId, request, userId);
+
+			return ResponseEntity.ok(response);
+
+		} catch (Exception e) {
+
+			e.printStackTrace();
+
+			return ResponseEntity.badRequest().body(e.getMessage());
+		}
+	}
+
+	// ============================================================
+	// FORWARD
+	// ============================================================
+
+	@PostMapping("/{mailId}/forward")
+	public ResponseEntity<?> forward(@PathVariable Long mailId, @RequestBody MailActionRequest request,
+			HttpSession session) {
+
+		try {
+
+			String userId = (String) session.getAttribute("userId");
+
+			if (userId == null) {
+
+				return ResponseEntity.status(401).body("User not logged in");
+			}
+
+			request.setParentMailId(mailId);
+
+			MailActionResponse response = mailService.forward(mailId, request, userId);
+
+			return ResponseEntity.ok(response);
+
+		} catch (Exception e) {
+
+			e.printStackTrace();
+
+			return ResponseEntity.badRequest().body(e.getMessage());
+		}
+	}
+
+	// ============================================================
+	// GENERIC ACTION
+	// ============================================================
+
+	@PostMapping("/{mailId}/action")
+	public ResponseEntity<?> mailAction(@PathVariable Long mailId, @RequestBody MailActionRequest request,
+			HttpSession session) {
+
+		try {
+
+			String userId = (String) session.getAttribute("userId");
+
+			if (userId == null) {
+
+				return ResponseEntity.status(401).body("User not logged in");
+			}
+
+			request.setParentMailId(mailId);
+
+			MailActionResponse response = mailService.performMailAction(mailId, request, userId);
+
+			return ResponseEntity.ok(response);
+
+		} catch (Exception e) {
+
+			e.printStackTrace();
+
+			return ResponseEntity.badRequest().body(e.getMessage());
+		}
+	}
+
+	// ============================================================
+	// MARK READ
+	// ============================================================
+
+	@PutMapping("/{mailId}/read/{userId}")
+	public ResponseEntity<?> markRead(@PathVariable Long mailId, @PathVariable String userId) {
+
+		try {
+
+			mailService.markAsRead(mailId, userId);
+
+			return ResponseEntity.ok("Mail marked as read");
+
+		} catch (Exception e) {
+
+			e.printStackTrace();
+
+			return ResponseEntity.badRequest().body(e.getMessage());
+		}
+	}
+
+	// =========================================================
+	// SENT MAIL - CURRENT LOGGED-IN USER
+	// =========================================================
+	@GetMapping("/sent")
+	public ResponseEntity<?> getSentMails(HttpSession session) {
+
+		try {
+
+			String userId = (String) session.getAttribute("userId");
+
+			System.out.println("=================================");
+			System.out.println("GET SENT MAILS");
+			System.out.println("USER ID: " + userId);
+			System.out.println("=================================");
+
+			if (userId == null || userId.trim().isEmpty()) {
+
+				return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User session expired. Please login again.");
+			}
+
+			List<SentMailDTO> sentMails = mailService.getSentMails(userId);
+
+			return ResponseEntity.ok(sentMails);
+
+		} catch (Exception e) {
+
+			e.printStackTrace();
+
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body("Failed to get sent mails: " + e.getMessage());
+		}
+	}
+	
+	// =========================================================
+	// STAR / UNSTAR MAIL
+	// =========================================================
+
+	@PutMapping("/{mailId}/star")
+	public ResponseEntity<?> toggleStar(
+	        @PathVariable Long mailId,
+	        HttpSession session) {
+
+	    try {
+
+	        String userId = (String) session.getAttribute("userId");
+
+	        if (userId == null || userId.trim().isEmpty()) {
+
+	            return ResponseEntity
+	                    .status(HttpStatus.UNAUTHORIZED)
+	                    .body("User session expired. Please login again.");
+	        }
+
+	        boolean starred =
+	                mailService.toggleStar(mailId, userId);
+
+	        return ResponseEntity.ok(starred);
+
+	    } catch (Exception e) {
+
+	        e.printStackTrace();
+
+	        return ResponseEntity
+	                .status(HttpStatus.BAD_REQUEST)
+	                .body(e.getMessage());
+	    }
+	}
+
+	
+	// =========================================================
+	// STARRED MAILS - CURRENT LOGGED-IN USER
+	// =========================================================
+	@GetMapping("/starred")
+	public ResponseEntity<?> getStarredMails(HttpSession session) {
+
+	    try {
+
+	        String userId =
+	                (String) session.getAttribute("userId");
+
+	        System.out.println("=================================");
+	        System.out.println("GET STARRED MAILS");
+	        System.out.println("USER ID: " + userId);
+	        System.out.println("=================================");
+
+	        if (userId == null || userId.trim().isEmpty()) {
+
+	            return ResponseEntity
+	                    .status(HttpStatus.UNAUTHORIZED)
+	                    .body("User session expired. Please login again.");
+	        }
+
+	        List<StarredMailDTO> starredMails =
+	                mailService.getStarredMails(userId);
+
+	        return ResponseEntity.ok(starredMails);
+
+	    } catch (Exception e) {
+
+	        e.printStackTrace();
+
+	        return ResponseEntity
+	                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                .body(
+	                    "Failed to get starred mails: "
+	                    + e.getMessage()
+	                );
+	    }
+	}
+	
+	
+//	@GetMapping("/{mailId}/attachments")
+//	public ResponseEntity<?> getAttachments(
+//	        @PathVariable Long mailId) {
+//
+//	    return ResponseEntity.ok(
+//	        mailAttachmentService
+//	            .getAttachments(mailId)
+//	    );
+//	}
 
 }

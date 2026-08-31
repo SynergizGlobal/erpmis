@@ -64,4 +64,7 @@ public class MailRecipient {
 
     @Column(name = "replied_at")
     private LocalDateTime repliedAt;
+    
+    @Column(name = "starred")
+    private Boolean starred = false;
 }
