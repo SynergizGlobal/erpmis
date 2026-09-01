@@ -66,6 +66,12 @@ const calculateTotalQuantity = (rows) => {
 
 const MATERIAL_UNIT_OPTIONS = ["Cum", "MT", "Bag", "Nos", "Kg"];
 const MATERIAL_ROW_SCROLL_THRESHOLD = 5;
+const DOCUMENT_STATUS = {
+  IDLE: "idle",
+  LOADING: "loading",
+  READY: "ready",
+  ERROR: "error"
+};
 
 const getUniqueMaterialNames = (rows) => {
   const materialNames = new Map();
@@ -82,7 +88,6 @@ const getUniqueMaterialNames = (rows) => {
 };
 
 const normalizeDocuments = (data, previousDocuments) => {
-  console.log(data, previousDocuments, 'norm1')
   const previousDocumentsById = new Map(
     previousDocuments.map((document) => [
       String(document.documentId),
@@ -149,6 +154,7 @@ export default function MaterialReceiptsForm() {
     setValue,
     getValues,
     trigger,
+    clearErrors,
     watch,
     formState: { errors, isSubmitted }
   } = useForm({
@@ -167,7 +173,8 @@ export default function MaterialReceiptsForm() {
       vehicleChallanNo: isEditMode ? "KA-34-M-1234" : "",
       dateOfDelivery: isEditMode ? "2026-08-08" : "",
       remarks: "",
-      materialRows: [createEmptyMaterialRow()]
+      materialRows: [createEmptyMaterialRow()],
+      documents: []
     }
   });
 
@@ -201,8 +208,18 @@ export default function MaterialReceiptsForm() {
      DOCUMENTS
   ===================================================== */
 
-  const [documents, setDocuments] = useState([]);
-  const [isLoadingDocuments, setIsLoadingDocuments] = useState(false);
+  const watchedDocuments = useWatch({
+    control,
+    name: "documents",
+    defaultValue: []
+  });
+  const documents = watchedDocuments ?? [];
+  const [documentChecklistStatus, setDocumentChecklistStatus] = useState(
+    DOCUMENT_STATUS.IDLE
+  );
+  const [documentChecklistError, setDocumentChecklistError] = useState("");
+  const isLoadingDocuments =
+    documentChecklistStatus === DOCUMENT_STATUS.LOADING;
 
   /* =====================================================
      ENGINEER REVIEW
@@ -250,6 +267,22 @@ export default function MaterialReceiptsForm() {
       void trigger("materialRows");
     }
   }, [isEditMode, isSubmitted, materialRows, trigger]);
+
+  useEffect(() => {
+    if (
+      !isEditMode &&
+      isSubmitted &&
+      documentChecklistStatus === DOCUMENT_STATUS.READY
+    ) {
+      void trigger("documents");
+    }
+  }, [
+    documents,
+    documentChecklistStatus,
+    isEditMode,
+    isSubmitted,
+    trigger
+  ]);
 
   useEffect(() => {
     api
@@ -332,12 +365,19 @@ export default function MaterialReceiptsForm() {
     const requestId = ++documentRequestIdRef.current;
 
     if (uniqueMaterialNames.length === 0) {
-      setDocuments([]);
-      setIsLoadingDocuments(false);
+      setValue("documents", [], {
+        shouldDirty: false,
+        shouldValidate: false
+      });
+      clearErrors("documents");
+      setDocumentChecklistError("");
+      setDocumentChecklistStatus(DOCUMENT_STATUS.IDLE);
       return;
     }
 
-    setIsLoadingDocuments(true);
+    setDocumentChecklistStatus(DOCUMENT_STATUS.LOADING);
+    setDocumentChecklistError("");
+    clearErrors("documents");
 
     try {
       const response = await api.post(
@@ -356,27 +396,31 @@ export default function MaterialReceiptsForm() {
         return;
       }
 
-      setDocuments((previousDocuments) =>
-        normalizeDocuments(
-          response.data.data,
-          previousDocuments
-        )
+      const previousDocuments = getValues("documents") ?? [];
+      const nextDocuments = normalizeDocuments(
+        response.data.data,
+        previousDocuments
       );
+
+      clearErrors("documents");
+      setDocumentChecklistError("");
+      setValue("documents", nextDocuments, {
+        shouldDirty: false,
+        shouldValidate: false
+      });
+      setDocumentChecklistStatus(DOCUMENT_STATUS.READY);
     } catch (error) {
       if (requestId !== documentRequestIdRef.current) {
         return;
       }
 
       console.error("Error loading material documents:", error);
-      alert(
+      setDocumentChecklistError(
         error.response?.data?.message ||
           error.message ||
           "Failed to load documents for the selected materials."
       );
-    } finally {
-      if (requestId === documentRequestIdRef.current) {
-        setIsLoadingDocuments(false);
-      }
+      setDocumentChecklistStatus(DOCUMENT_STATUS.ERROR);
     }
   };
 
@@ -558,40 +602,12 @@ export default function MaterialReceiptsForm() {
      DOCUMENT UPLOAD
   ===================================================== */
 
-  const handleUpload = (id, e) => {
-    const file = e.target.files?.[0];
-
-    if (!file) {
-      return;
-    }
-
-    setDocuments((prev) =>
-      prev.map((doc) =>
-        doc.id === id
-          ? {
-              ...doc,
-              file: file
-            }
-          : doc
-      )
-    );
-  };
-
-  /* =====================================================
-     DELETE DOCUMENT
-  ===================================================== */
-
-  const handleDeleteDocument = (id) => {
-    setDocuments((prev) =>
-      prev.map((doc) =>
-        doc.id === id
-          ? {
-              ...doc,
-              file: null
-            }
-          : doc
-      )
-    );
+  const handleDeleteDocument = (index) => {
+    setValue(`documents.${index}.file`, null, {
+      shouldDirty: true,
+      shouldTouch: true,
+      shouldValidate: false
+    });
   };
 
   /* =====================================================
@@ -602,7 +618,7 @@ export default function MaterialReceiptsForm() {
     if (isImporting) return;
 
     console.log("Material Receipt Data:", formData);
-    console.log("Documents:", documents);
+    console.log("Documents:", formData.documents);
 
     if (isEditMode) {
       console.log("Engineer Review:", reviewData);
@@ -625,7 +641,7 @@ export default function MaterialReceiptsForm() {
     const formData = getValues();
 
     console.log("Draft Data:", formData);
-    console.log("Draft Documents:", documents);
+    console.log("Draft Documents:", formData.documents);
 
     alert(
       isEditMode
@@ -642,6 +658,22 @@ export default function MaterialReceiptsForm() {
     navigate(-1);
   };
 
+  const isCreateChecklistUnavailable =
+    !isEditMode &&
+    hasSelectedMaterials &&
+    documentChecklistStatus !== DOCUMENT_STATUS.READY;
+  const checklistMessage =
+    documentChecklistError || errors.documents?.root?.message;
+
+  const handleFormSubmit = (event) => {
+    if (isCreateChecklistUnavailable) {
+      event.preventDefault();
+      return;
+    }
+
+    return handleSubmit(onSubmit)(event);
+  };
+
   return (
     <div className={`${styles.container} container-padding`}>
       <div className="card">
@@ -656,7 +688,7 @@ export default function MaterialReceiptsForm() {
         </div>
 
         <div className={`innerPage ${styles.materialReceiptFormInner}`}>
-          <form onSubmit={handleSubmit(onSubmit)}>
+          <form onSubmit={handleFormSubmit}>
             {/* =================================================
                 MATERIAL RECEIPT DETAILS
             ================================================= */}
@@ -1184,6 +1216,16 @@ export default function MaterialReceiptsForm() {
                     (Document requirement is as per Material Master
                     configuration)
                   </p>
+
+                  {checklistMessage && (
+                    <div
+                      id="document-checklist-error"
+                      className={styles.documentValidationError}
+                      role="alert"
+                    >
+                      {checklistMessage}
+                    </div>
+                  )}
                 </div>
 
                 <div
@@ -1223,23 +1265,39 @@ export default function MaterialReceiptsForm() {
                 </div>
               )}
 
-              <div className={styles.documentList} role="list">
-                {documents.length === 0 && !isLoadingDocuments ? (
-                  <div className={styles.documentEmptyState}>
-                    {hasSelectedMaterials
-                      ? "No checklist documents are configured for the selected materials."
-                      : "Select a material to load its document checklist."}
-                  </div>
-                ) : (
-                  documents.map((doc) => {
-                    const displayName = doc.name;
+              {documentChecklistStatus === DOCUMENT_STATUS.ERROR && (
+                <button
+                  type="button"
+                  className="btn btn-white"
+                  onClick={() =>
+                    refreshDocumentsForRows(
+                      getValues("materialRows") ?? []
+                    )
+                  }
+                >
+                  Retry
+                </button>
+              )}
 
-                    return (
-                      <div
-                        key={doc.id}
-                        className={styles.documentRow}
-                        role="listitem"
-                      >
+              {documentChecklistStatus !== DOCUMENT_STATUS.LOADING &&
+                documentChecklistStatus !== DOCUMENT_STATUS.ERROR && (
+                  <div className={styles.documentList} role="list">
+                    {documents.length === 0 && !isLoadingDocuments ? (
+                      <div className={styles.documentEmptyState}>
+                        {hasSelectedMaterials
+                          ? "No checklist documents are configured for the selected materials."
+                          : "Select a material to load its document checklist."}
+                      </div>
+                    ) : (
+                      documents.map((doc, index) => {
+                        const displayName = doc.name;
+
+                        return (
+                          <div
+                            key={doc.id}
+                            className={styles.documentRow}
+                            role="listitem"
+                          >
                       <FaRegFileAlt
                         className={styles.documentTypeIcon}
                         aria-hidden="true"
@@ -1287,7 +1345,7 @@ export default function MaterialReceiptsForm() {
                             <button
                               type="button"
                               className={styles.removeDocumentButton}
-                              onClick={() => handleDeleteDocument(doc.id)}
+                              onClick={() => handleDeleteDocument(index)}
                               aria-label={`Remove ${displayName}`}
                               title="Remove uploaded document"
                             >
@@ -1302,21 +1360,34 @@ export default function MaterialReceiptsForm() {
                               Upload {displayName}
                             </span>
 
-                            <input
-                              type="file"
-                              className={styles.visuallyHidden}
-                              onChange={(event) =>
-                                handleUpload(doc.id, event)
-                              }
+                            <Controller
+                              control={control}
+                              name={`documents.${index}.file`}
+                              render={({ field: documentFileField }) => (
+                                <input
+                                  type="file"
+                                  name={documentFileField.name}
+                                  ref={documentFileField.ref}
+                                  onBlur={documentFileField.onBlur}
+                                  className={styles.visuallyHidden}
+                                  aria-required={doc.mandatory}
+                                  onChange={(event) =>
+                                    documentFileField.onChange(
+                                      event.target.files?.[0] ?? null
+                                    )
+                                  }
+                                />
+                              )}
                             />
                           </label>
                         )}
                       </div>
-                      </div>
-                    );
-                  })
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
                 )}
-              </div>
               </section>
             </section>
 
@@ -1491,7 +1562,7 @@ export default function MaterialReceiptsForm() {
                 <button
                   type="submit"
                   className="btn btn-primary"
-                  disabled={isImporting}
+                  disabled={isImporting || isCreateChecklistUnavailable}
                 >
                   SUBMIT
                 </button>

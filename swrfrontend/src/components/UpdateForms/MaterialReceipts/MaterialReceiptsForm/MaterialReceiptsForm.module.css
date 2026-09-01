@@ -219,6 +219,12 @@
   line-height: 1.45;
 }
 
+.documentValidationError {
+  margin-top: 6px;
+  color: var(--color-red);
+  font-size: 13px;
+}
+
 .documentLegend {
   display: flex;
   align-items: center;

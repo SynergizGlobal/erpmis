@@ -55,6 +55,37 @@ const requiredMaterialRowSchema =
     quantity: quantitySchema
   });
 
+const documentChecklistItemSchema = z.object({
+  id: z.union([z.string(), z.number()]),
+  documentId: z.union([z.string(), z.number()]),
+  name: normalizedString,
+  mandatory: z.boolean(),
+  checklist: z.boolean(),
+  file: z.unknown().nullable().optional()
+});
+
+const createDocumentsSchema = (isEditMode) =>
+  z
+    .array(documentChecklistItemSchema)
+    .superRefine((documents, context) => {
+      if (isEditMode) {
+        return;
+      }
+
+      const hasMissingMandatoryDocument = documents.some(
+        (document) =>
+          document.mandatory === true && document.file == null
+      );
+
+      if (hasMissingMandatoryDocument) {
+        context.addIssue({
+          code: "custom",
+          path: ["root"],
+          message: "Please upload all mandatory documents."
+        });
+      }
+    });
+
 const isCompleteMaterialRow = (row) => {
   const materialCode = row.materialCode.trim();
   const unit = row.unit.trim();
@@ -97,5 +128,6 @@ export const createMaterialReceiptSchema = (isEditMode) =>
                 "At least one complete material detail is required.",
               path: ["root"]
             }
-          )
+          ),
+    documents: createDocumentsSchema(isEditMode)
   });
