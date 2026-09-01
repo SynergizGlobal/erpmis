@@ -84,14 +84,18 @@ public interface RFIEnclosureRepository extends JpaRepository<RFIEnclosure, Long
 
 	Optional<RFIEnclosure> findByIdAndUploadedBy(Long id, String uploadedBy);
 
-	@Query(value = "SELECT " +
-	        "id AS id, " +
-	        "encloser_name AS encloserName, " +
-	        "rfi_category::text AS rfiCategory " +
-	        "FROM rfi_enclosure_master " +
-	        "WHERE rfi_category::text = :rfiCategory",
+	@Query(value = "SELECT DISTINCT " +
+	        "rem.id AS id, " +
+	        "rem.encloser_name AS encloserName, " +
+	        "rem.rfi_category::text AS rfiCategory " +
+	        "FROM rfi_description rd " +
+	        "JOIN rfi_enclosure_master rem " +
+	        "  ON rem.id = ANY(string_to_array(rd.enclosure_id_fks, ',')::int[]) " +
+	        "WHERE rem.rfi_category::text = :rfiCategory " +
+	        "AND rd.rfi_description IN (:rfiDescription)",
 	        nativeQuery = true)
-	List<RfiEnclosureDTO> findEnclosureOptionsByCategory(@Param("rfiCategory") String rfiCategory);
+	List<RfiEnclosureDTO> findEnclosureOptionsByCategory(@Param("rfiCategory") String rfiCategory,
+	                                                       @Param("rfiDescription") List<String> rfiDescription);
 
 
 }

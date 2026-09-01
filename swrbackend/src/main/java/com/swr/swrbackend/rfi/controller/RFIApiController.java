@@ -156,8 +156,13 @@ public class RFIApiController {
 		return rfiService.getStructureTypeByContractId(contractId);
 	}
 	@GetMapping("/api/enclosures")
-	public ResponseEntity<?> getEnclosures(@RequestParam String rfiCategory) {
-	    return ResponseEntity.ok(rfiEnclosureService.getRfiEnclosures(rfiCategory));
+	public ResponseEntity<?> getEnclosures(
+	        @RequestParam String rfiCategory,
+	        @RequestParam List<String> rfiDescription) {
+
+	    return ResponseEntity.ok(
+	        rfiEnclosureService.getRfiEnclosures(rfiCategory, rfiDescription)
+	    );
 	}
 	@GetMapping("/structure")
 	public List<String> getStructureByStructureContractId(

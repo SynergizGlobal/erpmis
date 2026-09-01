@@ -6944,16 +6944,21 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 	        nativeQuery = true)
 	List<InspectionItemProjection> findAllItems();
  
- 
- @Query(value = "SELECT activity_name AS activityName, unit, scope, completed  " +
+ @Query(value = "SELECT activity_name AS activityName, unit, " +
+	        "ROUND(COALESCE(SUM(scope), 0)::numeric, 2) AS scope, " +
+	        "ROUND(COALESCE(SUM(completed), 0)::numeric, 2) AS completed " +
 	        "FROM vw_execution_stripchart_overview " +
 	        "WHERE structure_type = :structureType " +
-	        "AND from_chainage = :fromChainage AND to_chainage = :toChainage",
+	        "AND activity_name = CONCAT('Layer ', CAST(:layer AS text)) " +
+	        "AND from_chainage >= :fromChainage " +
+	        "AND to_chainage <= :toChainage " +
+	        "GROUP BY activity_name, unit",
 	        nativeQuery = true)
 	List<Object[]> findScopeAndCompletedForChainage(
 	        @Param("structureType") String structureType,
-	        @Param("fromChainage") Integer fromChainage,
-	        @Param("toChainage") Integer toChainage);
+	        @Param("layer") Integer layer,
+	        @Param("fromChainage") Double fromChainage,
+	        @Param("toChainage") Double toChainage);
 	
  
 

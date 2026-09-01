@@ -324,6 +324,19 @@ export default function WorkRFI() {
         clearRfiContext();
     }, []);
 
+    // Default "Date of Submission of RFI" to today's date so the disabled
+    // field's displayed value is actually persisted in form state (and thus
+    // sent to the backend on save) instead of only existing as a render-time
+    // fallback that was never written back into `form`.
+	useEffect(() => {
+	    if (form.rfiRequired !== "Yes") return;
+	    setForm(prev =>
+	        prev.dateOfSubmission
+	            ? prev
+	            : { ...prev, dateOfSubmission: new Date().toISOString().split("T")[0] }
+	    );
+	}, [form.rfiRequired]);
+
 	useEffect(() => {
 	    loadInitialData();
 
@@ -340,13 +353,53 @@ export default function WorkRFI() {
 	        })
 	        .catch(() => setContractorReps([]));
 
+
+	}, []);
+	
+	useEffect(() => {
+
+	    if (!form.selectedRfiDescriptions.length) {
+	        setEnclosures([]);
+	        return;
+	    }
+
+	    const selectedRfiDescriptionNames = form.selectedRfiDescriptions
+	        .map(idStr => {
+	            const match = rfiDescriptions.find((d, idx) => getRfiDescriptionId(d, idx) === idStr);
+	            return match ? (match.rfiDescription ?? match.description ?? match.name) : null;
+	        })
+	        .filter(Boolean);
+
+	    if (!selectedRfiDescriptionNames.length) {
+	        setEnclosures([]);
+	        return;
+	    }
+
 	    api.get(`${API_BASE_URL}/rfi/api/enclosures`, {
-	        params: { rfiCategory: "WORK" },
+	        params: {
+	            rfiCategory: "WORK",
+	            rfiDescription: selectedRfiDescriptionNames,
+	        },
+	        paramsSerializer: params =>
+	            Object.entries(params)
+	                .flatMap(([key, value]) =>
+	                    Array.isArray(value)
+	                        ? value.map(v => `${key}=${encodeURIComponent(v)}`)
+	                        : `${key}=${encodeURIComponent(value)}`
+	                )
+	                .join("&"),
 	        withCredentials: true,
 	    })
-	        .then(res => setEnclosures(Array.isArray(res.data) ? res.data : (res.data?.data || [])))
+	        .then(res =>
+	            setEnclosures(
+	                Array.isArray(res.data)
+	                    ? res.data
+	                    : (res.data?.data || [])
+	            )
+	        )
 	        .catch(() => setEnclosures([]));
-	}, []);
+
+	}, [form.selectedRfiDescriptions, rfiDescriptions]);
 
 
 	useEffect(() => {
@@ -913,10 +966,10 @@ export default function WorkRFI() {
 	    if (!form.structureType || !form.chainageFrom || !form.chainageTo || !form.layer) return;
 	    api.get(`${API_BASE_URL}/rfi/api/ajax/getScopeForChainageActivity`, {
 	        params: {
-	            structure_type: form.structureType,
-	            from_chainage: form.chainageFrom,
-	            to_chainage: form.chainageTo,
-	            layer: form.layer,
+				structure_type: form.structureType,
+				chainage_from: form.chainageFrom,
+				chainage_to: form.chainageTo,
+				layer: form.layer,
 	        },
 	        withCredentials: true,
 	    })
@@ -1132,15 +1185,15 @@ export default function WorkRFI() {
                 return;
             }
         }
-        if (!form.boqItemRequired) {
+/*        if (!form.boqItemRequired) {
             alert("Please select whether BOQ Item is required.");
             return;
         }
         if (form.boqItemRequired === "Yes" && !form.boqItem) {
             alert("Please select a BOQ Item.");
             return;
-        }
-        if (form.selectedEnclosures.length === 0) {
+        }*/
+        if (form.rfiRequired === "Yes" && form.selectedEnclosures.length === 0) {
             alert("Please select at least one Enclosure.");
             return;
         }
@@ -1524,7 +1577,7 @@ export default function WorkRFI() {
 							    <label>Date of Submission of RFI <Required /></label>
 							    <input
 							        type="date"
-							        value={form.dateOfSubmission || new Date().toISOString().split("T")[0]}
+							        value={form.dateOfSubmission}
 							        onChange={e => handleChange("dateOfSubmission", e.target.value)}
 							        disabled
 							    />
@@ -1553,75 +1606,34 @@ export default function WorkRFI() {
                     )}
                 </section>
 
-                <section className={styles.sectionBlock}>
-                    <div className={styles.boqRow}>
-                        <div className={styles.toggleField}>
-                            <label className={styles.toggleLabel}>BOQ Item <Required /></label>
-                            <div className={styles.toggleGroup}>
-                                <label className={styles.radioOption}>
-                                    <input
-                                        type="radio"
-                                        name="boqItemRequired"
-                                        checked={form.boqItemRequired === "Yes"}
-                                        onChange={() => handleChange("boqItemRequired", "Yes")}
-                                    />
-                                    Yes
-                                </label>
-                                <label className={styles.radioOption}>
-                                    <input
-                                        type="radio"
-                                        name="boqItemRequired"
-                                        checked={form.boqItemRequired === "No"}
-                                        onChange={() => handleChange("boqItemRequired", "No")}
-                                    />
-                                    No
-                                </label>
-                            </div>
-                        </div>
+				<section className={styles.sectionBlock}>
+				    {form.rfiRequired === "Yes" && (
+				        <div className={styles.formField}>
+				            <label>Enclosures <Required /></label>
+				            <TagMultiSelect
+				                options={enclosures.map(e => ({
+				                    key: getEnclosureId(e),
+				                    label: getEnclosureLabel(e),
+				                }))}
+				                selectedKeys={form.selectedEnclosures}
+				                onToggle={handleEnclosureCheck}
+				                onClearAll={clearAllEnclosures}
+				                placeholder="Select enclosures..."
+				                emptyLabel={enclosures.length === 0 ? "No enclosures available." : "All enclosures selected"}
+				            />
+				        </div>
+				    )}
 
-                        {form.boqItemRequired === "Yes" && (
-                            <div className={styles.formField}>
-                                <label>Select BOQ Item <Required /></label>
-                                <select
-                                    value={form.boqItem}
-                                    onChange={e => handleChange("boqItem", e.target.value)}
-                                >
-                                    <option value="">Select BOQ Item</option>
-                                    {boqItems.map(b => (
-                                        <option key={b.id} value={b.id}>
-                                            {b.name ?? b.boq_item_name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        )}
-                    </div>
-
-                    <div className={styles.formField}>
-                        <label>Enclosures <Required /></label>
-                        <TagMultiSelect
-                            options={enclosures.map(e => ({
-                                key: getEnclosureId(e),
-                                label: getEnclosureLabel(e),
-                            }))}
-                            selectedKeys={form.selectedEnclosures}
-                            onToggle={handleEnclosureCheck}
-                            onClearAll={clearAllEnclosures}
-                            placeholder="Select enclosures..."
-                            emptyLabel={enclosures.length === 0 ? "No enclosures available." : "All enclosures selected"}
-                        />
-                    </div>
-
-                    <div className={styles.formField}>
-                        <label>Description</label>
-                        <textarea
-                            placeholder="Add Description"
-                            value={form.description}
-                            onChange={e => handleChange("description", e.target.value)}
-                            rows={3}
-                        />
-                    </div>
-                </section>
+				    <div className={styles.formField}>
+				        <label>Description</label>
+				        <textarea
+				            placeholder="Add Description"
+				            value={form.description}
+				            onChange={e => handleChange("description", e.target.value)}
+				            rows={3}
+				        />
+				    </div>
+				</section>
 
                 <section className={styles.sectionBlock}>
                     <div className={styles.tableWrapper}>

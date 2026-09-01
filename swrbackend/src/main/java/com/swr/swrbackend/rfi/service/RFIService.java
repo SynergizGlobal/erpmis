@@ -160,7 +160,7 @@ public interface RFIService {
 	List<RfiDescriptionDTO> getRfiDescriptionsByCategory(String rfiCategory);
 	List<InspectionSubCategoryProjection> getMaterialsByIds(List<Integer> ids);
 
-	Map<String, Object> getScopeForChainageActivity(String structureType, Integer chainageFrom, Integer chainageTo, Integer layer);
+	Map<String, Object> getScopeForChainageActivity(String structureType, String chainageFrom, String chainageTo, Integer layer);
     
 	
 }
