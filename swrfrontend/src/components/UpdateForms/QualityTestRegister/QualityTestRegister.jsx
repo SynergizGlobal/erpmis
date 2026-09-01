@@ -3,6 +3,7 @@ import { FaEdit, FaSearch, FaFilter } from "react-icons/fa";
 import { CirclePlus } from "lucide-react";
 import styles from "./QualityTestRegister.module.css";
 import { useNavigate, Outlet, useLocation } from "react-router-dom";
+import CreateTestObligationModal from "./CreateTestObligationModal";
 
 /* =========================================================
    INITIAL FRONTEND DATA
@@ -162,26 +163,6 @@ const initialReceipts = [
 ];
 
 /* =========================================================
-   EMPTY FORM
-========================================================= */
-
-const emptyForm = {
-  obligationId: "",
-  project: "",
-  section: "",
-  contract: "",
-  material: "",
-  testName: "",
-  freqBasis: "",
-  generatedFrom: "",
-  obligationBasis: "",
-  triggers: "",
-  requiredByDate: "Pending Review",
-  engineerStatus: "Pending",
-  contractorStatus: ""
-};
-
-/* =========================================================
    COMPONENT
 ========================================================= */
 
@@ -193,7 +174,8 @@ export default function QualityTestRegister() {
        DATA
     ======================================================= */
 
-  const [receipts, setReceipts] = useState(initialReceipts);
+  const [receipts] = useState(initialReceipts);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   /* =======================================================
        FILTERS
@@ -219,22 +201,6 @@ export default function QualityTestRegister() {
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
   /* =======================================================
-       ADD POPUP
-    ======================================================= */
-
-  const [showAddPopup, setShowAddPopup] = useState(false);
-
-  const [newReceipt, setNewReceipt] = useState(emptyForm);
-
-  /* =======================================================
-       EDIT POPUP
-    ======================================================= */
-
-  const [showEditPopup, setShowEditPopup] = useState(false);
-
-  const [editReceipt, setEditReceipt] = useState(emptyForm);
-
-  /* =======================================================
        DROPDOWN VALUES
     ======================================================= */
 
@@ -253,28 +219,6 @@ export default function QualityTestRegister() {
   const materialOptions = useMemo(() => {
     return [...new Set(receipts.map((item) => item.material))];
   }, [receipts]);
-
-  /* =======================================================
-       RECEIPT ID GENERATOR
-    ======================================================= */
-
-  const generateReceiptId = () => {
-    const currentYear = new Date().getFullYear();
-
-    if (receipts.length === 0) {
-      return `MR-${currentYear}-0001`;
-    }
-
-    const numbers = receipts.map((item) => {
-      const parts = item.obligationId.split("-");
-
-      return Number(parts[parts.length - 1]) || 0;
-    });
-
-    const maxNumber = Math.max(...numbers);
-
-    return `MR-${currentYear}-${String(maxNumber + 1).padStart(4, "0")}`;
-  };
 
   /* =======================================================
        FILTER + SEARCH
@@ -361,80 +305,6 @@ export default function QualityTestRegister() {
   };
 
   /* =======================================================
-       OPEN ADD
-    ======================================================= */
-
-  const handleOpenAdd = () => {
-    setNewReceipt({
-      ...emptyForm,
-      obligationId: generateReceiptId(),
-      createdOn: new Date().toLocaleDateString("en-GB")
-    });
-
-    setShowAddPopup(true);
-  };
-
-  /* =======================================================
-       ADD FIELD CHANGE
-    ======================================================= */
-
-  const handleNewChange = (e) => {
-    const { name, value } = e.target;
-
-    setNewReceipt((prev) => ({
-      ...prev,
-      [name]: value
-    }));
-  };
-
-  /* =======================================================
-       ADD RECEIPT
-    ======================================================= */
-
-  const handleAddReceipt = (e) => {
-    e.preventDefault();
-
-    if (!newReceipt.project) {
-      alert("Please select Project.");
-      return;
-    }
-
-    if (!newReceipt.section) {
-      alert("Please select Section.");
-      return;
-    }
-
-    if (!newReceipt.contract) {
-      alert("Please select Contract.");
-      return;
-    }
-
-    if (!newReceipt.material) {
-      alert("Please select Material.");
-      return;
-    }
-
-    if (!newReceipt.freqBasis) {
-      alert("Please enter Quantity Received.");
-      return;
-    }
-
-    const record = {
-      ...newReceipt,
-      obligationId: generateReceiptId(),
-      createdOn: new Date().toLocaleDateString("en-GB")
-    };
-
-    setReceipts((prev) => [...prev, record]);
-
-    setShowAddPopup(false);
-
-    setNewReceipt(emptyForm);
-
-    setCurrentPage(Math.ceil((receipts.length + 1) / itemsPerPage));
-  };
-
-  /* =======================================================
        EDIT
     ======================================================= */
 
@@ -449,94 +319,8 @@ export default function QualityTestRegister() {
     );
   };
 
-  const handleView = (receipt) => {
-    navigate(
-      `materialreceiptsview/${encodeURIComponent(receipt.obligationId)}`,
-      {
-        state: {
-          receipt
-        }
-      }
-    );
-  };
-
-  const handleDelete = (receipt) => {
-    if (
-      window.confirm(
-        `Are you sure you want to delete record ${receipt.obligationId}?`
-      )
-    ) {
-      // Handle delete logic here
-      console.log("Delete record:", receipt.obligationId);
-      alert(`Record ${receipt.obligationId} deleted successfully!`);
-    }
-  };
-
-  /* =======================================================
-       EDIT CHANGE
-    ======================================================= */
-
-  const handleEditChange = (e) => {
-    const { name, value } = e.target;
-
-    setEditReceipt((prev) => ({
-      ...prev,
-      [name]: value
-    }));
-  };
-
-  /* =======================================================
-       SAVE EDIT
-    ======================================================= */
-
-  const handleSaveEdit = (e) => {
-    e.preventDefault();
-
-    setReceipts((prev) =>
-      prev.map((item) =>
-        item.obligationId === editReceipt.obligationId
-          ? {
-              ...editReceipt
-            }
-          : item
-      )
-    );
-
-    setShowEditPopup(false);
-  };
-
-  /* =======================================================
-       PAGE CHANGE
-    ======================================================= */
-
-  const goToPage = (page) => {
-    if (page < 1 || page > totalPages) {
-      return;
-    }
-
-    setCurrentPage(page);
-  };
-
-  /* =======================================================
-       STATUS CLASS
-    ======================================================= */
-
-  const getStatusClass = (status) => {
-    switch (status) {
-      case "Accepted":
-        return styles.statusAccepted;
-
-      case "Rejected":
-        return styles.statusRejected;
-
-      case "Pending Review":
-      default:
-        return styles.statusPending;
-    }
-  };
-
   const handleAdd = () => {
-    navigate("materialreceiptsform");
+    setIsCreateModalOpen(true);
   };
 
   const isMaterialReceiptForm = location.pathname.includes(
@@ -988,6 +772,11 @@ export default function QualityTestRegister() {
         </div>
       )}
       <Outlet />
+      {isCreateModalOpen && (
+        <CreateTestObligationModal
+          onClose={() => setIsCreateModalOpen(false)}
+        />
+      )}
     </div>
   );
 }
