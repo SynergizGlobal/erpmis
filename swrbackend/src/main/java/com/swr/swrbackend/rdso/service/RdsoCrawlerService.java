@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -29,7 +30,6 @@ import org.jsoup.nodes.TextNode;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -61,7 +61,6 @@ public class RdsoCrawlerService {
 	private static final String USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) SwrPmisRdsoCrawler/1.0";
 	private final AtomicBoolean active = new AtomicBoolean(false);
 	private final ObjectMapper objectMapper;
-	private final JdbcTemplate jdbc;
 
 	public RdsoCrawlerService(RdsoCrawlerRunRepository runs, RdsoCategoryRepository categories,
 			RdsoSubheadRepository subheads, RdsoDrawingRepository drawings, RdsoFileRepository files,
@@ -75,9 +74,7 @@ public class RdsoCrawlerService {
 			@Value("${rdso.crawler.file-workers:6}") int fileWorkers,
 			@Value("${rdso.crawler.skip-postback:false}") boolean skipPostback,
 			@Value("${rdso.crawler.download-files:true}") boolean downloadFiles,
-			@Value("${rdso.crawler.max-response-bytes:104857600}") int maxBytes, ObjectMapper objectMapper,
-			JdbcTemplate jdbc) {
-		this.jdbc = jdbc;
+			@Value("${rdso.crawler.max-response-bytes:104857600}") int maxBytes, ObjectMapper objectMapper) {
 		this.runs = runs;
 		this.categories = categories;
 		this.subheads = subheads;
@@ -184,19 +181,32 @@ public class RdsoCrawlerService {
 
 	private static final String PHASE_FILES = "{\"phase\":\"files\"}";
 
-	@Transactional
+	/**
+	 * Deliberately NOT {@code @Transactional}: {@code runs.save(run)} commits on
+	 * its own, and the async {@link #execute} task below must never start before
+	 * that commit is visible - if it did, {@code execute}'s {@code findById}
+	 * would miss the row, blow up on an unwatched pool thread and leave
+	 * {@link #active} stuck true (wedging the crawler until the next restart).
+	 * The {@link #active} CAS is the real "one run at a time" guard.
+	 */
 	public RdsoCrawlerRun queue(String userId, String mode) {
 		if (runs.existsByStatusIn(List.of("QUEUED", "RUNNING")) || !active.compareAndSet(false, true))
 			throw new IllegalStateException("An RDSO crawler run is already active");
-		var run = new RdsoCrawlerRun();
-		run.setStatus("QUEUED");
-		run.setExecutionMode(mode == null ? "MANUAL" : mode);
-		run.setInitiatedBy(userId);
-		run.setQueuedAt(Instant.now());
-		run = runs.save(run);
-		final Long id = run.getId();
-		CompletableFuture.runAsync(() -> execute(id));
-		return run;
+		try {
+			var run = new RdsoCrawlerRun();
+			run.setStatus("QUEUED");
+			run.setExecutionMode(mode == null ? "MANUAL" : mode);
+			run.setInitiatedBy(userId);
+			run.setQueuedAt(Instant.now());
+			run = runs.save(run);
+			final Long id = run.getId();
+			CompletableFuture.runAsync(() -> execute(id));
+			return run;
+		} catch (RuntimeException e) {
+			// The row never got saved / scheduled - don't hold the lock.
+			active.set(false);
+			throw e;
+		}
 	}
 
 	/**
@@ -209,7 +219,6 @@ public class RdsoCrawlerService {
 	 */
 	@EventListener(ApplicationReadyEvent.class)
 	public void recoverInterruptedRuns() {
-		syncSchema();
 		List<RdsoCrawlerRun> stuck;
 		try {
 			stuck = runs.findByStatusInOrderByIdDesc(List.of("QUEUED", "RUNNING"));
@@ -235,37 +244,20 @@ public class RdsoCrawlerService {
 	}
 
 	/**
-	 * The RDSO tables are managed by hand (hibernate.hbm2ddl.auto=none), so a
-	 * new entity column shipped by the app is missing until a DBA runs the
-	 * ALTER - and every crawler screen then 500s with
-	 * "column ... does not exist". These statements are all
-	 * {@code ADD COLUMN IF NOT EXISTS} (idempotent, additive, safe to re-run),
-	 * so applying them on startup keeps the schema in step with the code
-	 * without a migration tool. Add a line here whenever an RDSO entity gains a
-	 * column; drop old lines once the column is everywhere.
-	 */
-	private void syncSchema() {
-		String[] ddl = {
-				"alter table rdso_crawler_run add column if not exists missing_files integer not null default 0" };
-		for (String sql : ddl) {
-			try {
-				jdbc.execute(sql);
-			} catch (Exception e) {
-				// A DBA-locked column or a permissions issue - log and carry on;
-				// the feature that needs the column will surface the real error.
-				System.err.println("RDSO schema sync skipped [" + sql + "]: " + e.getMessage());
-			}
-		}
-	}
-
-	/**
 	 * Runs on a background thread (see {@link #queue}). Deliberately NOT
 	 * {@code @Transactional}: each {@code repository.save(...)} commits on its
 	 * own so the category tree, counters and log tail become visible in the UI
 	 * as the crawl progresses, instead of only at the very end.
 	 */
 	public void execute(Long runId) {
-		var run = runs.findById(runId).orElseThrow();
+		var found = runs.findById(runId);
+		if (found.isEmpty()) {
+			// The run row is gone (deleted, or a commit race). Never leave the
+			// single-run lock held for a crawl that will never happen.
+			active.set(false);
+			return;
+		}
+		var run = found.get();
 		boolean resume = "RUNNING".equals(run.getStatus()) && PHASE_FILES.equals(run.getMetadata());
 		try {
 			run.setStatus("RUNNING");
@@ -312,7 +304,7 @@ public class RdsoCrawlerService {
 	 * </ol>
 	 */
 	private void crawl(RdsoCrawlerRun run, ArrayNode catalog, boolean resume) throws Exception {
-		Map<Long, ObjectNode> catalogRows = new java.util.concurrent.ConcurrentHashMap<>();
+		Map<Long, ObjectNode> catalogRows = new ConcurrentHashMap<>();
 		Queue<DrawingRef> drawingRefs = new ConcurrentLinkedQueue<>();
 
 		if (resume) {
