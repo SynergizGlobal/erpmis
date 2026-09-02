@@ -6,11 +6,7 @@
   margin: 0;
 }
 
-/* Section number used beside:
-   1 Material Receipt Details
-   2 Documents Checklist
-   3 Engineer Review
-*/
+/* Section number used beside form sections */
 
 .sectionNumber {
   width: 18px;
@@ -28,14 +24,10 @@
   font-weight: 700;
 }
 
-.sectionHint {
-  display: block;
-  margin-top: -4px;
-  margin-left: 27px;
-  margin-bottom: 5px;
-
-  color: var(--secondary-text);
-  font-size: 10px;
+.sectionHeading {
+  color: var(--primary-color);
+  font-size: 20px;
+  font-weight: 700;
 }
 
 /* Quantity + Unit */
@@ -50,51 +42,351 @@
   min-width: 0;
 }
 
-/* Document icon */
+/* Material details */
 
-.documentIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-
-  width: 18px;
-  height: 18px;
-
-  margin-right: 5px;
-
-  color: var(--secondary-blue);
-  font-size: 12px;
+.receiptDetailsSection,
+.materialDetailsSection {
+  margin: 18px 0;
+  padding: 22px 26px;
+  border: 1px solid var(--borders-cards);
+  border-radius: 9px;
+  background: var(--white);
 }
 
-/* Upload button */
+.receiptDetailsSection > .sectionHeading,
+.materialDetailsSection > .sectionHeading {
+  margin: 0 0 12px;
+}
 
-.uploadBtn {
+.materialActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.materialTable {
+  width: 100%;
+  min-width: 1100px;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.scrollableMaterialTable {
+  width: 100%;
+  min-width: 0;
+  max-height: 356px;
+  overflow-x: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.scrollableMaterialTable .materialTable thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--table-header-background);
+  color: var(--table-header-text);
+  box-shadow: 0 1px 0 var(--table-borders);
+}
+
+.scrollableMaterialTable .materialTable tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: var(--table-even-rows);
+  box-shadow: 0 -1px 0 var(--table-borders);
+}
+
+.materialTable th {
+  white-space: nowrap;
+}
+
+.materialTable td {
+  min-width: 145px;
+}
+
+.materialTable tbody td {
+  vertical-align: top;
+}
+
+.materialTable tbody td:first-child,
+.materialTable tbody td:last-child {
+  vertical-align: middle;
+}
+
+.materialTable .serialColumn,
+.materialTable td:first-child {
+  min-width: 65px;
+  width: 65px;
+}
+
+.materialTable .unitColumn {
+  min-width: 105px;
+  width: 105px;
+}
+
+.materialTable .quantityColumn {
+  min-width: 130px;
+  width: 130px;
+}
+
+.materialTable .actionColumn,
+.materialTable td:last-child {
+  min-width: 80px;
+  width: 80px;
+}
+
+.materialControl {
+  width: 100%;
+  min-width: 0;
+}
+
+.materialTable tbody .materialControl {
+  height: 36px;
+  padding: 4px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--primary-text);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.materialTable tbody select.materialControl {
+  padding-right: 24px;
+}
+
+.materialTable tbody .materialControl[aria-invalid="true"] {
+  border-bottom-color: var(--color-red);
+}
+
+.materialValidationError {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-red) !important;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.disabledAction:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.totalRow {
+  background: var(--table-even-rows);
+  font-weight: 600;
+}
+
+/* Document checklist */
+
+.documentChecklist {
+  margin: 22px 0 0;
+  padding: 18px 0 0;
+  border: 0;
+  border-top: 1px solid var(--table-borders);
+  border-radius: 0;
+  background: transparent;
+}
+
+.documentChecklistHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+
+.documentChecklistIntro {
+  min-width: 0;
+}
+
+.documentSubsectionHeading {
+  margin: 0 0 5px;
+  color: var(--primary-color);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.documentChecklistIntro p {
+  margin: 0;
+  color: var(--secondary-text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.documentValidationError {
+  margin-top: 6px;
+  color: var(--color-red);
+  font-size: 13px;
+}
+
+.documentLegend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--secondary-text);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.documentList {
+  overflow: hidden;
+  border: 1px solid var(--borders-cards);
+  border-radius: 8px;
+}
+
+.documentLoadingState {
+  margin-bottom: 8px;
+  color: var(--secondary-text);
+  font-size: 13px;
+}
+
+.documentEmptyState {
+  padding: 22px 20px;
+  color: var(--secondary-text);
+  font-size: 13px;
+  text-align: center;
+}
+
+.documentRow {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--table-borders);
+  background: var(--white);
+}
+
+.documentRow:last-child {
+  border-bottom: 0;
+}
+
+.documentTypeIcon {
+  align-self: center;
+  justify-self: center;
+  color: var(--primary-blue);
+  font-size: 26px;
+}
+
+.documentDetails {
+  min-width: 0;
+}
+
+.documentName {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  color: var(--primary-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.documentNameText,
+.documentFileName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.documentNameText {
+  min-width: 0;
+}
+
+.documentFileName {
+  margin-top: 4px;
+  color: var(--success);
+  font-size: 13px;
+}
+
+.documentActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  width: 76px;
+  flex-shrink: 0;
+}
+
+.mandatoryMark {
+  flex-shrink: 0;
+  color: var(--color-red);
+  font-weight: 700;
+}
+
+.documentStatus,
+.uploadDocumentButton,
+.removeDocumentButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
 
-  gap: 5px;
+.uploadedIcon {
+  color: var(--success);
+  font-size: 23px;
+}
 
-  min-width: 65px;
-  height: 26px;
+.notUploadedIcon,
+.uploadDocumentButton {
+  color: var(--secondary-text);
+  font-size: 23px;
+}
 
-  padding: 0 8px;
-
-  border: 1px solid var(--borders-inputs);
-  border-radius: 3px;
-
-  background: var(--white);
-  color: var(--secondary-blue);
-
-  font-size: 10px;
-  font-weight: 600;
-
+.uploadDocumentButton {
+  padding: 5px;
+  border-radius: 4px;
   cursor: pointer;
 }
 
-.uploadBtn:hover {
-  background: var(--table-hover);
-  border-color: var(--accent-blue);
+.uploadDocumentButton:hover {
+  color: var(--accent-blue);
+}
+
+.removeDocumentButton {
+  padding: 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--secondary-text);
+  cursor: pointer;
+}
+
+.removeDocumentButton:hover {
+  color: var(--railway-red);
+}
+
+.uploadDocumentButton:focus-within,
+.removeDocumentButton:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: -1px;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Pending badge */
@@ -112,211 +404,6 @@
   font-size: 9px;
   font-weight: 600;
 }
-/* =====================================================
-   EDIT MODE DOCUMENT CHECKLIST
-===================================================== */
-
-.editDocumentsGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 8px;
-  margin-bottom: 18px;
-}
-
-
-/* =====================================================
-   DOCUMENT CARD
-===================================================== */
-
-.documentCard {
-  border: 1px solid var(--borders-cards);
-  background: var(--white);
-  border-radius: 6px;
-  padding: 10px 12px;
-  min-height: 105px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  box-shadow: var(--shadows-cards);
-}
-
-
-/* =====================================================
-   CARD HEADER
-===================================================== */
-
-.documentCardHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-
-.documentCardTitle {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--primary-text);
-  line-height: 1.3;
-}
-
-
-.documentIcon {
-  color: var(--secondary-blue);
-  font-size: 13px;
-  flex-shrink: 0;
-}
-
-
-/* =====================================================
-   REQUIRED / OPTIONAL
-===================================================== */
-
-.requiredBadge,
-.optionalBadge {
-  font-size: 9px;
-  padding: 3px 7px;
-  border-radius: 10px;
-  white-space: nowrap;
-}
-
-
-.requiredBadge {
-  background: #EEF5FF;
-  color: var(--accent-blue);
-}
-
-
-.optionalBadge {
-  background: #F1F5F9;
-  color: var(--secondary-text);
-}
-
-
-/* =====================================================
-   DESCRIPTION
-===================================================== */
-
-.documentCardDescription {
-  font-size: 11px;
-  color: var(--secondary-text);
-  margin-top: 5px;
-  line-height: 1.35;
-}
-
-
-/* =====================================================
-   UPLOAD AREA
-===================================================== */
-
-.documentUploadArea {
-  margin-top: 8px;
-  display: flex;
-  justify-content: flex-end;
-}
-
-
-.editUploadBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border: 1px solid var(--borders-inputs);
-  border-radius: 4px;
-  background: var(--white);
-  color: var(--secondary-blue);
-  font-size: 10px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: 0.2s ease;
-}
-
-
-.editUploadBtn:hover {
-  background: var(--table-hover);
-  border-color: var(--inner-card-border);
-}
-
-
-/* =====================================================
-   UPLOADED FILE
-===================================================== */
-
-.uploadedFile {
-  margin-top: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 5px 7px;
-  background: #F8FAFC;
-  border: 1px solid var(--borders-cards);
-  border-radius: 4px;
-}
-
-
-.uploadedFileInfo {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-
-.fileSuccess {
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--success);
-  color: var(--white);
-  font-size: 10px;
-  font-weight: bold;
-  flex-shrink: 0;
-}
-
-
-.fileName {
-  font-size: 10px;
-  color: var(--secondary-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-
-.deleteDocumentBtn {
-  border: none;
-  background: transparent;
-  color: var(--secondary-text);
-  cursor: pointer;
-  padding: 3px;
-  flex-shrink: 0;
-}
-
-
-.deleteDocumentBtn:hover {
-  color: var(--railway-red);
-}
-
-
-/* =====================================================
-   RESPONSIVE
-===================================================== */
-
-@media (max-width: 1000px) {
-
-  .editDocumentsGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-}
 
 /* Mobile */
 
@@ -327,11 +414,39 @@
 }
 
 
-@media (max-width: 650px) {
-
-  .editDocumentsGrid {
-    grid-template-columns: 1fr;
+@media (max-width: 768px) {
+  .receiptDetailsSection,
+  .materialDetailsSection {
+    padding: 16px 12px;
   }
 
+  .documentChecklist {
+    margin-top: 18px;
+    padding-top: 14px;
+  }
+
+  .documentChecklistHeader {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .documentLegend {
+    gap: 14px;
+  }
+
+  .documentRow {
+    grid-template-columns: 30px minmax(0, 1fr) 68px;
+    gap: 10px;
+    min-height: 64px;
+    padding: 9px 12px;
+  }
+
+  .documentTypeIcon {
+    font-size: 22px;
+  }
+
+  .documentActions {
+    width: 68px;
+  }
 }
 

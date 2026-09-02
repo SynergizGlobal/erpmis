@@ -2140,45 +2140,45 @@ public class DesignRepository implements IDesignRepo {
 		}
 	
 	
-		@Override
+	@Override
 		public boolean saveDesignDataUploadFile(Design design) throws Exception {
-			boolean flag = false;
-			TransactionDefinition def = new DefaultTransactionDefinition();
-			TransactionStatus status = transactionManager.getTransaction(def);
-			String design_data_id = null;		
-			try {
-				NamedParameterJdbcTemplate template = new NamedParameterJdbcTemplate(dataSource);			 
-				String qry = "INSERT INTO design_data"
-						+ "(uploaded_file, status, remarks, uploaded_by_user_id_fk, uploaded_on) "
-						+ "VALUES "
-						+ "( :uploaded_file, :status, :remarks, :uploaded_by_user_id_fk,CURRENT_TIMESTAMP)";	
-				BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(design);		 
-				KeyHolder keyHolder = new GeneratedKeyHolder();
-			    int count = template.update(qry, paramSource, keyHolder);
-				if(count > 0) {
-					design_data_id = String.valueOf(keyHolder.getKey().intValue());
-					design.setDesign_data_id(design_data_id);
-					flag = true;
-					
-					MultipartFile file = design.getDesignFile();
-					if (null != file && !file.isEmpty() && file.getSize() > 0){
-						String saveDirectory = CommonConstants.DESIGN_UPLOADED_FILE_SAVING_PATH ;
-						String fileName = design_data_id + "_" +file.getOriginalFilename();
-						FileUploads.singleFileSaving(file, saveDirectory, fileName);
-						
-						design.setUploaded_file(fileName);
-						String updateQry = "UPDATE design_data set uploaded_file= :uploaded_file where design_data_id= :design_data_id ";
-						BeanPropertySqlParameterSource paramSource1 = new BeanPropertySqlParameterSource(design);		
-						template.update(updateQry, paramSource1);
-					}
-				}
-				transactionManager.commit(status);
-			}catch(Exception e){ 
-				transactionManager.rollback(status);
-				throw new Exception(e);
-			}
-			return flag;
+		    boolean flag = false;
+		    TransactionDefinition def = new DefaultTransactionDefinition();
+		    TransactionStatus status = transactionManager.getTransaction(def);
+		    try {
+		        NamedParameterJdbcTemplate template = new NamedParameterJdbcTemplate(dataSource);			 
+		        String qry = "INSERT INTO design_data"
+		                + "(uploaded_file, status, remarks, uploaded_by_user_id_fk, uploaded_on) "
+		                + "VALUES "
+		                + "( :uploaded_file, :status, :remarks, :uploaded_by_user_id_fk,CURRENT_TIMESTAMP)";	
+		        BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(design);		 
+		        KeyHolder keyHolder = new GeneratedKeyHolder();
+		        int count = template.update(qry, paramSource, keyHolder, new String[]{"design_data_id"}); // <- fix: explicit key column
+		        if(count > 0) {
+		            String design_data_id = String.valueOf(keyHolder.getKey().intValue());
+		            design.setDesign_data_id(design_data_id);
+		            flag = true;
+		            
+		            MultipartFile file = design.getDesignFile();
+		            if (null != file && !file.isEmpty() && file.getSize() > 0){
+		                String saveDirectory = CommonConstants.DESIGN_UPLOADED_FILE_SAVING_PATH;
+		                String fileName = design_data_id + "_" + file.getOriginalFilename();
+		                FileUploads.singleFileSaving(file, saveDirectory, fileName);
+		                
+		                design.setUploaded_file(fileName);
+		                String updateQry = "UPDATE design_data set uploaded_file= :uploaded_file where design_data_id= :design_data_id ";
+		                BeanPropertySqlParameterSource paramSource1 = new BeanPropertySqlParameterSource(design);		
+		                template.update(updateQry, paramSource1);
+		            }
+		        }
+		        transactionManager.commit(status);
+		    } catch (Exception e) {
+		        transactionManager.rollback(status);
+		        throw new Exception(e);
+		    }
+		    return flag;
 		}
+		
 	
 		@Override
 		public List<Design> getDesignUploadsList(Design obj) throws Exception {
@@ -3574,7 +3574,7 @@ public class DesignRepository implements IDesignRepo {
 //---------------------------------------------------------------------------------------------------------------------------		
 
 		@Override
-		public Map<String, Integer> uploadDesignsFromExcel(MultipartFile file) throws Exception {
+		public Map<String, Integer> uploadDesignsFromExcel(MultipartFile file, String userId) throws Exception {
 		    int designsInserted = 0;
 		    int designsUpdated = 0;
 		    int statusRowsInserted = 0;
@@ -3599,9 +3599,6 @@ public class DesignRepository implements IDesignRepo {
 		        // ===== Sheet 1: Design =====
 		        if (designSheet != null) {
 		            Map<String, Integer> h = buildSimpleHeaderMap(designSheet, formatter, 0);
-		            // Detect which file this is: export writes "SWRPMISDrawingno." in col 0,
-		            // the fresh template writes "Sl.No" in col 0. Either header may be present;
-		            // read whichever exists so both file types work through the same parser.
 		            boolean hasSlNoCol = h.containsKey("Sl.No");
 		            boolean hasSeqIdCol = h.containsKey("SWRPMISDrawingno.");
 
@@ -3663,6 +3660,16 @@ public class DesignRepository implements IDesignRepo {
 		                    designsUpdated++;
 		                    designIdBySlNo.put(slNo.trim(), existingDesignId);
 		                    designIdBySeqId.put(seqId.trim(), existingDesignId);
+		                    try {
+		                        Design logObj = new Design();
+		                        logObj.setStatus("Success");
+		                        logObj.setRemarks("Design " + seqId + " updated successfully.");
+		                        logObj.setUploaded_by_user_id_fk(userId);
+		                        logObj.setUploaded_file(file.getOriginalFilename());
+		                        saveDesignDataUploadFile(logObj);
+		                    } catch (Exception logEx) {
+		                        logEx.printStackTrace();
+		                    }
 		                } else {
 		                	 System.out.println("🔍 DEBUG projectCell=[" + projectCell + "] stripped projectId=[" + projectId + "] d.project_id_fk=[" + d.getProject_id_fk() + "]");
 		                	    String newSeqId = getAutoGeneratedDesignId(d);
@@ -3681,17 +3688,21 @@ public class DesignRepository implements IDesignRepo {
 		                    designsInserted++;
 		                    designIdBySlNo.put(slNo.trim(), newDesignId);
 		                    designIdBySeqId.put(newSeqId.trim(), newDesignId);
+		                    try {
+		                        Design logObj = new Design();
+		                        logObj.setStatus("Success");
+		                        logObj.setRemarks("Design " + newSeqId + " added successfully.");
+		                        logObj.setUploaded_by_user_id_fk(userId);
+		                        logObj.setUploaded_file(file.getOriginalFilename());
+		                        saveDesignDataUploadFile(logObj);
+		                    } catch (Exception logEx) {
+		                        logEx.printStackTrace(); // don't let a logging failure break the row's own commit
+		                    }
 		                }
 		            }
 		        }
 
 		        // ===== Sheet 2: Design Status =====
-		        // Export writes "Design Sequence Id" in col 0 — link via designIdBySeqId (works for
-		        // every exported row, since they all have a real seqId already).
-		        // Template writes "Sl.No" in col 0 — link via designIdBySlNo (needed for fresh inserts,
-		        // which have no seqId yet at the time this sheet is being parsed... actually they DO
-		        // by now, since the Design sheet loop above already generated one — but Sl.No is what
-		        // the person filling the sheet actually typed, so that's the reliable key here).
 		        if (statusSheet != null && (!designIdBySlNo.isEmpty() || !designIdBySeqId.isEmpty())) {
 		            Map<String, Integer> h = buildSimpleHeaderMap(statusSheet, formatter, 0);
 		            boolean statusHasSlNoCol = h.containsKey("Sl.No");
@@ -3898,6 +3909,24 @@ public class DesignRepository implements IDesignRepo {
 		        return null;
 		    }
 		}
+
+
+		public String getSubmitterEmail(String designId) {
+
+		    String sql = """
+		        SELECT u.email_id
+		        FROM design_status s
+		        INNER JOIN "user" u
+		            ON u.user_id = s.submitted_by_official
+		        WHERE s.design_id_fk = ?
+		        LIMIT 1
+		        """;
+
+		    return jdbcTemplate.queryForObject(
+		        sql,
+		        String.class,
+		        Long.valueOf(designId)
+		    );
+		}
 		
 }
-

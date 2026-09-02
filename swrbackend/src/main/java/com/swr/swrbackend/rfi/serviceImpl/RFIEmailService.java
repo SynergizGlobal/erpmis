@@ -3,8 +3,10 @@ package com.swr.swrbackend.rfi.serviceImpl;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.swr.swrbackend.rfi.dto.UserNameEmailProjection;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.entity.RfiValidation;
+import com.swr.swrbackend.rfi.repository.RfiValidationRepository;
 import com.swr.swrbackend.rfi.service.EmailSenderService;
 
 @Service("rfiEmailService")
@@ -12,20 +14,38 @@ public class RFIEmailService {
 
     @Autowired
     private EmailSenderService emailSenderService;
-
+    
+    @Autowired
+    private RfiValidationRepository validationRepo;
+    
+    
     public void sendValidationMail(RFI rfi, RfiValidation validation) {
 
-        String to = rfi.getEmailUser();
+        String creatorUserId = rfi.getCreatedByUserId();
 
-        if (to == null || to.isBlank()) {
-            throw new RuntimeException("No contractor email for RFI ID: " + rfi.getId());
+        UserNameEmailProjection creator =
+        		validationRepo.getCreatorNameAndEmailId(creatorUserId);
+
+        // No user found
+        if (creator == null) {
+            return;
         }
 
-        String contractorName = (rfi.getCreatedBy() != null && !rfi.getCreatedBy().isBlank())
-                ? rfi.getCreatedBy()
-                : "Contractor";
+        String to = creator.getEmailId();
 
-        String subject = "RFI Validation Update - RFI ID: " + rfi.getRfi_Id();
+        // No email -> don't send
+        if (to == null || to.isBlank()) {
+            return;
+        }
+
+        String creatorName = creator.getUserName();
+
+        if (creatorName == null || creatorName.isBlank()) {
+            creatorName = "User";
+        }
+
+        String subject =
+                "RFI Validation Update - RFI ID: " + rfi.getRfi_Id();
 
         String body = String.format(
                 "Dear %s,<br><br>" +
@@ -34,7 +54,8 @@ public class RFIEmailService {
                 "<b>Remarks:</b> %s<br><br>" +
                 "<b>Comment:</b> %s<br><br>" +
                 "Regards,<br>SWR Team",
-                contractorName,
+
+                creatorName,
                 rfi.getRfi_Id(),
                 validation.getEnumValidation(),
                 validation.getRemarks(),

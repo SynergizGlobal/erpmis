@@ -26,6 +26,13 @@
     display: inline-block;
 }
 
+.required {
+    color: #DC2626;
+    font-size: 16px;
+    font-weight: 700;
+    margin-left: 2px;
+}
+
 /* ── field grids ── */
 
 .grid {

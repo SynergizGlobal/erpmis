@@ -20,6 +20,8 @@ import com.swr.swrbackend.rfi.dto.RFI_DTO;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.service.RFIService;
 
+import jakarta.servlet.http.HttpSession;
+
 @RestController
 @RequestMapping("/rfi/api")
 public class RFICategoryController {
@@ -29,8 +31,12 @@ public class RFICategoryController {
 
     // ---------- Work RFI ----------
     @PostMapping("/workRfi/create")
-    public ResponseEntity<?> createWork(@RequestBody RFI_DTO dto) {
+    public ResponseEntity<?> createWork(@RequestBody RFI_DTO dto,HttpSession session) {
         try {
+        	
+       	    String userId = (String) session.getAttribute("userId");  
+       	    dto.setCreatedByUserId(userId);
+       	    
             return ResponseEntity.ok(rfiService.create(dto, RfiCategory.WORK));
         } catch (Exception e) {
             e.printStackTrace();
@@ -39,12 +45,43 @@ public class RFICategoryController {
     }
 
     @GetMapping("/workRfi/list")
-    public ResponseEntity<?> listWork() {
+    public ResponseEntity<?> listWork(
+            HttpSession session) {
+
         try {
-            return ResponseEntity.ok(rfiService.getAllByCategory(RfiCategory.WORK));
+
+            String userId =
+                    (String) session.getAttribute("userId");
+
+            String userRole =
+                    (String) session.getAttribute("userRoleNameFk");
+
+            String userType =
+                    (String) session.getAttribute("userTypeFk");
+
+            String userDepartment =
+                    (String) session.getAttribute("departmentFk");
+
+            return ResponseEntity.ok(
+                    rfiService.getRfiCategoryBasedList(
+                            RfiCategory.WORK,
+                            userId,
+                            userRole,
+                            userType,
+                            userDepartment
+                    )
+            );
+
         } catch (Exception e) {
+
             e.printStackTrace();
-            return ResponseEntity.status(500).body("Error while fetching Work RFIs: " + e.getMessage());
+
+            return ResponseEntity
+                    .status(500)
+                    .body(
+                        "Error while fetching Work RFIs: "
+                        + e.getMessage()
+                    );
         }
     }
     
@@ -86,6 +123,20 @@ public class RFICategoryController {
             e.printStackTrace();
             return ResponseEntity.status(500).body("Error while fetching inspection types: " + e.getMessage());
         }
+    } 
+    
+    @GetMapping("/ajax/getScopeForChainageActivity")
+    public ResponseEntity<?> getScopeForChainageActivity(
+            @RequestParam("structure_type") String structureType,
+            @RequestParam("chainage_from") String chainageFrom,
+            @RequestParam("chainage_to") String chainageTo,
+            @RequestParam("layer") Integer layer) {
+        try {
+            return ResponseEntity.ok(rfiService.getScopeForChainageActivity(structureType, chainageFrom, chainageTo, layer));
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).body("Error while getting scope details: " + e.getMessage());
+        }
     }   
     
     @GetMapping("/ajax/getLayerRangeForStructureType")
@@ -125,8 +176,10 @@ public class RFICategoryController {
 
     // ---------- Material RFI ----------
     @PostMapping("/materialRfi/create")
-    public ResponseEntity<?> createMaterial(@RequestBody RFI_DTO dto) {
+    public ResponseEntity<?> createMaterial(@RequestBody RFI_DTO dto,HttpSession session) {
         try {
+       	    String userId = (String) session.getAttribute("userId");  
+       	    dto.setCreatedByUserId(userId);
             return ResponseEntity.ok(rfiService.create(dto, RfiCategory.MATERIAL));
         } catch (Exception e) {
             e.printStackTrace();
@@ -135,12 +188,43 @@ public class RFICategoryController {
     }
 
     @GetMapping("/materialRfi/list")
-    public ResponseEntity<?> listMaterial() {
+    public ResponseEntity<?> listMaterial(
+            HttpSession session) {
+
         try {
-            return ResponseEntity.ok(rfiService.getAllByCategory(RfiCategory.MATERIAL));
+
+            String userId =
+                    (String) session.getAttribute("userId");
+
+            String userRole =
+                    (String) session.getAttribute("userRoleNameFk");
+
+            String userType =
+                    (String) session.getAttribute("userTypeFk");
+
+            String userDepartment =
+                    (String) session.getAttribute("departmentFk");
+
+            return ResponseEntity.ok(
+                    rfiService.getRfiCategoryBasedList(
+                            RfiCategory.MATERIAL,
+                            userId,
+                            userRole,
+                            userType,
+                            userDepartment
+                    )
+            );
+
         } catch (Exception e) {
+
             e.printStackTrace();
-            return ResponseEntity.status(500).body("Error while fetching Material RFIs: " + e.getMessage());
+
+            return ResponseEntity
+                    .status(500)
+                    .body(
+                        "Error while fetching Material RFIs: "
+                        + e.getMessage()
+                    );
         }
     }
 
@@ -171,8 +255,12 @@ public class RFICategoryController {
 
     // ---------- Quality RFI ----------
     @PostMapping("/qualityRfi/create")
-    public ResponseEntity<?> createQuality(@RequestBody RFI_DTO dto) {
+    public ResponseEntity<?> createQuality(@RequestBody RFI_DTO dto,HttpSession session) {
         try {
+        	
+       	    String userId = (String) session.getAttribute("userId");  
+       	    dto.setCreatedByUserId(userId);
+       	    
             return ResponseEntity.ok(rfiService.create(dto, RfiCategory.QUALITY_OR_SAFETY));
         } catch (Exception e) {
             e.printStackTrace();
@@ -181,12 +269,43 @@ public class RFICategoryController {
     }
 
     @GetMapping("/qualityRfi/list")
-    public ResponseEntity<?> listQuality() {
+    public ResponseEntity<?> listQuality(
+            HttpSession session) {
+
         try {
-            return ResponseEntity.ok(rfiService.getAllByCategory(RfiCategory.QUALITY_OR_SAFETY));
+
+            String userId =
+                    (String) session.getAttribute("userId");
+
+            String userRole =
+                    (String) session.getAttribute("userRoleNameFk");
+
+            String userType =
+                    (String) session.getAttribute("userTypeFk");
+
+            String userDepartment =
+                    (String) session.getAttribute("departmentFk");
+
+            return ResponseEntity.ok(
+                    rfiService.getRfiCategoryBasedList(
+                            RfiCategory.QUALITY_OR_SAFETY,
+                            userId,
+                            userRole,
+                            userType,
+                            userDepartment
+                    )
+            );
+
         } catch (Exception e) {
+
             e.printStackTrace();
-            return ResponseEntity.status(500).body("Error while fetching Quality RFIs: " + e.getMessage());
+
+            return ResponseEntity
+                    .status(500)
+                    .body(
+                        "Error while fetching Quality/Safety RFIs: "
+                        + e.getMessage()
+                    );
         }
     }
     

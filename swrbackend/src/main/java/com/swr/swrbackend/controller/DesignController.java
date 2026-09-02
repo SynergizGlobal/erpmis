@@ -1,6 +1,8 @@
 package com.swr.swrbackend.controller;
 
+import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Writer;
@@ -17,6 +19,8 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.apache.poi.ss.util.CellReference;
@@ -78,6 +82,9 @@ import jakarta.servlet.http.HttpSession;
 @RestController
 @RequestMapping("/design")
 public class DesignController {
+	
+    @Value("${design.folder.path}")
+    private String designFolderPath;		
 
 	@Autowired
 	private IDesignService designService;
@@ -1161,9 +1168,7 @@ public class DesignController {
 	        submittedOrgValues.add("Contractor");
 
 	        // ---- Organisation grouped by (Drawing Type + Stage), matching your live
-	        //      form's getOrganizationsByDrawingType() logic: drawing_approval_matrix
-	        //      authorities for that drawing type, with "Contractor" prepended only
-	        //      for stage = Review. Key format: "<sanitizedDrawingType>_<Stage>". ----
+
 	        Map<String, LinkedHashSet<String>> orgsByDrawingTypeStage = new LinkedHashMap<>();
 	        if (drawingTypes != null) {
 	            for (Design dt : drawingTypes) {
@@ -1363,10 +1368,7 @@ public class DesignController {
 	        hideColumnPair(refSheet, orgByDrawingTypeStageColIndex);
 
 	        // ================= Design sheet =================
-	        // Columns: 0 Sl.No,1 Project,2 Contract,3 Approving Railway,4 Structure Type,
-	        // 5 Structure,6 Component,...,10 Drawing Type,11 Approval Authority,...
-	        // (Structure Type stays BEFORE Structure — matches your actual current template;
-	        //  fill order runs right-to-left for that pair, harmless, just a UX note.)
+
 	        String designSheetName = "Design";
 	        int designFirstDataRow = 1;
 
@@ -1412,10 +1414,7 @@ public class DesignController {
 	}
 	
 	// ==================== helpers ====================
-
-	/** Organisation dropdown on Design Status, filtered by the linked Design row's
-	 *  Drawing Type (looked up via Sl.No) + this row's own Stage. Mirrors your
-	 *  live form's getOrganizationsByDrawingType(drawingType, stage). */
+	
 	private void addDrawingTypeStageOrgDropdown(XSSFWorkbook workbook, String statusSheetName,
 	        int targetColIndex, String designSheetName, int firstDataRow) {
 	    XSSFSheet targetSheet = workbook.getSheet(statusSheetName);
@@ -1547,11 +1546,6 @@ public class DesignController {
 	    applyDropdown(targetSheet, formula, targetColIndex, targetColIndex, firstDataRow, 500);
 	}
 
-	// ============================================================================
-	// Updated addCascadingDropdown — now takes a boolean for whether the parent
-	// column holds a composite "ID - Name" value that needs stripping before
-	// the INDIRECT lookup, same idea as LA's LEFT($A6,FIND(" - ",$A6)-1).
-	// ============================================================================
 	private void addCascadingDropdown(XSSFWorkbook workbook, String targetSheetName, int targetColIndex,
 	        String namePrefix, int parentColIndex, int firstDataRow, boolean parentIsComposite) {
 	    XSSFSheet targetSheet = workbook.getSheet(targetSheetName);
@@ -1630,13 +1624,21 @@ public class DesignController {
 	
 	//--------------------------------------------------------------------------------------------------------------------------------------------------
 	
-	@PostMapping(value = "/upload-designs")
+	
+@PostMapping(value = "/upload-designs")
 	public ResponseEntity<?> uploadDesigns(@RequestParam("designFile") MultipartFile designFile, HttpSession session) {
+	    String userId = null;
 	    try {
-	        if (designFile == null || designFile.isEmpty()) {
-	            return ResponseEntity.badRequest().body(Map.of("error", "No file uploaded"));
-	        }
-	        Map<String, Integer> result = designService.uploadDesignsFromExcel(designFile);
+	        User uObj = (User) session.getAttribute("user");
+	        userId = uObj.getUserId();
+	    } catch (Exception ignore) {}
+
+	    if (designFile == null || designFile.isEmpty()) {
+	        return ResponseEntity.badRequest().body(Map.of("error", "No file uploaded"));
+	    }
+
+	    try {
+	        Map<String, Integer> result = designService.uploadDesignsFromExcel(designFile, userId);
 	        String msg = result.get("inserted") + " new design(s) added, " +
 	                     result.get("updated") + " design(s) updated, " +
 	                     result.get("statusRows") + " status row(s) saved.";
@@ -1644,6 +1646,18 @@ public class DesignController {
 	    } catch (Exception e) {
 	        e.printStackTrace();
 	        logger.error("uploadDesigns : " + e.getMessage());
+
+	        try {
+	            Design logObj = new Design();
+	            logObj.setStatus("Failed");
+	            logObj.setRemarks("Something went wrong: " + e.getMessage());
+	            logObj.setUploaded_by_user_id_fk(userId);
+	            logObj.setUploaded_file(designFile.getOriginalFilename());
+	            designService.saveDesignDataUploadFile(logObj);
+	        } catch (Exception logEx) {
+	            logEx.printStackTrace();
+	        }
+
 	        return ResponseEntity.status(500).body(Map.of("error", "Upload failed: " + e.getMessage()));
 	    }
 	}
@@ -3114,4 +3128,114 @@ public class DesignController {
 
 		return dateStr;
 	}
+	
+	@GetMapping(value = "/ajax/getSubmitterEmail")
+	public ResponseEntity<Map<String, Object>> getSubmitterEmail(@RequestParam("designId") String designId) {
+		try {
+			String email = designService.getSubmitterEmail(designId);
+ 
+			if (StringUtils.isEmpty(email)) {
+				return ResponseEntity.ok(Map.of("success", false, "message", "No submitter email found for this design"));
+			}
+ 
+			return ResponseEntity.ok(Map.of("success", true, "email", email));
+ 
+		} catch (Exception e) {
+			e.printStackTrace();
+			logger.error("getSubmitterEmail : " + e.getMessage());
+			return ResponseEntity.ok(Map.of("success", false, "message", "Server error looking up submitter email"));
+		}
+	}	
+	
+	
+	@PostMapping("/save-revision")
+	public ResponseEntity<?> saveRevision(
+	        @RequestParam("originalFilename") String originalFilename,
+	        @RequestParam("file") MultipartFile file) {
+
+	    try {
+
+	        if (file == null || file.isEmpty()) {
+	            return ResponseEntity.badRequest().body(Map.of(
+	                    "success", false,
+	                    "message", "No file received"));
+	        }
+
+	        File folder = new File(designFolderPath);
+
+	        if (!folder.exists()) {
+	            return ResponseEntity.badRequest().body(Map.of(
+	                    "success", false,
+	                    "message", "Design folder not found: " + designFolderPath));
+	        }
+
+	        // Base name without extension
+	        // Example:
+	        // 20241111 Approved GAD BR 75 (Well) A2.pdf
+	        // becomes:
+	        // 20241111 Approved GAD BR 75 (Well) A2
+
+	        String baseName = originalFilename.contains(".")
+	                ? originalFilename.substring(0, originalFilename.lastIndexOf('.'))
+	                : originalFilename;
+
+	        // Match existing files like:
+	        // 20241111 Approved GAD BR 75 (Well) A2_R1.pdf
+	        // 20241111 Approved GAD BR 75 (Well) A2_R2.pdf
+	        // 20241111 Approved GAD BR 75 (Well) A2_R3.pdf
+
+	        Pattern revisionPattern = Pattern.compile(
+	                "^" + Pattern.quote(baseName) + "_R(\\d+)\\.pdf$",
+	                Pattern.CASE_INSENSITIVE);
+
+	        int highestRevision = 0;
+
+	        File[] existingFiles = folder.listFiles();
+
+	        if (existingFiles != null) {
+
+	            for (File f : existingFiles) {
+
+	                Matcher m = revisionPattern.matcher(f.getName());
+
+	                if (m.matches()) {
+
+	                    int rev = Integer.parseInt(m.group(1));
+
+	                    if (rev > highestRevision) {
+	                        highestRevision = rev;
+	                    }
+	                }
+	            }
+	        }
+
+	        int nextRevision = highestRevision + 1;
+
+	        // Revision number at the END
+	        String newFileName = baseName + "_R" + nextRevision + ".pdf";
+
+	        File targetFile = new File(folder, newFileName);
+
+	        try (FileOutputStream fos = new FileOutputStream(targetFile)) {
+	            fos.write(file.getBytes());
+	        }
+
+	        return ResponseEntity.ok(Map.of(
+	                "success", true,
+	                "fileName", newFileName,
+	                "revision", nextRevision,
+	                "message", "Saved as " + newFileName
+	        ));
+
+	    } catch (Exception e) {
+
+	        e.printStackTrace();
+
+	        return ResponseEntity.status(500).body(Map.of(
+	                "success", false,
+	                "message", "Failed to save revision: " + e.getMessage()
+	        ));
+	    }
+	}
+
 }

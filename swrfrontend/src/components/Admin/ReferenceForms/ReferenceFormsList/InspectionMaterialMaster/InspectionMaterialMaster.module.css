@@ -416,6 +416,20 @@
   box-shadow: var(--shadows-inputs);
 }
 
+.fieldGroup input.errorInput,
+.fieldGroup input.errorInput:focus,
+.fieldGroup select.errorInput,
+.fieldGroup select.errorInput:focus {
+  border-color: var(--railway-red);
+  box-shadow: 0 0 0 2px rgba(197, 24, 35, 0.12);
+}
+
+.errorText {
+  color: var(--railway-red);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
 .fieldGroup input:disabled {
   background: var(--background);
   color: var(--secondary-text);
@@ -444,6 +458,14 @@
 
   font-size: 14px;
   font-weight: 700;
+}
+
+.sectionErrorText {
+  display: block;
+  margin: -2px 0 8px;
+  color: var(--railway-red);
+  font-size: 12px;
+  line-height: 1.35;
 }
 
 .addDocumentBtn {
@@ -628,6 +650,17 @@
 /* =========================================================
    MODAL ACTIONS
 ========================================================= */
+
+.formError {
+  margin: 12px 20px 0;
+  padding: 9px 12px;
+  border: 1px solid var(--railway-red);
+  border-radius: 3px;
+  background: rgba(197, 24, 35, 0.08);
+  color: var(--railway-red);
+  font-size: 12px;
+  line-height: 1.4;
+}
 
 .modalActions {
   display: flex;

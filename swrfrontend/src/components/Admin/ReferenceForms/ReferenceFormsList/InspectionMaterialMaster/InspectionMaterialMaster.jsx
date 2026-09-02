@@ -29,6 +29,14 @@ const UOM_OPTIONS = [
   "Sq. m.",
 ];
 
+const EMPTY_VALIDATION_ERRORS = {
+  materialCode: "",
+  materialName: "",
+  uom: "",
+  documents: "",
+  form: "",
+};
+
 /* =========================================================
    MAP: backend documentList -> frontend shape
 ========================================================= */
@@ -85,6 +93,10 @@ export default function InspectionMaterialMaster() {
 
   const [itemsPerPage] = useState(5);
 
+  const [validationErrors, setValidationErrors] = useState({
+    ...EMPTY_VALIDATION_ERRORS,
+  });
+
   const [newMaterial, setNewMaterial] = useState({
     materialCode: "",
     materialName: "",
@@ -98,6 +110,62 @@ export default function InspectionMaterialMaster() {
     uom: "",
     documentList: [],
   });
+  
+  const isDuplicateMaterialName = (name, excludeCode = null) => {
+    const trimmed = name.trim().toLowerCase();
+    return materials.some(
+      (m) =>
+        m.materialName.trim().toLowerCase() === trimmed &&
+        m.materialCode !== excludeCode
+    );
+  };
+
+  const isDuplicateMaterialCode = (code) => {
+    const trimmed = code.trim().toLowerCase();
+    return materials.some(
+      (material) => material.materialCode.trim().toLowerCase() === trimmed
+    );
+  };
+
+  const resetValidationErrors = () => {
+    setValidationErrors({ ...EMPTY_VALIDATION_ERRORS });
+  };
+
+  const clearValidationError = (field) => {
+    setValidationErrors((previous) => ({
+      ...previous,
+      [field]: "",
+      form: "",
+    }));
+  };
+
+  const validateMaterial = (
+    material,
+    { requireCode = false, excludeCode = null } = {}
+  ) => {
+    const errors = { ...EMPTY_VALIDATION_ERRORS };
+    const materialCode = material.materialCode.trim();
+    const materialName = material.materialName.trim();
+    const uom = material.uom.trim();
+
+    if (requireCode && !materialCode) {
+      errors.materialCode = "Please enter Material Code.";
+    } else if (requireCode && isDuplicateMaterialCode(materialCode)) {
+      errors.materialCode = "A material with this code already exists.";
+    }
+
+    if (!materialName) {
+      errors.materialName = "Please enter Material Name.";
+    } else if (isDuplicateMaterialName(materialName, excludeCode)) {
+      errors.materialName = "A material with this name already exists.";
+    }
+
+    if (!uom) {
+      errors.uom = "Please select Unit of Measurement.";
+    }
+
+    return errors;
+  };
 
   /* =========================================================
      FETCH MATERIALS (GET /api/material-master)
@@ -179,6 +247,8 @@ export default function InspectionMaterialMaster() {
   const handleEdit = (e, material) => {
     e.stopPropagation();
 
+    resetValidationErrors();
+
     setEditMaterial({
       materialCode: material.materialCode,
       materialName: material.materialName,
@@ -256,6 +326,8 @@ export default function InspectionMaterialMaster() {
       ...prev,
       [name]: value,
     }));
+
+    clearValidationError(name);
   };
 
   /* =========================================================
@@ -292,6 +364,8 @@ export default function InspectionMaterialMaster() {
   ========================================================= */
 
   const handleDocumentChange = (index, field, value) => {
+    clearValidationError("form");
+
     setEditMaterial((prev) => ({
       ...prev,
       documentList: prev.documentList.map((doc, i) => {
@@ -326,19 +400,19 @@ export default function InspectionMaterialMaster() {
     const available = getAvailableDocuments(editMaterial.documentList);
 
     if (available.length === 0) {
-      Swal.fire({
-        icon: "info",
-        title: "No documents left",
-        text: "All available documents have already been added.",
-      });
+      setValidationErrors((previous) => ({
+        ...previous,
+        documents: "All available documents have already been added.",
+      }));
       return;
     }
+
+    clearValidationError("documents");
 
     const nextId = String(editMaterial.documentList.length + 1).padStart(
       2,
       "0"
     );
-    const firstAvailable = available[0];
 
     setEditMaterial((prev) => ({
       ...prev,
@@ -346,8 +420,8 @@ export default function InspectionMaterialMaster() {
         ...prev.documentList,
         {
           id: nextId,
-          documentId: firstAvailable.documentId,
-          document: firstAvailable.documentName,
+          documentId: null,
+          document: "",
           mandatory: false,
           checklist: false,
         },
@@ -369,6 +443,8 @@ export default function InspectionMaterialMaster() {
           id: String(i + 1).padStart(2, "0"),
         })),
     }));
+
+    clearValidationError("documents");
   };
 
   /* =========================================================
@@ -376,21 +452,16 @@ export default function InspectionMaterialMaster() {
   ========================================================= */
 
   const handleSaveMaterial = async () => {
-    if (!editMaterial.materialName.trim()) {
-      Swal.fire({
-        icon: "warning",
-        title: "Missing Field",
-        text: "Please enter Material Name.",
-      });
-      return;
-    }
+    const errors = validateMaterial(editMaterial, {
+      excludeCode: editMaterial.materialCode,
+    });
 
-    if (!editMaterial.uom.trim()) {
-      Swal.fire({
-        icon: "warning",
-        title: "Missing Field",
-        text: "Please select Unit of Measurement.",
-      });
+    setValidationErrors((previous) => ({
+      ...errors,
+      documents: previous.documents,
+    }));
+
+    if (errors.materialName || errors.uom) {
       return;
     }
 
@@ -423,6 +494,7 @@ export default function InspectionMaterialMaster() {
       );
 
       setShowEditPopup(false);
+      resetValidationErrors();
 
       Swal.fire({
         icon: "success",
@@ -432,14 +504,15 @@ export default function InspectionMaterialMaster() {
         showConfirmButton: false,
       });
     } catch (err) {
-      Swal.fire({
-        icon: "error",
-        title: "Error",
-        text:
-          err.response?.data?.message ||
-          err.message ||
-          "Failed to update material.",
-      });
+      const message =
+        err.response?.data?.message ||
+        err.message ||
+        "Failed to update material.";
+
+      setValidationErrors((previous) => ({
+        ...previous,
+        form: message,
+      }));
     } finally {
       setSavingEdit(false);
     }
@@ -451,6 +524,7 @@ export default function InspectionMaterialMaster() {
 
   const handleClosePopup = () => {
     setShowEditPopup(false);
+    resetValidationErrors();
   };
 
   /* =========================================================
@@ -458,6 +532,8 @@ export default function InspectionMaterialMaster() {
   ========================================================= */
 
   const handleOpenAdd = () => {
+    resetValidationErrors();
+
     setNewMaterial({
       materialCode: "",
       materialName: "",
@@ -474,6 +550,7 @@ export default function InspectionMaterialMaster() {
 
   const handleCloseAdd = () => {
     setShowAddPopup(false);
+    resetValidationErrors();
   };
 
   /* =========================================================
@@ -487,6 +564,8 @@ export default function InspectionMaterialMaster() {
       ...prev,
       [name]: value,
     }));
+
+    clearValidationError(name);
   };
 
   /* =========================================================
@@ -497,19 +576,19 @@ export default function InspectionMaterialMaster() {
     const available = getAvailableDocuments(newMaterial.documentList);
 
     if (available.length === 0) {
-      Swal.fire({
-        icon: "info",
-        title: "No documents left",
-        text: "All available documents have already been added.",
-      });
+      setValidationErrors((previous) => ({
+        ...previous,
+        documents: "All available documents have already been added.",
+      }));
       return;
     }
+
+    clearValidationError("documents");
 
     const nextId = String(newMaterial.documentList.length + 1).padStart(
       2,
       "0"
     );
-    const firstAvailable = available[0];
 
     setNewMaterial((prev) => ({
       ...prev,
@@ -517,8 +596,8 @@ export default function InspectionMaterialMaster() {
         ...prev.documentList,
         {
           id: nextId,
-          documentId: firstAvailable.documentId,
-          document: firstAvailable.documentName,
+          documentId: null,
+          document: "",
           mandatory: false,
           checklist: false,
         },
@@ -531,6 +610,8 @@ export default function InspectionMaterialMaster() {
   ========================================================= */
 
   const handleNewDocumentChange = (index, field, value) => {
+    clearValidationError("form");
+
     setNewMaterial((prev) => ({
       ...prev,
       documentList: prev.documentList.map((doc, i) => {
@@ -570,6 +651,8 @@ export default function InspectionMaterialMaster() {
           id: String(i + 1).padStart(2, "0"),
         })),
     }));
+
+    clearValidationError("documents");
   };
 
   /* =========================================================
@@ -577,30 +660,14 @@ export default function InspectionMaterialMaster() {
   ========================================================= */
 
   const handleSaveNewMaterial = async () => {
-    if (!newMaterial.materialCode.trim()) {
-      Swal.fire({
-        icon: "warning",
-        title: "Missing Field",
-        text: "Please enter Material Code.",
-      });
-      return;
-    }
+    const errors = validateMaterial(newMaterial, { requireCode: true });
 
-    if (!newMaterial.materialName.trim()) {
-      Swal.fire({
-        icon: "warning",
-        title: "Missing Field",
-        text: "Please enter Material Name.",
-      });
-      return;
-    }
+    setValidationErrors((previous) => ({
+      ...errors,
+      documents: previous.documents,
+    }));
 
-    if (!newMaterial.uom.trim()) {
-      Swal.fire({
-        icon: "warning",
-        title: "Missing Field",
-        text: "Please select Unit of Measurement.",
-      });
+    if (errors.materialCode || errors.materialName || errors.uom) {
       return;
     }
 
@@ -633,6 +700,8 @@ export default function InspectionMaterialMaster() {
         documentList: [],
       });
 
+      resetValidationErrors();
+
       setCurrentPage(Math.ceil((materials.length + 1) / itemsPerPage));
 
       Swal.fire({
@@ -643,14 +712,13 @@ export default function InspectionMaterialMaster() {
         showConfirmButton: false,
       });
     } catch (err) {
-      Swal.fire({
-        icon: "error",
-        title: "Error",
-        text:
-          err.response?.data?.message ||
-          err.message ||
-          "Failed to add material.",
-      });
+      const message =
+        err.response?.data?.message || err.message || "Failed to add material.";
+
+      setValidationErrors((previous) => ({
+        ...previous,
+        form: message,
+      }));
     } finally {
       setSavingAdd(false);
     }
@@ -951,8 +1019,26 @@ export default function InspectionMaterialMaster() {
                   name="materialCode"
                   value={newMaterial.materialCode}
                   onChange={handleNewMaterialChange}
+                  className={
+                    validationErrors.materialCode ? styles.errorInput : ""
+                  }
+                  aria-invalid={Boolean(validationErrors.materialCode)}
+                  aria-describedby={
+                    validationErrors.materialCode
+                      ? "add-material-code-error"
+                      : undefined
+                  }
                   placeholder="Enter material code"
                 />
+                {validationErrors.materialCode && (
+                  <span
+                    id="add-material-code-error"
+                    className={styles.errorText}
+                    role="alert"
+                  >
+                    {validationErrors.materialCode}
+                  </span>
+                )}
               </div>
 
               <div className={styles.fieldGroup}>
@@ -962,8 +1048,26 @@ export default function InspectionMaterialMaster() {
                   name="materialName"
                   value={newMaterial.materialName}
                   onChange={handleNewMaterialChange}
+                  className={
+                    validationErrors.materialName ? styles.errorInput : ""
+                  }
+                  aria-invalid={Boolean(validationErrors.materialName)}
+                  aria-describedby={
+                    validationErrors.materialName
+                      ? "add-material-name-error"
+                      : undefined
+                  }
                   placeholder="Enter material name"
                 />
+                {validationErrors.materialName && (
+                  <span
+                    id="add-material-name-error"
+                    className={styles.errorText}
+                    role="alert"
+                  >
+                    {validationErrors.materialName}
+                  </span>
+                )}
               </div>
 
               <div className={styles.fieldGroup}>
@@ -972,6 +1076,11 @@ export default function InspectionMaterialMaster() {
                   name="uom"
                   value={newMaterial.uom}
                   onChange={handleNewMaterialChange}
+                  className={validationErrors.uom ? styles.errorInput : ""}
+                  aria-invalid={Boolean(validationErrors.uom)}
+                  aria-describedby={
+                    validationErrors.uom ? "add-material-uom-error" : undefined
+                  }
                 >
                   <option value="" disabled>
                     Select UOM
@@ -982,6 +1091,15 @@ export default function InspectionMaterialMaster() {
                     </option>
                   ))}
                 </select>
+                {validationErrors.uom && (
+                  <span
+                    id="add-material-uom-error"
+                    className={styles.errorText}
+                    role="alert"
+                  >
+                    {validationErrors.uom}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -999,6 +1117,12 @@ export default function InspectionMaterialMaster() {
                   + Add Document
                 </button>
               </div>
+
+              {validationErrors.documents && (
+                <span className={styles.sectionErrorText} role="alert">
+                  {validationErrors.documents}
+                </span>
+              )}
 
               <div className={styles.popupTableWrapper}>
                 <table className={styles.popupDocumentTable}>
@@ -1112,6 +1236,12 @@ export default function InspectionMaterialMaster() {
 
             {/* ================= ACTIONS ================= */}
 
+            {validationErrors.form && (
+              <div className={styles.formError} role="alert">
+                {validationErrors.form}
+              </div>
+            )}
+
             <div className={styles.modalActions}>
               <button
                 type="button"
@@ -1180,7 +1310,25 @@ export default function InspectionMaterialMaster() {
                   name="materialName"
                   value={editMaterial.materialName}
                   onChange={handleMaterialChange}
+                  className={
+                    validationErrors.materialName ? styles.errorInput : ""
+                  }
+                  aria-invalid={Boolean(validationErrors.materialName)}
+                  aria-describedby={
+                    validationErrors.materialName
+                      ? "edit-material-name-error"
+                      : undefined
+                  }
                 />
+                {validationErrors.materialName && (
+                  <span
+                    id="edit-material-name-error"
+                    className={styles.errorText}
+                    role="alert"
+                  >
+                    {validationErrors.materialName}
+                  </span>
+                )}
               </div>
 
               <div className={styles.fieldGroup}>
@@ -1189,6 +1337,13 @@ export default function InspectionMaterialMaster() {
                   name="uom"
                   value={editMaterial.uom}
                   onChange={handleMaterialChange}
+                  className={validationErrors.uom ? styles.errorInput : ""}
+                  aria-invalid={Boolean(validationErrors.uom)}
+                  aria-describedby={
+                    validationErrors.uom
+                      ? "edit-material-uom-error"
+                      : undefined
+                  }
                 >
                   <option value="" disabled>
                     Select UOM
@@ -1199,6 +1354,15 @@ export default function InspectionMaterialMaster() {
                     </option>
                   ))}
                 </select>
+                {validationErrors.uom && (
+                  <span
+                    id="edit-material-uom-error"
+                    className={styles.errorText}
+                    role="alert"
+                  >
+                    {validationErrors.uom}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -1216,6 +1380,12 @@ export default function InspectionMaterialMaster() {
                   + Add Document
                 </button>
               </div>
+
+              {validationErrors.documents && (
+                <span className={styles.sectionErrorText} role="alert">
+                  {validationErrors.documents}
+                </span>
+              )}
 
               <div className={styles.popupTableWrapper}>
                 <table className={styles.popupDocumentTable}>
@@ -1317,6 +1487,12 @@ export default function InspectionMaterialMaster() {
             </div>
 
             {/* ================= MODAL ACTIONS ================= */}
+
+            {validationErrors.form && (
+              <div className={styles.formError} role="alert">
+                {validationErrors.form}
+              </div>
+            )}
 
             <div className={styles.modalActions}>
               <button

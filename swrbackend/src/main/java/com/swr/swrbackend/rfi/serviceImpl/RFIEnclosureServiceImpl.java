@@ -295,8 +295,8 @@ public class RFIEnclosureServiceImpl implements RFIEnclosureService {
 
 
     @Override
-    public List<RfiEnclosureDTO> getRfiEnclosures(String rfiCategory) {
-        return enclosureRepository.findEnclosureOptionsByCategory(rfiCategory);
+    public List<RfiEnclosureDTO> getRfiEnclosures(String rfiCategory,List<String> rfiDescription) {
+        return enclosureRepository.findEnclosureOptionsByCategory(rfiCategory,rfiDescription);
     }
 
 }

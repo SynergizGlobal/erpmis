@@ -34,7 +34,7 @@ public interface RFIEnclosureService {
             String deptFk
     );
     
-	public List<RfiEnclosureDTO> getRfiEnclosures(String rfiCategory);
+	public List<RfiEnclosureDTO> getRfiEnclosures(String rfiCategory,List<String> rfiDescription);
 
 
 

@@ -32,7 +32,7 @@ public class MaterialMasterServiceImpl implements MaterialMasterService {
     @Override
     @Transactional
     public MaterialMaster addMaterial(MaterialMaster material) {
-        validate(material);
+        validate(material, false);
         if (materialMasterRepository.existsByCode(material.getMaterialCode())) {
             throw new IllegalArgumentException("Material code already exists: " + material.getMaterialCode());
         }
@@ -44,7 +44,7 @@ public class MaterialMasterServiceImpl implements MaterialMasterService {
     @Override
     @Transactional
     public MaterialMaster updateMaterial(MaterialMaster material) {
-        validate(material);
+        validate(material, true);
         materialMasterRepository.updateMaterial(material);
         materialMasterRepository.replaceDocuments(material.getMaterialCode(), material.getDocumentList());
         return materialMasterRepository.findByCode(material.getMaterialCode());
@@ -58,13 +58,20 @@ public class MaterialMasterServiceImpl implements MaterialMasterService {
         return materialMasterRepository.deleteByCode(materialCode);
     }
 
-    private void validate(MaterialMaster material) {
+    private void validate(MaterialMaster material, boolean isUpdate) {
         if (material.getMaterialCode() == null || material.getMaterialCode().trim().isEmpty()) {
             throw new IllegalArgumentException("Material code is required");
         }
         if (material.getMaterialName() == null || material.getMaterialName().trim().isEmpty()) {
             throw new IllegalArgumentException("Material name is required");
         }
+
+        String excludeCode = isUpdate ? material.getMaterialCode() : null;
+        if (materialMasterRepository.existsByName(material.getMaterialName(), excludeCode)) {
+            throw new IllegalArgumentException(
+                "A material with this name already exists: " + material.getMaterialName());
+        }
+
         if (material.getUom() == null || material.getUom().trim().isEmpty()) {
             throw new IllegalArgumentException("Unit of measurement is required");
         }

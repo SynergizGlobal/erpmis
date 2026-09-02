@@ -1,582 +1,2994 @@
-import React, { useState } from "react";
-import { Outlet } from "react-router-dom";
+import React, {
+	useEffect,
+	useRef,
+	useState
+} from "react"; import { Outlet } from "react-router-dom";
 import styles from "./ComposeMail.module.css";
+import { useNavigate, useParams } from "react-router-dom";
 
 import {
-  Search,
-  Calendar,
-  Paperclip,
-  FolderOpen,
-  Link2,
-  ChevronDown,
-  Send,
-  Eye,
-  Save,
-  Plus
+	Calendar,
+	Paperclip,
+	FolderOpen,
+	Link2,
+	ChevronDown,
+	Send,
+	Eye,
+	Save,
+	Plus,
+	X,
+	Search,
+	FileText
 } from "lucide-react";
+
+import { API_BASE_URL } from "../../../config.js";
 
 export default function ComposeMail() {
 
-  const [requiredResponse, setRequiredResponse] = useState(true);
+	// =====================================================
+	// STATES
+	// =====================================================
+
+	const [requiredResponse, setRequiredResponse] = useState(true);
+
+	const [sending, setSending] = useState(false);
+
+	const [savingDraft, setSavingDraft] = useState(false);
+
+	const [message, setMessage] = useState("");
+
+	const [mailData, setMailData] = useState({
+		to: "",
+		cc: "",
+		bcc: "",
+		subject: "",
+		body: "",
+		referenceId: "",
+		category: "Inspection",
+		responseDate: "",
+		priority: "NORMAL"
+	});
+
+	// Local computer files
+	const [attachments, setAttachments] = useState([]);
+
+	const [autoSavingDraft, setAutoSavingDraft] = useState(false);
+	const [draftId, setDraftId] = useState(null);
+	const draftIdRef = useRef(null);
+
+	const [lastDraftSaved, setLastDraftSaved] = useState(false);
+	// Repository attachment IDs
+	const [repositoryDocumentIds, setRepositoryDocumentIds] = useState([]);
+
+	// Repository documents selected as links
+	const [linkedDocumentIds, setLinkedDocumentIds] = useState([]);
+	const [selectedTags, setSelectedTags] = useState([]);
+	const [newTag, setNewTag] = useState("");
+	const [isEditingDraft, setIsEditingDraft] = useState(false);
+	const [existingAttachments, setExistingAttachments] = useState([]);
+
+	const suggestedTags = [
+		"#Urgent",
+		"#Inspection",
+		"#Finance",
+		"#HR",
+		"#Project",
+		"#Contract",
+		"#Approval",
+		"#FollowUp",
+		"#Important",
+		"#Pending",
+		"#Completed",
+		"#ActionRequired"
+	];
+
+	const [categories, setCategories] = useState([
+		"Inspection",
+		"Finance",
+		"HR",
+		"Projects",
+		"Contracts"
+	]);
+	// =====================================================
+	// REPOSITORY MODAL
+	// =====================================================
+
+	const [showRepositoryModal, setShowRepositoryModal] =
+		useState(false);
+
+	const [repositoryMode, setRepositoryMode] =
+		useState("ATTACH");
+
+	const [repositoryDocuments, setRepositoryDocuments] =
+		useState([]);
+
+	const [repositoryLoading, setRepositoryLoading] =
+		useState(false);
+
+	const [repositorySearch, setRepositorySearch] =
+		useState("");
+
+	const [selectedRepositoryIds, setSelectedRepositoryIds] =
+		useState([]);
+
+	const navigate = useNavigate();
+	const autoCreatedDraftRef = useRef(false);
+
+	const { mailId } = useParams();
+
+
+	useEffect(() => {
+		if (mailId) {
+			const id = Number(mailId);
+
+			setDraftId(id);
+			draftIdRef.current = id;
+		} else {
+			setDraftId(null);
+			draftIdRef.current = null;
+		}
+	}, [mailId]);
 
-  const [mailData, setMailData] = useState({
-    to: "",
-    cc: "",
-    bcc: "",
-    subject: "",
-    referenceId: "#MAIL-2026-00001",
-    category: "Inspection",
-    responseDate: "",
-    priority: "Normal"
-  });
+	useEffect(() => {
+		if (mailId) {
+			const id = Number(mailId);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
+			if (!Number.isNaN(id)) {
+				console.log("EDIT DRAFT -> FETCHING:", id);
+				fetchDraft(id);
+			}
+		}
+	}, [mailId]);
 
-    setMailData((prev) => ({
-      ...prev,
-      [name]: value
-    }));
-  };
 
-  return (
-    <div className={styles.container}>
+	const formatLocalDate = (dateValue) => {
+		if (!dateValue) return "";
 
-      {/* ================= PAGE HEADER ================= */}
+		// Spring LocalDate -> [2026, 8, 26]
+		if (Array.isArray(dateValue)) {
+			const [year, month, day] = dateValue;
 
-      <div className={styles.pageHeader}>
+			return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+		}
+
+		// Already "2026-08-26"
+		if (typeof dateValue === "string") {
+			return dateValue.substring(0, 10);
+		}
 
-        <div>
-          <h2>Compose Mail</h2>
-        </div>
+		return "";
+	};
+
+	const fetchDraft = async (id) => {
 
-        <div className={styles.headerButtons}>
+		try {
+
+			console.log(
+				"================================="
+			);
+
+			console.log(
+				"FETCH DRAFT:",
+				id
+			);
+
+			console.log(
+				"================================="
+			);
+
+			const response = await fetch(
+				`${API_BASE_URL}/api/mail/${id}`,
+				{
+					method: "GET",
+					credentials: "include",
+					headers: {
+						Accept: "application/json"
+					}
+				}
+			);
+
+			if (!response.ok) {
+
+				const errorText =
+					await response.text();
+
+				throw new Error(
+					errorText ||
+					"Failed to load draft"
+				);
+			}
+
+			const draft =
+				await response.json();
+
+			console.log(
+				"DRAFT DETAILS:",
+				draft
+			);
+
+			// =================================================
+			// STORE DRAFT ID
+			// =================================================
+
+			setDraftId(draft.id);
+
+			// IMPORTANT
+			draftIdRef.current = draft.id;
+
+			// =================================================
+			// SET MAIL DATA
+			// =================================================
+
+			setMailData({
+				to: Array.isArray(draft.to)
+					? draft.to.join(", ")
+					: draft.to || "",
+
+				cc: Array.isArray(draft.cc)
+					? draft.cc.join(", ")
+					: draft.cc || "",
+
+				bcc: Array.isArray(draft.bcc)
+					? draft.bcc.join(", ")
+					: draft.bcc || "",
+
+				subject:
+					draft.subject || "",
+
+				body:
+					draft.body || "",
+
+				referenceId:
+					draft.referenceId || "",
+
+				category:
+					draft.category || "Inspection",
+
+				responseDate: formatLocalDate(
+					draft.targetResponseDate
+				),
+				priority:
+					draft.priority || "NORMAL"
+			});
+
+			// =================================================
+			// REQUIRED RESPONSE
+			// =================================================
+
+			setRequiredResponse(
+				draft.requiredResponse ?? false
+			);
+
+			// =================================================
+			// TAGS
+			// =================================================
+
+			const loadedTags = Array.isArray(draft.tags)
+				? draft.tags.filter(
+					tag =>
+						typeof tag === "string" &&
+						tag.trim() !== ""
+				)
+				: [];
+
+			console.log("=================================");
+			console.log("DRAFT TAGS FROM API:", draft.tags);
+			console.log("LOADED TAGS:", loadedTags);
+			console.log("=================================");
+
+			setSelectedTags(loadedTags);
+
+			// =================================================
+			// ATTACHMENTS
+			// =================================================
+			const loadedAttachments = Array.isArray(draft.attachments)
+				? draft.attachments.map(att => ({
+					id: att.id,
+					name: att.fileName || ""
+				}))
+				: [];
+
+			setAttachments(loadedAttachments);
+
+
+			// =================================================
+			// REPOSITORY DOCUMENTS
+			// =================================================
+
+			setRepositoryDocumentIds(
+				Array.isArray(
+					draft.repositoryDocumentIds
+				)
+					? draft.repositoryDocumentIds
+					: []
+			);
+
+			// =================================================
+			// LINKED DOCUMENTS
+			// =================================================
+
+			setLinkedDocumentIds(
+				Array.isArray(
+					draft.linkedDocumentIds
+				)
+					? draft.linkedDocumentIds
+					: []
+			);
+
+			console.log(
+				"DRAFT ID SET:",
+				draft.id
+			);
+
+		} catch (error) {
+
+			console.error(
+				"ERROR LOADING DRAFT:",
+				error
+			);
+
+			setMessage(
+				error.message ||
+				"Failed to load draft"
+			);
+		}
+	};
+	// =====================================================
+	// GENERATE REFERENCE ID
+	// =====================================================
+
+	useEffect(() => {
+
+		if (!mailId) {
+			generateReferenceId();
+		}
+
+	}, [mailId]);
+
+	const generateReferenceId = async () => {
+
+		try {
+
+			const response = await fetch(
+				`${API_BASE_URL}/api/mail/generate-reference`,
+				{
+					method: "GET",
+					credentials: "include"
+				}
+			);
+
+			if (response.ok) {
+
+				const referenceId =
+					await response.text();
+
+				setMailData(prev => ({
+					...prev,
+					referenceId
+				}));
+
+				return;
+			}
+
+		} catch (error) {
+
+			console.error(
+				"REFERENCE ID ERROR:",
+				error
+			);
+		}
+
+		// Fallback
+		const year =
+			new Date().getFullYear();
+
+		const random =
+			Math.floor(
+				10000 +
+				Math.random() * 90000
+			);
+
+		setMailData(prev => ({
+			...prev,
+			referenceId:
+				`#MAIL-${year}-${random}`
+		}));
+	};
+
+	const formatFileSize = (bytes) => {
+		const size = Number(bytes);
+
+		if (!Number.isFinite(size) || size <= 0) {
+			return "0 KB";
+		}
+
+		if (size < 1024) {
+			return `${size} B`;
+		}
+
+		if (size < 1024 * 1024) {
+			return `${(size / 1024).toFixed(2)} KB`;
+		}
+
+		if (size < 1024 * 1024 * 1024) {
+			return `${(size / (1024 * 1024)).toFixed(2)} MB`;
+		}
+
+		return `${(size / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+	};
+
+	// =====================================================
+	// HANDLE INPUT
+	// =====================================================
+
+	const handleChange = (e) => {
+
+		const {
+			name,
+			value
+		} = e.target;
+
+		setMailData(prev => ({
+			...prev,
+			[name]: value
+		}));
+	};
+
+	const handleAddCategory = () => {
+		const categoryName = prompt("Enter new category:");
+
+		if (!categoryName) {
+			return;
+		}
 
-          <button className={styles.secondaryBtn}>
-            Save Draft
-          </button>
+		const newCategory = categoryName.trim();
+
+		if (!newCategory) {
+			alert("Please enter a category name.");
+			return;
+		}
 
-          <button className={styles.iconBtn}>
-            ↗
-          </button>
+		const alreadyExists = categories.some(
+			category =>
+				category.toLowerCase() ===
+				newCategory.toLowerCase()
+		);
 
-        </div>
+		if (alreadyExists) {
+			alert("Category already exists.");
+			return;
+		}
 
-      </div>
+		setCategories(prev => [
+			...prev,
+			newCategory
+		]);
 
-      {/* ================= MAIL FORM ================= */}
+		// Automatically select newly added category
+		setMailData(prev => ({
+			...prev,
+			category: newCategory
+		}));
+	};
 
-      <div className={styles.formGrid}>
+	// =====================================================
+	// EMAIL ARRAY
+	// =====================================================
 
-        {/* TO */}
+	const convertEmailsToArray = (value) => {
 
-        <div className={styles.formField}>
+		if (!value || value.trim() === "") {
+			return [];
+		}
 
-          <label>
-            To <span>*</span>
-          </label>
+		return value
+			.split(",")
+			.map(email => email.trim())
+			.filter(email => email !== "");
+	};
 
-          <input
-            type="text"
-            name="to"
-            placeholder="Enter recipients..."
-            value={mailData.to}
-            onChange={handleChange}
-          />
+	// =====================================================
+	// EMAIL VALIDATION
+	// =====================================================
 
-        </div>
+	const isValidEmail = (email) => {
 
-        {/* CC */}
+		const emailRegex =
+			/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-        <div className={styles.formField}>
+		return emailRegex.test(email);
+	};
 
-          <label>CC</label>
+	// =====================================================
+	// VALIDATE RECIPIENTS
+	// =====================================================
 
-          <input
-            type="text"
-            name="cc"
-            placeholder="Enter CC recipients..."
-            value={mailData.cc}
-            onChange={handleChange}
-          />
+	const validateRecipients = () => {
 
-        </div>
+		const toEmails =
+			convertEmailsToArray(mailData.to);
 
-        {/* BCC */}
+		const ccEmails =
+			convertEmailsToArray(mailData.cc);
 
-        <div className={styles.formField}>
+		const bccEmails =
+			convertEmailsToArray(mailData.bcc);
 
-          <label>BCC</label>
+		if (toEmails.length === 0) {
 
-          <input
-            type="text"
-            name="bcc"
-            placeholder="Enter BCC recipients..."
-            value={mailData.bcc}
-            onChange={handleChange}
-          />
+			alert(
+				"Please enter at least one TO email address."
+			);
 
-        </div>
+			return false;
+		}
 
-        {/* SUBJECT */}
+		for (const email of toEmails) {
 
-        <div className={styles.formField}>
+			if (!isValidEmail(email)) {
 
-          <label>
-            Subject <span>*</span>
-          </label>
+				alert(
+					`Invalid TO email address: ${email}`
+				);
 
-          <input
-            type="text"
-            name="subject"
-            placeholder="Enter subject..."
-            value={mailData.subject}
-            onChange={handleChange}
-          />
+				return false;
+			}
+		}
 
-        </div>
+		for (const email of ccEmails) {
 
-      </div>
+			if (!isValidEmail(email)) {
 
-      {/* ================= REFERENCE ================= */}
+				alert(
+					`Invalid CC email address: ${email}`
+				);
+
+				return false;
+			}
+		}
+
+		for (const email of bccEmails) {
+
+			if (!isValidEmail(email)) {
+
+				alert(
+					`Invalid BCC email address: ${email}`
+				);
+
+				return false;
+			}
+		}
+
+		return true;
+	};
+
+	// =====================================================
+	// LOCAL FILE SELECT
+	// =====================================================
+
+	const handleFileSelect = (e) => {
+
+		const selectedFiles =
+			Array.from(
+				e.target.files || []
+			);
+
+		if (selectedFiles.length === 0) {
+			return;
+		}
+
+		setAttachments(prev => [
+			...prev,
+			...selectedFiles
+		]);
+
+		e.target.value = "";
+	};
+
+	// =====================================================
+	// REMOVE LOCAL FILE
+	// =====================================================
+
+	const removeAttachment = (index) => {
+
+		setAttachments(prev =>
+			prev.filter(
+				(_, i) => i !== index
+			)
+		);
+	};
 
-      <div className={styles.referenceBox}>
+	// =====================================================
+	// LOAD REPOSITORY DOCUMENTS
+	// =====================================================
 
-        <span>Reference / Mail ID (Auto)</span>
+	const loadRepositoryDocuments = async () => {
 
-        <strong>{mailData.referenceId}</strong>
+		try {
 
-      </div>
+			setRepositoryLoading(true);
 
-      {/* ================= OPTIONS ================= */}
+			const response = await fetch(
+				`${API_BASE_URL}/api/documents/repository`,
+				{
+					method: "GET",
+					credentials: "include"
+				}
+			);
 
-      <div className={styles.optionGrid}>
+			const responseText =
+				await response.text();
 
-        {/* CATEGORY */}
+			console.log("========== DRAFT SAVE RESPONSE ==========");
+			console.log("STATUS:", response.status);
+			console.log("RAW RESPONSE:", responseText);
 
-        <div className={styles.optionCard}>
+			if (!response.ok) {
 
-          <label>
-            Category <span>*</span>
-          </label>
+				throw new Error(
+					responseText ||
+					"Failed to load repository documents."
+				);
+			}
+			let savedDraft;
 
-          <select
-            name="category"
-            value={mailData.category}
-            onChange={handleChange}
-          >
-            <option>Inspection</option>
-            <option>Finance</option>
-            <option>HR</option>
-            <option>Projects</option>
-            <option>Contracts</option>
-          </select>
+			try {
+				savedDraft = JSON.parse(responseText);
+			} catch (e) {
+				console.error("DRAFT RESPONSE IS NOT JSON:", e);
+				throw new Error("Invalid response from server.");
+			}
+			console.log("========== SAVED DRAFT ==========");
+			console.log("MAIL ID:", savedDraft.id);
+			console.log("SUBJECT:", savedDraft.subject);
+			console.log("BODY:", savedDraft.body);
+			console.log("REFERENCE:", savedDraft.referenceId);
+			console.log("CATEGORY:", savedDraft.category);
+			console.log("REQUIRED RESPONSE:", savedDraft.requiredResponse);
+			console.log("TARGET RESPONSE DATE:", savedDraft.targetResponseDate);
+			console.log("PRIORITY:", savedDraft.priority);
 
-          <button
-            type="button"
-            className={styles.linkButton}
-          >
-            <Plus size={14} />
-            New Category
-          </button>
+			console.log("REPOSITORY DOCUMENTS:",);
 
-        </div>
+			console.log("LINKED DOCUMENTS:",
+				savedDraft.linkedDocuments
+			);
 
-        {/* REQUIRED RESPONSE */}
+			console.log("======================================");
+			const data =
+				responseText
+					? JSON.parse(responseText)
+					: [];
 
-        <div className={styles.optionCard}>
+			setRepositoryDocuments(
+				Array.isArray(data)
+					? data
+					: data.content || data.documents || []
+			);
 
-          <label>
-            Required Response <span>*</span>
-          </label>
+		} catch (error) {
 
-          <div className={styles.radioRow}>
+			console.error(
+				"REPOSITORY LOAD ERROR:",
+				error
+			);
 
-            <label>
+			alert(
+				error.message ||
+				"Unable to load repository documents."
+			);
 
-              <input
-                type="radio"
-                checked={!requiredResponse}
-                onChange={() => setRequiredResponse(false)}
-              />
+		} finally {
 
-              No
+			setRepositoryLoading(false);
+		}
+	};
 
-            </label>
+	// =====================================================
+	// OPEN REPOSITORY
+	// =====================================================
 
-            <label>
+	const openRepository = async (mode) => {
 
-              <input
-                type="radio"
-                checked={requiredResponse}
-                onChange={() => setRequiredResponse(true)}
-              />
+		setRepositoryMode(mode);
 
-              Yes
+		setSelectedRepositoryIds([]);
 
-            </label>
+		setRepositorySearch("");
 
-          </div>
+		setShowRepositoryModal(true);
 
-        </div>
+		await loadRepositoryDocuments();
+	};
 
-        {/* TARGET DATE */}
+	// =====================================================
+	// CLOSE REPOSITORY
+	// =====================================================
 
-        <div className={styles.optionCard}>
+	const closeRepository = () => {
 
-          <label>
-            Target Response Date <span>*</span>
-          </label>
+		setShowRepositoryModal(false);
 
-          <div className={styles.dateInput}>
+		setSelectedRepositoryIds([]);
+	};
 
-            <Calendar size={18} />
+	// =====================================================
+	// GET DOCUMENT ID
+	// =====================================================
 
-            <input
-              type="date"
-              name="responseDate"
-              value={mailData.responseDate}
-              onChange={handleChange}
-              disabled={!requiredResponse}
-            />
+	const getDocumentId = (document) => {
 
-          </div>
+		return (
+			document.id ??
+			document.documentId ??
+			document.document_id
+		);
+	};
 
-          <small>
-            You will be reminded before due date.
-          </small>
+	// =====================================================
+	// GET DOCUMENT NAME
+	// =====================================================
 
-        </div>
+	const getDocumentName = (document) => {
 
-        {/* PRIORITY */}
+		return (
+			document.documentName ??
+			document.fileName ??
+			document.name ??
+			`Document ${getDocumentId(document)}`
+		);
+	};
 
-        <div className={styles.optionCard}>
+	// =====================================================
+	// SELECT REPOSITORY DOCUMENT
+	// =====================================================
 
-          <label>Priority</label>
+	const toggleRepositoryDocument = (documentId) => {
 
-          <div className={styles.priorityRow}>
+		setSelectedRepositoryIds(prev => {
 
-            <label className={styles.low}>
+			if (prev.includes(documentId)) {
 
-              <input
-                type="radio"
-                name="priority"
-                value="Low"
-                checked={mailData.priority === "Low"}
-                onChange={handleChange}
-              />
+				return prev.filter(
+					id => id !== documentId
+				);
+			}
 
-              Low
+			return [
+				...prev,
+				documentId
+			];
+		});
+	};
 
-            </label>
+	// =====================================================
+	// CONFIRM REPOSITORY SELECTION
+	// =====================================================
 
-            <label className={styles.normal}>
+	const confirmRepositorySelection = () => {
 
-              <input
-                type="radio"
-                name="priority"
-                value="Normal"
-                checked={mailData.priority === "Normal"}
-                onChange={handleChange}
-              />
+		if (
+			selectedRepositoryIds.length === 0
+		) {
 
-              Normal
+			alert(
+				"Please select at least one document."
+			);
 
-            </label>
+			return;
+		}
 
-            <label className={styles.high}>
+		if (repositoryMode === "ATTACH") {
 
-              <input
-                type="radio"
-                name="priority"
-                value="High"
-                checked={mailData.priority === "High"}
-                onChange={handleChange}
-              />
+			setRepositoryDocumentIds(prev => {
 
-              High
+				const merged = [
+					...prev,
+					...selectedRepositoryIds
+				];
 
-            </label>
+				return [
+					...new Set(merged)
+				];
+			});
 
-            <label className={styles.urgent}>
+		} else {
 
-              <input
-                type="radio"
-                name="priority"
-                value="Urgent"
-                checked={mailData.priority === "Urgent"}
-                onChange={handleChange}
-              />
+			setLinkedDocumentIds(prev => {
 
-              Urgent
+				const merged = [
+					...prev,
+					...selectedRepositoryIds
+				];
 
-            </label>
+				return [
+					...new Set(merged)
+				];
+			});
+		}
 
-          </div>
+		closeRepository();
+	};
 
-        </div>
+	// =====================================================
+	// REMOVE REPOSITORY ATTACHMENT
+	// =====================================================
 
-      </div>
+	const removeRepositoryDocument = (documentId) => {
 
-            {/* ================= ATTACHMENTS ================= */}
+		setRepositoryDocumentIds(prev =>
+			prev.filter(
+				id => id !== documentId
+			)
+		);
+	};
 
-      <div className={styles.section}>
+	// =====================================================
+	// REMOVE LINKED DOCUMENT
+	// =====================================================
 
-        <h4 className={styles.sectionTitle}>
-          Attachments
-        </h4>
+	const removeLinkedDocument = (documentId) => {
 
-        <div className={styles.attachmentActions}>
+		setLinkedDocumentIds(prev =>
+			prev.filter(
+				id => id !== documentId
+			)
+		);
+	};
+
+	// =====================================================
+	// FIND DOCUMENT BY ID
+	// =====================================================
+
+	const findRepositoryDocument = (id) => {
+
+		return repositoryDocuments.find(
+			document =>
+				Number(getDocumentId(document)) ===
+				Number(id)
+		);
+	};
+
+	// =====================================================
+	// FILTER REPOSITORY DOCUMENTS
+	// =====================================================
+
+	const filteredRepositoryDocuments =
+		repositoryDocuments.filter(document => {
+
+			const name =
+				getDocumentName(document)
+					.toLowerCase();
+
+			return name.includes(
+				repositorySearch.toLowerCase()
+			);
+		});
 
-          <button
-            type="button"
-            className={styles.attachmentBtn}
-          >
-            <Paperclip size={18} />
-            Upload Files
-          </button>
+	const handleAddTag = () => {
+		const value = newTag.trim();
 
-          <button
-            type="button"
-            className={styles.attachmentBtn}
-          >
-            <FolderOpen size={18} />
-            From Repository
-          </button>
+		console.log("========== ADD TAG ==========");
+		console.log("Input value:", value);
+		console.log("Before selectedTags:", selectedTags);
 
-          <button
-            type="button"
-            className={styles.attachmentBtn}
-          >
-            <Link2 size={18} />
-            Link Document
-          </button>
+		if (!value) {
+			alert("Please enter a tag.");
+			return;
+		}
 
-        </div>
+		const formattedTag = value.startsWith("#")
+			? value
+			: `#${value}`;
 
-      </div>
+		if (
+			selectedTags.some(
+				tag =>
+					tag.toLowerCase() ===
+					formattedTag.toLowerCase()
+			)
+		) {
+			alert("Tag already exists.");
+			return;
+		}
 
-      {/* ================= MESSAGE ================= */}
+		setSelectedTags(prev => {
+			const updatedTags = [...prev, formattedTag];
 
-      <div className={styles.section}>
+			console.log(
+				"After selectedTags:",
+				updatedTags
+			);
 
-        <label className={styles.editorLabel}>
-          Message <span>*</span>
-        </label>
+			return updatedTags;
+		});
 
-        {/* Toolbar */}
+		setNewTag("");
+	};
 
-        <div className={styles.editorToolbar}>
+	const handleSuggestedTag = (tag) => {
+		console.log("Suggested tag clicked:", tag);
 
-          <select className={styles.toolbarSelect}>
-            <option>Calibri</option>
-            <option>Arial</option>
-            <option>Times New Roman</option>
-            <option>Verdana</option>
-          </select>
+		if (
+			selectedTags.some(
+				existing =>
+					existing.toLowerCase() ===
+					tag.toLowerCase()
+			)
+		) {
+			return;
+		}
 
-          <select className={styles.toolbarSize}>
-            <option>11</option>
-            <option>12</option>
-            <option>14</option>
-            <option>16</option>
-            <option>18</option>
-          </select>
+		setSelectedTags(prev => [
+			...prev,
+			tag
+		]);
+	};
 
-          <button type="button" className={styles.toolBtn}>
-            <b>B</b>
-          </button>
+	const handleRemoveTag = (tagToRemove) => {
+		setSelectedTags(prev =>
+			prev.filter(
+				tag => tag !== tagToRemove
+			)
+		);
+	};
 
-          <button type="button" className={styles.toolBtn}>
-            <i>I</i>
-          </button>
+	const handleTagKeyDown = (e) => {
+		if (e.key === "Enter") {
+			e.preventDefault();
+			handleAddTag();
+		}
+	};
 
-          <button type="button" className={styles.toolBtn}>
-            <u>U</u>
-          </button>
+	// =====================================================
+	// CREATE MAIL FORM DATA
+	// =====================================================
 
-          <button type="button" className={styles.toolBtn}>
-            A
-          </button>
+	const createMailFormData = () => {
 
-          <button type="button" className={styles.toolBtn}>
-            ☰
-          </button>
+		const toArray = convertEmailsToArray(mailData.to);
+		const ccArray = convertEmailsToArray(mailData.cc);
+		const bccArray = convertEmailsToArray(mailData.bcc);
 
-          <button type="button" className={styles.toolBtn}>
-            ≡
-          </button>
+		const mailRequest = {
+			to: convertEmailsToArray(mailData.to),
+			cc: convertEmailsToArray(mailData.cc),
+			bcc: convertEmailsToArray(mailData.bcc),
 
-          <button type="button" className={styles.toolBtn}>
-            •
-          </button>
+			subject: mailData.subject,
+			body: mailData.body,
 
-          <button type="button" className={styles.toolBtn}>
-            1.
-          </button>
+			referenceId: mailData.referenceId,
 
-          <button type="button" className={styles.toolBtn}>
-            🔗
-          </button>
+			category: mailData.category,
 
-          <button type="button" className={styles.toolBtn}>
-            🖼
-          </button>
+			requiredResponse: requiredResponse,
 
-          <button type="button" className={styles.toolBtn}>
-            😀
-          </button>
+			targetResponseDate: mailData.responseDate || null,
 
-          <button type="button" className={styles.toolBtn}>
-            ⋯
-          </button>
+			priority: mailData.priority
+				? mailData.priority.toUpperCase()
+				: "NORMAL",
 
-        </div>
+			tags: selectedTags,
 
-        {/* Rich Text Area */}
+			repositoryDocumentIds: repositoryDocumentIds,
 
-        <textarea
-          className={styles.messageEditor}
-          placeholder="Type your message here..."
-          rows={12}
-        />
+			linkedDocumentIds: linkedDocumentIds
+		};
 
-      </div>
+		console.log("MAIL REQUEST:", mailRequest);
 
-            {/* ================= TAGS / LABELS ================= */}
 
-      <div className={styles.section}>
 
-        <label className={styles.editorLabel}>
-          Tags / Labels
-        </label>
+		const formData = new FormData();
 
-        <div className={styles.tagSection}>
+		formData.append(
+			"mailData",
+			JSON.stringify(mailRequest)
+		);
 
-          {/* LEFT SIDE */}
+		if (attachments && attachments.length > 0) {
 
-          <div className={styles.tagSuggestionPanel}>
+			attachments.forEach(file => {
 
-            <input
-              type="text"
-              className={styles.tagInput}
-              placeholder="#Type tag..."
-            />
+				if (file instanceof File) {
 
-            <div className={styles.tagSuggestionList}>
+					formData.append(
+						"files",
+						file
+					);
+				}
+			});
+		}
 
-              <div className={styles.tagSuggestionItem}>
-                <span>#Inspection</span>
-                <span className={styles.existingTag}>Existing</span>
-              </div>
+		return formData;
+	};
 
-              <div className={styles.tagSuggestionItem}>
-                <span>#InspectionReport</span>
-                <span className={styles.existingTag}>Existing</span>
-              </div>
+	const autoSaveDraft = async () => {
 
-              <div className={styles.tagSuggestionItem}>
-                <span>#InspectionCompleted</span>
-                <span className={styles.existingTag}>Existing</span>
-              </div>
+		// =====================================================
+		// DON'T SAVE EMPTY COMPOSE
+		// =====================================================
 
-              <div className={styles.tagSuggestionItem}>
-                <span>#InspectionSchedule</span>
-                <span className={styles.existingTag}>Existing</span>
-              </div>
+		if (
+			!mailData.to.trim() &&
+			!mailData.cc.trim() &&
+			!mailData.bcc.trim() &&
+			!mailData.subject.trim() &&
+			!mailData.body.trim() &&
+			attachments.length === 0 &&
+			repositoryDocumentIds.length === 0 &&
+			linkedDocumentIds.length === 0 &&
+			selectedTags.length === 0
+		) {
 
-              <div className={styles.createTag}>
-                <Plus size={15} />
-                Create new tag "#ins"
-                <span className={styles.newTag}>New</span>
-              </div>
+			console.log(
+				"AUTO SAVE: Nothing to save."
+			);
 
-            </div>
+			return;
+		}
 
-          </div>
+		// =====================================================
+		// PREVENT MULTIPLE AUTO-SAVE REQUESTS
+		// =====================================================
 
-          {/* RIGHT SIDE */}
+		if (autoSavingDraft) {
 
-          <div className={styles.selectedTagPanel}>
+			console.log(
+				"AUTO SAVE ALREADY RUNNING."
+			);
 
-            <div className={styles.selectedTags}>
+			return;
+		}
 
-              <span className={`${styles.tagChip} ${styles.blue}`}>
-                #Track
-                <button type="button">×</button>
-              </span>
+		try {
 
-              <span className={`${styles.tagChip} ${styles.green}`}>
-                #Hubballi Division
-                <button type="button">×</button>
-              </span>
+			setAutoSavingDraft(true);
 
-              <span className={`${styles.tagChip} ${styles.red}`}>
-                #Urgent
-                <button type="button">×</button>
-              </span>
+			// =================================================
+			// CREATE FORM DATA
+			// =================================================
 
-            </div>
+			const formData =
+				createMailFormData();
 
-            <div className={styles.infoBox}>
+			// =================================================
+			// GET CURRENT DRAFT ID
+			// =================================================
 
-              <div className={styles.infoIcon}>
-                ℹ
-              </div>
+			const currentDraftId = draftIdRef.current;
 
-              <div>
+			let url;
+			let method;
 
-                <strong>Tags help categorize your mails.</strong>
+			// =====================================================
+			// EXISTING DRAFT OPENED FROM DRAFTS -> EDIT
+			// =====================================================
 
-                <p>
-                  Existing tags are suggested automatically.
-                  <br />
-                  New tags will be created after sending the mail.
-                </p>
+			if (currentDraftId && !autoCreatedDraftRef.current) {
 
-              </div>
+				url = `${API_BASE_URL}/api/mail/draft/${currentDraftId}`;
+				method = "PUT";
 
-            </div>
+				console.log("=================================");
+				console.log("AUTO SAVE - UPDATE EXISTING DRAFT");
+				console.log("DRAFT ID:", currentDraftId);
+				console.log("METHOD:", "PUT");
+				console.log("URL:", url);
+				console.log("=================================");
 
-          </div>
+			}
 
-        </div>
+			// =====================================================
+			// NEW COMPOSE OR AUTO-CREATED DRAFT
+			// =====================================================
 
-      </div>
+			else {
 
-      {/* ================= FOOTER BUTTONS ================= */}
+				url = `${API_BASE_URL}/api/mail/draft`;
+				method = "POST";
 
-      <div className={styles.footerButtons}>
+				console.log("=================================");
+				console.log("AUTO SAVE - CREATE NEW DRAFT");
+				console.log("METHOD:", "POST");
+				console.log("URL:", url);
+				console.log("=================================");
 
-        <button
-          type="button"
-          className={styles.previewBtn}
-        >
-          <Eye size={18} />
-          Preview
-        </button>
+			}
 
-        <button
-          type="button"
-          className={styles.draftBtn}
-        >
-          <Save size={18} />
-          Save Draft
-        </button>
+			// =================================================
+			// API CALL
+			// =================================================
 
-        <button
-          type="submit"
-          className={styles.sendBtn}
-        >
-          <Send size={18} />
-          Send
-          <ChevronDown size={16} />
-        </button>
+			const response =
+				await fetch(
+					url,
+					{
+						method: method,
+						credentials: "include",
+						body: formData
+					}
+				);
 
-      </div>
+			const responseText =
+				await response.text();
 
-      <Outlet />
+			console.log(
+				"AUTO SAVE RESPONSE:",
+				responseText
+			);
 
-    </div>
-  );
+			if (!response.ok) {
+
+				throw new Error(
+					responseText ||
+					"Failed to save draft."
+				);
+			}
+
+			// =================================================
+			// PARSE RESPONSE
+			// =================================================
+
+			let savedDraft = null;
+
+			if (responseText) {
+
+				try {
+
+					savedDraft =
+						JSON.parse(
+							responseText
+						);
+
+				} catch (error) {
+
+					console.warn(
+						"Draft response is not JSON."
+					);
+				}
+			}
+
+			console.log(
+				"AUTO SAVED DRAFT:",
+				savedDraft
+			);
+
+			// =================================================
+			// FIRST SAVE
+			// =================================================
+
+			if (
+				!currentDraftId &&
+				savedDraft?.id
+			) {
+				const newDraftId = Number(savedDraft.id);
+
+				console.log("AUTO SAVE CREATED NEW DRAFT:", newDraftId);
+
+				setDraftId(newDraftId);
+				draftIdRef.current = newDraftId;
+
+				// IMPORTANT:
+				// This draft was created by auto-save,
+				// not by clicking Save Draft.
+/*				autoCreatedDraftRef.current = true;
+*/			}
+			// =================================================
+			// EXISTING DRAFT
+			// =================================================
+
+			if (currentDraftId) {
+
+				console.log(
+					"DRAFT UPDATED:",
+					currentDraftId
+				);
+			}
+
+			setLastDraftSaved(true);
+
+		} catch (error) {
+
+			console.error(
+				"AUTO SAVE DRAFT ERROR:",
+				error
+			);
+
+		} finally {
+
+			setAutoSavingDraft(false);
+		}
+	};
+
+	useEffect(() => {
+
+		const timer = setTimeout(() => {
+
+			autoSaveDraft();
+
+		}, 1500);
+
+		return () => {
+
+			clearTimeout(timer);
+
+		};
+
+	}, [
+		mailData.to,
+		mailData.cc,
+		mailData.bcc,
+		mailData.subject,
+		mailData.body,
+		mailData.referenceId,
+		mailData.category,
+		mailData.responseDate,
+		mailData.priority,
+		requiredResponse,
+		attachments,
+		repositoryDocumentIds,
+		linkedDocumentIds,
+		selectedTags
+	]);
+	// =====================================================
+	// SEND MAIL
+	// =====================================================
+
+	const handleSend = async () => {
+
+		if (sending) {
+			return;
+		}
+
+		if (!validateRecipients()) {
+			return;
+		}
+
+		if (!mailData.subject.trim()) {
+
+			alert(
+				"Please enter subject."
+			);
+
+			return;
+		}
+
+		if (!mailData.body.trim()) {
+
+			alert(
+				"Please enter message."
+			);
+
+			return;
+		}
+
+		if (
+			requiredResponse &&
+			!mailData.responseDate
+		) {
+
+			alert(
+				"Please select Target Response Date."
+			);
+
+			return;
+		}
+
+		try {
+
+			setSending(true);
+
+			setMessage("");
+
+			// =================================================
+			// CREATE FORM DATA
+			// =================================================
+
+			const formData =
+				createMailFormData();
+
+			for (const [key, value] of formData.entries()) {
+				console.log("FORM DATA:", key, value);
+			}
+			// Debug
+			console.log(
+				"LOCAL FILES:",
+				attachments
+			);
+
+			console.log(
+				"REPOSITORY ATTACHMENTS:",
+				repositoryDocumentIds
+			);
+
+			console.log(
+				"LINKED DOCUMENTS:",
+				linkedDocumentIds
+			);
+
+			// =================================================
+			// ONLY ONE FETCH
+			// =================================================
+
+			const response =
+				await fetch(
+					`${API_BASE_URL}/api/mail/send`,
+					{
+						method: "POST",
+
+						credentials: "include",
+
+						// DO NOT SET CONTENT-TYPE
+						// Browser will create multipart boundary
+
+						body: formData
+					}
+				);
+
+			const responseText =
+				await response.text();
+
+			console.log(
+				"SEND MAIL RESPONSE:",
+				responseText
+			);
+
+			if (!response.ok) {
+
+				throw new Error(
+					responseText ||
+					"Failed to send mail."
+				);
+			}
+
+			alert(
+				"Mail sent successfully."
+			);
+
+			setMessage(
+				"Mail sent successfully."
+			);
+
+			// =================================================
+			// CLEAR FORM
+			// =================================================
+
+			setMailData(prev => ({
+				...prev,
+
+				to: "",
+
+				cc: "",
+
+				bcc: "",
+
+				subject: "",
+
+				body: "",
+
+				responseDate: ""
+			}));
+
+			setRequiredResponse(true);
+
+			setAttachments([]);
+
+			setRepositoryDocumentIds([]);
+
+			setLinkedDocumentIds([]);
+
+			setSelectedTags([]);
+
+			// Generate next reference
+			generateReferenceId();
+
+		} catch (error) {
+
+			console.error(
+				"SEND MAIL ERROR:",
+				error
+			);
+
+			alert(
+				error.message ||
+				"Failed to send mail."
+			);
+
+			setMessage(
+				error.message ||
+				"Failed to send mail."
+			);
+
+		} finally {
+
+			setSending(false);
+		}
+	};
+
+	// =====================================================
+	// SAVE DRAFT
+	// =====================================================
+
+	// =====================================================
+	// SAVE / UPDATE DRAFT
+	// =====================================================
+
+	const handleSaveDraft = async () => {
+
+		if (savingDraft) {
+			return;
+		}
+
+		if (
+			!mailData.subject.trim() &&
+			!mailData.body.trim() &&
+			!mailData.to.trim() &&
+			!mailData.cc.trim() &&
+			!mailData.bcc.trim() &&
+			attachments.length === 0 &&
+			repositoryDocumentIds.length === 0 &&
+			linkedDocumentIds.length === 0
+		) {
+			alert("Nothing to save as draft.");
+			return;
+		}
+
+		try {
+
+			setSavingDraft(true);
+			setMessage("");
+
+			const formData = createMailFormData();
+
+			const currentDraftId = draftIdRef.current;
+
+			let url;
+			let method;
+
+			if (currentDraftId) {
+
+				// ==========================================
+				// EXISTING DRAFT
+				// ==========================================
+
+				url =
+					`${API_BASE_URL}/api/mail/draft/${currentDraftId}`;
+
+				method = "PUT";
+
+				console.log("=================================");
+				console.log("SAVE DRAFT -> UPDATE");
+				console.log("DRAFT ID:", currentDraftId);
+				console.log("METHOD:", method);
+				console.log("URL:", url);
+				console.log("=================================");
+
+			} else {
+
+				// ==========================================
+				// NEW DRAFT
+				// ==========================================
+
+				url =
+					`${API_BASE_URL}/api/mail/draft`;
+
+				method = "POST";
+
+				console.log("=================================");
+				console.log("SAVE DRAFT -> CREATE");
+				console.log("METHOD:", method);
+				console.log("URL:", url);
+				console.log("=================================");
+			}
+
+			// =================================================
+			// API CALL
+			// =================================================
+
+			const response = await fetch(
+				url,
+				{
+					method: method,
+					credentials: "include",
+					body: formData
+				}
+			);
+
+			const responseText = await response.text();
+
+			console.log("MANUAL SAVE RESPONSE:", responseText);
+
+			if (!response.ok) {
+
+				throw new Error(
+					responseText || "Failed to save draft."
+				);
+			}
+
+			// =================================================
+			// PARSE RESPONSE
+			// =================================================
+
+			let savedDraft = null;
+
+			try {
+
+				savedDraft = JSON.parse(responseText);
+
+			} catch (error) {
+
+				console.warn(
+					"Response is not JSON"
+				);
+			}
+
+			// =================================================
+			// POST CREATED NEW DRAFT
+			// =================================================
+
+			if (method === "POST" && savedDraft?.id) {
+
+				const newId = Number(savedDraft.id);
+
+				setDraftId(newId);
+
+				draftIdRef.current = newId;
+
+				console.log(
+					"NEW DRAFT CREATED:",
+					newId
+				);
+
+				// IMPORTANT:
+				// Do NOT change this to true here.
+				//
+				// isEditingDraft stays FALSE.
+			}
+
+			// =================================================
+			// SUCCESS MESSAGE
+			// =================================================
+
+			if (method === "POST") {
+
+				setMessage(
+					"Draft saved successfully."
+				);
+
+				alert(
+					"Draft saved successfully."
+				);
+
+			} else if (method === "PUT") {
+
+				setMessage(
+					"Draft updated successfully."
+				);
+
+				alert(
+					"Draft updated successfully."
+				);
+			}
+
+		} catch (error) {
+
+			console.error(
+				"SAVE DRAFT ERROR:",
+				error
+			);
+
+			setMessage(
+				error.message ||
+				"Failed to save draft."
+			);
+
+		} finally {
+
+			setSavingDraft(false);
+		}
+	};
+	// =====================================================
+	// PREVIEW
+	// =====================================================
+
+	const handlePreview = () => {
+
+		alert(
+			`To: ${mailData.to}\n\n` +
+			`Subject: ${mailData.subject}\n\n` +
+			`Message:\n${mailData.body}`
+		);
+	};
+
+	// =====================================================
+	// RENDER
+	// =====================================================
+
+	return (
+		<div className={styles.container}>
+
+			{/* =================================================
+                HEADER
+            ================================================= */}
+
+			<div className={styles.pageHeader}>
+
+				<div>
+					<h2>Compose Mail</h2>
+				</div>
+
+				<div
+					className={
+						styles.headerButtons
+					}
+				>
+
+					<button
+						type="button"
+						className={
+							styles.secondaryBtn
+						}
+						onClick={
+							handleSaveDraft
+						}
+						disabled={
+							savingDraft
+						}
+					>
+
+						<Save size={16} />
+
+						{savingDraft
+							? "Saving..."
+							: "Save Draft"}
+
+					</button>
+
+					<button
+						type="button"
+						className={
+							styles.iconBtn
+						}
+					>
+						↗
+					</button>
+
+				</div>
+			</div>
+
+			{/* =================================================
+                BASIC MAIL FIELDS
+            ================================================= */}
+
+			<div className={styles.formGrid}>
+
+				{/* TO */}
+
+				<div
+					className={
+						styles.formField
+					}
+				>
+
+					<label>
+						To <span>*</span>
+					</label>
+
+					<input
+						type="text"
+						name="to"
+						placeholder={
+							"Enter email addresses separated by comma..."
+						}
+						value={
+							mailData.to
+						}
+						onChange={
+							handleChange
+						}
+					/>
+
+					<small>
+						Example:
+						user1@gmail.com,
+						user2@gmail.com
+					</small>
+
+				</div>
+
+				{/* CC */}
+
+				<div
+					className={
+						styles.formField
+					}
+				>
+
+					<label>CC</label>
+
+					<input
+						type="text"
+						name="cc"
+						placeholder={
+							"Enter CC email addresses..."
+						}
+						value={
+							mailData.cc
+						}
+						onChange={
+							handleChange
+						}
+					/>
+
+				</div>
+
+				{/* BCC */}
+
+				<div
+					className={
+						styles.formField
+					}
+				>
+
+					<label>BCC</label>
+
+					<input
+						type="text"
+						name="bcc"
+						placeholder={
+							"Enter BCC email addresses..."
+						}
+						value={
+							mailData.bcc
+						}
+						onChange={
+							handleChange
+						}
+					/>
+
+				</div>
+
+				{/* SUBJECT */}
+
+				<div
+					className={
+						styles.formField
+					}
+				>
+
+					<label>
+						Subject <span>*</span>
+					</label>
+
+					<input
+						type="text"
+						name="subject"
+						placeholder={
+							"Enter subject..."
+						}
+						value={
+							mailData.subject
+						}
+						onChange={
+							handleChange
+						}
+					/>
+
+				</div>
+
+			</div>
+
+			{/* =================================================
+                REFERENCE
+            ================================================= */}
+
+			<div
+				className={
+					styles.referenceBox
+				}
+			>
+
+				<span>
+					Reference / Mail ID (Auto)
+				</span>
+
+				<strong>
+					{mailData.referenceId}
+				</strong>
+
+			</div>
+
+			{/* =================================================
+                OPTIONS
+            ================================================= */}
+
+			<div
+				className={
+					styles.optionGrid
+				}
+			>
+
+				{/* CATEGORY */}
+
+				<div className={styles.optionCard}>
+
+					<label>
+						Category <span>*</span>
+					</label>
+
+					<select
+						name="category"
+						value={mailData.category || ""}
+						onChange={handleChange}
+					>
+						{/* Make sure loaded category is also available */}
+						{mailData.category &&
+							!categories.includes(mailData.category) && (
+								<option value={mailData.category}>
+									{mailData.category}
+								</option>
+							)}
+
+						{categories.map(category => (
+							<option
+								key={category}
+								value={category}
+							>
+								{category}
+							</option>
+						))}
+					</select>
+
+					<button
+						type="button"
+						className={styles.linkButton}
+						onClick={handleAddCategory}
+					>
+						<Plus size={14} />
+						New Category
+					</button>
+
+				</div>
+
+				{/* REQUIRED RESPONSE */}
+
+				<div
+					className={
+						styles.optionCard
+					}
+				>
+
+					<label>
+						Required Response
+						<span>*</span>
+					</label>
+
+					<div
+						className={
+							styles.radioRow
+						}
+					>
+
+						<label>
+
+							<input
+								type="radio"
+								checked={
+									!requiredResponse
+								}
+								onChange={() =>
+									setRequiredResponse(
+										false
+									)
+								}
+							/>
+
+							No
+
+						</label>
+
+						<label>
+
+							<input
+								type="radio"
+								checked={
+									requiredResponse
+								}
+								onChange={() =>
+									setRequiredResponse(
+										true
+									)
+								}
+							/>
+
+							Yes
+
+						</label>
+
+					</div>
+
+				</div>
+
+				{/* TARGET DATE */}
+
+				<div
+					className={
+						styles.optionCard
+					}
+				>
+
+					<label>
+						Target Response Date
+						<span>*</span>
+					</label>
+
+					<div
+						className={
+							styles.dateInput
+						}
+					>
+
+						<Calendar size={18} />
+
+						<input
+							type="date"
+							name="responseDate"
+							value={
+								mailData.responseDate
+							}
+							onChange={
+								handleChange
+							}
+							disabled={
+								!requiredResponse
+							}
+						/>
+
+					</div>
+
+					<small>
+						You will be reminded
+						before due date.
+					</small>
+
+				</div>
+
+				{/* PRIORITY */}
+
+				<div
+					className={
+						styles.optionCard
+					}
+				>
+
+					<label>
+						Priority
+					</label>
+
+					<div
+						className={
+							styles.priorityRow
+						}
+					>
+
+						{[
+							"LOW",
+							"NORMAL",
+							"HIGH",
+							"URGENT"
+						].map(priority => (
+
+							<label
+								key={
+									priority
+								}
+								className={
+									styles[
+									priority.toLowerCase()
+									]
+								}
+							>
+
+								<input
+									type="radio"
+									name="priority"
+									value={
+										priority
+									}
+									checked={
+										mailData.priority ===
+										priority
+									}
+									onChange={
+										handleChange
+									}
+								/>
+
+								{priority}
+
+							</label>
+
+						))}
+
+					</div>
+
+				</div>
+
+			</div>
+
+			{/* =================================================
+                ATTACHMENTS
+            ================================================= */}
+
+			<div
+				className={
+					styles.section
+				}
+			>
+
+				<h4
+					className={
+						styles.sectionTitle
+					}
+				>
+					Attachments
+				</h4>
+
+				<div
+					className={
+						styles.attachmentActions
+					}
+				>
+
+					{/* LOCAL UPLOAD */}
+
+					<label
+						className={
+							styles.attachmentBtn
+						}
+					>
+
+						<Paperclip size={18} />
+
+						Upload Files
+
+						<input
+							type="file"
+							multiple
+							hidden
+							onChange={
+								handleFileSelect
+							}
+						/>
+
+					</label>
+
+					{/* REPOSITORY */}
+
+					<button
+						type="button"
+						className={
+							styles.attachmentBtn
+						}
+						onClick={() =>
+							openRepository(
+								"ATTACH"
+							)
+						}
+					>
+
+						<FolderOpen size={18} />
+
+						From Repository
+
+					</button>
+
+					{/* LINK DOCUMENT */}
+
+					<button
+						type="button"
+						className={
+							styles.attachmentBtn
+						}
+						onClick={() =>
+							openRepository(
+								"LINK"
+							)
+						}
+					>
+
+						<Link2 size={18} />
+
+						Link Document
+
+					</button>
+
+				</div>
+
+				{/* LOCAL FILES */}
+
+				{/* LOCAL FILES */}
+				{attachments.length > 0 && (
+					<div className={styles.selectedAttachments}>
+						{attachments.map((file, index) => (
+							<div
+								key={file.id || `${file.name || file.fileName}-${index}`}
+								className={styles.attachmentItem}
+							>
+								<Paperclip size={16} />
+
+								<span>
+									{file.name || file.fileName || "Unnamed file"}
+								</span>
+
+								<button
+									type="button"
+									onClick={() => removeAttachment(index)}
+								>
+									×
+								</button>
+							</div>
+						))}
+					</div>
+				)}
+
+				{/* REPOSITORY ATTACHMENTS */}
+
+				{repositoryDocumentIds.length >
+					0 && (
+
+						<div
+							className={
+								styles.selectedAttachments
+							}
+						>
+
+							<strong>
+								Repository Attachments
+							</strong>
+
+							{repositoryDocumentIds.map(
+								id => {
+
+									const document =
+										findRepositoryDocument(
+											id
+										);
+
+									return (
+
+										<div
+											key={
+												`repo-${id}`
+											}
+											className={
+												styles.attachmentItem
+											}
+										>
+
+											<FileText
+												size={16}
+											/>
+
+											<span>
+												{document
+													? getDocumentName(
+														document
+													)
+													: `Document ID: ${id}`}
+											</span>
+
+											<button
+												type="button"
+												onClick={() =>
+													removeRepositoryDocument(
+														id
+													)
+												}
+											>
+												×
+											</button>
+
+										</div>
+
+									);
+								}
+							)}
+
+						</div>
+
+					)}
+
+				{/* LINKED DOCUMENTS */}
+
+				{linkedDocumentIds.length >
+					0 && (
+
+						<div
+							className={
+								styles.selectedAttachments
+							}
+						>
+
+							<strong>
+								Linked Documents
+							</strong>
+
+							{linkedDocumentIds.map(
+								id => {
+
+									const document =
+										findRepositoryDocument(
+											id
+										);
+
+									return (
+
+										<div
+											key={
+												`link-${id}`
+											}
+											className={
+												styles.attachmentItem
+											}
+										>
+
+											<Link2
+												size={16}
+											/>
+
+											<span>
+												{document
+													? getDocumentName(
+														document
+													)
+													: `Document ID: ${id}`}
+											</span>
+
+											<button
+												type="button"
+												onClick={() =>
+													removeLinkedDocument(
+														id
+													)
+												}
+											>
+												×
+											</button>
+
+										</div>
+
+									);
+								}
+							)}
+
+						</div>
+
+					)}
+
+			
+			</div>
+
+			{/* =================================================
+                MESSAGE
+            ================================================= */}
+
+			<div
+				className={
+					styles.section
+				}
+			>
+
+				<label
+					className={
+						styles.editorLabel
+					}
+				>
+					Message <span>*</span>
+				</label>
+
+				<textarea
+					className={
+						styles.messageEditor
+					}
+					name="body"
+					placeholder={
+						"Type your message here..."
+					}
+					rows={12}
+					value={
+						mailData.body
+					}
+					onChange={
+						handleChange
+					}
+				/>
+
+			</div>
+
+			{/* =================================================
+            TAGS / LABELS
+             ================================================= */}
+
+			<div className={styles.section}>
+
+				<label className={styles.editorLabel}>
+					Tags / Labels
+				</label>
+
+				{/* SUGGESTED TAGS */}
+				<div style={{ marginBottom: "15px" }}>
+
+					<div
+						style={{
+							fontSize: "13px",
+							fontWeight: "600",
+							marginBottom: "8px",
+							color: "#555"
+						}}
+					>
+						Suggested Tags
+					</div>
+
+					<div
+						style={{
+							display: "flex",
+							flexWrap: "wrap",
+							gap: "8px"
+						}}
+					>
+
+						{suggestedTags.map(tag => {
+
+							const selected =
+								selectedTags.some(
+									selectedTag =>
+										selectedTag.toLowerCase() ===
+										tag.toLowerCase()
+								);
+
+							return (
+								<button
+									key={tag}
+									type="button"
+									disabled={selected}
+									onClick={() =>
+										handleSuggestedTag(tag)
+									}
+									style={{
+										padding: "6px 12px",
+										borderRadius: "15px",
+										border: "1px solid #ccc",
+										background: selected
+											? "#e3f2fd"
+											: "#fff",
+										color: selected
+											? "#1976d2"
+											: "#444",
+										cursor: selected
+											? "default"
+											: "pointer"
+									}}
+								>
+									{tag}
+								</button>
+							);
+						})}
+
+					</div>
+
+				</div>
+
+
+				{/* ADD NEW TAG */}
+				<div
+					style={{
+						display: "flex",
+						gap: "8px",
+						marginBottom: "15px"
+					}}
+				>
+
+					<input
+						type="text"
+						value={newTag}
+						onChange={(e) => {
+							console.log(
+								"Typing tag:",
+								e.target.value
+							);
+
+							setNewTag(e.target.value);
+						}}
+						onKeyDown={handleTagKeyDown}
+						placeholder="Enter new tag..."
+						style={{
+							flex: 1,
+							padding: "9px 12px",
+							border: "1px solid #ccc",
+							borderRadius: "6px",
+							outline: "none"
+						}}
+					/>
+
+					<button
+						type="button"
+						onClick={handleAddTag}
+						style={{
+							padding: "9px 16px",
+							border: "none",
+							borderRadius: "6px",
+							background: "#1976d2",
+							color: "#fff",
+							cursor: "pointer",
+							display: "flex",
+							alignItems: "center",
+							gap: "5px"
+						}}
+					>
+						<Plus size={14} />
+						Add Tag
+					</button>
+
+				</div>
+
+
+				{/* SELECTED TAGS */}
+				<div className={styles.selectedTags}>
+
+					{selectedTags.length === 0 ? (
+
+						<span
+							style={{
+								color: "#888",
+								fontSize: "14px"
+							}}
+						>
+							No tags added
+						</span>
+
+					) : (
+
+						selectedTags.map(tag => (
+
+							<span
+								key={tag}
+								className={styles.tagChip}
+							>
+								{tag}
+
+								<button
+									type="button"
+									onClick={() =>
+										handleRemoveTag(tag)
+									}
+								>
+									×
+								</button>
+
+							</span>
+
+						))
+
+					)}
+
+				</div>
+
+			</div>
+			{/* =================================================
+                MESSAGE
+            ================================================= */}
+
+			{message && (
+
+				<div
+					className={
+						styles.statusMessage
+					}
+				>
+					{message}
+				</div>
+
+			)}
+
+			{/* =================================================
+                FOOTER
+            ================================================= */}
+
+			<div
+				className={
+					styles.footerButtons
+				}
+			>
+
+				<button
+					type="button"
+					className={
+						styles.previewBtn
+					}
+					onClick={
+						handlePreview
+					}
+				>
+
+					<Eye size={18} />
+
+					Preview
+
+				</button>
+
+				<button
+					type="button"
+					className={
+						styles.draftBtn
+					}
+					onClick={
+						handleSaveDraft
+					}
+					disabled={
+						savingDraft
+					}
+				>
+
+					<Save size={18} />
+
+					{savingDraft
+						? "Saving..."
+						: "Save Draft"}
+
+				</button>
+
+				<button
+					type="button"
+					className={
+						styles.sendBtn
+					}
+					onClick={
+						handleSend
+					}
+					disabled={
+						sending
+					}
+				>
+
+					<Send size={18} />
+
+					{sending
+						? "Sending..."
+						: "Send"}
+
+					<ChevronDown
+						size={16}
+					/>
+
+				</button>
+
+			</div>
+
+			{/* =================================================
+                REPOSITORY MODAL
+            ================================================= */}
+
+			{showRepositoryModal && (
+
+				<RepositoryDocumentModal
+
+					mode={
+						repositoryMode
+					}
+
+					documents={
+						filteredRepositoryDocuments
+					}
+
+					loading={
+						repositoryLoading
+					}
+
+					search={
+						repositorySearch
+					}
+
+					setSearch={
+						setRepositorySearch
+					}
+
+					selectedIds={
+						selectedRepositoryIds
+					}
+
+					onToggle={
+						toggleRepositoryDocument
+					}
+
+					onClose={
+						closeRepository
+					}
+
+					onConfirm={
+						confirmRepositorySelection
+					}
+
+					getDocumentId={
+						getDocumentId
+					}
+
+					getDocumentName={
+						getDocumentName
+					}
+
+				/>
+
+			)}
+
+			<Outlet />
+
+		</div>
+	);
+}
+
+
+// =====================================================
+// REPOSITORY DOCUMENT MODAL
+// =====================================================
+
+function RepositoryDocumentModal({
+	mode,
+	documents,
+	loading,
+	search,
+	setSearch,
+	selectedIds,
+	onToggle,
+	onClose,
+	onConfirm,
+	getDocumentId,
+	getDocumentName
+}) {
+
+	return (
+
+		<div
+			style={{
+				position: "fixed",
+				inset: 0,
+				background:
+					"rgba(0,0,0,0.45)",
+				display: "flex",
+				justifyContent:
+					"center",
+				alignItems:
+					"center",
+				zIndex: 9999
+			}}
+		>
+
+			<div
+				style={{
+					width: "700px",
+					maxWidth: "95%",
+					maxHeight: "85vh",
+					background: "#fff",
+					borderRadius: "10px",
+					boxShadow:
+						"0 10px 40px rgba(0,0,0,0.25)",
+					display: "flex",
+					flexDirection: "column"
+				}}
+			>
+
+				{/* HEADER */}
+
+				<div
+					style={{
+						padding: "18px 20px",
+						borderBottom:
+							"1px solid #ddd",
+						display: "flex",
+						justifyContent:
+							"space-between",
+						alignItems:
+							"center"
+					}}
+				>
+
+					<div>
+
+						<h3
+							style={{
+								margin: 0
+							}}
+						>
+							{mode === "ATTACH"
+								? "Select Repository Documents"
+								: "Link Repository Documents"}
+						</h3>
+
+						<small>
+							Select one or more
+							documents
+						</small>
+
+					</div>
+
+					<button
+						type="button"
+						onClick={
+							onClose
+						}
+						style={{
+							border: "none",
+							background:
+								"transparent",
+							cursor: "pointer"
+						}}
+					>
+
+						<X size={22} />
+
+					</button>
+
+				</div>
+
+				{/* SEARCH */}
+
+				<div
+					style={{
+						padding: "15px 20px",
+						borderBottom:
+							"1px solid #eee"
+					}}
+				>
+
+					<div
+						style={{
+							display: "flex",
+							alignItems:
+								"center",
+							gap: "8px",
+							border:
+								"1px solid #ccc",
+							borderRadius:
+								"6px",
+							padding:
+								"8px 10px"
+						}}
+					>
+
+						<Search
+							size={18}
+						/>
+
+						<input
+							type="text"
+							value={
+								search
+							}
+							onChange={e =>
+								setSearch(
+									e.target.value
+								)
+							}
+							placeholder={
+								"Search documents..."
+							}
+							style={{
+								border: "none",
+								outline: "none",
+								width: "100%"
+							}}
+						/>
+
+					</div>
+
+				</div>
+
+				{/* DOCUMENT LIST */}
+
+				<div
+					style={{
+						padding: "10px 20px",
+						overflowY:
+							"auto",
+						flex: 1
+					}}
+				>
+
+					{loading && (
+
+						<div
+							style={{
+								textAlign:
+									"center",
+								padding:
+									"30px"
+							}}
+						>
+							Loading repository
+							documents...
+						</div>
+
+					)}
+
+					{!loading &&
+						documents.length ===
+						0 && (
+
+							<div
+								style={{
+									textAlign:
+										"center",
+									padding:
+										"40px",
+									color:
+										"#777"
+								}}
+							>
+								No repository
+								documents found.
+							</div>
+
+						)}
+
+					{!loading &&
+						documents.map(
+							document => {
+
+								const id =
+									getDocumentId(
+										document
+									);
+
+								const name =
+									getDocumentName(
+										document
+									);
+
+								const selected =
+									selectedIds.includes(
+										id
+									);
+
+								return (
+
+									<div
+										key={id}
+										onClick={() =>
+											onToggle(
+												id
+											)
+										}
+										style={{
+											display:
+												"flex",
+											alignItems:
+												"center",
+											gap:
+												"12px",
+											padding:
+												"12px",
+											marginBottom:
+												"6px",
+											border:
+												selected
+													? "1px solid #1976d2"
+													: "1px solid #ddd",
+											borderRadius:
+												"6px",
+											background:
+												selected
+													? "#eef6ff"
+													: "#fff",
+											cursor:
+												"pointer"
+										}}
+									>
+
+										<input
+											type="checkbox"
+											checked={
+												selected
+											}
+											onChange={() =>
+												onToggle(
+													id
+												)
+											}
+											onClick={e =>
+												e.stopPropagation()
+											}
+										/>
+
+										<FileText
+											size={
+												20
+											}
+										/>
+
+										<div
+											style={{
+												flex: 1
+											}}
+										>
+
+											<div
+												style={{
+													fontWeight:
+														600
+												}}
+											>
+												{name}
+											</div>
+
+											{document.category && (
+
+												<small>
+													Category:
+													{" "}
+													{
+														document.category
+													}
+												</small>
+
+											)}
+
+										</div>
+
+									</div>
+
+								);
+							}
+						)}
+
+				</div>
+
+				{/* FOOTER */}
+
+				<div
+					style={{
+						padding:
+							"15px 20px",
+						borderTop:
+							"1px solid #ddd",
+						display:
+							"flex",
+						justifyContent:
+							"flex-end",
+						gap: "10px"
+					}}
+				>
+
+					<button
+						type="button"
+						onClick={
+							onClose
+						}
+					>
+						Cancel
+					</button>
+
+					<button
+						type="button"
+						onClick={
+							onConfirm
+						}
+						disabled={
+							selectedIds.length ===
+							0
+						}
+					>
+						{mode === "ATTACH"
+							? `Attach Selected (${selectedIds.length})`
+							: `Link Selected (${selectedIds.length})`}
+					</button>
+
+				</div>
+
+			</div>
+
+		</div>
+	);
 }

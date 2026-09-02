@@ -300,7 +300,12 @@ public class DesignService implements IDesignService {
 	}
 
 	@Override
-	public Map<String, Integer> uploadDesignsFromExcel(MultipartFile file) throws Exception {
-	    return designDao.uploadDesignsFromExcel(file);
+	public Map<String, Integer> uploadDesignsFromExcel(MultipartFile file, String userId) throws Exception {
+	    return designDao.uploadDesignsFromExcel(file, userId);
 	}
+	
+	@Override
+	public String getSubmitterEmail(String designId) throws Exception {
+		 return designDao.getSubmitterEmail(designId);
+	}	
 }

@@ -23,12 +23,6 @@ function findByName(list, name, keys) {
     return hit || null;
 }
 
-function resolveStructureId(structures, selectedLabel) {
-    if (!selectedLabel) return null;
-    const match = structures.find(s => s.strip_chart_structure_id_fk === selectedLabel);
-    const realId = match?.structure_id ?? match?.structureId ?? match?.real_structure_id;
-    return realId !== undefined && realId !== null && realId !== "" ? String(realId) : null;
-}
 function getRepId(r) {
     const id = r.userId ?? r.user_id ?? r.id ?? r.repId ?? r.rep_id ??
         r.representativeId ?? r.representative_id ?? r.contractorRepresentativeId;
@@ -42,10 +36,6 @@ function getRepName(r) {
         getRepId(r)
     );
 }
-
-// rfi_enclosure_master columns: id, action, encloser_name, check_list_title,
-// rfi_category. The chip label shown to the user is the checklist title
-// (falling back to encloser_name if a row has no checklist_title).
 function getEnclosureId(e) {
     const id = e.id ?? e.enclosureId ?? e.enclosure_id ?? e.encloserId ?? e.encloser_id;
     return id === undefined || id === null ? "" : String(id);
@@ -59,10 +49,6 @@ function getEnclosureLabel(e) {
     );
 }
 
-// RFI description API responses have been observed with different id key
-// names too -- String(undefined) silently produces the literal string
-// "undefined", which is how the payload ended up with rfiDescriptions:
-// ["undefined"] instead of a real id or an empty selection.
 function getRfiDescriptionId(d, idx) {
     const id = d.id ?? d.rfiDescriptionId ?? d.rfi_description_id ?? d.descriptionId ?? d.description_id ?? d.typeId ?? d.type_id;
     if (id === undefined || id === null || id === "") {
@@ -87,18 +73,9 @@ function getMinInspectionDate(typeOfRfi) {
     const dd = String(minDate.getDate()).padStart(2, "0");
     return `${yyyy}-${mm}-${dd}`;
 }
-
-// Structure Types that use the simplified Chainage From/To entry flow
-// instead of Structure/Component/Element dropdowns.
-// "Search Work" is chainage-only: no Structure/Component/Element at all.
 const SEARCH_WORK_LABEL = "search work";
-// Earthwork/Blanketing show Chainage From/To ADDITIONALLY, alongside the
-// normal Structure/Component/Element dropdowns -- not instead of them.
 const CHAINAGE_ADDITIONAL_STRUCTURE_TYPES = ["earthwork", "blanketing"];
 
-// Chip-style multi-select used for Activity and RFI Description, matching
-// the tag input shown in the design (selected items as removable pills,
-// a clear-all "x", and a dropdown of the remaining options).
 function TagMultiSelect({ options, selectedKeys, onToggle, onClearAll, placeholder, disabled, emptyLabel }) {
     const [open, setOpen] = useState(false);
     const containerRef = useRef(null);
@@ -246,7 +223,6 @@ function TagMultiSelect({ options, selectedKeys, onToggle, onClearAll, placehold
     );
 }
 
-// Red asterisk marker for mandatory-field labels.
 function Required() {
     return <span style={{ color: "#e11d48", marginLeft: 3, fontWeight: 700 }}>*</span>;
 }
@@ -258,24 +234,8 @@ export default function WorkRFI() {
     const editingRfiId = searchParams.get("workrfiid");
     const [isEditMode] = useState(!!editingRfiId);
     const [editLoaded, setEditLoaded] = useState(false);
-    // Holds the saved works_rfi_activities rows from the fetched RFI until
-    // the `activities` dropdown list has loaded far enough to resolve each
-    // row's numeric `activity` id back into a real activity name -- see the
-    // reconciliation effect below.
     const [pendingActivityRows, setPendingActivityRows] = useState(null);
-    // Guards against the "clear stale selections/rows" effect (below) wiping
-    // out the edit-mode prefill the instant it sets structure/component/
-    // element -- that effect exists to reset the form when the *user*
-    // changes those dropdowns, not when the prefill sets them programmatically.
     const suppressClearRef = useRef(false);
-    // Guards the Activities-list fetch effect below: holds a signature of
-    // the last set of filter values (structure/component/element/chainage/
-    // layer/etc.) that a fetch was actually issued for. Typing in an
-    // unrelated field (Description, Date of Submission, Contractor Rep...)
-    // re-renders the component but does NOT change any of those filter
-    // values -- this ref lets the effect bail out early instead of
-    // re-issuing the same Activities API call on every keystroke.
-    const activitiesSignatureRef = useRef(null);
 
     const [projects, setProjects] = useState([]);
     const [contracts, setContracts] = useState([]);
@@ -332,8 +292,7 @@ export default function WorkRFI() {
     const isSearchWork = norm(form.structureType) === SEARCH_WORK_LABEL;
     const showsAdditionalChainage = CHAINAGE_ADDITIONAL_STRUCTURE_TYPES.includes(norm(form.structureType));
 
-    // Layer range for Earthwork/Blanketing, derived from
-    // vw_execution_stripchart_overview's "Layer N" activity_name values.
+
     useEffect(() => {
         if (!showsAdditionalChainage || !form.structureType) {
             setLayerMin(1);
@@ -350,7 +309,6 @@ export default function WorkRFI() {
                 setLayerMax(Number(res.data?.maxLayer) || 0);
             })
             .catch(err => {
-                // eslint-disable-next-line no-console
                 console.error(
                     "Error fetching layer range for structure type",
                     form.structureType, "-- check that /ajax/getLayerRangeForStructureType is deployed:",
@@ -365,7 +323,20 @@ export default function WorkRFI() {
     useEffect(() => {
         clearRfiContext();
     }, []);
-	
+
+    // Default "Date of Submission of RFI" to today's date so the disabled
+    // field's displayed value is actually persisted in form state (and thus
+    // sent to the backend on save) instead of only existing as a render-time
+    // fallback that was never written back into `form`.
+	useEffect(() => {
+	    if (form.rfiRequired !== "Yes") return;
+	    setForm(prev =>
+	        prev.dateOfSubmission
+	            ? prev
+	            : { ...prev, dateOfSubmission: new Date().toISOString().split("T")[0] }
+	    );
+	}, [form.rfiRequired]);
+
 	useEffect(() => {
 	    loadInitialData();
 
@@ -373,7 +344,6 @@ export default function WorkRFI() {
 	        .then(res => {
 	            const list = Array.isArray(res.data) ? res.data : (res.data?.data || []);
 	            if (list.length && !getRepId(list[0])) {
-	                // eslint-disable-next-line no-console
 	                console.warn(
 	                    "work-representatives response has no recognizable id field (checked userId, user_id, id, repId, representativeId...). Raw item:",
 	                    list[0]
@@ -383,21 +353,55 @@ export default function WorkRFI() {
 	        })
 	        .catch(() => setContractorReps([]));
 
-	    // Enclosures master list (rfi_enclosure_master), scoped to Work RFIs.
+
+	}, []);
+	
+	useEffect(() => {
+
+	    if (!form.selectedRfiDescriptions.length) {
+	        setEnclosures([]);
+	        return;
+	    }
+
+	    const selectedRfiDescriptionNames = form.selectedRfiDescriptions
+	        .map(idStr => {
+	            const match = rfiDescriptions.find((d, idx) => getRfiDescriptionId(d, idx) === idStr);
+	            return match ? (match.rfiDescription ?? match.description ?? match.name) : null;
+	        })
+	        .filter(Boolean);
+
+	    if (!selectedRfiDescriptionNames.length) {
+	        setEnclosures([]);
+	        return;
+	    }
+
 	    api.get(`${API_BASE_URL}/rfi/api/enclosures`, {
-	        params: { rfiCategory: "WORK" },
+	        params: {
+	            rfiCategory: "WORK",
+	            rfiDescription: selectedRfiDescriptionNames,
+	        },
+	        paramsSerializer: params =>
+	            Object.entries(params)
+	                .flatMap(([key, value]) =>
+	                    Array.isArray(value)
+	                        ? value.map(v => `${key}=${encodeURIComponent(v)}`)
+	                        : `${key}=${encodeURIComponent(value)}`
+	                )
+	                .join("&"),
 	        withCredentials: true,
 	    })
-	        .then(res => setEnclosures(Array.isArray(res.data) ? res.data : (res.data?.data || [])))
+	        .then(res =>
+	            setEnclosures(
+	                Array.isArray(res.data)
+	                    ? res.data
+	                    : (res.data?.data || [])
+	            )
+	        )
 	        .catch(() => setEnclosures([]));
-	}, []);	
 
-	// Edit mode: fetch the existing RFI when the URL carries ?workrfiid=,
-	// then pre-fill the form. Fields are set directly on `form` (not
-	// through handleChange, which resets dependent dropdowns) so the
-	// existing cascading useEffects (project -> contract -> structureType
-	// -> structure -> component -> element -> activities) fire naturally
-	// off these new values and populate each dropdown's option list.
+	}, [form.selectedRfiDescriptions, rfiDescriptions]);
+
+
 	useEffect(() => {
 	    if (!editingRfiId) return;
 
@@ -406,12 +410,7 @@ export default function WorkRFI() {
 	            const rfi = res.data;
 	            if (!rfi) return;
 
-	            // activity / rfiDescription / enclosures are stored comma-
-	            // joined on the backend. RFI.getActivityList() etc. (added
-	            // alongside setActivityList/setRfiDescriptionList) expose
-	            // them as arrays in the JSON too -- prefer those, falling
-	            // back to splitting the raw string ourselves if the backend
-	            // hasn't been rebuilt with those getters yet.
+
 	            const activityIds = rfi.activityList
 	                ?? (rfi.activity ? rfi.activity.split(",") : []);
 	            const rfiDescriptionIds = rfi.rfiDescriptionList
@@ -419,29 +418,15 @@ export default function WorkRFI() {
 	            const enclosureIds = rfi.enclosuresList
 	                ?? (rfi.enclosures ? rfi.enclosures.split(",") : []);
 
-	            // Prevent the "clear stale selections/rows" effect from
-	            // wiping out structure/component/element the instant
-	            // this setForm call below changes them.
+
 	            suppressClearRef.current = true;
 
-	            // Save the raw works_rfi_activities rows so the
-	            // reconciliation effect below can resolve each one's
-	            // numeric `activity` id into a real activity name once
-	            // the `activities` dropdown list has loaded.
 	            setPendingActivityRows(
 	                Array.isArray(rfi.worksRfiActivities) ? rfi.worksRfiActivities : []
 	            );
 
 	            setForm(prev => ({
 	                ...prev,
-	                // NOTE: `project` on the backend entity is mapped to the
-	                // "project_name" column, but this form's dropdown value
-	                // is a project *id* -- if create() was storing the id
-	                // string into that column (as opposed to the real
-	                // project name), this round-trips correctly by
-	                // coincidence; if it was storing the actual name, this
-	                // won't match any <option value> and the Project
-	                // dropdown will show blank. Verify against real data.
 	                project: rfi.project ?? "",
 	                contract: rfi.contractId ?? "",
 	                structureType: rfi.structureType ?? "",
@@ -466,26 +451,12 @@ export default function WorkRFI() {
 	                description: rfi.description ?? "",
 	            }));
 
-	            // KNOWN GAP: the per-activity table (unit/scope/completed/
-	            // inspectionQty) can't be reconstructed here -- that data
-	            // lives in RFIInspectionDetails, which create() never wired
-	            // up (still pending from earlier in this thread). Until
-	            // that's built, editing an RFI will restore the header
-	            // fields and chip selections above, but the activity table
-	            // will re-populate empty and need re-entering.
-	            // ALSO KNOWN GAP: activityIds/rfiDescriptionIds may be
-	            // "idx-N" fallback keys rather than stable backend ids (see
-	            // getActivityKey's fallback) -- they will only re-select the
-	            // correct chips if the activities/descriptions list re-fetches
-	            // in the exact same order it did at creation time.
-
 	            setEditLoaded(true);
 	        })
 	        .catch(err => {
 	            console.error("Error loading Work RFI for edit:", err);
 	            alert("Could not load this RFI for editing.");
 	        });
-	    // eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [editingRfiId]);
 
     const loadInitialData = () => {
@@ -517,7 +488,6 @@ export default function WorkRFI() {
                 console.error("Error loading contracts:", err);
                 setContracts([]);
             });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [form.project]);
 
     useEffect(() => {
@@ -547,6 +517,22 @@ export default function WorkRFI() {
             .then(res => setStructures(res.data || []))
             .catch(() => setStructures([]));
     }, [form.contract, form.structureType, isSearchWork]);
+
+    // On edit-load, the saved "structure" value might be the display label
+    // (strip_chart_structure_id_fk) rather than the dropdown's id (structure_id).
+    // Once the structures list is in, snap it to the matching id so the select
+    // shows the right option -- without touching component/element/activity.
+    useEffect(() => {
+        if (!editLoaded || !structures.length || !form.structure) return;
+        const matchesById = structures.some(s => String(s.structure_id) === String(form.structure));
+        if (matchesById) return;
+        const matchByLabel = structures.find(
+            s => String(s.strip_chart_structure_id_fk) === String(form.structure)
+        );
+        if (matchByLabel) {
+            setForm(prev => ({ ...prev, structure: matchByLabel.structure_id }));
+        }
+    }, [editLoaded, structures, form.structure]);
 
     useEffect(() => {
         if (isSearchWork || !form.contract || !form.structure || !form.structureType) {
@@ -584,43 +570,9 @@ export default function WorkRFI() {
             .then(res => setElements(res.data || []))
             .catch(() => setElements([]));
     }, [form.contract, form.structure, form.structureType, form.component, isSearchWork]);
-
-    // Layer dropdown removed for now -- vw_execution_stripchart_overview no
-    // longer carries layer values in activity_name, so getMaxLayerForSearchWork
-    // has nothing to derive a max layer from. Search Work just uses Chainage
-    // From/To as plain entry fields until layer selection is revisited.
-
     useEffect(() => {
-        // Guard: only re-issue the Activities fetch when a value that
-        // actually determines the Activities list has changed. Without
-        // this, any re-render triggered by an unrelated field (Description,
-        // Date of Submission, Contractor Representative, etc.) would fall
-        // through to the same API call again, since effects can be
-        // re-evaluated more often than their listed deps strictly require
-        // in some parent re-render/StrictMode scenarios. The signature
-        // below is the single source of truth for "did the filter change".
-        const signature = JSON.stringify([
-            showsAdditionalChainage,
-            isSearchWork,
-            form.contract,
-            form.structure,
-            form.structureType,
-            form.component,
-            form.element,
-            form.chainageFrom,
-            form.chainageTo,
-            form.layer,
-        ]);
-        if (activitiesSignatureRef.current === signature) {
-            return;
-        }
-        activitiesSignatureRef.current = signature;
-
-        // Earthwork/Blanketing: Activity is a fixed single value equal to
-        // the Structure Type itself, not a real p6_activities list --
-        // there's no genuine P6 activity behind it, so no API call.
         if (showsAdditionalChainage) {
-            setActivities(form.structureType ? [{ strip_chart_activity_name: form.structureType }] : []);
+            setActivities(form.structureType ? [{ strip_chart_activity_name: form.structureType, id: "0" }] : []);
             return;
         }
 
@@ -663,7 +615,6 @@ export default function WorkRFI() {
             .catch(() => setActivities([]));
     }, [showsAdditionalChainage, isSearchWork, form.contract, form.structure, form.structureType, form.component, form.element, form.chainageFrom, form.chainageTo, form.layer]);
 
-    // Clear stale selections/rows whenever the activity-filtering context changes
     useEffect(() => {
         if (suppressClearRef.current) {
             suppressClearRef.current = false;
@@ -671,10 +622,7 @@ export default function WorkRFI() {
         }
         setActivityRows([]);
         setForm(prev => ({ ...prev, selectedActivities: [], activity: "", selectedRfiDescriptions: [], rfiDescription: "" }));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [form.contract, form.structure, form.component, form.element, form.chainageFrom, form.chainageTo, form.layer, isSearchWork]);
-
-
     useEffect(() => {
         if (!pendingActivityRows || !pendingActivityRows.length) return;
         if (!form.contract || !form.structureType || !form.structure || !form.component) return;
@@ -685,7 +633,6 @@ export default function WorkRFI() {
             strip_chart_structure_id_fk: form.structure,
             strip_chart_component: form.component,
             strip_chart_component_id: form.element || null,
-			structureId: resolveStructureId(structures, form.structure),
         };
 
         api.post(`${API_BASE_URL}/ajax/getP6ActivityScopeDetails`, payload, { withCredentials: true })
@@ -709,10 +656,8 @@ export default function WorkRFI() {
                 setPendingActivityRows(null);
             })
             .catch(err => {
-                // eslint-disable-next-line no-console
                 console.error("Error resolving saved activity names for edit:", err);
             });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pendingActivityRows, form.contract, form.structureType, form.structure, form.component, form.element]);
 
 	useEffect(() => {
@@ -750,7 +695,6 @@ export default function WorkRFI() {
 	    )
 	        .then(res => setRfiDescriptions(Array.isArray(res.data) ? res.data : []))
 	        .catch(() => setRfiDescriptions([]));
-	    // eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [form.selectedActivities, activities]);
 
 
@@ -769,7 +713,6 @@ export default function WorkRFI() {
 	            const list = Array.isArray(res.data) ? res.data : [];
 	            const match = list[0];
 	            if (!match) return;
-
 	            const realActivityId = match.strip_chart_activity_id ?? match.strip_chart_activity_id_fk;
 	            setActivityRows(prev =>
 	                prev.map(row =>
@@ -809,7 +752,6 @@ export default function WorkRFI() {
         const hit = projects.find(p => String(p.project_id) === String(pendingCtx.project));
         if (hit) handleChange("project", String(hit.project_id));
         setPendingCtx(prev => (prev ? { ...prev, project: null } : prev));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [projects]);
 
     useEffect(() => {
@@ -819,7 +761,6 @@ export default function WorkRFI() {
             findByName(contracts, pendingCtx.contract, ["contract_short_name"]);
         if (hit) handleChange("contract", String(hit.contract_id));
         setPendingCtx(prev => (prev ? { ...prev, contract: null } : prev));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [contracts]);
 
     useEffect(() => {
@@ -827,7 +768,6 @@ export default function WorkRFI() {
         const hit = findByName(structureTypes, pendingCtx.structureType, ["structure_type"]);
         if (hit) handleChange("structureType", hit.structure_type);
         setPendingCtx(prev => (prev ? { ...prev, structureType: null } : prev));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [structureTypes]);
 
     useEffect(() => {
@@ -835,7 +775,6 @@ export default function WorkRFI() {
         const hit = findByName(structures, pendingCtx.structure, ["strip_chart_structure_id_fk"]);
         if (hit) handleChange("structure", hit.strip_chart_structure_id_fk);
         setPendingCtx(prev => (prev ? { ...prev, structure: null } : prev));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [structures]);
 
     useEffect(() => {
@@ -863,12 +802,10 @@ export default function WorkRFI() {
                         break;
                     }
                 } catch {
-                    // try next component
                 }
             }
         })();
         return () => { cancelled = true; };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [components]);
 
     useEffect(() => {
@@ -876,7 +813,6 @@ export default function WorkRFI() {
         const hit = findByName(elements, pendingCtx.element, ["strip_chart_component_id"]);
         if (hit) handleChange("element", hit.strip_chart_component_id);
         setPendingCtx(prev => (prev ? { ...prev, element: null } : prev));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [elements]);
 
     const handleChange = (field, value) => {
@@ -943,17 +879,13 @@ export default function WorkRFI() {
         });
     };
 
-    // Earthwork/Blanketing require Chainage From/To to be whole numbers
-    // divisible by 25 (see the note shown under those fields). Rather than
-    // only catching this at submit time, clear an invalid value as soon as
-    // the field loses focus so the user notices immediately.
     const handleChainageBlur = (field) => (e) => {
         const value = e.target.value.trim();
         if (value === "") return;
         const num = Number(value);
-        if (!Number.isInteger(num) || num % 25 !== 0) {
+        if (!Number.isInteger(num) || num % 10 !== 0) {
             alert(
-                `${field === "chainageFrom" ? "Chainage From" : "Chainage To"} must be a whole number divisible by 25. Please re-enter.`
+                `${field === "chainageFrom" ? "Chainage From" : "Chainage To"} must be a whole number divisible by 10. Please re-enter.`
             );
             handleChange(field, "");
         }
@@ -968,9 +900,9 @@ export default function WorkRFI() {
 	        return { ...prev, selectedRfiDescriptions: nextSelected };
 	    });
 	};
-	
-	
-	
+
+
+
 	const handleActivityCheck = (idStr) => {
 	    setForm(prev => {
 	        const already = prev.selectedActivities.includes(idStr);
@@ -998,35 +930,28 @@ export default function WorkRFI() {
 	        if (!activityObj) return prev;
 
 	        if (showsAdditionalChainage) {
-	            // Earthwork/Blanketing: no real p6_activities row exists for
-	            // this synthetic "activity" (it's just the Structure Type
-	            // itself), so there's nothing to look up scope/unit/completed
-	            // from, and no real p6_activity_id to resolve. Save it with
-	            // the agreed placeholder id "0" instead.
+	            fetchScopeDetailsForChainageActivity(activityObj, idStr);
 	            return [
 	                ...prev,
 	                {
 	                    key: idStr,
 	                    id: "0",
 	                    activity: activityObj.strip_chart_activity_name,
-	                    unit: "",
-	                    scope: "",
-	                    completed: "",
+						unit: activityObj.unit || "",
+						scope: activityObj.scope || "",
+						completed: activityObj.completed || "",
 	                    inspectionQty: "",
 	                },
 	            ];
 	        }
 
-	        // Append the row immediately (so the table updates without waiting
-	        // on the network), then fetch scope/unit/completed and merge them
-	        // into this same row once the response comes back.
 	        fetchScopeDetailsForActivity(activityObj, idStr);
 
 	        return [
 	            ...prev,
 	            {
 	                key: idStr,
-	                id: activityObj.strip_chart_activity_id ?? activityObj.activity_id ?? activityObj.activityId ?? activityObj.p6_activity_id ?? activityObj.id ?? idStr,
+	                id: activityObj.activity_id ?? activityObj.activityId ?? activityObj.p6_activity_id ?? activityObj.id ?? idStr,
 	                activity: activityObj.strip_chart_activity_name,
 	                unit: activityObj.unit || "",
 	                scope: activityObj.scope || "",
@@ -1037,7 +962,45 @@ export default function WorkRFI() {
 	    });
 	};
 	
-	
+	const fetchScopeDetailsForChainageActivity = (activityObj, rowKey) => {
+	    if (!form.structureType || !form.chainageFrom || !form.chainageTo || !form.layer) return;
+	    api.get(`${API_BASE_URL}/rfi/api/ajax/getScopeForChainageActivity`, {
+	        params: {
+				structure_type: form.structureType,
+				chainage_from: form.chainageFrom,
+				chainage_to: form.chainageTo,
+				layer: form.layer,
+	        },
+	        withCredentials: true,
+	    })
+	        .then(res => {
+	            const match = res.data;
+				console.log(match);
+	            if (!match) return;
+	            setActivityRows(prev =>
+	                prev.map(row =>
+	                    row.key === rowKey
+	                        ? {
+	                              ...row,
+	                              unit: match.unit ?? row.unit,
+	                              scope: match.scope ?? row.scope,
+	                              completed: match.completed ?? row.completed,
+	                          }
+	                        : row
+	                )
+	            );
+	        })
+	        .catch(err => {
+	            console.error(
+	                "Error loading scope details for chainage-based activity",
+	                activityObj.strip_chart_activity_name,
+	                err
+	            );
+	        });
+	};
+
+
+
 	const handleInspectionQtyChange = (rowKey, value) => {
 	    setActivityRows(prev =>
 	        prev.map(row => (row.key === rowKey ? { ...row, inspectionQty: value } : row))
@@ -1158,17 +1121,14 @@ export default function WorkRFI() {
                     alert("Please enter Chainage To.");
                     return;
                 }
-                // Soft check: only enforce divisible-by-25 when the value is
-                // purely numeric (chainage is sometimes entered as "12+500"
-                // railway notation, which this doesn't try to parse).
                 const chFromNum = Number(form.chainageFrom);
                 const chToNum = Number(form.chainageTo);
-                if (!Number.isNaN(chFromNum) && chFromNum % 25 !== 0) {
-                    alert("Chainage From must be a multiple of 25.");
+                if (!Number.isNaN(chFromNum) && chFromNum % 10 !== 0) {
+                    alert("Chainage From must be a multiple of 10.");
                     return;
                 }
-                if (!Number.isNaN(chToNum) && chToNum % 25 !== 0) {
-                    alert("Chainage To must be a multiple of 25.");
+                if (!Number.isNaN(chToNum) && chToNum % 10 !== 0) {
+                    alert("Chainage To must be a multiple of 10.");
                     return;
                 }
                 if (!form.layer) {
@@ -1192,11 +1152,6 @@ export default function WorkRFI() {
             alert(`Please enter a valid Inspection Qty for "${missingQtyRow.activity}".`);
             return;
         }
-        // Backend's works_rfi_activities.activity column is an integer --
-        // a row still carrying its "idx-N" placeholder id (either the scope
-        // lookup hasn't resolved yet, or it genuinely returned no real id)
-        // will fail to save. Catch it here with a clear message instead of
-        // letting the user hit a raw 500 from the server.
         const unresolvedIdRow = activityRows.find(row => !/^\d+$/.test(String(row.id)));
         if (unresolvedIdRow) {
             alert(
@@ -1230,15 +1185,15 @@ export default function WorkRFI() {
                 return;
             }
         }
-        if (!form.boqItemRequired) {
+/*        if (!form.boqItemRequired) {
             alert("Please select whether BOQ Item is required.");
             return;
         }
         if (form.boqItemRequired === "Yes" && !form.boqItem) {
             alert("Please select a BOQ Item.");
             return;
-        }
-        if (form.selectedEnclosures.length === 0) {
+        }*/
+        if (form.rfiRequired === "Yes" && form.selectedEnclosures.length === 0) {
             alert("Please select at least one Enclosure.");
             return;
         }
@@ -1248,21 +1203,8 @@ export default function WorkRFI() {
             activities: activityRows,
             rfiDescriptions: form.selectedRfiDescriptions,
             enclosures: form.selectedEnclosures,
-            // form.project/form.structure already hold the dropdown's id
-            // values (see <option value={p.project_id}>/<option
-            // value={s.strip_chart_structure_id_fk}> above) -- sending them
-            // again under these explicit keys lets the backend populate the
-            // separate project_id/structure_id columns without conflating
-            // them with the project_name/structure columns.
             projectId: form.project,
             structureId: form.structure,
-            // Override the ...form spread's selectedActivities, which still
-            // holds the original "idx-N" chip-matching placeholder keys --
-            // activityRows[i].id has already been corrected to the real
-            // numeric activity id by fetchScopeDetailsForActivity, and
-            // that's what RFI.activity actually needs to be saved as.
-            // (The unresolvedIdRow check above already guarantees every
-            // row.id here is numeric by this point.)
             selectedActivities: activityRows.map(row => row.id),
         };
 
@@ -1271,10 +1213,6 @@ export default function WorkRFI() {
             const response = isEditMode
                 ? await api.put(`${API_BASE_URL}/rfi/api/workRfi/${editingRfiId}`, payload, { withCredentials: true })
                 : await api.post(`${API_BASE_URL}/rfi/api/workRfi/create`, payload, { withCredentials: true });
-            // On success the backend returns the created/updated RFI object
-            // (its rfi_Id field), not a message string -- unlike
-            // assign-executive, which returns plain text. So success here
-            // just means "no exception was thrown", not a string match.
             const savedRfiId = response.data?.rfi_Id ?? response.data?.id;
             alert(
                 savedRfiId
@@ -1304,24 +1242,20 @@ export default function WorkRFI() {
     const handleCancel = () => {
         resetForm();
     };
-	
+
 	function getActivityKey(a, idx) {
-	    // strip_chart_activity_id is the id that actually gets saved to the
-	    // backend (see fetchScopeDetailsForActivity's realActivityId and the
-	    // edit-mode reconciliation effect above, both of which match on this
-	    // field) -- it must be checked first so chip keys line up with the
-	    // ids returned in rfi.activityList when editing an existing RFI.
 	    const candidate = a.strip_chart_activity_id ?? a.activity_id ?? a.activityId ?? a.p6_activity_id ?? a.id;
 	    if (candidate === undefined || candidate === null || candidate === "") {
 	        // eslint-disable-next-line no-console
 	        console.warn(
-	            "Activity object has no recognizable id field (checked strip_chart_activity_id, activity_id, activityId, p6_activity_id, id). Falling back to array index — checkbox selection will break if this list re-sorts. Raw object:",
+	            "Activity object has no recognizable id field (checked activity_id, activityId, p6_activity_id, id). Falling back to array index — checkbox selection will break if this list re-sorts. Raw object:",
 	            a
 	        );
 	        return `idx-${idx}`;
 	    }
 	    return String(candidate);
 	}
+
 
     return (
         <div className={styles.rfiCard}>
@@ -1399,11 +1333,11 @@ export default function WorkRFI() {
                                     disabled={!form.structureType}
                                 >
                                     <option value="">Select Structure...</option>
-									{structures.map(s => (
-									    <option key={s.strip_chart_structure_id_fk} value={s.structure_id ?? s.strip_chart_structure_id_fk}>
-									        {s.strip_chart_structure_id_fk}
-									    </option>
-									))}
+                                    {structures.map(s => (
+                                        <option key={s.strip_chart_structure_id_fk} value={s.structure_id}>
+                                            {s.strip_chart_structure_id_fk}
+                                        </option>
+                                    ))}
                                 </select>
                             </div>
 
@@ -1423,23 +1357,21 @@ export default function WorkRFI() {
                                 </select>
                             </div>
 
-                            <div className={styles.formField}>
-                                <label>
-                                    Element {!showsAdditionalChainage && <Required />}
-                                </label>
-                                <select
-                                    value={form.element}
-                                    onChange={e => handleChange("element", e.target.value)}
-                                    disabled={!form.component || showsAdditionalChainage}
-                                >
-                                    <option value="">Select Element...</option>
-                                    {elements.map(el => (
-                                        <option key={el.strip_chart_component_id} value={el.strip_chart_component_id}>
-                                            {el.strip_chart_component_id}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
+							<div className={styles.formField}>
+							    <label>Element <Required /></label>
+							    <select
+							        value={form.element}
+							        onChange={e => handleChange("element", e.target.value)}
+							        disabled={!form.component}
+							    >
+							        <option value="">Select Element...</option>
+							        {elements.map(el => (
+							            <option key={el.strip_chart_component_id} value={el.strip_chart_component_id}>
+							                {el.strip_chart_component_id}
+							            </option>
+							        ))}
+							    </select>
+							</div>
                         </div>
                     )}
 
@@ -1495,7 +1427,7 @@ export default function WorkRFI() {
                                 style={{ gridColumn: "1 / -1", marginTop: 4 }}
                             >
                                 <span style={{ color: "#e11d48", fontSize: 12.5, fontWeight: 600 }}>
-                                    * Chainages From &amp; To shall be multiples of 25 (must be divisible by 25, no decimals).
+                                    * Chainages From &amp; To shall be multiples of 10 (must be divisible by 10, no decimals).
                                 </span>
                             </div>
                         </div>
@@ -1524,9 +1456,6 @@ export default function WorkRFI() {
                                 />
                             </div>
 
-                            {/* Layer dropdown deferred -- vw_execution_stripchart_overview
-                                no longer has layer values in activity_name. Search Work
-                                just uses Chainage From/To for now. */}
                         </div>
                     )}
                 </section>
@@ -1603,16 +1532,16 @@ export default function WorkRFI() {
                             <div className={styles.formRow}>
                                 <div className={styles.formField}>
                                     <label>Action <Required /></label>
-									<select
-									    value={form.action}
-									    onChange={e => handleChange("action", e.target.value)}
-									    disabled={!isEditMode}
-									>
-									    <option value="Create" disabled={isEditMode}>Create</option>
-									    <option value="Reschedule">Reschedule</option>
-									    <option value="Update">Update</option>
-									    <option value="Reassign">Reassign</option>
-									</select>
+                                    <select
+                                        value={form.action}
+                                        onChange={e => handleChange("action", e.target.value)}
+                                        disabled
+                                    >
+                                        <option value="Create">Create</option>
+                                        <option value="Reschedule">Reschedule</option>
+                                        <option value="Update">Update</option>
+                                        <option value="Reassign">Reassign</option>
+                                    </select>
                                 </div>
 
                                 <div className={styles.formField}>
@@ -1644,14 +1573,15 @@ export default function WorkRFI() {
                             </div>
 
                             <div className={styles.formRow}>
-                                <div className={styles.formField}>
-                                    <label>Date of Submission of RFI <Required /></label>
-                                    <input
-                                        type="date"
-                                        value={form.dateOfSubmission}
-                                        onChange={e => handleChange("dateOfSubmission", e.target.value)}
-                                    />
-                                </div>
+							<div className={styles.formField}>
+							    <label>Date of Submission of RFI <Required /></label>
+							    <input
+							        type="date"
+							        value={form.dateOfSubmission}
+							        onChange={e => handleChange("dateOfSubmission", e.target.value)}
+							        disabled
+							    />
+							</div>
 
                                 <div className={styles.formField}>
                                     <label>Time of Inspection <Required /></label>
@@ -1676,75 +1606,34 @@ export default function WorkRFI() {
                     )}
                 </section>
 
-                <section className={styles.sectionBlock}>
-                    <div className={styles.boqRow}>
-                        <div className={styles.toggleField}>
-                            <label className={styles.toggleLabel}>BOQ Item <Required /></label>
-                            <div className={styles.toggleGroup}>
-                                <label className={styles.radioOption}>
-                                    <input
-                                        type="radio"
-                                        name="boqItemRequired"
-                                        checked={form.boqItemRequired === "Yes"}
-                                        onChange={() => handleChange("boqItemRequired", "Yes")}
-                                    />
-                                    Yes
-                                </label>
-                                <label className={styles.radioOption}>
-                                    <input
-                                        type="radio"
-                                        name="boqItemRequired"
-                                        checked={form.boqItemRequired === "No"}
-                                        onChange={() => handleChange("boqItemRequired", "No")}
-                                    />
-                                    No
-                                </label>
-                            </div>
-                        </div>
+				<section className={styles.sectionBlock}>
+				    {form.rfiRequired === "Yes" && (
+				        <div className={styles.formField}>
+				            <label>Enclosures <Required /></label>
+				            <TagMultiSelect
+				                options={enclosures.map(e => ({
+				                    key: getEnclosureId(e),
+				                    label: getEnclosureLabel(e),
+				                }))}
+				                selectedKeys={form.selectedEnclosures}
+				                onToggle={handleEnclosureCheck}
+				                onClearAll={clearAllEnclosures}
+				                placeholder="Select enclosures..."
+				                emptyLabel={enclosures.length === 0 ? "No enclosures available." : "All enclosures selected"}
+				            />
+				        </div>
+				    )}
 
-                        {form.boqItemRequired === "Yes" && (
-                            <div className={styles.formField}>
-                                <label>Select BOQ Item <Required /></label>
-                                <select
-                                    value={form.boqItem}
-                                    onChange={e => handleChange("boqItem", e.target.value)}
-                                >
-                                    <option value="">Select BOQ Item</option>
-                                    {boqItems.map(b => (
-                                        <option key={b.id} value={b.id}>
-                                            {b.name ?? b.boq_item_name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        )}
-                    </div>
-
-                    <div className={styles.formField}>
-                        <label>Enclosures <Required /></label>
-                        <TagMultiSelect
-                            options={enclosures.map(e => ({
-                                key: getEnclosureId(e),
-                                label: getEnclosureLabel(e),
-                            }))}
-                            selectedKeys={form.selectedEnclosures}
-                            onToggle={handleEnclosureCheck}
-                            onClearAll={clearAllEnclosures}
-                            placeholder="Select enclosures..."
-                            emptyLabel={enclosures.length === 0 ? "No enclosures available." : "All enclosures selected"}
-                        />
-                    </div>
-
-                    <div className={styles.formField}>
-                        <label>Description</label>
-                        <textarea
-                            placeholder="Add Description"
-                            value={form.description}
-                            onChange={e => handleChange("description", e.target.value)}
-                            rows={3}
-                        />
-                    </div>
-                </section>
+				    <div className={styles.formField}>
+				        <label>Description</label>
+				        <textarea
+				            placeholder="Add Description"
+				            value={form.description}
+				            onChange={e => handleChange("description", e.target.value)}
+				            rows={3}
+				        />
+				    </div>
+				</section>
 
                 <section className={styles.sectionBlock}>
                     <div className={styles.tableWrapper}>
@@ -1822,4 +1711,4 @@ export default function WorkRFI() {
             </div>
         </div>
     );
-}
+};

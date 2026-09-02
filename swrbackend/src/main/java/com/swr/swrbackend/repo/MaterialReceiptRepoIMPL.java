@@ -1,19 +1,38 @@
 package com.swr.swrbackend.repo;
 
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
-
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
+import com.swr.swrbackend.DTO.MaterialDocumentDTO;
+import com.swr.swrbackend.DTO.MaterialDropdownDTO;
+import com.swr.swrbackend.DTO.MaterialReceiptDto;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
+import com.swr.swrbackend.DTO.ReceiptDocumentDto;
+import com.swr.swrbackend.DTO.ReceiptItemDto;
+import com.swr.swrbackend.DTO.ReferenceItem;
 import com.swr.swrbackend.DTO.SectionDropdownDTO;
 import com.swr.swrbackend.common.CommonConstants;
 import com.swr.swrbackend.dms.dto.ContractDTO;
+
+import jakarta.transaction.Transactional;
+import jakarta.xml.bind.ValidationException;
+
 
 @Repository
 public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
@@ -44,7 +63,6 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 		                    CommonConstants.USER_TYPE_MANAGEMENT.equals(requestDTO.getUserType())
 		                    || CommonConstants.ROLE_CODE_IT_ADMIN.equals(requestDTO.getUserRoleCode());
 		 
-		            System.out.println("isAdmin or ma"+ isAdminOrManagement);
 		           
 		            if (!isAdminOrManagement) {
 		                qry.append(
@@ -86,12 +104,6 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 		            throw new Exception("Failed to fetch projects for quality inspection", e);
 		        }
 		    }
-
-
-
-
-
-
 
 
 
@@ -198,5 +210,239 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 		        }
 		    }
 
+		   @Override
+		    public List<MaterialDropdownDTO> getMaterialsList() {
+		        String sql = "SELECT material_code, material_name FROM material_master ORDER BY material_name";
 
+		        return jdbcTemplate.query(sql, (rs, rowNum) ->
+		            new MaterialDropdownDTO(
+		                rs.getString("material_code"),
+		                rs.getString("material_name")
+		            )
+		        );
+		    }
+		   
+		   @Override
+		    public List<MaterialDocumentDTO> getDocumentsByMaterialNames(List<String> materialNames) {
+		        try {
+		            if (materialNames == null || materialNames.isEmpty()) {
+		                return new ArrayList<>();
+		            }
+
+		            // Build "?, ?, ?" — one placeholder per material name
+		            String placeholders = materialNames.stream()
+		                    .map(name -> "?")
+		                    .collect(Collectors.joining(", "));
+
+		            String qry =
+		                "SELECT mm.material_name AS materialName, " +
+		                "       dm.document_id AS documentId, " +
+		                "       dm.document_name AS documentName, " +
+		                "       md.mandatory AS mandatory, " +
+		                "       md.checklist AS checklist " +
+		                "FROM material_documents md " +
+		                "JOIN documents_master dm ON dm.document_id = md.document_id " +
+		                "JOIN material_master mm ON mm.material_code = md.material_code " +
+		                "WHERE LOWER(mm.material_name) IN (" + placeholders + ") " +
+		                "ORDER BY mm.material_name, dm.document_id";
+
+		            // Lowercase each param to match the LOWER() comparison
+		            Object[] params = materialNames.stream()
+		                    .map(name -> name.trim().toLowerCase())
+		                    .toArray();
+
+		            return jdbcTemplate.query(
+		                    qry,
+		                    params,
+		                    new BeanPropertyRowMapper<>(MaterialDocumentDTO.class)
+		            );
+
+		        } catch (Exception e) {
+		            throw new RuntimeException("Failed to fetch documents for the selected materials", e);
+		        }
+		    }
+		   @Override
+		   public List<ReferenceItem> findAllMaterials() {
+		        String sql = "SELECT material_code, material_name FROM material_master ORDER BY material_name";
+		        return jdbcTemplate.query(sql, (rs, rowNum) ->
+		            new ReferenceItem(rs.getString("material_code"), rs.getString("material_name"))
+		        );
+		    }
+		   @Override
+		   public List<ReferenceItem> findAllUoms() {
+		        String sql = "SELECT unit FROM unit ORDER BY unit";
+		        return jdbcTemplate.query(sql, (rs, rowNum) ->
+		            new ReferenceItem(rs.getString("unit"), rs.getString("unit"))
+		        );
+		    }
+
+
+
+		   @Transactional
+		   public String save(MaterialReceiptDto dto, String userId, String userName, String userRoleCode, boolean isResubmission) throws DataAccessException, ValidationException {
+		       boolean isNew = (dto.getReceiptId() == null);
+		       String receiptId = isNew ? generateReceiptId(dto) : dto.getReceiptId();
+		       boolean isSubmit = "SUBMITTED".equals(dto.getStatus());
+
+		       if (isNew) {
+		    	   jdbcTemplate.update("""
+		    			    INSERT INTO material_receipt
+		    			    (receipt_id, project_id, section_id, contract_id, source_supplier,
+		    			     batch_lot_no, invoice_no, delivery_date, place_chainage, remarks,
+		    			     vehicle_challan_no,
+		    			     status, created_by, created_on, submitted_by, submitted_on, revision_no)
+		    			    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?, now(), ?, ?, 1)
+		    			    """,
+		    			    receiptId, dto.getProjectId(), dto.getSectionId(), dto.getContractId(),
+		    			    dto.getSourceSupplier(), dto.getBatchLotNo(), dto.getInvoiceNo(),
+		    			    dto.getDeliveryDate(), dto.getPlaceChainage(), dto.getRemarks(),
+		    			    dto.getVehicleChallanNo(),
+		    			    dto.getStatus(), userId,
+		    			    isSubmit ? userId : null,
+		    			    isSubmit ? new Timestamp(System.currentTimeMillis()) : null
+		    			);
+		    	} else {
+			    	   jdbcTemplate.update("""
+		    			    UPDATE material_receipt SET
+		    			      project_id=?, section_id=?, contract_id=?, source_supplier=?,
+		    			      batch_lot_no=?, invoice_no=?, delivery_date=?, place_chainage=?,
+		    			      remarks=?, vehicle_challan_no=?, status=?,
+		    			      submitted_by = CASE WHEN ? THEN ? ELSE submitted_by END,
+		    			      submitted_on = CASE WHEN ? THEN now() ELSE submitted_on END,
+		    			      revision_no  = CASE WHEN ? THEN revision_no + 1 ELSE revision_no END
+		    			    WHERE receipt_id=?
+		    			    """,
+		    			    dto.getProjectId(), dto.getSectionId(), dto.getContractId(),
+		    			    dto.getSourceSupplier(), dto.getBatchLotNo(), dto.getInvoiceNo(),
+		    			    dto.getDeliveryDate(), dto.getPlaceChainage(), dto.getRemarks(),
+		    			    dto.getVehicleChallanNo(), dto.getStatus(),
+		    			    isSubmit, userId,
+		    			    isSubmit, isResubmission,
+		    			    receiptId
+		    			);
+		           jdbcTemplate.update("DELETE FROM material_receipt_item WHERE receipt_id=?", receiptId);
+		           jdbcTemplate.update("DELETE FROM material_receipt_document WHERE receipt_id=?", receiptId);
+		       }
+
+		       for (ReceiptItemDto item : dto.getItems()) {
+		    	   jdbcTemplate.update("""
+		               INSERT INTO material_receipt_item
+		               (receipt_id, material_code, grade_spec, size_type, unit, quantity, item_batch_lot_no, remarks)
+		               VALUES (?,?,?,?,?,?,?,?)
+		               """,
+		               receiptId, item.getMaterialCode(), item.getGradeSpec(), item.getSizeType(),
+		               item.getUnit(), item.getQuantity(), item.getItemBatchLotNo(), item.getRemarks()
+		           );
+		       }
+
+		       if (dto.getDocuments() != null) {
+		           for (ReceiptDocumentDto doc : dto.getDocuments()) {
+		        	   jdbcTemplate.update("""
+		                   INSERT INTO material_receipt_document
+		                   (receipt_id, item_id, doc_type, file_path, uploaded_by, uploaded_on)
+		                   VALUES (?,?,?,?,?, now())
+		                   """,
+		                   receiptId, doc.getItemId(), doc.getDocType(), doc.getFilePath(), userId
+		               );
+		           }
+		       }
+
+		       return receiptId;
+		   }
+		   
+		   
+		   public String getStatus(String receiptId) {
+		        return jdbcTemplate.queryForObject(
+		            "SELECT status FROM material_receipt WHERE receipt_id=?", String.class, receiptId);
+		    }
+
+		   public List<String> getMandatoryDocTypes(List<ReceiptItemDto> items) {
+			    List<String> materialCodes = items.stream()
+			            .map(ReceiptItemDto::getMaterialCode)
+			            .distinct()
+			            .toList();
+
+			    if (materialCodes.isEmpty()) {
+			        return List.of();
+			    }
+
+			    String inClause = materialCodes.stream().map(code -> "?").collect(Collectors.joining(","));
+			    return jdbcTemplate.queryForList("""
+			        SELECT DISTINCT doc_type FROM material_checklist_config
+			        WHERE material_code IN (%s) AND is_mandatory = true
+			        """.formatted(inClause), String.class, materialCodes.toArray());
+			}
+	    
+		   private String generateReceiptId(MaterialReceiptDto dto) throws DataAccessException, ValidationException {
+			    String contractShortName = jdbcTemplate.query(
+			            "SELECT contract_short_name FROM contract WHERE contract_id = ?",
+			            (rs, rowNum) -> rs.getString("contract_short_name"),
+			            dto.getContractId())
+			        .stream().findFirst()
+			        .orElseThrow(() -> new ValidationException("Invalid contract selected."));
+
+			    String materialCode = dto.getItems().get(0).getMaterialCode();
+
+			    String prefix = contractShortName + "-" + materialCode + "-";
+			    Integer maxSeq = jdbcTemplate.queryForObject("""
+			        SELECT COALESCE(MAX(CAST(SUBSTRING(receipt_id FROM LENGTH(?)+1) AS INT)), 0)
+			        FROM material_receipt WHERE receipt_id LIKE ?
+			        """, Integer.class, prefix, prefix + "%");
+			    return prefix + String.format("%04d", maxSeq + 1);
+			}		    @Override
+		    public String store(MultipartFile file) {
+		        try {
+		            String fileName = System.currentTimeMillis() + "_" + file.getOriginalFilename();
+		            Path targetPath = Paths.get(CommonConstants.MATERIAL_RECEIPT, fileName);
+		            Files.createDirectories(targetPath.getParent());
+		            file.transferTo(targetPath.toFile());
+		            return targetPath.toString();
+		        } catch (IOException e) {
+		            throw new RuntimeException("Failed to store file: " + file.getOriginalFilename(), e);
+		        }
+		    }
+
+
+		    @Override
+		    public void updateItemVerification(Integer itemId, BigDecimal verifiedQty, String remarks) {
+		    	jdbcTemplate.update("""
+		            UPDATE material_receipt_item
+		            SET verified_quantity = ?, engineer_item_remarks = ?
+		            WHERE item_id = ?
+		            """,
+		            verifiedQty, remarks, itemId
+		        );
+		    }
+
+
+
+            @Override
+           public int getRevisionNo(String receiptId) {
+          Integer revNo = jdbcTemplate.queryForObject(
+            "SELECT revision_no FROM material_receipt WHERE receipt_id=?", Integer.class, receiptId);
+             return revNo != null ? revNo : 1;
+         }
+
+
+            @Override
+            public void recordDecision(String receiptId, String status, String decision,
+                                        String remarks, String engineerId, String engineerName, int roundNo) {
+
+            	jdbcTemplate.update("""
+                    UPDATE material_receipt SET
+                      status = ?, engineer_id = ?, engineer_decision = ?,
+                      engineer_remarks = ?, decision_on = now()
+                    WHERE receipt_id = ?
+                    """,
+                    status, engineerId, decision, remarks, receiptId
+                );
+
+            	jdbcTemplate.update("""
+                    INSERT INTO material_receipt_decision_history
+                    (receipt_id, round_no, decision, remarks, decided_by, decided_by_name, decided_on)
+                    VALUES (?,?,?,?,?,?, now())
+                    """,
+                    receiptId, roundNo, decision, remarks, engineerId, engineerName
+                );
+            }
 }

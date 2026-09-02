@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
@@ -18,10 +19,12 @@ import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.swr.swrbackend.entity.Contract;
 import com.swr.swrbackend.entity.User;
 import com.swr.swrbackend.rfi.constants.EnumRfiStatus;
 import com.swr.swrbackend.rfi.constants.RfiCategory;
@@ -42,11 +45,13 @@ import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
 import com.swr.swrbackend.rfi.dto.QualitySafetyFilterDto;
 import com.swr.swrbackend.rfi.dto.RFI_DTO;
 import com.swr.swrbackend.rfi.dto.RfiAttachmentDTO;
+import com.swr.swrbackend.rfi.dto.RfiCategoryPermissionDto;
 import com.swr.swrbackend.rfi.dto.RfiDTO;
 import com.swr.swrbackend.rfi.dto.RfiDescriptionDTO;
 import com.swr.swrbackend.rfi.dto.RfiFilterRequestDto;
 import com.swr.swrbackend.rfi.dto.RfiInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
+import com.swr.swrbackend.rfi.dto.RfiListRfiCategoryBased;
 import com.swr.swrbackend.rfi.dto.StructureFilterDto;
 import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
 import com.swr.swrbackend.rfi.dto.TaskCodeRequestDto;
@@ -133,6 +138,11 @@ public class RFIServiceImpl implements RFIService {
 		} else {
 			rfiId = String.format("%s_%s_%s_%s", contractId, dto.getActivity(), rfiNumber, revision);
 		}
+		
+		Optional<String> dyHod = contractRepository.findDyHodUserIdByContractId(contractId);
+		 String dyHodUserId = dyHod.get();
+    
+		
 		RFI rfi = new RFI();
 		rfi.setRfi_Id(rfiId);
 		rfi.setContract(dto.getContract());
@@ -142,6 +152,7 @@ public class RFIServiceImpl implements RFIService {
 		rfi.setStructureType(dto.getStructureType());
 		rfi.setStructure(dto.getStructure());
 		rfi.setComponent(dto.getComponent());
+		rfi.setDyHodUserId(dyHodUserId);
 		rfi.setElement(
 		        dto.getElement() != null
 		                ? String.join(",", dto.getElement())
@@ -1138,23 +1149,15 @@ public class RFIServiceImpl implements RFIService {
 	            getRfiFilterCategory(request);
 
 	    return rfiRepository.getRfiFilterProjects(
-
 	            accessType,
-
 	            request.getUserId(),
-
 	            contracts,
-
 	            rfiCategory,
-
-	            request.getProjectId(),
-
 	            request.getContractId(),
-
 	            request.getItemId(),
-
 	            request.getMaterialId(),
-
+	            request.getStructureType(),
+	            request.getStructureId(),
 	            request.getQualityOrSafetyId()
 	    );
 	}
@@ -1180,23 +1183,15 @@ public class RFIServiceImpl implements RFIService {
 	            getRfiFilterCategory(request);
 
 	    return rfiRepository.getRfiFilterContracts(
-
 	            accessType,
-
 	            request.getUserId(),
-
 	            contracts,
-
 	            rfiCategory,
-
 	            request.getProjectId(),
-
-	            request.getContractId(),
-
 	            request.getItemId(),
-
 	            request.getMaterialId(),
-
+	            request.getStructureType(),
+	            request.getStructureId(),
 	            request.getQualityOrSafetyId()
 	    );
 	}
@@ -1213,12 +1208,13 @@ public class RFIServiceImpl implements RFIService {
 	    normalizeRfiFilter(request);
 
 	    /*
-	     * Structure Type is only applicable to
-	     * WORK / MATERIAL.
+	     * Structure Type is applicable for:
+	     * WORK
+	     * QUALITY_OR_SAFETY
+	     *
+	     * Not applicable for MATERIAL.
 	     */
-	    if (request.getRfiCategory()
-	            == RfiCategory.QUALITY_OR_SAFETY) {
-
+	    if (request.getRfiCategory() == RfiCategory.MATERIAL) {
 	        return Collections.emptyList();
 	    }
 
@@ -1232,22 +1228,14 @@ public class RFIServiceImpl implements RFIService {
 	            getRfiFilterCategory(request);
 
 	    return rfiRepository.getRfiFilterStructureTypes(
-
 	            accessType,
-
 	            request.getUserId(),
-
 	            contracts,
-
 	            rfiCategory,
-
 	            request.getProjectId(),
-
 	            request.getContractId(),
-
 	            request.getStructureId(),
-
-	            request.getStructureType()
+	            request.getQualityOrSafetyId()
 	    );
 	}
 
@@ -1263,12 +1251,13 @@ public class RFIServiceImpl implements RFIService {
 	    normalizeRfiFilter(request);
 
 	    /*
-	     * Structure is only applicable to
-	     * WORK / MATERIAL.
+	     * Structure is applicable for:
+	     * WORK
+	     * QUALITY_OR_SAFETY
+	     *
+	     * Not applicable for MATERIAL.
 	     */
-	    if (request.getRfiCategory()
-	            == RfiCategory.QUALITY_OR_SAFETY) {
-
+	    if (request.getRfiCategory() == RfiCategory.MATERIAL) {
 	        return Collections.emptyList();
 	    }
 
@@ -1282,22 +1271,14 @@ public class RFIServiceImpl implements RFIService {
 	            getRfiFilterCategory(request);
 
 	    return rfiRepository.getRfiFilterStructures(
-
 	            accessType,
-
 	            request.getUserId(),
-
 	            contracts,
-
 	            rfiCategory,
-
 	            request.getProjectId(),
-
 	            request.getContractId(),
-
-	            request.getStructureId(),
-
-	            request.getStructureType()
+	            request.getStructureType(),
+	            request.getQualityOrSafetyId()
 	    );
 	}
 
@@ -1313,13 +1294,9 @@ public class RFIServiceImpl implements RFIService {
 	    normalizeRfiFilter(request);
 
 	    /*
-	     * Item is applicable only for
-	     * QUALITY_OR_SAFETY.
+	     * Item is applicable ONLY for MATERIAL.
 	     */
-	    if (request.getRfiCategory() == RfiCategory.WORK
-	            || request.getRfiCategory()
-	                    == RfiCategory.MATERIAL) {
-
+	    if (request.getRfiCategory() != RfiCategory.MATERIAL) {
 	        return Collections.emptyList();
 	    }
 
@@ -1333,24 +1310,13 @@ public class RFIServiceImpl implements RFIService {
 	            getRfiFilterCategory(request);
 
 	    return rfiRepository.getRfiFilterItems(
-
 	            accessType,
-
 	            request.getUserId(),
-
 	            contracts,
-
 	            rfiCategory,
-
 	            request.getProjectId(),
-
 	            request.getContractId(),
-
-	            request.getItemId(),
-
-	            request.getMaterialId(),
-
-	            request.getQualityOrSafetyId()
+	            request.getMaterialId()
 	    );
 	}
 
@@ -1366,13 +1332,9 @@ public class RFIServiceImpl implements RFIService {
 	    normalizeRfiFilter(request);
 
 	    /*
-	     * Material is applicable only for
-	     * QUALITY_OR_SAFETY.
+	     * Material is applicable ONLY for MATERIAL.
 	     */
-	    if (request.getRfiCategory() == RfiCategory.WORK
-	            || request.getRfiCategory()
-	                    == RfiCategory.MATERIAL) {
-
+	    if (request.getRfiCategory() != RfiCategory.MATERIAL) {
 	        return Collections.emptyList();
 	    }
 
@@ -1386,24 +1348,13 @@ public class RFIServiceImpl implements RFIService {
 	            getRfiFilterCategory(request);
 
 	    return rfiRepository.getRfiFilterMaterials(
-
 	            accessType,
-
 	            request.getUserId(),
-
 	            contracts,
-
 	            rfiCategory,
-
 	            request.getProjectId(),
-
 	            request.getContractId(),
-
-	            request.getItemId(),
-
-	            request.getMaterialId(),
-
-	            request.getQualityOrSafetyId()
+	            request.getItemId()
 	    );
 	}
 
@@ -1419,13 +1370,12 @@ public class RFIServiceImpl implements RFIService {
 	    normalizeRfiFilter(request);
 
 	    /*
-	     * Quality / Safety is applicable only for
+	     * Quality / Safety is applicable ONLY for
 	     * QUALITY_OR_SAFETY.
 	     */
 	    if (request.getRfiCategory() != null
 	            && request.getRfiCategory()
 	                    != RfiCategory.QUALITY_OR_SAFETY) {
-
 	        return Collections.emptyList();
 	    }
 
@@ -1444,10 +1394,9 @@ public class RFIServiceImpl implements RFIService {
 	            contracts,
 	            request.getProjectId(),
 	            request.getContractId(),
-	            request.getItemId(),
-	            request.getMaterialId(),
-	            rfiCategory,
-	            request.getQualityOrSafetyId()
+	            request.getStructureType(),
+	            request.getStructureId(),
+	            rfiCategory
 	    );
 	}
 	
@@ -1465,7 +1414,8 @@ public class RFIServiceImpl implements RFIService {
 	    rfi.setProject(dto.getProject());
 	    rfi.setWork(dto.getWork());
 	    rfi.setContract(dto.getContract());
-	    rfi.setContractId(dto.getContractId() != null ? dto.getContractId() : dto.getContract());
+	    String resolvedContractId = dto.getContractId() != null ? dto.getContractId() : dto.getContract();
+	    rfi.setContractId(resolvedContractId);
 	    rfi.setStructureType(dto.getStructureType());
 	    rfi.setStructure(dto.getStructure());
 	    rfi.setComponent(dto.getComponent());
@@ -1484,7 +1434,12 @@ public class RFIServiceImpl implements RFIService {
 	    rfi.setDateOfSubmission(dto.getDateOfSubmission());
 	    rfi.setDateOfInspection(dto.getDateOfInspection());
 	    rfi.setClientDepartment(dto.getClientDepartment());
-	    rfi.setDyHodUserId(dto.getDyHodUserId());
+	    
+		String dyHodUserId = contractRepository.findDyHodUserIdByContractId(resolvedContractId)
+		        .orElseThrow(() -> new IllegalStateException(
+		            "No DyHOD user configured for contract ID: " + resolvedContractId
+		        ));    
+	    rfi.setDyHodUserId(dyHodUserId);
 	    rfi.setAssignedPersonUserId(dto.getAssignedPersonUserId());
 
 	    List<String> enclosureIds = dto.getSelectedEnclosures() != null ? dto.getSelectedEnclosures() : dto.getEnclosures();
@@ -1581,7 +1536,7 @@ public class RFIServiceImpl implements RFIService {
 	    }	   
 	    
 	    
-	    
+	    rfi.setCreatedByUserId(dto.getCreatedByUserId());
 	    rfi.setProjectId(dto.getProjectId() != null ? dto.getProjectId() : dto.getProject());
 	    rfi.setStructureId(parseIntOrNull(dto.getStructureId() != null ? dto.getStructureId() : dto.getStructure()));	    
 	    List<String> activityIds = dto.getSelectedActivities();
@@ -1610,10 +1565,231 @@ public class RFIServiceImpl implements RFIService {
 	        return null;
 	    }
 	}
-    @Override
-    public List<RFI> getAllByCategory(RfiCategory category) {
-        return rfiRepository.findAllActiveByCategory(category);
-    }
+
+	
+	
+	
+	
+	@Override
+	public List<RfiListRfiCategoryBased> getRfiCategoryBasedList(
+	        RfiCategory category,
+	        String userId,
+	        String userRole,
+	        String userType,
+	        String userDepartment) {
+
+	    System.out.println("====================================================");
+	    System.out.println("RFI CATEGORY BASED LIST - START");
+	    System.out.println("====================================================");
+
+	    System.out.println("User ID         : " + userId);
+	    System.out.println("User Role       : " + userRole);
+	    System.out.println("User Type       : " + userType);
+	    System.out.println("User Department : " + userDepartment);
+	    System.out.println("RFI Category    : " + category);
+
+	    if (userId == null || userId.isBlank() || category == null) {
+	        System.out.println("ACCESS DENIED: User ID or category is null");
+	        return Collections.emptyList();
+	    }
+
+	    /*
+	     * ============================================================
+	     * 1. ADMIN CHECK
+	     *
+	     * Admin does NOT require RFI permission.
+	     * Admin can see ALL RFIs.
+	     * ============================================================
+	     */
+	    boolean isAdmin =
+	            "IT Admin".equalsIgnoreCase(userRole)
+	            || "Data Admin".equalsIgnoreCase(userRole)
+	            || "Super User".equalsIgnoreCase(userRole);
+
+	    if (isAdmin) {
+
+	        System.out.println("----------------------------------------------------");
+	        System.out.println("ACCESS TYPE : ADMIN");
+	        System.out.println("Reason      : User is Admin");
+	        System.out.println("Permission  : SKIPPED");
+	        System.out.println("Data Access : ALL RFI");
+	        System.out.println("----------------------------------------------------");
+
+	        List<RfiListRfiCategoryBased> result =
+	                rfiRepository.findRfiCategoryBasedList(
+	                        category.name(),
+	                        userId,
+	                        "ADMIN",
+	                        Collections.emptyList(),
+
+	                        // Admin does not need permissions
+	                        true,
+	                        true,
+	                        true,
+	                        true,
+	                        true
+	                );
+
+	        System.out.println(
+	                "ADMIN RESULT COUNT : "
+	                + (result != null ? result.size() : 0)
+	        );
+
+	        return result;
+	    }
+
+	    /*
+	     * ============================================================
+	     * 2. GET USER PERMISSION
+	     *
+	     * Only NON-ADMIN users reach this section.
+	     * ============================================================
+	     */
+	    RfiCategoryPermissionDto permission =
+	            rfiRepository.findRfiCategoryPermission(
+	                    userId,
+	                    category.name()
+	            );
+
+	    if (permission == null) {
+	        System.out.println("NO RFI PERMISSION RECORD FOUND");
+	        return Collections.emptyList();
+	    }
+
+	    System.out.println("----------------------------------------------------");
+	    System.out.println("USER PERMISSION");
+	    System.out.println("----------------------------------------------------");
+
+	    System.out.println("User ID      : " + userId);
+	    System.out.println("Category     : " + category.name());
+	    System.out.println("Can Create   : " + permission.isCanCreate());
+	    System.out.println("Can Inspect  : " + permission.isCanInspect());
+	    System.out.println("Can Verify   : " + permission.isCanVerify());
+	    System.out.println("Can Validate : " + permission.isCanValidate());
+	    System.out.println("Can View     : " + permission.isCanView());
+
+	    /*
+	     * ============================================================
+	     * 3. CHECK WHETHER USER HAS ANY RFI ACCESS
+	     * ============================================================
+	     */
+	    if (!permission.isCanCreate()
+	            && !permission.isCanInspect()
+	            && !permission.isCanVerify()
+	            && !permission.isCanValidate()
+	            && !permission.isCanView()) {
+
+	        System.out.println(
+	                "ACCESS DENIED: No CREATE / INSPECT / VERIFY / "
+	                + "VALIDATE / VIEW permission"
+	        );
+
+	        return Collections.emptyList();
+	    }
+
+	    /*
+	     * ============================================================
+	     * 4. RESOLVE DATA ACCESS TYPE
+	     * ============================================================
+	     */
+
+	    String accessType;
+
+	    if (permission.isCanCreate()) {
+
+	        accessType = "CONTRACTOR";
+
+	    } else if (permission.isCanInspect()) {
+
+	        accessType = "REPRESENTATIVE";
+
+	    } else if (permission.isCanVerify()) {
+
+	        accessType = "ENGINEER";
+
+	    } else if (permission.isCanValidate()) {
+
+	        accessType = "DYHOD";
+
+	    } else if (permission.isCanView()) {
+
+	        boolean isDyHOD =
+	                "DyHOD".equalsIgnoreCase(userType);
+
+	        if (isDyHOD) {
+
+	            accessType = "DYHOD";
+
+	        } else if ("Contractor".equalsIgnoreCase(userRole)) {
+
+	            accessType = "CONTRACTOR";
+
+	        } else if ("Engg".equalsIgnoreCase(userDepartment)) {
+
+	            accessType = "ENGINEER";
+
+	        } else if ("Contractor Rep".equalsIgnoreCase(userType)) {
+
+	            accessType = "REPRESENTATIVE";
+
+	        } else {
+
+	            accessType = "CREATED_BY";
+	        }
+
+	    } else {
+
+	        return Collections.emptyList();
+	    }
+
+	    /*
+	     * ============================================================
+	     * 5. CONTRACTS
+	     * ============================================================
+	     */
+
+	    List<String> contracts = Collections.emptyList();
+
+	    if ("CONTRACTOR".equals(accessType)) {
+
+	        contracts = Optional
+	                .ofNullable(
+	                        getAllowedContractsforContractor(userId)
+	                )
+	                .orElse(Collections.emptyList());
+
+	        if (contracts.isEmpty()) {
+	            return Collections.emptyList();
+	        }
+	    }
+
+	    /*
+	     * ============================================================
+	     * 6. FETCH RFI LIST
+	     * ============================================================
+	     */
+
+	    return rfiRepository.findRfiCategoryBasedList(
+	            category.name(),
+	            userId,
+	            accessType,
+	            contracts,
+	            permission.isCanCreate(),
+	            permission.isCanInspect(),
+	            permission.isCanVerify(),
+	            permission.isCanValidate(),
+	            permission.isCanView()
+	    );
+	}
+	
+	
+	
+	
+	
+	
+	
+	
+	
     @Override
     public RFI update(Long id, RFI_DTO dto, RfiCategory category) {
         RFI existing = rfiRepository.findByIdAndRfiCategory(id, category)
@@ -1715,7 +1891,7 @@ public class RFIServiceImpl implements RFIService {
         if (dto.getBatchNo() != null) {
         	existing.setBatchLotNo(dto.getBatchNo());
         }        
-        
+
         if (dto.getMaterials() != null && !dto.getMaterials().isEmpty()) {
             List<MaterialsRfi> materialRows = dto.getMaterials().stream()
                 .map(row -> {
@@ -1848,6 +2024,35 @@ public class RFIServiceImpl implements RFIService {
         Map<String, Integer> result = new HashMap<>();
         result.put("minLayer", found ? min : 1);
         result.put("maxLayer", found ? max : 0);
+        return result;
+    }
+    
+    @Override
+    public Map<String, Object> getScopeForChainageActivity(
+            String structureType, String fromChainage, String toChainage, Integer layer) {
+    	Double fromChainageVal;
+    	Double toChainageVal;
+    	try {
+    	    fromChainageVal = Double.parseDouble(fromChainage);
+    	    toChainageVal = Double.parseDouble(toChainage);
+    	} catch (NumberFormatException e) {
+    	    throw new IllegalArgumentException("Chainage values must be numeric: " + fromChainage + ", " + toChainage);
+    	}
+
+    	List<Object[]> rows = rfiRepository.findScopeAndCompletedForChainage(
+    	    structureType, layer, fromChainageVal, toChainageVal
+    	);
+
+        if (rows.isEmpty()) {
+            return null;
+        }
+
+        Object[] row = rows.get(0);
+        Map<String, Object> result = new HashMap<>();
+        result.put("activityName", row[0]);
+        result.put("unit", row[1]);
+        result.put("scope", row[2]);
+        result.put("completed", row[3]);
         return result;
     }
     

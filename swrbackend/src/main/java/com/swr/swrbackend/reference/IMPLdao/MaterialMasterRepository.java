@@ -105,6 +105,22 @@ public class MaterialMasterRepository {
         Integer count = jdbcTemplate.queryForObject(sql, new MapSqlParameterSource("code", materialCode), Integer.class);
         return count != null && count > 0;
     }
+    
+    public boolean existsByName(String materialName, String excludeCode) {
+        String sql;
+        MapSqlParameterSource params = new MapSqlParameterSource("name", materialName.trim());
+
+        if (excludeCode != null) {
+            sql = "SELECT COUNT(*) FROM material_master " +
+                  "WHERE LOWER(material_name) = LOWER(:name) AND material_code != :excludeCode";
+            params.addValue("excludeCode", excludeCode);
+        } else {
+            sql = "SELECT COUNT(*) FROM material_master WHERE LOWER(material_name) = LOWER(:name)";
+        }
+
+        Integer count = jdbcTemplate.queryForObject(sql, params, Integer.class);
+        return count != null && count > 0;
+    }
 
     public void insertMaterial(MaterialMaster material) {
         String sql = "INSERT INTO material_master (material_code, material_name, uom) VALUES (:code, :name, :uom)";

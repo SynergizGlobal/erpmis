@@ -39,6 +39,22 @@ public class DocumentMasterRepository {
         }
         return results.get(0);
     }
+    
+    public boolean existsByName(String documentName, Long excludeDocumentId) {
+        String sql;
+        MapSqlParameterSource params = new MapSqlParameterSource("documentName", documentName.trim());
+
+        if (excludeDocumentId != null) {
+            sql = "SELECT COUNT(*) FROM documents_master " +
+                  "WHERE LOWER(document_name) = LOWER(:documentName) AND document_id != :excludeDocumentId";
+            params.addValue("excludeDocumentId", excludeDocumentId);
+        } else {
+            sql = "SELECT COUNT(*) FROM documents_master WHERE LOWER(document_name) = LOWER(:documentName)";
+        }
+
+        Integer count = jdbcTemplate.queryForObject(sql, params, Integer.class);
+        return count != null && count > 0;
+    }
 
     public DocumentMaster save(DocumentMaster document) {
         String sql = "INSERT INTO documents_master (document_name) VALUES (:documentName)";
