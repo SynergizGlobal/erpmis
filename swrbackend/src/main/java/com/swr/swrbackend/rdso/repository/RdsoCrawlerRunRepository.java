@@ -9,4 +9,6 @@ public interface RdsoCrawlerRunRepository extends JpaRepository<RdsoCrawlerRun, 
 	List<RdsoCrawlerRun> findTop50ByOrderByQueuedAtDesc();
 
 	boolean existsByStatusIn(Collection<String> statuses);
+
+	List<RdsoCrawlerRun> findByStatusInOrderByIdDesc(Collection<String> statuses);
 }

@@ -1,9 +1,12 @@
 package com.swr.swrbackend.rdso.service;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,10 +56,104 @@ public class RdsoLibraryService {
 	}
 
 	public List<RdsoDrawingDto> listDrawings(Long subheadId) {
-		return drawings
-				.findBySubheadIdOrderByName(subheadId).stream().map(d -> new RdsoDrawingDto(d.getId(), subheadId,
-						d.getDrawingKey(), d.getName(), d.getDescription(), d.getSourceUrl()))
+		Map<Long, FileAgg> agg = fileAggregates(files.currentFileAggregatesBySubhead(subheadId));
+		return drawings.findBySubheadIdOrderByName(subheadId).stream().map(d -> toDrawingDto(d, agg.get(d.getId())))
 				.collect(Collectors.toList());
+	}
+
+	/** Row shape: [drawingId, currentSize, currentFileId, currentCount, totalCount, latestCurrentDownloadedAt]. */
+	private record FileAgg(Long size, Long fileId, long currentCount, long totalCount, Instant downloadedAt) {
+		/** Current if a live file exists, Archived if only superseded files remain, else none. */
+		String status() {
+			return currentCount > 0 ? "Current" : totalCount > 0 ? "Archived" : null;
+		}
+	}
+
+	private Map<Long, FileAgg> fileAggregates(List<Object[]> rows) {
+		return rows.stream().collect(Collectors.toMap(r -> ((Number) r[0]).longValue(),
+				r -> new FileAgg(r[1] == null ? null : ((Number) r[1]).longValue(),
+						r[2] == null ? null : ((Number) r[2]).longValue(),
+						r[3] == null ? 0L : ((Number) r[3]).longValue(),
+						r[4] == null ? 0L : ((Number) r[4]).longValue(), toInstant(r[5]))));
+	}
+
+	private static Instant toInstant(Object v) {
+		if (v == null)
+			return null;
+		if (v instanceof Instant i)
+			return i;
+		if (v instanceof java.sql.Timestamp t)
+			return t.toInstant();
+		if (v instanceof java.util.Date d)
+			return d.toInstant();
+		return null;
+	}
+
+	private Map<Long, FileAgg> fileAggregatesFor(List<Long> ids) {
+		Map<Long, FileAgg> out = new java.util.HashMap<>();
+		for (int i = 0; i < ids.size(); i += 1000)
+			out.putAll(fileAggregates(files.currentFileAggregatesByDrawingIds(ids.subList(i, Math.min(i + 1000, ids.size())))));
+		return out;
+	}
+
+	private RdsoDrawingDto toDrawingDto(RdsoDrawing d, FileAgg agg) {
+		var sh = d.getSubhead();
+		boolean hasCurrent = agg != null && agg.currentCount() > 0;
+		return new RdsoDrawingDto(d.getId(), sh.getId(), sh.getName(), d.getDrawingKey(), d.getName(),
+				d.getDescription(), d.getSourceUrl(), hasCurrent ? agg.size() : null,
+				hasCurrent ? agg.fileId() : null, agg == null ? null : agg.status());
+	}
+
+	/**
+	 * Catalog-wide search used by the library's search box. {@code q} matches
+	 * drawing number / title / description; {@code categoryId} scopes to one
+	 * category (with no {@code q} this returns the whole category). Capped so a
+	 * broad query can't return the entire 3000+ row catalog at once.
+	 */
+	public List<RdsoDrawingDto> searchDrawings(String q, Long categoryId) {
+		String like = q == null || q.isBlank() ? null : "%" + q.trim().toLowerCase() + "%";
+		if (like == null && categoryId == null)
+			return List.of();
+		var rows = drawings.search(like, categoryId, PageRequest.of(0, 1000));
+		var ids = rows.stream().map(RdsoDrawing::getId).collect(Collectors.toList());
+		Map<Long, FileAgg> agg = ids.isEmpty() ? Map.of()
+				: fileAggregates(files.currentFileAggregatesByDrawingIds(ids));
+		return rows.stream().map(d -> toDrawingDto(d, agg.get(d.getId()))).collect(Collectors.toList());
+	}
+
+	/**
+	 * Flat drawing list for the Revision Monitor screen - every drawing,
+	 * filtered by keyword / category / status / date, paginated in the service
+	 * (the catalog is only a few thousand rows), plus the catalog-wide
+	 * current / archived file totals for the summary cards. {@code date}
+	 * filters to drawings whose current file was downloaded on or after that
+	 * day (RDSO has no real revision date).
+	 */
+	public RdsoDrawingPageDto drawingRegister(String q, Long categoryId, String status, LocalDate date, int page,
+			int size) {
+		String like = q == null || q.isBlank() ? null : "%" + q.trim().toLowerCase() + "%";
+		String st = status == null || status.isBlank() ? null : status.trim();
+		Instant since = date == null ? null : date.atStartOfDay(ZoneId.systemDefault()).toInstant();
+		int p = Math.max(0, page);
+		int sz = Math.min(500, Math.max(1, size));
+
+		List<RdsoDrawing> all = drawings.registerMatching(like, categoryId);
+		Map<Long, FileAgg> agg = all.isEmpty() ? Map.of()
+				: fileAggregatesFor(all.stream().map(RdsoDrawing::getId).collect(Collectors.toList()));
+
+		List<RdsoDrawing> matched = all.stream().filter(d -> {
+			FileAgg a = agg.get(d.getId());
+			if (st != null && !st.equalsIgnoreCase(String.valueOf(a == null ? null : a.status())))
+				return false;
+			if (since != null && (a == null || a.downloadedAt() == null || a.downloadedAt().isBefore(since)))
+				return false;
+			return true;
+		}).collect(Collectors.toList());
+
+		List<RdsoDrawingDto> items = matched.stream().skip((long) p * sz).limit(sz)
+				.map(d -> toDrawingDto(d, agg.get(d.getId()))).collect(Collectors.toList());
+		return new RdsoDrawingPageDto(items, matched.size(), p, sz, files.countByCurrentTrue(),
+				files.countByArchivedTrue());
 	}
 
 	public List<RdsoFileDto> listCurrentFiles(Long drawingId) {
@@ -107,8 +204,8 @@ public class RdsoLibraryService {
 		drawing = drawings.save(drawing);
 		audit.record(userId, "document_create", "drawing", String.valueOf(drawing.getId()),
 				Map.of("drawingKey", drawing.getDrawingKey()));
-		return new RdsoDrawingDto(drawing.getId(), subhead.getId(), drawing.getDrawingKey(), drawing.getName(),
-				drawing.getDescription(), drawing.getSourceUrl());
+		return new RdsoDrawingDto(drawing.getId(), subhead.getId(), subhead.getName(), drawing.getDrawingKey(),
+				drawing.getName(), drawing.getDescription(), drawing.getSourceUrl(), null, null, null);
 	}
 
 	@Transactional
@@ -133,8 +230,9 @@ public class RdsoLibraryService {
 		file.setArchived(false);
 		file.setDownloadedAt(stored.storedAt());
 		file.setLastCheckedAt(stored.storedAt());
-		files.save(file);
-		return result;
+		file = files.save(file);
+		return new RdsoDrawingDto(result.id(), result.subheadId(), result.subheadName(), result.drawingKey(),
+				result.name(), result.description(), result.sourceUrl(), stored.size(), file.getId(), "Current");
 	}
 
 	@Transactional

@@ -32,7 +32,10 @@ public class RdsoDrawing {
     @JoinColumn(name = "subhead_id", nullable = false)
     private RdsoSubhead subhead;
 
-    @Column(name = "drawing_key", nullable = false, unique = true, length = 255)
+    // Not unique: the real site can legitimately show the same drawing number
+    // as the link text for more than one drawing page. source_url below is
+    // what actually identifies a drawing row.
+    @Column(name = "drawing_key", nullable = false, length = 255)
     private String drawingKey;
 
     @Column(nullable = false, length = 500)

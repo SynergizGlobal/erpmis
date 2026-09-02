@@ -23,6 +23,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
   const [openType, setOpenType] = useState(null);
   const [rfiOpen, setRfiOpen] = useState(false);
   const [mailOpen, setMailOpen] = useState(false);
+  const [rdsoOpen, setRdsoOpen] = useState(false);
   
   const userRole = localStorage.getItem("userRoleNameFk")?.toLowerCase();
 
@@ -240,13 +241,27 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
           </NavLink>
         </li>
 
-        {/* RDSO Digital Library */}
+        {/* RDSO Drawings */}
         <li>
-          <NavLink to="/rdso-digital-library" className={({ isActive }) => isActive ? styles.activeLink : undefined}>
-            {/* <img src={quickLinksIcon} width="25" height="25" /> */}
+          <div className={styles.dropdownHeader} onClick={() => setRdsoOpen(!rdsoOpen)}>
             <span className={styles.navIcon}>📃</span>
-            <div className={styles.navName}>RDSO Digital Library</div>
-          </NavLink>
+            <div className={styles.navName}>RDSO Drawings</div>
+            <span className={styles.arrow}>{rdsoOpen ? "▲" : "▼"}</span>
+          </div>
+          {rdsoOpen && (
+            <ul className={styles.submenu}>
+              <li>
+                <NavLink to="/rdso-digital-library" className={({ isActive }) => isActive ? styles.activeLink : undefined} onClick={handleLinkClick}>
+                  RDSO Digital Library
+                </NavLink>
+              </li>
+              <li>
+                <NavLink to="/rdso-revision-monitor" className={({ isActive }) => isActive ? styles.activeLink : undefined} onClick={handleLinkClick}>
+                  Revision Monitor
+                </NavLink>
+              </li>
+            </ul>
+          )}
         </li>
 		
 		{userRole?.includes("it admin") && (

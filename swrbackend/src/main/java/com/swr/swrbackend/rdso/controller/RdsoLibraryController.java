@@ -1,8 +1,10 @@
 package com.swr.swrbackend.rdso.controller;
 
+import java.time.LocalDate;
 import java.util.List;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.core.io.Resource;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -43,6 +45,22 @@ public class RdsoLibraryController {
 	public List<RdsoDrawingDto> drawings(@PathVariable Long id, HttpSession s) {
 		auth.requireAuthenticated(s);
 		return library.listDrawings(id);
+	}
+
+	@GetMapping("/drawings/search")
+	public List<RdsoDrawingDto> searchDrawings(@RequestParam(required = false) String q,
+			@RequestParam(required = false) Long categoryId, HttpSession s) {
+		auth.requireAuthenticated(s);
+		return library.searchDrawings(q, categoryId);
+	}
+
+	@GetMapping("/drawings/register")
+	public RdsoDrawingPageDto drawingRegister(@RequestParam(required = false) String q,
+			@RequestParam(required = false) Long categoryId, @RequestParam(required = false) String status,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+			@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "8") int size, HttpSession s) {
+		auth.requireAuthenticated(s);
+		return library.drawingRegister(q, categoryId, status, date, page, size);
 	}
 
 	@GetMapping("/drawings/{id}/files")

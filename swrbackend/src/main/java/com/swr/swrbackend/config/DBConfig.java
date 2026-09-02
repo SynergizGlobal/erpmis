@@ -8,6 +8,7 @@ import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.jdbc.DataSourceBuilder;
+import com.zaxxer.hikari.HikariDataSource;
 import org.springframework.boot.orm.jpa.EntityManagerFactoryBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -55,12 +56,19 @@ public class DBConfig {
     @Primary
     @Bean(name = "swrpmisDataSource")
     public DataSource dataSource() {
-        return DataSourceBuilder.create()
+        HikariDataSource ds = DataSourceBuilder.create()
                 .url(jdbcUrl)
                 .username(username)
                 .password(password)
                 .driverClassName(driverClassName)
+                .type(HikariDataSource.class)
                 .build();
+        // The RDSO crawler runs a pool of file-download workers that each hold a
+        // connection only for the brief save between long network waits; give
+        // the pool enough headroom that a crawl can't starve normal app traffic.
+        ds.setMaximumPoolSize(20);
+        ds.setPoolName("swrpmis-hikari");
+        return ds;
     }
  
     @Bean

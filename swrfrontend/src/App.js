@@ -138,6 +138,7 @@ import Work from "./components/UpdateForms/Work/Work";
 import WorkForm from "./components/UpdateForms/Work/WorkForm/WorkForm";
 import Project from "./components/UpdateForms/Project/Project";
 import RdsoDigitalLibrary from "./components/RdsoDigitalLibrary/RdsoDigitalLibrary";
+import RdsoRevisionMonitor from "./components/RdsoRevisionMonitor/RdsoRevisionMonitor";
 import Documents from "./components/Documents/Documents";
 import Reports from "./components/Reports/Reports";
 import Modules from "./components/Modules/Modules";
@@ -712,6 +713,7 @@ function App() {
 						<Route path="formationActivity" element={<FormationActivity />} />
                       <Route path="utility-report" element={<UtilityReport />} />
 					  <Route path="rdso-digital-library" element={<RdsoDigitalLibrary />} />
+					  <Route path="rdso-revision-monitor" element={<RdsoRevisionMonitor />} />
 
               <Route
                 path="utilityExecutionagency"
