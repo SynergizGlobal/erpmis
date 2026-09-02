@@ -692,7 +692,7 @@ function App() {
 							<Route path="safetyrootcause" element={<SafetyRootCause />} />
 							<Route path="safetystatus" element={<SafetyStatus />} />
 
-<<<<<<< HEAD
+
 
 						<Route path="modules" element={<Modules />} />
 						
@@ -736,7 +736,7 @@ function App() {
                 path="utilityShiftingexecutives"
                 element={<UtilityShiftingExecutives />}
               />
-=======
+
 							<Route
 								path="utilityExecutionagency"
 								element={<UtilityExecutionAgency />}
@@ -755,7 +755,7 @@ function App() {
 								path="utilityShiftingexecutives"
 								element={<UtilityShiftingExecutives />}
 							/>
->>>>>>> branch 'master' of https://github.com/Synergiz-Global/swrpmis.git
+
 
 							<Route path="asBuiltStatus" element={<AsBuiltStatus />} />
 							<Route path="drawingType" element={<DrawingType />} />
@@ -831,7 +831,7 @@ function App() {
 								element={<LandAcquisitionReport />}
 							/>
 
-<<<<<<< HEAD
+
               <Route
                 path="/reports/insurance-contractual-letters"
                 element={<InsuranceContractualLetters />}
@@ -852,7 +852,7 @@ function App() {
               <Route path="stationComponents" element={<Components />} />
               <Route path="formationActivity" element={<FormationActivity />} />
               <Route path="utility-report" element={<UtilityReport />} />
-=======
+
 							<Route
 								path="/reports/insurance-contractual-letters"
 								element={<InsuranceContractualLetters />}
@@ -873,8 +873,7 @@ function App() {
 							<Route path="stationComponents" element={<Components />} />
 							<Route path="formationActivity" element={<FormationActivity />} />
 							<Route path="utility-report" element={<UtilityReport />} />
-							<Route path="quicklinks" element={<QuickLinks />} />
->>>>>>> branch 'master' of https://github.com/Synergiz-Global/swrpmis.git
+					
 
 							<Route path="/rfi-item-form" element={<RfiItem />} />
 							<Route path="/rfi-material-form" element={<RfiMaterial />} />
