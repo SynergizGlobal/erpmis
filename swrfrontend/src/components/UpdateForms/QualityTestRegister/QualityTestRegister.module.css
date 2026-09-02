@@ -1235,3 +1235,390 @@
     width: auto;
   }
 }
+
+/* Quality test result edit modals */
+.editModalContent {
+  width: min(780px, 100%);
+}
+
+.editModalHeader {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+}
+
+.editModalHeader h2 {
+  margin: 0;
+  color: var(--primary-text);
+  font-family: var(--heading-font);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.editModalBody {
+  padding: 14px 20px 20px;
+}
+
+.editSection {
+  padding: 13px;
+  margin-bottom: 13px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+.editSection:last-child {
+  margin-bottom: 0;
+}
+
+.editSection h3 {
+  margin: 0 0 12px;
+  color: var(--primary-color);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.editSection h3 span {
+  margin-right: 4px;
+}
+
+.testDetailsGrid,
+.submittedDetailsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.testDetailItem,
+.submittedDetailItem {
+  display: flex;
+  min-width: 0;
+  padding: 0 12px;
+  flex-direction: column;
+  gap: 4px;
+  border-right: 1px solid var(--border);
+}
+
+.testDetailItem:nth-child(3n + 1),
+.submittedDetailItem:nth-child(3n + 1) {
+  padding-left: 0;
+}
+
+.testDetailItem:nth-child(3n),
+.submittedDetailItem:nth-child(3n) {
+  padding-right: 0;
+  border-right: 0;
+}
+
+.testDetailItem:nth-child(n + 4),
+.submittedDetailItem:nth-child(n + 4) {
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.testDetailItem span,
+.submittedDetailItem span {
+  color: var(--secondary-text);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.testDetailItem strong,
+.submittedDetailItem strong {
+  color: var(--primary-text);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.submittedPass {
+  color: var(--success) !important;
+}
+
+.editFormGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.65fr);
+  gap: 14px;
+}
+
+.reportedResultField,
+.reviewCommentsField {
+  min-width: 0;
+}
+
+.reviewCommentsField {
+  grid-column: 1 / -1;
+}
+
+.editModalBody .formGroup {
+  gap: 6px;
+}
+
+.editModalBody .formGroup label,
+.statusFieldset legend {
+  color: var(--primary-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.editModalBody .formGroup input,
+.editModalBody .formGroup select,
+.editModalBody .formGroup textarea {
+  min-height: 38px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.editModalBody .formGroup textarea {
+  min-height: 76px;
+}
+
+.fieldHint {
+  color: var(--secondary-text);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.contractorResultBottomRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr);
+  gap: 18px;
+  margin-top: 15px;
+}
+
+.statusFieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.statusFieldset legend {
+  padding: 0;
+  margin-bottom: 10px;
+}
+
+.statusRadioGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.statusRadioOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--primary-text);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.statusRadioOption input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+.statusPass input {
+  accent-color: var(--success);
+}
+
+.statusPass span {
+  color: #15803d;
+}
+
+.statusFail input {
+  accent-color: var(--railway-red);
+}
+
+.statusFail span {
+  color: var(--railway-red);
+}
+
+.statusConditional input {
+  accent-color: #d97706;
+}
+
+.statusConditional span {
+  color: #b45309;
+}
+
+.attachmentLabel {
+  margin: -3px 0 8px;
+  color: var(--primary-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.staticDropZone {
+  display: flex;
+  min-height: 88px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--primary-color);
+  text-align: center;
+  background: var(--background);
+  border: 1px dashed var(--primary-color);
+  border-radius: 6px;
+}
+
+.staticDropZone strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.staticDropZone span {
+  color: var(--secondary-text);
+  font-size: 10px;
+}
+
+.submittedAttachmentList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.submittedAttachmentCard {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding: 9px;
+  color: var(--primary-color);
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+.submittedAttachmentCard > div {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.submittedAttachmentCard strong {
+  overflow: hidden;
+  color: var(--primary-text);
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.submittedAttachmentCard span {
+  color: var(--secondary-text);
+  font-size: 10px;
+}
+
+.pdfIcon {
+  color: var(--railway-red);
+}
+
+.imageIcon {
+  color: #64748b;
+}
+
+.approvalInfo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 3px 0;
+  color: var(--secondary-text);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.approvalInfo svg {
+  flex: 0 0 auto;
+  color: var(--primary-color);
+}
+
+.editModalFooter {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 20px;
+  background: var(--white);
+  border-top: 1px solid var(--border);
+}
+
+.editModalFooter button {
+  min-width: 92px;
+}
+
+@media (max-width: 768px) {
+  .editModalHeader,
+  .editModalBody,
+  .editModalFooter {
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .editModalHeader h2 {
+    font-size: 15px;
+  }
+
+  .testDetailsGrid,
+  .submittedDetailsGrid,
+  .editFormGrid,
+  .contractorResultBottomRow,
+  .submittedAttachmentList {
+    grid-template-columns: 1fr;
+  }
+
+  .testDetailItem,
+  .submittedDetailItem,
+  .testDetailItem:nth-child(3n + 1),
+  .submittedDetailItem:nth-child(3n + 1),
+  .testDetailItem:nth-child(3n),
+  .submittedDetailItem:nth-child(3n) {
+    padding: 9px 0;
+    margin: 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .testDetailItem:first-child,
+  .submittedDetailItem:first-child {
+    padding-top: 0;
+  }
+
+  .testDetailItem:last-child,
+  .submittedDetailItem:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .testDetailItem:nth-child(n + 4),
+  .submittedDetailItem:nth-child(n + 4) {
+    padding-top: 9px;
+    margin-top: 0;
+    border-top: 0;
+  }
+
+  .reviewCommentsField {
+    grid-column: auto;
+  }
+
+  .editModalFooter {
+    flex-wrap: wrap;
+  }
+
+  .editModalFooter button {
+    flex: 1 1 120px;
+  }
+}

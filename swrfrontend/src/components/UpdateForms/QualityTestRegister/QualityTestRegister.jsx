@@ -2,8 +2,10 @@ import React, { useMemo, useState } from "react";
 import { FaEdit, FaSearch, FaFilter } from "react-icons/fa";
 import { CirclePlus } from "lucide-react";
 import styles from "./QualityTestRegister.module.css";
-import { useNavigate, Outlet, useLocation } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import CreateTestObligationModal from "./CreateTestObligationModal";
+import ContractorTestResultModal from "./ContractorTestResultModal";
+import EngineerTestReviewModal from "./EngineerTestReviewModal";
 
 /* =========================================================
    INITIAL FRONTEND DATA
@@ -167,8 +169,8 @@ const initialReceipts = [
 ========================================================= */
 
 export default function QualityTestRegister() {
-  const navigate = useNavigate();
   const location = useLocation();
+  const editModalView = "contractor";
 
   /* =======================================================
        DATA
@@ -176,6 +178,7 @@ export default function QualityTestRegister() {
 
   const [receipts] = useState(initialReceipts);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
   /* =======================================================
        FILTERS
@@ -308,15 +311,8 @@ export default function QualityTestRegister() {
        EDIT
     ======================================================= */
 
-  const handleEdit = (receipt) => {
-    navigate(
-      `materialreceiptsform/${encodeURIComponent(receipt.obligationId)}`,
-      {
-        state: {
-          receipt
-        }
-      }
-    );
+  const handleEdit = () => {
+    setIsEditModalOpen(true);
   };
 
   const handleAdd = () => {
@@ -632,7 +628,7 @@ export default function QualityTestRegister() {
                           type="button"
                           className="btn btn-sm btn-outline-primary"
                           title="Edit"
-                          onClick={() => handleEdit(receipt)}
+                          onClick={handleEdit}
                         >
                           <FaEdit />
                         </button>
@@ -775,6 +771,16 @@ export default function QualityTestRegister() {
       {isCreateModalOpen && (
         <CreateTestObligationModal
           onClose={() => setIsCreateModalOpen(false)}
+        />
+      )}
+      {isEditModalOpen && editModalView === "contractor" && (
+        <ContractorTestResultModal
+          onClose={() => setIsEditModalOpen(false)}
+        />
+      )}
+      {isEditModalOpen && editModalView === "engineer" && (
+        <EngineerTestReviewModal
+          onClose={() => setIsEditModalOpen(false)}
         />
       )}
     </div>
