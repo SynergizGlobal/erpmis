@@ -33,6 +33,9 @@ public interface AssignExecutiveLogRepository extends JpaRepository<AssignExecut
 	AssignExecutiveLog findTopByContractIdAndStructureTypeAndStructureOrderByAssignedAtDesc(String contractId,
 			String structureType, String structure);
 	
+	AssignExecutiveLog findTopByContractIdAndStructureTypeAndStructureIdOrderByAssignedAtDesc(String contractId,
+			String structureType, String structureId);
+	
 	@Query(value = "select id from rfi_data where"
 			+ "  status = 'CREATED'\r\n"
 			+ " AND Structure_Type = :structureType"

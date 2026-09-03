@@ -35,6 +35,7 @@ import com.swr.swrbackend.rfi.dto.ContractDesignationEngineersDTO;
 import com.swr.swrbackend.rfi.dto.ContractDropdownDTO;
 import com.swr.swrbackend.rfi.dto.ContractFilterDto;
 import com.swr.swrbackend.rfi.dto.ContractInfoProjection;
+import com.swr.swrbackend.rfi.dto.EngineerUserDTO;
 import com.swr.swrbackend.rfi.dto.ItemFilterDto;
 import com.swr.swrbackend.rfi.dto.MaterialFilterDto;
 import com.swr.swrbackend.rfi.dto.PmisP6ActivityDTO;
@@ -165,7 +166,7 @@ public class RFIApiController {
 	    );
 	}
 	@GetMapping("/structure")
-	public List<String> getStructureByStructureContractId(
+	public List<StructureFilterDto> getStructureByStructureContractId(
 			@RequestParam(name = "structureType", required = false) String structureType,
 			@RequestParam(name = "contractId", required = false) String contractId) {
 		return rfiService.getStructureByStructureTypeContractId(structureType, contractId);
@@ -1005,56 +1006,85 @@ String folderPath =
 		return ResponseEntity.ok(result);
 	}
 	
-	@GetMapping("/engineer-names")
-	public ResponseEntity<List<String>> getEngineerNamesForContract(
-	        @RequestParam String contractId,
-	        HttpSession session) {
-
-	    String userId = (String) session.getAttribute("userId");
-	    String role = (String) session.getAttribute("userRoleNameFk");
-
-	    if (userId == null) {
-	        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Collections.emptyList());
-	    }
-
-	    // ✅ Allow Data Admin or IT Admin full access
-	    if ("Data Admin".equalsIgnoreCase(role) || "IT Admin".equalsIgnoreCase(role)) {
-	        List<String> engineers = contractExecutiveRepo.findEngineeringUsernamesByContractId(contractId);
-	        return ResponseEntity.ok(engineers);
-	    }
-
-	    List<User> users = loginRepo.findByUserId(userId);
-	    if (users.isEmpty()) {
-	        return ResponseEntity.badRequest().body(Collections.emptyList());
-	    }
-
-	    // ⬇️ For other users: continue DyHOD-based validation
-	    Optional<String> dyHodUserIdOptional = contractRepo.findDyHodUserIdByContractId(contractId);
-	    if (!dyHodUserIdOptional.isPresent()) {
-	        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Collections.emptyList());
-	    }
-
-	    String dyHodUserId = dyHodUserIdOptional.get();
-	    User matchedUser = users.stream()
-	            .filter(u -> u.getUserId().equals(dyHodUserId))
-	            .findFirst()
-	            .orElse(null);
-
-	    if (matchedUser == null) {
-	        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.emptyList());
-	    }
-
-	    List<AllowedContractDTO> allowedContracts = loginService.getAllowedContractsWithDesignation(matchedUser);
-	    boolean isAllowed = allowedContracts.stream().anyMatch(c -> c.getContractId().equals(contractId));
-
-	    if (!isAllowed) {
-	        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.emptyList());
-	    }
-
-	    List<String> engineers = contractExecutiveRepo.findEngineeringUsernamesByContractId(contractId);
-	    return ResponseEntity.ok(engineers);
-	}
+//	@GetMapping("/engineer-names")
+//	public ResponseEntity<List<String>> getEngineerNamesForContract(
+//	        @RequestParam String contractId,
+//	        HttpSession session) {
+//
+//	    String userId = (String) session.getAttribute("userId");
+//	    String role = (String) session.getAttribute("userRoleNameFk");
+//
+//	    if (userId == null) {
+//	        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Collections.emptyList());
+//	    }
+//
+//	    // ✅ Allow Data Admin or IT Admin full access
+//	    if ("Data Admin".equalsIgnoreCase(role) || "IT Admin".equalsIgnoreCase(role)) {
+//	        List<String> engineers = contractExecutiveRepo.findEngineeringUsernamesByContractId(contractId);
+//	        return ResponseEntity.ok(engineers);
+//	    }
+//
+//	    List<User> users = loginRepo.findByUserId(userId);
+//	    if (users.isEmpty()) {
+//	        return ResponseEntity.badRequest().body(Collections.emptyList());
+//	    }
+//
+//	    // ⬇️ For other users: continue DyHOD-based validation
+//	    Optional<String> dyHodUserIdOptional = contractRepo.findDyHodUserIdByContractId(contractId);
+//	    if (!dyHodUserIdOptional.isPresent()) {
+//	        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Collections.emptyList());
+//	    }
+//
+//	    String dyHodUserId = dyHodUserIdOptional.get();
+//	    User matchedUser = users.stream()
+//	            .filter(u -> u.getUserId().equals(dyHodUserId))
+//	            .findFirst()
+//	            .orElse(null);
+//
+//	    if (matchedUser == null) {
+//	        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.emptyList());
+//	    }
+//
+//	    List<AllowedContractDTO> allowedContracts = loginService.getAllowedContractsWithDesignation(matchedUser);
+//	    boolean isAllowed = allowedContracts.stream().anyMatch(c -> c.getContractId().equals(contractId));
+//
+//	    if (!isAllowed) {
+//	        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.emptyList());
+//	    }
+//
+//	    List<String> engineers = contractExecutiveRepo.findEngineeringUsernamesByContractId(contractId);
+//	    return ResponseEntity.ok(engineers);
+//	}
 	
+	
+	@GetMapping("/engineer-names")
+	public ResponseEntity<List<EngineerUserDTO>> getEngineersForRfiCategory(
+	        @RequestParam String rfiCategory) {
+
+	    try {
+
+	        List<EngineerUserDTO> engineers =
+	                rfiService.getEngineersForRfiCategory(
+	                        rfiCategory
+	                );
+
+	        return ResponseEntity.ok(engineers);
+
+	    } catch (IllegalArgumentException e) {
+
+	        return ResponseEntity
+	                .badRequest()
+	                .build();
+
+	    } catch (Exception e) {
+
+	        e.printStackTrace();
+
+	        return ResponseEntity
+	                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                .build();
+	    }
+	}
 	
 	
 

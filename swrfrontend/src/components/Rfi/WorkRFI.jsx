@@ -270,6 +270,7 @@ export default function WorkRFI() {
         action: "Create",
         typeOfRfi: "",
         contractorRepresentative: "",
+		progressDate: "",
         dateOfSubmission: "",
         timeOfInspection: "",
         dateOfInspection: "",
@@ -444,7 +445,11 @@ export default function WorkRFI() {
 	                typeOfRfi: rfi.typeOfRFI ?? "",
 	                contractorRepresentative: rfi.userIdOfRepresentative ?? "",
 	                dateOfSubmission: rfi.dateOfSubmission ?? "",
-	                timeOfInspection: rfi.timeOfInspection ?? "",
+					progressDate:
+					    rfi.rfiRequired?.toLowerCase() === "no"
+					        ? (rfi.dateOfSubmission ?? "")
+					        : "",
+					timeOfInspection: rfi.timeOfInspection ?? "",
 	                dateOfInspection: rfi.dateOfInspection ?? "",
 	                boqItemRequired: rfi.boqItem ? "Yes" : "No",
 	                boqItem: rfi.boqItem ?? "",
@@ -1065,6 +1070,7 @@ export default function WorkRFI() {
             typeOfRfi: "",
             contractorRepresentative: "",
             dateOfSubmission: "",
+			progressDate: "",
             timeOfInspection: "",
             dateOfInspection: "",
             boqItemRequired: "",
@@ -1182,6 +1188,12 @@ export default function WorkRFI() {
             }
             if (!form.dateOfInspection) {
                 alert("Please select Date of Inspection.");
+                return;
+            }
+        } else if (form.rfiRequired === "No") {
+
+            if (!form.progressDate) {
+                alert("Please select Progress Date.");
                 return;
             }
         }
@@ -1499,7 +1511,22 @@ export default function WorkRFI() {
                                 emptyLabel="No descriptions available"
                             />
                         </div>
-                    </div>
+						
+						{form.rfiRequired?.toLowerCase() === "no" && (
+						       <div className={styles.formField}>
+						           <label>Progress Date <Required /></label>
+
+						           <input
+						               type="date"
+						               value={form.progressDate || ""}
+						               max={new Date().toISOString().split("T")[0]}
+						               onChange={e =>
+						                   handleChange("progressDate", e.target.value)
+						               }
+						           />
+						       </div>
+						   )}
+					</div>
                 </section>
 
                 <section className={styles.sectionBlock}>

@@ -349,12 +349,13 @@ public class InspectionServiceImpl implements InspectionService {
 
 		if ("Engg".equalsIgnoreCase(deptFk)) {
 		    if (dto.getInspectionStatus() != null && dto.getInspectionStatus().toString().equalsIgnoreCase("Rejected")) {
+			    rfi.setEngineerSubmittedOn(LocalDateTime.now());
 		        rfi.setStatus(EnumRfiStatus.INSPECTION_DONE);
 
 		    } else if (dto.getInspectionStatus() != null
 		            && dto.getInspectionStatus().toString().equalsIgnoreCase("Returned_For_Rectification")) {
 		        rfi.setStatus(EnumRfiStatus.UNDER_CON_RECTIFICATION);
-		        rfi.setEStatus(ESignStatus.CON_FAILED);
+		        rfi.setEStatus(ESignStatus.CON_PENDING);
 		        conInspection.setRectifyMessage(dto.getEngineerRemarks());
 		        conInspection.setWorkStatus(InspectionWorkFlowStatus.draft);
 		        inspection.setWorkStatus(InspectionWorkFlowStatus.draft);
@@ -362,8 +363,11 @@ public class InspectionServiceImpl implements InspectionService {
 		    } else
 		    {
 		        rfi.setStatus(EnumRfiStatus.INSPECTED_BY_AE);
+			    rfi.setEngineerSubmittedOn(LocalDateTime.now());
+
 		    }
 		} else {
+			rfi.setContractorSubmittedOn(LocalDateTime.now());
 		    rfi.setStatus(EnumRfiStatus.INSPECTED_BY_CON);
 		}
 

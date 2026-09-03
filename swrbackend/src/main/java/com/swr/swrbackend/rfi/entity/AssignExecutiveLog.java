@@ -35,6 +35,9 @@ public class AssignExecutiveLog {
 	@Column(name = "structure_type")
 	private String structureType;
 	
+	@Column(name = "structure_id")
+	private String structureId;
+	
 	private String structure;
 	
 	@Column(name = "assigned_person_client")

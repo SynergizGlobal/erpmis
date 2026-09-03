@@ -1,6 +1,7 @@
 package com.swr.swrbackend.rfi.entity;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -235,6 +236,18 @@ public class RFI {
 
     @Column(name = "boq_item")
     private String boqItem;
+    
+    
+    
+    @Column(name = "contractor_submitted_on")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime contractorSubmittedOn;
+
+    @Column(name = "engineer_submitted_on")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime engineerSubmittedOn;
+    
+    
 
     
     public List<String> getEnclosuresList() {

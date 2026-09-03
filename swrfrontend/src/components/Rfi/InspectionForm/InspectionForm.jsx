@@ -98,8 +98,14 @@ export default function InspectionForm() {
 	const locationRef = useRef(null);
 	const location = useLocation();
 	const id = location.state?.rfi;
+	
+	
 	const skipSelfie = location.state?.skipSelfie;
+	const [inspectionMode, setInspectionMode] = useState("");
+
 	const [step, setStep] = useState(skipSelfie ? 2 : 1);
+	
+	
     const [rfiData, setRfiData] = useState({});
 	const [locationText, setLocationText] = useState('');
 	const [contractorRep, setContractorRep] = useState('');
@@ -135,11 +141,14 @@ export default function InspectionForm() {
 
 	
 	const [testInSiteOrLab, setTestInSiteOrLab] = useState("");
-
+	
+	
+	
 
 
 	const contractorSubmitted =
-	    Number(rfiData?.conWorkStatus) === 1;
+	    Number(rfiData?.conWorkStatus) === 1 ||
+	    rfiData?.isRfiRequired?.toLowerCase() === "no";
 
 	const engineerSubmitted =
 	    Number(rfiData?.enggWorkStatus) === 1;
@@ -3727,21 +3736,52 @@ const handleSubmitInspection = async () => {
 				<div className="dashboard-main">
 					<div className="rfi-inspection-form">
 
-						{step === 1 && (
-							<div className="form-step">
-								<h2>RFI Inspection - Step 1</h2>
-								<div className="form-grid">
-									<div className="form-left">
-										<label>RFI ID:</label><input type="text" readOnly value={rfiData.rfi_Id} />
-										<label>Project:</label><input type="text" readOnly value={rfiData.project} />
-										<label>Contract:</label><input type="text" readOnly value={rfiData.contract} />
-										<label>Structure:</label><input type="text" readOnly value={rfiData.structure} />
-										<label>Activity:</label><input type="text" readOnly value={rfiData.activity} />
-										<label>RFI Description:</label><input type="text" readOnly value={rfiData.rfiDescription} />
-										<label>Description:</label><input type="text" readOnly value={rfiData.description} />
-										<label>Chainage:</label>
-										<input type="text" value={chainage} onChange={e => setChainage(e.target.value)} />
-									</div>
+                        {step === 1 && (
+                            <div className="form-step">
+                                <h2>RFI Inspection - Step 1</h2>
+                                <div className="form-grid">
+                                    <div className="form-left">
+                                        <label>RFI ID:</label><input type="text" readOnly value={rfiData.rfi_Id} />
+                                        <label>Project:</label><input type="text" readOnly value={rfiData.project} />
+                                        <label>Contract:</label><input type="text" readOnly value={rfiData.contract} />
+                                        {rfiData.rfiCategory === 'MATERIAL' && (
+                                            <>
+                                                <label>Item:</label><input type="text" readOnly value={rfiData.item} />
+                                                <label>Material:</label><input type="text" readOnly value={rfiData.materials} />
+                                            </>
+                                        )}
+
+                                        {rfiData.rfiCategory !== 'MATERIAL' && (
+                                            <>
+                                                <label>Structure Type:</label><input type="text" readOnly value={rfiData.structureType} />
+                                                <label>Structure:</label><input type="text" readOnly value={rfiData.structure} />
+                                            </>
+                                        )}
+                                        {rfiData.rfiCategory === "WORK" &&
+                                            ["earthwork", "blanketing"].includes(
+                                                (rfiData.structureType || "").replace(/\s+/g, "").toLowerCase()
+                                            ) && (
+                                                <>
+                                                    <label>Chainage From:</label>
+                                                    <input type="text" readOnly value={rfiData.chainageFrom || ""} />
+
+                                                    <label>Chainage To:</label>
+                                                    <input type="text" readOnly value={rfiData.chainageTo || ""} />
+
+                                                    <label>Layer:</label>
+                                                    <input type="text" readOnly value={rfiData.layer || ""} />
+                                                </>
+                                            )}
+
+                                        {rfiData.rfiCategory === 'WORK' && (
+                                            <>
+                                                <label>Activity:</label><input type="text" readOnly value={rfiData.activity} /> </>
+                                        )}
+                                        <label>RFI Description:</label><input type="text" readOnly value={rfiData.rfiDescription} />
+                                        <label>Description:</label><input type="text" readOnly value={rfiData.description} />
+                                        <label>Chainage:</label>
+                                        <input type="text" value={chainage} onChange={e => setChainage(e.target.value)} />
+                                    </div>
 									<div className="upload-section">
 
 									    <label>

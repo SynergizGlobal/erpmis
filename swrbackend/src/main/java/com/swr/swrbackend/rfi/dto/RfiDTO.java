@@ -9,10 +9,22 @@ public interface RfiDTO {
     String getProject();
 
     String getContract();
+    
+    String getItem();
+    
+    String getMaterials();
 
     String getStructureType();
 
     String getStructure();
+    
+    String getChainageFrom();
+    
+    String getChainageTo();
+    
+    String getLayer();
+    
+    String getIsRfiRequired();
 
     String getActivity();
 

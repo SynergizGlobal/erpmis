@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.swr.swrbackend.entity.Structure;
+import com.swr.swrbackend.rfi.dto.StructureFilterDto;
 
 public interface RfiStructureRepository extends JpaRepository<Structure, Integer> {
 
@@ -21,17 +22,24 @@ public interface RfiStructureRepository extends JpaRepository<Structure, Integer
 	List<String> findStructureTypeByContractId(@Param("contractId") String contractId);
 
 	@Query(value = """
-					   SELECT s1.structure AS strip_chart_structure_id_fk
-			FROM p6_activities s
-			LEFT JOIN structure s1 ON s1.structure_id = s.structure_id_fk
-			LEFT JOIN contract c ON c.contract_id = s.contract_id_fk
-			WHERE
-			    s1.structure IS NOT NULL
-			    AND s1.structure_type_fk = :structureType
-			    AND s.contract_id_fk = :contractId
-			GROUP BY s1.structure;
-					    """, nativeQuery = true)
-	List<String> findStructureByStructureTypeAndContractId(@Param("structureType") String structureType,
-			@Param("contractId") String contractId);
+	        SELECT
+	            s1.structure_id AS structureId,
+	            s1.structure AS structure
+	        FROM p6_activities s
+	        LEFT JOIN structure s1
+	            ON s1.structure_id = s.structure_id_fk
+	        LEFT JOIN contract c
+	            ON c.contract_id = s.contract_id_fk
+	        WHERE
+	            s1.structure IS NOT NULL
+	            AND s1.structure_type_fk = :structureType
+	            AND s.contract_id_fk = :contractId
+	        GROUP BY
+	            s1.structure_id,
+	            s1.structure
+	        """, nativeQuery = true)
+	List<StructureFilterDto> findStructureByStructureTypeAndContractId(
+	        @Param("structureType") String structureType,
+	        @Param("contractId") String contractId);
 
 }

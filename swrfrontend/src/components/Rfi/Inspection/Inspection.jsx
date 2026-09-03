@@ -58,7 +58,7 @@ const Inspection = () => {
 	const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
 	const [isUploadingTestRep, setIsUploadingTestRep] = useState(false);
 	
-	const [isFetchingEngineer, setIsFetchingEngineers] = useState(false);
+	const [isFetchingEngineers, setIsFetchingEngineers] = useState(false);
 
 
 
@@ -1268,64 +1268,94 @@ const Inspection = () => {
 
 	// Fetch engineers whenever RFI selection changes
 	useEffect(() => {
-		if (selectedRfiForAssign) {
-			fetchEngineersForContract(selectedRfiForAssign.contractId);
-		}
+	    if (selectedRfiForAssign) {
+	        fetchEngineersForRfiCategory(
+	            selectedRfiForAssign.rfiCategory
+	        );
+	    }
 	}, [selectedRfiForAssign]);
 	
-	const fetchEngineersForContract = async (contractId) => {
-	    if (!contractId) {
-	        console.error("No contractId provided to fetch engineers");
-	        return;
-	    }
-	    try {
-	        setIsFetchingEngineers(true);
-	        const response = await fetch(
-	            `${API_BASE_URL}/rfi/engineer-names?contractId=${encodeURIComponent(contractId)}`,
-	            { credentials: "include" }
-	        );
+const fetchEngineersForRfiCategory = async (rfiCategory) => {
 
-	        console.log("Response OK?", response.ok, "Status:", response.status);
+    if (!rfiCategory) {
+        console.error("No rfiCategory provided to fetch engineers");
+        setEngineerOptions([]);
+        return;
+    }
 
-	        const contentType = response.headers.get("Content-Type");
-	        const body = contentType && contentType.includes("application/json")
-	            ? await response.json()
-	            : await response.text();
+    try {
 
-	        if (!response.ok) {
-	            console.error("Backend error:", body);
-	            throw new Error(`Failed to fetch engineers for ${contractId}`);
-	        }
+        setIsFetchingEngineers(true);
 
-	        console.log("Engineers:", body);
-	        setEngineerOptions(Array.isArray(body) ? body : []);
-	    } catch (err) {
-	        console.error("Fetch error:", err);
-	    } finally {
-	        setIsFetchingEngineers(false);
-	    }
-	};
+        const response = await fetch(
+            `${API_BASE_URL}/rfi/engineer-names?rfiCategory=${encodeURIComponent(
+                rfiCategory
+            )}`,
+            {
+                credentials: "include"
+            }
+        );
+
+        console.log(
+            "Response OK?",
+            response.ok,
+            "Status:",
+            response.status
+        );
+
+        const contentType =
+            response.headers.get("Content-Type");
+
+        const body =
+            contentType &&
+            contentType.includes("application/json")
+                ? await response.json()
+                : await response.text();
+
+        if (!response.ok) {
+
+            console.error("Backend error:", body);
+
+            throw new Error(
+                `Failed to fetch engineers for ${rfiCategory}`
+            );
+        }
+
+        console.log("Engineers:", body);
+
+        setEngineerOptions(
+            Array.isArray(body) ? body : []
+        );
+
+    } catch (err) {
+
+        console.error("Fetch error:", err);
+        setEngineerOptions([]);
+
+    } finally {
+
+        setIsFetchingEngineers(false);
+    }
+};
 	
 	
 	
 
-	const handleSelectPerson = (e) => {
+const handleSelectPerson = (e) => {
 
-		const value = e.target.value;
+    const userId = e.target.value;
 
-		if (!value) {
-			setSelectedPerson(null);
-			return;
-		}
+    if (!userId) {
+        setSelectedPerson(null);
+        return;
+    }
 
-		const [userId, username, department] = value.split(",");
+    const person = engineerOptions.find(
+        item => String(item.userId) === String(userId)
+    );
 
-		setSelectedPerson({
-			userId,
-			username,
-			department
-		});
-	};
+    setSelectedPerson(person || null);
+};
 	
 	
 
@@ -1628,48 +1658,72 @@ const Inspection = () => {
 
 
 	const columns = useMemo(() => [
-		{ Header: 'RFI Category', accessor: 'rfiCategory' },
-		{ Header: 'RFI ID', accessor: 'rfi_Id' },
-		{ Header: 'Raised Date', accessor: 'dateOfSubmission' },
-		{	
-		    Header: 'Scheduled On',
-		    Cell: ({ row }) =>
-		        `${row.original.dateOfInspection} ${row.original.timeOfInspection}`
-		},
-		{
-		    Header: 'Contractor Submitted on',
-		    accessor: 'contractorSubmittedOn',
-		    Cell: ({ value }) => value || '-'
-		},	
-		{
-			Header: 'RFI Description',
-			accessor: 'rfiDescription',
-			Cell: ({ value }) => <RfiDescCell value={value} />
-		},
-		
-		{ Header: 'Assigned Contractor', accessor: 'nameOfRepresentative' },
-		{
-			Header: "Assigned Employer's Engineer",
-			Cell: ({ row }) => {
-				const assignedEngineer = assignedPersons[row.original.id] || row.original.assignedPersonClient || '-';
-				return <span>{assignedEngineer}</span>; // Only display name
-			}
-		},
+	    {
+	        Header: 'RFI Category',
+	        accessor: 'rfiCategory',
+	        Cell: ({ value }) => value || 'NA'
+	    },
+	    {
+	        Header: 'RFI ID',
+	        accessor: 'rfi_Id',
+	        Cell: ({ value }) => value || 'NA'
+	    },
+	    {
+	        Header: 'Raised Date',
+	        accessor: 'dateOfSubmission',
+	        Cell: ({ value }) => value || 'NA'
+	    },
+	    {
+	        Header: 'Scheduled On',
+	        Cell: ({ row }) => {
+	            const date = row.original.dateOfInspection;
+	            const time = row.original.timeOfInspection;
 
-		{
-		    Header: 'Measurement Type',
-		    accessor: 'measurementType',
-		    Cell: ({ value }) => value || '-'
-		},
-		{
-		    Header: 'Inspection Qty',
-		    accessor: 'totalQty',
-		    Cell: ({ value }) => value ?? '-'
-		},
-		{
-			Header: 'Inspection Status',
-			accessor: 'status'
-		},
+	            if (!date && !time) return 'NA';
+
+	            return `${date || 'NA'} ${time || ''}`.trim();
+	        }
+	    },
+	    {
+	        Header: 'Contractor Submitted on',
+	        accessor: 'contractorSubmittedOn',
+	        Cell: ({ value }) => value || 'NA'
+	    },
+	    {
+	        Header: 'RFI Description',
+	        accessor: 'rfiDescription',
+	        Cell: ({ value }) => value ? <RfiDescCell value={value} /> : '-'
+	    },
+	    {
+	        Header: 'Assigned Contractor',
+	        accessor: 'nameOfRepresentative',
+	        Cell: ({ value }) => value || 'NA'
+	    },
+	    {
+	        Header: "Assigned Employer's Engineer",
+	        Cell: ({ row }) => {
+	            const assignedEngineer =
+	                assignedPersons[row.original.id] ||
+	                row.original.assignedPersonClient;
+
+	            return <span>{assignedEngineer || '-'}</span>;
+	        }
+	    },
+	    {
+	        Header: 'Measurement Type',
+	        accessor: 'measurementType',
+	        Cell: ({ value }) => value || '-'
+	    },
+	    {
+	        Header: 'Inspection Qty',
+	        accessor: 'totalQty',
+	        Cell: ({ value }) => value ?? '-'
+	    },
+	    {
+	        Header: 'Inspection Status',
+	        accessor: 'status',
+	        Cell: ({ value }) => value || 'NA'
+	    },
 		{
 			Header: 'Action',
 			Cell: ({ row }) => {
@@ -1709,40 +1763,59 @@ const Inspection = () => {
 									setDropdownInfo({ rowId: null, targetRef: null });
 								}}
 							>
-								<button
-									onClick={() => {
+							{row.original.isRfiRequired?.toUpperCase() !== "NO" && (
+							    <button
+							        onClick={() => {
+							            console.log("Full Row Data:", row.original);
+							            console.log("Row Date:", row.original.dateOfInspection);
+							            console.log("Row Time:", row.original.timeOfInspection);
 
-										console.log("Full Row Data:", row.original);
+							            if (!isInspectionTimeValid(
+							                row.original.dateOfInspection,
+							                row.original.timeOfInspection
+							            )) {
+							                alert(
+							                    "Inspection cannot be started before the scheduled date and time."
+							                );
+							                return;
+							            }
 
-										console.log("Row Date:", row.original.dateOfInspection);
-										console.log("Row Time:", row.original.timeOfInspection);
-
-										if (!isInspectionTimeValid(row.original.dateOfInspection, row.original.timeOfInspection)) {
-											alert("Inspection cannot be started before the scheduled date and time.");
-											return;
-										}
-										handleInspectionComplete(
-											row.original.id,
-											row.original.status,
-											row.original.dateOfInspection,
-											row.original.timeOfInspection,
-											row.original.inspectionStatus
-										);
-									}}
-								>
-									Start Inspection Online
-								</button>
+							            handleInspectionComplete(
+							                row.original.id,
+							                row.original.status,
+							                row.original.dateOfInspection,
+							                row.original.timeOfInspection,
+							                row.original.inspectionStatus
+							            );
+							        }}
+							    >
+							        Start Inspection Online
+							    </button>
+							)}
 
 								<button
 									onClick={() => {
 
 										const r = row.original;
-
-										// 1) Scheduled time check
-										if (!isInspectionTimeValid(r.dateOfInspection, r.timeOfInspection)) {
-											alert("Inspection cannot be started before the scheduled date and time.");
-											return;
+										if (
+										    deptFK !== "engg" &&
+										    r.isRfiRequired?.toLowerCase() === "no"
+										) {
+										    alert("Inspection is already escalated to Engineer. No Further Inspection allowed.");
+										    return;
 										}
+
+										if (deptFK !== "engg") {
+
+										    // 1) Scheduled time check
+										    if (!isInspectionTimeValid(r.dateOfInspection, r.timeOfInspection)) {
+										        alert("Inspection cannot be started before the scheduled date and time.");
+										        return;
+										    }
+
+										}
+
+									
 
 										// 2) Common conditions
 										if (r.status === "INSPECTION_DONE") {
@@ -1765,6 +1838,7 @@ const Inspection = () => {
 
 											const allowedStatuses = [
 												"INSPECTED_BY_CON",
+												"AE_INSP_PENDING",
 												"AE_INSP_ONGOING",
 												"UPDATED",
 												"RESCHEDULED",
@@ -1801,7 +1875,7 @@ const Inspection = () => {
 
 										// 5) If all conditions are satisfied ? Start Offline
 										navigate('/rfi/rfi-inspection-form', {
-											state: { rfi: r.id, skipSelfie: false, offlineMode: true }
+											state: { rfi: r.id, skipSelfie: true, offlineMode: true }
 										});
 
 										setOpenDropdownRow(null);
@@ -1875,7 +1949,7 @@ const Inspection = () => {
 												onClick={() => {
 													setSelectedRfiForAssign(row.original);
 													setShowAssignPopup(true);
-													fetchEngineersForContract(row.original.contractId);
+													fetchEngineersForRfiCategory(row.original.rfiCategory);
 												}}
 											>
 												{assignedPersons[row.original.id]
@@ -1926,7 +2000,6 @@ const Inspection = () => {
 									)}
 
 								{(userRole === 'it admin') ? (
-									// ? Show only this button for IT Admin
 									<button
 										onClick={() => {
 											navigate('/rfi/rfi-inspection-form', {
@@ -1974,228 +2047,6 @@ const Inspection = () => {
 										)}
 									</>
 								)}
-
-
-								{userRole !== 'engg' && (
-
-									<button
-										disabled={!completedOfflineInspections[row.original.id]}
-										onClick={async () => {
-											try {
-												const confirmed = await showConfirmationModal(
-													"I hereby confirm that the information submitted in this RFI is accurate and complete to the best of my knowledge. I authorize the use of my E-Sign solely for identity verification (KYC) for submission authentication."
-												);
-
-												if (!confirmed) {
-													alert("Submission cancelled.");
-													return;
-												}
-
-												const rfiId = row.original.id;
-												if (!rfiId) throw new Error("Invalid RFI");
-
-												// ================= OFFLINE DATA =================
-												const offlineDataArr = await getAllOfflineInspections(rfiId);
-												const offlineData = offlineDataArr[0];
-												const enclosures = await getOfflineEnclosures(rfiId);
-
-												const pdfDoc = await generateOfflineInspectionPdf({
-													selfieImage: offlineData.selfieImage,
-													galleryImages: offlineData.galleryImages,
-													testReportFile: offlineData.testReportFile,
-													enclosureImages: enclosures
-												});
-
-												const pdfBlob = pdfDoc.output("blob");
-
-												// ================= CONTRACTOR =================
-												if (deptFK !== "engg") {
-													const pdfFormData = new FormData();
-													pdfFormData.append("pdf", pdfBlob, `${rfiId}.pdf`);
-													pdfFormData.append("rfiId", rfiId);
-
-													// Upload contractor PDF
-													const uploadRes = await fetch(`${API_BASE_URL}/rfi/uploadPdfContractor`, {
-														method: "POST",
-														body: pdfFormData,
-														credentials: "include"
-													});
-													if (!uploadRes.ok) throw new Error("Contractor PDF upload failed");
-
-													// Stamp contractor PDF
-													const stampForm = new FormData();
-													stampForm.append("rfiId", rfiId);
-													stampForm.append("txnId", generateUniqueTxnId());
-
-													const stampRes = await fetch(`${API_BASE_URL}/rfi/stampPdfFromXml`, {
-														method: "POST",
-														body: stampForm,
-														credentials: "include"
-													});
-													const stampData = await stampRes.json();
-													if (!stampRes.ok || stampData.status === "error") {
-														throw new Error(stampData.message || "Contractor PDF stamping failed");
-													}
-
-													alert("Contractor PDF stamped successfully");
-												}
-
-												// ================= ENGINEER =================
-												else {
-													const pdfFormData = new FormData();
-													pdfFormData.append("pdf", pdfBlob, `${rfiId}.pdf`);
-													pdfFormData.append("rfiId", rfiId);
-
-													// Upload engineer PDF
-													const uploadRes = await fetch(`${API_BASE_URL}/rfi/rfi/uploadPdf/Engg`, {
-														method: "POST",
-														body: pdfFormData,
-														credentials: "include"
-													});
-													if (!uploadRes.ok) throw new Error("Engineer PDF upload failed");
-
-													// Stamp engineer PDF
-													const stampForm = new FormData();
-													stampForm.append("rfiId", rfiId);
-
-													const stampRes = await fetch(`${API_BASE_URL}/rfi/stampEnggPdfFromXml`, {
-														method: "POST",
-														body: stampForm,
-														credentials: "include"
-													});
-													const stampData = await stampRes.json();
-													if (!stampRes.ok || stampData.status === "error") {
-														throw new Error(stampData.message || "Engineer PDF stamping failed");
-													}
-
-													alert("Engineer PDF stamped successfully");
-												}
-
-												// ================= LOCK =================
-												/*												setInspectionStatusMode("SUBMITTED");
-																								localStorage.setItem(`inspectionLocked_${rfiId}`, "true");
-												*/
-												/*												navigate("/inspection");
-												*/
-												// Clear offline cache
-												await removeOfflineInspection(rfiId);
-												await clearOfflineEnclosures(rfiId);
-
-											} catch (err) {
-												console.error(err);
-												alert(err.message || "Submit failed");
-											}
-										}}
-									>
-										Submit
-									</button>
-
-
-									/*<button
-										disabled={!completedOfflineInspections[row.original.id]}
-										onClick={async () => {
-											try {
-												const offlineDataArr = await getAllOfflineInspections(row.original.id);
-												const offlineData = offlineDataArr[0]; // ? Get the actual object
-
-												console.log("?? Offline Data object:", offlineData);
-												console.log("?? Selfie:", offlineData.selfieImage);
-												console.log("?? Gallery:", offlineData.galleryImages);
-												const enclosures = await getOfflineEnclosures(row.original.id);
-												console.log("?? Enclosures fetched from DB:", enclosures);
-												const doc = await generateOfflineInspectionPdf({
-													selfieImage: offlineData.selfieImage,
-													galleryImages: offlineData.galleryImages,
-													testReportFile: offlineData.testReportFile,
-													enclosureImages: enclosures,
-												});
-
-
-												// 3?? Save locally for user confirmation
-												doc.save(`Offline_Inspection_${row.original.id}.pdf`);
-
-												// 4?? Convert PDF to Blob
-												const pdfBlob = doc.output("blob");
-
-												// 5?? Upload to backend
-												const pdfFormData = new FormData();
-												pdfFormData.append("pdf", pdfBlob, `${row.original.id}.pdf`);
-												pdfFormData.append("rfiId", row.original.id);
-
-												const uploadRes = await fetch(`${API_BASE_URL}rfi/uploadPdf`, {
-													method: "POST",
-													body: pdfFormData,
-													credentials: "include",
-												});
-
-												if (!uploadRes.ok) throw new Error("Failed to upload offline PDF");
-
-												// 6?? Trigger DSC sign request
-												const txnId = generateUniqueTxnId();
-												const signForm = new FormData();
-												signForm.append("pdfBlob", pdfBlob);
-												signForm.append("sc", "Y");
-												signForm.append("txnId", txnId);
-												signForm.append("rfiId", row.original.id);
-												signForm.append("signerName", "Swathi");
-												signForm.append("contractorName", "M V");
-												signForm.append("signY", 100);
-
-												const signRes = await fetch(`${API_BASE_URL}rfi/getSignedXmlRequest`, {
-													method: "POST",
-													body: signForm,
-													credentials: "include",
-												});
-
-												const response = await signRes.json();
-
-												// 7?? Auto-submit DSC form
-												const form = document.createElement("form");
-												form.method = "POST";
-												form.action = "https://es-staging.cdac.in/esignlevel2/2.1/form/signdoc";
-												form.style.display = "none";
-
-												const signedXmlRequest = document.createElement("input");
-												signedXmlRequest.type = "hidden";
-												signedXmlRequest.name = "eSignRequest";
-												signedXmlRequest.value = response.signedXmlRequest;
-												form.appendChild(signedXmlRequest);
-
-												const aspTxnID = document.createElement("input");
-												aspTxnID.type = "hidden";
-												aspTxnID.name = "aspTxnID";
-												aspTxnID.value = txnId;
-												form.appendChild(aspTxnID);
-
-												const contentType = document.createElement("input");
-												contentType.type = "hidden";
-												contentType.name = "Content-Type";
-												contentType.value = "application/xml";
-												form.appendChild(contentType);
-
-												document.body.appendChild(form);
-												form.submit();
-
-												// 8?? Clear offline cache
-												await removeOfflineInspection(row.original.id);
-												await clearOfflineEnclosures(row.original.id);
-
-												alert("? Offline inspection submitted successfully with images + DSC!");
-											} catch (err) {
-												console.error("? Offline submit failed:", err);
-												alert("Failed to submit offline inspection: " + err.message);
-											}
-										}}
-
-									>
-										Submit
-									</button>
-*/
-
-
-								)}
-
-
 
 
 								{deptFK === 'engg' ? (
@@ -2943,7 +2794,7 @@ const Inspection = () => {
 
 							<h3>Select Person to Assign</h3>
 
-							{isFetchingEngineer && (
+							{isFetchingEngineers && (
 								<p
 									style={{
 										textAlign: "center",
@@ -2958,35 +2809,30 @@ const Inspection = () => {
 							)}
 
 							<select
-								onChange={handleSelectPerson}
-								disabled={isFetchingEngineer}
-								value={
-									selectedPerson
-										? `${selectedPerson.userId},${selectedPerson.username},${selectedPerson.department}`
-										: ""
-								}
+							    onChange={handleSelectPerson}
+							    disabled={isFetchingEngineers}
+							    value={
+							        selectedPerson
+							            ? selectedPerson.userId
+							            : ""
+							    }
 							>
-								<option value="">
-									{isFetchingEngineer
-										? "Loading Engineers..."
-										: "Select"}
-								</option>
+							    <option value="">
+							        {isFetchingEngineers
+							            ? "Loading Engineers..."
+							            : "Select"}
+							    </option>
 
-								{!isFetchingEngineer &&
-									engineerOptions.map((person, idx) => {
-
-										const [userId, username] = person.split(",");
-
-										return (
-											<option
-												key={idx}
-												value={person}
-											>
-												{userId} - {username}
-											</option>
-										);
-									})
-								}
+							    {!isFetchingEngineers &&
+							        engineerOptions.map((person) => (
+							            <option
+							                key={person.userId}
+							                value={person.userId}
+							            >
+							                {person.userId} - {person.username}
+							            </option>
+							        ))
+							    }
 							</select>
 
 							<div className="popup-buttons">
@@ -3004,11 +2850,11 @@ const Inspection = () => {
 									type="button"
 									onClick={handleAssignSubmit}
 									disabled={
-										isFetchingEngineer ||
+										isFetchingEngineers ||
 										!selectedPerson
 									}
 								>
-									{isFetchingEngineer
+									{isFetchingEngineers
 										? "Loading..."
 										: "Done"}
 								</button>

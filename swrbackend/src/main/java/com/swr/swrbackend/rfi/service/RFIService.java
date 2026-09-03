@@ -9,6 +9,7 @@ import com.swr.swrbackend.rfi.dto.AssignPersonDTO;
 import com.swr.swrbackend.rfi.dto.ContractDropdownDTO;
 import com.swr.swrbackend.rfi.dto.ContractFilterDto;
 import com.swr.swrbackend.rfi.dto.ContractInfoProjection;
+import com.swr.swrbackend.rfi.dto.EngineerUserDTO;
 import com.swr.swrbackend.rfi.dto.InspectionItemProjection;
 import com.swr.swrbackend.rfi.dto.InspectionSubCategoryProjection;
 import com.swr.swrbackend.rfi.dto.InspectionTypeProjection;
@@ -37,7 +38,7 @@ public interface RFIService {
 
 	List<String> getStructureTypeByContractId(String contractId);
 
-	List<String> getStructureByStructureTypeContractId(String structureType, String cpntractId);
+	List<StructureFilterDto> getStructureByStructureTypeContractId(String structureType, String cpntractId);
 
 	List<String> getComponentByStructureStructureTypeContractId(String structureType, String contractId,
 			String structure);
@@ -162,5 +163,6 @@ public interface RFIService {
 
 	Map<String, Object> getScopeForChainageActivity(String structureType, String chainageFrom, String chainageTo, Integer layer);
     
-	
+	List<EngineerUserDTO> getEngineersForRfiCategory(String rfiCategory);
+
 }

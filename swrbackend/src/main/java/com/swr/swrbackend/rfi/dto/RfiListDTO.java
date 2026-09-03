@@ -13,6 +13,8 @@ public interface RfiListDTO {
     String getStructure();
 
     String getStructureType();
+    
+    String getIsRfiRequired();
 
     Integer getItem();
 

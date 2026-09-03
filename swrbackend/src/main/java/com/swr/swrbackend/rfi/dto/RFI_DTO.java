@@ -40,7 +40,7 @@ public class RFI_DTO {
 
 	private String description;
 	private String clientDepartment;
-	private LocalDate dateOfSubmission, dateOfInspection;
+	private LocalDate dateOfSubmission, dateOfInspection, progressDate;
 	private LocalTime TimeOfInspection;
 	private String project;
 	private String projectId;

@@ -1,13 +1,11 @@
 package com.swr.swrbackend.rfi.serviceImpl;
 
 import java.math.BigDecimal;
-import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,14 +15,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.swr.swrbackend.entity.Contract;
 import com.swr.swrbackend.entity.User;
 import com.swr.swrbackend.rfi.constants.EnumRfiStatus;
 import com.swr.swrbackend.rfi.constants.RfiCategory;
@@ -33,6 +28,7 @@ import com.swr.swrbackend.rfi.dto.ContractDropdownDTO;
 import com.swr.swrbackend.rfi.dto.ContractFilterDto;
 import com.swr.swrbackend.rfi.dto.ContractInfoProjection;
 import com.swr.swrbackend.rfi.dto.DescriptionEnclosureDTO;
+import com.swr.swrbackend.rfi.dto.EngineerUserDTO;
 import com.swr.swrbackend.rfi.dto.InspectionItemProjection;
 import com.swr.swrbackend.rfi.dto.InspectionSubCategoryProjection;
 import com.swr.swrbackend.rfi.dto.InspectionTypeProjection;
@@ -57,7 +53,6 @@ import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
 import com.swr.swrbackend.rfi.dto.TaskCodeRequestDto;
 import com.swr.swrbackend.rfi.entity.AssignExecutiveLog;
 import com.swr.swrbackend.rfi.entity.MaterialsRfi;
-import com.swr.swrbackend.rfi.entity.Measurements;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.entity.RfiDescription;
 import com.swr.swrbackend.rfi.entity.WorksRfiActivity;
@@ -98,16 +93,14 @@ public class RFIServiceImpl implements RFIService {
 	
 	private final RfiAttachmentRepository rfiAttachmentRepository;
 	
+	private final AssignExecutiveLogRepository assignExecutiveRepository; 
 	
-	@Autowired
-	private RfiContractorRepository contractorRepo;
+	private final RfiContractorRepository contractorRepo;
 	
     private static final Pattern LAYER_PATTERN = Pattern.compile("^Layer\\s+(\\d+)$", Pattern.CASE_INSENSITIVE);
 
 	
 
-	@Autowired
-	private AssignExecutiveLogRepository assignExecutiveRepository;
 
 	@Override
 	@Transactional
@@ -294,7 +287,7 @@ public class RFIServiceImpl implements RFIService {
 	}
 
 	@Override
-	public List<String> getStructureByStructureTypeContractId(String structureType, String cpntractId) {
+	public List<StructureFilterDto> getStructureByStructureTypeContractId(String structureType, String cpntractId) {
 		return structureRepository.findStructureByStructureTypeAndContractId(structureType, cpntractId);
 	}
 
@@ -1431,11 +1424,14 @@ public class RFIServiceImpl implements RFIService {
 	    rfi.setLocation(dto.getLocation());
 	    rfi.setDescription(dto.getDescription());
 	    rfi.setTimeOfInspection(dto.getTimeOfInspection());
-	    rfi.setDateOfSubmission(dto.getDateOfSubmission());
 	    rfi.setDateOfInspection(dto.getDateOfInspection());
 	    rfi.setClientDepartment(dto.getClientDepartment());
-	    
-		String dyHodUserId = contractRepository.findDyHodUserIdByContractId(resolvedContractId)
+	    if ("No".equalsIgnoreCase(dto.getRfiRequired())) {
+	        rfi.setDateOfSubmission(dto.getProgressDate());
+	    } else {
+	        rfi.setDateOfSubmission(LocalDate.now());
+	    }
+	    String dyHodUserId = contractRepository.findDyHodUserIdByContractId(resolvedContractId)
 		        .orElseThrow(() -> new IllegalStateException(
 		            "No DyHOD user configured for contract ID: " + resolvedContractId
 		        ));    
@@ -1448,6 +1444,8 @@ public class RFIServiceImpl implements RFIService {
 	    rfi.setRfiCategory(category);
 	    rfi.setStatus(EnumRfiStatus.CREATED);
 	    rfi.setIsDeleted(false);
+	   
+	    
 
 	    if (rfi.getInspectionDetails() != null) {
 	        rfi.getInspectionDetails().forEach(d -> d.setRfi(rfi));
@@ -1550,8 +1548,50 @@ public class RFIServiceImpl implements RFIService {
 	    rfi.setChainageFrom(dto.getChainageFrom());
 	    rfi.setChainageTo(dto.getChainageTo());
 	    rfi.setLayer(dto.getLayer());
-
 	    
+	    if (category == RfiCategory.WORK) {
+	    	if(dto.getRfiRequired().equalsIgnoreCase("no")) {
+	    		rfi.setContractorSubmittedOn(LocalDateTime.now());
+	    		rfi.setStatus(EnumRfiStatus.AE_INSP_PENDING);
+	    	}
+	    	
+	    }
+
+		if (category != RfiCategory.MATERIAL) {
+			
+		    String contractId = dto.getContractId() != null
+		            ? dto.getContractId()
+		            : dto.getContract();
+		
+		    String structureType = dto.getStructureType();
+		
+		    String structureId = dto.getStructureId() != null
+		            ? dto.getStructureId()
+		            : dto.getStructure();
+		
+		    AssignExecutiveLog latestExecutive =
+		            assignExecutiveRepository
+		                    .findTopByContractIdAndStructureTypeAndStructureIdOrderByAssignedAtDesc(
+		                            contractId,
+		                            structureType,
+		                            structureId
+		                    );
+		
+		    if (latestExecutive != null) {
+		
+		        rfi.setAssignedPersonClient(
+		                latestExecutive.getAssignedPersonClient()
+		        );
+		
+		        rfi.setClientDepartment(
+		                latestExecutive.getAssignedPersonDepartment()
+		        );
+		
+		        rfi.setAssignedPersonUserId(
+		                latestExecutive.getAssignedPersonUserId()
+		        );
+		    }
+		}
 	    
 	    
 	    return rfiRepository.save(rfi);
@@ -1815,11 +1855,15 @@ public class RFIServiceImpl implements RFIService {
         existing.setLocation(dto.getLocation());
         existing.setDescription(dto.getDescription());
         existing.setTimeOfInspection(dto.getTimeOfInspection());
-        existing.setDateOfSubmission(dto.getDateOfSubmission());
+        if ("No".equalsIgnoreCase(dto.getRfiRequired())) {
+            existing.setDateOfSubmission(dto.getProgressDate());
+        } else {
+            existing.setDateOfSubmission(dto.getDateOfSubmission());
+        }  
         existing.setDateOfInspection(dto.getDateOfInspection());
-        existing.setClientDepartment(dto.getClientDepartment());
+//        existing.setClientDepartment(dto.getClientDepartment());
         existing.setDyHodUserId(dto.getDyHodUserId());
-        existing.setAssignedPersonUserId(dto.getAssignedPersonUserId());
+//        existing.setAssignedPersonUserId(dto.getAssignedPersonUserId());
         existing.setRfiRequired(dto.getRfiRequired());
         existing.setBoqItem(
             dto.getBoqItemRequired() != null && dto.getBoqItemRequired().equalsIgnoreCase("Yes")
@@ -2076,5 +2120,46 @@ public class RFIServiceImpl implements RFIService {
     }   
     public Optional<RFI> getByIdAndCategory(Long id, RfiCategory category) {
         return rfiRepository.findByIdAndRfiCategoryWithActivities(id, category);
+    }
+    
+    
+    @Override
+    @Transactional(readOnly = true)
+    public List<EngineerUserDTO> getEngineersForRfiCategory(
+            String rfiCategory) {
+
+        String permissionType;
+
+        if ("WORK".equalsIgnoreCase(rfiCategory)) {
+
+            permissionType = "work";
+
+        } else if ("QUALITY_OR_SAFETY".equalsIgnoreCase(rfiCategory)) {
+
+            permissionType = "quality";
+
+        } else if ("MATERIAL".equalsIgnoreCase(rfiCategory)) {
+
+            permissionType = "material";
+
+        } else {
+
+            throw new IllegalArgumentException(
+                    "Invalid RFI category: " + rfiCategory
+            );
+        }
+
+        List<Object[]> users =
+                rfiRepository.findRfiVerifyingEngineers(
+                        permissionType
+                );
+
+        return users.stream()
+                .map(row -> new EngineerUserDTO(
+                        row[0] != null ? row[0].toString() : null,
+                        row[1] != null ? row[1].toString() : null,
+                        row[2] != null ? row[2].toString() : null
+                ))
+                .toList();
     }
 }
