@@ -13,8 +13,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class MaterialReceiptDto {
-    private String receiptId;         
-    private String projectId, sectionId;
+    private String receiptId; 
+    private Integer sectionId;
+    private String projectId;
     private String contractId;
     private String vehicleChallanNo; 
     private String sourceSupplier, batchLotNo, invoiceNo, placeChainage, remarks;
