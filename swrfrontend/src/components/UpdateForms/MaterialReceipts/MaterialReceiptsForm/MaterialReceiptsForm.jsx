@@ -1,15 +1,5 @@
-import React, {
-  useEffect,
-  useMemo,
-  useRef,
-  useState
-} from "react";
-import {
-  Controller,
-  useFieldArray,
-  useForm,
-  useWatch
-} from "react-hook-form";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -38,7 +28,9 @@ const createEmptyMaterialRow = () => ({
 const calculateTotalQuantity = (rows) => {
   const eligibleRows = rows
     .map((row) => ({
-      unit: String(row.unit ?? "").trim().toLowerCase(),
+      unit: String(row.unit ?? "")
+        .trim()
+        .toLowerCase(),
       quantityText: String(row.quantity ?? "").trim()
     }))
     .filter(({ unit, quantityText }) => {
@@ -87,12 +79,61 @@ const getUniqueMaterialNames = (rows) => {
   return Array.from(materialNames.values());
 };
 
+const toNullableString = (value) => {
+  const normalizedValue = String(value ?? "").trim();
+  return normalizedValue || null;
+};
+
+const buildMaterialReceiptRequest = (formData, status) => {
+  const uploadedDocuments = (formData.documents ?? []).filter(
+    (document) => document.file
+  );
+
+  const items = (formData.materialRows ?? [])
+    .filter((row) => toNullableString(row.materialCode))
+    .map((row) => {
+      const quantityText = String(row.quantity ?? "").trim();
+      const quantity = Number(quantityText);
+
+      return {
+        materialCode: toNullableString(row.materialCode),
+        gradeSpec: toNullableString(row.specification),
+        sizeType: toNullableString(row.size),
+        unit: toNullableString(row.unit),
+        quantity: quantityText && Number.isFinite(quantity) ? quantity : null,
+        itemBatchLotNo: null,
+        remarks: toNullableString(row.remarks)
+      };
+    });
+  return {
+    payload: {
+      receiptId: null,
+      projectId: toNullableString(formData.project),
+      sectionId: formData.section ? parseInt(formData.section) : null,
+      contractId: toNullableString(formData.contract),
+      vehicleChallanNo: toNullableString(formData.vehicleChallanNo),
+      sourceSupplier: toNullableString(formData.supplier),
+      batchLotNo: toNullableString(formData.batchLotNo),
+      invoiceNo: toNullableString(formData.invoiceNo),
+      placeChainage: null,
+      remarks: toNullableString(formData.remarks),
+      deliveryDate: toNullableString(formData.dateOfDelivery),
+      status,
+      items,
+      documents: uploadedDocuments.map((document) => ({
+        itemId: null,
+        docType: toNullableString(document.name),
+        filePath: null,
+        mandatory: Boolean(document.mandatory)
+      }))
+    },
+    files: uploadedDocuments.map((document) => document.file)
+  };
+};
+
 const normalizeDocuments = (data, previousDocuments) => {
   const previousDocumentsById = new Map(
-    previousDocuments.map((document) => [
-      String(document.documentId),
-      document
-    ])
+    previousDocuments.map((document) => [String(document.documentId), document])
   );
   const documentsById = new Map();
 
@@ -134,6 +175,7 @@ export default function MaterialReceiptsForm() {
   const [materialOptions, setMaterialOptions] = useState([]);
   const [selectedImportFile, setSelectedImportFile] = useState(null);
   const [isImporting, setIsImporting] = useState(false);
+  const [savingAction, setSavingAction] = useState(null);
   const importFileInputRef = useRef(null);
   const materialTableContainerRef = useRef(null);
   const shouldScrollToNewRowRef = useRef(false);
@@ -199,10 +241,10 @@ export default function MaterialReceiptsForm() {
   );
 
   const totalQuantity = calculateTotalQuantity(materialRows);
-  const hasSelectedMaterials =
-    getUniqueMaterialNames(materialRows).length > 0;
+  const hasSelectedMaterials = getUniqueMaterialNames(materialRows).length > 0;
 
   const selectedProject = watch("project");
+  const isSaving = savingAction !== null;
 
   /* =====================================================
      DOCUMENTS
@@ -250,10 +292,7 @@ export default function MaterialReceiptsForm() {
 
       if (container) {
         container.scrollTo({
-          top: Math.max(
-            0,
-            container.scrollHeight - container.clientHeight
-          ),
+          top: Math.max(0, container.scrollHeight - container.clientHeight),
           behavior: "smooth"
         });
       }
@@ -276,13 +315,7 @@ export default function MaterialReceiptsForm() {
     ) {
       void trigger("documents");
     }
-  }, [
-    documents,
-    documentChecklistStatus,
-    isEditMode,
-    isSubmitted,
-    trigger
-  ]);
+  }, [documents, documentChecklistStatus, isEditMode, isSubmitted, trigger]);
 
   useEffect(() => {
     api
@@ -436,10 +469,7 @@ export default function MaterialReceiptsForm() {
     });
   };
 
-  const handleMaterialSelectionChange = (
-    rowIndex,
-    newMaterialCode
-  ) => {
+  const handleMaterialSelectionChange = (rowIndex, newMaterialCode) => {
     const currentRows = getValues("materialRows") ?? [];
     const currentRow = currentRows[rowIndex];
     const selectedMaterial = materialOptions.find(
@@ -463,15 +493,11 @@ export default function MaterialReceiptsForm() {
       index === rowIndex ? updatedRow : row
     );
 
-    setValue(
-      `materialRows.${rowIndex}`,
-      updatedRow,
-      {
-        shouldDirty: true,
-        shouldTouch: true,
-        shouldValidate: !isEditMode && isSubmitted
-      }
-    );
+    setValue(`materialRows.${rowIndex}`, updatedRow, {
+      shouldDirty: true,
+      shouldTouch: true,
+      shouldValidate: !isEditMode && isSubmitted
+    });
 
     void refreshDocumentsForRows(updatedRows);
   };
@@ -516,37 +542,25 @@ export default function MaterialReceiptsForm() {
       );
 
       if (!response.data?.success) {
-        alert(
-          response.data?.message ||
-            "Failed to process the Excel file."
-        );
+        alert(response.data?.message || "Failed to process the Excel file.");
         return;
       }
 
-      const items = Array.isArray(response.data.data)
-        ? response.data.data
-        : [];
+      const items = Array.isArray(response.data.data) ? response.data.data : [];
 
       if (items.length === 0) {
         alert("No material rows were returned from the Excel file.");
         return;
       }
 
-      const invalidRows = items.filter(
-        (item) => item.errorMessage?.trim()
-      );
+      const invalidRows = items.filter((item) => item.errorMessage?.trim());
 
       if (invalidRows.length > 0) {
         const validationMessage = invalidRows
-          .map(
-            (item) =>
-              `Row ${item.rowNumber}: ${item.errorMessage}`
-          )
+          .map((item) => `Row ${item.rowNumber}: ${item.errorMessage}`)
           .join("\n");
 
-        alert(
-          `The Excel file contains invalid rows:\n${validationMessage}`
-        );
+        alert(`The Excel file contains invalid rows:\n${validationMessage}`);
         return;
       }
 
@@ -614,40 +628,84 @@ export default function MaterialReceiptsForm() {
      SUBMIT
   ===================================================== */
 
-  const onSubmit = (formData) => {
-    if (isImporting) return;
+  const saveMaterialReceipt = async (formData, status) => {
+    if (isImporting || isSaving || isEditMode) return;
 
-    console.log("Material Receipt Data:", formData);
-    console.log("Documents:", formData.documents);
+    setSavingAction(status);
+
+    try {
+      const { payload, files } = buildMaterialReceiptRequest(formData, status);
+      const requestData = new FormData();
+
+      requestData.append("payload", JSON.stringify(payload));
+      files.forEach((file) => {
+        requestData.append("receiptDocumentFiles[]", file);
+      });
+
+      const response = await api.post(
+        `${API_BASE_URL}/material-receipt/save`,
+        requestData
+      );
+
+      if (!response.data?.success) {
+        alert(
+          response.data?.message ||
+            "Failed to save material receipt. Please try again."
+        );
+        return;
+      }
+
+      alert(
+        status === "DRAFT"
+          ? "Material Receipt saved as draft."
+          : "Material Receipt submitted successfully."
+      );
+      navigate("..", { replace: true, relative: "route" });
+    } catch (error) {
+      console.error("Error saving material receipt:", error);
+      alert(
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to save material receipt. Please try again."
+      );
+    } finally {
+      setSavingAction(null);
+    }
+  };
+
+  const onSubmit = async (formData) => {
+    if (isImporting || isSaving) return;
 
     if (isEditMode) {
       console.log("Engineer Review:", reviewData);
-
       alert("Material Receipt updated successfully.");
-    } else {
-      alert("Material Receipt submitted successfully.");
+      navigate(-1);
+      return;
     }
 
-    navigate(-1);
+    await saveMaterialReceipt(formData, "SUBMITTED");
   };
 
   /* =====================================================
      SAVE DRAFT
   ===================================================== */
 
-  const handleSaveDraft = () => {
-    if (isImporting) return;
+  const handleSaveDraft = async () => {
+    if (isImporting || isSaving || isEditMode) return;
 
     const formData = getValues();
-
-    console.log("Draft Data:", formData);
-    console.log("Draft Documents:", formData.documents);
-
-    alert(
-      isEditMode
-        ? "Material Receipt draft updated."
-        : "Material Receipt saved as draft."
+    const hasDraftMaterial = (formData.materialRows ?? []).some((row) =>
+      toNullableString(row.materialCode)
     );
+
+    if (!formData.project || !formData.contract || !hasDraftMaterial) {
+      alert(
+        "Select a project, contract, and at least one material before saving as draft."
+      );
+      return;
+    }
+
+    await saveMaterialReceipt(formData, "DRAFT");
   };
 
   /* =====================================================
@@ -697,185 +755,182 @@ export default function MaterialReceiptsForm() {
               className={styles.receiptDetailsSection}
               aria-labelledby="receipt-details-title"
             >
-              <h6
-                id="receipt-details-title"
-                className={styles.sectionHeading}
-              >
+              <h6 id="receipt-details-title" className={styles.sectionHeading}>
                 Receipt Details
               </h6>
 
               <div className="form-row">
-              {/* PROJECT */}
+                {/* PROJECT */}
 
-              <div className="form-field">
-                <label>
-                  Project <span className="red">*</span>
-                </label>
+                <div className="form-field">
+                  <label>
+                    Project <span className="red">*</span>
+                  </label>
 
-                <select
-                  {...register("project", {
-                    onChange: () => {
-                      setValue("section", "");
-                      setValue("contract", "");
-                    }
-                  })}
-                  className="form-control"
-                  disabled={isEditMode || !projectOptions.length}
-                >
-                  <option value="">Select Project</option>
-                  {projectOptions.map((opt) => (
-                    <option
-                      value={opt.projectIdFk}
-                      key={opt.projectIdFk}
-                    >{`${opt.projectIdFk}- ${opt.projectName}`}</option>
-                  ))}
-                </select>
-                {errors.project && (
-                  <span className="red">{errors.project.message}</span>
-                )}
-              </div>
+                  <select
+                    {...register("project", {
+                      onChange: () => {
+                        setValue("section", "");
+                        setValue("contract", "");
+                      }
+                    })}
+                    className="form-control"
+                    disabled={isEditMode || !projectOptions.length}
+                  >
+                    <option value="">Select Project</option>
+                    {projectOptions.map((opt) => (
+                      <option
+                        value={opt.projectIdFk}
+                        key={opt.projectIdFk}
+                      >{`${opt.projectIdFk}- ${opt.projectName}`}</option>
+                    ))}
+                  </select>
+                  {errors.project && (
+                    <span className="red">{errors.project.message}</span>
+                  )}
+                </div>
 
-              {/* SECTION */}
+                {/* SECTION */}
 
-              <div className="form-field">
-                <label>Section</label>
+                <div className="form-field">
+                  <label>Section</label>
 
-                <select
-                  {...register("section")}
-                  className="form-control"
-                  disabled={!selectedProject}
-                >
-                  <option value="">Select Section</option>
-                  {sectionOptions.map((opt) => (
-                    <option value={opt.section_id} key={opt.section_id}>
-                      {`${opt.section_id}- ${opt.section_name}`}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  <select
+                    {...register("section")}
+                    className="form-control"
+                    disabled={!selectedProject}
+                  >
+                    <option value="">Select Section</option>
+                    {sectionOptions.map((opt) => (
+                      <option value={opt.section_id} key={opt.section_id}>
+                        {`${opt.section_id}- ${opt.section_name}`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              {/* CONTRACT */}
+                {/* CONTRACT */}
 
-              <div className="form-field">
-                <label>
-                  Contract <span className="red">*</span>
-                </label>
+                <div className="form-field">
+                  <label>
+                    Contract <span className="red">*</span>
+                  </label>
 
-                <select
-                  {...register("contract")}
-                  className="form-control"
-                  disabled={!selectedProject}
-                >
-                  <option value="">Select Contract</option>
-                  {contractOptions.map((opt) => (
-                    <option value={opt.id} key={opt.id}>
-                      {`${opt.id}- ${opt.name}`}
-                    </option>
-                  ))}
-                </select>
-                {errors.contract && (
-                  <span className="red">{errors.contract.message}</span>
-                )}
-              </div>
+                  <select
+                    {...register("contract")}
+                    className="form-control"
+                    disabled={!selectedProject}
+                  >
+                    <option value="">Select Contract</option>
+                    {contractOptions.map((opt) => (
+                      <option value={opt.id} key={opt.id}>
+                        {`${opt.id}- ${opt.name}`}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.contract && (
+                    <span className="red">{errors.contract.message}</span>
+                  )}
+                </div>
 
-              {/* SUPPLIER */}
+                {/* SUPPLIER */}
 
-              <div className="form-field">
-                <label>
-                  Source / Supplier <span className="red">*</span>
-                </label>
+                <div className="form-field">
+                  <label>
+                    Source / Supplier <span className="red">*</span>
+                  </label>
 
-                <input
-                  type="text"
-                  {...register("supplier")}
-                  className="form-control"
-                  placeholder="Enter Source / Supplier"
-                />
-                {errors.supplier && (
-                  <span className="red">{errors.supplier.message}</span>
-                )}
-              </div>
+                  <input
+                    type="text"
+                    {...register("supplier")}
+                    className="form-control"
+                    placeholder="Enter Source / Supplier"
+                  />
+                  {errors.supplier && (
+                    <span className="red">{errors.supplier.message}</span>
+                  )}
+                </div>
 
-              {/* BATCH */}
+                {/* BATCH */}
 
-              <div className="form-field">
-                <label>
-                  Batch / Lot No.
-                  <span className="red">*</span>
-                </label>
+                <div className="form-field">
+                  <label>
+                    Batch / Lot No.
+                    <span className="red">*</span>
+                  </label>
 
-                <input
-                  type="text"
-                  {...register("batchLotNo")}
-                  className="form-control"
-                  placeholder="Enter Batch / Lot No."
-                />
-                {errors.batchLotNo && (
-                  <span className="red">{errors.batchLotNo.message}</span>
-                )}
-              </div>
+                  <input
+                    type="text"
+                    {...register("batchLotNo")}
+                    className="form-control"
+                    placeholder="Enter Batch / Lot No."
+                  />
+                  {errors.batchLotNo && (
+                    <span className="red">{errors.batchLotNo.message}</span>
+                  )}
+                </div>
 
-              {/* INVOICE */}
+                {/* INVOICE */}
 
-              <div className="form-field">
-                <label>
-                  Invoice No. <span className="red">*</span>
-                </label>
+                <div className="form-field">
+                  <label>
+                    Invoice No. <span className="red">*</span>
+                  </label>
 
-                <input
-                  type="text"
-                  {...register("invoiceNo")}
-                  className="form-control"
-                  placeholder="Enter Invoice No."
-                />
-                {errors.invoiceNo && (
-                  <span className="red">{errors.invoiceNo.message}</span>
-                )}
-              </div>
+                  <input
+                    type="text"
+                    {...register("invoiceNo")}
+                    className="form-control"
+                    placeholder="Enter Invoice No."
+                  />
+                  {errors.invoiceNo && (
+                    <span className="red">{errors.invoiceNo.message}</span>
+                  )}
+                </div>
 
-              {/* VEHICLE */}
+                {/* VEHICLE */}
 
-              <div className="form-field">
-                <label>Vehicle / Challan No.</label>
+                <div className="form-field">
+                  <label>Vehicle / Challan No.</label>
 
-                <input
-                  type="text"
-                  {...register("vehicleChallanNo")}
-                  className="form-control"
-                  placeholder="Enter Vehicle / Challan No."
-                />
-              </div>
+                  <input
+                    type="text"
+                    {...register("vehicleChallanNo")}
+                    className="form-control"
+                    placeholder="Enter Vehicle / Challan No."
+                  />
+                </div>
 
-              {/* DATE */}
+                {/* DATE */}
 
-              <div className="form-field">
-                <label>
-                  Date of Delivery
-                  <span className="red">*</span>
-                </label>
+                <div className="form-field">
+                  <label>
+                    Date of Delivery
+                    <span className="red">*</span>
+                  </label>
 
-                <input
-                  type="date"
-                  {...register("dateOfDelivery")}
-                  className="form-control"
-                />
-                {errors.dateOfDelivery && (
-                  <span className="red">{errors.dateOfDelivery.message}</span>
-                )}
-              </div>
+                  <input
+                    type="date"
+                    {...register("dateOfDelivery")}
+                    className="form-control"
+                  />
+                  {errors.dateOfDelivery && (
+                    <span className="red">{errors.dateOfDelivery.message}</span>
+                  )}
+                </div>
 
-              {/* REMARKS */}
+                {/* REMARKS */}
 
-              <div className="form-field">
-                <label>Remarks</label>
+                <div className="form-field">
+                  <label>Remarks</label>
 
-                <textarea
-                  {...register("remarks")}
-                  className="form-control"
-                  placeholder="Enter Remarks (Optional)"
-                  rows="2"
-                />
-              </div>
+                  <textarea
+                    {...register("remarks")}
+                    className="form-control"
+                    placeholder="Enter Remarks (Optional)"
+                    rows="2"
+                  />
+                </div>
               </div>
             </section>
 
@@ -887,63 +942,57 @@ export default function MaterialReceiptsForm() {
               className={styles.materialDetailsSection}
               aria-labelledby="material-details-title"
             >
-              <h6
-                id="material-details-title"
-                className={styles.sectionHeading}
-              >
+              <h6 id="material-details-title" className={styles.sectionHeading}>
                 Material Details
               </h6>
 
               <div className={styles.materialActions}>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleAddMaterialRow}
-                disabled={isImporting}
-              >
-                <FaPlus size={10} />
-                <span>Add Item</span>
-              </button>
-
-              <button
-                type="button"
-                className="btn btn-white"
-                onClick={() => importFileInputRef.current?.click()}
-                disabled={isImporting}
-              >
-                <FaFileExcel size={11} />
-                <span>
-                  {isImporting ? "Processing..." : "Import from Excel"}
-                </span>
-              </button>
-
-              <input
-                ref={importFileInputRef}
-                type="file"
-                accept=".xls,.xlsx"
-                onChange={handleImportFileChange}
-                disabled={isImporting}
-                hidden
-              />
-
-              <button
-                type="button"
-                className="btn btn-white"
-                onClick={handleDownloadTemplate}
-                disabled={isImporting}
-              >
-                <FaDownload size={11} />
-                <span>Download Template</span>
-              </button>
-
-              {selectedImportFile && (
-                <small
-                  className="text-muted"
-                  title={selectedImportFile.name}
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleAddMaterialRow}
+                  disabled={isImporting}
                 >
-                  Selected: {selectedImportFile.name}
-                </small>
-              )}
+                  <FaPlus size={10} />
+                  <span>Add Item</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-white"
+                  onClick={() => importFileInputRef.current?.click()}
+                  disabled={isImporting}
+                >
+                  <FaFileExcel size={11} />
+                  <span>
+                    {isImporting ? "Processing..." : "Import from Excel"}
+                  </span>
+                </button>
+
+                <input
+                  ref={importFileInputRef}
+                  type="file"
+                  accept=".xls,.xlsx"
+                  onChange={handleImportFileChange}
+                  disabled={isImporting}
+                  hidden
+                />
+
+                <button
+                  type="button"
+                  className="btn btn-white"
+                  onClick={handleDownloadTemplate}
+                  disabled={isImporting}
+                >
+                  <FaDownload size={11} />
+                  <span>Download Template</span>
+                </button>
+
+                {selectedImportFile && (
+                  <small className="text-muted" title={selectedImportFile.name}>
+                    Selected: {selectedImportFile.name}
+                  </small>
+                )}
               </div>
 
               <div className="row mt-1 mb-2">
@@ -955,244 +1004,234 @@ export default function MaterialReceiptsForm() {
                       : ""
                   }`}
                 >
-                <table
-                  className={`table table-bordered ${styles.materialTable}`}
-                >
-                  <thead className="table-light">
-                    <tr>
-                      <th className={styles.serialColumn}>Sr. No.</th>
-                      <th>
-                        Material <span className="red">*</span>
-                      </th>
-                      <th>Specification / Grade</th>
-                      <th>Size / Type</th>
-                      <th className={styles.unitColumn}>
-                        Unit <span className="red">*</span>
-                      </th>
-                      <th className={styles.quantityColumn}>
-                        Quantity <span className="red">*</span>
-                      </th>
-                      <th>Remarks</th>
-                      <th className={styles.actionColumn}>Action</th>
-                    </tr>
-                  </thead>
+                  <table
+                    className={`table table-bordered ${styles.materialTable}`}
+                  >
+                    <thead className="table-light">
+                      <tr>
+                        <th className={styles.serialColumn}>Sr. No.</th>
+                        <th>
+                          Material <span className="red">*</span>
+                        </th>
+                        <th>Specification / Grade</th>
+                        <th>Size / Type</th>
+                        <th className={styles.unitColumn}>
+                          Unit <span className="red">*</span>
+                        </th>
+                        <th className={styles.quantityColumn}>
+                          Quantity <span className="red">*</span>
+                        </th>
+                        <th>Remarks</th>
+                        <th className={styles.actionColumn}>Action</th>
+                      </tr>
+                    </thead>
 
-                  <tbody>
-                    {materialFields.map((field, index) => {
-                      const row =
-                        materialRows[index] ??
-                        field ??
-                        createEmptyMaterialRow();
-                      const rowErrors =
-                        errors.materialRows?.[index] ?? {};
-                      const hasMaterialOption = materialOptions.some(
-                        (material) =>
-                          material.materialCode === row.materialCode
-                      );
-                      const unitOptions =
-                        row.unit &&
-                        !MATERIAL_UNIT_OPTIONS.includes(row.unit)
-                          ? [...MATERIAL_UNIT_OPTIONS, row.unit]
-                          : MATERIAL_UNIT_OPTIONS;
+                    <tbody>
+                      {materialFields.map((field, index) => {
+                        const row =
+                          materialRows[index] ??
+                          field ??
+                          createEmptyMaterialRow();
+                        const rowErrors = errors.materialRows?.[index] ?? {};
+                        const hasMaterialOption = materialOptions.some(
+                          (material) =>
+                            material.materialCode === row.materialCode
+                        );
+                        const unitOptions =
+                          row.unit && !MATERIAL_UNIT_OPTIONS.includes(row.unit)
+                            ? [...MATERIAL_UNIT_OPTIONS, row.unit]
+                            : MATERIAL_UNIT_OPTIONS;
 
-                      return (
-                        <tr key={field.id}>
-                        <td>{index + 1}</td>
-                        <td>
-                          <Controller
-                            control={control}
-                            name={`materialRows.${index}.materialCode`}
-                            render={({ field: materialField }) => (
-                              <select
-                                {...materialField}
-                                id={`material-${field.id}`}
-                                value={materialField.value ?? ""}
-                                onChange={(event) =>
-                                  handleMaterialSelectionChange(
-                                    index,
-                                    event.target.value
-                                  )
-                                }
-                                className={`form-control ${styles.materialControl} ${
-                                  rowErrors.materialCode
-                                    ? "is-invalid"
-                                    : ""
-                                }`}
-                                disabled={isImporting}
-                                aria-required={!isEditMode}
-                                aria-invalid={Boolean(
-                                  rowErrors.materialCode
+                        return (
+                          <tr key={field.id}>
+                            <td>{index + 1}</td>
+                            <td>
+                              <Controller
+                                control={control}
+                                name={`materialRows.${index}.materialCode`}
+                                render={({ field: materialField }) => (
+                                  <select
+                                    {...materialField}
+                                    id={`material-${field.id}`}
+                                    value={materialField.value ?? ""}
+                                    onChange={(event) =>
+                                      handleMaterialSelectionChange(
+                                        index,
+                                        event.target.value
+                                      )
+                                    }
+                                    className={`form-control ${styles.materialControl} ${
+                                      rowErrors.materialCode ? "is-invalid" : ""
+                                    }`}
+                                    disabled={isImporting}
+                                    aria-required={!isEditMode}
+                                    aria-invalid={Boolean(
+                                      rowErrors.materialCode
+                                    )}
+                                    aria-describedby={
+                                      rowErrors.materialCode
+                                        ? `material-${field.id}-error`
+                                        : undefined
+                                    }
+                                  >
+                                    <option value="">Select Material</option>
+                                    {row.materialCode && !hasMaterialOption && (
+                                      <option value={row.materialCode}>
+                                        {row.materialName || row.materialCode}
+                                      </option>
+                                    )}
+                                    {materialOptions.map((material) => (
+                                      <option
+                                        key={material.materialCode}
+                                        value={material.materialCode}
+                                      >
+                                        {material.materialName}
+                                      </option>
+                                    ))}
+                                  </select>
                                 )}
+                              />
+                              <input
+                                type="hidden"
+                                {...register(
+                                  `materialRows.${index}.materialName`
+                                )}
+                              />
+                              {rowErrors.materialCode?.message && (
+                                <div
+                                  id={`material-${field.id}-error`}
+                                  className={`invalid-feedback d-block ${styles.materialValidationError}`}
+                                >
+                                  {rowErrors.materialCode.message}
+                                </div>
+                              )}
+                            </td>
+                            <td>
+                              <input
+                                type="text"
+                                {...register(
+                                  `materialRows.${index}.specification`
+                                )}
+                                className={`form-control ${styles.materialControl}`}
+                                placeholder="Enter Specification / Grade"
+                                disabled={isImporting || !row.materialCode}
+                              />
+                            </td>
+                            <td>
+                              <input
+                                type="text"
+                                {...register(`materialRows.${index}.size`)}
+                                className={`form-control ${styles.materialControl}`}
+                                placeholder="Enter Size / Type"
+                                disabled={isImporting || !row.materialCode}
+                              />
+                            </td>
+                            <td>
+                              <select
+                                id={`unit-${field.id}`}
+                                {...register(`materialRows.${index}.unit`)}
+                                className={`form-control ${styles.materialControl} ${
+                                  rowErrors.unit ? "is-invalid" : ""
+                                }`}
+                                disabled={isImporting || !row.materialCode}
+                                aria-required={!isEditMode}
+                                aria-invalid={Boolean(rowErrors.unit)}
                                 aria-describedby={
-                                  rowErrors.materialCode
-                                    ? `material-${field.id}-error`
+                                  rowErrors.unit
+                                    ? `unit-${field.id}-error`
                                     : undefined
                                 }
                               >
-                                <option value="">Select Material</option>
-                                {row.materialCode &&
-                                  !hasMaterialOption && (
-                                    <option value={row.materialCode}>
-                                      {row.materialName ||
-                                        row.materialCode}
-                                    </option>
-                                  )}
-                                {materialOptions.map((material) => (
-                                  <option
-                                    key={material.materialCode}
-                                    value={material.materialCode}
-                                  >
-                                    {material.materialName}
+                                <option value="">Select Unit</option>
+                                {unitOptions.map((unit) => (
+                                  <option key={unit} value={unit}>
+                                    {unit}
                                   </option>
                                 ))}
                               </select>
-                            )}
-                          />
-                          <input
-                            type="hidden"
-                            {...register(
-                              `materialRows.${index}.materialName`
-                            )}
-                          />
-                          {rowErrors.materialCode?.message && (
-                            <div
-                              id={`material-${field.id}-error`}
-                              className={`invalid-feedback d-block ${styles.materialValidationError}`}
-                            >
-                              {rowErrors.materialCode.message}
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          <input
-                            type="text"
-                            {...register(
-                              `materialRows.${index}.specification`
-                            )}
-                            className={`form-control ${styles.materialControl}`}
-                            placeholder="Enter Specification / Grade"
-                            disabled={isImporting || !row.materialCode}
-                          />
-                        </td>
-                        <td>
-                          <input
-                            type="text"
-                            {...register(`materialRows.${index}.size`)}
-                            className={`form-control ${styles.materialControl}`}
-                            placeholder="Enter Size / Type"
-                            disabled={isImporting || !row.materialCode}
-                          />
-                        </td>
-                        <td>
-                          <select
-                            id={`unit-${field.id}`}
-                            {...register(`materialRows.${index}.unit`)}
-                            className={`form-control ${styles.materialControl} ${
-                              rowErrors.unit ? "is-invalid" : ""
-                            }`}
-                            disabled={isImporting || !row.materialCode}
-                            aria-required={!isEditMode}
-                            aria-invalid={Boolean(rowErrors.unit)}
-                            aria-describedby={
-                              rowErrors.unit
-                                ? `unit-${field.id}-error`
-                                : undefined
-                            }
-                          >
-                            <option value="">Select Unit</option>
-                            {unitOptions.map((unit) => (
-                              <option key={unit} value={unit}>
-                                {unit}
-                              </option>
-                            ))}
-                          </select>
-                          {rowErrors.unit?.message && (
-                            <div
-                              id={`unit-${field.id}-error`}
-                              className={`invalid-feedback d-block ${styles.materialValidationError}`}
-                            >
-                              {rowErrors.unit.message}
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          <input
-                            id={`quantity-${field.id}`}
-                            type="number"
-                            step="0.001"
-                            {...register(
-                              `materialRows.${index}.quantity`
-                            )}
-                            className={`form-control ${styles.materialControl} ${
-                              rowErrors.quantity ? "is-invalid" : ""
-                            }`}
-                            placeholder="Enter Quantity"
-                            disabled={isImporting || !row.materialCode}
-                            aria-required={!isEditMode}
-                            aria-invalid={Boolean(rowErrors.quantity)}
-                            aria-describedby={
-                              rowErrors.quantity
-                                ? `quantity-${field.id}-error`
-                                : undefined
-                            }
-                          />
-                          {rowErrors.quantity?.message && (
-                            <div
-                              id={`quantity-${field.id}-error`}
-                              className={`invalid-feedback d-block ${styles.materialValidationError}`}
-                            >
-                              {rowErrors.quantity.message}
-                            </div>
-                          )}
-                        </td>
-                        <td>
-                          <input
-                            type="text"
-                            {...register(`materialRows.${index}.remarks`)}
-                            className={`form-control ${styles.materialControl}`}
-                            placeholder="Enter Remarks"
-                            disabled={isImporting || !row.materialCode}
-                          />
-                        </td>
-                        <td className="text-center">
-                          <button
-                            type="button"
-                            className="btn btn-outline-danger"
-                            onClick={() =>
-                              handleDeleteMaterialRow(index)
-                            }
-                            disabled={isImporting}
-                            title="Delete material"
-                          >
-                            <FaTrash size={11} />
-                          </button>
-                        </td>
-                      </tr>
-                      );
-                    })}
-                  </tbody>
+                              {rowErrors.unit?.message && (
+                                <div
+                                  id={`unit-${field.id}-error`}
+                                  className={`invalid-feedback d-block ${styles.materialValidationError}`}
+                                >
+                                  {rowErrors.unit.message}
+                                </div>
+                              )}
+                            </td>
+                            <td>
+                              <input
+                                id={`quantity-${field.id}`}
+                                type="number"
+                                step="0.001"
+                                {...register(`materialRows.${index}.quantity`)}
+                                className={`form-control ${styles.materialControl} ${
+                                  rowErrors.quantity ? "is-invalid" : ""
+                                }`}
+                                placeholder="Enter Quantity"
+                                disabled={isImporting || !row.materialCode}
+                                aria-required={!isEditMode}
+                                aria-invalid={Boolean(rowErrors.quantity)}
+                                aria-describedby={
+                                  rowErrors.quantity
+                                    ? `quantity-${field.id}-error`
+                                    : undefined
+                                }
+                              />
+                              {rowErrors.quantity?.message && (
+                                <div
+                                  id={`quantity-${field.id}-error`}
+                                  className={`invalid-feedback d-block ${styles.materialValidationError}`}
+                                >
+                                  {rowErrors.quantity.message}
+                                </div>
+                              )}
+                            </td>
+                            <td>
+                              <input
+                                type="text"
+                                {...register(`materialRows.${index}.remarks`)}
+                                className={`form-control ${styles.materialControl}`}
+                                placeholder="Enter Remarks"
+                                disabled={isImporting || !row.materialCode}
+                              />
+                            </td>
+                            <td className="text-center">
+                              <button
+                                type="button"
+                                className="btn btn-outline-danger"
+                                onClick={() => handleDeleteMaterialRow(index)}
+                                disabled={isImporting}
+                                title="Delete material"
+                              >
+                                <FaTrash size={11} />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
 
-                  <tfoot>
-                    <tr className={styles.totalRow}>
-                      <td colSpan="5" className="text-end">
-                        Total Quantity (All Items)
-                      </td>
-                      <td>{totalQuantity}</td>
-                      <td colSpan="2"></td>
-                    </tr>
-                  </tfoot>
+                    <tfoot>
+                      <tr className={styles.totalRow}>
+                        <td colSpan="5" className="text-end">
+                          Total Quantity (All Items)
+                        </td>
+                        <td>{totalQuantity}</td>
+                        <td colSpan="2"></td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
               </div>
 
               {errors.materialRows?.root?.message && (
-                  <div
-                    className={`${styles.materialValidationError} mt-2`}
-                    role="alert"
-                  >
-                    {errors.materialRows.root.message}
-                  </div>
-                )}
+                <div
+                  className={`${styles.materialValidationError} mt-2`}
+                  role="alert"
+                >
+                  {errors.materialRows.root.message}
+                </div>
+              )}
 
               {/* =================================================
     DOCUMENT CHECKLIST
@@ -1202,192 +1241,196 @@ export default function MaterialReceiptsForm() {
                 className={styles.documentChecklist}
                 aria-labelledby="document-checklist-title"
               >
-              <header className={styles.documentChecklistHeader}>
-                <div className={styles.documentChecklistIntro}>
-                  <h6
-                    id="document-checklist-title"
-                    className={styles.documentSubsectionHeading}
-                  >
-                    Document Checklist
-                  </h6>
-
-                  <p>
-                    Upload all required documents for this material receipt.
-                    (Document requirement is as per Material Master
-                    configuration)
-                  </p>
-
-                  {checklistMessage && (
-                    <div
-                      id="document-checklist-error"
-                      className={styles.documentValidationError}
-                      role="alert"
+                <header className={styles.documentChecklistHeader}>
+                  <div className={styles.documentChecklistIntro}>
+                    <h6
+                      id="document-checklist-title"
+                      className={styles.documentSubsectionHeading}
                     >
-                      {checklistMessage}
-                    </div>
-                  )}
-                </div>
+                      Document Checklist
+                    </h6>
 
-                <div
-                  className={styles.documentLegend}
-                  aria-label="Document status legend"
-                >
-                  <span className={styles.legendItem}>
-                    <FaPaperclip
-                      className={styles.uploadedIcon}
-                      aria-hidden="true"
-                    />
-                    Uploaded
-                  </span>
+                    <p>
+                      Upload all required documents for this material receipt.
+                      (Document requirement is as per Material Master
+                      configuration)
+                    </p>
 
-                  <span className={styles.legendItem}>
-                    <FaPaperclip
-                      className={styles.notUploadedIcon}
-                      aria-hidden="true"
-                    />
-                    Not Uploaded
-                  </span>
-
-                  <span className={styles.legendItem}>
-                    <span className={styles.mandatoryMark}>*</span>
-                    Mandatory
-                  </span>
-                </div>
-              </header>
-
-              {isLoadingDocuments && (
-                <div
-                  className={styles.documentLoadingState}
-                  role="status"
-                  aria-live="polite"
-                >
-                  Updating document checklist...
-                </div>
-              )}
-
-              {documentChecklistStatus === DOCUMENT_STATUS.ERROR && (
-                <button
-                  type="button"
-                  className="btn btn-white"
-                  onClick={() =>
-                    refreshDocumentsForRows(
-                      getValues("materialRows") ?? []
-                    )
-                  }
-                >
-                  Retry
-                </button>
-              )}
-
-              {documentChecklistStatus !== DOCUMENT_STATUS.LOADING &&
-                documentChecklistStatus !== DOCUMENT_STATUS.ERROR && (
-                  <div className={styles.documentList} role="list">
-                    {documents.length === 0 && !isLoadingDocuments ? (
-                      <div className={styles.documentEmptyState}>
-                        {hasSelectedMaterials
-                          ? "No checklist documents are configured for the selected materials."
-                          : "Select a material to load its document checklist."}
+                    {checklistMessage && (
+                      <div
+                        id="document-checklist-error"
+                        className={styles.documentValidationError}
+                        role="alert"
+                      >
+                        {checklistMessage}
                       </div>
-                    ) : (
-                      documents.map((doc, index) => {
-                        const displayName = doc.name;
-
-                        return (
-                          <div
-                            key={doc.id}
-                            className={styles.documentRow}
-                            role="listitem"
-                          >
-                      <FaRegFileAlt
-                        className={styles.documentTypeIcon}
-                        aria-hidden="true"
-                      />
-
-                      <div className={styles.documentDetails}>
-                        <div className={styles.documentName}>
-                          <span className={styles.documentNameText}>
-                            {displayName}
-                          </span>
-
-                          {doc.mandatory && (
-                            <span
-                              className={styles.mandatoryMark}
-                              aria-label="Mandatory"
-                            >
-                              *
-                            </span>
-                          )}
-                        </div>
-
-                        {doc.file && (
-                          <div
-                            className={styles.documentFileName}
-                            title={doc.file.name}
-                          >
-                            {doc.file.name}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className={styles.documentActions}>
-                        {doc.file ? (
-                          <>
-                            <span className={styles.documentStatus}>
-                              <FaPaperclip
-                                className={styles.uploadedIcon}
-                                aria-hidden="true"
-                              />
-                              <span className={styles.visuallyHidden}>
-                                Uploaded
-                              </span>
-                            </span>
-
-                            <button
-                              type="button"
-                              className={styles.removeDocumentButton}
-                              onClick={() => handleDeleteDocument(index)}
-                              aria-label={`Remove ${displayName}`}
-                              title="Remove uploaded document"
-                            >
-                              <FaTrash aria-hidden="true" />
-                            </button>
-                          </>
-                        ) : (
-                          <label className={styles.uploadDocumentButton}>
-                            <FaPaperclip aria-hidden="true" />
-
-                            <span className={styles.visuallyHidden}>
-                              Upload {displayName}
-                            </span>
-
-                            <Controller
-                              control={control}
-                              name={`documents.${index}.file`}
-                              render={({ field: documentFileField }) => (
-                                <input
-                                  type="file"
-                                  name={documentFileField.name}
-                                  ref={documentFileField.ref}
-                                  onBlur={documentFileField.onBlur}
-                                  className={styles.visuallyHidden}
-                                  aria-required={doc.mandatory}
-                                  onChange={(event) =>
-                                    documentFileField.onChange(
-                                      event.target.files?.[0] ?? null
-                                    )
-                                  }
-                                />
-                              )}
-                            />
-                          </label>
-                        )}
-                      </div>
-                          </div>
-                        );
-                      })
                     )}
                   </div>
+
+                  <div
+                    className={styles.documentLegend}
+                    aria-label="Document status legend"
+                  >
+                    <span className={styles.legendItem}>
+                      <FaPaperclip
+                        className={styles.uploadedIcon}
+                        aria-hidden="true"
+                      />
+                      Uploaded
+                    </span>
+
+                    <span className={styles.legendItem}>
+                      <FaPaperclip
+                        className={styles.notUploadedIcon}
+                        aria-hidden="true"
+                      />
+                      Not Uploaded
+                    </span>
+
+                    <span className={styles.legendItem}>
+                      <span className={styles.mandatoryMark}>*</span>
+                      Mandatory
+                    </span>
+                  </div>
+                </header>
+
+                {isLoadingDocuments && (
+                  <div
+                    className={styles.documentLoadingState}
+                    role="status"
+                    aria-live="polite"
+                  >
+                    Updating document checklist...
+                  </div>
                 )}
+
+                {documentChecklistStatus === DOCUMENT_STATUS.ERROR && (
+                  <button
+                    type="button"
+                    className="btn btn-white"
+                    onClick={() =>
+                      refreshDocumentsForRows(getValues("materialRows") ?? [])
+                    }
+                  >
+                    Retry
+                  </button>
+                )}
+
+                {documentChecklistStatus !== DOCUMENT_STATUS.LOADING &&
+                  documentChecklistStatus !== DOCUMENT_STATUS.ERROR && (
+                    <div className={styles.documentList} role="list">
+                      {documents.length === 0 && !isLoadingDocuments ? (
+                        <div className={styles.documentEmptyState}>
+                          {hasSelectedMaterials
+                            ? "No checklist documents are configured for the selected materials."
+                            : "Select a material to load its document checklist."}
+                        </div>
+                      ) : (
+                        documents.map((doc, index) => {
+                          const displayName = doc.name;
+
+                          return (
+                            <div
+                              key={doc.id}
+                              className={styles.documentRow}
+                              role="listitem"
+                            >
+                              <FaRegFileAlt
+                                className={styles.documentTypeIcon}
+                                aria-hidden="true"
+                              />
+
+                              <div className={styles.documentDetails}>
+                                <div className={styles.documentName}>
+                                  <span className={styles.documentNameText}>
+                                    {displayName}
+                                  </span>
+
+                                  {doc.mandatory && (
+                                    <span
+                                      className={styles.mandatoryMark}
+                                      aria-label="Mandatory"
+                                    >
+                                      *
+                                    </span>
+                                  )}
+                                </div>
+
+                                {doc.file && (
+                                  <div
+                                    className={styles.documentFileName}
+                                    title={doc.file.name}
+                                  >
+                                    {doc.file.name}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className={styles.documentActions}>
+                                {doc.file ? (
+                                  <>
+                                    <span className={styles.documentStatus}>
+                                      <FaPaperclip
+                                        className={styles.uploadedIcon}
+                                        aria-hidden="true"
+                                      />
+                                      <span className={styles.visuallyHidden}>
+                                        Uploaded
+                                      </span>
+                                    </span>
+
+                                    <button
+                                      type="button"
+                                      className={styles.removeDocumentButton}
+                                      onClick={() =>
+                                        handleDeleteDocument(index)
+                                      }
+                                      aria-label={`Remove ${displayName}`}
+                                      title="Remove uploaded document"
+                                    >
+                                      <FaTrash aria-hidden="true" />
+                                    </button>
+                                  </>
+                                ) : (
+                                  <label
+                                    className={styles.uploadDocumentButton}
+                                  >
+                                    <FaPaperclip aria-hidden="true" />
+
+                                    <span className={styles.visuallyHidden}>
+                                      Upload {displayName}
+                                    </span>
+
+                                    <Controller
+                                      control={control}
+                                      name={`documents.${index}.file`}
+                                      render={({
+                                        field: documentFileField
+                                      }) => (
+                                        <input
+                                          type="file"
+                                          name={documentFileField.name}
+                                          ref={documentFileField.ref}
+                                          onBlur={documentFileField.onBlur}
+                                          className={styles.visuallyHidden}
+                                          aria-required={doc.mandatory}
+                                          onChange={(event) =>
+                                            documentFileField.onChange(
+                                              event.target.files?.[0] ?? null
+                                            )
+                                          }
+                                        />
+                                      )}
+                                    />
+                                  </label>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
               </section>
             </section>
 
@@ -1523,15 +1566,6 @@ export default function MaterialReceiptsForm() {
             ================================================= */}
 
             <div className="form-post-buttons">
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleSaveDraft}
-                disabled={isImporting}
-              >
-                SAVE AS DRAFT
-              </button>
-
               {isEditMode ? (
                 <>
                   <button
@@ -1559,19 +1593,33 @@ export default function MaterialReceiptsForm() {
                   </button>
                 </>
               ) : (
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={isImporting || isCreateChecklistUnavailable}
-                >
-                  SUBMIT
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleSaveDraft}
+                    disabled={isImporting || isSaving}
+                  >
+                    {savingAction === "DRAFT" ? "SAVING..." : "SAVE AS DRAFT"}
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={
+                      isImporting || isCreateChecklistUnavailable || isSaving
+                    }
+                  >
+                    {savingAction === "SUBMITTED" ? "SUBMITTING..." : "SUBMIT"}
+                  </button>
+                </>
               )}
 
               <button
                 type="button"
                 className="btn btn-white"
                 onClick={handleCancel}
+                disabled={isImporting || isSaving}
               >
                 CANCEL
               </button>
