@@ -15,6 +15,8 @@ public interface IContractorRepository {
     
     Contractor getById(String id);
     
+    List<String> getContractorSpecializations() throws Exception;
+    
     Contractor create(Contractor c) throws Exception;
     
     Contractor update(String id, Contractor c) throws Exception;

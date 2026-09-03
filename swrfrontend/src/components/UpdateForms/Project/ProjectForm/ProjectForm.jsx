@@ -803,10 +803,21 @@ useEffect(() => {
 									    <input
 									      type="number"
 									      step="0.01"
-									      {...register(`blockSections.${index}.to_chainage`)}
+									      {...register(`blockSections.${index}.to_chainage`, {
+									        validate: (value) => {
+									          const from = parseFloat(watch(`blockSections.${index}.from_chainage`));
+									          const to = parseFloat(value);
+
+									          if (isNaN(from) || isNaN(to)) return true; // skip if either is empty
+									          return to > from || `Must be greater than ${from}`;
+									        }
+									      })}
 									      placeholder="To"
 									      style={{ width: "100%", border: "none", borderBottom: "1px solid #ccc", outline: "none", padding: "4px 0", background: "transparent" }}
 									    />
+									    {errors.blockSections?.[index]?.to_chainage && (
+									      <span className="red">{errors.blockSections[index].to_chainage.message}</span>
+									    )}
 									  </td>
 						              <td className="text-center d-flex align-center justify-content-center">
 						                <button

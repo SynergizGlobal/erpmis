@@ -36,4 +36,8 @@ public class ContractorService {
     public List<Contractor> getContractorsList(Contractor obj) throws Exception {
         return repo.getContractorsList(obj);
     }
+    
+	public List<String> getContractorSpecializations() throws Exception {
+	    return repo.getContractorSpecializations();
+	}
 }

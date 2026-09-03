@@ -29,12 +29,24 @@ public class ContractorController {
     public List<Contractor> getAll() {
         return service.getAll();
     }
+    @GetMapping("/specializations")
+    public ResponseEntity<?> getContractorSpecializations() {
+        try {
+            List<String> specializations = service.getContractorSpecializations();
+            return ResponseEntity.ok(specializations);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body("Error fetching specializations");
+        }
+    }
 
     @GetMapping("/{id}")
     public Contractor getById(@PathVariable String id) {
         return service.getById(id);
     }
-
+    
+    
     @PostMapping
     public ResponseEntity<?> create(@RequestBody Contractor contractor) {
         try {

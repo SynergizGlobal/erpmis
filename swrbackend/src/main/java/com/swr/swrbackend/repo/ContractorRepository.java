@@ -5,6 +5,8 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.swr.swrbackend.DTO.User;
 import com.swr.swrbackend.entity.Contractor;
@@ -17,6 +19,9 @@ public class ContractorRepository implements IContractorRepository {
 
     private final ContractorJPARepository repository;  
     private final IUserDao userDao;
+    
+    @Autowired
+    private JdbcTemplate jdbcTemplate;   
 
     @Override
     public List<Contractor> getAll() {
@@ -46,6 +51,18 @@ public class ContractorRepository implements IContractorRepository {
             throw new Exception(e);
         }
     }
+    
+    @Override
+    public List<String> getContractorSpecializations() throws Exception {
+        try {
+            String qry = "SELECT contractor_specialization FROM contractor_specialization ORDER BY contractor_specialization";
+            return jdbcTemplate.queryForList(qry, String.class);
+        } catch (Exception e) {
+            e.printStackTrace();
+            throw new Exception(e);
+        }
+    }
+    
     
     @Override
     public Contractor update(String id, Contractor c) throws Exception {

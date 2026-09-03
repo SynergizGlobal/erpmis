@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 import Select from "react-select";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -8,8 +8,15 @@ import { API_BASE_URL } from "../../../../config";
 
 export default function ContractorForm() {
   const navigate = useNavigate();
-  const { state } = useLocation(); // passed when editing
+  const { state } = useLocation(); 
   const isEdit = Boolean(state?.contractor);
+  
+  const [specializations, setSpecializations] = useState([]); 
+  
+  const specializationOptions = specializations.map(s => ({     // ← add
+      value: s,
+      label: s
+    }));
 
   // React Hook Form setup
   const {
@@ -56,6 +63,20 @@ export default function ContractorForm() {
       }
     }
   }, [isEdit, setValue, state]);
+  
+  useEffect(() => {
+    const fetchSpecializations = async () => {
+      try {
+        const res = await api.get(`${API_BASE_URL}/contractors/specializations`, {
+          withCredentials: true
+        });
+        setSpecializations(res.data);
+      } catch (err) {
+        console.error("Error fetching specializations:", err);
+      }
+    };
+    fetchSpecializations();
+  }, []);
 
   // Submit
   const onSubmit = async (data) => {
@@ -114,28 +135,22 @@ export default function ContractorForm() {
 
                 <div className="form-field">
                   <label>Specialization <span className="red">*</span></label>
-                    <Controller
-                      name="specilaization"
-                      control={control}
-                      rules={{ required: "Specialization is required"}}
-                      render={({ field }) => (
-                        <Select
-                          {...field}
-                          classNamePrefix="react-select"
-                          options={[
-                            { value: "Construction", label: "Construction" },
-                            { value: "Consultancy", label: "Consultancy" },
-                            { value: "Design Consultancy", label: "Design Consultancy" },
-                            { value: "OEM", label: "OEM" },
-                            { value: "Project Management Consultancy", label: "Project Management Consultancy" },
-                          ]}
-                          placeholder="Select specialization"
-                          isSearchable
-                          isClearable
-                          onChange={(selected) => field.onChange(selected)}
-                        />
-                      )}
-                    />
+				  <Controller
+				    name="specilaization"
+				    control={control}
+				    rules={{ required: "Specialization is required" }}
+				    render={({ field }) => (
+				      <Select
+				        {...field}
+				        classNamePrefix="react-select"
+				        options={specializationOptions}   
+				        placeholder="Select specialization"
+				        isSearchable
+				        isClearable
+				        onChange={(selected) => field.onChange(selected)}
+				      />
+				    )}
+				  />
 					{errors.specilaization && (
 					   <span className="red">{errors.specilaization.message}</span>
 					 )}

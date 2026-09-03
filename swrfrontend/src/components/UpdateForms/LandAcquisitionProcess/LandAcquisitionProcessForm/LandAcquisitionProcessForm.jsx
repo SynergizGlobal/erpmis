@@ -129,6 +129,7 @@ export default function LandAcquisitionProcessForm() {
             length: l.sectionLengthKm || "",
             stationStart: l.stationStart || "",
             stationEnd: l.stationEnd || "",
+			fromProject: true,
           };
         }
       });
@@ -180,6 +181,7 @@ export default function LandAcquisitionProcessForm() {
       }
 
       if (!isEditMode) {
+        setSectionLandData({});         
         await loadBlockSections(selected.value);
       }
     } catch (err) {
@@ -198,29 +200,28 @@ export default function LandAcquisitionProcessForm() {
     );
   };
 
-  const loadBlockSections = async (projectId) => {
-    if (!isSectionsDefault()) return;
 
+  const loadBlockSections = async (projectId) => {
     try {
       const res = await api.get(
         `${API_BASE_URL}/land-acquisition/get-block-sections/${projectId}`
       );
-	  console.log("BLOCK SECTIONS RAW:", res.data); 
       const blockSections = res.data?.blockSections || [];
 
       if (blockSections.length > 0) {
         const mapped = blockSections.map((bs) => ({
           section: bs.section || "",
           tdc: bs.tdc || "",
-          /*length:
-            bs.from_chainage != null && bs.to_chainage != null
-              ? ((bs.to_chainage - bs.from_chainage) / 1000).toFixed(3)
-              : "",*/
-			 length : "",
+          length: "",
           stationStart: bs.from_chainage ?? "",
           stationEnd: bs.to_chainage ?? "",
+          fromProject: true,   // ← new flag, needed for issue 2 below
         }));
         sectionArr.replace(mapped);
+      } else {
+        sectionArr.replace([
+          { section: "", tdc: "", length: "", stationStart: "", stationEnd: "", fromProject: false }
+        ]);
       }
     } catch (err) {
       console.error("Error loading block sections:", err);
@@ -398,11 +399,38 @@ export default function LandAcquisitionProcessForm() {
                   <tbody>
                     {sectionArr.fields.map((f, i) => (
                       <tr key={f.id}>
-                        <td><input className="form-control" {...register(`sections.${i}.section`)} placeholder="Section" /></td>
-                        <td><input type="date" className="form-control" {...register(`sections.${i}.tdc`)} /></td>
-                        <td><input className="form-control" {...register(`sections.${i}.length`)} placeholder="Length" /></td>
-                        <td><input className="form-control" {...register(`sections.${i}.stationStart`)} placeholder="Start" /></td>
-                        <td><input className="form-control" {...register(`sections.${i}.stationEnd`)} placeholder="End" /></td>
+					  <td>
+					    <input
+					      className="form-control"
+					      {...register(`sections.${i}.section`)}
+					      placeholder="Section"
+					      readOnly={f.fromProject}
+					      title={f.fromProject ? "Auto-filled from project. Edit in the Project form to change." : ""}
+					      style={f.fromProject ? { backgroundColor: "#f0f0f0", cursor: "not-allowed" } : undefined}
+					    />
+					  </td>
+					  <td><input type="date" className="form-control" {...register(`sections.${i}.tdc`)} /></td>
+					  <td><input className="form-control" {...register(`sections.${i}.length`)} placeholder="Enter Length" /></td>
+					  <td>
+					    <input
+					      className="form-control"
+					      {...register(`sections.${i}.stationStart`)}
+					      placeholder="Start"
+					      readOnly={f.fromProject}
+					      title={f.fromProject ? "Auto-filled from project. Edit in the Project form to change." : ""}
+					      style={f.fromProject ? { backgroundColor: "#f0f0f0", cursor: "not-allowed" } : undefined}
+					    />
+					  </td>
+					  <td>
+					    <input
+					      className="form-control"
+					      {...register(`sections.${i}.stationEnd`)}
+					      placeholder="End"
+					      readOnly={f.fromProject}
+					      title={f.fromProject ? "Auto-filled from project. Edit in the Project form to change." : ""}
+					      style={f.fromProject ? { backgroundColor: "#f0f0f0", cursor: "not-allowed" } : undefined}
+					    />
+					  </td>
 						<td>
 						  {(() => {
 						    const hasAnyLandData =
@@ -476,7 +504,7 @@ export default function LandAcquisitionProcessForm() {
                 <button
                   type="button"
                   className="btn-2 btn-green"
-                  onClick={() => sectionArr.append({ section: "", tdc: "", length: "", stationStart: "", stationEnd: "" })}
+                  onClick={() => sectionArr.append({ section: "", tdc: "", length: "", stationStart: "", stationEnd: "", fromProject: false })}
                 >
                   <BiListPlus size={24} />
                 </button>
