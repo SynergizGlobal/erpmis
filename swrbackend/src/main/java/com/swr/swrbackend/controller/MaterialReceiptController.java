@@ -22,6 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.swr.swrbackend.DTO.ApiResponseDTO;
+import com.swr.swrbackend.DTO.FilterOptionsResponse;
 import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDocumentsRequestDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
@@ -29,6 +30,7 @@ import com.swr.swrbackend.DTO.MaterialItemImportDTO;
 import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptDto;
 import com.swr.swrbackend.DTO.MaterialReceiptRequestDTO;
+import com.swr.swrbackend.DTO.PagedResponse;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
 import com.swr.swrbackend.DTO.ReceiptDecisionDto;
@@ -372,8 +374,8 @@ public class MaterialReceiptController {
 	    
 	    
 	    @RequestMapping(value = "/ajax/getMaterialReceipts", method = {RequestMethod.GET, RequestMethod.POST}, produces = MediaType.APPLICATION_JSON_VALUE)
-	    public List<MaterialReceipt> getMaterialReceiptList(@ModelAttribute MaterialReceipt obj, HttpSession session) {
-	        List<MaterialReceipt> receiptList = null;
+	    public PagedResponse<MaterialReceipt> getMaterialReceiptList(@ModelAttribute MaterialReceipt obj, HttpSession session) {
+	        PagedResponse<MaterialReceipt> response = null;
 	        try {
 	            User uObj = (User) session.getAttribute("user");
 	            if (uObj == null) {
@@ -383,11 +385,29 @@ public class MaterialReceiptController {
 	            obj.setUser_role_code(userService.getRoleCode(uObj.getUserRoleNameFk()));
 	            obj.setUser_id(uObj.getUserId());
 
-	            receiptList = service.materialReceiptList(obj);
+	            response = service.materialReceiptList(obj);
 	        } catch (Exception e) {
 	            e.printStackTrace();
-	           
 	        }
-	        return receiptList;
+	        return response;
+	    }
+	    
+	    @RequestMapping(value = "/ajax/getMaterialReceiptFilterOptions", method = {RequestMethod.GET, RequestMethod.POST}, produces = MediaType.APPLICATION_JSON_VALUE)
+	    public FilterOptionsResponse getFilterOptions(@ModelAttribute MaterialReceipt obj, HttpSession session) {
+	        FilterOptionsResponse response = null;
+	        try {
+	            User uObj = (User) session.getAttribute("user");
+	            if (uObj == null) {
+	                throw new RuntimeException("User session expired");
+	            }
+	            obj.setUser_type_fk(uObj.getUserTypeFk());
+	            obj.setUser_role_code(userService.getRoleCode(uObj.getUserRoleNameFk()));
+	            obj.setUser_id(uObj.getUserId());
+
+	            response = service.getFilterOptions(obj);
+	        } catch (Exception e) {
+	            e.printStackTrace();
+	        }
+	        return response;
 	    }
 }

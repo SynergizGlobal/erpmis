@@ -22,6 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.itextpdf.io.exceptions.IOException;
 import com.itextpdf.io.source.ByteArrayOutputStream;
+import com.swr.swrbackend.DTO.FilterOptionsResponse;
 import com.swr.swrbackend.DTO.ItemDecisionDto;
 import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
@@ -29,6 +30,7 @@ import com.swr.swrbackend.DTO.MaterialItemImportDTO;
 import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptDto;
 import com.swr.swrbackend.DTO.MaterialReceiptRequestDTO;
+import com.swr.swrbackend.DTO.PagedResponse;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
 import com.swr.swrbackend.DTO.ReceiptDecisionDto;
@@ -416,10 +418,16 @@ public class MaterialReceiptServiceIMPL implements IMaterialReceiptService {
     }
 
 
+    @Override
+    public PagedResponse<MaterialReceipt> materialReceiptList(MaterialReceipt obj) throws Exception {
+        return repository.getmaterialReceiptList(obj);
+    }
+
+
 	@Override
-	public List<MaterialReceipt> materialReceiptList(MaterialReceipt obj) throws Exception {
-		
-		return repository.getmaterialReceiptList(obj);
+	public FilterOptionsResponse getFilterOptions(MaterialReceipt obj) throws Exception {
+	
+		return repository.getFilterOptions(obj);
 	}
 
 }

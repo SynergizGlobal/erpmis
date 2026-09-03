@@ -16,10 +16,26 @@ import { MdEditNote } from "react-icons/md";
 import api from "../../../api/axiosInstance";
 import { API_BASE_URL } from "../../../config";
 
-
 import styles from "./MaterialReceipts.module.css";
 
 import { useNavigate, Outlet, useLocation } from "react-router-dom";
+
+
+/* =========================================================
+   HELPERS
+========================================================= */
+
+// Handles delivery_date coming back as [yyyy, m, d] (Jackson LocalDate
+// bug — JavaTimeModule not registered) OR as a proper "yyyy-MM-dd" string
+// once that's fixed on the backend.
+function formatDate(value) {
+  if (!value) return "";
+  if (Array.isArray(value)) {
+    const [y, m, d] = value;
+    return `${String(d).padStart(2, "0")}-${String(m).padStart(2, "0")}-${y}`;
+  }
+  return value;
+}
 
 
 /* =========================================================
@@ -39,6 +55,21 @@ export default function MaterialReceipts() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
 
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+
+
+  /* =======================================================
+     FILTER OPTIONS (from /getMaterialReceiptFilterOptions)
+  ======================================================= */
+
+  const [filterOptions, setFilterOptions] = useState({
+    projects: [],
+    sections: [],
+    contracts: [],
+    materials: [],
+  });
+
 
   /* =======================================================
      FILTERS
@@ -48,18 +79,28 @@ export default function MaterialReceipts() {
   const [sectionFilter, setSectionFilter] = useState("");
   const [contractFilter, setContractFilter] = useState("");
   const [materialFilter, setMaterialFilter] = useState("");
-  const [dateFilter, setDateFilter] = useState("");
+  const [dateFromFilter, setDateFromFilter] = useState("");
+  const [dateToFilter, setDateToFilter] = useState("");
 
 
   /* =======================================================
-     SEARCH
+     SEARCH (debounced)
   ======================================================= */
 
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchInput);
+      setCurrentPage(1);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
 
   /* =======================================================
-     PAGINATION
+     PAGINATION (server-driven)
   ======================================================= */
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -75,6 +116,35 @@ export default function MaterialReceipts() {
 
 
   /* =======================================================
+     FETCH FILTER OPTIONS
+  ======================================================= */
+
+  const fetchFilterOptions = useCallback(async () => {
+    try {
+      const params = new URLSearchParams();
+      if (projectFilter) params.append("project_id", projectFilter);
+      if (sectionFilter) params.append("section_id", sectionFilter);
+      if (contractFilter) params.append("contract_id", contractFilter);
+      if (materialFilter) params.append("material_name", materialFilter);
+
+      const response = await api.get(
+        `${API_BASE_URL}/material-receipt/ajax/getMaterialReceiptFilterOptions?${params.toString()}`
+      );
+
+      setFilterOptions({
+        projects: response.data?.projects ?? [],
+        sections: response.data?.sections ?? [],
+        contracts: response.data?.contracts ?? [],
+        materials: response.data?.materials ?? [],
+      });
+
+    } catch (err) {
+      console.error("Failed to load filter options:", err);
+    }
+  }, [projectFilter, sectionFilter, contractFilter, materialFilter]);
+
+
+  /* =======================================================
      FETCH RECEIPTS
   ======================================================= */
 
@@ -85,14 +155,27 @@ export default function MaterialReceipts() {
 
     try {
 
-      const response = await api.get(`${API_BASE_URL}/material-receipt/ajax/getMaterialReceipts`);
+      const params = new URLSearchParams();
+      params.append("page", currentPage);
+      params.append("pageSize", itemsPerPage);
 
-      // Handles either a raw array, or a { success, data } envelope
-      const data = Array.isArray(response.data)
-        ? response.data
-        : response.data?.data ?? [];
+      if (projectFilter) params.append("project_id", projectFilter);
+      if (sectionFilter) params.append("section_id", sectionFilter);
+      if (contractFilter) params.append("contract_id", contractFilter);
+      if (materialFilter) params.append("material_name", materialFilter);
+      if (dateFromFilter) params.append("delivery_date_from", dateFromFilter);
+      if (dateToFilter) params.append("delivery_date_to", dateToFilter);
+      if (search) params.append("search", search);
 
-      setReceipts(data);
+      const response = await api.get(
+        `${API_BASE_URL}/material-receipt/ajax/getMaterialReceipts?${params.toString()}`
+      );
+
+      const payload = response.data || {};
+
+      setReceipts(payload.data ?? []);
+      setTotalRecords(payload.totalRecords ?? 0);
+      setTotalPages(payload.totalPages ?? 0);
 
     } catch (err) {
 
@@ -101,6 +184,9 @@ export default function MaterialReceipts() {
         err?.response?.data?.message ||
         "Failed to load material receipts."
       );
+      setReceipts([]);
+      setTotalRecords(0);
+      setTotalPages(0);
 
     } finally {
 
@@ -108,123 +194,33 @@ export default function MaterialReceipts() {
 
     }
 
-  }, []);
-
-
-  // Fetch on mount, and re-fetch whenever we return from the add/edit form
-  useEffect(() => {
-
-    if (!isMaterialReceiptForm) {
-      fetchReceipts();
-    }
-
-  }, [isMaterialReceiptForm, fetchReceipts]);
-
-
-  /* =======================================================
-     DROPDOWN VALUES
-  ======================================================= */
-
-  const projectOptions = useMemo(() => {
-    return [...new Set(receipts.map((item) => item.project))];
-  }, [receipts]);
-
-
-  const sectionOptions = useMemo(() => {
-    return [...new Set(receipts.map((item) => item.section))];
-  }, [receipts]);
-
-
-  const contractOptions = useMemo(() => {
-    return [...new Set(receipts.map((item) => item.contract))];
-  }, [receipts]);
-
-
-  const materialOptions = useMemo(() => {
-    return [...new Set(receipts.map((item) => item.material))];
-  }, [receipts]);
-
-
-  /* =======================================================
-     FILTER + SEARCH
-  ======================================================= */
-
-  const filteredReceipts = useMemo(() => {
-
-    const searchText = search.toLowerCase().trim();
-
-    return receipts.filter((item) => {
-
-      const matchesProject =
-        !projectFilter ||
-        item.project === projectFilter;
-
-      const matchesSection =
-        !sectionFilter ||
-        item.section === sectionFilter;
-
-      const matchesContract =
-        !contractFilter ||
-        item.contract === contractFilter;
-
-      const matchesMaterial =
-        !materialFilter ||
-        item.material === materialFilter;
-
-      const matchesDate =
-        !dateFilter ||
-        item.dateOfDelivery === dateFilter;
-
-      const matchesSearch =
-        !searchText ||
-        Object.values(item)
-          .join(" ")
-          .toLowerCase()
-          .includes(searchText);
-
-      return (
-        matchesProject &&
-        matchesSection &&
-        matchesContract &&
-        matchesMaterial &&
-        matchesDate &&
-        matchesSearch
-      );
-
-    });
-
   }, [
-    receipts,
+    currentPage,
+    itemsPerPage,
     projectFilter,
     sectionFilter,
     contractFilter,
     materialFilter,
-    dateFilter,
+    dateFromFilter,
+    dateToFilter,
     search,
   ]);
 
 
-  /* =======================================================
-     PAGINATION
-  ======================================================= */
+  // Fetch list on mount, and whenever filters/page/search change,
+  // and whenever we return from the add/edit form
+  useEffect(() => {
+    if (!isMaterialReceiptForm) {
+      fetchReceipts();
+    }
+  }, [isMaterialReceiptForm, fetchReceipts]);
 
-  const totalPages = Math.ceil(
-    filteredReceipts.length / itemsPerPage
-  );
-
-  const safeCurrentPage =
-    currentPage > totalPages && totalPages > 0
-      ? totalPages
-      : currentPage;
-
-  const startIndex =
-    (safeCurrentPage - 1) * itemsPerPage;
-
-  const paginatedReceipts =
-    filteredReceipts.slice(
-      startIndex,
-      startIndex + itemsPerPage
-    );
+  // Fetch dropdown options on mount, and re-narrow whenever any filter changes
+  useEffect(() => {
+    if (!isMaterialReceiptForm) {
+      fetchFilterOptions();
+    }
+  }, [isMaterialReceiptForm, fetchFilterOptions]);
 
 
   /* =======================================================
@@ -232,9 +228,7 @@ export default function MaterialReceipts() {
   ======================================================= */
 
   const handleFilterChange = (setter) => (e) => {
-
     setter(e.target.value);
-
     setCurrentPage(1);
   };
 
@@ -249,7 +243,9 @@ export default function MaterialReceipts() {
     setSectionFilter("");
     setContractFilter("");
     setMaterialFilter("");
-    setDateFilter("");
+    setDateFromFilter("");
+    setDateToFilter("");
+    setSearchInput("");
     setSearch("");
 
     setCurrentPage(1);
@@ -266,7 +262,7 @@ export default function MaterialReceipts() {
 
   const handleEdit = (receipt) => {
     navigate(
-      `materialreceiptsform/${encodeURIComponent(receipt.receiptId)}`,
+      `materialreceiptsform/${encodeURIComponent(receipt.receipt_id)}`,
       {
         state: {
           receipt,
@@ -301,12 +297,15 @@ export default function MaterialReceipts() {
 
     switch (status) {
 
+      case "SUBMITTED":
       case "Accepted":
         return styles.statusAccepted;
 
+      case "REJECTED":
       case "Rejected":
         return styles.statusRejected;
 
+      case "DRAFT":
       case "Pending Review":
       default:
         return styles.statusPending;
@@ -314,6 +313,10 @@ export default function MaterialReceipts() {
     }
 
   };
+
+
+  const startIndex = totalRecords === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
+  const endIndex = Math.min(currentPage * itemsPerPage, totalRecords);
 
 
   return (
@@ -355,24 +358,17 @@ export default function MaterialReceipts() {
               <label>Select Project</label>
               <select
                 value={projectFilter}
-                onChange={handleFilterChange(
-                  setProjectFilter
-                )}
+                onChange={handleFilterChange(setProjectFilter)}
               >
                 <option value="">
                   Select Project
                 </option>
 
-                {projectOptions.map(
-                  (project) => (
-                    <option
-                      key={project}
-                      value={project}
-                    >
-                      {project}
-                    </option>
-                  )
-                )}
+                {filterOptions.projects.map((proj) => (
+                  <option key={proj.id} value={proj.id}>
+                    {proj.name}
+                  </option>
+                ))}
 
               </select>
 
@@ -385,25 +381,18 @@ export default function MaterialReceipts() {
               <label>Select Section</label>
               <select
                 value={sectionFilter}
-                onChange={handleFilterChange(
-                  setSectionFilter
-                )}
+                onChange={handleFilterChange(setSectionFilter)}
               >
 
                 <option value="">
                   Select Section
                 </option>
 
-                {sectionOptions.map(
-                  (section) => (
-                    <option
-                      key={section}
-                      value={section}
-                    >
-                      {section}
-                    </option>
-                  )
-                )}
+                {filterOptions.sections.map((sec) => (
+                  <option key={sec.id} value={sec.id}>
+                    {sec.name}
+                  </option>
+                ))}
 
               </select>
 
@@ -417,25 +406,18 @@ export default function MaterialReceipts() {
               <label>Select Contract</label>
               <select
                 value={contractFilter}
-                onChange={handleFilterChange(
-                  setContractFilter
-                )}
+                onChange={handleFilterChange(setContractFilter)}
               >
 
                 <option value="">
                   Select Contract
                 </option>
 
-                {contractOptions.map(
-                  (contract) => (
-                    <option
-                      key={contract}
-                      value={contract}
-                    >
-                      {contract}
-                    </option>
-                  )
-                )}
+                {filterOptions.contracts.map((con) => (
+                  <option key={con.id} value={con.id}>
+                    {con.name}
+                  </option>
+                ))}
 
               </select>
 
@@ -450,82 +432,49 @@ export default function MaterialReceipts() {
 
               <select
                 value={materialFilter}
-                onChange={handleFilterChange(
-                  setMaterialFilter
-                )}
+                onChange={handleFilterChange(setMaterialFilter)}
               >
 
                 <option value="">
                   Select Material
                 </option>
 
-                {materialOptions.map(
-                  (material) => (
-                    <option
-                      key={material}
-                      value={material}
-                    >
-                      {material}
-                    </option>
-                  )
-                )}
+                {filterOptions.materials.map((mat) => (
+                  <option key={mat.id} value={mat.name}>
+                    {mat.name}
+                  </option>
+                ))}
 
               </select>
 
             </div>
 
 
-            {/* DATE */}
+            {/* DATE RANGE */}
 
             <div className="filterOptions">
+              <label>From Date</label>
+              <input
+                type="date"
+                value={dateFromFilter}
+                onChange={(e) => {
+                  setDateFromFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
+            </div>
 
-              <label>Select Date Range</label>
-                <input
-                  type="date"
-                  value={
-                    dateFilter
-                      ? (() => {
-                          const [
-                            day,
-                            month,
-                            year,
-                          ] =
-                            dateFilter.split("/");
-
-                          return `${year}-${month}-${day}`;
-                        })()
-                      : ""
-                  }
-                  onChange={(e) => {
-
-                    const value =
-                      e.target.value;
-
-                    if (!value) {
-
-                      setDateFilter("");
-
-                      setCurrentPage(1);
-
-                      return;
-                    }
-
-                    const [
-                      year,
-                      month,
-                      day,
-                    ] = value.split("-");
-
-                    setDateFilter(
-                      `${day}/${month}/${year}`
-                    );
-
-                    setCurrentPage(1);
-
-                  }}
-                />
-
-
+            <div className="filterOptions">
+              <label>To Date</label>
+              <input
+                type="date"
+                value={dateToFilter}
+                min={dateFromFilter || undefined}
+                onChange={(e) => {
+                  setDateToFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+              />
             </div>
 
 
@@ -602,21 +551,16 @@ export default function MaterialReceipts() {
               <input
                 type="text"
                 placeholder="Search..."
-                value={search}
+                value={searchInput}
                 onChange={(e) => {
-
-                  setSearch(
-                    e.target.value
-                  );
-
-                  setCurrentPage(1);
-
+                  setSearchInput(e.target.value);
                 }}
 
                 onKeyDown={(e) => {
 
                   if (e.key === "Enter") {
 
+                    setSearch(searchInput);
                     setCurrentPage(1);
 
                   }
@@ -629,6 +573,7 @@ export default function MaterialReceipts() {
                 className="transparent-btn search-btn"
                 onClick={() => {
 
+                  setSearch(searchInput);
                   setCurrentPage(1);
 
                 }}
@@ -667,85 +612,56 @@ export default function MaterialReceipts() {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td
-                      colSpan="13"
-                      className={styles.noRecords}
-                    >
+                    <td colSpan="13" className={styles.noRecords}>
                       Loading...
                     </td>
                   </tr>
                 ) : loadError ? (
                   <tr>
-                    <td
-                      colSpan="13"
-                      className={styles.noRecords}
-                    >
+                    <td colSpan="13" className={styles.noRecords}>
                       {loadError}
                     </td>
                   </tr>
-                ) : paginatedReceipts.length > 0 ? (
-                  paginatedReceipts.map(
-                    (receipt) => {
-						console.log("recept..", receipt)
-						return(
-						
-                      <tr
-                        key={
-                          receipt.receipt_id
-                        }
-                      >
-                        <td>
-                          <span className={styles.receiptId}>
-                            {
-                              receipt.receipt_id
-                            }
-                          </span>
-                        </td>
-						<td>{receipt.project_id} - {receipt.project_name}</td>
-                        <td>{receipt.section_name}</td>
-                        <td className={styles.contractCell}>{receipt.contract_short_name}</td>
-                        <td className={styles.materialCell}>{receipt.material_name}</td>
-                        <td className={styles.batchLotNoCell}>{receipt.batch_lot_no}</td>
-                        <td className={styles.qtyReceivedCell}>{receipt.quantity}</td>
-                        <td className={styles.unitCell}>{receipt.unit}</td>
-                        <td>{receipt.delivery_date}</td>
-                        <td>{receipt.invoice_no}</td>
-                        <td>
-                          <span
-                            className={`${styles.statusBadge} ${getStatusClass(
-                              receipt.status
-                            )}`}
-                          >
-                            {
-                              receipt.status
-                            }
-                          </span>
-                        </td>
-                        <td>{receipt.created_on}</td>
-                        <td>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-primary"
-                            title="Edit"
-                            onClick={() =>
-                              handleEdit(
-                                receipt
-                              )
-                            }
-                          >
-                            <FaEdit />
-                          </button>
-                        </td>
-                      </tr>
-                    )}
-					
-                  )
+                ) : receipts.length > 0 ? (
+                  receipts.map((receipt) => (
+                    <tr key={receipt.receipt_id}>
+                      <td>
+                        <span className={styles.receiptId}>
+                          {receipt.receipt_id}
+                        </span>
+                      </td>
+                      <td>{receipt.project_id} - {receipt.project_name}</td>
+                      <td>{receipt.section_name}</td>
+                      <td className={styles.contractCell}>{receipt.contract_short_name}</td>
+                      <td className={styles.materialCell}>{receipt.material_name}</td>
+                      <td className={styles.batchLotNoCell}>{receipt.batch_lot_no}</td>
+                      <td className={styles.qtyReceivedCell}>{receipt.quantity}</td>
+                      <td className={styles.unitCell}>{receipt.unit}</td>
+                      <td>{formatDate(receipt.delivery_date)}</td>
+                      <td>{receipt.invoice_no}</td>
+                      <td>
+                        <span
+                          className={`${styles.statusBadge} ${getStatusClass(receipt.status)}`}
+                        >
+                          {receipt.status}
+                        </span>
+                      </td>
+                      <td>{receipt.created_on}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-primary"
+                          title="Edit"
+                          onClick={() => handleEdit(receipt)}
+                        >
+                          <FaEdit />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
                 ) : (
                   <tr>
-                    <td
-                      colSpan="13"
-                      className={styles.noRecords}
-                    >
+                    <td colSpan="13" className={styles.noRecords}>
                       No records found
                     </td>
                   </tr>
@@ -760,16 +676,11 @@ export default function MaterialReceipts() {
             {/* RECORD COUNT */}
             <div className="entryCount">
               Showing{" "}
-              {filteredReceipts.length === 0
-                ? 0
-                : startIndex + 1}
+              {startIndex}
               {"–"}
-              {Math.min(
-                safeCurrentPage * itemsPerPage,
-                filteredReceipts.length
-              )}
+              {endIndex}
               {" "}of{" "}
-              {filteredReceipts.length}
+              {totalRecords}
               {" "}entries
             </div>
             {/* PAGINATION */}
@@ -778,17 +689,10 @@ export default function MaterialReceipts() {
                   {/* PREVIOUS */}
                   <button
                     type="button"
-                    disabled={
-                      safeCurrentPage === 1
-                    }
+                    disabled={currentPage === 1}
                     onClick={() => {
-                      setCurrentPage(
-                        safeCurrentPage - 1
-                      );
-                      window.scrollTo({
-                        top: 0,
-                        behavior: "smooth"
-                      });
+                      goToPage(currentPage - 1);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
                     className="pageBtn"
                   >
@@ -796,19 +700,10 @@ export default function MaterialReceipts() {
                   </button>
                   {/* PAGE NUMBERS */}
                   {Array.from(
-                    {
-                      length: totalPages
-                    },
+                    { length: totalPages },
                     (_, i) => i + 1
                   )
                     .filter((pageNumber) => {
-
-                      /*
-                      * Always show:
-                      * first 2 pages
-                      * last 2 pages
-                      * current page +/- 1
-                      */
 
                       if (
                         pageNumber <= 2 ||
@@ -818,8 +713,8 @@ export default function MaterialReceipts() {
                       }
 
                       if (
-                        pageNumber >= safeCurrentPage - 1 &&
-                        pageNumber <= safeCurrentPage + 1
+                        pageNumber >= currentPage - 1 &&
+                        pageNumber <= currentPage + 1
                       ) {
                         return true;
                       }
@@ -833,13 +728,9 @@ export default function MaterialReceipts() {
 
                         if (
                           index > 0 &&
-                          pageNumber -
-                            arr[index - 1] >
-                            1
+                          pageNumber - arr[index - 1] > 1
                         ) {
-
                           acc.push("...");
-
                         }
 
                         acc.push(pageNumber);
@@ -856,9 +747,7 @@ export default function MaterialReceipts() {
 
                         <span
                           key={`ellipsis-${index}`}
-                          className={
-                            styles.ellipsis
-                          }
+                          className={styles.ellipsis}
                         >
                           ...
                         </span>
@@ -869,19 +758,11 @@ export default function MaterialReceipts() {
                           type="button"
                           key={item}
                           onClick={() => {
-
-                            setCurrentPage(item);
-
-                            window.scrollTo({
-                              top: 0,
-                              behavior: "smooth"
-                            });
-
+                            goToPage(item);
+                            window.scrollTo({ top: 0, behavior: "smooth" });
                           }}
                           className={`pageBtn ${
-                            item === safeCurrentPage
-                              ? styles.activePage
-                              : ""
+                            item === currentPage ? styles.activePage : ""
                           }`}
                         >
                           {item}
@@ -896,21 +777,10 @@ export default function MaterialReceipts() {
 
                   <button
                     type="button"
-                    disabled={
-                      safeCurrentPage ===
-                      totalPages
-                    }
+                    disabled={currentPage === totalPages || totalPages === 0}
                     onClick={() => {
-
-                      setCurrentPage(
-                        safeCurrentPage + 1
-                      );
-
-                      window.scrollTo({
-                        top: 0,
-                        behavior: "smooth"
-                      });
-
+                      goToPage(currentPage + 1);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
                     className="pageBtn"
                   >

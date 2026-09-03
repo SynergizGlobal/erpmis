@@ -6,10 +6,12 @@ import java.util.List;
 import org.springframework.dao.DataAccessException;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.swr.swrbackend.DTO.FilterOptionsResponse;
 import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptDto;
+import com.swr.swrbackend.DTO.PagedResponse;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
 import com.swr.swrbackend.DTO.ReceiptItemDto;
@@ -48,5 +50,7 @@ public interface IMaterialReceiptRepo {
     void recordDecision(String receiptId, String status, String decision,
                          String remarks, String engineerId, String engineerName, int roundNo);
 
-	List<MaterialReceipt> getmaterialReceiptList(MaterialReceipt obj)throws Exception;
+	PagedResponse<MaterialReceipt> getmaterialReceiptList(MaterialReceipt obj)throws Exception;
+
+	FilterOptionsResponse getFilterOptions(MaterialReceipt obj) throws Exception;
 }

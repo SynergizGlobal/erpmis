@@ -28,6 +28,15 @@ public class MaterialReceipt {
     private String status;
     private String created_by;
     private String created_on;
+    
+    private String search;
+    private Integer page;
+    private Integer pageSize;
+    @org.springframework.format.annotation.DateTimeFormat(pattern = "yyyy-MM-dd")
+    private java.time.LocalDate delivery_date_from;
+
+    @org.springframework.format.annotation.DateTimeFormat(pattern = "yyyy-MM-dd")
+    private java.time.LocalDate delivery_date_to;
 
     // session/filter-only fields, not DB columns
     private String user_id;

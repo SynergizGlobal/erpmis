@@ -5,11 +5,13 @@ import java.util.List;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.itextpdf.io.exceptions.IOException;
+import com.swr.swrbackend.DTO.FilterOptionsResponse;
 import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialItemImportDTO;
 import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptRequestDTO;
+import com.swr.swrbackend.DTO.PagedResponse;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
 import com.swr.swrbackend.DTO.ReceiptDecisionRequestDTO;
@@ -38,5 +40,8 @@ public interface IMaterialReceiptService  {
 
 	void decideMaterialReceipt(ReceiptDecisionRequestDTO requestDTO) throws ValidationException ;
 
-	List<MaterialReceipt> materialReceiptList(MaterialReceipt obj)throws Exception;
+	PagedResponse<MaterialReceipt> materialReceiptList(MaterialReceipt obj) throws Exception;
+
+	FilterOptionsResponse getFilterOptions(MaterialReceipt obj)throws Exception;
+
 }
