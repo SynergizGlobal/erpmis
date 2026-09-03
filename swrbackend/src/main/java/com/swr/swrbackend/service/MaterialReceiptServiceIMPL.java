@@ -26,6 +26,7 @@ import com.swr.swrbackend.DTO.ItemDecisionDto;
 import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialItemImportDTO;
+import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptDto;
 import com.swr.swrbackend.DTO.MaterialReceiptRequestDTO;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
@@ -413,5 +414,12 @@ public class MaterialReceiptServiceIMPL implements IMaterialReceiptService {
 
       //  notificationService.notifyDecision(dto.getReceiptId(), newStatus);
     }
+
+
+	@Override
+	public List<MaterialReceipt> materialReceiptList(MaterialReceipt obj) throws Exception {
+		
+		return repository.getmaterialReceiptList(obj);
+	}
 
 }

@@ -20,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
+import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptDto;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
@@ -444,5 +445,83 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
                     """,
                     receiptId, roundNo, decision, remarks, engineerId, engineerName
                 );
+            }
+			
+            @Override
+            public List<MaterialReceipt> getmaterialReceiptList(MaterialReceipt obj) throws Exception {
+                List<MaterialReceipt> objsList = null;
+                try {
+                    String qry = "select mr.receipt_id, mr.project_id, p.project_name, "
+                            + "mr.section_id, s.section as section_name, "
+                            + "mr.contract_id, c.contract_short_name, "
+                            + "mr.source_supplier, mr.batch_lot_no, mr.invoice_no, "
+                            + "mr.delivery_date, mr.status, mr.created_by, "
+                            + "m.material_name, mri.quantity, mri.unit, "
+                            + "TO_CHAR(mr.created_on,'dd-MM-yyyy') as created_on "
+                            + "from material_receipt mr "
+                            + "left join project p on mr.project_id = p.project_id "
+                            + "left join block_section s on mr.section_id = s.id "
+                            + "left join contract c on mr.contract_id = c.contract_id "
+                            + "left join material_receipt_item mri on mr.receipt_id = mri.receipt_id "
+                            + "left join material_master m on mri.material_code = m.material_code "
+                            + "where mr.receipt_id is not null ";
+
+                    int arrSize = 0;
+
+                    if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id())) {
+                        qry = qry + " and mr.project_id = ? ";
+                        arrSize++;
+                    }
+                    if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getSection_id())) {
+                        qry = qry + " and mr.section_id = ? ";
+                        arrSize++;
+                    }
+                    if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id())) {
+                        qry = qry + " and mr.contract_id = ? ";
+                        arrSize++;
+                    }
+                    if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStatus())) {
+                        qry = qry + " and mr.status = ? ";
+                        arrSize++;
+                    }
+
+                    // ---- ROLE-BASED RESTRICTION (same pattern as contractList) ----
+                    if (!StringUtils.isEmpty(obj) && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
+                        qry = qry + " and (mr.created_by = ? or "
+                                + "mr.contract_id in (select contract_id_fk from contract_executive where executive_user_id_fk = ? group by contract_id_fk) "
+                                + ") ";
+                        arrSize++;
+                        arrSize++;
+                    }
+
+                    qry = qry + " order by mr.created_on desc ";
+
+                    Object[] pValues = new Object[arrSize];
+                    int i = 0;
+
+                    if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id())) {
+                        pValues[i++] = obj.getProject_id();
+                    }
+                    if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getSection_id())) {
+                        pValues[i++] = obj.getSection_id();
+                    }
+                    if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id())) {
+                        pValues[i++] = obj.getContract_id();
+                    }
+                    if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStatus())) {
+                        pValues[i++] = obj.getStatus();
+                    }
+                    if (!StringUtils.isEmpty(obj) && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
+                        pValues[i++] = obj.getUser_id();
+                        pValues[i++] = obj.getUser_id();
+                    }
+
+                    objsList = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<MaterialReceipt>(MaterialReceipt.class));
+
+                } catch (Exception e) {
+                    e.printStackTrace();
+                    throw new Exception(e);
+                }
+                return objsList;
             }
 }

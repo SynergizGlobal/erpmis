@@ -8,6 +8,7 @@ import com.itextpdf.io.exceptions.IOException;
 import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialItemImportDTO;
+import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptRequestDTO;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
@@ -36,4 +37,6 @@ public interface IMaterialReceiptService  {
 	String saveMaterialReceipt(MaterialReceiptRequestDTO requestDTO) throws ValidationException;
 
 	void decideMaterialReceipt(ReceiptDecisionRequestDTO requestDTO) throws ValidationException ;
+
+	List<MaterialReceipt> materialReceiptList(MaterialReceipt obj)throws Exception;
 }

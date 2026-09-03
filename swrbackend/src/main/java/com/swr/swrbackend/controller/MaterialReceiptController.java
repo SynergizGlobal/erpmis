@@ -10,9 +10,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,6 +26,7 @@ import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDocumentsRequestDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialItemImportDTO;
+import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptDto;
 import com.swr.swrbackend.DTO.MaterialReceiptRequestDTO;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
@@ -365,5 +368,26 @@ public class MaterialReceiptController {
 	                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
 	                    .body(ApiResponseDTO.error("Failed to record decision. Please try again."));
 	        }
+	    }
+	    
+	    
+	    @RequestMapping(value = "/ajax/getMaterialReceipts", method = {RequestMethod.GET, RequestMethod.POST}, produces = MediaType.APPLICATION_JSON_VALUE)
+	    public List<MaterialReceipt> getMaterialReceiptList(@ModelAttribute MaterialReceipt obj, HttpSession session) {
+	        List<MaterialReceipt> receiptList = null;
+	        try {
+	            User uObj = (User) session.getAttribute("user");
+	            if (uObj == null) {
+	                throw new RuntimeException("User session expired");
+	            }
+	            obj.setUser_type_fk(uObj.getUserTypeFk());
+	            obj.setUser_role_code(userService.getRoleCode(uObj.getUserRoleNameFk()));
+	            obj.setUser_id(uObj.getUserId());
+
+	            receiptList = service.materialReceiptList(obj);
+	        } catch (Exception e) {
+	            e.printStackTrace();
+	           
+	        }
+	        return receiptList;
 	    }
 }

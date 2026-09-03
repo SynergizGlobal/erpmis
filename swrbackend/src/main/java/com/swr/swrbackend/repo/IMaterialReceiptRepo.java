@@ -8,6 +8,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
+import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptDto;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
@@ -46,4 +47,6 @@ public interface IMaterialReceiptRepo {
     int getRevisionNo(String receiptId);
     void recordDecision(String receiptId, String status, String decision,
                          String remarks, String engineerId, String engineerName, int roundNo);
+
+	List<MaterialReceipt> getmaterialReceiptList(MaterialReceipt obj)throws Exception;
 }

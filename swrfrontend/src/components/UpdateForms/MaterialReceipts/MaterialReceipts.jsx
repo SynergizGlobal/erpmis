@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FaPlusCircle,
   FaEdit,
@@ -13,178 +13,13 @@ import {
 import { CirclePlus } from "lucide-react";
 import { LuCloudDownload } from "react-icons/lu";
 import { MdEditNote } from "react-icons/md";
+import api from "../../../api/axiosInstance";
+import { API_BASE_URL } from "../../../config";
+
 
 import styles from "./MaterialReceipts.module.css";
 
 import { useNavigate, Outlet, useLocation } from "react-router-dom";
-
-
-/* =========================================================
-   INITIAL FRONTEND DATA
-========================================================= */
-
-const initialReceipts = [
-  {
-    receiptId: "MR-2026-0001",
-    project: "Doubling Hospet–Hubballi",
-    section: "Hospet–Hubballi",
-    contract: "SWR/HPL/HL/CI/01",
-    material: "Borrow Soil",
-    batchLotNo: "BOS-05082026-01",
-    qtyReceived: "650.000",
-    unit: "Cum",
-    dateOfDelivery: "07/08/2026",
-    invoiceNo: "INV-784512",
-    status: "Pending Review",
-    createdOn: "07/08/2026",
-  },
-  {
-    receiptId: "MR-2026-0002",
-    project: "Doubling Hospet–Hubballi",
-    section: "Hospet–Hubballi",
-    contract: "SWR/HPL/HL/CI/02",
-    material: "M-Sand",
-    batchLotNo: "MS-05082026-01",
-    qtyReceived: "150.000",
-    unit: "MT",
-    dateOfDelivery: "07/08/2026",
-    invoiceNo: "INV-784513",
-    status: "Accepted",
-    createdOn: "06/08/2026",
-  },
-  {
-    receiptId: "MR-2026-0003",
-    project: "Ballari–Chikjajur",
-    section: "Ballari–Chikjajur",
-    contract: "SWR/BLR/CKJ/01",
-    material: "Cement",
-    batchLotNo: "CEM-06082026-01",
-    qtyReceived: "300.000",
-    unit: "Bag",
-    dateOfDelivery: "06/08/2026",
-    invoiceNo: "INV-784310",
-    status: "Accepted",
-    createdOn: "06/08/2026",
-  },
-  {
-    receiptId: "MR-2026-0004",
-    project: "Ballari–Chikjajur",
-    section: "Ballari–Chikjajur",
-    contract: "SWR/BLR/CKJ/02",
-    material: "Steel",
-    batchLotNo: "STL-05082026-01",
-    qtyReceived: "6.500",
-    unit: "MT",
-    dateOfDelivery: "05/08/2026",
-    invoiceNo: "INV-784290",
-    status: "Rejected",
-    createdOn: "05/08/2026",
-  },
-  {
-    receiptId: "MR-2026-0005",
-    project: "Devangere–Harhar",
-    section: "Dvg–Harhar",
-    contract: "SWR/DVG/HRG/01",
-    material: "ACC",
-    batchLotNo: "POC-04082026-01",
-    qtyReceived: "45.000",
-    unit: "Cum",
-    dateOfDelivery: "04/08/2026",
-    invoiceNo: "INV-784100",
-    status: "Pending Review",
-    createdOn: "04/08/2026",
-  },
-  {
-    receiptId: "MR-2026-0006",
-    project: "Devangere–Harhar",
-    section: "Dvg–Harhar",
-    contract: "SWR/DVG/HRG/01",
-    material: "Sand",
-    batchLotNo: "SND-04082026-02",
-    qtyReceived: "30.000",
-    unit: "Cum",
-    dateOfDelivery: "04/08/2026",
-    invoiceNo: "INV-784101",
-    status: "Pending Review",
-    createdOn: "04/08/2026",
-  },
-  {
-    receiptId: "MR-2026-0007",
-    project: "Chindwara–Hosadurga",
-    section: "Chd–Hosadurga",
-    contract: "SWR/CHD/HCJ/01",
-    material: "Bitumen",
-    batchLotNo: "BIT-01082026-01",
-    qtyReceived: "5.000",
-    unit: "MT",
-    dateOfDelivery: "01/08/2026",
-    invoiceNo: "INV-781223",
-    status: "Accepted",
-    createdOn: "01/08/2026",
-  },
-  {
-    receiptId: "MR-2026-0008",
-    project: "Chindwara–Hosadurga",
-    section: "Chd–Hosadurga",
-    contract: "SWR/CHD/HCJ/01",
-    material: "GSB",
-    batchLotNo: "GSB-02082026-01",
-    qtyReceived: "60.000",
-    unit: "Cum",
-    dateOfDelivery: "02/08/2026",
-    invoiceNo: "INV-780450",
-    status: "Pending Review",
-    createdOn: "02/08/2026",
-  },
-  {
-    receiptId: "MR-2026-0009",
-    project: "Tumakuru–Kadur",
-    section: "Trnk–Kadur",
-    contract: "SWR/TMK/CKJ/01",
-    material: "Concrete",
-    batchLotNo: "RMC-02082026-01",
-    qtyReceived: "25.000",
-    unit: "Cum",
-    dateOfDelivery: "02/08/2026",
-    invoiceNo: "INV-780451",
-    status: "Accepted",
-    createdOn: "02/08/2026",
-  },
-  {
-    receiptId: "MR-2026-0010",
-    project: "Tumakuru–Kadur",
-    section: "Trnk–Kadur",
-    contract: "SWR/TMK/CKJ/01",
-    material: "Fly Ash",
-    batchLotNo: "FA-01082026-01",
-    qtyReceived: "15.000",
-    unit: "MT",
-    dateOfDelivery: "01/08/2026",
-    invoiceNo: "INV-779900",
-    status: "Pending Review",
-    createdOn: "01/08/2026",
-  },
-];
-
-
-/* =========================================================
-   EMPTY FORM
-========================================================= */
-
-const emptyForm = {
-  receiptId: "",
-  project: "",
-  section: "",
-  contract: "",
-  material: "",
-  batchLotNo: "",
-  qtyReceived: "",
-  unit: "",
-  dateOfDelivery: "",
-  invoiceNo: "",
-  status: "Pending Review",
-  createdOn: "",
-};
 
 
 /* =========================================================
@@ -194,13 +29,15 @@ const emptyForm = {
 export default function MaterialReceipts() {
 
   const navigate = useNavigate();
-    const location = useLocation();
+  const location = useLocation();
 
   /* =======================================================
      DATA
   ======================================================= */
 
-  const [receipts, setReceipts] = useState(initialReceipts);
+  const [receipts, setReceipts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
 
 
   /* =======================================================
@@ -230,21 +67,58 @@ export default function MaterialReceipts() {
 
 
   /* =======================================================
-     ADD POPUP
+     ROUTE STATE
   ======================================================= */
 
-  const [showAddPopup, setShowAddPopup] = useState(false);
-
-  const [newReceipt, setNewReceipt] = useState(emptyForm);
+  const isMaterialReceiptForm =
+    location.pathname.includes("/materialreceiptsform");
 
 
   /* =======================================================
-     EDIT POPUP
+     FETCH RECEIPTS
   ======================================================= */
 
-  const [showEditPopup, setShowEditPopup] = useState(false);
+  const fetchReceipts = useCallback(async () => {
 
-  const [editReceipt, setEditReceipt] = useState(emptyForm);
+    setLoading(true);
+    setLoadError(null);
+
+    try {
+
+      const response = await api.get(`${API_BASE_URL}/material-receipt/ajax/getMaterialReceipts`);
+
+      // Handles either a raw array, or a { success, data } envelope
+      const data = Array.isArray(response.data)
+        ? response.data
+        : response.data?.data ?? [];
+
+      setReceipts(data);
+
+    } catch (err) {
+
+      console.error("Failed to load material receipts:", err);
+      setLoadError(
+        err?.response?.data?.message ||
+        "Failed to load material receipts."
+      );
+
+    } finally {
+
+      setLoading(false);
+
+    }
+
+  }, []);
+
+
+  // Fetch on mount, and re-fetch whenever we return from the add/edit form
+  useEffect(() => {
+
+    if (!isMaterialReceiptForm) {
+      fetchReceipts();
+    }
+
+  }, [isMaterialReceiptForm, fetchReceipts]);
 
 
   /* =======================================================
@@ -269,34 +143,6 @@ export default function MaterialReceipts() {
   const materialOptions = useMemo(() => {
     return [...new Set(receipts.map((item) => item.material))];
   }, [receipts]);
-
-
-  /* =======================================================
-     RECEIPT ID GENERATOR
-  ======================================================= */
-
-  const generateReceiptId = () => {
-
-    const currentYear = new Date().getFullYear();
-
-    if (receipts.length === 0) {
-      return `MR-${currentYear}-0001`;
-    }
-
-    const numbers = receipts.map((item) => {
-
-      const parts = item.receiptId.split("-");
-
-      return Number(parts[parts.length - 1]) || 0;
-
-    });
-
-    const maxNumber = Math.max(...numbers);
-
-    return `MR-${currentYear}-${String(
-      maxNumber + 1
-    ).padStart(4, "0")}`;
-  };
 
 
   /* =======================================================
@@ -411,102 +257,14 @@ export default function MaterialReceipts() {
 
 
   /* =======================================================
-     OPEN ADD
+     ADD / EDIT — routed to MaterialReceiptsForm
   ======================================================= */
 
-  const handleOpenAdd = () => {
-
-    setNewReceipt({
-      ...emptyForm,
-      receiptId: generateReceiptId(),
-      createdOn: new Date()
-        .toLocaleDateString("en-GB"),
-    });
-
-    setShowAddPopup(true);
+  const handleAdd = () => {
+    navigate("materialreceiptsform");
   };
 
-
-  /* =======================================================
-     ADD FIELD CHANGE
-  ======================================================= */
-
-  const handleNewChange = (e) => {
-
-    const { name, value } = e.target;
-
-    setNewReceipt((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-
-  };
-
-
-  /* =======================================================
-     ADD RECEIPT
-  ======================================================= */
-
-  const handleAddReceipt = (e) => {
-
-    e.preventDefault();
-
-    if (!newReceipt.project) {
-      alert("Please select Project.");
-      return;
-    }
-
-    if (!newReceipt.section) {
-      alert("Please select Section.");
-      return;
-    }
-
-    if (!newReceipt.contract) {
-      alert("Please select Contract.");
-      return;
-    }
-
-    if (!newReceipt.material) {
-      alert("Please select Material.");
-      return;
-    }
-
-    if (!newReceipt.qtyReceived) {
-      alert("Please enter Quantity Received.");
-      return;
-    }
-
-    const record = {
-      ...newReceipt,
-      receiptId: generateReceiptId(),
-      createdOn: new Date()
-        .toLocaleDateString("en-GB"),
-    };
-
-    setReceipts((prev) => [
-      ...prev,
-      record,
-    ]);
-
-    setShowAddPopup(false);
-
-    setNewReceipt(emptyForm);
-
-    setCurrentPage(
-      Math.ceil(
-        (receipts.length + 1) /
-        itemsPerPage
-      )
-    );
-
-  };
-
-
-  /* =======================================================
-     EDIT
-  ======================================================= */
-
-const handleEdit = (receipt) => {
+  const handleEdit = (receipt) => {
     navigate(
       `materialreceiptsform/${encodeURIComponent(receipt.receiptId)}`,
       {
@@ -515,43 +273,6 @@ const handleEdit = (receipt) => {
         },
       }
     );
-  };
-
-  /* =======================================================
-     EDIT CHANGE
-  ======================================================= */
-
-  const handleEditChange = (e) => {
-
-    const { name, value } = e.target;
-
-    setEditReceipt((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-
-  };
-
-
-  /* =======================================================
-     SAVE EDIT
-  ======================================================= */
-
-  const handleSaveEdit = (e) => {
-
-    e.preventDefault();
-
-    setReceipts((prev) =>
-      prev.map((item) =>
-        item.receiptId === editReceipt.receiptId
-          ? {
-              ...editReceipt,
-            }
-          : item
-      )
-    );
-
-    setShowEditPopup(false);
   };
 
 
@@ -594,15 +315,6 @@ const handleEdit = (receipt) => {
 
   };
 
-
-  const handleAdd = () => {
-    navigate("materialreceiptsform");
-  };
-
-  
-
-  const isMaterialReceiptForm =
-    location.pathname.includes("/materialreceiptsform");
 
   return (
     <div className={styles.container}>
@@ -953,30 +665,51 @@ const handleEdit = (receipt) => {
                 </tr>
               </thead>
               <tbody>
-                {paginatedReceipts.length > 0 ? (
+                {loading ? (
+                  <tr>
+                    <td
+                      colSpan="13"
+                      className={styles.noRecords}
+                    >
+                      Loading...
+                    </td>
+                  </tr>
+                ) : loadError ? (
+                  <tr>
+                    <td
+                      colSpan="13"
+                      className={styles.noRecords}
+                    >
+                      {loadError}
+                    </td>
+                  </tr>
+                ) : paginatedReceipts.length > 0 ? (
                   paginatedReceipts.map(
-                    (receipt) => (
+                    (receipt) => {
+						console.log("recept..", receipt)
+						return(
+						
                       <tr
                         key={
-                          receipt.receiptId
+                          receipt.receipt_id
                         }
                       >
                         <td>
                           <span className={styles.receiptId}>
                             {
-                              receipt.receiptId
+                              receipt.receipt_id
                             }
                           </span>
                         </td>
-                        <td>{receipt.project}</td>
-                        <td>{receipt.section}</td>
-                        <td className={styles.contractCell}>{receipt.contract}</td>
-                        <td className={styles.materialCell}>{receipt.material}</td>
-                        <td className={styles.batchLotNoCell}>{receipt.batchLotNo}</td>
-                        <td className={styles.qtyReceivedCell}>{receipt.qtyReceived}</td>
+						<td>{receipt.project_id} - {receipt.project_name}</td>
+                        <td>{receipt.section_name}</td>
+                        <td className={styles.contractCell}>{receipt.contract_short_name}</td>
+                        <td className={styles.materialCell}>{receipt.material_name}</td>
+                        <td className={styles.batchLotNoCell}>{receipt.batch_lot_no}</td>
+                        <td className={styles.qtyReceivedCell}>{receipt.quantity}</td>
                         <td className={styles.unitCell}>{receipt.unit}</td>
-                        <td>{receipt.dateOfDelivery}</td>
-                        <td>{receipt.invoiceNo}</td>
+                        <td>{receipt.delivery_date}</td>
+                        <td>{receipt.invoice_no}</td>
                         <td>
                           <span
                             className={`${styles.statusBadge} ${getStatusClass(
@@ -988,7 +721,7 @@ const handleEdit = (receipt) => {
                             }
                           </span>
                         </td>
-                        <td>{receipt.createdOn}</td>
+                        <td>{receipt.created_on}</td>
                         <td>
                           <button
                             type="button"
@@ -1004,7 +737,8 @@ const handleEdit = (receipt) => {
                           </button>
                         </td>
                       </tr>
-                    )
+                    )}
+					
                   )
                 ) : (
                   <tr>
@@ -1190,7 +924,7 @@ const handleEdit = (receipt) => {
           </div>
         </div>
       )}
-      <Outlet />
+      <Outlet context={{ onSaved: fetchReceipts }} />
     </div>
   );
 }
