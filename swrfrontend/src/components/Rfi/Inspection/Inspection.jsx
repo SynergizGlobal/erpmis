@@ -1210,11 +1210,16 @@ const Inspection = () => {
 				return;
 			}
 		}
-		navigate(`/rfi/rfi-inspection-form`, { state: { rfi } });
+		navigate(`/rfi/rfi-inspection-form`, {
+		    state: {
+		        rfi,
+		        inspectionMode: "ONLINE"
+		    }
+		});
 	};
 
 
-	const [downloadingId, setDownloadingId] = useState(null);
+//	const [downloadingId, setDownloadingId] = useState(null);
 
 
 	//	const handleDownloadSiteImagesPdf = async (id, uploadedBy, rfiId) => {
@@ -1875,7 +1880,11 @@ const handleSelectPerson = (e) => {
 
 										// 5) If all conditions are satisfied ? Start Offline
 										navigate('/rfi/rfi-inspection-form', {
-											state: { rfi: r.id, skipSelfie: true, offlineMode: true }
+										    state: {
+										        rfi: r.id,
+										        skipSelfie: true,
+										        inspectionMode: "OFFLINE"
+										    }
 										});
 
 										setOpenDropdownRow(null);
@@ -2132,6 +2141,11 @@ const handleSelectPerson = (e) => {
 	    },
 	    usePagination
 	);
+
+	useEffect(() => {
+	    tableSetPageSize(pageSize);
+	    gotoPage(0);
+	}, [pageSize, tableSetPageSize, gotoPage]);
 	
 	
 

@@ -48,6 +48,7 @@ public interface RFIRepository extends JpaRepository<RFI, Long> {
 	
 			@Query(value = """
 			         SELECT
+		   r.inspection_mode AS inspectionMode,
 		   r.id AS id,
 		   r.rfi_id AS "rfi_Id",
 		   p.project_name AS project,
@@ -99,7 +100,11 @@ public interface RFIRepository extends JpaRepository<RFI, Long> {
 		   r.e_sign_status AS "eSignStatus",
 		
 		   ico.id AS "conInspectionId",
-		   ie.id AS "enggInspectionId"
+		   ie.id AS "enggInspectionId",
+		   			TO_CHAR(
+			    r.contractor_submitted_on,
+			    'DD-MM-YYYY HH24:MI'
+			) AS contractorSubmittedOn
 		
 		FROM rfi_data r
 		

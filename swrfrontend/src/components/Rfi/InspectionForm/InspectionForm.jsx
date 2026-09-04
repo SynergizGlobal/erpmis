@@ -101,8 +101,13 @@ export default function InspectionForm() {
 	
 	
 	const skipSelfie = location.state?.skipSelfie;
-	const [inspectionMode, setInspectionMode] = useState("");
+	
+	
+	const navigationInspectionMode = location.state?.inspectionMode;
 
+	const [inspectionMode, setInspectionMode] = useState(
+	    navigationInspectionMode || ""
+	);
 	const [step, setStep] = useState(skipSelfie ? 2 : 1);
 	
 	
@@ -142,13 +147,11 @@ export default function InspectionForm() {
 	
 	const [testInSiteOrLab, setTestInSiteOrLab] = useState("");
 	
-	
-	
-
+	const isRfiRequired = rfiData?.isRfiRequired;
 
 	const contractorSubmitted =
 	    Number(rfiData?.conWorkStatus) === 1 ||
-	    rfiData?.isRfiRequired?.toLowerCase() === "no";
+	    String(isRfiRequired ?? "").toLowerCase() === "no";
 
 	const engineerSubmitted =
 	    Number(rfiData?.enggWorkStatus) === 1;
@@ -2109,23 +2112,34 @@ export default function InspectionForm() {
 	
 
 	const validateEnclosures = () => {
-
 	    if (!Array.isArray(enclosuresData) || enclosuresData.length === 0) {
 	        alert("No enclosures found. Please contact admin or support team.");
 	        return false;
 	    }
 
 	    for (const e of enclosuresData) {
-
 	        const stateKey = e.uniqueKey;
 	        const state = enclosureStates[stateKey];
 
 	        const hasFileUploaded = !!e.filePath || !!state?.file;
 
-	        if (e.serverAction === "OPEN") {
+	        // OFFLINE inspection mode:
+	        // Every enclosure requires ONLY a file upload.
+	        if (inspectionMode === "OFFLINE") {
+	            if (hasFileUploaded) {
+	                continue;
+	            }
 
+	            alert(
+	                `Please upload a file for "${e.enclosure}" (${e.rfiDescription}).`
+	            );
+	            return false;
+	        }
+
+	        // ONLINE inspection mode
+	        if (e.serverAction === "OPEN") {
 	            // "Open" enclosures can be satisfied EITHER by completing
-	            // the checklist OR by uploading a file — not both required.
+	            // the checklist OR by uploading a file.
 	            const checklistDone = isEngineer
 	                ? !!state?.engineerChecklistDone
 	                : !!state?.contractorChecklistDone;
@@ -2140,7 +2154,6 @@ export default function InspectionForm() {
 	            return false;
 
 	        } else if (e.serverAction === "UPLOAD") {
-
 	            // "Upload" enclosures only ever expect a file.
 	            if (hasFileUploaded) {
 	                continue;
@@ -2151,7 +2164,8 @@ export default function InspectionForm() {
 	            );
 	            return false;
 	        }
-	        // any other/unknown action: skip — nothing to enforce
+
+	        // Any other/unknown action: skip — nothing to enforce
 	    }
 
 	    return true;
@@ -3830,31 +3844,55 @@ const handleSubmitInspection = async () => {
 							<div className="form-step">
 								<h2>RFI Inspection - Step 2</h2>
 								<div className="form-grid">
-									<div className="form-left">
-										<label>Location <span class="red">*</span>:</label>
-										<input
-											ref={locationRef}
-											value={locationText}
-											onFocus={fetchLocation}
-											onChange={e => {
-												setLocationText(e.target.value);
+								{inspectionMode !== "OFFLINE" && (
+								    <div className="form-left">
+								        <label>
+								            Location <span className="red">*</span>:
+								        </label>
 
-												// clear error
-												setErrors(prev => ({
-													...prev,
-													location: ""
-												}));
-											}}
-											disabled={getDisabled()}
-										/>
-										{errors.location && <p className="error-text">{errors.location}</p>}
-										<label>Date of Inspection:</label>
-										<input type="date" value={dateOfInspection} onChange={e => setDateOfInspection(e.target.value)} readOnly />
-										<label>Time of Inspection:</label>
-										<input type="time" value={timeOfInspection} onChange={e => setTimeOfInspection(e.target.value)} readOnly />
-										<label>Contractor's Representative:</label>
-										<input type="text" value={contractorRep} onChange={e => setContractorRep(e.target.value)} readOnly />
-									</div>
+								        <input
+								            ref={locationRef}
+								            value={locationText}
+								            onFocus={fetchLocation}
+								            onChange={e => {
+								                setLocationText(e.target.value);
+								                setErrors(prev => ({
+								                    ...prev,
+								                    location: ""
+								                }));
+								            }}
+								            disabled={getDisabled()}
+								        />
+
+								        {errors.location && (
+								            <p className="error-text">{errors.location}</p>
+								        )}
+
+								        <label>Date of Inspection:</label>
+								        <input
+								            type="date"
+								            value={dateOfInspection}
+								            onChange={e => setDateOfInspection(e.target.value)}
+								            readOnly
+								        />
+
+								        <label>Time of Inspection:</label>
+								        <input
+								            type="time"
+								            value={timeOfInspection}
+								            onChange={e => setTimeOfInspection(e.target.value)}
+								            readOnly
+								        />
+
+								        <label>Contractor's Representative:</label>
+								        <input
+								            type="text"
+								            value={contractorRep}
+								            onChange={e => setContractorRep(e.target.value)}
+								            readOnly
+								        />
+								    </div>
+								)}
 									<div className="upload-section-site">
 										<label>
 											Upload Site Image
@@ -4165,18 +4203,17 @@ const handleSubmitInspection = async () => {
 								                        <td>{e.enclosure}</td>
 
 														<td>
-														    {e.serverAction === "OPEN" ? (
+														    {e.serverAction === "OPEN" && inspectionMode !== "OFFLINE" ? (
 														        <>
 														            <button
 														                className="hover-blue-btn"
-																		onClick={() => {
-																		    console.log("OPENING", e.uniqueKey);
-
-																		    setChecklistPopup({
-																		        ...e,
-																		        displayDescription: e.rfiDescription
-																		    });
-																		}}
+														                onClick={() => {
+														                    console.log("OPENING", e.uniqueKey);
+														                    setChecklistPopup({
+														                        ...e,
+														                        displayDescription: e.rfiDescription
+														                    });
+														                }}
 														            >
 														                {getDisabled() ? "View" : "Open"}
 														            </button>
@@ -4543,19 +4580,23 @@ const handleSubmitInspection = async () => {
 									</div>
 
 
-									{/*  Description box below the table */}
-									<div className="enclosure-comments">
-										<label htmlFor="enclosureComments">Description By Contractor</label>
-										<textarea
-											id="enclosureComments"
-											placeholder="Enter your comments here"
-											value={overallComments}
-											onChange={(e) => setOverallComments(e.target.value)}
-											className="comments-textarea"
-											rows={4}
-											disabled={getDisabled()}
-										></textarea>
-									</div>
+									{String(isRfiRequired ?? "").toUpperCase() !== "NO" && (
+									    <div className="enclosure-comments">
+									        <label htmlFor="enclosureComments">
+									            Description By Contractor
+									        </label>
+
+									        <textarea
+									            id="enclosureComments"
+									            placeholder="Enter your comments here"
+									            value={overallComments}
+									            onChange={(e) => setOverallComments(e.target.value)}
+									            className="comments-textarea"
+									            rows={4}
+									            disabled={getDisabled()}
+									        />
+									    </div>
+									)}
 
 									{(overallComments2 || isEngineer) && (
 										<div className="enclosure-comments">
@@ -4758,73 +4799,56 @@ const handleSubmitInspection = async () => {
 
 									        <label>Tests in Site/Lab</label>
 
-									        {deptFK?.toLowerCase() === "engg" ? (
+											{deptFK?.toLowerCase() === "engg" ? (
+											    <p
+											        style={{
+											            color: testInSiteOrLab ? "green" : "inherit",
+											            border: "2px solid grey",
+											            padding: 6,
+											            borderRadius: 4,
+											            width: "fit-content",
+											            margin: 0,
+											        }}
+											    >
+											        {testInSiteOrLab === "VISUAL"
+											            ? "Visual"
+											            : testInSiteOrLab === "LAB_TEST"
+											                ? "Lab Test"
+											                : testInSiteOrLab === "SITE_TEST"
+											                    ? "Site Test"
+											                    : "No report Found"}
+											    </p>
+											) : (
+											    <select
+											        value={testInSiteOrLab || ""}
+											        onChange={(e) => {
+											            const value = e.target.value;
 
-									            <p
-									                style={{
-									                    color: testInSiteOrLab
-									                        ? "green"
-									                        : "red",
-									                    border: "2px solid grey",
-									                    padding: 6,
-									                    borderRadius: 4,
-									                    width: "fit-content",
-									                    margin: 0,
-									                }}
-									            >
-									                {testInSiteOrLab === "VISUAL"
-									                    ? "Visual"
-									                    : testInSiteOrLab === "LAB_TEST"
-									                        ? "Lab Test"
-									                        : testInSiteOrLab === "SITE_TEST"
-									                            ? "Site Test"
-									                            : "Not Uploaded"}
-									            </p>
+											            setTestInSiteOrLab(value);
 
-									        ) : (
+											            if (value === "VISUAL") {
+											                setTestReportFile(null);
+											            }
+											        }}
+											        disabled={getDisabled()}
+											    >
+											        <option value="" disabled hidden>
+											            Select
+											        </option>
 
-									            <select
-									                value={testInSiteOrLab || ""}
-									                onChange={(e) => {
+											        <option value="VISUAL">
+											            Visual
+											        </option>
 
-									                    const value =
-									                        e.target.value;
+											        <option value="LAB_TEST">
+											            Lab Test
+											        </option>
 
-									                    setTestInSiteOrLab(value);
-
-									                    // Visual does not require
-									                    // a test report
-									                    if (value === "VISUAL") {
-									                        setTestReportFile(null);
-									                    }
-
-									                }}
-									                disabled={getDisabled()}
-									            >
-
-									                <option
-									                    value=""
-									                    disabled
-									                    hidden
-									                >
-									                    Select
-									                </option>
-
-									                <option value="VISUAL">
-									                    Visual
-									                </option>
-
-									                <option value="LAB_TEST">
-									                    Lab Test
-									                </option>
-
-									                <option value="SITE_TEST">
-									                    Site Test
-									                </option>
-
-									            </select>
-
-									        )}
+											        <option value="SITE_TEST">
+											            Site Test
+											        </option>
+											    </select>
+											)}
 
 									        {errors.testInSiteOrLab && (
 									            <p className="error-text">
@@ -4903,7 +4927,6 @@ const handleSubmitInspection = async () => {
 										    !!inspectionStatus
 										) && (
 										    <div className="form-fields">
-
 										        <label>
 										            Inspection Status
 										        </label>
@@ -4911,7 +4934,6 @@ const handleSubmitInspection = async () => {
 										        <select
 										            value={inspectionStatus || ""}
 										            onChange={(e) => {
-
 										                const value = e.target.value;
 
 										                const conflict =
@@ -4924,7 +4946,6 @@ const handleSubmitInspection = async () => {
 										                    );
 
 										                if (conflict) {
-
 										                    setInspectionStatus("Rejected");
 
 										                    alert(
@@ -4941,9 +4962,8 @@ const handleSubmitInspection = async () => {
 										                !isEngineer
 										            }
 										        >
-
-										            <option value="">
-										                Select
+										            <option value="" disabled>
+										                Select Inspection Status
 										            </option>
 
 										            <option value="Accepted">
@@ -4954,10 +4974,11 @@ const handleSubmitInspection = async () => {
 										                Rejected
 										            </option>
 
-										            <option value="Returned_For_Rectification">
-										                Return For Rectification
-										            </option>
-
+										            {inspectionMode !== "OFFLINE" && (
+										                <option value="Returned_For_Rectification">
+										                    Return For Rectification
+										                </option>
+										            )}
 										        </select>
 
 										        {errors.inspectionStatus && (
@@ -4965,7 +4986,6 @@ const handleSubmitInspection = async () => {
 										                {errors.inspectionStatus}
 										            </p>
 										        )}
-
 										    </div>
 										)}
 
@@ -5007,7 +5027,15 @@ const handleSubmitInspection = async () => {
 
 
 								<div className="btn-row" style={{ marginTop: 12 }}>
-									<button className="btn btn-secondary" onClick={() => setStep(1)}>Back</button>
+								
+								{inspectionMode !== "OFFLINE" && (
+								    <button
+								        className="btn btn-secondary"
+								        onClick={() => setStep(1)}
+								    >
+								        Back
+								    </button>
+								)}
 									<button
 										className="btn btn-blue"
 										onClick={handleSaveDraft}

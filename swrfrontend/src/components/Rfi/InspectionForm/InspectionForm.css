@@ -106,6 +106,7 @@ label{
   margin-top: 20px;
   display: flex;
   gap: 10px;
+  justify-content: center;
 }
 
 
@@ -893,3 +894,23 @@ label span {
 
 }
 
+.btn-blue {
+    background-color: #007bff;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.btn-blue:hover {
+    background-color: #0056b3;
+}
+
+.btn-blue:disabled {
+    background-color: #ccc;
+    color: #666;
+    cursor: not-allowed;
+    opacity: 0.7;
+}

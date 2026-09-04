@@ -3,6 +3,8 @@ package com.swr.swrbackend.rfi.dto;
 public interface RfiDTO {
 
     Long getId();
+    
+    String getInspectionMode();
 
     String getRfi_Id();
 
@@ -81,4 +83,6 @@ public interface RfiDTO {
     Long getConInspectionId();
 
     Long getEnggInspectionId();
+    
+    String getContractorSubmittedOn();
 }

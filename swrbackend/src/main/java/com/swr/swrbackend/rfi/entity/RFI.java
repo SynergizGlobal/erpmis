@@ -248,6 +248,10 @@ public class RFI {
     private LocalDateTime engineerSubmittedOn;
     
     
+    @Column(name = "inspection_mode")
+    private String inspectionMode;
+    
+    
 
     
     public List<String> getEnclosuresList() {
