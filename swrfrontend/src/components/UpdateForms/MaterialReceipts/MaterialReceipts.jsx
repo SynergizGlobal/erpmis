@@ -13,6 +13,9 @@ import {
 import { CirclePlus } from "lucide-react";
 import { LuCloudDownload } from "react-icons/lu";
 import { MdEditNote } from "react-icons/md";
+import { format, isValid, startOfDay } from "date-fns";
+import DatePicker from "react-datepicker";
+import "react-datepicker/dist/react-datepicker.css";
 import api from "../../../api/axiosInstance";
 import { API_BASE_URL } from "../../../config";
 
@@ -35,6 +38,14 @@ function formatDate(value) {
     return `${String(d).padStart(2, "0")}-${String(m).padStart(2, "0")}-${y}`;
   }
   return value;
+}
+
+function formatDateForFilter(value) {
+  if (!(value instanceof Date) || !isValid(value)) {
+    return "";
+  }
+
+  return format(value, "yyyy-MM-dd");
 }
 
 
@@ -79,8 +90,14 @@ export default function MaterialReceipts() {
   const [sectionFilter, setSectionFilter] = useState("");
   const [contractFilter, setContractFilter] = useState("");
   const [materialFilter, setMaterialFilter] = useState("");
-  const [dateFromFilter, setDateFromFilter] = useState("");
-  const [dateToFilter, setDateToFilter] = useState("");
+  const [draftDateRange, setDraftDateRange] = useState([null, null]);
+  const [appliedDateRange, setAppliedDateRange] = useState({
+    from: "",
+    to: "",
+  });
+  const [draftStartDate, draftEndDate] = draftDateRange;
+
+  const latestSelectableDate = startOfDay(new Date());
 
 
   /* =======================================================
@@ -163,8 +180,12 @@ export default function MaterialReceipts() {
       if (sectionFilter) params.append("section_id", sectionFilter);
       if (contractFilter) params.append("contract_id", contractFilter);
       if (materialFilter) params.append("material_name", materialFilter);
-      if (dateFromFilter) params.append("delivery_date_from", dateFromFilter);
-      if (dateToFilter) params.append("delivery_date_to", dateToFilter);
+      if (appliedDateRange.from) {
+        params.append("delivery_date_from", appliedDateRange.from);
+      }
+      if (appliedDateRange.to) {
+        params.append("delivery_date_to", appliedDateRange.to);
+      }
       if (search) params.append("search", search);
 
       const response = await api.get(
@@ -201,8 +222,8 @@ export default function MaterialReceipts() {
     sectionFilter,
     contractFilter,
     materialFilter,
-    dateFromFilter,
-    dateToFilter,
+    appliedDateRange.from,
+    appliedDateRange.to,
     search,
   ]);
 
@@ -232,6 +253,29 @@ export default function MaterialReceipts() {
     setCurrentPage(1);
   };
 
+  const handleDateRangeChange = (dates) => {
+    const normalizedDates = Array.isArray(dates)
+      ? dates
+      : [null, null];
+    const [startDate, endDate] = normalizedDates;
+
+    setDraftDateRange([startDate, endDate]);
+
+    if (!startDate && !endDate) {
+      setAppliedDateRange({ from: "", to: "" });
+      setCurrentPage(1);
+      return;
+    }
+
+    if (startDate && endDate) {
+      setAppliedDateRange({
+        from: formatDateForFilter(startDate),
+        to: formatDateForFilter(endDate),
+      });
+      setCurrentPage(1);
+    }
+  };
+
 
   /* =======================================================
      CLEAR FILTER
@@ -243,8 +287,8 @@ export default function MaterialReceipts() {
     setSectionFilter("");
     setContractFilter("");
     setMaterialFilter("");
-    setDateFromFilter("");
-    setDateToFilter("");
+    setDraftDateRange([null, null]);
+    setAppliedDateRange({ from: "", to: "" });
     setSearchInput("");
     setSearch("");
 
@@ -455,29 +499,44 @@ export default function MaterialReceipts() {
 
             {/* DATE RANGE */}
 
-            <div className="filterOptions">
-              <label>From Date</label>
-              <input
-                type="date"
-                value={dateFromFilter}
-                onChange={(e) => {
-                  setDateFromFilter(e.target.value);
-                  setCurrentPage(1);
-                }}
+            <div className={`filterOptions ${styles.dateRangeFilter}`}>
+              <label htmlFor="material-receipt-date-range">
+                Select Date Range
+              </label>
+              <DatePicker
+                id="material-receipt-date-range"
+                selected={draftStartDate}
+                startDate={draftStartDate}
+                endDate={draftEndDate}
+                onChange={handleDateRangeChange}
+                selectsRange
+                allowSameDay
+                swapRange
+                maxDate={latestSelectableDate}
+                dateFormat="dd-MM-yyyy"
+                rangeSeparator=" – "
+                placeholderText="dd-mm-yyyy – dd-mm-yyyy"
+                isClearable
+                clearButtonTitle="Clear delivery date range"
+                aria-describedby="material-receipt-date-range-help"
+                wrapperClassName={styles.datePickerWrapper}
+                className={styles.dateRangeInput}
+                popperClassName={styles.datePickerPopper}
+                clearButtonClassName={styles.datePickerClearButton}
+                autoComplete="off"
               />
-            </div>
-
-            <div className="filterOptions">
-              <label>To Date</label>
-              <input
-                type="date"
-                value={dateToFilter}
-                min={dateFromFilter || undefined}
-                onChange={(e) => {
-                  setDateToFilter(e.target.value);
-                  setCurrentPage(1);
-                }}
-              />
+              <span
+                id="material-receipt-date-range-help"
+                className={styles.visuallyHidden}
+              >
+                Select a start and end date. The filter applies after both
+                dates are selected.
+              </span>
+              {draftStartDate && !draftEndDate && (
+                <span className={styles.dateRangeHint} aria-live="polite">
+                  Select an end date to apply the filter.
+                </span>
+              )}
             </div>
 
 
