@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   FaDownload,
   FaFileExcel,
@@ -10,6 +10,7 @@ import {
   FaRegFileAlt,
   FaTrash
 } from "react-icons/fa";
+import { toast } from "react-toastify";
 import styles from "./MaterialReceiptsForm.module.css";
 import { createMaterialReceiptSchema } from "./MaterialReceiptsForm.schema";
 import api from "../../../../api/axiosInstance";
@@ -22,8 +23,179 @@ const createEmptyMaterialRow = () => ({
   size: "",
   unit: "",
   quantity: "",
-  remarks: ""
+  remarks: "",
+  verifiedQuantity: "",
+  engineerDecision: "",
+  engineerRemarks: ""
 });
+
+const FORM_MODE = {
+  CONTRACTOR_CREATE: "CONTRACTOR_CREATE",
+  CONTRACTOR_EDIT: "CONTRACTOR_EDIT",
+  CONTRACTOR_READ_ONLY: "CONTRACTOR_READ_ONLY",
+  ENGINEER_REVIEW: "ENGINEER_REVIEW",
+  ENGINEER_READ_ONLY: "ENGINEER_READ_ONLY",
+  UNAVAILABLE: "UNAVAILABLE"
+};
+
+const CONTRACTOR_EDITABLE_STATUSES = new Set([
+  "Pending",
+  "Rejected",
+  "Partially Accepted",
+  "Draft"
+]);
+
+const ENGINEER_DECISIONS = [
+  "Accepted",
+  "Partially Accepted",
+  "Rejected"
+];
+
+const normalizeReceiptStatus = (status) => {
+  const normalizedStatus = String(status ?? "")
+    .trim()
+    .toUpperCase()
+    .replaceAll("_", " ");
+
+  if (
+    normalizedStatus === "SUBMITTED" ||
+    normalizedStatus === "PENDING REVIEW"
+  ) {
+    return "Pending";
+  }
+
+  return normalizedStatus
+    .toLowerCase()
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+};
+
+const normalizeDateForInput = (dateValue) => {
+  const value = String(dateValue ?? "").trim();
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return value;
+  }
+
+  const dateParts = value.split(/[/-]/);
+  if (dateParts.length === 3 && dateParts[2].length === 4) {
+    return `${dateParts[2]}-${dateParts[1]}-${dateParts[0]}`;
+  }
+
+  return "";
+};
+
+const buildFormDefaults = (receipt = null, receiptItems = []) => {
+  const items = receiptItems.length > 0
+    ? receiptItems
+    : receipt
+      ? [receipt]
+      : [];
+
+  return {
+    project: receipt?.project_id ?? "",
+    section:
+      receipt?.section_id === null || receipt?.section_id === undefined
+        ? ""
+        : String(receipt.section_id),
+    contract: receipt?.contract_id ?? "",
+    workPackage: "",
+    supplier: receipt?.source_supplier ?? "",
+    batchLotNo: receipt?.batch_lot_no ?? "",
+    invoiceNo: receipt?.invoice_no ?? "",
+    vehicleChallanNo: receipt?.vehicle_challan_no ?? "",
+    dateOfDelivery: normalizeDateForInput(receipt?.delivery_date),
+    remarks: receipt?.remarks ?? "",
+    materialRows:
+      items.length > 0
+        ? items.map((item) => ({
+            ...createEmptyMaterialRow(),
+            materialCode: item.material_code ?? item.material_name ?? "",
+            materialName: item.material_name ?? "",
+            specification: item.grade_spec ?? item.specification ?? "",
+            size: item.size_type ?? item.size ?? "",
+            unit: item.unit ?? "",
+            quantity:
+              item.quantity === null || item.quantity === undefined
+                ? ""
+                : String(item.quantity),
+            remarks: item.remarks ?? ""
+          }))
+        : [createEmptyMaterialRow()],
+    documents: [],
+    engineerOverallRemarks: ""
+  };
+};
+
+const isValidVerifiedQuantity = (row) => {
+  const verifiedQuantityText = String(row.verifiedQuantity ?? "").trim();
+  const verifiedQuantity = Number(verifiedQuantityText);
+  const receivedQuantity = Number(row.quantity);
+
+  return (
+    verifiedQuantityText !== "" &&
+    Number.isFinite(verifiedQuantity) &&
+    verifiedQuantity >= 0 &&
+    (!Number.isFinite(receivedQuantity) || verifiedQuantity <= receivedQuantity)
+  );
+};
+
+const deriveReceiptDecision = (rows) => {
+  const isReviewComplete =
+    rows.length > 0 &&
+    rows.every(
+      (row) =>
+        isValidVerifiedQuantity(row) &&
+        ENGINEER_DECISIONS.includes(row.engineerDecision)
+    );
+
+  if (!isReviewComplete) {
+    return "Pending";
+  }
+
+  if (rows.some((row) => row.engineerDecision === "Rejected")) {
+    return "Rejected";
+  }
+
+  if (
+    rows.some((row) => row.engineerDecision === "Partially Accepted")
+  ) {
+    return "Partially Accepted";
+  }
+
+  return "Accepted";
+};
+
+const calculateDecisionCounts = (rows) =>
+  ENGINEER_DECISIONS.reduce(
+    (counts, decision) => ({
+      ...counts,
+      [decision]: rows.filter(
+        (row) => row.engineerDecision === decision
+      ).length
+    }),
+    {}
+  );
+
+const calculateVerifiedQuantitySummary = (rows) => {
+  if (rows.length === 0 || !rows.every(isValidVerifiedQuantity)) {
+    return "—";
+  }
+
+  const units = new Set(
+    rows.map((row) => String(row.unit ?? "").trim().toLowerCase())
+  );
+
+  if (units.size !== 1 || units.has("")) {
+    return "Mixed units";
+  }
+
+  const total = rows.reduce(
+    (sum, row) => sum + Number(row.verifiedQuantity),
+    0
+  );
+
+  return `${Number(total.toFixed(3))} ${rows[0].unit}`;
+};
 
 const calculateTotalQuantity = (rows) => {
   const eligibleRows = rows
@@ -166,9 +338,56 @@ const normalizeDocuments = (data, previousDocuments) => {
 
 export default function MaterialReceiptsForm() {
   const { id } = useParams();
-  const isEditMode = !!id;
-
+  const location = useLocation();
   const navigate = useNavigate();
+  const isExistingReceipt = Boolean(id);
+  const receipt = location.state?.receipt ?? null;
+  const routedReceiptItems = location.state?.receiptItems;
+  const receiptItems = useMemo(
+    () => (Array.isArray(routedReceiptItems) ? routedReceiptItems : []),
+    [routedReceiptItems]
+  );
+  const isContractor =
+    localStorage.getItem("userRoleNameFk") === "Contractor";
+  const receiptStatus = normalizeReceiptStatus(receipt?.status);
+  const formMode = useMemo(() => {
+    if (!isExistingReceipt) {
+      return isContractor
+        ? FORM_MODE.CONTRACTOR_CREATE
+        : FORM_MODE.UNAVAILABLE;
+    }
+
+    if (!receipt) {
+      return FORM_MODE.UNAVAILABLE;
+    }
+
+    if (isContractor) {
+      return CONTRACTOR_EDITABLE_STATUSES.has(receiptStatus)
+        ? FORM_MODE.CONTRACTOR_EDIT
+        : FORM_MODE.CONTRACTOR_READ_ONLY;
+    }
+
+    return receiptStatus === "Pending"
+      ? FORM_MODE.ENGINEER_REVIEW
+      : FORM_MODE.ENGINEER_READ_ONLY;
+  }, [isContractor, isExistingReceipt, receipt, receiptStatus]);
+  const isContractorCreateMode =
+    formMode === FORM_MODE.CONTRACTOR_CREATE;
+  const isContractorEditMode =
+    formMode === FORM_MODE.CONTRACTOR_EDIT;
+  const isEngineerView =
+    formMode === FORM_MODE.ENGINEER_REVIEW ||
+    formMode === FORM_MODE.ENGINEER_READ_ONLY;
+  const isEngineerReviewMode =
+    formMode === FORM_MODE.ENGINEER_REVIEW;
+  const isReadOnlyMode =
+    formMode === FORM_MODE.CONTRACTOR_READ_ONLY ||
+    formMode === FORM_MODE.ENGINEER_READ_ONLY;
+  const receiptFieldsReadOnly = isEngineerView || isReadOnlyMode;
+  const initialFormValues = useMemo(
+    () => buildFormDefaults(receipt, receiptItems),
+    [receipt, receiptItems]
+  );
   const [projectOptions, setProjectOptions] = useState([]);
   const [sectionOptions, setSectionOptions] = useState([]);
   const [contractOptions, setContractOptions] = useState([]);
@@ -181,8 +400,8 @@ export default function MaterialReceiptsForm() {
   const shouldScrollToNewRowRef = useRef(false);
   const documentRequestIdRef = useRef(0);
   const validationSchema = useMemo(
-    () => createMaterialReceiptSchema(isEditMode),
-    [isEditMode]
+    () => createMaterialReceiptSchema(formMode),
+    [formMode]
   );
 
   /* =====================================================
@@ -193,6 +412,7 @@ export default function MaterialReceiptsForm() {
     control,
     register,
     handleSubmit,
+    reset,
     setValue,
     getValues,
     trigger,
@@ -204,20 +424,7 @@ export default function MaterialReceiptsForm() {
     shouldFocusError: true,
     mode: "onBlur",
     reValidateMode: "onChange",
-    defaultValues: {
-      project: isEditMode ? "Doubling Hospet–Hubballi" : "",
-      section: isEditMode ? "Hospet – Hubballi" : "",
-      contract: isEditMode ? "SWR/HPL/HL/CI/01" : "",
-      workPackage: isEditMode ? "Earthwork" : "",
-      supplier: isEditMode ? "ABC Suppliers" : "",
-      batchLotNo: isEditMode ? "BOS-08082026-01" : "",
-      invoiceNo: isEditMode ? "INV-784512" : "",
-      vehicleChallanNo: isEditMode ? "KA-34-M-1234" : "",
-      dateOfDelivery: isEditMode ? "2026-08-08" : "",
-      remarks: "",
-      materialRows: [createEmptyMaterialRow()],
-      documents: []
-    }
+    defaultValues: initialFormValues
   });
 
   const {
@@ -244,6 +451,7 @@ export default function MaterialReceiptsForm() {
   const hasSelectedMaterials = getUniqueMaterialNames(materialRows).length > 0;
 
   const selectedProject = watch("project");
+  const engineerOverallRemarks = watch("engineerOverallRemarks") ?? "";
   const isSaving = savingAction !== null;
 
   /* =====================================================
@@ -255,7 +463,10 @@ export default function MaterialReceiptsForm() {
     name: "documents",
     defaultValue: []
   });
-  const documents = watchedDocuments ?? [];
+  const documents = useMemo(
+    () => watchedDocuments ?? [],
+    [watchedDocuments]
+  );
   const [documentChecklistStatus, setDocumentChecklistStatus] = useState(
     DOCUMENT_STATUS.IDLE
   );
@@ -263,18 +474,33 @@ export default function MaterialReceiptsForm() {
   const isLoadingDocuments =
     documentChecklistStatus === DOCUMENT_STATUS.LOADING;
 
-  /* =====================================================
-     ENGINEER REVIEW
-  ===================================================== */
+  const derivedReceiptDecision = deriveReceiptDecision(materialRows);
+  const finalReceiptDecision =
+    isEngineerView && !isEngineerReviewMode && receiptStatus
+      ? receiptStatus
+      : derivedReceiptDecision;
+  const decisionCounts = calculateDecisionCounts(materialRows);
+  const verifiedQuantitySummary =
+    calculateVerifiedQuantitySummary(materialRows);
+  const isEngineerReviewComplete =
+    finalReceiptDecision !== "Pending";
+  const isOverallRemarksMissing =
+    isEngineerReviewMode &&
+    finalReceiptDecision === "Rejected" &&
+    !engineerOverallRemarks.trim();
 
-  const [reviewData, setReviewData] = useState({
-    verifiedQuantity: isEditMode ? "650.000" : "",
-    unit: isEditMode ? "Cum" : "",
-    acceptedRejected: "",
-    remarks: "",
-    reviewedBy: "",
-    reviewDate: ""
-  });
+  useEffect(() => {
+    if (
+      isEngineerReviewMode &&
+      finalReceiptDecision !== "Rejected"
+    ) {
+      clearErrors("engineerOverallRemarks");
+    }
+  }, [clearErrors, finalReceiptDecision, isEngineerReviewMode]);
+
+  useEffect(() => {
+    reset(initialFormValues);
+  }, [initialFormValues, reset]);
 
   useEffect(() => {
     if (!shouldScrollToNewRowRef.current) {
@@ -302,20 +528,26 @@ export default function MaterialReceiptsForm() {
   }, [materialFields.length]);
 
   useEffect(() => {
-    if (!isEditMode && isSubmitted) {
+    if (isContractorCreateMode && isSubmitted) {
       void trigger("materialRows");
     }
-  }, [isEditMode, isSubmitted, materialRows, trigger]);
+  }, [isContractorCreateMode, isSubmitted, materialRows, trigger]);
 
   useEffect(() => {
     if (
-      !isEditMode &&
+      isContractorCreateMode &&
       isSubmitted &&
       documentChecklistStatus === DOCUMENT_STATUS.READY
     ) {
       void trigger("documents");
     }
-  }, [documents, documentChecklistStatus, isEditMode, isSubmitted, trigger]);
+  }, [
+    documents,
+    documentChecklistStatus,
+    isContractorCreateMode,
+    isSubmitted,
+    trigger
+  ]);
 
   useEffect(() => {
     api
@@ -379,19 +611,6 @@ export default function MaterialReceiptsForm() {
       setContractOptions([]);
     }
   }, [selectedProject]);
-
-  /* =====================================================
-     REVIEW CHANGE
-  ===================================================== */
-
-  const handleReviewChange = (e) => {
-    const { name, value } = e.target;
-
-    setReviewData((prev) => ({
-      ...prev,
-      [name]: value
-    }));
-  };
 
   const refreshDocumentsForRows = async (rows) => {
     const uniqueMaterialNames = getUniqueMaterialNames(rows);
@@ -496,7 +715,7 @@ export default function MaterialReceiptsForm() {
     setValue(`materialRows.${rowIndex}`, updatedRow, {
       shouldDirty: true,
       shouldTouch: true,
-      shouldValidate: !isEditMode && isSubmitted
+      shouldValidate: isContractorCreateMode && isSubmitted
     });
 
     void refreshDocumentsForRows(updatedRows);
@@ -629,7 +848,7 @@ export default function MaterialReceiptsForm() {
   ===================================================== */
 
   const saveMaterialReceipt = async (formData, status) => {
-    if (isImporting || isSaving || isEditMode) return;
+    if (isImporting || isSaving || !isContractorCreateMode) return;
 
     setSavingAction(status);
 
@@ -676,12 +895,19 @@ export default function MaterialReceiptsForm() {
   const onSubmit = async (formData) => {
     if (isImporting || isSaving) return;
 
-    if (isEditMode) {
-      console.log("Engineer Review:", reviewData);
-      alert("Material Receipt updated successfully.");
-      navigate(-1);
+    if (isEngineerReviewMode) {
+      toast.success("Material receipt decision submitted successfully.");
+      navigate("..", { replace: true, relative: "route" });
       return;
     }
+
+    if (isContractorEditMode) {
+      toast.success("Material receipt updated successfully.");
+      navigate("..", { replace: true, relative: "route" });
+      return;
+    }
+
+    if (!isContractorCreateMode) return;
 
     await saveMaterialReceipt(formData, "SUBMITTED");
   };
@@ -691,7 +917,15 @@ export default function MaterialReceiptsForm() {
   ===================================================== */
 
   const handleSaveDraft = async () => {
-    if (isImporting || isSaving || isEditMode) return;
+    if (isImporting || isSaving) return;
+
+    if (isContractorEditMode) {
+      toast.success("Material receipt saved as draft.");
+      navigate("..", { replace: true, relative: "route" });
+      return;
+    }
+
+    if (!isContractorCreateMode) return;
 
     const formData = getValues();
     const hasDraftMaterial = (formData.materialRows ?? []).some((row) =>
@@ -713,11 +947,11 @@ export default function MaterialReceiptsForm() {
   ===================================================== */
 
   const handleCancel = () => {
-    navigate(-1);
+    navigate("..", { replace: true, relative: "route" });
   };
 
   const isCreateChecklistUnavailable =
-    !isEditMode &&
+    isContractorCreateMode &&
     hasSelectedMaterials &&
     documentChecklistStatus !== DOCUMENT_STATUS.READY;
   const checklistMessage =
@@ -732,6 +966,42 @@ export default function MaterialReceiptsForm() {
     return handleSubmit(onSubmit)(event);
   };
 
+  const formTitle = (() => {
+    switch (formMode) {
+      case FORM_MODE.CONTRACTOR_CREATE:
+        return "Material Receipt Form";
+      case FORM_MODE.CONTRACTOR_EDIT:
+        return "Edit Material Receipt";
+      case FORM_MODE.ENGINEER_REVIEW:
+        return "Engineer Review — Material Receipt";
+      default:
+        return "Material Receipt";
+    }
+  })();
+
+  if (formMode === FORM_MODE.UNAVAILABLE) {
+    return (
+      <div className={`${styles.container} container-padding`}>
+        <div className={`card ${styles.unavailableState}`}>
+          <h2>Receipt details unavailable</h2>
+          <p>
+            Return to the Material Receipts list and reopen the receipt to
+            continue.
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() =>
+              navigate("..", { replace: true, relative: "route" })
+            }
+          >
+            Back to Material Receipts
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`${styles.container} container-padding`}>
       <div className="card">
@@ -741,7 +1011,7 @@ export default function MaterialReceiptsForm() {
 
         <div className="formHeading">
           <h2 className="center-align ps-relative">
-            {isEditMode ? "Material Receipt" : "Material Receipt Form"}
+            {formTitle}
           </h2>
         </div>
 
@@ -775,7 +1045,7 @@ export default function MaterialReceiptsForm() {
                       }
                     })}
                     className="form-control"
-                    disabled={isEditMode || !projectOptions.length}
+                    disabled={!isContractorCreateMode || !projectOptions.length}
                   >
                     <option value="">Select Project</option>
                     {projectOptions.map((opt) => (
@@ -798,7 +1068,7 @@ export default function MaterialReceiptsForm() {
                   <select
                     {...register("section")}
                     className="form-control"
-                    disabled={!selectedProject}
+                    disabled={receiptFieldsReadOnly || !selectedProject}
                   >
                     <option value="">Select Section</option>
                     {sectionOptions.map((opt) => (
@@ -819,7 +1089,7 @@ export default function MaterialReceiptsForm() {
                   <select
                     {...register("contract")}
                     className="form-control"
-                    disabled={!selectedProject}
+                    disabled={receiptFieldsReadOnly || !selectedProject}
                   >
                     <option value="">Select Contract</option>
                     {contractOptions.map((opt) => (
@@ -845,6 +1115,7 @@ export default function MaterialReceiptsForm() {
                     {...register("supplier")}
                     className="form-control"
                     placeholder="Enter Source / Supplier"
+                    disabled={receiptFieldsReadOnly}
                   />
                   {errors.supplier && (
                     <span className="red">{errors.supplier.message}</span>
@@ -864,6 +1135,7 @@ export default function MaterialReceiptsForm() {
                     {...register("batchLotNo")}
                     className="form-control"
                     placeholder="Enter Batch / Lot No."
+                    disabled={receiptFieldsReadOnly}
                   />
                   {errors.batchLotNo && (
                     <span className="red">{errors.batchLotNo.message}</span>
@@ -882,6 +1154,7 @@ export default function MaterialReceiptsForm() {
                     {...register("invoiceNo")}
                     className="form-control"
                     placeholder="Enter Invoice No."
+                    disabled={receiptFieldsReadOnly}
                   />
                   {errors.invoiceNo && (
                     <span className="red">{errors.invoiceNo.message}</span>
@@ -898,6 +1171,7 @@ export default function MaterialReceiptsForm() {
                     {...register("vehicleChallanNo")}
                     className="form-control"
                     placeholder="Enter Vehicle / Challan No."
+                    disabled={receiptFieldsReadOnly}
                   />
                 </div>
 
@@ -913,6 +1187,7 @@ export default function MaterialReceiptsForm() {
                     type="date"
                     {...register("dateOfDelivery")}
                     className="form-control"
+                    disabled={receiptFieldsReadOnly}
                   />
                   {errors.dateOfDelivery && (
                     <span className="red">{errors.dateOfDelivery.message}</span>
@@ -929,6 +1204,7 @@ export default function MaterialReceiptsForm() {
                     className="form-control"
                     placeholder="Enter Remarks (Optional)"
                     rows="2"
+                    disabled={receiptFieldsReadOnly}
                   />
                 </div>
               </div>
@@ -946,7 +1222,8 @@ export default function MaterialReceiptsForm() {
                 Material Details
               </h6>
 
-              <div className={styles.materialActions}>
+              {!isEngineerView && !isReadOnlyMode && (
+                <div className={styles.materialActions}>
                 <button
                   type="button"
                   className="btn btn-primary"
@@ -993,7 +1270,8 @@ export default function MaterialReceiptsForm() {
                     Selected: {selectedImportFile.name}
                   </small>
                 )}
-              </div>
+                </div>
+              )}
 
               <div className="row mt-1 mb-2">
                 <div
@@ -1008,22 +1286,40 @@ export default function MaterialReceiptsForm() {
                     className={`table table-bordered ${styles.materialTable}`}
                   >
                     <thead className="table-light">
-                      <tr>
-                        <th className={styles.serialColumn}>Sr. No.</th>
-                        <th>
-                          Material <span className="red">*</span>
-                        </th>
-                        <th>Specification / Grade</th>
-                        <th>Size / Type</th>
-                        <th className={styles.unitColumn}>
-                          Unit <span className="red">*</span>
-                        </th>
-                        <th className={styles.quantityColumn}>
-                          Quantity <span className="red">*</span>
-                        </th>
-                        <th>Remarks</th>
-                        <th className={styles.actionColumn}>Action</th>
-                      </tr>
+                      {isEngineerView ? (
+                        <tr>
+                          <th className={styles.serialColumn}>Sr. No.</th>
+                          <th>Material</th>
+                          <th>Specification / Grade</th>
+                          <th>Size / Type</th>
+                          <th className={styles.quantityColumn}>Qty Received</th>
+                          <th className={styles.unitColumn}>Unit</th>
+                          <th className={styles.quantityColumn}>
+                            Qty Verified <span className="red">*</span>
+                          </th>
+                          <th className={styles.decisionColumn}>
+                            Decision <span className="red">*</span>
+                          </th>
+                          <th>Remarks (Item Wise)</th>
+                        </tr>
+                      ) : (
+                        <tr>
+                          <th className={styles.serialColumn}>Sr. No.</th>
+                          <th>
+                            Material <span className="red">*</span>
+                          </th>
+                          <th>Specification / Grade</th>
+                          <th>Size / Type</th>
+                          <th className={styles.unitColumn}>
+                            Unit <span className="red">*</span>
+                          </th>
+                          <th className={styles.quantityColumn}>
+                            Quantity <span className="red">*</span>
+                          </th>
+                          <th>Remarks</th>
+                          <th className={styles.actionColumn}>Action</th>
+                        </tr>
+                      )}
                     </thead>
 
                     <tbody>
@@ -1041,6 +1337,112 @@ export default function MaterialReceiptsForm() {
                           row.unit && !MATERIAL_UNIT_OPTIONS.includes(row.unit)
                             ? [...MATERIAL_UNIT_OPTIONS, row.unit]
                             : MATERIAL_UNIT_OPTIONS;
+
+                        if (isEngineerView) {
+                          const verifiedQuantityError =
+                            rowErrors.verifiedQuantity?.message;
+                          const decisionError =
+                            rowErrors.engineerDecision?.message;
+
+                          return (
+                            <tr key={field.id}>
+                              <td>{index + 1}</td>
+                              <td className={styles.readOnlyMaterialValue}>
+                                {row.materialName || row.materialCode || "—"}
+                              </td>
+                              <td className={styles.readOnlyMaterialValue}>
+                                {row.specification || "—"}
+                              </td>
+                              <td className={styles.readOnlyMaterialValue}>
+                                {row.size || "—"}
+                              </td>
+                              <td className={styles.readOnlyMaterialValue}>
+                                {row.quantity || "—"}
+                              </td>
+                              <td className={styles.readOnlyMaterialValue}>
+                                {row.unit || "—"}
+                              </td>
+                              <td>
+                                <input
+                                  id={`verified-quantity-${field.id}`}
+                                  type="number"
+                                  min="0"
+                                  max={row.quantity || undefined}
+                                  step="0.001"
+                                  {...register(
+                                    `materialRows.${index}.verifiedQuantity`
+                                  )}
+                                  className={`form-control ${styles.materialControl} ${
+                                    verifiedQuantityError ? "is-invalid" : ""
+                                  }`}
+                                  placeholder="Enter quantity"
+                                  disabled={!isEngineerReviewMode}
+                                  aria-required="true"
+                                  aria-invalid={Boolean(verifiedQuantityError)}
+                                  aria-describedby={
+                                    verifiedQuantityError
+                                      ? `verified-quantity-${field.id}-error`
+                                      : undefined
+                                  }
+                                />
+                                {verifiedQuantityError && (
+                                  <div
+                                    id={`verified-quantity-${field.id}-error`}
+                                    className={`invalid-feedback d-block ${styles.materialValidationError}`}
+                                  >
+                                    {verifiedQuantityError}
+                                  </div>
+                                )}
+                              </td>
+                              <td>
+                                <select
+                                  id={`engineer-decision-${field.id}`}
+                                  {...register(
+                                    `materialRows.${index}.engineerDecision`
+                                  )}
+                                  className={`form-control ${styles.materialControl} ${
+                                    decisionError ? "is-invalid" : ""
+                                  }`}
+                                  disabled={!isEngineerReviewMode}
+                                  aria-required="true"
+                                  aria-invalid={Boolean(decisionError)}
+                                  aria-describedby={
+                                    decisionError
+                                      ? `engineer-decision-${field.id}-error`
+                                      : undefined
+                                  }
+                                >
+                                  <option value="">Select Decision</option>
+                                  {ENGINEER_DECISIONS.map((decision) => (
+                                    <option key={decision} value={decision}>
+                                      {decision}
+                                    </option>
+                                  ))}
+                                </select>
+                                {decisionError && (
+                                  <div
+                                    id={`engineer-decision-${field.id}-error`}
+                                    className={`invalid-feedback d-block ${styles.materialValidationError}`}
+                                  >
+                                    {decisionError}
+                                  </div>
+                                )}
+                              </td>
+                              <td>
+                                <input
+                                  type="text"
+                                  {...register(
+                                    `materialRows.${index}.engineerRemarks`
+                                  )}
+                                  className={`form-control ${styles.materialControl}`}
+                                  placeholder="Enter remarks (optional)"
+                                  disabled={!isEngineerReviewMode}
+                                  aria-label={`Item ${index + 1} engineer remarks`}
+                                />
+                              </td>
+                            </tr>
+                          );
+                        }
 
                         return (
                           <tr key={field.id}>
@@ -1063,8 +1465,8 @@ export default function MaterialReceiptsForm() {
                                     className={`form-control ${styles.materialControl} ${
                                       rowErrors.materialCode ? "is-invalid" : ""
                                     }`}
-                                    disabled={isImporting}
-                                    aria-required={!isEditMode}
+                                    disabled={isImporting || isReadOnlyMode}
+                                    aria-required={isContractorCreateMode}
                                     aria-invalid={Boolean(
                                       rowErrors.materialCode
                                     )}
@@ -1114,7 +1516,9 @@ export default function MaterialReceiptsForm() {
                                 )}
                                 className={`form-control ${styles.materialControl}`}
                                 placeholder="Enter Specification / Grade"
-                                disabled={isImporting || !row.materialCode}
+                                disabled={
+                                  isImporting || isReadOnlyMode || !row.materialCode
+                                }
                               />
                             </td>
                             <td>
@@ -1123,7 +1527,9 @@ export default function MaterialReceiptsForm() {
                                 {...register(`materialRows.${index}.size`)}
                                 className={`form-control ${styles.materialControl}`}
                                 placeholder="Enter Size / Type"
-                                disabled={isImporting || !row.materialCode}
+                                disabled={
+                                  isImporting || isReadOnlyMode || !row.materialCode
+                                }
                               />
                             </td>
                             <td>
@@ -1133,8 +1539,10 @@ export default function MaterialReceiptsForm() {
                                 className={`form-control ${styles.materialControl} ${
                                   rowErrors.unit ? "is-invalid" : ""
                                 }`}
-                                disabled={isImporting || !row.materialCode}
-                                aria-required={!isEditMode}
+                                disabled={
+                                  isImporting || isReadOnlyMode || !row.materialCode
+                                }
+                                aria-required={isContractorCreateMode}
                                 aria-invalid={Boolean(rowErrors.unit)}
                                 aria-describedby={
                                   rowErrors.unit
@@ -1168,8 +1576,10 @@ export default function MaterialReceiptsForm() {
                                   rowErrors.quantity ? "is-invalid" : ""
                                 }`}
                                 placeholder="Enter Quantity"
-                                disabled={isImporting || !row.materialCode}
-                                aria-required={!isEditMode}
+                                disabled={
+                                  isImporting || isReadOnlyMode || !row.materialCode
+                                }
+                                aria-required={isContractorCreateMode}
                                 aria-invalid={Boolean(rowErrors.quantity)}
                                 aria-describedby={
                                   rowErrors.quantity
@@ -1192,7 +1602,9 @@ export default function MaterialReceiptsForm() {
                                 {...register(`materialRows.${index}.remarks`)}
                                 className={`form-control ${styles.materialControl}`}
                                 placeholder="Enter Remarks"
-                                disabled={isImporting || !row.materialCode}
+                                disabled={
+                                  isImporting || isReadOnlyMode || !row.materialCode
+                                }
                               />
                             </td>
                             <td className="text-center">
@@ -1200,7 +1612,7 @@ export default function MaterialReceiptsForm() {
                                 type="button"
                                 className="btn btn-outline-danger"
                                 onClick={() => handleDeleteMaterialRow(index)}
-                                disabled={isImporting}
+                                disabled={isImporting || isReadOnlyMode}
                                 title="Delete material"
                               >
                                 <FaTrash size={11} />
@@ -1212,13 +1624,23 @@ export default function MaterialReceiptsForm() {
                     </tbody>
 
                     <tfoot>
-                      <tr className={styles.totalRow}>
-                        <td colSpan="5" className="text-end">
-                          Total Quantity (All Items)
-                        </td>
-                        <td>{totalQuantity}</td>
-                        <td colSpan="2"></td>
-                      </tr>
+                      {isEngineerView ? (
+                        <tr className={styles.totalRow}>
+                          <td colSpan="6" className="text-end">
+                            Total Verified Quantity
+                          </td>
+                          <td>{verifiedQuantitySummary}</td>
+                          <td colSpan="2"></td>
+                        </tr>
+                      ) : (
+                        <tr className={styles.totalRow}>
+                          <td colSpan="5" className="text-end">
+                            Total Quantity (All Items)
+                          </td>
+                          <td>{totalQuantity}</td>
+                          <td colSpan="2"></td>
+                        </tr>
+                      )}
                     </tfoot>
                   </table>
                 </div>
@@ -1435,130 +1857,112 @@ export default function MaterialReceiptsForm() {
             </section>
 
             {/* =================================================
-                ENGINEER REVIEW - EDIT ONLY
+                ENGINEER REVIEW
             ================================================= */}
 
-            {isEditMode && (
-              <>
-                <h6 className="d-flex align-items-center mt-2 mb-1">
-                  <span className={styles.sectionNumber}>4</span>
-
-                  <span className="ms-1">Engineer Review</span>
-
-                  <span className={styles.pendingBadge}>Pending</span>
+            {isEngineerView && (
+              <section
+                className={styles.engineerReviewSection}
+                aria-labelledby="engineer-review-title"
+              >
+                <h6
+                  id="engineer-review-title"
+                  className={styles.sectionHeading}
+                >
+                  Engineer Review
                 </h6>
 
-                <div className="form-row">
-                  {/* VERIFIED QUANTITY */}
-
-                  <div className="form-field">
-                    <label>
-                      Verified Quantity
-                      <span className="red">*</span>
+                <div className={styles.engineerReviewGrid}>
+                  <div className={styles.overallRemarksField}>
+                    <label htmlFor="engineer-overall-remarks">
+                      Overall Remarks
+                      {finalReceiptDecision === "Rejected" && (
+                        <span className="red">*</span>
+                      )}
                     </label>
-
-                    <div className={styles.quantityRow}>
-                      <input
-                        type="number"
-                        step="0.001"
-                        name="verifiedQuantity"
-                        value={reviewData.verifiedQuantity}
-                        onChange={handleReviewChange}
-                        className="form-control"
-                      />
-
-                      <select
-                        name="unit"
-                        value={reviewData.unit}
-                        onChange={handleReviewChange}
-                        className="form-control"
-                      >
-                        <option value="">Select</option>
-
-                        <option>Cum</option>
-                        <option>MT</option>
-                        <option>Bag</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* ACCEPTED / REJECTED */}
-
-                  <div className="form-field">
-                    <label>
-                      Accepted / Rejected
-                      <span className="red">*</span>
-                    </label>
-
-                    <select
-                      name="acceptedRejected"
-                      value={reviewData.acceptedRejected}
-                      onChange={handleReviewChange}
-                      className="form-control"
-                    >
-                      <option value="">Select</option>
-
-                      <option value="Accepted">Accepted</option>
-
-                      <option value="Rejected">Rejected</option>
-                    </select>
-                  </div>
-
-                  {/* REMARKS */}
-
-                  <div className="form-field">
-                    <label>Remarks</label>
-
                     <textarea
-                      name="remarks"
-                      value={reviewData.remarks}
-                      onChange={handleReviewChange}
-                      className="form-control"
-                      placeholder="Enter remarks (optional)"
-                      rows="3"
+                      id="engineer-overall-remarks"
+                      {...register("engineerOverallRemarks")}
+                      className={`form-control ${
+                        errors.engineerOverallRemarks || isOverallRemarksMissing
+                          ? "is-invalid"
+                          : ""
+                      }`}
+                      placeholder="Enter overall engineer remarks"
+                      rows="5"
+                      disabled={!isEngineerReviewMode}
+                      aria-required={finalReceiptDecision === "Rejected"}
+                      aria-invalid={Boolean(
+                        errors.engineerOverallRemarks || isOverallRemarksMissing
+                      )}
+                      aria-describedby={
+                        errors.engineerOverallRemarks || isOverallRemarksMissing
+                          ? "engineer-overall-remarks-error"
+                          : undefined
+                      }
                     />
+                    {(errors.engineerOverallRemarks?.message ||
+                      isOverallRemarksMissing) && (
+                      <div
+                        id="engineer-overall-remarks-error"
+                        className={styles.reviewValidationError}
+                        role="alert"
+                      >
+                        {errors.engineerOverallRemarks?.message ||
+                          "Overall remarks are required for a rejected receipt."}
+                      </div>
+                    )}
                   </div>
 
-                  {/* REVIEWED BY */}
-
-                  <div className="form-field">
-                    <label>
-                      Reviewed By
-                      <span className="red">*</span>
-                    </label>
-
-                    <select
-                      name="reviewedBy"
-                      value={reviewData.reviewedBy}
-                      onChange={handleReviewChange}
-                      className="form-control"
+                  <div
+                    className={styles.decisionSummary}
+                    aria-live="polite"
+                  >
+                    <span className={styles.summaryLabel}>
+                      Final Receipt Decision
+                    </span>
+                    <strong
+                      className={`${styles.finalDecision} ${
+                        finalReceiptDecision === "Accepted"
+                          ? styles.finalDecisionAccepted
+                          : finalReceiptDecision === "Rejected"
+                            ? styles.finalDecisionRejected
+                            : finalReceiptDecision === "Partially Accepted"
+                              ? styles.finalDecisionPartial
+                              : styles.finalDecisionPending
+                      }`}
                     >
-                      <option value="">Select Engineer</option>
+                      {finalReceiptDecision}
+                    </strong>
 
-                      <option>Engineer 1</option>
+                    <dl className={styles.decisionCounts}>
+                      <div>
+                        <dt>Accepted Items</dt>
+                        <dd>{decisionCounts.Accepted}</dd>
+                      </div>
+                      <div>
+                        <dt>Partially Accepted Items</dt>
+                        <dd>{decisionCounts["Partially Accepted"]}</dd>
+                      </div>
+                      <div>
+                        <dt>Rejected Items</dt>
+                        <dd>{decisionCounts.Rejected}</dd>
+                      </div>
+                      <div>
+                        <dt>Total Verified Quantity</dt>
+                        <dd>{verifiedQuantitySummary}</dd>
+                      </div>
+                    </dl>
 
-                      <option>Engineer 2</option>
-                    </select>
-                  </div>
-
-                  {/* REVIEW DATE */}
-
-                  <div className="form-field">
-                    <label>
-                      Review Date
-                      <span className="red">*</span>
-                    </label>
-
-                    <input
-                      type="date"
-                      name="reviewDate"
-                      value={reviewData.reviewDate}
-                      onChange={handleReviewChange}
-                      className="form-control"
-                    />
+                    {!isEngineerReviewComplete && isEngineerReviewMode && (
+                      <p className={styles.pendingReviewHint}>
+                        Complete the verified quantity and decision for every
+                        material item to submit the review.
+                      </p>
+                    )}
                   </div>
                 </div>
-              </>
+              </section>
             )}
 
             {/* =================================================
@@ -1566,33 +1970,19 @@ export default function MaterialReceiptsForm() {
             ================================================= */}
 
             <div className="form-post-buttons">
-              {isEditMode ? (
-                <>
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={isImporting}
-                  >
-                    ✓ Accept
-                  </button>
+              {isEngineerReviewMode && (
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={
+                    !isEngineerReviewComplete || isOverallRemarksMissing
+                  }
+                >
+                  Submit Decision
+                </button>
+              )}
 
-                  <button
-                    type="button"
-                    className="btn btn-danger"
-                    disabled={isImporting}
-                    onClick={() => {
-                      setReviewData((prev) => ({
-                        ...prev,
-                        acceptedRejected: "Rejected"
-                      }));
-
-                      alert("Material Receipt marked as rejected.");
-                    }}
-                  >
-                    ✕ Reject
-                  </button>
-                </>
-              ) : (
+              {(isContractorCreateMode || isContractorEditMode) && (
                 <>
                   <button
                     type="button"
@@ -1607,7 +1997,10 @@ export default function MaterialReceiptsForm() {
                     type="submit"
                     className="btn btn-primary"
                     disabled={
-                      isImporting || isCreateChecklistUnavailable || isSaving
+                      isImporting ||
+                      (isContractorCreateMode &&
+                        isCreateChecklistUnavailable) ||
+                      isSaving
                     }
                   >
                     {savingAction === "SUBMITTED" ? "SUBMITTING..." : "SUBMIT"}

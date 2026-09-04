@@ -45,7 +45,10 @@ const optionalMaterialRowSchema = z.object({
   size: normalizedString,
   unit: normalizedString,
   quantity: normalizedString,
-  remarks: normalizedString
+  remarks: normalizedString,
+  verifiedQuantity: normalizedString,
+  engineerDecision: normalizedString,
+  engineerRemarks: normalizedString
 });
 
 const requiredMaterialRowSchema =
@@ -101,8 +104,11 @@ const isCompleteMaterialRow = (row) => {
   );
 };
 
-export const createMaterialReceiptSchema = (isEditMode) =>
-  z.object({
+export const createMaterialReceiptSchema = (mode) => {
+  const isContractorCreateMode = mode === "CONTRACTOR_CREATE";
+  const isEngineerReviewMode = mode === "ENGINEER_REVIEW";
+
+  return z.object({
     project: requiredString("Project is required"),
     section: normalizedString,
     contract: requiredString("Contract is required"),
@@ -115,9 +121,8 @@ export const createMaterialReceiptSchema = (isEditMode) =>
       "Date of Delivery is required"
     ),
     remarks: normalizedString,
-    materialRows: isEditMode
-      ? z.array(optionalMaterialRowSchema)
-      : z
+    materialRows: isContractorCreateMode
+      ? z
           .array(requiredMaterialRowSchema)
           .refine(
             (rows) =>
@@ -128,6 +133,75 @@ export const createMaterialReceiptSchema = (isEditMode) =>
                 "At least one complete material detail is required.",
               path: ["root"]
             }
-          ),
-    documents: createDocumentsSchema(isEditMode)
+          )
+      : z.array(optionalMaterialRowSchema),
+    documents: createDocumentsSchema(!isContractorCreateMode),
+    engineerOverallRemarks: normalizedString
+  }).superRefine((formData, context) => {
+    if (!isEngineerReviewMode) {
+      return;
+    }
+
+    formData.materialRows.forEach((row, index) => {
+      const verifiedQuantityText = row.verifiedQuantity.trim();
+      const receivedQuantity = Number(row.quantity);
+      const verifiedQuantity = Number(verifiedQuantityText);
+
+      if (!verifiedQuantityText) {
+        context.addIssue({
+          code: "custom",
+          path: ["materialRows", index, "verifiedQuantity"],
+          message: "Verified quantity is required."
+        });
+      } else if (!Number.isFinite(verifiedQuantity)) {
+        context.addIssue({
+          code: "custom",
+          path: ["materialRows", index, "verifiedQuantity"],
+          message: "Enter a valid verified quantity."
+        });
+      } else if (verifiedQuantity < 0) {
+        context.addIssue({
+          code: "custom",
+          path: ["materialRows", index, "verifiedQuantity"],
+          message: "Verified quantity cannot be negative."
+        });
+      } else if (
+        Number.isFinite(receivedQuantity) &&
+        verifiedQuantity > receivedQuantity
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["materialRows", index, "verifiedQuantity"],
+          message: "Verified quantity cannot exceed quantity received."
+        });
+      }
+
+      if (
+        !["Accepted", "Partially Accepted", "Rejected"].includes(
+          row.engineerDecision
+        )
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["materialRows", index, "engineerDecision"],
+          message: "Item decision is required."
+        });
+      }
+    });
+
+    const hasRejectedItem = formData.materialRows.some(
+      (row) => row.engineerDecision === "Rejected"
+    );
+
+    if (
+      hasRejectedItem &&
+      !formData.engineerOverallRemarks.trim()
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["engineerOverallRemarks"],
+        message: "Overall remarks are required for a rejected receipt."
+      });
+    }
   });
+};

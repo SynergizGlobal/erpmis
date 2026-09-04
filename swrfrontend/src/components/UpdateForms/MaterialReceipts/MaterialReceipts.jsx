@@ -266,6 +266,9 @@ export default function MaterialReceipts() {
       {
         state: {
           receipt,
+          receiptItems: receipts.filter(
+            (item) => item.receipt_id === receipt.receipt_id
+          ),
         },
       }
     );
