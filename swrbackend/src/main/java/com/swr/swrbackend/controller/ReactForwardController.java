@@ -92,6 +92,8 @@ public class ReactForwardController {
         "/designFileType",
         "/purposeOfSubmission",
         "/designExecutives",
+        "/approvalMatrix",
+        "/organizationdepartment",
 
         /* ===================== Reference Forms : Execution & Monitoring ===================== */
         "/structureType",
@@ -107,6 +109,7 @@ public class ReactForwardController {
         
 
         /* ===================== Reference Forms : Land Acquisition ===================== */
+        "/laLandType",
         "/laCategory",
         "/laSubCategory",
         "/laStatus",
