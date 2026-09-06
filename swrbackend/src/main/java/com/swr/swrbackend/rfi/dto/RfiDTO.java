@@ -20,11 +20,17 @@ public interface RfiDTO {
 
     String getStructure();
     
+    String getComponent();
+    
+    String getElement();
+    
     String getChainageFrom();
     
     String getChainageTo();
     
     String getLayer();
+    
+    String getLocation();
     
     String getIsRfiRequired();
 
@@ -49,8 +55,6 @@ public interface RfiDTO {
     String getNameOfRepresentative();
 
     String getRfiCategory();
-
-    String getRfiRequired();
 
     String getConWorkStatus();
 

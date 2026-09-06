@@ -4,8 +4,6 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import './Inspection.css';
 import DropdownPortal from '../DropdownPortal/DropdownPortal';
 import axios from 'axios';
-import { getAllOfflineInspections, removeOfflineInspection, clearOfflineEnclosures, getOfflineEnclosures } from '../../../utils/offlineStorage';
-import { generateOfflineInspectionPdf } from "../../../utils/pdfGenerate";
 import ReactDOM from "react-dom";
 import Select from "react-select";
 import { PDFDocument } from "pdf-lib"
@@ -28,7 +26,6 @@ const Inspection = () => {
 	const navigate = useNavigate();
 	const [data, setData] = useState([]);
 	const [confirmPopupData, setConfirmPopupData] = useState(null);
-	const [completedOfflineInspections, setCompletedOfflineInspections] = useState({});
 	const [isDataLoading,setIsDataLoading] = useState(false);
 	const [showUploadPopup, setShowUploadPopup] = useState(false);
 	const [showUploadPopupAttachDocs, setShowUploadPopupAttachDocs] = useState(false);
@@ -1053,13 +1050,7 @@ const Inspection = () => {
 	};
 	
 
-	
-	
 
-	useEffect(() => {
-		const stored = JSON.parse(localStorage.getItem("completedOfflineInspections") || "{}");
-		setCompletedOfflineInspections(stored);
-	}, [data]);
 
 	useEffect(() => {
 		const handleClickOutside = (e) => {
@@ -1076,11 +1067,7 @@ const Inspection = () => {
 	}, []);
 
 
-	const generateUniqueTxnId = () => {
-		const timestamp = Date.now();
-		const randomSuffix = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
-		return `${timestamp}${randomSuffix}`;
-	};
+
 
 	const handleUploadTestReport = async () => {
 		if (!selectedRfi) {
@@ -1419,104 +1406,7 @@ const handleSelectPerson = (e) => {
 		}
 	};
 	
-	
-	
-	
-	
 
-	function showConfirmationModal(message) {
-		return new Promise((resolve) => {
-			// Create modal elements
-			const modal = document.createElement("div");
-			modal.style.position = "fixed";
-			modal.style.top = "0";
-			modal.style.left = "0";
-			modal.style.width = "100%";
-			modal.style.height = "100%";
-			modal.style.backgroundColor = "rgba(0,0,0,0.5)";
-			modal.style.display = "flex";
-			modal.style.alignItems = "center";
-			modal.style.justifyContent = "center";
-			modal.style.zIndex = "9999";
-
-			const popup = document.createElement("div");
-			popup.style.backgroundColor = "#fff";
-			popup.style.padding = "20px";
-			popup.style.borderRadius = "8px";
-			popup.style.width = "500px";
-			popup.style.textAlign = "left";
-
-			const checkbox = document.createElement("input");
-			checkbox.type = "checkbox";
-			checkbox.id = "confirmationCheck";
-
-			const label = document.createElement("label");
-			label.htmlFor = "confirmationCheck";
-			label.innerText = message;
-			label.style.marginLeft = "10px";
-
-			const btnDiv = document.createElement("div");
-			btnDiv.style.marginTop = "20px";
-			btnDiv.style.textAlign = "right";
-
-			const btnOk = document.createElement("button");
-			btnOk.innerText = "Confirm";
-			btnOk.disabled = true;
-			btnOk.style.marginRight = "10px";
-
-			const btnCancel = document.createElement("button");
-			btnCancel.innerText = "Cancel";
-
-			btnDiv.appendChild(btnOk);
-			btnDiv.appendChild(btnCancel);
-			popup.appendChild(checkbox);
-			popup.appendChild(label);
-			popup.appendChild(btnDiv);
-			modal.appendChild(popup);
-			document.body.appendChild(modal);
-
-			checkbox.addEventListener("change", () => {
-				btnOk.disabled = !checkbox.checked;
-			});
-
-			btnOk.addEventListener("click", () => {
-				document.body.removeChild(modal);
-				resolve(true);
-			});
-
-			btnCancel.addEventListener("click", () => {
-				document.body.removeChild(modal);
-				resolve(false);
-			});
-		});
-	}
-
-
-
-	function dataURLtoFile(dataUrl, filename) {
-		if (!dataUrl || typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) {
-			console.warn("?? Invalid data URL, skipping:", dataUrl);
-			return null;
-		}
-
-		try {
-			const arr = dataUrl.split(",");
-			const mimeMatch = arr[0].match(/:(.*?);/);
-			const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
-			const bstr = atob(arr[1]);
-			let n = bstr.length;
-			const u8arr = new Uint8Array(n);
-
-			while (n--) {
-				u8arr[n] = bstr.charCodeAt(n);
-			}
-
-			return new File([u8arr], filename, { type: mime });
-		} catch (error) {
-			console.error("? Failed to convert dataURL to File:", error);
-			return null;
-		}
-	}
 
 	const handleClosePopPupAttachement = () => {
 		setShowUploadPopupAttachDocs(false);
@@ -1591,76 +1481,89 @@ const handleSelectPerson = (e) => {
 	};
 
 	const RfiDescCell = ({ value }) => {
-		const [showPopup, setShowPopup] = useState(false);
-		const [isOverflowing, setIsOverflowing] = useState(false);
-		const textRef = useRef(null);
+	    const [showPopup, setShowPopup] = useState(false);
+	    const [isOverflowing, setIsOverflowing] = useState(false);
+	    const textRef = useRef(null);
 
-		useEffect(() => {
-			const el = textRef.current;
-			if (!el) return;
+	    useEffect(() => {
+	        const el = textRef.current;
+	        if (!el) return;
 
-			const check = () => {
-				setIsOverflowing(el.scrollWidth > el.clientWidth);
-			};
+	        const checkOverflow = () => {
+	            setIsOverflowing(el.scrollWidth > el.clientWidth);
+	        };
 
-			// initial check (after render)
-			requestAnimationFrame(check);
+	        checkOverflow();
 
-			// observe size changes
-			const observer = new ResizeObserver(check);
-			observer.observe(el);
+	        const observer = new ResizeObserver(checkOverflow);
+	        observer.observe(el);
 
-			return () => observer.disconnect();
-		}, [value]);
+	        window.addEventListener("resize", checkOverflow);
 
-		if (!value) return null;
+	        return () => {
+	            observer.disconnect();
+	            window.removeEventListener("resize", checkOverflow);
+	        };
+	    }, [value]);
 
-		return (
-			<>
-				<div className="rfi-desc-cell" style={{ display: "flex", gap: "2px" }}>
-					<span ref={textRef} className="truncate-text">
-						{value}
-					</span>
+	    if (!value) return null;
 
-					{isOverflowing && (
-						<span
-							className="view-more-text"
-							onClick={() => setShowPopup(true)}
-							style={{ whiteSpace: "nowrap", cursor: "pointer" }}
-						>
-							more
-						</span>
-					)}
-				</div>
+	    return (
+	        <>
+	            <div className="rfi-desc-cell">
+	                <span
+	                    ref={textRef}
+	                    className="truncate-text"
+	                >
+	                    {value}
+	                </span>
 
-				{showPopup &&
-					ReactDOM.createPortal(
-						<div className="popup-modal-rfi-loglist bg-black bg-opacity-50 z-50">
-							<div className="popup-modal-inner bg-white rounded-xl shadow-lg p-4 max-w-md w-full">
-								<h2 className="text-lg font-semibold mb-2">
-									RFI Description
-								</h2>
+	                {isOverflowing && (
+	                    <button
+	                        type="button"
+	                        className="view-more-text"
+	                        onClick={(e) => {
+	                            e.preventDefault();
+	                            e.stopPropagation();
+	                            setShowPopup(true);
+	                        }}
+	                    >
+	                        more
+	                    </button>
+	                )}
+	            </div>
 
-								<p className="text-gray-700 whitespace-pre-wrap">
-									{value}
-								</p>
+	            {showPopup &&
+	                ReactDOM.createPortal(
+	                    <div
+	                        className="popup-modal-rfi-description"
+	                        onClick={() => setShowPopup(false)}
+	                    >
+	                        <div
+	                            className="popup-modal-rfi-description-inner"
+	                            onClick={(e) => e.stopPropagation()}
+	                        >
+	                            <h2>RFI Description</h2>
 
-								<div className="d-flex justify-content-end">
-									<button
-										onClick={() => setShowPopup(false)}
-										className="btn btn-white"
-									>
-										Close
-									</button>
-								</div>
-							</div>
-						</div>,
-						document.querySelector(".dashboard")
-					)}
-			</>
-		);
+	                            <p>
+	                                {value}
+	                            </p>
+
+	                            <div className="popup-description-close">
+	                                <button
+	                                    type="button"
+	                                    onClick={() => setShowPopup(false)}
+	                                >
+	                                    Close
+	                                </button>
+	                            </div>
+	                        </div>
+	                    </div>,
+	                    document.body
+	                )}
+	        </>
+	    );
 	};
-
 
 	const columns = useMemo(() => [
 	    {
@@ -1768,17 +1671,18 @@ const handleSelectPerson = (e) => {
 									setDropdownInfo({ rowId: null, targetRef: null });
 								}}
 							>
-							{row.original.isRfiRequired?.toUpperCase() !== "NO" && (
+							{row.original.isRfiRequired?.toUpperCase() !== "NO" &&
+							 row.original.inspectionMode?.toUpperCase() !== "OFFLINE" && (
 							    <button
 							        onClick={() => {
 							            console.log("Full Row Data:", row.original);
-							            console.log("Row Date:", row.original.dateOfInspection);
-							            console.log("Row Time:", row.original.timeOfInspection);
 
-							            if (!isInspectionTimeValid(
-							                row.original.dateOfInspection,
-							                row.original.timeOfInspection
-							            )) {
+							            if (
+							                !isInspectionTimeValid(
+							                    row.original.dateOfInspection,
+							                    row.original.timeOfInspection
+							                )
+							            ) {
 							                alert(
 							                    "Inspection cannot be started before the scheduled date and time."
 							                );
@@ -1797,104 +1701,127 @@ const handleSelectPerson = (e) => {
 							        Start Inspection Online
 							    </button>
 							)}
+							
+							
+							{row.original.inspectionMode?.toUpperCase() !== "ONLINE" && (
+							    <button
+							        onClick={() => {
+							            const r = row.original;
 
-								<button
-									onClick={() => {
+							            if (
+							                deptFK !== "engg" &&
+							                r.isRfiRequired?.toLowerCase() === "no"
+							            ) {
+							                alert(
+							                    "Inspection is already escalated to Engineer. No Further Inspection allowed."
+							                );
+							                return;
+							            }
 
-										const r = row.original;
-										if (
-										    deptFK !== "engg" &&
-										    r.isRfiRequired?.toLowerCase() === "no"
-										) {
-										    alert("Inspection is already escalated to Engineer. No Further Inspection allowed.");
-										    return;
-										}
+							            if (deptFK !== "engg") {
+							                if (
+							                    !isInspectionTimeValid(
+							                        r.dateOfInspection,
+							                        r.timeOfInspection
+							                    )
+							                ) {
+							                    alert(
+							                        "Inspection cannot be started before the scheduled date and time."
+							                    );
+							                    return;
+							                }
+							            }
 
-										if (deptFK !== "engg") {
+							            if (r.status === "INSPECTION_DONE") {
+							                alert(
+							                    "Inspection is already closed. Further inspection not allowed."
+							                );
+							                return;
+							            }
 
-										    // 1) Scheduled time check
-										    if (!isInspectionTimeValid(r.dateOfInspection, r.timeOfInspection)) {
-										        alert("Inspection cannot be started before the scheduled date and time.");
-										        return;
-										    }
+							            if (r.status === "VALIDATION_PENDING") {
+							                alert(
+							                    "Inspection is under validation process. Further inspection not allowed."
+							                );
+							                return;
+							            }
 
-										}
+							            if (deptFK === "engg") {
+							                if (r.status === "INSPECTED_BY_AE") {
+							                    alert(
+							                        "Inspection Submitted. Further inspection not allowed."
+							                    );
+							                    return;
+							                }
 
-									
+							                const allowedStatuses = [
+							                    "INSPECTED_BY_CON",
+							                    "AE_INSP_PENDING",
+							                    "AE_INSP_ONGOING",
+							                    "UPDATED",
+							                    "RESCHEDULED",
+							                    "REASSIGNED",
+							                    "UNDER_ENGG_RECTIFICATION"
+							                ];
 
-										// 2) Common conditions
-										if (r.status === "INSPECTION_DONE") {
-											alert("Inspection is already closed. Further inspection not allowed.");
-											return;
-										}
-										if (r.status === "VALIDATION_PENDING") {
-											alert("Inspection is under validation process. Further inspection not allowed.");
-											return;
-										}
+							                if (!allowedStatuses.includes(r.status)) {
+							                    alert(
+							                        "Inspection not allowed until Contractor completes inspection."
+							                    );
+							                    return;
+							                }
 
+							            } else {
+							                if (r.status === "INSPECTED_BY_CON") {
+							                    alert(
+							                        "Inspection Submitted. Further inspection not allowed."
+							                    );
+							                    return;
+							                }
 
-										// 3) ENGINEERING CHECK (AE/Client)
-										if (deptFK === "engg") {
+							                const allowedStatuses = [
+							                    "CREATED",
+							                    "CON_INSP_ONGOING",
+							                    "UPDATED",
+							                    "RESCHEDULED",
+							                    "REASSIGNED"
+							                ];
 
-											if (r.status === "INSPECTED_BY_AE") {
-												alert("Inspection Submitted. Further inspection not allowed.");
-												return;
-											}
+							                if (!allowedStatuses.includes(r.status)) {
+							                    alert(
+							                        "Inspection Submitted. Further inspection not allowed."
+							                    );
+							                    return;
+							                }
+							            }
 
-											const allowedStatuses = [
-												"INSPECTED_BY_CON",
-												"AE_INSP_PENDING",
-												"AE_INSP_ONGOING",
-												"UPDATED",
-												"RESCHEDULED",
-												"REASSIGNED",
-												"UNDER_ENGG_RECTIFICATION"];
+							            navigate("/rfi/rfi-inspection-form", {
+							                state: {
+							                    rfi: r.id,
+							                    skipSelfie: true,
+							                    inspectionMode: "OFFLINE"
+							                }
+							            });
 
-											if (!allowedStatuses.includes(r.status)) {
-												alert("Inspection not allowed until Contractor completes inspection.");
-												return;
-											}
-										}
-
-										// 4) CONTRACTOR CHECK
-										else {
-
-											if (r.status === "INSPECTED_BY_CON") {
-												alert("Inspection Submitted. Further inspection not allowed.");
-												return;
-											}
-
-											const allowedStatuses = [
-												"CREATED",
-												"CON_INSP_ONGOING",
-												"UPDATED",
-												"RESCHEDULED",
-												"REASSIGNED"
-											];
-
-											if (!allowedStatuses.includes(r.status)) {
-												alert("Inspection Submitted. Further inspection not allowed.");
-												return;
-											}
-										}
-
-										// 5) If all conditions are satisfied ? Start Offline
-										navigate('/rfi/rfi-inspection-form', {
-										    state: {
-										        rfi: r.id,
-										        skipSelfie: true,
-										        inspectionMode: "OFFLINE"
-										    }
-										});
-
-										setOpenDropdownRow(null);
-										setDropdownInfo({ rowId: null, targetRef: null });
-									}}
-									disabled={row.original.status === "CANCELLED"}
-									style={row.original.status === "CANCELLED" ? { opacity: 0.5, cursor: "not-allowed" } : {}}
-								>
-									Start Inspection Offline
-								</button>
+							            setOpenDropdownRow(null);
+							            setDropdownInfo({
+							                rowId: null,
+							                targetRef: null
+							            });
+							        }}
+							        disabled={row.original.status === "CANCELLED"}
+							        style={
+							            row.original.status === "CANCELLED"
+							                ? {
+							                    opacity: 0.5,
+							                    cursor: "not-allowed"
+							                }
+							                : {}
+							        }
+							    >
+							        Start Inspection Offline
+							    </button>
+							)}
 
 								{row.original.approvalStatus?.toLowerCase() === 'accepted' &&  (row.original.status === "INSPECTED_BY_AE"
 									|| row.original.status === "VALIDATION_PENDING" || row.original.status === "INSPECTION_DONE"

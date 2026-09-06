@@ -14,4 +14,9 @@ public class RfiLogWrappedDTO {
     private List<ChecklistsDTO> checklistItems;  
     private List<EnclosureDTO> enclosures;
     private MeasurementDTO measurementDetails;
+    // MATERIAL category
+    private List<MaterialInspectionDetailsDTO> materialDetails;
+
+    // WORK category
+    private List<WorkInspectionDetailsDTO> workDetails;
 }

@@ -34,6 +34,7 @@ import com.swr.swrbackend.rfi.dto.InspectionSubCategoryProjection;
 import com.swr.swrbackend.rfi.dto.InspectionTypeProjection;
 import com.swr.swrbackend.rfi.dto.ItemFilterDto;
 import com.swr.swrbackend.rfi.dto.MaterialFilterDto;
+import com.swr.swrbackend.rfi.dto.MaterialInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.dto.MeasurementDTO;
 import com.swr.swrbackend.rfi.dto.PmisP6ActivityDTO;
 import com.swr.swrbackend.rfi.dto.ProjectDTO;
@@ -51,6 +52,7 @@ import com.swr.swrbackend.rfi.dto.RfiListRfiCategoryBased;
 import com.swr.swrbackend.rfi.dto.StructureFilterDto;
 import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
 import com.swr.swrbackend.rfi.dto.TaskCodeRequestDto;
+import com.swr.swrbackend.rfi.dto.WorkInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.entity.AssignExecutiveLog;
 import com.swr.swrbackend.rfi.entity.MaterialsRfi;
 import com.swr.swrbackend.rfi.entity.RFI;
@@ -496,11 +498,6 @@ public class RFIServiceImpl implements RFIService {
 	
 	
 	
-	
-	
-	
-	
-	
 	@Override
 	@Transactional(readOnly = true)
 	public RfiInspectionDetailsDTO getRfiInspectionDetails(Long id) {
@@ -512,8 +509,7 @@ public class RFIServiceImpl implements RFIService {
 	        return null;
 	    }
 
-	    RfiDTO rfi =
-	            rfiResults.get(0);
+	    RfiDTO rfi = rfiResults.get(0);
 
 	    List<DescriptionEnclosureDTO> enclosures =
 	            rfiDescriptionRepository
@@ -527,13 +523,41 @@ public class RFIServiceImpl implements RFIService {
 	            rfiAttachmentRepository
 	                    .findAttachments(id);
 
+	    List<MaterialInspectionDetailsDTO> materialDetails = null;
+	    List<WorkInspectionDetailsDTO> workDetails = null;
+
+	    if (rfi.getRfiCategory() != null) {
+
+	        if ("MATERIAL".equalsIgnoreCase(
+	                rfi.getRfiCategory()
+	        )) {
+
+	            materialDetails =
+	                    rfiRepository
+	                            .findMaterialInspectionDetails(id);
+
+	        } else if ("WORK".equalsIgnoreCase(
+	                rfi.getRfiCategory()
+	        )) {
+
+	            workDetails =
+	                    rfiRepository
+	                            .findWorkInspectionDetails(id);
+	        }
+	    }
+
 	    return new RfiInspectionDetailsDTO(
 	            rfi,
 	            enclosures,
 	            measurements,
-	            attachments
+	            attachments,
+	            materialDetails,
+	            workDetails
 	    );
 	}
+	
+	
+	
 	
 	
 	
@@ -1552,9 +1576,9 @@ public class RFIServiceImpl implements RFIService {
 	    if (category == RfiCategory.WORK) {
 	    	if(dto.getRfiRequired().equalsIgnoreCase("no")) {
 	    		rfi.setContractorSubmittedOn(LocalDateTime.now());
+	    		rfi.setInspectionMode("OFFLINE");
 	    		rfi.setStatus(EnumRfiStatus.AE_INSP_PENDING);
 	    	}
-	    	
 	    }
 
 		if (category != RfiCategory.MATERIAL) {

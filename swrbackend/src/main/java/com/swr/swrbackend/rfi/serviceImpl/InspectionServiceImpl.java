@@ -153,6 +153,9 @@ public class InspectionServiceImpl implements InspectionService {
 		if (dto.getInspectionStatus() != null) {
 			inspection.setInspectionStatus(dto.getInspectionStatus());
 		}
+		if (dto.getInspectionMode() != null) {
+			rfi.setInspectionMode(dto.getInspectionMode());
+		}
 
 		if (selfie != null && !selfie.isEmpty()) {
 			inspection.setSelfiePath(saveFile(selfie));
@@ -274,6 +277,10 @@ public class InspectionServiceImpl implements InspectionService {
 		inspection.setDateOfInspection(LocalDate.now());
 		inspection.setTimeOfInspection(LocalTime.now());
 
+		if (dto.getInspectionMode() != null) {
+			rfi.setInspectionMode(dto.getInspectionMode());
+		}
+		
 		if (dto.getLocation() != null)
 			inspection.setLocation(dto.getLocation());
 		if (dto.getChainage() != null)

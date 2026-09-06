@@ -21,6 +21,7 @@ import com.swr.swrbackend.rfi.dto.ContractFilterDto;
 import com.swr.swrbackend.rfi.dto.EnclosureDTO;
 import com.swr.swrbackend.rfi.dto.ItemFilterDto;
 import com.swr.swrbackend.rfi.dto.MaterialFilterDto;
+import com.swr.swrbackend.rfi.dto.MaterialInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.dto.MeasurementDTO;
 import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
 import com.swr.swrbackend.rfi.dto.QualitySafetyFilterDto;
@@ -31,6 +32,7 @@ import com.swr.swrbackend.rfi.dto.RfiLogFilterRequestDto;
 import com.swr.swrbackend.rfi.dto.RfiLogWrappedDTO;
 import com.swr.swrbackend.rfi.dto.StructureFilterDto;
 import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
+import com.swr.swrbackend.rfi.dto.WorkInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.repository.ChecklistDescriptionRepository;
 import com.swr.swrbackend.rfi.repository.MeasurementsRepository;
 import com.swr.swrbackend.rfi.repository.RFIEnclosureRepository;
@@ -350,6 +352,8 @@ public class RfiLogServiceImpl implements RfiLogService {
 	    List<RfiDetailsLogDTO> reportList = rfiRepository.getRfiReportDetailsRfiLog(rfiId);
 
 	    String contractor = reportList.get(0).getContractor();
+	    
+	    String rfiCategory = reportList.get(0).getRfiCategory();
 
 	    Optional<String> companyName =
 	            contractRepository.findContractCompanyNameByCreatedUser(contractor);
@@ -369,6 +373,31 @@ public class RfiLogServiceImpl implements RfiLogService {
 
 	    MeasurementDTO measurementDetails =
 	            measurementsRepository.findMeasurementByRfiId(rfiId).orElse(null);
+	    
+	    List<MaterialInspectionDetailsDTO> materialDetails = null;
+	    List<WorkInspectionDetailsDTO> workDetails = null;
+	    
+	    if (rfiCategory != null) {
+
+	        if ("MATERIAL".equalsIgnoreCase(
+	        		rfiCategory
+	        )) {
+
+	            materialDetails =
+	                    rfiRepository
+	                            .findMaterialInspectionDetails(rfiId);
+
+	        } else if ("WORK".equalsIgnoreCase(
+	        		rfiCategory
+	        )) {
+
+	            workDetails =
+	                    rfiRepository
+	                            .findWorkInspectionDetails(rfiId);
+	        }
+	    }
+	    
+	    
 
 	    if (report != null && report.getDyHodUserId() != null) {
 	        String DyHodUserName = userRepository.findUserNameByUserId(report.getDyHodUserId());
@@ -418,7 +447,8 @@ public class RfiLogServiceImpl implements RfiLogService {
 	    List<EnclosureDTO> enclosures =
 	            enclosureRepository.findEnclosuresByRfiId(rfiId);
 
-	    return new RfiLogWrappedDTO(report, checklist, enclosures, measurementDetails);
+	    return new RfiLogWrappedDTO(report, checklist, enclosures, measurementDetails,materialDetails,
+	            workDetails);
 	}
 
 	

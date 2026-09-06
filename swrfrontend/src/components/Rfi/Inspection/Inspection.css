@@ -225,30 +225,6 @@ check-list-btn button {
   border-radius: 3px;
 }
 
-.rfi-desc-cell {
-	display: flex;
-	align-items: center;
-	gap: 5px;
-}
-
-.truncate-text {
-  display: inline-block;
-  max-width: 100%;   /* important */
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  vertical-align: bottom;
-}
-
-.view-more-text {
-	color: #0d6efd;
-	cursor: pointer;
-	font-size: 13px;
-}
-
-.view-more-text:hover {
-	text-decoration: underline;
-}
 
 .close-btn {
 	position: absolute;
@@ -287,4 +263,88 @@ check-list-btn button {
 }
 .section-heading {
     text-align: center;
+}
+
+.rfi-desc-cell {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    gap: 2px;
+}
+
+.rfi-desc-cell .truncate-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+    max-width: none;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.rfi-desc-cell .view-more-text {
+    flex: 0 0 auto;
+    display: inline-block;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #0d6efd;
+    cursor: pointer;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.rfi-desc-cell .view-more-text:hover {
+    text-decoration: underline;
+}
+
+.popup-modal-rfi-description {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 999999;
+}
+
+.popup-modal-rfi-description-inner {
+    width: 500px;
+    max-width: 90vw;
+    max-height: 80vh;
+    overflow-y: auto;
+    background: #fff;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 5px 25px rgba(0, 0, 0, 0.3);
+}
+
+.popup-modal-rfi-description-inner h2 {
+    margin-top: 0;
+    margin-bottom: 15px;
+}
+
+.popup-modal-rfi-description-inner p {
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: break-word;
+}
+
+.popup-description-close {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 15px;
+}
+
+.popup-description-close button {
+    background: rgb(19, 35, 74);
+    color: #fff;
+    border: none;
+    border-radius: 3px;
+    padding: 5px 12px;
+    cursor: pointer;
 }

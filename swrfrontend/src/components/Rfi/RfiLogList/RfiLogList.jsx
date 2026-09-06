@@ -23,6 +23,8 @@ export default function RfiLogList() {
     const [checklistItems, setChecklistItems] = useState([]);
     const [enclosures, setEnclosures] = useState([]);
     const [Measurement, setMeasurement] = useState([]);
+	const [workDetails, setWorkDetails] = useState([]);
+	const [materialDetails, setMaterialDetails] = useState([]);
 
 
     const [isDataLoading, setIsDataLoading] = useState(false);
@@ -838,73 +840,91 @@ export default function RfiLogList() {
     );
 
 
-    const NotesCell = ({ value }) => {
-        const [showPopup, setShowPopup] = useState(false);
-        const [isOverflowing, setIsOverflowing] = useState(false);
-        const textRef = useRef(null);
+	const NotesCell = ({ value }) => {
+	    const [showPopup, setShowPopup] = useState(false);
+	    const [isOverflowing, setIsOverflowing] = useState(false);
+	    const textRef = useRef(null);
 
-        useEffect(() => {
-            const el = textRef.current;
-            if (!el) return;
+	    useEffect(() => {
+	        const el = textRef.current;
+	        if (!el) return;
 
-            const check = () => {
-                setIsOverflowing(el.scrollWidth > el.clientWidth);
-            };
+	        const check = () => {
+	            setIsOverflowing(el.scrollWidth > el.clientWidth);
+	        };
 
-            requestAnimationFrame(check);
+	        check();
 
-            const observer = new ResizeObserver(check);
-            observer.observe(el);
+	        const observer = new ResizeObserver(check);
+	        observer.observe(el);
 
-            return () => observer.disconnect();
-        }, [value]);
+	        window.addEventListener("resize", check);
 
-        if (!value) return null;
+	        return () => {
+	            observer.disconnect();
+	            window.removeEventListener("resize", check);
+	        };
+	    }, [value]);
 
-        const modalContent = (
-            <div className="popup-modal-rfi-loglist bg-black bg-opacity-50 z-50">
-                <div className="popup-modal-inner bg-white rounded-xl shadow-lg p-4 max-w-md w-full">
-                    <h2 className="text-lg font-semibold mb-2">Notes</h2>
-                    <p className="text-gray-700 whitespace-pre-wrap">{value}</p>
-                    <div className='d-flex justify-content-end'>
-                        <button
-                            onClick={() => setShowPopup(false)}
-                            className="btn btn-white"
-                        >
-                            Close
-                        </button>
-                    </div>
-                </div>
-            </div>
-        );
+	    if (!value) return null;
 
-        return (
-            <>
-                <div className="rfi-desc-cell" style={{ display: "flex", gap: "2px" }}>
-                    <span ref={textRef} className="truncate-text">
-                        {value}
-                    </span>
+	    return (
+	        <>
+	            <div className="rfi-desc-cell">
+	                <span
+	                    ref={textRef}
+	                    className="truncate-text"
+	                >
+	                    {value}
+	                </span>
 
-                    {isOverflowing && (
-                        <span
-                            className="view-more-text"
-                            onClick={() => setShowPopup(true)}
-                            style={{ whiteSpace: "nowrap", cursor: "pointer" }}
-                        >
-                            more
-                        </span>
-                    )}
-                </div>
+	                {isOverflowing && (
+	                    <button
+	                        type="button"
+	                        className="view-more-text"
+	                        onClick={(e) => {
+	                            e.preventDefault();
+	                            e.stopPropagation();
+	                            setShowPopup(true);
+	                        }}
+	                    >
+	                        more
+	                    </button>
+	                )}
+	            </div>
 
-                {showPopup &&
-                    ReactDOM.createPortal(
-                        modalContent,
-                        document.querySelector(".dashboard")
-                    )}
-            </>
-        );
-    };
+	            {showPopup &&
+	                ReactDOM.createPortal(
+	                    <div
+	                        className="popup-modal-rfi-loglist"
+	                        onClick={() => setShowPopup(false)}
+	                    >
+	                        <div
+	                            className="popup-modal-inner"
+	                            onClick={(e) => e.stopPropagation()}
+	                        >
+	                            <h2>Notes</h2>
 
+	                            <p style={{ whiteSpace: "pre-wrap" }}>
+	                                {value}
+	                            </p>
+
+	                            <div className="d-flex justify-content-end">
+	                                <button
+	                                    type="button"
+	                                    onClick={() => setShowPopup(false)}
+	                                    className="btn btn-white"
+	                                >
+	                                    Close
+	                                </button>
+	                            </div>
+	                        </div>
+	                    </div>,
+	                    document.body
+	                )}
+	        </>
+	    );
+	};
 
 
     const getExtension = (filename) => {
@@ -1216,7 +1236,7 @@ const generatePDF = async (
         );
 
         doc.text(
-            "West Central Railway",
+            "South Western Railway",
             pageWidth / 2,
             y,
             {
@@ -1341,7 +1361,7 @@ const generatePDF = async (
 
                     {
                         content:
-                            "Client:\nWest Central Railway",
+                            "Client:\nSouth Western Railway",
 
                         styles: {
                             fontStyle: "bold"
@@ -3248,6 +3268,8 @@ const generatePDF = async (
                 setChecklistItems(data.checklistItems);
                 setEnclosures(data.enclosures);
                 setMeasurement(data.measurementDetails);
+				setWorkDetails(data.workDetails || []);
+				setMaterialDetails(data.materialDetails || []);
             })
             .catch((err) => console.error(err));
     };
@@ -3311,7 +3333,11 @@ const generatePDF = async (
         {
             Header: 'RFI Sent To',
             columns: [
-                { Header: 'Contractor Representative', accessor: 'nameOfRepresentative' },
+				{
+				    Header: 'Contractor Representative',
+				    accessor: 'nameOfRepresentative',
+				    Cell: ({ value }) => value || 'NA'
+				},
                 { Header: "Employer's Engineer", accessor: 'person', Cell: ({ value }) => value || '-' }
             ]
         },
@@ -4053,7 +4079,7 @@ const generatePDF = async (
                                 {isDataLoading ? (
                                     <tr>
                                         <td
-                                            colSpan={columns.length + 2}
+                                            colSpan={columns.length + 3}
                                             className="message-cell"
                                         >
                                             <i className="fa fa-spinner fa-spin"></i> Loading...
@@ -4098,14 +4124,14 @@ const generatePDF = async (
                     {selectedInspection && (
                         <div className="popup-overlay" onClick={() => setSelectedInspection(null)}>
                             <div className="popup-content" id="printable-area" onClick={(e) => e.stopPropagation()}>
-                                <h3>RFI Details Preview</h3>
-                                <div className="d-flex justify-center">
-                                    <h3 style={{ gridColumn: 'span 1' }}>Request For Inspection (RFI)</h3>
-                                </div>
+							<div style={{ textAlign: "center" }}>
+							    <h3>RFI Details Preview</h3>
+							    <h3>Request For Inspection (RFI)</h3>
+							</div>
                                 <div className="form-row" style={{ display: 'flex', justifyContent: 'space-between' }}>
                                     <div className="form-fields">
                                         <label>Client:</label>
-                                        <p>West Central Railway</p>
+                                        <p>South Western Railway</p>
                                     </div>
                                     <div style={{ textAlign: 'right' }}>
                                         <label style={{ color: '#636363' }}>RFI Status:</label>
@@ -4168,32 +4194,89 @@ const generatePDF = async (
                                         <p>{selectedInspection.contractId}</p>
                                     </div>
 
-                                    <div className="form-fields">
-                                        <label>Structure Type:</label>
-                                        <p>{selectedInspection.structureType}</p>
-                                    </div>
-                                    <div className="form-fields">
-                                        <label>Structure:</label>
-                                        <p>{selectedInspection.structure}</p>
-                                    </div>
+									{selectedInspection.rfiCategory?.toUpperCase() === "MATERIAL" && (
+									    <>
+									        <div className="form-fields">
+									            <label>Item:</label>
+									            <p>{selectedInspection.item}</p>
+									        </div>
 
-                                    <div className="form-fields">
-                                        <label>Component:</label>
-                                        <p>{selectedInspection.component}</p>
-                                    </div>
-                                    <div className="form-fields">
-                                        <label>Element:</label>
-                                        <p>{selectedInspection.element}</p>
-                                    </div>
-                                    <div className="form-fields">
-                                        <label>Activity:</label>
-                                        <p>{selectedInspection.activity}</p>
-                                    </div>
+									        <div className="form-fields">
+									            <label>Materials:</label>
+									            <p>{selectedInspection.material}</p>
+									        </div>
+
+									        <div className="form-fields">
+									            <label>Structure Type:</label>
+									            <p>{selectedInspection.structureType}</p>
+									        </div>
+									    </>
+									)}	
+									{selectedInspection.rfiCategory?.toUpperCase() !== "MATERIAL" && (
+									    <>
+									        <div className="form-fields">
+									            <label>Structure Type:</label>
+									            <p>{selectedInspection.structureType}</p>
+									        </div>
+
+									        <div className="form-fields">
+									            <label>Structure:</label>
+									            <p>{selectedInspection.structure}</p>
+									        </div>
+									    </>
+									)}
+
+									{selectedInspection.rfiCategory?.toUpperCase() === "WORK" && (
+									    <>
+									        <div className="form-fields">
+									            <label>Component:</label>
+									            <p>{selectedInspection.component}</p>
+									        </div>
+
+									        <div className="form-fields">
+									            <label>Element:</label>
+									            <p>{selectedInspection.element}</p>
+									        </div>
+
+									        <div className="form-fields">
+									            <label>Activity:</label>
+									            <p>{selectedInspection.activity}</p>
+									        </div>
+									    </>
+									)}
+									{selectedInspection.rfiCategory?.toUpperCase() === "WORK" &&
+									    ["earthwork", "blanketing"].includes(
+									        (selectedInspection.structureType || "")
+									            .replace(/\s+/g, "")
+									            .toLowerCase()
+									    ) && (
+									        <>
+									            <div className="form-fields">
+									                <label>Chainage From:</label>
+									                <p>{selectedInspection.chainageFrom || "---"}</p>
+									            </div>
+
+									            <div className="form-fields">
+									                <label>Chainage To:</label>
+									                <p>{selectedInspection.chainageTo || "---"}</p>
+									            </div>
+
+									            <div className="form-fields">
+									                <label>Layer:</label>
+									                <p>{selectedInspection.layer || "---"}</p>
+									            </div>
+									        </>
+									    )}
 
                                     <div className="form-fields">
                                         <label>Rfi Description:</label>
                                         <p>{selectedInspection.rfiDescription}</p>
                                     </div>
+									
+									<div className="form-fields">
+									    <label>Rfi Category:</label>
+									    <p>{selectedInspection.rfiCategory}</p>
+									</div>
 
                                     <div className="form-fields">
                                         <label>Type of Rfi:</label>
@@ -4291,12 +4374,83 @@ const generatePDF = async (
                                             <p>{selectedInspection.engineerRemarks}</p>
                                         </div>
                                     )}
-
-
-
-
-
                                 </div >
+								
+								{/* WORK DETAILS */}
+								{selectedInspection.rfiCategory?.toUpperCase() === "WORK" &&
+								    workDetails &&
+								    workDetails.length > 0 && (
+
+								        <div className="previewTable-section">
+
+								            <h3>Work Details</h3>
+
+								            <div className="measurements-table-prev">
+
+								                <table>
+								                    <thead>
+								                        <tr>
+								                            <th>Activity Name</th>
+								                            <th>Unit</th>
+								                            <th>Scope</th>
+								                            <th>Completed Till Date</th>
+								                            <th>Inspection Quantity</th>
+								                        </tr>
+								                    </thead>
+
+								                    <tbody>
+								                        {workDetails.map((work, index) => (
+								                            <tr key={index}>
+								                                <td>{work.activityName ?? "---"}</td>
+								                                <td>{work.unit ?? "---"}</td>
+								                                <td>{work.scope ?? "---"}</td>
+								                                <td>{work.completedTillDate ?? "---"}</td>
+								                                <td>{work.inspectionQuantity ?? "---"}</td>
+								                            </tr>
+								                        ))}
+								                    </tbody>
+
+								                </table>
+
+								            </div>
+
+								        </div>
+								)}
+
+								{/* MATERIAL DETAILS */}
+								{selectedInspection.rfiCategory?.toUpperCase() === "MATERIAL" &&
+								    materialDetails &&
+								    materialDetails.length > 0 && (
+
+								        <div className="previewTable-section">
+
+								            <h3>Material Details</h3>
+
+								            <div className="measurements-table-prev">
+
+								                <table>
+								                    <thead>
+								                        <tr>
+								                            <th>Material</th>
+								                            <th>Inspection Quantity</th>
+								                        </tr>
+								                    </thead>
+
+								                    <tbody>
+								                        {materialDetails.map((material, index) => (
+								                            <tr key={index}>
+								                                <td>{material.material ?? "---"}</td>
+								                                <td>{material.inspectionQuantity ?? "---"}</td>
+								                            </tr>
+								                        ))}
+								                    </tbody>
+
+								                </table>
+
+								            </div>
+
+								        </div>
+								)}
 
                                 {Measurement && (<div className='previewTable-section'>
                                     <h3> Measurement Details</h3>

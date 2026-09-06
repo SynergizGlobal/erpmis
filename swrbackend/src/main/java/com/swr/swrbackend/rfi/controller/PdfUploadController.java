@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -161,125 +162,474 @@ public class PdfUploadController {
     }    
 
 
+//    @PostMapping("rfi/uploadPdf/Engg")
+//    public ResponseEntity<String> uploadPdfEngineer(
+//            @RequestParam("inspectionStatus") String inspectionStatus,
+//            @RequestParam("engineerRemarks") String engRemarks,
+//            @RequestParam("pdf") MultipartFile pdfFile,
+//            @RequestParam("rfiId") String rfiId
+//    ) throws IOException {
+//
+//        if (pdfFile.isEmpty()) {
+//            return ResponseEntity.badRequest().body("Generated PDF is empty.");
+//        }
+//
+//        Long longRfiId = Long.parseLong(rfiId);
+//        Optional<RFI> rfiOpt = rfiRepository.findById(longRfiId);
+//        if (rfiOpt.isEmpty()) {
+//            return ResponseEntity.badRequest().body("RFI Not Found!");
+//        }
+//
+//        RFI rfi = rfiOpt.get();
+//
+//
+//        String txnId = rfi.getTxn_id();
+//        File pdfDir = new File(pdfStoragePath);
+//        if (!pdfDir.exists()) pdfDir.mkdirs();
+//
+//        File contractorPdf = new File(pdfDir, "signed_" + txnId + ".pdf");
+//        if (!contractorPdf.exists()) {
+//            return ResponseEntity.badRequest().body("Contractor signed PDF not found!");
+//        }
+//        
+//        String engineerSubmittedOn = LocalDateTime.now()
+//                .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+//        
+//        
+//
+//        File finalPdf = new File(pdfDir, "signed_" + txnId + "_temp.pdf");
+//
+//        try (PDDocument contractorDoc = PDDocument.load(contractorPdf);
+//             PDDocument engineerDoc = PDDocument.load(pdfFile.getInputStream());
+//             PDDocument newDoc = new PDDocument()) {
+//
+//            PDPage firstPage = contractorDoc.getPage(0);
+//            PDPage importedPage = newDoc.importPage(firstPage);
+//            
+//
+//            float pageHeight = importedPage.getMediaBox().getHeight();
+//            
+//            float x = 465;
+//            float y = pageHeight - 225;
+//
+//            
+//            PDFont tickFont = PDType1Font.HELVETICA_BOLD;
+//            PDFont remarkFont = PDType1Font.HELVETICA;
+//
+//            try (PDPageContentStream content = new PDPageContentStream(
+//                    newDoc, importedPage, PDPageContentStream.AppendMode.APPEND, true, true)) {
+//
+//
+//                content.setFont(tickFont, 12);
+//
+//             //  Coordinate Map (easy to maintain)
+//                Map<String, float[]> coords = new HashMap<>();
+//                coords.put("Accepted", new float[]{53, 343});
+//                coords.put("Rejected", new float[]{353, 343});
+//                coords.put("Remarks", new float[]{53, 299}); 
+//
+//
+//                //  Draw tick/cross using lines (no font needed)
+//                if ("Accepted".equalsIgnoreCase(inspectionStatus)) {
+//                    float[] pos = coords.get("Accepted");
+//                    drawTickMark(content, pos[0], pos[1]);
+//                } else if ("Rejected".equalsIgnoreCase(inspectionStatus)) {
+//                    float[] pos = coords.get("Rejected");
+//                    drawTickMark(content, pos[0], pos[1]);
+//                }
+//
+//                content.setFont(remarkFont, 10);
+//                content.beginText();
+//                content.newLineAtOffset(x, y);
+//                content.showText(engineerSubmittedOn);
+//                content.endText();
+//
+//
+//
+//
+//                //  Engineer Remarks
+//                if (engRemarks != null && !engRemarks.isBlank()) {
+//                    content.setFont(remarkFont, 10);
+//                    float[] remarkPos = coords.get("Remarks");
+//                    float startX = remarkPos[0];
+//                    float startY = remarkPos[1];
+//                    float maxWidth = 480;
+//                    float lineHeight = 12;
+//                    List<String> lines = wrapText(engRemarks, maxWidth, remarkFont, 10);
+//                    for (String line : lines) {
+//                        content.beginText();
+//                        content.newLineAtOffset(startX, startY);
+//                        content.showText(line);
+//                        content.endText();
+//                        startY -= lineHeight;
+//                    }
+//                }
+//            }
+//
+//            // 2️ Add remaining pages from engineer PDF
+//            for (int i = 1; i < engineerDoc.getNumberOfPages(); i++) {
+//                PDPage page = engineerDoc.getPage(i);
+//                newDoc.importPage(page);
+//            }
+//
+//            newDoc.save(finalPdf);
+//
+//        } catch (Exception e) {
+//            e.printStackTrace();
+//            return ResponseEntity.status(500).body("Error updating PDF: " + e.getMessage());
+//        }
+//
+//        return ResponseEntity.ok("Engineer signed PDF saved successfully: " + finalPdf.getAbsolutePath());
+//    }
+    
+    
     @PostMapping("rfi/uploadPdf/Engg")
     public ResponseEntity<String> uploadPdfEngineer(
+
             @RequestParam("inspectionStatus") String inspectionStatus,
             @RequestParam("engineerRemarks") String engRemarks,
             @RequestParam("pdf") MultipartFile pdfFile,
             @RequestParam("rfiId") String rfiId
+
     ) throws IOException {
 
-        if (pdfFile.isEmpty()) {
-            return ResponseEntity.badRequest().body("Generated PDF is empty.");
+        if (pdfFile == null || pdfFile.isEmpty()) {
+            return ResponseEntity
+                    .badRequest()
+                    .body("Generated PDF is empty.");
         }
 
-        Long longRfiId = Long.parseLong(rfiId);
-        Optional<RFI> rfiOpt = rfiRepository.findById(longRfiId);
+        Long longRfiId;
+
+        try {
+            longRfiId = Long.parseLong(rfiId);
+        } catch (NumberFormatException e) {
+            return ResponseEntity
+                    .badRequest()
+                    .body("Invalid RFI ID: " + rfiId);
+        }
+
+        Optional<RFI> rfiOpt =
+                rfiRepository.findById(longRfiId);
+
         if (rfiOpt.isEmpty()) {
-            return ResponseEntity.badRequest().body("RFI Not Found!");
+            return ResponseEntity
+                    .badRequest()
+                    .body("RFI Not Found!");
         }
 
         RFI rfi = rfiOpt.get();
 
+        String rfiRequired = rfi.getRfiRequired();
+
+        boolean directEngineerSubmission =
+                "NO".equalsIgnoreCase(
+                        rfiRequired != null
+                                ? rfiRequired.trim()
+                                : ""
+                );
+
+        File pdfDir = new File(pdfStoragePath);
+
+        if (!pdfDir.exists() && !pdfDir.mkdirs()) {
+            return ResponseEntity
+                    .status(500)
+                    .body("Unable to create PDF storage directory.");
+        }
+
+        /*
+         * Only explicit NO is direct Engineer submission.
+         * YES / NULL / EMPTY / OTHER use Contractor flow.
+         */
+        if (directEngineerSubmission) {
+
+            long timestamp =
+                    System.currentTimeMillis();
+
+            int randomSuffix =
+                    ThreadLocalRandom.current()
+                            .nextInt(0, 1000);
+
+            String txnId =
+                    String.valueOf(timestamp)
+                            + String.format(
+                                    "%03d",
+                                    randomSuffix
+                            );
+
+            int updatedRows =
+                    rfiRepository.updateTxnId(
+                            longRfiId,
+                            txnId
+                    );
+
+            if (updatedRows == 0) {
+                return ResponseEntity
+                        .status(500)
+                        .body(
+                                "Unable to save Transaction ID for RFI."
+                        );
+            }
+
+            rfi.setTxn_id(txnId);
+
+            File finalPdf =
+                    new File(
+                            pdfDir,
+                            "signed_" +
+                                    txnId +
+                                    "_temp.pdf"
+                    );
+
+            try {
+                pdfFile.transferTo(finalPdf);
+            } catch (Exception e) {
+                return ResponseEntity
+                        .status(500)
+                        .body(
+                                "Error saving Engineer PDF: "
+                                        + e.getMessage()
+                        );
+            }
+
+            return ResponseEntity.ok(
+                    "Engineer PDF uploaded successfully: "
+                            + finalPdf.getAbsolutePath()
+            );
+        }
 
         String txnId = rfi.getTxn_id();
-        File pdfDir = new File(pdfStoragePath);
-        if (!pdfDir.exists()) pdfDir.mkdirs();
 
-        File contractorPdf = new File(pdfDir, "signed_" + txnId + ".pdf");
-        if (!contractorPdf.exists()) {
-            return ResponseEntity.badRequest().body("Contractor signed PDF not found!");
+        if (txnId == null || txnId.isBlank()) {
+            return ResponseEntity
+                    .badRequest()
+                    .body("Transaction ID not found for RFI.");
         }
-        
-        String engineerSubmittedOn = LocalDateTime.now()
-                .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
-        
-        
 
-        File finalPdf = new File(pdfDir, "signed_" + txnId + "_temp.pdf");
+        File finalPdf =
+                new File(
+                        pdfDir,
+                        "signed_" +
+                                txnId +
+                                "_temp.pdf"
+                );
 
-        try (PDDocument contractorDoc = PDDocument.load(contractorPdf);
-             PDDocument engineerDoc = PDDocument.load(pdfFile.getInputStream());
-             PDDocument newDoc = new PDDocument()) {
+        File contractorPdf =
+                new File(
+                        pdfDir,
+                        "signed_" +
+                                txnId +
+                                ".pdf"
+                );
 
-            PDPage firstPage = contractorDoc.getPage(0);
-            PDPage importedPage = newDoc.importPage(firstPage);
-            
+        if (!contractorPdf.exists()) {
+            return ResponseEntity
+                    .badRequest()
+                    .body("Contractor signed PDF not found!");
+        }
 
-            float pageHeight = importedPage.getMediaBox().getHeight();
-            
+        String engineerSubmittedOn =
+                LocalDateTime.now()
+                        .format(
+                                DateTimeFormatter.ofPattern(
+                                        "dd/MM/yyyy HH:mm"
+                                )
+                        );
+
+        try (
+                PDDocument contractorDoc =
+                        PDDocument.load(contractorPdf);
+
+                PDDocument engineerDoc =
+                        PDDocument.load(
+                                pdfFile.getInputStream()
+                        );
+
+                PDDocument newDoc =
+                        new PDDocument()
+        ) {
+
+            PDPage firstPage =
+                    contractorDoc.getPage(0);
+
+            PDPage importedPage =
+                    newDoc.importPage(firstPage);
+
+            float pageHeight =
+                    importedPage
+                            .getMediaBox()
+                            .getHeight();
+
             float x = 465;
             float y = pageHeight - 225;
 
-            
-            PDFont tickFont = PDType1Font.HELVETICA_BOLD;
-            PDFont remarkFont = PDType1Font.HELVETICA;
+            PDFont tickFont =
+                    PDType1Font.HELVETICA_BOLD;
 
-            try (PDPageContentStream content = new PDPageContentStream(
-                    newDoc, importedPage, PDPageContentStream.AppendMode.APPEND, true, true)) {
+            PDFont remarkFont =
+                    PDType1Font.HELVETICA;
 
+            try (
+                    PDPageContentStream content =
+                            new PDPageContentStream(
+                                    newDoc,
+                                    importedPage,
+                                    PDPageContentStream.AppendMode.APPEND,
+                                    true,
+                                    true
+                            )
+            ) {
 
-                content.setFont(tickFont, 12);
+                Map<String, float[]> coords =
+                        new HashMap<>();
 
-             //  Coordinate Map (easy to maintain)
-                Map<String, float[]> coords = new HashMap<>();
-                coords.put("Accepted", new float[]{53, 343});
-                coords.put("Rejected", new float[]{353, 343});
-                coords.put("Remarks", new float[]{53, 299}); 
+                coords.put(
+                        "Accepted",
+                        new float[]{53, 343}
+                );
 
+                coords.put(
+                        "Rejected",
+                        new float[]{353, 343}
+                );
 
-                //  Draw tick/cross using lines (no font needed)
-                if ("Accepted".equalsIgnoreCase(inspectionStatus)) {
-                    float[] pos = coords.get("Accepted");
-                    drawTickMark(content, pos[0], pos[1]);
-                } else if ("Rejected".equalsIgnoreCase(inspectionStatus)) {
-                    float[] pos = coords.get("Rejected");
-                    drawTickMark(content, pos[0], pos[1]);
+                coords.put(
+                        "Remarks",
+                        new float[]{53, 299}
+                );
+
+                content.setFont(
+                        tickFont,
+                        12
+                );
+
+                if (
+                        "Accepted".equalsIgnoreCase(
+                                inspectionStatus
+                        )
+                ) {
+
+                    float[] pos =
+                            coords.get("Accepted");
+
+                    drawTickMark(
+                            content,
+                            pos[0],
+                            pos[1]
+                    );
+
+                } else if (
+                        "Rejected".equalsIgnoreCase(
+                                inspectionStatus
+                        )
+                ) {
+
+                    float[] pos =
+                            coords.get("Rejected");
+
+                    drawTickMark(
+                            content,
+                            pos[0],
+                            pos[1]
+                    );
                 }
 
-                content.setFont(remarkFont, 10);
+                content.setFont(
+                        remarkFont,
+                        10
+                );
+
                 content.beginText();
-                content.newLineAtOffset(x, y);
-                content.showText(engineerSubmittedOn);
+
+                content.newLineAtOffset(
+                        x,
+                        y
+                );
+
+                content.showText(
+                        engineerSubmittedOn
+                );
+
                 content.endText();
 
+                if (
+                        engRemarks != null
+                                && !engRemarks.isBlank()
+                ) {
 
+                    content.setFont(
+                            remarkFont,
+                            10
+                    );
 
+                    float[] remarkPos =
+                            coords.get("Remarks");
 
-                //  Engineer Remarks
-                if (engRemarks != null && !engRemarks.isBlank()) {
-                    content.setFont(remarkFont, 10);
-                    float[] remarkPos = coords.get("Remarks");
-                    float startX = remarkPos[0];
-                    float startY = remarkPos[1];
+                    float startX =
+                            remarkPos[0];
+
+                    float startY =
+                            remarkPos[1];
+
                     float maxWidth = 480;
                     float lineHeight = 12;
-                    List<String> lines = wrapText(engRemarks, maxWidth, remarkFont, 10);
+
+                    List<String> lines =
+                            wrapText(
+                                    engRemarks,
+                                    maxWidth,
+                                    remarkFont,
+                                    10
+                            );
+
                     for (String line : lines) {
+
                         content.beginText();
-                        content.newLineAtOffset(startX, startY);
+
+                        content.newLineAtOffset(
+                                startX,
+                                startY
+                        );
+
                         content.showText(line);
+
                         content.endText();
+
                         startY -= lineHeight;
                     }
                 }
             }
 
-            // 2️ Add remaining pages from engineer PDF
-            for (int i = 1; i < engineerDoc.getNumberOfPages(); i++) {
-                PDPage page = engineerDoc.getPage(i);
+            for (
+                    int i = 1;
+                    i < engineerDoc.getNumberOfPages();
+                    i++
+            ) {
+
+                PDPage page =
+                        engineerDoc.getPage(i);
+
                 newDoc.importPage(page);
             }
 
             newDoc.save(finalPdf);
 
         } catch (Exception e) {
-            e.printStackTrace();
-            return ResponseEntity.status(500).body("Error updating PDF: " + e.getMessage());
+
+            return ResponseEntity
+                    .status(500)
+                    .body(
+                            "Error updating PDF: "
+                                    + e.getMessage()
+                    );
         }
 
-        return ResponseEntity.ok("Engineer signed PDF saved successfully: " + finalPdf.getAbsolutePath());
+        return ResponseEntity.ok(
+                "Engineer signed PDF saved successfully: "
+                        + finalPdf.getAbsolutePath()
+        );
     }
+
 
   
 }

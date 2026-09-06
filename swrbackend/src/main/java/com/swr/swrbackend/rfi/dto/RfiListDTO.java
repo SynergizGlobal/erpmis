@@ -16,6 +16,8 @@ public interface RfiListDTO {
     
     String getIsRfiRequired();
 
+    String getInspectionMode();
+    
     Integer getItem();
 
     String getMaterials();

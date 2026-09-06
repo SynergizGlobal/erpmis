@@ -128,51 +128,35 @@
 .reset-button:hover {
   background-color: #c9302c;
 }
-.popup-modal-rfi-loglist{
-	position: fixed;
-	width: 100%;
-	height: 100%;
-	z-index: 10;
-	
-}
-.popup-modal-rfi-loglist .popup-modal-inner{
-	position: relative;
-	top: 50%;
-	left: 50%;
-	transform: translate(-50%, -50%);
-	width: 80%;
-	text-overflow: break-word;
-	white-space: pre-wrap;	
-	word-break: break-word;   
-	overflow-wrap: break-word; 
-}
+
 .justify-content-end{
 	justify-content: flex-end;
 }
 
 
 .rfi-table-container .popup-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0,0,0,0.5);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 999;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0,0,0,0.5);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 999999 !important;
 }
 
 .rfi-table-container .popup-content {
-  background: #fff;
-  padding: 20px;
-  max-height: 90vh;
-  overflow-y: auto;
-  border-radius: 8px;
-  width: 90%;
-  max-width: 100%;
-  position: relative;
+    position: relative;
+    z-index: 1000000;
+    background: #fff;
+    padding: 20px;
+    max-height: 90vh;
+    overflow-y: auto;
+    border-radius: 8px;
+    width: 90%;
+    max-width: 100%;
 }
 .rfi-table-container .preview-image {
   width: 100px;
@@ -235,6 +219,7 @@
   padding: 10px 15px;
   border-radius: 8px 8px 0 0;  
   font-size: 16px;
+  text-align: center;
 }
 
 .previewTable-section table {
@@ -263,6 +248,10 @@
 }
 .previewTable-section tr:nth-child(odd) {
   background-color: #ffffff;
+}
+.previewTable-section p {
+  text-align: center;
+  margin: 10px 0;
 }
 
 
@@ -296,31 +285,6 @@
   border-radius: 3px;
 }
 
-
-.rfi-notes-cell {
-	display: flex;
-	align-items: center;
-	gap: 5px;
-}
-
-.truncate-text {
-  display: inline-block;
-  max-width: 100%;   
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  vertical-align: bottom;
-}
-
-.view-more-text {
-	color: #0d6efd;
-	cursor: pointer;
-	font-size: 13px;
-}
-
-.view-more-text:hover {
-	text-decoration: underline;
-}
 .inspection-comparison-preview {
 	display: flex;
 	gap: 25px;
@@ -378,4 +342,62 @@
 }
 .section-heading {
     text-align: center;
+}
+
+.rfi-desc-cell {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    gap: 2px !important;
+}
+
+.rfi-desc-cell .truncate-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.rfi-desc-cell .view-more-text {
+    flex: 0 0 auto;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #0d6efd;
+    cursor: pointer;
+    font-size: 13px;
+    background: none;
+    border: none;
+    white-space: nowrap;
+}
+
+.rfi-desc-cell .view-more-text:hover {
+    text-decoration: underline;
+}
+
+.popup-modal-rfi-loglist {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: rgba(0, 0, 0, 0.5) !important;
+    z-index: 999999 !important;
+}
+
+.popup-modal-rfi-loglist .popup-modal-inner {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    transform: none !important;
+    width: 500px !important;
+    max-width: 90vw !important;
+    max-height: 80vh !important;
+    overflow-y: auto;
+    background: #fff;
+    padding: 20px;
+    border-radius: 12px;
 }

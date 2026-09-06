@@ -143,8 +143,10 @@ export default function InspectionForm() {
 	const [supportingFiles, setSupportingFiles] = useState([]);
 	const [rectifyMessage, setRectifyMessage] = useState("");
 	const [isTestReportUploaded, setIsTestReportUploaded]=useState(false);
+	const [materialDetails, setMaterialDetails] = useState([]);
+	const [workDetails, setWorkDetails] = useState([]);
+	const [errors, setErrors] = useState({});
 
-	
 	const [testInSiteOrLab, setTestInSiteOrLab] = useState("");
 	
 	const isRfiRequired = rfiData?.isRfiRequired;
@@ -218,6 +220,9 @@ export default function InspectionForm() {
 	        setChainage(
 	            rfi.chainage || ""
 	        );
+			
+			setInspectionMode(rfi.inspectionMode || navigationInspectionMode || "");
+
 
 	        /* =========================
 	           ATTACHMENTS
@@ -652,6 +657,8 @@ export default function InspectionForm() {
 	            setChainage(
 	                rfi.chainage || ""
 	            );
+				
+				setInspectionMode(rfi.inspectionMode || navigationInspectionMode || "");
 
 	            /* =========================
 	               ATTACHMENTS
@@ -856,6 +863,36 @@ export default function InspectionForm() {
 
 	                setMeasurements([]);
 	            }
+				
+				// =========================
+				// MATERIAL / WORK DETAILS
+				// =========================
+
+				if (rfi.rfiCategory === "MATERIAL") {
+
+				    setMaterialDetails(
+				        Array.isArray(data.materialDetails)
+				            ? data.materialDetails
+				            : []
+				    );
+
+				    setWorkDetails([]);
+
+				} else if (rfi.rfiCategory === "WORK") {
+
+				    setWorkDetails(
+				        Array.isArray(data.workDetails)
+				            ? data.workDetails
+				            : []
+				    );
+
+				    setMaterialDetails([]);
+
+				} else {
+
+				    setMaterialDetails([]);
+				    setWorkDetails([]);
+				}
 
 
 	            /* =========================
@@ -917,16 +954,6 @@ export default function InspectionForm() {
 	            setEnclosuresData(
 	                formattedEnclosures
 	            );
-
-
-	            /* =========================
-	               ENCLOSURE STATES (checklist completion)
-	               Only "Open" (action) enclosures have checklists.
-	               Load each one's checklist via fetchChecklistDataFromApi
-	               so enclosureStates matches what the checklist modal itself
-	               would produce, and validateEnclosures sees the real
-	               contractor/engineer completion status on reload.
-	            ========================= */
 
 	            const openEnclosures = enclosuresList.filter(
 	                (enc) => (enc.action || "").toUpperCase() === "OPEN"
@@ -1387,208 +1414,7 @@ export default function InspectionForm() {
 
 
 
-	const handleUploadSubmit = async (row, file) => {
 
-	    // IMPORTANT:
-	    // enclosureId = master enclosure ID
-	    // fileId = uploaded rfi_enclosure row ID, so DO NOT use fileId here
-	    const enclosureId = row.enclosureId;
-	    const rfiDescriptionId = row.rfiDescriptionId;
-
-	    if (!enclosureId) {
-	        alert("Enclosure ID is missing.");
-	        return;
-	    }
-
-	    if (!rfiDescriptionId) {
-	        alert("RFI Description ID is missing.");
-	        return;
-	    }
-
-	    const maxSize = 100 * 1024 * 1024;
-
-	    // =========================
-	    // FILE SIZE VALIDATION
-	    // =========================
-
-	    if (file.size > maxSize) {
-	        alert(
-	            "File is too large. Maximum allowed size is 100 MB."
-	        );
-	        return;
-	    }
-
-	    // =========================
-	    // FILE EXTENSION VALIDATION
-	    // =========================
-
-	    const ext = file.name
-	        .split(".")
-	        .pop()
-	        .toLowerCase();
-
-	    const blockedExt = [
-	        "xlsx",
-	        "xls",
-	        "csv",
-	        "doc",
-	        "docx"
-	    ];
-
-	    if (blockedExt.includes(ext)) {
-	        alert(
-	            "Excel & Word files are not allowed. Please upload PDF files only."
-	        );
-	        return;
-	    }
-
-	    // =========================
-	    // PDF VALIDATION
-	    // =========================
-
-	    if (ext === "pdf") {
-
-	        const isEncrypted =
-	            await checkPdfEncrypted(file);
-
-	        if (isEncrypted) {
-	            alert(
-	                "Encrypted PDF is not allowed. Please upload a normal PDF."
-	            );
-	            return;
-	        }
-	    }
-
-	    // =========================
-	    // OFFLINE HANDLING
-	    // =========================
-
-	    if (!navigator.onLine) {
-
-	        const offlineEnclosure = {
-	            enclosureId: enclosureId,
-	            rfiDescriptionId: rfiDescriptionId,
-	            file: file
-	        };
-
-	        await saveOfflineEnclosure(
-	            rfiData.id,
-	            offlineEnclosure
-	        );
-
-	        setEnclosureStates((prev) => ({
-	            ...prev,
-	            [row.uniqueKey]: {
-	                ...prev[row.uniqueKey],
-	                uploadedFile: file
-	            }
-	        }));
-
-	        setUploadPopup(null);
-
-	        return;
-	    }
-
-	    // =========================
-	    // FORM DATA
-	    // =========================
-
-	    const formData = new FormData();
-
-	    formData.append(
-	        "rfiId",
-	        rfiData.id
-	    );
-
-	    formData.append(
-	        "file",
-	        file
-	    );
-
-	    // Master enclosure ID
-	    formData.append(
-	        "enclosureName",
-	        enclosureId
-	    );
-
-	    // RFI description ID
-	    formData.append(
-	        "rfiDescription",
-	        rfiDescriptionId
-	    );
-
-	    try {
-
-	        const res = await fetch(
-	            `${API_BASE_URL}/rfi/upload`,
-	            {
-	                method: "POST",
-	                body: formData,
-	                credentials: "include"
-	            }
-	        );
-
-	        const text = await res.text();
-
-	        if (!res.ok) {
-
-	            console.error(
-	                "Upload failed:",
-	                text
-	            );
-
-	            alert(
-	                `Upload failed: ${text}`
-	            );
-
-	            return;
-	        }
-
-
-
-	        setEnclosureStates((prev) => ({
-	            ...prev,
-	            [row.uniqueKey]: {
-	                ...prev[row.uniqueKey],
-	                uploadedFile: prev[row.uniqueKey]?.uploadedFile
-	                    ? [
-	                        ...(Array.isArray(
-	                            prev[row.uniqueKey].uploadedFile
-	                        )
-	                            ? prev[row.uniqueKey].uploadedFile
-	                            : [
-	                                prev[row.uniqueKey].uploadedFile
-	                            ]),
-	                        file
-	                    ]
-	                    : [file]
-	            }
-	        }));
-
-	        alert(
-	            "Enclosure File uploaded successfully."
-	        );
-
-
-	        await fetchRfiDataUpdateState(
-	            rfiData.id
-	        );
-
-	        setUploadPopup(null);
-
-	    } catch (err) {
-
-	        console.error(
-	            "Upload failed:",
-	            err
-	        );
-
-	        alert(
-	            "Upload failed: " +
-	            err.message
-	        );
-	    }
-	};
 
 
 	const [measurements, setMeasurements] = useState([
@@ -1648,10 +1474,445 @@ export default function InspectionForm() {
 		});
 	};
 
+	
+	
 
+	
+	
+	const refreshEnclosuresOnly = async (rfiId) => {
+	    try {
 
-	const [errors, setErrors] = useState({});
+	        const res = await fetch(
+	            `${API_BASE_URL}/rfi/rfi-details/${rfiId}`,
+	            {
+	                method: "GET",
+	                credentials: "include",
+	            }
+	        );
 
+	        if (!res.ok) {
+	            throw new Error(
+	                "Failed to refresh enclosure data"
+	            );
+	        }
+
+	        const data = await res.json();
+
+	        const freshEnclosures =
+	            data?.enclosures || [];
+
+	        // ========================================================
+	        // IMPORTANT
+	        // Convert API enclosure response into the SAME structure
+	        // that the table already expects.
+	        // ========================================================
+
+	        const normalizedEnclosures =
+	            freshEnclosures.map((enclosure) => {
+
+	                const uniqueKey =
+	                    `${enclosure.rfiDescriptionId}-${enclosure.enclosureId}`;
+
+	                return {
+	                    ...enclosure,
+
+	                    // Frontend fields
+	                    uniqueKey,
+
+	                    enclosure:
+	                        enclosure.encloserName ||
+	                        enclosure.enclosure ||
+	                        "",
+
+	                    fileId:
+	                        enclosure.enclosureUploadedFileId ??
+	                        null,
+
+	                    filePath:
+	                        enclosure.enclosureUploadedFile ??
+	                        null,
+
+	                    serverAction:
+	                        String(
+	                            enclosure.action || "UPLOAD"
+	                        ).toUpperCase()
+	                };
+	            });
+
+	        // ========================================================
+	        // Update table data
+	        // ========================================================
+
+	        setEnclosuresData(
+	            normalizedEnclosures
+	        );
+
+	        // ========================================================
+	        // Update enclosureStates
+	        // ========================================================
+
+	        setEnclosureStates((prev) => {
+
+	            const updated = { ...prev };
+
+	            normalizedEnclosures.forEach(
+	                (enclosure) => {
+
+	                    const existingState =
+	                        prev[enclosure.uniqueKey] || {};
+
+	                    updated[enclosure.uniqueKey] = {
+	                        ...existingState,
+
+	                        fileId:
+	                            enclosure.fileId,
+
+	                        filePath:
+	                            enclosure.filePath,
+
+	                        serverAction:
+	                            enclosure.serverAction
+	                    };
+	                }
+	            );
+
+	            return updated;
+	        });
+
+	        return normalizedEnclosures;
+
+	    } catch (error) {
+
+	        console.error(
+	            "Error refreshing enclosure data:",
+	            error
+	        );
+
+	        throw error;
+	    }
+	};
+	
+	
+	
+	const handleUploadSubmit = async (row, file) => {
+
+	    const enclosureId = row.enclosureId;
+	    const rfiDescriptionId = row.rfiDescriptionId;
+
+	    // =========================
+	    // BASIC VALIDATION
+	    // =========================
+
+	    if (!enclosureId) {
+	        alert("Enclosure ID is missing.");
+	        return;
+	    }
+
+	    if (!rfiDescriptionId) {
+	        alert("RFI Description ID is missing.");
+	        return;
+	    }
+
+	    if (!file) {
+	        alert("Please select a file.");
+	        return;
+	    }
+
+	    // =========================
+	    // FILE SIZE VALIDATION
+	    // =========================
+
+	    const maxSize = 100 * 1024 * 1024;
+
+	    if (file.size > maxSize) {
+	        alert(
+	            "File is too large. Maximum allowed size is 100 MB."
+	        );
+	        return;
+	    }
+
+	    // =========================
+	    // FILE EXTENSION VALIDATION
+	    // =========================
+
+	    const ext = file.name
+	        .split(".")
+	        .pop()
+	        .toLowerCase();
+
+	    const blockedExt = [
+	        "xlsx",
+	        "xls",
+	        "csv",
+	        "doc",
+	        "docx"
+	    ];
+
+	    if (blockedExt.includes(ext)) {
+
+	        alert(
+	            "Excel & Word files are not allowed. Please upload PDF files only."
+	        );
+
+	        return;
+	    }
+
+	    // =========================
+	    // PDF VALIDATION
+	    // =========================
+
+	    if (ext === "pdf") {
+
+	        const isEncrypted =
+	            await checkPdfEncrypted(file);
+
+	        if (isEncrypted) {
+
+	            alert(
+	                "Encrypted PDF is not allowed. Please upload a normal PDF."
+	            );
+
+	            return;
+	        }
+	    }
+
+	    // ============================================================
+	    // OFFLINE
+	    // ============================================================
+
+	    if (!navigator.onLine) {
+
+	        try {
+
+	            const offlineEnclosure = {
+	                enclosureId,
+	                rfiDescriptionId,
+	                file
+	            };
+
+	            await saveOfflineEnclosure(
+	                rfiData.id,
+	                offlineEnclosure
+	            );
+
+	            // Update local state immediately
+	            setEnclosureStates((prev) => ({
+	                ...prev,
+
+	                [row.uniqueKey]: {
+	                    ...prev[row.uniqueKey],
+
+	                    uploadedFile: file,
+
+	                    fileId: null,
+
+	                    filePath: file.name,
+
+	                    serverAction: "UPLOAD"
+	                }
+	            }));
+
+	            // Update table immediately
+	            setEnclosuresData((prev) =>
+	                prev.map((item) =>
+	                    item.uniqueKey === row.uniqueKey
+	                        ? {
+	                            ...item,
+
+	                            fileId: null,
+
+	                            filePath: file.name,
+
+	                            serverAction: "UPLOAD"
+	                        }
+	                        : item
+	                )
+	            );
+
+	            setUploadPopup(null);
+
+	            alert(
+	                "Enclosure file saved for offline submission."
+	            );
+
+	            return;
+
+	        } catch (err) {
+
+	            console.error(
+	                "Offline enclosure upload failed:",
+	                err
+	            );
+
+	            alert(
+	                "Failed to save enclosure file: " +
+	                (err.message || "Unknown error")
+	            );
+
+	            return;
+	        }
+	    }
+
+	    // ============================================================
+	    // ONLINE
+	    // ============================================================
+
+	    const formData = new FormData();
+
+	    formData.append(
+	        "rfiId",
+	        rfiData.id
+	    );
+
+	    formData.append(
+	        "file",
+	        file
+	    );
+
+	    formData.append(
+	        "enclosureName",
+	        enclosureId
+	    );
+
+	    formData.append(
+	        "rfiDescription",
+	        rfiDescriptionId
+	    );
+
+	    try {
+
+	        const res = await fetch(
+	            `${API_BASE_URL}/rfi/upload`,
+	            {
+	                method: "POST",
+	                body: formData,
+	                credentials: "include"
+	            }
+	        );
+
+	        const text = await res.text();
+
+	        if (!res.ok) {
+
+	            console.error(
+	                "Upload failed:",
+	                text
+	            );
+
+	            alert(
+	                `Upload failed: ${text}`
+	            );
+
+	            return;
+	        }
+
+	        // ========================================================
+	        // IMPORTANT
+	        //
+	        // Do NOT reload the complete RFI.
+	        //
+	        // Only reload the enclosure information.
+	        // ========================================================
+
+	        await refreshEnclosuresOnly(
+	            rfiData.id
+	        );
+
+	        alert(
+	            "Enclosure File uploaded successfully."
+	        );
+
+	        setUploadPopup(null);
+
+	    } catch (err) {
+
+	        console.error(
+	            "Upload failed:",
+	            err
+	        );
+
+	        alert(
+	            "Upload failed: " +
+	            (err.message || "Unknown error")
+	        );
+	    }
+	};
+	
+	
+	
+	const handleRemoveEnclosureFile = async (row) => {
+
+	    const fileId = row.fileId;
+
+	    if (!fileId) {
+
+	        alert(
+	            "Uploaded file ID not found."
+	        );
+
+	        return;
+	    }
+
+	    const confirmed = window.confirm(
+	        `Delete uploaded file under ${row.enclosure}?`
+	    );
+
+	    if (!confirmed) {
+	        return;
+	    }
+
+	    try {
+
+	        const res = await fetch(
+	            `${API_BASE_URL}/rfi/enclosure/files?enclosureUploadedFileId=${fileId}`,
+	            {
+	                method: "DELETE",
+	                credentials: "include"
+	            }
+	        );
+
+	        if (!res.ok) {
+
+	            const txt =
+	                await res.text().catch(
+	                    () => ""
+	                );
+
+	            throw new Error(
+	                txt || "Delete failed"
+	            );
+	        }
+
+	        // ========================================================
+	        // Refresh ONLY enclosure data
+	        // ========================================================
+
+	        await refreshEnclosuresOnly(
+	            rfiData.id
+	        );
+
+	        alert(
+	            "File deleted successfully."
+	        );
+
+	    } catch (err) {
+
+	        console.error(
+	            "Error deleting enclosure file:",
+	            err
+	        );
+
+	        alert(
+	            err.message ||
+	            "Error deleting file"
+	        );
+	    }
+	};
+	
+	
+	
+	
+	
 
 
 	const handleSaveDraft = async () => {
@@ -1712,6 +1973,8 @@ export default function InspectionForm() {
 	            ? (overallComments2 || '')
 	            : (overallComments || ''),
 	        supportingDescriptions,
+			inspectionMode: inspectionMode || "",
+			
 	    };
 
 	    // Explicit content type so Spring reliably deserializes this part as JSON
@@ -1730,6 +1993,9 @@ export default function InspectionForm() {
 	    if (testReportFile) {
 	        formData.append("testReport", testReportFile);
 	    }
+		
+
+		
 
 	    supportingFiles.forEach((file) => {
 	        formData.append("supportingFiles", file);
@@ -1846,6 +2112,75 @@ export default function InspectionForm() {
 	};
 	
 	
+	const validateMeasurements = () => {
+
+	    const hasValidMeasurement = measurements.some((m) => {
+
+	        if (!m.type) return false;
+
+	        const isValidNumber = (val) =>
+	            val !== null &&
+	            val !== "" &&
+	            !isNaN(val);
+
+	        const hasUnit =
+	            m.units &&
+	            m.units !== "";
+
+	        switch (m.type) {
+
+	            case "Number":
+	                return hasUnit && isValidNumber(m.No);
+
+	            case "Length":
+	                return (
+	                    hasUnit &&
+	                    isValidNumber(m.L) &&
+	                    isValidNumber(m.No)
+	                );
+
+	            case "Area":
+	                return (
+	                    hasUnit &&
+	                    isValidNumber(m.L) &&
+	                    isValidNumber(m.B) &&
+	                    isValidNumber(m.No)
+	                );
+
+	            case "Volume":
+	                return (
+	                    hasUnit &&
+	                    isValidNumber(m.L) &&
+	                    isValidNumber(m.B) &&
+	                    isValidNumber(m.H) &&
+	                    isValidNumber(m.No)
+	                );
+
+	            case "Weight":
+	                return (
+	                    hasUnit &&
+	                    isValidNumber(m.weight)
+	                );
+
+	            default:
+	                return false;
+	        }
+	    });
+
+	    if (!hasValidMeasurement) {
+
+	        setErrors(prev => ({
+	            ...prev,
+	            measurements:
+	                "Please fill at least one measurement completely"
+	        }));
+
+	        return false;
+	    }
+
+	    return true;
+	};
+	
 	
 
 	const getEnclosuresForRfi = async (rfiId) => {
@@ -1890,224 +2225,244 @@ export default function InspectionForm() {
 
 	};
 	
-	const normalizeAndMergeEnclosures = (
-	    backendEnclosures = [],
-	    enclosureStates = {}
-	) => {
+const normalizeAndMergeEnclosures = (
+    backendEnclosures = [],
+    enclosureStates = {}
+) => {
 
-	    const map = {};
+    const map = {};
 
-	    const sanitize = (value) =>
-	        typeof value === "string"
-	            ? value.trim()
-	            : "";
+    const sanitize = (value) =>
+        value !== null && value !== undefined
+            ? String(value).trim()
+            : "";
 
-	    const buildKey = (
-	        enclosureName,
-	        rfiDescription
-	    ) =>
-	        `${sanitize(enclosureName)}__${sanitize(rfiDescription)}`;
+    const buildKey = (
+        enclosureName,
+        rfiDescription
+    ) =>
+        `${sanitize(enclosureName)}__${sanitize(rfiDescription)}`;
 
-	    /* =========================
-	       BACKEND ENCLOSURES
-	    ========================= */
-	    (backendEnclosures || []).forEach(row => {
+    /* =========================
+       BACKEND ENCLOSURES
+    ========================= */
+    (backendEnclosures || []).forEach(row => {
 
-	        const enclosureName = sanitize(
-	            row.enclosureName || row.enclosure
-	        );
+        /*
+         * IMPORTANT:
+         * Backend uses `encloserName`.
+         * Do NOT use enclosureId as the enclosure name.
+         */
+        const enclosureName = sanitize(
+            row.encloserName ||
+            row.enclosureName ||
+            row.enclosure
+        );
 
-	        const rfiDescription = sanitize(
-	            row.description || row.rfiDescription
-	        );
+        const rfiDescription = sanitize(
+            row.rfiDescription ||
+            row.description
+        );
 
-	        if (!enclosureName) return;
+        if (!enclosureName) return;
 
-	        const key = buildKey(
-	            enclosureName,
-	            rfiDescription
-	        );
+        const key = buildKey(
+            enclosureName,
+            rfiDescription
+        );
 
-	        if (!map[key]) {
-	            map[key] = {
-	                enclosure: enclosureName,
-	                rfiDescription,
-	                description: rfiDescription,
-	                files: [],
-	                checklist: [],
-	                _ids: []
-	            };
-	        }
+        if (!map[key]) {
+            map[key] = {
+                enclosure: enclosureName,
+                enclosureName: enclosureName,
+                encloserName: enclosureName,
+                rfiDescription,
+                description: rfiDescription,
+                files: [],
+                checklist: [],
+                _ids: []
+            };
+        }
 
-	        /* Backend file */
-	        if (row.enclosureUploadFile) {
-	            map[key].files.push(
-	                row.enclosureUploadFile
-	            );
-	        }
+		/* Backend file */
+		const backendFile =
+		    row.enclosureUploadFile ||
+		    row.enclosureUploadedFile ||
+		    row.filePath;
 
-	        /* Backend files array (if present) */
-	        if (Array.isArray(row.files)) {
-	            row.files.forEach(file => {
-	                if (file) {
-	                    map[key].files.push(file);
-	                }
-	            });
-	        }
+		if (backendFile) {
+		    map[key].files.push(
+		        backendFile
+		    );
+		}
 
-	        /* Backend ids */
-	        if (row.id != null) {
-	            map[key]._ids.push(
-	                String(row.id)
-	            );
-	        }
+        /* Backend files array */
+        if (Array.isArray(row.files)) {
+            row.files.forEach(file => {
+                if (file) {
+                    map[key].files.push(file);
+                }
+            });
+        }
 
-	        /* Backend checklist */
-	        if (Array.isArray(row.checklist)) {
+        /* Backend ids */
+        if (row.id != null) {
+            map[key]._ids.push(
+                String(row.id)
+            );
+        }
 
-	            row.checklist.forEach(item => {
+        /* Backend checklist */
+        if (Array.isArray(row.checklist)) {
 
-	                map[key].checklist.push({
-	                    ...item,
-	                    enclosureName,
-	                    rfiDescription:
-	                        item.rfiDescription ||
-	                        rfiDescription
-	                });
+            row.checklist.forEach(item => {
 
-	            });
-	        }
-	    });
+                map[key].checklist.push({
+                    ...item,
+                    enclosureName,
+                    encloserName: enclosureName,
+                    rfiDescription:
+                        item.rfiDescription ||
+                        rfiDescription
+                });
 
-	    /* =========================
-	       LOCAL CHECKLIST STATES
-	    ========================= */
-	    Object.entries(enclosureStates || {}).forEach(
-	        ([stateKey, state]) => {
+            });
+        }
+    });
 
-	            if (!state) return;
+    /* =========================
+       LOCAL CHECKLIST STATES
+    ========================= */
+    Object.entries(enclosureStates || {}).forEach(
+        ([stateKey, state]) => {
 
-	            let enclosureName = sanitize(
-	                state.enclosureName ||
-	                state.enclosure
-	            );
+            if (!state) return;
 
-	            let rfiDescription = sanitize(
-	                state.rfiDescription
-	            );
+            let enclosureName = sanitize(
+                state.enclosureName ||
+                state.encloserName ||
+                state.enclosure
+            );
 
-	            /* derive from checklist if missing */
-	            if (
-	                !enclosureName &&
-	                Array.isArray(state.checklist) &&
-	                state.checklist.length
-	            ) {
-	                enclosureName = sanitize(
-	                    state.checklist[0].enclosureName
-	                );
-	            }
+            let rfiDescription = sanitize(
+                state.rfiDescription
+            );
 
-	            if (
-	                !rfiDescription &&
-	                Array.isArray(state.checklist) &&
-	                state.checklist.length
-	            ) {
-	                rfiDescription = sanitize(
-	                    state.checklist[0].rfiDescription
-	                );
-	            }
+            /* derive from checklist if missing */
+            if (
+                !enclosureName &&
+                Array.isArray(state.checklist) &&
+                state.checklist.length
+            ) {
+                enclosureName = sanitize(
+                    state.checklist[0].enclosureName ||
+                    state.checklist[0].encloserName
+                );
+            }
 
-	            if (!enclosureName) return;
+            if (
+                !rfiDescription &&
+                Array.isArray(state.checklist) &&
+                state.checklist.length
+            ) {
+                rfiDescription = sanitize(
+                    state.checklist[0].rfiDescription
+                );
+            }
 
-	            const key = buildKey(
-	                enclosureName,
-	                rfiDescription
-	            );
+            if (!enclosureName) return;
 
-	            if (!map[key]) {
-	                map[key] = {
-	                    enclosure: enclosureName,
-	                    rfiDescription,
-	                    description: rfiDescription,
-	                    files: [],
-	                    checklist: [],
-	                    _ids: []
-	                };
-	            }
+            const key = buildKey(
+                enclosureName,
+                rfiDescription
+            );
 
-	            /* Local uploaded files */
-	            if (state.uploadedFile) {
+            if (!map[key]) {
+                map[key] = {
+                    enclosure: enclosureName,
+                    enclosureName: enclosureName,
+                    encloserName: enclosureName,
+                    rfiDescription,
+                    description: rfiDescription,
+                    files: [],
+                    checklist: [],
+                    _ids: []
+                };
+            }
 
-	                const files = Array.isArray(
-	                    state.uploadedFile
-	                )
-	                    ? state.uploadedFile
-	                    : [state.uploadedFile];
+            /* Local uploaded files */
+            if (state.uploadedFile) {
 
-	                map[key].files.push(
-	                    ...files.filter(Boolean)
-	                );
-	            }
+                const files = Array.isArray(
+                    state.uploadedFile
+                )
+                    ? state.uploadedFile
+                    : [state.uploadedFile];
 
-	            /* Local checklist */
-	            if (Array.isArray(state.checklist)) {
+                map[key].files.push(
+                    ...files.filter(Boolean)
+                );
+            }
 
-	                state.checklist.forEach(item => {
+            /* Local checklist */
+            if (Array.isArray(state.checklist)) {
 
-	                    map[key].checklist.push({
-	                        ...item,
-	                        enclosureName,
-	                        rfiDescription:
-	                            item.rfiDescription ||
-	                            rfiDescription
-	                    });
+                state.checklist.forEach(item => {
 
-	                });
-	            }
-	        }
-	    );
+                    map[key].checklist.push({
+                        ...item,
+                        enclosureName,
+                        encloserName: enclosureName,
+                        rfiDescription:
+                            item.rfiDescription ||
+                            rfiDescription
+                    });
 
-	    /* =========================
-	       REMOVE DUPLICATES
-	    ========================= */
-		Object.values(map).forEach(item => {
+                });
+            }
+        }
+    );
 
-		    const seen = new Set();
+    /* =========================
+       REMOVE DUPLICATES
+    ========================= */
+    Object.values(map).forEach(item => {
 
-		    item.files = item.files.filter(file => {
+        const seen = new Set();
 
-		        const key =
-		            file instanceof File
-		                ? `${file.name}_${file.size}_${file.lastModified}`
-		                : String(file).trim();
+        item.files = item.files.filter(file => {
 
-		        if (seen.has(key)) {
-		            return false;
-		        }
+            const key =
+                file instanceof File
+                    ? `${file.name}_${file.size}_${file.lastModified}`
+                    : String(file).trim();
 
-		        seen.add(key);
+            if (seen.has(key)) {
+                return false;
+            }
 
-		        return true;
+            seen.add(key);
 
-		    });
+            return true;
+        });
 
-		    item._ids = [...new Set(item._ids)];
+        item._ids = [
+            ...new Set(item._ids)
+        ];
+    });
 
-		});
-
-	    /* =========================
-	       RETURN VALID ITEMS ONLY
-	    ========================= */
-	    return Object.values(map).filter(
-	        item =>
-	            item.enclosure &&
-	            (
-	                item.files.length > 0 ||
-	                item.checklist.length > 0
-	            )
-	    );
-	};
-	
+    /* =========================
+       RETURN VALID ITEMS ONLY
+    ========================= */
+    return Object.values(map).filter(
+        item =>
+            item.enclosure &&
+            (
+                item.files.length > 0 ||
+                item.checklist.length > 0
+            )
+    );
+};
 	
 	
 
@@ -2121,8 +2476,11 @@ export default function InspectionForm() {
 	        const stateKey = e.uniqueKey;
 	        const state = enclosureStates[stateKey];
 
-	        const hasFileUploaded = !!e.filePath || !!state?.file;
-
+			const hasFileUploaded =
+			    !!e.filePath ||
+			    !!state?.uploadedFile ||
+			    !!state?.file;
+				
 	        // OFFLINE inspection mode:
 	        // Every enclosure requires ONLY a file upload.
 	        if (inspectionMode === "OFFLINE") {
@@ -2368,9 +2726,36 @@ const handleSubmitInspection = async () => {
         }
     }
 
-    if ((isCon || !isReturningForRectification) && !validateStep()) return;
-    if (isCon && !validateConSideTestTypeStep()) { setIsSubmitting(false); return; }
-    if ((isCon || !isReturningForRectification) && !validateEnclosures()) return;
+	// =========================
+	// ONLINE VALIDATION
+	// =========================
+
+	if (inspectionMode !== "OFFLINE") {
+
+	    if ((isCon || !isReturningForRectification) && !validateStep()) {
+	        return;
+	    }
+
+	    if (isCon && !validateConSideTestTypeStep()) {
+	        setIsSubmitting(false);
+	        return;
+	    }
+
+	} else {
+	    if ((isCon || !isReturningForRectification) && !validateMeasurements()) {
+	        return;
+	    }
+
+	    if (isCon && !validateConSideTestTypeStep()) {
+	        setIsSubmitting(false);
+	        return;
+	    }
+	}
+
+	// Enclosures are required for both ONLINE and OFFLINE
+	if ((isCon || !isReturningForRectification) && !validateEnclosures()) {
+	    return;
+	}
     if (isSubmitting) return;
 
     if (!skipFinalConfirmation) {
@@ -2452,7 +2837,10 @@ const handleSubmitInspection = async () => {
             engineerRemarks: engineerRemarks || null,
             descriptionEnclosure: isEngg ? (overallComments2 || '') : (overallComments || ''),
             supportingDescriptions,
+			inspectionMode: inspectionMode || ""
+
         };
+		
 
         formData.append("data", JSON.stringify(inspectionPayload));
 
@@ -2504,36 +2892,59 @@ const handleSubmitInspection = async () => {
         // =========================================================
         setStepStatus("pdf", "active");
 
-        let backendEnclosures = [];
-        try {
-            backendEnclosures = await getEnclosuresForRfi(rfiData.id);
-        } catch (err) {
-            backendEnclosures = enclosuresData || [];
-        }
+		// =========================================================
+		// USE ALREADY FORMATTED RFI ENCLOSURES
+		// This contains the correct encloserName from rfi-details API.
+		// =========================================================
 
-        const safeEnclosureStates = JSON.parse(JSON.stringify(enclosureStates));
-        const merged = normalizeAndMergeEnclosures(backendEnclosures, safeEnclosureStates);
+		const backendEnclosures = Array.isArray(enclosuresData)
+		    ? enclosuresData
+		    : [];
 
-        const checklistsByEnclosure = merged.map(e => {
-            const seen = new Set();
-            const allFiles = Array.isArray(e.files) ? e.files : (e.files ? [e.files] : []);
-            const uniqueFiles = allFiles.filter(file => {
-                const key = typeof file === "string" ? file : file.name;
-                if (seen.has(key)) return false;
-                seen.add(key);
-                return true;
-            });
-            const converted = uniqueFiles.filter(Boolean).map(file => convertToPreviewUrl(file));
-            return {
-                rfiDescription: e.rfiDescription || "",
-                enclosure: e.enclosure,
-                description: e.description || "",
-                checklist: Array.isArray(e.checklist) ? e.checklist : [],
-                filePath: converted,
-                _ids: e._ids || []
-            };
-        });
+		const safeEnclosureStates =
+		    JSON.parse(JSON.stringify(enclosureStates));
 
+		const merged = normalizeAndMergeEnclosures(
+		    backendEnclosures,
+		    safeEnclosureStates
+		);
+
+		const checklistsByEnclosure = merged.map(e => {
+		    const seen = new Set();
+
+		    const allFiles = Array.isArray(e.files)
+		        ? e.files
+		        : (e.files ? [e.files] : []);
+
+		    const uniqueFiles = allFiles.filter(file => {
+		        const key =
+		            typeof file === "string"
+		                ? file
+		                : file.name;
+
+		        if (seen.has(key)) return false;
+
+		        seen.add(key);
+		        return true;
+		    });
+
+		    const converted = uniqueFiles
+		        .filter(Boolean)
+		        .map(file => convertToPreviewUrl(file));
+
+		    return {
+		        rfiDescription: e.rfiDescription || "",
+		        enclosure: e.enclosureName || e.encloserName || e.enclosure || "",
+		        enclosureName: e.enclosureName || e.encloserName || e.enclosure || "",
+		        encloserName: e.encloserName || e.enclosureName || e.enclosure || "",
+		        description: e.description || "",
+		        checklist: Array.isArray(e.checklist)
+		            ? e.checklist
+		            : [],
+		        filePath: converted,
+		        _ids: e._ids || []
+		    };
+		});
 
 
         let existingSupportingDocs = [];
@@ -2680,13 +3091,25 @@ const handleSubmitInspection = async () => {
         try {
             ({ doc, pdfGroups } = await generateInspectionPdf({
                 rfi_Id: rfiData.rfi_Id,
+				rfiCategory: rfiData?.rfiCategory || "",
+				inspectionMode: inspectionMode || "",
                 contract: rfiData.contract,
                 contractor: rfiData.createdBy,
                 contractorRep,
-                location: locationText,
+				location: rfiData?.rfiCategory === "MATERIAL"
+				                ? (rfiData?.location || "")
+				                : locationText,
                 chainage,
-                conSubmittedOn: isEngineer ? null : timestamp,
-                enggSubmittedOn: isEngineer ? timestamp : null,
+				conSubmittedOn:
+				    isEngineer
+				        ? (
+				            rfiData?.rfiCategory === "WORK" &&
+				            String(rfiData?.isRfiRequired ?? "").toLowerCase() === "no"
+				                ? rfiData?.contractorSubmittedOn
+				                : null
+				          )
+				        : timestamp,
+				enggSubmittedOn: isEngineer ? timestamp : null,
                 // ---- FIX: convert "DD-MM-YYYY HH:mm" to ISO so it doesn't render as Invalid Date ----
                 raisedOn: parseServerDateTime(rfiData.createdAt),
                 rfiDescriptionSelected: rfiData.rfiDescription,
@@ -2707,6 +3130,26 @@ const handleSubmitInspection = async () => {
                     weight: m.weight || "", units: m.units || "",
                     no: m.No, total: m.total,
                 })),
+				
+				materialDetails:
+				    rfiData?.rfiCategory === "MATERIAL"
+				        ? materialDetails.map((m) => ({
+				            material: m.material || "",
+				            inspectionQuantity: m.inspectionQuantity || "",
+				        }))
+				        : [],
+
+				workDetails:
+				    rfiData?.rfiCategory === "WORK"
+				        ? workDetails.map((w) => ({
+				            activityName: w.activityName || "",
+				            unit: w.unit || "",
+				            scope: w.scope || "",
+				            completedTillDate: w.completedTillDate || "",
+				            inspectionQuantity: w.inspectionQuantity || "",
+				        }))
+				        : [],
+						
                 engineerRemarks: engineerRemarks || "",
                 testReportFile: testReportFileData,
                 contractorRemarks: rfiData.contractorRemarks,
@@ -3172,71 +3615,224 @@ const handleSubmitInspection = async () => {
 
 
 
+	const refreshSiteImagesOnly = async (rfiId) => {
+	    try {
+
+	        const res = await fetch(
+	            `${API_BASE_URL}/rfi/rfi-details/${rfiId}`,
+	            {
+	                method: "GET",
+	                credentials: "include",
+	            }
+	        );
+
+	        if (!res.ok) {
+	            throw new Error(
+	                "Failed to refresh site images"
+	            );
+	        }
+
+	        const data = await res.json();
+
+	        const rfi = data?.rfi || {};
+
+	        // ========================================================
+	        // IMPORTANT:
+	        // Update ONLY site-image fields.
+	        //
+	        // Do NOT replace the complete rfiData object because
+	        // that can overwrite unsaved form values.
+	        // ========================================================
+
+	        setRfiData((prev) => ({
+	            ...prev,
+
+	            conSiteImgs:
+	                rfi.conSiteImgs || "",
+
+	            enggSiteImgs:
+	                rfi.enggSiteImgs || ""
+	        }));
+
+	        return {
+	            conSiteImgs:
+	                rfi.conSiteImgs || "",
+
+	            enggSiteImgs:
+	                rfi.enggSiteImgs || ""
+	        };
+
+	    } catch (error) {
+
+	        console.error(
+	            "Error refreshing site images:",
+	            error
+	        );
+
+	        throw error;
+	    }
+	};
+	
+	
 	const handleSiteImageUpload = async (file, rfiId) => {
-		if (!file) {
-			alert("Please capture or select an image before uploading.");
-			return;
-		}
-		/* =========================
-			 OFFLINE
-		  ========================= */
-		if (!navigator.onLine) {
-			await saveOfflineInspection({
-				inspectionId: inspectionId || Date.now(),
-				rfiId,
-				galleryImages: [file]
-			});
 
-			console.log(" Offline site image saved");
-			return;
-		}
+	    if (!file) {
 
-		try {
-			const formData = new FormData();
-			formData.append("siteImage", file);
-			formData.append("RfiId", rfiId);
+	        alert(
+	            "Please capture or select an image before uploading."
+	        );
 
-			const response = await fetch(`${API_BASE_URL}/rfi/inspection/uploadSiteImage`, {
-				method: "POST",
-				body: formData,
-				credentials: "include",
-			});
+	        return;
+	    }
 
-			const resultText = await response.text();
 
-			if (!response.ok) throw new Error(resultText || "Upload failed");
+	    if (!navigator.onLine) {
 
-			alert(resultText);
-			console.log("Upload result:", resultText);
+	        try {
 
-			//  Re-fetch updated inspection details
-			await fetchRfiDataUpdateState(rfiId);
+	            await saveOfflineInspection({
+	                inspectionId:
+	                    inspectionId || Date.now(),
 
-		} catch (error) {
-			console.error("Upload error:", error);
-			alert(" Failed to upload image. Please try again.");
-		}
+	                rfiId,
+
+	                galleryImages: [file]
+	            });
+
+	            console.log(
+	                "Offline site image saved"
+	            );
+
+	            return;
+
+	        } catch (error) {
+
+	            console.error(
+	                "Offline site image save failed:",
+	                error
+	            );
+
+	            alert(
+	                "Failed to save site image offline."
+	            );
+
+	            return;
+	        }
+	    }
+
+
+
+	    try {
+
+	        const formData = new FormData();
+
+	        formData.append(
+	            "siteImage",
+	            file
+	        );
+
+	        formData.append(
+	            "RfiId",
+	            rfiId
+	        );
+
+	        const response = await fetch(
+	            `${API_BASE_URL}/rfi/inspection/uploadSiteImage`,
+	            {
+	                method: "POST",
+	                body: formData,
+	                credentials: "include",
+	            }
+	        );
+
+	        const resultText =
+	            await response.text();
+
+	        if (!response.ok) {
+
+	            throw new Error(
+	                resultText || "Upload failed"
+	            );
+	        }
+
+
+
+
+
+	        await refreshSiteImagesOnly(
+	            rfiId
+	        );
+
+	        alert(
+	            resultText ||
+	            "Site image uploaded successfully."
+	        );
+
+	    } catch (error) {
+
+	        console.error(
+	            "Upload error:",
+	            error
+	        );
+
+	        alert(
+	            "Failed to upload image. Please try again."
+	        );
+	    }
 	};
+	
+	
+	const deleteSiteImage = async (
+	    imgPath,
+	    uploadedBy,
+	    rfiId
+	) => {
+
+	    if (!window.confirm("Delete this image?")) {
+	        return;
+	    }
+
+	    try {
+
+	        const response = await axios.post(
+	            `${API_BASE_URL}/rfi/delete-site-img`,
+	            null,
+	            {
+	                params: {
+	                    rfiId: rfiId,
+	                    img: imgPath,
+	                    uploadedBy: uploadedBy
+	                }
+	            }
+	        );
+
+	        const text = response.data;
 
 
 
-	const deleteSiteImage = async (imgPath, uploadedBy, rfiId) => {
-		if (!window.confirm("Delete this image?")) return;
+	        await refreshSiteImagesOnly(
+	            rfiId
+	        );
 
-		const response = await axios.post(`${API_BASE_URL}/rfi/delete-site-img`, null, {
-			params: {
-				rfiId: rfiId,
-				img: imgPath,
-				uploadedBy: uploadedBy
-			}
-		});
+	        alert(
+	            text ||
+	            "Site image deleted successfully."
+	        );
 
-		const text = response.data;
-		alert(text);
+	    } catch (error) {
 
-		await fetchRfiDataUpdateState(rfiId);
+	        console.error(
+	            "Error deleting site image:",
+	            error
+	        );
+
+	        alert(
+	            error?.response?.data ||
+	            error?.message ||
+	            "Failed to delete site image."
+	        );
+	    }
 	};
-
 
 
 
@@ -3752,7 +4348,7 @@ const handleSubmitInspection = async () => {
 
                         {step === 1 && (
                             <div className="form-step">
-                                <h2>RFI Inspection - Step 1</h2>
+                                <h2 className="inspection-step-title" >RFI Inspection - Step 1</h2>
                                 <div className="form-grid">
                                     <div className="form-left">
                                         <label>RFI ID:</label><input type="text" readOnly value={rfiData.rfi_Id} />
@@ -3842,7 +4438,7 @@ const handleSubmitInspection = async () => {
 
 						{step === 2 && (
 							<div className="form-step">
-								<h2>RFI Inspection - Step 2</h2>
+							<h2 className="inspection-step-title">RFI Inspection - Step 2</h2>
 								<div className="form-grid">
 								{inspectionMode !== "OFFLINE" && (
 								    <div className="form-left">
@@ -3918,38 +4514,42 @@ const handleSubmitInspection = async () => {
 
 
 												<div style={{ marginTop: '-20px', marginLeft: '25px' }}>
-													<label
-														style={{
-															display: 'inline-flex',
-															alignItems: 'center',
-															gap: '6px',
-															cursor: 'pointer',
-														}}
-													>
-													<img
-													    src={folderLogo}
-													    alt="Folder"
-													    className="folder-icon"
-													/>
-														<span>Choose File</span>
-														<input
-															type="file"
-															name="siteImage"
-															accept="image/*"
-															onChange={e => {
-																const file = e.target.files?.[0];
-																if (file && file.type.startsWith('image/')) {
-																	const previewUrl = URL.createObjectURL(file);
-																	setGalleryImages([file]);
-																	setSiteImage(previewUrl);
-																} else {
-																	console.warn('Invalid file selected');
-																}
-															}}
-															disabled={getDisabled()}
-															style={{ display: 'none' }}
-														/>
-													</label>
+												<label
+												    className={`upload-file-label ${getDisabled() ? 'disabled' : ''}`}
+												    style={{
+												        display: 'inline-flex',
+												        alignItems: 'center',
+												        gap: '6px',
+												        cursor: getDisabled() ? 'not-allowed' : 'pointer',
+												    }}
+												>
+												    <img
+												        src={folderLogo}
+												        alt="Folder"
+												        className="folder-icon"
+												    />
+
+												    <span>Choose File</span>
+
+												    <input
+												        type="file"
+												        name="siteImage"
+												        accept="image/*"
+												        onChange={e => {
+												            const file = e.target.files?.[0];
+
+												            if (file && file.type.startsWith('image/')) {
+												                const previewUrl = URL.createObjectURL(file);
+												                setGalleryImages([file]);
+												                setSiteImage(previewUrl);
+												            } else {
+												                console.warn('Invalid file selected');
+												            }
+												        }}
+												        disabled={getDisabled()}
+												        style={{ display: 'none' }}
+												    />
+												</label>
 												</div>
 
 
@@ -4323,75 +4923,13 @@ const handleSubmitInspection = async () => {
 
 
 														        {/* REMOVE */}
-														        <button
-														            className="hover-red-btn"
-														            disabled={getDisabled() || !e.fileId}
-														            onClick={async () => {
-
-														                if (!e.fileId) {
-														                    alert("Uploaded file ID not found");
-														                    return;
-														                }
-
-														                if (
-														                    !window.confirm(
-														                        `Delete uploaded file under ${e.enclosure}?`
-														                    )
-														                ) {
-														                    return;
-														                }
-
-														                try {
-
-														                    const res = await fetch(
-														                        `${API_BASE_URL}/rfi/enclosure/files?enclosureUploadedFileId=${e.fileId}`,
-														                        {
-														                            method: "DELETE",
-														                            credentials: "include"
-														                        }
-														                    );
-
-														                    if (!res.ok) {
-
-														                        const txt =
-														                            await res.text().catch(() => "");
-
-														                        throw new Error(
-														                            txt || "Delete failed"
-														                        );
-														                    }
-
-														                    alert("File deleted successfully");
-
-														                    setEnclosuresData((prev) =>
-														                        prev.map((row) =>
-														                            row.uniqueKey === e.uniqueKey
-														                                ? {
-														                                      ...row,
-														                                      fileId: null,
-														                                      filePath: null,
-														                                      serverAction: "UPLOAD"
-														                                  }
-														                                : row
-														                        )
-														                    );
-
-														                } catch (err) {
-
-														                    console.error(
-														                        "Error deleting enclosure file:",
-														                        err
-														                    );
-
-														                    alert(
-														                        err.message ||
-														                        "Error deleting file"
-														                    );
-														                }
-														            }}
-														        >
-														            Remove
-														        </button>
+																<button
+																    className="hover-red-btn"
+																    disabled={getDisabled() || !e.fileId}
+																    onClick={() => handleRemoveEnclosureFile(e)}
+																>
+																    Remove
+																</button>
 
 														    </div>
 														) : (
@@ -4630,8 +5168,153 @@ const handleSubmitInspection = async () => {
 											/>
 										</div>
 									)}
+									
+									
+									{/* Measurements Section — unchanged, no old-shape references */}
+									<hr className="section-divider" />
 
+									{/* =========================
+									    MATERIAL DETAILS
+									========================= */}
 
+									{rfiData?.rfiCategory === "MATERIAL" && (
+									    <div className="measurements-section">
+
+									        <h3 className="section-title">
+									            Material Details
+									        </h3>
+
+									        <table className="measurements-table">
+
+									            <thead>
+									                <tr>
+									                    <th>Material</th>
+									                    <th>Inspection Quantity</th>
+									                </tr>
+									            </thead>
+
+									            <tbody>
+
+									                {Array.isArray(materialDetails) &&
+									                materialDetails.length > 0 ? (
+
+									                    materialDetails.map((row, index) => (
+
+									                        <tr key={index}>
+
+									                            <td>
+									                                {row.material || "---"}
+									                            </td>
+
+									                            <td>
+									                                {row.inspectionQuantity || "---"}
+									                            </td>
+
+									                        </tr>
+
+									                    ))
+
+									                ) : (
+
+									                    <tr>
+									                        <td
+									                            colSpan="2"
+									                            style={{
+									                                textAlign: "center",
+									                                color: "#888"
+									                            }}
+									                        >
+									                            No material details available.
+									                        </td>
+									                    </tr>
+
+									                )}
+
+									            </tbody>
+
+									        </table>
+
+									    </div>
+									)}
+									
+									{/* =========================
+									    WORK DETAILS
+									========================= */}
+
+									{rfiData?.rfiCategory === "WORK" && (
+									    <div className="measurements-section">
+
+									        <h3 className="section-title">
+									            Work Details
+									        </h3>
+
+									        <table className="measurements-table">
+
+									            <thead>
+									                <tr>
+									                    <th>Activity</th>
+									                    <th>Unit</th>
+									                    <th>Scope</th>
+									                    <th>Completed Till Date</th>
+									                    <th>Inspection Quantity</th>
+									                </tr>
+									            </thead>
+
+									            <tbody>
+
+									                {Array.isArray(workDetails) &&
+									                workDetails.length > 0 ? (
+
+									                    workDetails.map((row, index) => (
+
+									                        <tr key={index}>
+
+									                            <td>
+									                                {row.activityName || "---"}
+									                            </td>
+
+									                            <td>
+									                                {row.unit || "---"}
+									                            </td>
+
+									                            <td>
+									                                {row.scope || "---"}
+									                            </td>
+
+									                            <td>
+									                                {row.completedTillDate || "---"}
+									                            </td>
+
+									                            <td>
+									                                {row.inspectionQuantity || "---"}
+									                            </td>
+
+									                        </tr>
+
+									                    ))
+
+									                ) : (
+
+									                    <tr>
+									                        <td
+									                            colSpan="5"
+									                            style={{
+									                                textAlign: "center",
+									                                color: "#888"
+									                            }}
+									                        >
+									                            No work details available.
+									                        </td>
+									                    </tr>
+
+									                )}
+
+									            </tbody>
+
+									        </table>
+
+									    </div>
+									)}
 
 								{/* Measurements Section — unchanged, no old-shape references */}
 								<hr className="section-divider" />
@@ -4816,7 +5499,7 @@ const handleSubmitInspection = async () => {
 											                ? "Lab Test"
 											                : testInSiteOrLab === "SITE_TEST"
 											                    ? "Site Test"
-											                    : "No report Found"}
+											                    : "Not provided"}
 											    </p>
 											) : (
 											    <select

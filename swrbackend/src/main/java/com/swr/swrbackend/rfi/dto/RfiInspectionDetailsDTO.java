@@ -18,4 +18,10 @@ public class RfiInspectionDetailsDTO {
     private MeasurementDTO measurements;
 
     private List<RfiAttachmentDTO> attachments;
+
+    // MATERIAL category
+    private List<MaterialInspectionDetailsDTO> materialDetails;
+
+    // WORK category
+    private List<WorkInspectionDetailsDTO> workDetails;
 }
