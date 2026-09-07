@@ -2,6 +2,7 @@ package com.swr.swrbackend.service;
 
 import java.util.List;
 
+
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.DataValidation;
@@ -29,7 +30,9 @@ import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialItemImportDTO;
 import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptDto;
+import com.swr.swrbackend.DTO.MaterialReceiptListRequestDTO;
 import com.swr.swrbackend.DTO.MaterialReceiptRequestDTO;
+import com.swr.swrbackend.DTO.MaterialReceiptViewDTO;
 import com.swr.swrbackend.DTO.PagedResponse;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
@@ -39,6 +42,7 @@ import com.swr.swrbackend.DTO.ReceiptDocumentDto;
 import com.swr.swrbackend.DTO.ReceiptItemDto;
 import com.swr.swrbackend.DTO.ReferenceItem;
 import com.swr.swrbackend.DTO.SectionDropdownDTO;
+import com.swr.swrbackend.common.CommonConstants;
 import com.swr.swrbackend.dms.dto.ContractDTO;
 import com.swr.swrbackend.reference.model.MaterialMaster;
 import com.swr.swrbackend.repo.IMaterialReceiptRepo;
@@ -50,6 +54,7 @@ import org.apache.poi.ss.util.CellRangeAddressList;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Repository;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -428,6 +433,27 @@ public class MaterialReceiptServiceIMPL implements IMaterialReceiptService {
 	public FilterOptionsResponse getFilterOptions(MaterialReceipt obj) throws Exception {
 	
 		return repository.getFilterOptions(obj);
+	}
+	
+	@Override
+	public MaterialReceiptViewDTO getMaterialReceiptDetail(String receiptId, MaterialReceiptListRequestDTO req) {
+	    MaterialReceiptViewDTO receipt = repository.getReceiptHeader(receiptId);
+	    if (receipt == null) {
+	        return null;
+	    }
+
+	    // access check — same role rules as the list endpoint
+	    if (!CommonConstants.ROLE_CODE_IT_ADMIN.equals(req.getUserRoleCode())) {
+	        boolean allowed = repository.checkReceiptAccess(receiptId, req.getUserId(), req.getUserRoleCode());
+	        if (!allowed) {
+	            throw new AccessDeniedException("Not authorized to view this receipt.");
+	        }
+	    }
+
+	    receipt.setItems(repository.getReceiptItems(receiptId));
+	    receipt.setDocuments(repository.getReceiptDocuments(receiptId));
+
+	    return receipt;
 	}
 
 }

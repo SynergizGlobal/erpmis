@@ -6,6 +6,8 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,11 +26,14 @@ import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptDto;
+import com.swr.swrbackend.DTO.MaterialReceiptViewDTO;
 import com.swr.swrbackend.DTO.PagedResponse;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
 import com.swr.swrbackend.DTO.ReceiptDocumentDto;
+import com.swr.swrbackend.DTO.ReceiptDocumentViewDTO;
 import com.swr.swrbackend.DTO.ReceiptItemDto;
+import com.swr.swrbackend.DTO.ReceiptItemViewDTO;
 import com.swr.swrbackend.DTO.ReferenceItem;
 import com.swr.swrbackend.DTO.SectionDropdownDTO;
 import com.swr.swrbackend.common.CommonConstants;
@@ -499,8 +504,8 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
                         whereSql.append(" and (mr.receipt_id ILIKE ? or p.project_name ILIKE ? or s.section ILIKE ? "
                                 + "or c.contract_short_name ILIKE ? or mr.source_supplier ILIKE ? "
                                 + "or mr.batch_lot_no ILIKE ? or mr.invoice_no ILIKE ? or mr.status ILIKE ? "
-                                + "or m.material_name ILIKE ?) ");
-                        for (int k = 0; k < 9; k++) {
+                                + "or m.material_name ILIKE ? or mri.unit ILIKE ?) ");
+                        for (int k = 0; k < 10; k++) {
                             params.add(like);
                         }
                     }
@@ -663,4 +668,132 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
                     throw new Exception(e);
                 }
             }
+            public MaterialReceiptViewDTO getReceiptHeader(String receiptId) {
+                List<MaterialReceiptViewDTO> result = jdbcTemplate.query("""
+                    SELECT mr.receipt_id, mr.project_id, p.project_name,
+                           mr.section_id, s.section as section_name,
+                           mr.contract_id, c.contract_short_name,
+                           mr.source_supplier, mr.batch_lot_no, mr.invoice_no,
+                           mr.delivery_date, mr.place_chainage, mr.remarks, mr.vehicle_challan_no,
+                           mr.status, mr.created_by, TO_CHAR(mr.created_on,'dd-MM-yyyy HH24:MI') as created_on,
+                           mr.submitted_by, TO_CHAR(mr.submitted_on,'dd-MM-yyyy HH24:MI') as submitted_on,
+                           mr.engineer_id, mr.engineer_decision, mr.engineer_remarks,
+                           TO_CHAR(mr.decision_on,'dd-MM-yyyy HH24:MI') as decision_on,
+                           mr.revision_no
+                    FROM material_receipt mr
+                    LEFT JOIN project p ON p.project_id = mr.project_id
+                    LEFT JOIN block_section s ON s.id = mr.section_id
+                    LEFT JOIN contract c ON c.contract_id = mr.contract_id
+                    WHERE mr.receipt_id = ?
+                    """,
+                    (rs, rowNum) -> mapHeaderRow(rs),
+                    receiptId
+                );
+                return result.isEmpty() ? null : result.get(0);
+            }
+
+			public boolean checkReceiptAccess(String receiptId, String userId, String userRoleCode) {
+			    boolean hasAccess = false;
+			    try {
+			        if (!StringUtils.isEmpty(userRoleCode) && CommonConstants.ROLE_CODE_IT_ADMIN.equals(userRoleCode)) {
+			            // IT Admin — no restriction, always has access
+			            return true;
+			        }
+
+			        String qry = "select count(*) from material_receipt mr "
+			                + "where mr.receipt_id = ? "
+			                + "and (mr.created_by = ? or "
+			                + "mr.contract_id in (select contract_id_fk from contract_executive where executive_user_id_fk = ?)) ";
+
+			        Object[] pValues = new Object[] { receiptId, userId, userId };
+
+			        Integer count = jdbcTemplate.queryForObject(qry, Integer.class, pValues);
+			        hasAccess = (count != null && count > 0);
+
+			    } catch (Exception e) {
+			        e.printStackTrace();
+			        hasAccess = false;
+			    }
+			    return hasAccess;
+			}
+
+			public List<ReceiptItemViewDTO> getReceiptItems(String receiptId) {
+				return jdbcTemplate.query("""
+						SELECT ri.item_id, ri.material_code, mm.material_name,
+						       ri.grade_spec, ri.size_type, ri.unit, ri.quantity,
+						       ri.item_batch_lot_no, ri.remarks,
+						       ri.verified_quantity, ri.engineer_item_remarks
+						FROM material_receipt_item ri
+						LEFT JOIN material_master mm ON mm.material_code = ri.material_code
+						WHERE ri.receipt_id = ?
+						ORDER BY ri.item_id
+						""", (rs, rowNum) -> mapItemRow(rs), receiptId);
+			}
+
+			public List<ReceiptDocumentViewDTO> getReceiptDocuments(String receiptId) {
+				return jdbcTemplate.query("""
+						SELECT doc_id, item_id, doc_type, file_path, uploaded_by,
+						       TO_CHAR(uploaded_on,'dd-MM-yyyy HH24:MI') as uploaded_on
+						FROM material_receipt_document
+						WHERE receipt_id = ?
+						ORDER BY doc_id
+						""", (rs, rowNum) -> mapDocumentRow(rs), receiptId);
+			}
+
+			private MaterialReceiptViewDTO mapHeaderRow(ResultSet rs) throws SQLException {
+				MaterialReceiptViewDTO dto = new MaterialReceiptViewDTO();
+				dto.setReceiptId(rs.getString("receipt_id"));
+				dto.setProjectId(rs.getString("project_id"));
+				dto.setProjectName(rs.getString("project_name"));
+				dto.setSectionId(rs.getString("section_id"));
+				dto.setSectionName(rs.getString("section_name"));
+				dto.setContractId(rs.getString("contract_id"));
+				dto.setContractShortName(rs.getString("contract_short_name"));
+				dto.setSourceSupplier(rs.getString("source_supplier"));
+				dto.setBatchLotNo(rs.getString("batch_lot_no"));
+				dto.setInvoiceNo(rs.getString("invoice_no"));
+				dto.setDeliveryDate(
+						rs.getDate("delivery_date") != null ? rs.getDate("delivery_date").toLocalDate() : null);
+				dto.setPlaceChainage(rs.getString("place_chainage"));
+				dto.setRemarks(rs.getString("remarks"));
+				dto.setVehicleChallanNo(rs.getString("vehicle_challan_no"));
+				dto.setStatus(rs.getString("status"));
+				dto.setCreatedBy(rs.getString("created_by"));
+				dto.setCreatedOn(rs.getString("created_on"));
+				dto.setSubmittedBy(rs.getString("submitted_by"));
+				dto.setSubmittedOn(rs.getString("submitted_on"));
+				dto.setEngineerId(rs.getString("engineer_id"));
+				dto.setEngineerDecision(rs.getString("engineer_decision"));
+				dto.setEngineerRemarks(rs.getString("engineer_remarks"));
+				dto.setDecisionOn(rs.getString("decision_on"));
+				dto.setRevisionNo(rs.getInt("revision_no"));
+				return dto;
+			}
+
+			private ReceiptItemViewDTO mapItemRow(ResultSet rs) throws SQLException {
+				ReceiptItemViewDTO dto = new ReceiptItemViewDTO();
+				dto.setItemId(rs.getInt("item_id"));
+				dto.setMaterialCode(rs.getString("material_code"));
+				dto.setMaterialName(rs.getString("material_name"));
+				dto.setGradeSpec(rs.getString("grade_spec"));
+				dto.setSizeType(rs.getString("size_type"));
+				dto.setUnit(rs.getString("unit"));
+				dto.setQuantity(rs.getBigDecimal("quantity"));
+				dto.setItemBatchLotNo(rs.getString("item_batch_lot_no"));
+				dto.setRemarks(rs.getString("remarks"));
+				dto.setVerifiedQuantity(rs.getBigDecimal("verified_quantity"));
+				dto.setEngineerItemRemarks(rs.getString("engineer_item_remarks"));
+				return dto;
+			}
+
+			private ReceiptDocumentViewDTO mapDocumentRow(ResultSet rs) throws SQLException {
+			    ReceiptDocumentViewDTO dto = new ReceiptDocumentViewDTO();
+			    dto.setDocId(rs.getInt("doc_id"));
+			    dto.setItemId(rs.getObject("item_id") != null ? rs.getInt("item_id") : null);
+			    dto.setDocType(rs.getString("doc_type"));
+			    dto.setFilePath(rs.getString("file_path"));
+			    dto.setUploadedBy(rs.getString("uploaded_by"));
+			    dto.setUploadedOn(rs.getString("uploaded_on"));
+			    return dto;
+			}
 }

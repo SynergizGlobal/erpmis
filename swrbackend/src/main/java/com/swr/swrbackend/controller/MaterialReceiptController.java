@@ -9,8 +9,10 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -29,6 +31,7 @@ import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialItemImportDTO;
 import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptDto;
+import com.swr.swrbackend.DTO.MaterialReceiptListRequestDTO;
 import com.swr.swrbackend.DTO.MaterialReceiptRequestDTO;
 import com.swr.swrbackend.DTO.PagedResponse;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
@@ -36,6 +39,7 @@ import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
 import com.swr.swrbackend.DTO.ReceiptDecisionDto;
 import com.swr.swrbackend.DTO.ReceiptDecisionRequestDTO;
 import com.swr.swrbackend.DTO.SectionDropdownDTO;
+import com.swr.swrbackend.DTO.MaterialReceiptViewDTO;
 import com.swr.swrbackend.dms.dto.ContractDTO;
 import com.swr.swrbackend.entity.User;
 import com.swr.swrbackend.service.IMaterialReceiptService;
@@ -409,5 +413,44 @@ public class MaterialReceiptController {
 	            e.printStackTrace();
 	        }
 	        return response;
+	    }
+	    
+	    @GetMapping("/view/{receiptId}")
+	    public ResponseEntity<ApiResponseDTO<MaterialReceiptViewDTO>> viewMaterialReceipt(
+	            @PathVariable String receiptId,
+	            HttpSession session) {
+
+	        try {
+	            User user = (User) session.getAttribute("user");
+	            if (user == null) {
+	                return ResponseEntity
+	                        .status(HttpStatus.UNAUTHORIZED)
+	                        .body(ApiResponseDTO.error("Session expired. Please login again."));
+	            }
+
+	            MaterialReceiptListRequestDTO requestDTO = new MaterialReceiptListRequestDTO();
+	            requestDTO.setUserId(user.getUserId());
+	            requestDTO.setUserRoleCode(userService.getRoleCode(user.getUserRoleNameFk()));
+
+	            MaterialReceiptViewDTO receipt = service.getMaterialReceiptDetail(receiptId, requestDTO);
+
+	            if (receipt == null) {
+	                return ResponseEntity
+	                        .status(HttpStatus.NOT_FOUND)
+	                        .body(ApiResponseDTO.error("Material receipt not found."));
+	            }
+
+	            return ResponseEntity.ok(ApiResponseDTO.success(receipt));
+
+	        } catch (AccessDeniedException ae) {
+	            return ResponseEntity
+	                    .status(HttpStatus.FORBIDDEN)
+	                    .body(ApiResponseDTO.error("You do not have access to this receipt."));
+
+	        } catch (Exception e) {
+	            return ResponseEntity
+	                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                    .body(ApiResponseDTO.error("DEBUG: " + e.getClass().getSimpleName() + " - " + e.getMessage()));
+	        }
 	    }
 }

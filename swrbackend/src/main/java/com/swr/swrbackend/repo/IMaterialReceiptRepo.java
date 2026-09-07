@@ -11,10 +11,13 @@ import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptDto;
+import com.swr.swrbackend.DTO.MaterialReceiptViewDTO;
 import com.swr.swrbackend.DTO.PagedResponse;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
+import com.swr.swrbackend.DTO.ReceiptDocumentViewDTO;
 import com.swr.swrbackend.DTO.ReceiptItemDto;
+import com.swr.swrbackend.DTO.ReceiptItemViewDTO;
 import com.swr.swrbackend.DTO.ReferenceItem;
 import com.swr.swrbackend.DTO.SectionDropdownDTO;
 import com.swr.swrbackend.dms.dto.ContractDTO;
@@ -53,4 +56,12 @@ public interface IMaterialReceiptRepo {
 	PagedResponse<MaterialReceipt> getmaterialReceiptList(MaterialReceipt obj)throws Exception;
 
 	FilterOptionsResponse getFilterOptions(MaterialReceipt obj) throws Exception;
+
+	MaterialReceiptViewDTO getReceiptHeader(String receiptId);
+
+	boolean checkReceiptAccess(String receiptId, String userId, String userRoleCode);
+
+	List<ReceiptItemViewDTO> getReceiptItems(String receiptId);
+
+	List<ReceiptDocumentViewDTO> getReceiptDocuments(String receiptId);
 }

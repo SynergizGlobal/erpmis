@@ -2,6 +2,8 @@ package com.swr.swrbackend.service;
 
 import java.util.List;
 
+
+
 import org.springframework.web.multipart.MultipartFile;
 
 import com.itextpdf.io.exceptions.IOException;
@@ -10,7 +12,9 @@ import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialItemImportDTO;
 import com.swr.swrbackend.DTO.MaterialReceipt;
+import com.swr.swrbackend.DTO.MaterialReceiptListRequestDTO;
 import com.swr.swrbackend.DTO.MaterialReceiptRequestDTO;
+import com.swr.swrbackend.DTO.MaterialReceiptViewDTO;
 import com.swr.swrbackend.DTO.PagedResponse;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
 import com.swr.swrbackend.DTO.QualityInspectionRequestDTO;
@@ -43,5 +47,7 @@ public interface IMaterialReceiptService  {
 	PagedResponse<MaterialReceipt> materialReceiptList(MaterialReceipt obj) throws Exception;
 
 	FilterOptionsResponse getFilterOptions(MaterialReceipt obj)throws Exception;
+
+	MaterialReceiptViewDTO getMaterialReceiptDetail(String receiptId, MaterialReceiptListRequestDTO requestDTO);
 
 }
