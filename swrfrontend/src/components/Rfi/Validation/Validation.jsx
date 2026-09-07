@@ -31,6 +31,8 @@ export default function Validation() {
 	const [checklistItems, setChecklistItems] = useState([]);
 	const [enclosures, setEnclosures] = useState([]);
 	const [Measurement, setMeasurement] = useState([]);
+	const [workDetails, setWorkDetails] = useState([]);
+	const [materialDetails, setMaterialDetails] = useState([]);
 	const [rfiList, setRfiList] = useState([]);
 	const [remarksList, setRemarksList] = useState([]);
 	const [statusList, setStatusList] = useState([]);
@@ -424,16 +426,18 @@ export default function Validation() {
 				'Content-Type': 'application/json',
 				'Accept': 'application/json'
 			}
-		})
-			.then((res) => {
-				const data = res.data;
-				setSelectedInspection(data.reportDetails);
-				setChecklistItems(data.checklistItems);
-				setEnclosures(data.enclosures);
-				setMeasurement(data.measurementDetails);
-			})
-			.catch((err) => console.error(err));
-	};
+        })
+            .then((res) => {
+                const data = res.data;
+                setSelectedInspection(data.reportDetails);
+                setChecklistItems(data.checklistItems);
+                setEnclosures(data.enclosures);
+                setMeasurement(data.measurementDetails);
+                setWorkDetails(data.workDetails || []);
+                setMaterialDetails(data.materialDetails || []);
+            })
+            .catch((err) => console.error(err));
+    };
 
 
 
@@ -506,12 +510,13 @@ export default function Validation() {
 
 	
 	
-	
 const generatePDF = async (
     inspectionList,
     checklistItems,
     enclosures,
-    measurements
+    measurements,
+    workDetails,
+    materialDetails
 ) => {
 
     const doc = new jsPDF({
@@ -718,6 +723,22 @@ const generatePDF = async (
             inspection.rfiId;
 
 
+        /* =====================================================
+           CATEGORY CONDITIONS
+        ===================================================== */
+
+        const category =
+            (inspection.rfiCategory || "")
+                .trim()
+                .toUpperCase();
+
+        const isWork =
+            category === "WORK";
+
+        const isMaterial =
+            category === "MATERIAL";
+
+
         if (idx !== 0) {
             doc.addPage();
         }
@@ -731,13 +752,14 @@ const generatePDF = async (
 
 
         doc.setFontSize(14);
+
         doc.setFont(
             undefined,
             "bold"
         );
 
         doc.text(
-            "West Central Railway",
+            "South Western Railway",
             pageWidth / 2,
             y,
             {
@@ -807,16 +829,22 @@ const generatePDF = async (
         // ========================================================
 
         const statusText =
-            inspection.testStatus === "Rejected"
-                ? "Rejected"
-                : inspection.rfiStatus ===
-                    "INSPECTION_DONE"
-                    ? "Closed"
-                    : "Active";
+            inspection.rfiStatus === "DELETED"
+                ? "Deleted"
+                : (
+                    inspection.testStatus === "Rejected" ||
+                    inspection.validationStatus === "REJECTED"
+                )
+                    ? "Rejected"
+                    : inspection.rfiStatus ===
+                        "INSPECTION_DONE"
+                        ? "Closed"
+                        : "Active";
 
 
         const statusColor =
-            statusText === "Rejected"
+            statusText === "Rejected" ||
+            statusText === "Deleted"
                 ? [255, 0, 0]
                 : statusText === "Closed"
                     ? [0, 102, 204]
@@ -831,7 +859,7 @@ const generatePDF = async (
 
                 {
                     content:
-                        "Client:\nWest Central Railway",
+                        "Client:\nSouth Western Railway",
 
                     styles: {
                         fontStyle: "bold"
@@ -981,6 +1009,11 @@ const generatePDF = async (
             ],
 
             [
+                "RFI Category",
+                inspection.rfiCategory
+            ],
+
+            [
                 "Enclosures",
                 inspection.enclosures
             ],
@@ -996,7 +1029,7 @@ const generatePDF = async (
             ],
 
             [
-                "Test Report Approval By Inspector",
+                "Engineer inspection approval",
                 inspection.testStatus
             ],
 
@@ -1237,12 +1270,244 @@ const generatePDF = async (
 
 
         // ========================================================
-        // PAGE 2 - MEASUREMENT + CHECKLIST
+        // PAGE 2 - WORK / MATERIAL / MEASUREMENT + CHECKLIST
         // ========================================================
 
         doc.addPage();
 
         y = margin;
+
+
+        // =====================================================
+        // WORK DETAILS
+        // ONLY FOR WORK CATEGORY
+        // =====================================================
+
+        if (
+            isWork &&
+            Array.isArray(workDetails) &&
+            workDetails.length > 0
+        ) {
+
+
+            doc.setFont(
+                undefined,
+                "bold"
+            );
+
+            doc.setFontSize(12);
+
+            doc.text(
+                "Work Details",
+                pageWidth / 2,
+                y,
+                {
+                    align: "center"
+                }
+            );
+
+
+            y += 5;
+
+
+            autoTable(
+                doc,
+                {
+
+                    startY: y,
+
+                    head: [[
+                        "Activity Name",
+                        "Unit",
+                        "Scope",
+                        "Completed Till Date",
+                        "Inspection Quantity"
+                    ]],
+
+                    body:
+                        workDetails.map(
+                            work => [
+
+                                safe(
+                                    work.activityName
+                                ),
+
+                                safe(
+                                    work.unit
+                                ),
+
+                                safe(
+                                    work.scope
+                                ),
+
+                                safe(
+                                    work.completedTillDate
+                                ),
+
+                                safe(
+                                    work.inspectionQuantity
+                                )
+                            ]
+                        ),
+
+                    styles: {
+                        fontSize: 8,
+                        cellPadding: 2.5,
+                        valign: "top",
+                        overflow:
+                            "linebreak"
+                    },
+
+                    headStyles: {
+                        fillColor:
+                            [0, 102, 153],
+
+                        textColor: 255,
+
+                        fontSize: 8
+                    },
+
+                    theme: "grid",
+
+                    margin: {
+                        left: margin,
+                        right: margin
+                    },
+
+                    columnStyles: {
+
+                        0: {
+                            cellWidth: 40
+                        },
+
+                        1: {
+                            cellWidth: 25
+                        },
+
+                        2: {
+                            cellWidth: 40
+                        },
+
+                        3: {
+                            cellWidth: 35
+                        },
+
+                        4: {
+                            cellWidth: 40
+                        }
+                    }
+                }
+            );
+
+
+            y =
+                (
+                    doc.lastAutoTable
+                        ?.finalY ||
+                    y
+                ) + 8;
+        }
+
+
+        // =====================================================
+        // MATERIAL DETAILS
+        // ONLY FOR MATERIAL CATEGORY
+        // =====================================================
+
+        if (
+            isMaterial &&
+            Array.isArray(materialDetails) &&
+            materialDetails.length > 0
+        ) {
+
+            doc.setFont(
+                undefined,
+                "bold"
+            );
+
+            doc.setFontSize(12);
+
+            doc.text(
+                "Material Details",
+                pageWidth / 2,
+                y,
+                {
+                    align: "center"
+                }
+            );
+
+
+            y += 5;
+
+
+            autoTable(
+                doc,
+                {
+
+                    startY: y,
+
+                    head: [[
+                        "Material",
+                        "Inspection Quantity"
+                    ]],
+
+                    body:
+                        materialDetails.map(
+                            material => [
+
+                                safe(
+                                    material.material
+                                ),
+
+                                safe(
+                                    material.inspectionQuantity
+                                )
+                            ]
+                        ),
+
+                    styles: {
+                        fontSize: 9,
+                        cellPadding: 3,
+                        valign: "top",
+                        overflow:
+                            "linebreak"
+                    },
+
+                    headStyles: {
+                        fillColor:
+                            [0, 102, 153],
+
+                        textColor: 255
+                    },
+
+                    theme: "grid",
+
+                    margin: {
+                        left: margin,
+                        right: margin
+                    },
+
+                    columnStyles: {
+
+                        0: {
+                            cellWidth: 100
+                        },
+
+                        1: {
+                            cellWidth: 80
+                        }
+                    }
+                }
+            );
+
+
+            y =
+                (
+                    doc.lastAutoTable
+                        ?.finalY ||
+                    y
+                ) + 8;
+        }
 
 
         // ========================================================
@@ -1310,13 +1575,21 @@ const generatePDF = async (
                                 m.measurementType
                             ),
 
-                            safe(m.l),
+                            safe(
+                                m.l
+                            ),
 
-                            safe(m.b),
+                            safe(
+                                m.b
+                            ),
 
-                            safe(m.h),
+                            safe(
+                                m.h
+                            ),
 
-                            safe(m.no),
+                            safe(
+                                m.no
+                            ),
 
                             safe(
                                 m.totalQty
@@ -1337,15 +1610,20 @@ const generatePDF = async (
                         102,
                         153
                     ],
+
                     textColor: 255,
+
                     fontStyle: "bold"
                 }
             });
 
 
             y =
-                doc.lastAutoTable.finalY +
-                10;
+                (
+                    doc.lastAutoTable
+                        ?.finalY ||
+                    y
+                ) + 10;
         }
 
 
@@ -1523,7 +1801,9 @@ const generatePDF = async (
                             102,
                             153
                         ],
+
                         textColor: 255,
+
                         fontStyle:
                             "bold"
                     },
@@ -1573,224 +1853,207 @@ const generatePDF = async (
         y = margin;
 
 
-        const imageSection =
-            async (
-                label,
-                paths,
-                options = {}
-            ) => {
+		const imageSection = async (
+		    label,
+		    paths,
+		    options = {}
+		) => {
 
-                if (
-                    !paths ||
-                    typeof paths !==
-                        "string" ||
-                    !paths.trim()
-                ) {
-                    return;
-                }
+		    if (
+		        !paths ||
+		        typeof paths !== "string" ||
+		        !paths.trim()
+		    ) {
+		        return;
+		    }
 
+		    const files =
+		        paths
+		            .split(",")
+		            .map(file => file.trim())
+		            .filter(Boolean);
 
-                const files =
-                    paths
-                        .split(",")
-                        .map(
-                            (file) =>
-                                file.trim()
-                        )
-                        .filter(Boolean);
+		    if (files.length === 0) {
+		        return;
+		    }
 
+		    const align =
+		        options.align || "left";
 
-                if (
-                    files.length === 0
-                ) {
-                    return;
-                }
+		    // ============================================
+		    // PRINT LABEL ONLY ONCE
+		    // ============================================
 
+		    if (
+		        y + 15 >
+		        pageHeight - bottomMargin
+		    ) {
+		        doc.addPage();
+		        y = margin;
+		    }
 
-                const align =
-                    options.align ||
-                    "left";
+		    doc.setFont(
+		        undefined,
+		        "bold"
+		    );
 
+		    doc.setFontSize(11);
 
-                for (
-                    const file
-                    of files
-                ) {
+		    if (align === "center") {
 
-                    const fileUrl =
-                        `${fileBaseURL}?filepath=${encodeURIComponent(file)}`;
+		        doc.text(
+		            `${label}:`,
+		            pageWidth / 2,
+		            y,
+		            {
+		                align: "center"
+		            }
+		        );
 
+		    } else {
 
-                    const isPdf =
-                        file
-                            .toLowerCase()
-                            .endsWith(".pdf");
+		        doc.text(
+		            `${label}:`,
+		            margin,
+		            y
+		        );
+		    }
 
-
-                    if (isPdf) {
-
-                        try {
-
-                            if (
-                                !seenPdfUrls.has(
-                                    fileUrl
-                                )
-                            ) {
-
-                                seenPdfUrls.add(
-                                    fileUrl
-                                );
-
-
-                                const response =
-                                    await fetch(
-                                        fileUrl,
-                                        {
-                                            credentials:
-                                                "include"
-                                        }
-                                    );
+		    y += 7;
 
 
-                                if (
-                                    response.ok
-                                ) {
+		    // ============================================
+		    // PRINT ALL PHOTOS UNDER THE SAME LABEL
+		    // ============================================
 
-                                    const blob =
-                                        await response.blob();
+		    for (
+		        const file of files
+		    ) {
 
+		        const fileUrl =
+		            `${fileBaseURL}?filepath=${encodeURIComponent(file)}`;
 
-                                    if (
-                                        blob.type ===
-                                        "application/pdf"
-                                    ) {
+		        const isPdf =
+		            file
+		                .toLowerCase()
+		                .endsWith(".pdf");
 
-                                        externalPdfBlobs.push(
-                                            blob
-                                        );
-                                    }
-                                }
+		        if (isPdf) {
 
-                            }
+		            try {
 
-                        } catch (error) {
+		                if (
+		                    !seenPdfUrls.has(fileUrl)
+		                ) {
 
-                            console.error(
-                                "Error fetching PDF:",
-                                fileUrl,
-                                error
-                            );
-                        }
+		                    seenPdfUrls.add(fileUrl);
 
+		                    const response =
+		                        await fetch(
+		                            fileUrl,
+		                            {
+		                                credentials: "include"
+		                            }
+		                        );
 
-                        continue;
-                    }
+		                    if (response.ok) {
 
+		                        const blob =
+		                            await response.blob();
 
-                    const imgData =
-                        await safeToBase64(
-                            fileUrl
-                        );
+		                        if (
+		                            blob.type ===
+		                            "application/pdf"
+		                        ) {
 
+		                            externalPdfBlobs.push(
+		                                blob
+		                            );
+		                        }
+		                    }
+		                }
 
-                    if (!imgData) {
-                        continue;
-                    }
+		            } catch (error) {
 
+		                console.error(
+		                    "Error fetching PDF:",
+		                    fileUrl,
+		                    error
+		                );
+		            }
 
-                    if (
-                        y +
-                            imageHeight +
-                            15 >
-                        pageHeight -
-                            bottomMargin
-                    ) {
-
-                        doc.addPage();
-
-                        y = margin;
-                    }
-
-
-                    doc.setFont(
-                        undefined,
-                        "bold"
-                    );
-
-                    doc.setFontSize(11);
+		            continue;
+		        }
 
 
-                    if (
-                        align === "center"
-                    ) {
+		        const imgData =
+		            await safeToBase64(
+		                fileUrl
+		            );
 
-                        doc.text(
-                            `${label}:`,
-                            pageWidth / 2,
-                            y,
-                            {
-                                align:
-                                    "center"
-                            }
-                        );
-
-                    } else {
-
-                        doc.text(
-                            `${label}:`,
-                            margin,
-                            y
-                        );
-                    }
+		        if (!imgData) {
+		            continue;
+		        }
 
 
-                    y += 5;
+		        // ========================================
+		        // CHECK SPACE BEFORE EACH PHOTO
+		        // ========================================
+
+		        if (
+		            y +
+		                imageHeight +
+		                10 >
+		            pageHeight -
+		                bottomMargin
+		        ) {
+
+		            doc.addPage();
+
+		            y = margin;
+		        }
 
 
-                    let imageX =
-                        margin;
+		        let imageX =
+		            margin;
+
+		        if (
+		            align === "center"
+		        ) {
+
+		            imageX =
+		                (
+		                    pageWidth -
+		                    imageWidth
+		                ) / 2;
+		        }
 
 
-                    if (
-                        align === "center"
-                    ) {
+		        try {
 
-                        imageX =
-                            (
-                                pageWidth -
-                                imageWidth
-                            ) / 2;
-                    }
+		            doc.addImage(
+		                imgData,
+		                getImageFormat(imgData),
+		                imageX,
+		                y,
+		                imageWidth,
+		                imageHeight
+		            );
 
+		            y +=
+		                imageHeight +
+		                10;
 
-                    try {
+		        } catch (error) {
 
-                        doc.addImage(
-                            imgData,
-                            getImageFormat(
-                                imgData
-                            ),
-                            imageX,
-                            y,
-                            imageWidth,
-                            imageHeight
-                        );
-
-
-                        y +=
-                            imageHeight +
-                            10;
-
-                    } catch (error) {
-
-                        console.error(
-                            "Failed to add image:",
-                            fileUrl,
-                            error
-                        );
-                    }
-                }
-            };
+		            console.error(
+		                "Failed to add image:",
+		                fileUrl,
+		                error
+		            );
+		        }
+		    }
+		};
 
 
         const parseFilePaths =
@@ -2353,7 +2616,7 @@ const generatePDF = async (
                 : `RfiReport_${Date.now()}.pdf`
     };
 };
-	
+
 	
 	
 	
@@ -2410,61 +2673,142 @@ const generatePDF = async (
 
 
 	const handlePrint = async () => {
-		if (!selectedInspection) {
-			alert("No data available to print!");
-			return;
-		}
 
-		const result = await generatePDF(
-			[selectedInspection],
-			checklistItems,
-			enclosures,
-			Measurement
-		);
+	    if (!selectedInspection) {
+	        alert("No data available to print!");
+	        return;
+	    }
 
-		const blobUrl = URL.createObjectURL(result.blob);
+	    try {
 
-		const iframe = document.createElement("iframe");
-		iframe.style.display = "none";
-		iframe.src = blobUrl;
-		document.body.appendChild(iframe);
+	        const result = await generatePDF(
+	            [selectedInspection],
+	            checklistItems,
+	            enclosures,
+	            Measurement,
+	            workDetails,
+	            materialDetails
+	        );
 
-		iframe.onload = () => {
-			iframe.contentWindow.focus();
-			iframe.contentWindow.print();
-		};
+	        if (!result || !result.blob) {
+	            alert("Failed to generate PDF!");
+	            return;
+	        }
 
-		const cleanup = () => {
-			URL.revokeObjectURL(blobUrl);
-			if (iframe.parentNode) {
-				document.body.removeChild(iframe);
-			}
-			window.removeEventListener("focus", cleanup);
-		};
+	        const blobUrl =
+	            URL.createObjectURL(result.blob);
 
-		window.addEventListener("focus", cleanup);
+	        const iframe =
+	            document.createElement("iframe");
+
+	        iframe.style.position = "fixed";
+	        iframe.style.right = "0";
+	        iframe.style.bottom = "0";
+	        iframe.style.width = "0";
+	        iframe.style.height = "0";
+	        iframe.style.border = "0";
+
+	        iframe.src = blobUrl;
+
+	        document.body.appendChild(iframe);
+
+	        iframe.onload = () => {
+
+	            setTimeout(() => {
+
+	                iframe.contentWindow.focus();
+	                iframe.contentWindow.print();
+
+	            }, 500);
+	        };
+
+	        const cleanup = () => {
+
+	            URL.revokeObjectURL(blobUrl);
+
+	            if (iframe.parentNode) {
+	                document.body.removeChild(iframe);
+	            }
+
+	            window.removeEventListener(
+	                "focus",
+	                cleanup
+	            );
+	        };
+
+	        window.addEventListener(
+	            "focus",
+	            cleanup
+	        );
+
+	    } catch (error) {
+
+	        console.error(
+	            "Error generating PDF:",
+	            error
+	        );
+
+	        alert(
+	            "Failed to generate PDF. Please try again."
+	        );
+	    }
 	};
 
 
-	// Downlaod handle method in the preview	
+
+	// Download handle method in the preview
 	const handleDownload = async () => {
-		if (!selectedInspection) {
-			alert("No data available to generate PDF!");
-			return;
-		}
 
-		const result = await generatePDF(
-			[selectedInspection],
-			checklistItems,
-			enclosures,
-			Measurement
-		);
+	    if (!selectedInspection) {
+	        alert("No data available to generate PDF!");
+	        return;
+	    }
 
-		const link = document.createElement("a");
-		link.href = URL.createObjectURL(result.blob);
-		link.download = result.fileName;
-		link.click();
+	    try {
+
+	        const result = await generatePDF(
+	            [selectedInspection],
+	            checklistItems,
+	            enclosures,
+	            Measurement,
+	            workDetails,
+	            materialDetails
+	        );
+
+	        if (!result || !result.blob) {
+	            alert("Failed to generate PDF!");
+	            return;
+	        }
+
+	        const blobUrl =
+	            URL.createObjectURL(result.blob);
+
+	        const link =
+	            document.createElement("a");
+
+	        link.href = blobUrl;
+	        link.download = result.fileName;
+
+	        document.body.appendChild(link);
+	        link.click();
+
+	        document.body.removeChild(link);
+
+	        URL.revokeObjectURL(blobUrl);
+
+	    } catch (error) {
+
+	        console.error(
+	            "Error generating PDF:",
+	            error
+	        );
+
+	        alert(
+	            "Failed to generate PDF. Please try again."
+	        );
+	    }
 	};
+
 
 
 	const [pageIndex, setPageIndex] = useState(0);
@@ -3062,15 +3406,15 @@ const generatePDF = async (
 
 			{selectedInspection && (
 				<div className="popup-overlay" onClick={() => setSelectedInspection(null)}>
-					<div className="popup-content" onClick={(e) => e.stopPropagation()}>
-						<h3>RFI Preview</h3>
-						<div className="d-flex justify-center">
-							<h3 style={{ gridColumn: 'span 1' }}>Request For Inspection (RFI)</h3>
-						</div>
+                    <div className="popup-content" onClick={(e) => e.stopPropagation()}>
+                        <div style={{ textAlign: "center" }}>
+                            <h3>RFI Details Preview</h3>
+                            <h3>Request For Inspection (RFI)</h3>
+                        </div>
 						<div className="form-row" style={{ display: 'flex', justifyContent: 'space-between' }}>
 							<div className="form-fields">
 								<label>Client:</label>
-								<p>West Central Railway</p>
+								<p>South Western Railway</p>
 							</div>
 							<div style={{ textAlign: 'right' }}>
 								<label style={{ color: '#636363' }}>RFI Status:</label>
@@ -3157,9 +3501,13 @@ const generatePDF = async (
 								<p>{selectedInspection.clientRepresentative}</p>
 							</div>
 
+                            <div className="form-fields">
+                                <label>RFI Categoryr:</label>
+                                <p>{selectedInspection.rfiCategory}</p>
+                            </div>
 
 							<div className="form-fields">
-								<label>Test Report Approval By Inspector:</label>
+								<label>Engineer inspection approval:</label>
 								<p>{selectedInspection.testStatus}</p>
 							</div>
 
@@ -3170,6 +3518,82 @@ const generatePDF = async (
 
 
 						</div >
+						
+						
+						{selectedInspection.rfiCategory?.toUpperCase() === "WORK" &&
+														    workDetails &&
+														    workDetails.length > 0 && (
+
+														        <div className="previewTable-section">
+
+														            <h3>Work Details</h3>
+
+														            <div className="measurements-table-prev">
+
+														                <table>
+														                    <thead>
+														                        <tr>
+														                            <th>Activity Name</th>
+														                            <th>Unit</th>
+														                            <th>Scope</th>
+														                            <th>Completed Till Date</th>
+														                            <th>Inspection Quantity</th>
+														                        </tr>
+														                    </thead>
+
+														                    <tbody>
+														                        {workDetails.map((work, index) => (
+														                            <tr key={index}>
+														                                <td>{work.activityName ?? "---"}</td>
+														                                <td>{work.unit ?? "---"}</td>
+														                                <td>{work.scope ?? "---"}</td>
+														                                <td>{work.completedTillDate ?? "---"}</td>
+														                                <td>{work.inspectionQuantity ?? "---"}</td>
+														                            </tr>
+														                        ))}
+														                    </tbody>
+
+														                </table>
+
+														            </div>
+
+														        </div>
+														)}
+
+														{/* MATERIAL DETAILS */}
+														{selectedInspection.rfiCategory?.toUpperCase() === "MATERIAL" &&
+														    materialDetails &&
+														    materialDetails.length > 0 && (
+
+														        <div className="previewTable-section">
+
+														            <h3>Material Details</h3>
+
+														            <div className="measurements-table-prev">
+
+														                <table>
+														                    <thead>
+														                        <tr>
+														                            <th>Material</th>
+														                            <th>Inspection Quantity</th>
+														                        </tr>
+														                    </thead>
+
+														                    <tbody>
+														                        {materialDetails.map((material, index) => (
+														                            <tr key={index}>
+														                                <td>{material.material ?? "---"}</td>
+														                                <td>{material.inspectionQuantity ?? "---"}</td>
+														                            </tr>
+														                        ))}
+														                    </tbody>
+
+														                </table>
+
+														            </div>
+
+														        </div>
+														)}
 
 						{Measurement && (<div className='previewTable-section'>
 							<h3> Measurement Details</h3>

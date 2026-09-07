@@ -12,6 +12,7 @@ public class RfiReportDTO {
     private String project;
     private String consultant;
     private String contract;
+    private String rfiCategory;
     private String contractor;
     private String contractId;
     private String rfiId;
@@ -66,6 +67,7 @@ public class RfiReportDTO {
             String project,
             String consultant,
             String contract,
+            String rfiCategory,
             String contractor,
             String contractId,
             String rfiId,
@@ -101,6 +103,7 @@ public class RfiReportDTO {
         this.project = project;
         this.consultant = consultant;
         this.contract = contract;
+        this.rfiCategory = rfiCategory;
         this.contractor = contractor;
         this.contractId = contractId;
         this.rfiId = rfiId;

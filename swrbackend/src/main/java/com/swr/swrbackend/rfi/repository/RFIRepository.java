@@ -1474,6 +1474,8 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 		        MAX(r.consultant) AS consultant,
 
 		        MAX(c.contract_short_name) AS contract,
+		        
+				MAX(r.rfi_category) AS rfiCategory,
 
 		        MAX(r.created_by) AS contractor,
 
@@ -1485,22 +1487,27 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 
 		        MAX(
 		            CONCAT(
-		                TO_CHAR(ico.inspection_date, 'MM-DD-YYYY'),
+		                TO_CHAR(r.contractor_submitted_on, 'MM-DD-YYYY'),
 		                ' ',
-		                TO_CHAR(ico.time_of_inspection, 'HH24:MI')
+		                TO_CHAR(r.contractor_submitted_on, 'HH24:MI')
 		            )
 		        ) AS "conInspectedOn",
 
 		        MAX(
 		            CONCAT(
-		                TO_CHAR(ic.inspection_date, 'MM-DD-YYYY'),
+		                TO_CHAR(r.engineer_submitted_on, 'MM-DD-YYYY'),
 		                ' ',
-		                TO_CHAR(ic.time_of_inspection, 'HH24:MI')
+		                TO_CHAR(r.engineer_submitted_on, 'HH24:MI')
 		            )
 		        ) AS "enggInspectedOn",
-
-		        MAX(ico.location) AS location,
-
+				
+				MAX(
+				    COALESCE(
+				        NULLIF(TRIM(r.location), ''),
+				        NULLIF(TRIM(ico.location), ''),
+				        NULLIF(TRIM(ic.location), '')
+				    )
+				) AS location,
 		        MAX(
 		            TO_CHAR(
 		                r.date_of_inspection,
@@ -1843,7 +1850,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 	            MAX(rep.user_name) AS "contractorRepresentative",
 
 	            /* 16 */
-	            MAX(assigned.assigned_names) AS contractor,
+	            MAX(r.created_by) AS contractor,
 
 	            /* 17 */
 	            MAX(enclosure_data.enclosures) AS enclosures,
@@ -1865,7 +1872,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 
 	            /* 22 */
 	            MAX(TO_CHAR(
-	                ico.inspection_date,
+	                r.contractor_submitted_on,
 	                'YYYY-MM-DD'
 	            )) AS "conInspDate",
 
@@ -1877,7 +1884,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 
 	            /* 24 */
 	            MAX(TO_CHAR(
-	                ic.inspection_date,
+	                r.engineer_submitted_on,
 	                'YYYY-MM-DD'
 	            )) AS "enggInspDate",
 
@@ -1889,7 +1896,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 
 	            /* 26 */
 	            MAX(TO_CHAR(
-	                ico.time_of_inspection,
+	                r.contractor_submitted_on,
 	                'HH24:MI:SS'
 	            )) AS "conInspTime",
 

@@ -34,6 +34,7 @@ import com.swr.swrbackend.rfi.dto.ChecklistsDTO;
 import com.swr.swrbackend.rfi.dto.ContractFilterDto;
 import com.swr.swrbackend.rfi.dto.EnclosureDTO;
 import com.swr.swrbackend.rfi.dto.GetRfiDTO;
+import com.swr.swrbackend.rfi.dto.MaterialInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.dto.MeasurementDTO;
 import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
@@ -42,6 +43,7 @@ import com.swr.swrbackend.rfi.dto.RfiReportDTO;
 import com.swr.swrbackend.rfi.dto.RfiStatusProjection;
 import com.swr.swrbackend.rfi.dto.RfiValidateDTO;
 import com.swr.swrbackend.rfi.dto.ValidationFilterRequestDto;
+import com.swr.swrbackend.rfi.dto.WorkInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.entity.RFIInspectionDetails;
 import com.swr.swrbackend.rfi.entity.RfiValidation;
@@ -208,6 +210,8 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 		List<RfiReportDTO> reportList = rfiRepository.getRfiReportDetails(rfiId);
 		
 		 String contractor = reportList.get(0).getContractor();
+		 
+		 String rfiCategory = reportList.get(0).getRfiCategory();
 
 		    Optional<String> companyName =
 		            contractRepository.findContractCompanyNameByCreatedUser(contractor);
@@ -222,6 +226,30 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 		report.setAttachments(parseAttachmentData(data));
 		MeasurementDTO measurementDetails =
 		        measurementsRepository.findMeasurementByRfiId(rfiId).orElse(null);
+		
+	    List<MaterialInspectionDetailsDTO> materialDetails = null;
+	    List<WorkInspectionDetailsDTO> workDetails = null;
+		
+		
+	    if (rfiCategory != null) {
+
+	        if ("MATERIAL".equalsIgnoreCase(
+	        		rfiCategory
+	        )) {
+
+	            materialDetails =
+	                    rfiRepository
+	                            .findMaterialInspectionDetails(rfiId);
+
+	        } else if ("WORK".equalsIgnoreCase(
+	        		rfiCategory
+	        )) {
+
+	            workDetails =
+	                    rfiRepository
+	                            .findWorkInspectionDetails(rfiId);
+	        }
+	    }
 
 		List<ChecklistTableDataDTO> rows =
 	            checklistDescriptionRepository.findChecklistItemsByRfiId(rfiId);
@@ -260,7 +288,8 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	            new ArrayList<>(groupedChecklist.values());
 	    List<EnclosureDTO> enclosures = enclosureRepository.findEnclosuresByRfiId(rfiId);
 
-		return new RfiDetailsDTO(report, checklist, enclosures, measurementDetails);
+		return new RfiDetailsDTO(report, checklist, enclosures, measurementDetails,materialDetails,
+	            workDetails);
 	}
 
 	@Override

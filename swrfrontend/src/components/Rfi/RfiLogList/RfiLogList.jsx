@@ -931,42 +931,78 @@ export default function RfiLogList() {
         return filename?.split('.').pop()?.toLowerCase();
     };
 
+const handlePrint = async () => {
+    if (!selectedInspection) {
+        alert("No data available to print!");
+        return;
+    }
 
-    const handlePrint = async () => {
-        if (!selectedInspection) {
-            alert("No data available to print!");
-            return;
-        }
-
+    try {
         const result = await generatePDF(
             [selectedInspection],
             checklistItems,
             enclosures,
-            Measurement
+            Measurement,
+            workDetails,
+            materialDetails
         );
+
+        if (!result || !result.blob) {
+            alert("Failed to generate PDF!");
+            return;
+        }
 
         const blobUrl = URL.createObjectURL(result.blob);
 
         const iframe = document.createElement("iframe");
-        iframe.style.display = "none";
+
+        iframe.style.position = "fixed";
+        iframe.style.right = "0";
+        iframe.style.bottom = "0";
+        iframe.style.width = "0";
+        iframe.style.height = "0";
+        iframe.style.border = "0";
+
         iframe.src = blobUrl;
+
         document.body.appendChild(iframe);
 
         iframe.onload = () => {
-            iframe.contentWindow.focus();
-            iframe.contentWindow.print();
+            setTimeout(() => {
+                iframe.contentWindow.focus();
+                iframe.contentWindow.print();
+            }, 500);
         };
 
         const cleanup = () => {
             URL.revokeObjectURL(blobUrl);
+
             if (iframe.parentNode) {
-                document.body.removeChild(iframe);
+                iframe.parentNode.removeChild(iframe);
             }
-            window.removeEventListener("focus", cleanup);
+
+            window.removeEventListener(
+                "focus",
+                cleanup
+            );
         };
 
-        window.addEventListener("focus", cleanup);
-    };
+        window.addEventListener(
+            "focus",
+            cleanup
+        );
+
+    } catch (error) {
+        console.error(
+            "Error generating PDF:",
+            error
+        );
+
+        alert(
+            "Failed to generate PDF. Please try again."
+        );
+    }
+};
 
 
     const getFilename = (path) => path?.split('\\').pop().replace(/^"|"$/g, '');
@@ -1038,7 +1074,9 @@ const generatePDF = async (
     inspectionList,
     checklistItems,
     enclosures,
-    measurements
+    measurements,
+    workDetails,
+    materialDetails
 ) => {
 
     const doc = new jsPDF({
@@ -1079,6 +1117,7 @@ const generatePDF = async (
         /[^\x00-\x7F]/.test(
             String(txt || "")
         );
+
 
     /* =========================================================
        IMAGE LOADER
@@ -1219,6 +1258,7 @@ const generatePDF = async (
         ===================================================== */
 
         if (idx !== 0) {
+
             doc.addPage();
         }
 
@@ -1230,6 +1270,7 @@ const generatePDF = async (
         ===================================================== */
 
         doc.setFontSize(14);
+
         doc.setFont(
             undefined,
             "bold"
@@ -1261,6 +1302,7 @@ const generatePDF = async (
         y += 18;
 
         doc.setFontSize(14);
+
         doc.setFont(
             undefined,
             "bold"
@@ -1324,27 +1366,23 @@ const generatePDF = async (
         ensureSpace(20);
 
         const statusText =
-            inspection.testStatus ===
-            "Rejected"
-
-                ? "Rejected"
-
-                : inspection.rfiStatus ===
-                    "INSPECTION_DONE"
-
-                    ? "Closed"
-
-                    : "Active";
+            inspection.rfiStatus === "DELETED"
+                ? "Deleted"
+                : (
+                    inspection.testStatus === "Rejected" ||
+                    inspection.validationStatus === "REJECTED"
+                )
+                    ? "Rejected"
+                    : inspection.rfiStatus === "INSPECTION_DONE"
+                        ? "Closed"
+                        : "Active";
 
         const statusColor =
-            statusText === "Rejected"
-
+            statusText === "Rejected" ||
+            statusText === "Deleted"
                 ? [255, 0, 0]
-
                 : statusText === "Closed"
-
                     ? [0, 102, 204]
-
                     : [0, 128, 0];
 
 
@@ -1355,6 +1393,7 @@ const generatePDF = async (
         autoTable(
             doc,
             {
+
                 startY: y,
 
                 body: [[
@@ -1396,7 +1435,6 @@ const generatePDF = async (
                     1: {
                         halign: "right"
                     }
-
                 },
 
                 didDrawCell: function (data) {
@@ -1454,10 +1492,50 @@ const generatePDF = async (
 
 
         /* =====================================================
+           CATEGORY CONDITIONS - NEW FLOW
+        ===================================================== */
+
+        const category =
+            (
+                inspection.rfiCategory ||
+                ""
+            )
+                .trim()
+                .toUpperCase();
+
+        const structureType =
+            (
+                inspection.structureType ||
+                ""
+            )
+                .replace(/\s+/g, "")
+                .toLowerCase();
+
+        const isMaterial =
+            category === "MATERIAL";
+
+        const isWork =
+            category === "WORK";
+
+        const isEarthworkOrBlanketing =
+            isWork &&
+            [
+                "earthwork",
+                "blanketing"
+            ].includes(
+                structureType
+            );
+
+
+        /* =====================================================
            DETAILS
         ===================================================== */
 
         const rows = [
+
+            /* -------------------------------------------------
+               COMMON INITIAL FIELDS
+            ------------------------------------------------- */
 
             [
                 "Consultant",
@@ -1467,10 +1545,10 @@ const generatePDF = async (
             ],
 
             [
-                "Project",
-                inspection.project,
                 "RFI Raised Date",
-                inspection.dateOfCreation
+                inspection.dateOfCreation,
+                "Project",
+                inspection.project
             ],
 
             [
@@ -1478,60 +1556,137 @@ const generatePDF = async (
                 inspection.contract,
                 "Contract ID",
                 inspection.contractId
-            ],
+            ]
+        ];
+
+
+        /* =====================================================
+           MATERIAL FLOW
+        ===================================================== */
+
+        if (isMaterial) {
+
+            rows.push(
+                [
+                    "Item",
+                    inspection.item,
+                    "Materials",
+                    inspection.material
+                ]
+            );
+
+        }
+
+
+        /* =====================================================
+           NON-MATERIAL FLOW
+        ===================================================== */
+
+        if (!isMaterial) {
+
+            rows.push(
+                [
+                    "Structure Type",
+                    inspection.structureType,
+                    "Structure",
+                    inspection.structure
+                ]
+            );
+
+        }
+
+
+        /* =====================================================
+           WORK FLOW
+        ===================================================== */
+
+        if (isWork) {
+
+            rows.push(
+                [
+                    "Component",
+                    inspection.component,
+                    "Element",
+                    inspection.element
+                ]
+            );
+
+            rows.push(
+                [
+                    "Activity",
+                    inspection.activity,
+                    "RFI Description",
+                    inspection.rfiDescription
+                ]
+            );
+
+        }
+
+
+        /* =====================================================
+           EARTHWORK / BLANKETING FLOW
+        ===================================================== */
+
+        if (isEarthworkOrBlanketing) {
+
+            rows.push(
+                [
+                    "Chainage From",
+                    inspection.chainageFrom,
+                    "Chainage To",
+                    inspection.chainageTo
+                ]
+            );
+
+            rows.push(
+                [
+                    "Layer",
+                    inspection.layer,
+                    "RFI Description",
+                    inspection.rfiDescription
+                ]
+            );
+
+        }
+
+
+        /* =====================================================
+           COMMON RFI FIELDS
+        ===================================================== */
+
+        rows.push(
 
             [
-                "Structure Type",
-                inspection.structureType,
-                "Structure",
-                inspection.structure
-            ],
-
-            [
-                "Component",
-                inspection.component,
-                "Element",
-                inspection.element
-            ],
-
-            [
-                "Activity",
-                inspection.activity,
+                "RFI Category",
+                inspection.rfiCategory,
                 "Type of RFI",
                 inspection.typeOfRfi
             ],
 
             [
-                "RFI Description",
-                inspection.rfiDescription,
                 "Enclosures",
-                inspection.enclosures
-            ],
-
-            [
+                inspection.enclosures,
                 "Contractor",
-                inspection.contractor,
-                "Client Representative",
-                inspection.clientRepresentative
+                inspection.contractor
             ],
 
             [
                 "Contractor's Representative",
                 inspection.contractorRepresentative,
-                "DyHod",
-                inspection.dyHodUserName
+                "Client Representative",
+                inspection.clientRepresentative
+            ],
+
+            [
+                "Chainage",
+                inspection.chainage,
+                "Proposed Inspection Date",
+                inspection.proposedDateOfInspection
             ],
 
             [
                 "Proposed Time",
                 inspection.proposedInspectionTime,
-                "Contractor Inspection Time",
-                inspection.conInspTime
-            ],
-
-            [
-                "Proposed Inspection Date",
-                inspection.proposedDateOfInspection,
                 "Contractor Inspection Date",
                 inspection.conInspDate
             ],
@@ -1539,8 +1694,8 @@ const generatePDF = async (
             [
                 "Client Inspected Date",
                 inspection.enggInspDate,
-                "Chainage",
-                inspection.chainage
+                "Contractor Inspection Time",
+                inspection.conInspTime
             ],
 
             [
@@ -1553,20 +1708,26 @@ const generatePDF = async (
             [
                 "Inspection Test Type",
                 inspection.typeOfTest,
-                "Test Approval By Inspector",
+                "Test Report Approval By Inspector",
                 inspection.testStatus
             ],
 
             [
-                "__FULL__",
+                "DyHod",
+                inspection.dyHodUserName,
                 "Description",
-                inspection.descriptionByContractor,
-                "normal"
+                inspection.descriptionByContractor
             ]
-        ];
+        );
 
 
-        if (inspection.engineerRemarks) {
+        /* =====================================================
+           ENGINEER REMARKS
+        ===================================================== */
+
+        if (
+            inspection.engineerRemarks
+        ) {
 
             rows.push([
                 "__FULL__",
@@ -1855,13 +2016,9 @@ const generatePDF = async (
                 theme: "grid",
 
                 styles: {
-
                     fontSize: 9,
-
                     cellPadding: 3,
-
                     valign: "top",
-
                     overflow: "linebreak"
                 },
 
@@ -1895,6 +2052,239 @@ const generatePDF = async (
 
 
         /* =====================================================
+           WORK DETAILS
+           ONLY FOR WORK CATEGORY
+        ===================================================== */
+
+        if (
+            isWork &&
+            Array.isArray(workDetails) &&
+            workDetails.length > 0
+        ) {
+
+            ensureSpace(45);
+
+            doc.setFont(
+                undefined,
+                "bold"
+            );
+
+            doc.setFontSize(12);
+
+            doc.text(
+                "Work Details",
+                pageWidth / 2,
+                y,
+                {
+                    align: "center"
+                }
+            );
+
+            y += 5;
+
+
+            autoTable(
+                doc,
+                {
+
+                    startY: y,
+
+                    head: [[
+                        "Activity Name",
+                        "Unit",
+                        "Scope",
+                        "Completed Till Date",
+                        "Inspection Quantity"
+                    ]],
+
+                    body:
+                        workDetails.map(
+                            work => [
+
+                                safe(
+                                    work.activityName
+                                ),
+
+                                safe(
+                                    work.unit
+                                ),
+
+                                safe(
+                                    work.scope
+                                ),
+
+                                safe(
+                                    work.completedTillDate
+                                ),
+
+                                safe(
+                                    work.inspectionQuantity
+                                )
+                            ]
+                        ),
+
+                    styles: {
+                        fontSize: 8,
+                        cellPadding: 2.5,
+                        valign: "top",
+                        overflow:
+                            "linebreak"
+                    },
+
+                    headStyles: {
+                        fillColor:
+                            [0, 102, 153],
+
+                        textColor: 255,
+
+                        fontSize: 8
+                    },
+
+                    theme: "grid",
+
+                    margin: {
+                        left: margin,
+                        right: margin
+                    },
+
+                    columnStyles: {
+
+                        0: {
+                            cellWidth: 40
+                        },
+
+                        1: {
+                            cellWidth: 25
+                        },
+
+                        2: {
+                            cellWidth: 40
+                        },
+
+                        3: {
+                            cellWidth: 35
+                        },
+
+                        4: {
+                            cellWidth: 40
+                        }
+                    }
+                }
+            );
+
+
+            y =
+                (
+                    doc.lastAutoTable
+                        ?.finalY ||
+                    y
+                ) + 8;
+        }
+
+
+        /* =====================================================
+           MATERIAL DETAILS
+           ONLY FOR MATERIAL CATEGORY
+        ===================================================== */
+
+        if (
+            isMaterial &&
+            Array.isArray(materialDetails) &&
+            materialDetails.length > 0
+        ) {
+
+            ensureSpace(35);
+
+            doc.setFont(
+                undefined,
+                "bold"
+            );
+
+            doc.setFontSize(12);
+
+            doc.text(
+                "Material Details",
+                pageWidth / 2,
+                y,
+                {
+                    align: "center"
+                }
+            );
+
+            y += 5;
+
+
+            autoTable(
+                doc,
+                {
+
+                    startY: y,
+
+                    head: [[
+                        "Material",
+                        "Inspection Quantity"
+                    ]],
+
+                    body:
+                        materialDetails.map(
+                            material => [
+
+                                safe(
+                                    material.material
+                                ),
+
+                                safe(
+                                    material.inspectionQuantity
+                                )
+                            ]
+                        ),
+
+                    styles: {
+                        fontSize: 9,
+                        cellPadding: 3,
+                        valign: "top",
+                        overflow:
+                            "linebreak"
+                    },
+
+                    headStyles: {
+                        fillColor:
+                            [0, 102, 153],
+
+                        textColor: 255
+                    },
+
+                    theme: "grid",
+
+                    margin: {
+                        left: margin,
+                        right: margin
+                    },
+
+                    columnStyles: {
+
+                        0: {
+                            cellWidth: 100
+                        },
+
+                        1: {
+                            cellWidth: 80
+                        }
+                    }
+                }
+            );
+
+
+            y =
+                (
+                    doc.lastAutoTable
+                        ?.finalY ||
+                    y
+                ) + 8;
+        }
+
+
+        /* =====================================================
            MEASUREMENTS
         ===================================================== */
 
@@ -1919,7 +2309,6 @@ const generatePDF = async (
 
             y += 5;
 
-            // Keep heading + first table row together
             ensureSpace(35);
 
 
@@ -1950,9 +2339,11 @@ const generatePDF = async (
 
                     head: [[
                         "Type",
+                        "Units",
                         "Length",
                         "Breadth",
                         "Height",
+                        "Weight",
                         "Count",
                         "Total Quantity"
                     ]],
@@ -1965,44 +2356,49 @@ const generatePDF = async (
                                     m.measurementType
                                 ),
 
+                                safe(
+                                    m.units
+                                ),
+
                                 safe(m.l),
 
                                 safe(m.b),
 
                                 safe(m.h),
 
+                                safe(
+                                    m.weight
+                                ),
+
                                 safe(m.no),
 
-                                safe(m.totalQty)
+                                safe(
+                                    m.totalQty
+                                )
                             ]
                         ),
 
                     styles: {
-
-                        fontSize: 9,
-
-                        cellPadding: 3,
-
+                        fontSize: 8,
+                        cellPadding: 2.5,
                         valign: "middle",
-
                         overflow:
                             "linebreak"
                     },
 
                     headStyles: {
-
                         fillColor:
                             [0, 102, 153],
 
-                        textColor: 255
+                        textColor: 255,
+
+                        fontSize: 8
                     },
 
                     theme: "grid",
 
                     margin: {
-
                         left: margin,
-
                         right: margin
                     }
                 }
@@ -2052,9 +2448,7 @@ const generatePDF = async (
                 }
 
 
-                // Heading + grade + table header
                 ensureSpace(45);
-
 
                 y += 8;
 
@@ -2065,7 +2459,6 @@ const generatePDF = async (
                 );
 
                 doc.setFontSize(12);
-
 
                 doc.text(
                     `${safe(item.rfiDescription)} / ${safe(item.enclosureName)}`,
@@ -2145,19 +2538,14 @@ const generatePDF = async (
                             ),
 
                         styles: {
-
                             fontSize: 8,
-
                             cellPadding: 2.5,
-
                             valign: "top",
-
                             overflow:
                                 "linebreak"
                         },
 
                         headStyles: {
-
                             fillColor:
                                 [0, 102, 153],
 
@@ -2169,9 +2557,7 @@ const generatePDF = async (
                         theme: "grid",
 
                         margin: {
-
                             left: margin,
-
                             right: margin
                         },
 
@@ -2295,6 +2681,7 @@ const generatePDF = async (
 
         doc.setFontSize(11);
 
+
         const remarksText =
             safe(
                 inspection.remarks
@@ -2324,7 +2711,6 @@ const generatePDF = async (
 
         y +=
             remarksWrapped.length * 5;
-
 
         y += 2;
 
@@ -2428,7 +2814,6 @@ const generatePDF = async (
                 "left";
 
 
-            // Keep heading with at least first image
             if (
                 yPos +
                 15 >
@@ -2866,6 +3251,7 @@ const generatePDF = async (
                             imgWidth
                         ) / 2;
 
+
                     const imageY =
                         (
                             currentPageHeight -
@@ -2883,7 +3269,6 @@ const generatePDF = async (
                     );
 
 
-                    // Continue on a fresh page
                     y =
                         margin;
                 }
@@ -3073,6 +3458,7 @@ const generatePDF = async (
                             currentPageWidth -
                             imgWidth
                         ) / 2;
+
 
                     const imageY =
                         (
@@ -4205,11 +4591,6 @@ const generatePDF = async (
 									            <label>Materials:</label>
 									            <p>{selectedInspection.material}</p>
 									        </div>
-
-									        <div className="form-fields">
-									            <label>Structure Type:</label>
-									            <p>{selectedInspection.structureType}</p>
-									        </div>
 									    </>
 									)}	
 									{selectedInspection.rfiCategory?.toUpperCase() !== "MATERIAL" && (
@@ -4280,7 +4661,7 @@ const generatePDF = async (
 
                                     <div className="form-fields">
                                         <label>Type of Rfi:</label>
-                                        <p>{selectedInspection.typeOfRfi}</p>
+                                        <p>{selectedInspection.typeOfRfi || "NA"}</p>
                                     </div>
 
 
@@ -4295,42 +4676,43 @@ const generatePDF = async (
                                     </div>
 
 
-                                    <div className="form-fields">
-                                        <label>Contractor's Representative:</label>
-                                        <p>{selectedInspection.contractorRepresentative}</p>
-                                    </div>
+									<div className="form-fields">
+									    <label>Contractor's Representative:</label>
+									    <p>{selectedInspection.contractorRepresentative || "NA"}</p>
+									</div>
 
                                     <div className="form-fields">
                                         <label>Client Representative:</label>
-                                        <p>{selectedInspection.clientRepresentative}</p>
+                                        <p>{selectedInspection.clientRepresentative || "NA"}</p>
                                     </div>
 
                                     <div className="form-fields">
                                         <label>Chainage:</label>
-                                        <p>{selectedInspection.chainage}</p>
+                                        <p>{selectedInspection.chainage || "NA"}</p>
                                     </div>
 
                                     <div className="form-fields">
                                         <label>Proposed Inspection Date:</label>
-                                        <p>{selectedInspection.proposedDateOfInspection}</p>
+                                        <p>{selectedInspection.proposedDateOfInspection || "NA"}</p>
                                     </div>
+									
+									<div className="form-fields">
+									    <label>Proposed Time:</label>
+									    <p>{selectedInspection.proposedInspectionTime || "NA"}</p>
+									</div>
 
                                     <div className="form-fields">
                                         <label>Contractor Inspected Date:</label>
-                                        <p>{selectedInspection.conInspDate}</p>
+                                        <p>{selectedInspection.conInspDate || "NA"}</p>
                                     </div>
 
 
 
                                     <div className="form-fields">
                                         <label>Client Inspection Date:</label>
-                                        <p>{selectedInspection.enggInspDate}</p>
+                                        <p>{selectedInspection.enggInspDate || "NA"}</p>
                                     </div>
 
-                                    <div className="form-fields">
-                                        <label>Proposed Time:</label>
-                                        <p>{selectedInspection.proposedInspectionTime}</p>
-                                    </div>
 
                                     <div className="form-fields">
                                         <label>Contractor Inspection Time:</label>
@@ -4346,22 +4728,22 @@ const generatePDF = async (
 
                                     <div className="form-fields">
                                         <label>Contractor Location:</label>
-                                        <p>{selectedInspection.conLocation}</p>
+                                        <p>{selectedInspection.conLocation || "NA"}</p>
                                     </div>
                                     <div className="form-fields">
                                         <label>Client Location:</label>
-                                        <p>{selectedInspection.clientLocation}</p>
+                                        <p>{selectedInspection.clientLocation || "NA"}</p>
                                     </div>
 
 
                                     <div className="form-fields">
                                         <label>Inspection Test Type:</label>
-                                        <p>{selectedInspection.typeOfTest}</p>
+                                        <p>{selectedInspection.typeOfTest || "NA"}</p>
                                     </div>
 
                                     <div className="form-fields">
                                         <label>Test Report Approval By Inspector:</label>
-                                        <p>{selectedInspection.testStatus}</p>
+                                        <p>{selectedInspection.testStatus || "NA"}</p>
                                     </div>
                                     <div className="form-fields">
                                         <label>DyHod:</label>
