@@ -86,6 +86,9 @@ public class Mail {
     
     @Column(name = "parent_mail_id")
     private Long parentMailId;
+    
+    @Column(name = "thread_id")
+    private Long threadId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "mail_action", length = 20)

@@ -83,4 +83,7 @@ public class InboxMailDTO {
     private List<Long> repositoryDocumentIds;
 
     private List<Long> linkedDocumentIds;
+    
+    private Long parentMailId;	
+    private Long threadId;
 }

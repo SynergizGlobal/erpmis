@@ -51,4 +51,15 @@ public interface MailRecipientRepository extends JpaRepository<MailRecipient, Lo
 		            @Param("userId") String userId
 		    );
 
-	List<MailRecipient> findAllByMailId(Long id);}
+	List<MailRecipient> findAllByMailId(Long id);
+
+	@Query("""
+	        SELECT r
+	        FROM MailRecipient r
+	        WHERE r.userId = :userId
+	          AND r.deleted = true
+	    """)
+	    List<MailRecipient> findDeletedRecipients(
+	            @Param("userId") String userId
+	    );
+}

@@ -37,6 +37,34 @@ public interface MailRepository  extends JpaRepository<Mail, Long> {
 			""")
 			List<Mail> findStarredSentMails(@Param("userId") String userId);
 
+		 @Query("""
+			        SELECT m
+			        FROM Mail m
+			        WHERE m.senderId = :userId
+			          AND m.deleted = true
+			        ORDER BY m.sentAt DESC
+			    """)
+			    List<Mail> findDeletedSentMails(
+			            @Param("userId") String userId
+			    );
+
+			    /*
+			     * Find deleted mail belonging to sender.
+			     */
+			    @Query("""
+			        SELECT m
+			        FROM Mail m
+			        WHERE m.id = :mailId
+			          AND m.senderId = :userId
+			          AND m.deleted = true
+			    """)
+			    java.util.Optional<Mail> findDeletedSentMail(
+			            @Param("mailId") Long mailId,
+			            @Param("userId") String userId
+			    );
+
+				Optional<Mail> findByIdAndDeletedTrue(Long mailId);
+
 	
 
 }

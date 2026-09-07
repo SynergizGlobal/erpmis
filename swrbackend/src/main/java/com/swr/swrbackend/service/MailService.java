@@ -14,6 +14,7 @@ import com.swr.swrbackend.DTO.MailDetailsDTO;
 import com.swr.swrbackend.DTO.SendMailRequest;
 import com.swr.swrbackend.DTO.SentMailDTO;
 import com.swr.swrbackend.DTO.StarredMailDTO;
+import com.swr.swrbackend.DTO.TrashMailDTO;
 import com.swr.swrbackend.entity.Mail;
 import com.swr.swrbackend.entity.MailRecipient;
 
@@ -59,5 +60,15 @@ public interface MailService {
 	boolean toggleStar(Long mailId, String userId);
 
 	List<StarredMailDTO> getStarredMails(String userId);
+
+	void moveToTrash(Long mailId, String userId);
+
+	List<TrashMailDTO> getTrashMails(String userId);
+
+	void restoreFromTrash(Long mailId, String userId);
+
+	void permanentlyDeleteMail(Long mailId, String userId);
+
+	Mail sendDraft(Long mailId, CreateMailRequest request, List<MultipartFile> files, String userId) throws Exception;
 
 }

@@ -67,4 +67,9 @@ public class MailRecipient {
     
     @Column(name = "starred")
     private Boolean starred = false;
+    @Column(name = "deleted")
+    private Boolean deleted = false;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
 }

@@ -24,6 +24,29 @@
     overflow:hidden;
 }
 
+
+.successMessage {
+    padding: 10px 16px;
+    margin: 10px 20px;
+    border-radius: 6px;
+    background: #e8f5e9;
+    color: #2e7d32;
+    border: 1px solid #a5d6a7;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.errorMessage {
+    padding: 10px 16px;
+    margin: 10px 20px;
+    border-radius: 6px;
+    background: #ffebee;
+    color: #c62828;
+    border: 1px solid #ef9a9a;
+    font-size: 14px;
+    font-weight: 500;
+}
+
 .mailPreviewPanel{
     flex:1;
     background:var(--white);

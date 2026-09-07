@@ -56,4 +56,6 @@ public class StarredMailDTO {
     private List<Long> repositoryDocumentIds;
 
     private List<Long> linkedDocumentIds;
+    private Long threadId;
+ 
 }

@@ -42,6 +42,12 @@ public class SentMailDTO {
     private List<String> bcc;
 
     private Boolean attachment;
+    
+    private Long threadId;
+
+    private Long parentMailId;
+
+    private MailAction mailAction;
 
 	
 }

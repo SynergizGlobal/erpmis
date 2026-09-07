@@ -1,3 +1,4 @@
+
 import React, { useEffect, useMemo, useState } from "react";
 
 import {
@@ -7,6 +8,7 @@ import {
 	Trash2,
 	ChevronLeft,
 	ChevronRight,
+	Star,
 } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
@@ -16,7 +18,6 @@ import styles from "./Drafts.module.css";
 import { API_BASE_URL } from "../../../config.js";
 
 export default function Drafts() {
-
 	const navigate = useNavigate();
 
 	// =========================================================
@@ -37,24 +38,17 @@ export default function Drafts() {
 
 	const [entriesPerPage, setEntriesPerPage] = useState(10);
 
-
 	// =========================================================
 	// GET DRAFTS
 	// =========================================================
 
 	useEffect(() => {
-
 		fetchDrafts();
-
 	}, []);
 
-
 	const fetchDrafts = async () => {
-
 		try {
-
 			setLoading(true);
-
 			setError("");
 
 			console.log("=================================");
@@ -64,7 +58,6 @@ export default function Drafts() {
 				`${API_BASE_URL}/api/mail/drafts`
 			);
 			console.log("=================================");
-
 
 			const response = await fetch(
 				`${API_BASE_URL}/api/mail/drafts`,
@@ -77,70 +70,47 @@ export default function Drafts() {
 				}
 			);
 
-
 			console.log(
 				"Draft API status:",
 				response.status
 			);
 
-
-			// =================================================
-			// SESSION EXPIRED
-			// =================================================
-
 			if (response.status === 401) {
-
 				throw new Error(
 					"Your session has expired. Please login again."
 				);
-
 			}
 
-
-			// =================================================
-			// ERROR
-			// =================================================
-
 			if (!response.ok) {
-
 				const message = await response.text();
 
 				throw new Error(
 					message || "Failed to load drafts"
 				);
-
 			}
-
-
-			// =================================================
-			// RESPONSE
-			// =================================================
 
 			const data = await response.json();
 
 			console.log(
-				"DRAFT API RESPONSE:",
-				data
+				"================================="
+			);
+			console.log("DRAFT API RESPONSE:");
+			console.log(data);
+			console.log(
+				"================================="
 			);
 
-
 			if (Array.isArray(data)) {
-
 				setDrafts(data);
-
 			} else {
-
 				console.warn(
 					"Draft API did not return an array:",
 					data
 				);
 
 				setDrafts([]);
-
 			}
-
 		} catch (err) {
-
 			console.error(
 				"Failed to load drafts:",
 				err
@@ -148,19 +118,48 @@ export default function Drafts() {
 
 			setError(
 				err.message ||
-				"Failed to load drafts"
+					"Failed to load drafts"
 			);
 
 			setDrafts([]);
-
 		} finally {
-
 			setLoading(false);
-
 		}
-
 	};
 
+	// =========================================================
+	// GET MAIL ID
+	// =========================================================
+
+	const getMailId = (draft) => {
+		if (!draft) {
+			return null;
+		}
+
+		return (
+			draft.id ??
+			draft.mailId ??
+			draft.mailID ??
+			draft.mail_id ??
+			null
+		);
+	};
+
+	// =========================================================
+	// GET STARRED VALUE
+	// =========================================================
+
+	const getStarredValue = (draft) => {
+		if (!draft) {
+			return false;
+		}
+
+		return Boolean(
+			draft.starred ??
+				draft.isStarred ??
+				false
+		);
+	};
 
 	// =========================================================
 	// FORMAT DATE
@@ -180,6 +179,7 @@ export default function Drafts() {
 		// JAVA LocalDateTime ARRAY
 		// [year, month, day, hour, minute, second, nano]
 		// =====================================================
+
 		if (Array.isArray(dateValue)) {
 			const [
 				year,
@@ -188,7 +188,7 @@ export default function Drafts() {
 				hour = 0,
 				minute = 0,
 				second = 0,
-				nano = 0
+				nano = 0,
 			] = dateValue;
 
 			date = new Date(
@@ -205,14 +205,20 @@ export default function Drafts() {
 		// =====================================================
 		// NORMAL STRING DATE
 		// =====================================================
-		else if (typeof dateValue === "string") {
+
+		else if (
+			typeof dateValue === "string"
+		) {
 			date = new Date(dateValue);
 		}
 
 		// =====================================================
 		// NUMBER TIMESTAMP
 		// =====================================================
-		else if (typeof dateValue === "number") {
+
+		else if (
+			typeof dateValue === "number"
+		) {
 			date = new Date(dateValue);
 		}
 
@@ -226,6 +232,7 @@ export default function Drafts() {
 		// =====================================================
 		// INVALID DATE
 		// =====================================================
+
 		if (isNaN(date.getTime())) {
 			return {
 				date: "-",
@@ -236,19 +243,26 @@ export default function Drafts() {
 		// =====================================================
 		// FORMAT DATE
 		// =====================================================
-		return {
-			date: date.toLocaleDateString("en-IN", {
-				day: "2-digit",
-				month: "short",
-				year: "numeric",
-			}),
 
-			time: date.toLocaleTimeString("en-IN", {
-				hour: "2-digit",
-				minute: "2-digit",
-				second: "2-digit",
-				hour12: true,
-			}),
+		return {
+			date: date.toLocaleDateString(
+				"en-IN",
+				{
+					day: "2-digit",
+					month: "short",
+					year: "numeric",
+				}
+			),
+
+			time: date.toLocaleTimeString(
+				"en-IN",
+				{
+					hour: "2-digit",
+					minute: "2-digit",
+					second: "2-digit",
+					hour12: true,
+				}
+			),
 		};
 	};
 
@@ -257,20 +271,14 @@ export default function Drafts() {
 	// =========================================================
 
 	const filteredDrafts = useMemo(() => {
-
 		const searchValue =
 			search.trim().toLowerCase();
 
-
 		if (!searchValue) {
-
 			return drafts;
-
 		}
 
-
 		return drafts.filter((draft) => {
-
 			const subject =
 				draft.subject || "";
 
@@ -286,19 +294,15 @@ export default function Drafts() {
 			const updatedAt =
 				draft.updatedAt || "";
 
-
 			return `${subject}
-                    ${referenceId}
-                    ${body}
-                    ${createdAt}
-                    ${updatedAt}`
+				${referenceId}
+				${body}
+				${createdAt}
+				${updatedAt}`
 				.toLowerCase()
 				.includes(searchValue);
-
 		});
-
 	}, [drafts, search]);
-
 
 	// =========================================================
 	// PAGINATION
@@ -308,21 +312,18 @@ export default function Drafts() {
 		1,
 		Math.ceil(
 			filteredDrafts.length /
-			entriesPerPage
+				entriesPerPage
 		)
 	);
-
 
 	const currentPage = Math.min(
 		page,
 		totalPages
 	);
 
-
 	const startIndex =
 		(currentPage - 1) *
 		entriesPerPage;
-
 
 	const displayedDrafts =
 		filteredDrafts.slice(
@@ -330,13 +331,11 @@ export default function Drafts() {
 			startIndex + entriesPerPage
 		);
 
-
 	// =========================================================
 	// EDIT DRAFT
 	// =========================================================
 
 	const handleEdit = (draft) => {
-
 		console.log(
 			"================================="
 		);
@@ -352,27 +351,25 @@ export default function Drafts() {
 
 		console.log(
 			"Draft ID:",
-			draft?.id
+			getMailId(draft)
 		);
 
 		console.log(
 			"================================="
 		);
 
-
 		if (!draft) {
-
 			console.error(
 				"Draft object is missing"
 			);
 
 			return;
-
 		}
 
+		const draftId =
+			getMailId(draft);
 
-		if (!draft.id) {
-
+		if (!draftId) {
 			console.error(
 				"Draft ID is missing:",
 				draft
@@ -383,232 +380,486 @@ export default function Drafts() {
 			);
 
 			return;
-
 		}
 
-
-		// =====================================================
-		// OPEN COMPOSE WITH DRAFT ID
-		// =====================================================
-
 		navigate(
-			`/mail/compose/${draft.id}`
+			`/mail/compose/${draftId}`
 		);
-
 	};
-
 
 	// =========================================================
 	// SUBJECT CLICK
 	// =========================================================
 
 	const handleSubjectClick = (draft) => {
-
 		handleEdit(draft);
-
 	};
 
+	
+// =========================================================
+// STAR / UNSTAR DRAFT
+// =========================================================
+
+const handleToggleStar = async (draft, event) => {
+	event?.stopPropagation();
+
+	const mailId = getMailId(draft);
+
+	if (!mailId) {
+		console.error("❌ MAIL ID MISSING:", draft);
+		alert("Unable to update star. Mail ID is missing.");
+		return;
+	}
+
+	console.log("========================================");
+	console.log("⭐ STAR BUTTON CLICKED");
+	console.log("MAIL ID:", mailId);
+	console.log("FULL DRAFT OBJECT:", draft);
+	console.log(
+		"CURRENT starred:",
+		draft?.starred
+	);
+	console.log(
+		"CURRENT isStarred:",
+		draft?.isStarred
+	);
+	console.log("========================================");
+
+	try {
+		const url =
+			`${API_BASE_URL}/api/mail/${mailId}/star`;
+
+		console.log("➡️ STAR API REQUEST");
+		console.log("METHOD: PUT");
+		console.log("URL:", url);
+
+		const response = await fetch(url, {
+			method: "PUT",
+
+			credentials: "include",
+
+			headers: {
+				Accept: "application/json",
+			},
+		});
+
+		console.log("========================================");
+		console.log("⬅️ STAR API RESPONSE");
+		console.log("STATUS:", response.status);
+		console.log("OK:", response.ok);
+		console.log(
+			"CONTENT TYPE:",
+			response.headers.get("content-type")
+		);
+		console.log("========================================");
+
+		const responseText = await response.text();
+
+		console.log("RAW RESPONSE:", responseText);
+
+		if (!response.ok) {
+			throw new Error(
+				responseText ||
+					`Failed to update star (${response.status})`
+			);
+		}
+
+		// =====================================================
+		// PARSE BACKEND RESPONSE
+		// =====================================================
+
+		let starred;
+
+		try {
+			starred = JSON.parse(responseText);
+		} catch (error) {
+			console.warn(
+				"Response is not JSON. Parsing as boolean."
+			);
+
+			starred =
+				responseText
+					.trim()
+					.toLowerCase() === "true";
+		}
+
+		console.log("========================================");
+		console.log("⭐ BACKEND STAR VALUE");
+		console.log("PARSED VALUE:", starred);
+		console.log("TYPE:", typeof starred);
+		console.log("========================================");
+
+		// =====================================================
+		// HANDLE OBJECT RESPONSE
+		// =====================================================
+
+		if (
+			typeof starred === "object" &&
+			starred !== null
+		) {
+			console.log(
+				"Backend returned OBJECT:",
+				starred
+			);
+
+			starred =
+				starred.starred ??
+				starred.isStarred ??
+				starred.important ??
+				false;
+		}
+
+		starred = Boolean(starred);
+
+		console.log("========================================");
+		console.log("⭐ FINAL STAR VALUE");
+		console.log("MAIL ID:", mailId);
+		console.log("STARRED:", starred);
+		console.log("TYPE:", typeof starred);
+		console.log("========================================");
+
+		// =====================================================
+		// UPDATE FRONTEND STATE
+		// =====================================================
+
+		setDrafts((previous) => {
+			console.log(
+				"========================================"
+			);
+			console.log(
+				"🔄 UPDATING DRAFT STATE"
+			);
+
+			console.log(
+				"OLD DRAFTS:",
+				previous
+			);
+
+			const updated = previous.map(
+				(item) => {
+					const itemId =
+						getMailId(item);
+
+					console.log(
+						"CHECKING ITEM:",
+						itemId,
+						"TARGET:",
+						mailId
+					);
+
+					if (
+						String(itemId) !==
+						String(mailId)
+					) {
+						return item;
+					}
+
+					console.log(
+						"✅ MATCHED DRAFT"
+					);
+
+					console.log(
+						"OLD STARRED:",
+						item.starred
+					);
+
+					console.log(
+						"NEW STARRED:",
+						starred
+					);
+
+					return {
+						...item,
+						starred: starred,
+					};
+				}
+			);
+
+			console.log(
+				"UPDATED DRAFTS:",
+				updated
+			);
+
+			console.log(
+				"========================================"
+			);
+
+			return updated;
+		});
+
+	} catch (error) {
+		console.error(
+			"❌ Toggle draft star error:",
+			error
+		);
+
+		alert(
+			error.message ||
+				"Failed to update star status."
+		);
+	}
+};
+
+
 
 	// =========================================================
-	// DELETE
+	// MOVE DRAFT TO TRASH
 	// =========================================================
 
-	const handleDelete = async (id) => {
+	const handleDelete = async (
+		draft,
+		event
+	) => {
+		event?.stopPropagation();
+
+		const mailId =
+			getMailId(draft);
+
+		if (!mailId) {
+			console.error(
+				"Mail ID missing:",
+				draft
+			);
+
+			alert(
+				"Unable to move draft to trash. Mail ID is missing."
+			);
+
+			return;
+		}
 
 		const confirmed =
 			window.confirm(
 				"Move this draft to Trash?"
 			);
 
-
 		if (!confirmed) {
-
 			return;
-
 		}
 
+		try {
+			console.log(
+				"================================="
+			);
 
-		console.log(
-			"DELETE DRAFT:",
-			id
-		);
+			console.log(
+				"MOVE DRAFT TO TRASH"
+			);
 
+			console.log(
+				"MAIL ID:",
+				mailId
+			);
 
-		// Backend delete API is not available yet.
+			console.log(
+				"================================="
+			);
 
-		alert(
-			"Delete Draft API is not implemented yet."
-		);
+			/*
+			 * IMPORTANT:
+			 * This assumes your backend endpoint is:
+			 *
+			 * PUT /api/mail/{mailId}/trash
+			 *
+			 * If your backend uses another endpoint,
+			 * change only the URL below.
+			 */
 
+			const response =
+				await fetch(
+					`${API_BASE_URL}/api/mail/${mailId}/trash`,
+					{
+						method: "PUT",
+
+						credentials: "include",
+
+						headers: {
+							Accept:
+								"application/json",
+						},
+					}
+				);
+
+			const responseText =
+				await response.text();
+
+			console.log(
+				"TRASH STATUS:",
+				response.status
+			);
+
+			console.log(
+				"TRASH RESPONSE:",
+				responseText
+			);
+
+			if (!response.ok) {
+				throw new Error(
+					responseText ||
+						`Failed to move mail to trash (${response.status})`
+				);
+			}
+
+			// =================================================
+			// REMOVE FROM DRAFTS LIST
+			// =================================================
+
+			setDrafts((previous) =>
+				previous.filter(
+					(item) =>
+						String(
+							getMailId(
+								item
+							)
+						) !==
+						String(
+							mailId
+						)
+				)
+			);
+
+			console.log(
+				"Draft moved to trash successfully."
+			);
+
+		} catch (error) {
+			console.error(
+				"Move draft to trash error:",
+				error
+			);
+
+			alert(
+				error.message ||
+					"Failed to move draft to Trash."
+			);
+		}
 	};
-
 
 	// =========================================================
 	// PAGE CHANGE
 	// =========================================================
 
 	const changePage = (newPage) => {
-
 		if (
 			newPage < 1 ||
 			newPage > totalPages
 		) {
-
 			return;
-
 		}
 
 		setPage(newPage);
-
 	};
-
 
 	// =========================================================
 	// ENTRIES CHANGE
 	// =========================================================
 
-	const handleEntriesChange = (event) => {
-
-		const value =
-			Number(event.target.value);
+	const handleEntriesChange = (
+		event
+	) => {
+		const value = Number(
+			event.target.value
+		);
 
 		setEntriesPerPage(value);
-
 		setPage(1);
-
 	};
-
 
 	// =========================================================
 	// LOADING
 	// =========================================================
 
 	if (loading) {
-
 		return (
-
 			<div
 				className={
 					styles.pageContainer
 				}
 			>
-
 				<div
 					className={
 						styles.noRecords
 					}
 				>
-
 					Loading drafts...
-
 				</div>
-
 			</div>
-
 		);
-
 	}
-
 
 	// =========================================================
 	// ERROR
 	// =========================================================
 
 	if (error) {
-
 		return (
-
 			<div
 				className={
 					styles.pageContainer
 				}
 			>
-
 				<div
 					className={
 						styles.pageHeader
 					}
 				>
-
 					<div>
-
-						<h1>
-							Drafts
-						</h1>
+						<h1>Drafts</h1>
 
 						<span>
 							Draft messages
 						</span>
-
 					</div>
-
 				</div>
-
 
 				<div
 					className={
 						styles.noRecords
 					}
 				>
-
 					{error}
-
 				</div>
-
 			</div>
-
 		);
-
 	}
-
 
 	// =========================================================
 	// UI
 	// =========================================================
 
 	return (
-
 		<div
 			className={
 				styles.pageContainer
 			}
 		>
-
 			{/* =================================================
-                HEADER
-            ================================================= */}
+			    HEADER
+			================================================= */}
 
 			<div
 				className={
 					styles.pageHeader
 				}
 			>
-
 				<div>
-
-					<h1>
-						Drafts
-					</h1>
+					<h1>Drafts</h1>
 
 					<span>
-
 						{drafts.length} draft
-						{drafts.length === 1
+						{drafts.length ===
+						1
 							? ""
 							: "s"}{" "}
 						messages
-
 					</span>
-
 				</div>
-
 
 				<div
 					className={
 						styles.headerActions
 					}
 				>
-
 					{/* SEARCH */}
 
 					<div
@@ -616,26 +867,29 @@ export default function Drafts() {
 							styles.searchBox
 						}
 					>
-
 						<Search size={16} />
 
 						<input
 							type="text"
 							placeholder="Search drafts..."
-							value={search}
-							onChange={(e) => {
-
+							value={
+								search
+							}
+							onChange={(
+								e
+							) => {
 								setSearch(
-									e.target.value
+									e
+										.target
+										.value
 								);
 
-								setPage(1);
-
+								setPage(
+									1
+								);
 							}}
 						/>
-
 					</div>
-
 
 					{/* FILTER */}
 
@@ -650,75 +904,65 @@ export default function Drafts() {
 							)
 						}
 					>
-
-						<Filter size={15} />
+						<Filter
+							size={15}
+						/>
 
 						Filter
-
 					</button>
-
 				</div>
-
 			</div>
 
-
 			{/* =================================================
-                FILTER PANEL
-            ================================================= */}
+			    FILTER PANEL
+			================================================= */}
 
 			{showFilter && (
-
 				<div
 					className={
 						styles.filterPanel
 					}
 				>
-
 					<button
 						type="button"
 						className={
 							styles.filterOption
 						}
 						onClick={() => {
+							setSearch(
+								""
+							);
 
-							setSearch("");
+							setShowFilter(
+								false
+							);
 
-							setShowFilter(false);
-
-							setPage(1);
-
+							setPage(
+								1
+							);
 						}}
 					>
-
 						All Drafts
-
 					</button>
-
 				</div>
-
 			)}
 
-
 			{/* =================================================
-                TABLE
-            ================================================= */}
+			    TABLE
+			================================================= */}
 
 			<div
 				className={
 					styles.tableCard
 				}
 			>
-
 				<table
 					className={
 						styles.mailTable
 					}
 				>
-
 					<thead>
-
 						<tr>
-
 							<th>
 								Subject
 							</th>
@@ -734,35 +978,41 @@ export default function Drafts() {
 							>
 								Action
 							</th>
-
 						</tr>
-
 					</thead>
 
-
 					<tbody>
-
-						{displayedDrafts.length > 0 ? (
-
+						{displayedDrafts.length >
+						0 ? (
 							displayedDrafts.map(
-								(draft) => {
-
+								(
+									draft
+								) => {
 									const formatted =
 										formatDate(
 											draft.updatedAt ||
-											draft.createdAt
+												draft.createdAt
 										);
 
+									const isStarred =
+										getStarredValue(
+											draft
+										);
+
+									const mailId =
+										getMailId(
+											draft
+										);
 
 									return (
-
 										<tr
 											key={
-												draft.id
+												mailId
 											}
 										>
-
-											{/* SUBJECT */}
+											{/* =================================================
+											    SUBJECT
+											================================================= */}
 
 											<td
 												className={
@@ -779,23 +1029,22 @@ export default function Drafts() {
 												}}
 												title="Open Draft"
 											>
-
-												{draft.subject ||
-													"(No Subject)"}
-
+												{
+													draft.subject ||
+														"(No Subject)"
+												}
 											</td>
 
-
-											{/* DATE */}
+											{/* =================================================
+											    DATE
+											================================================= */}
 
 											<td>
-
 												<div
 													className={
 														styles.dateCell
 													}
 												>
-
 													<span>
 														{
 															formatted.date
@@ -807,21 +1056,51 @@ export default function Drafts() {
 															formatted.time
 														}
 													</small>
-
 												</div>
-
 											</td>
 
-
-											{/* ACTION */}
+											{/* =================================================
+											    ACTION
+											================================================= */}
 
 											<td>
-
 												<div
 													className={
 														styles.rowActions
 													}
 												>
+													{/* STAR */}
+
+													<button
+														type="button"
+														className={
+															styles.iconButton
+														}
+														title={
+															isStarred
+																? "Unstar"
+																: "Star"
+														}
+														onClick={(
+															event
+														) =>
+															handleToggleStar(
+																draft,
+																event
+															)
+														}
+													>
+														<Star
+															size={
+																16
+															}
+															fill={
+																isStarred
+																	? "currentColor"
+																	: "none"
+															}
+														/>
+													</button>
 
 													{/* EDIT */}
 
@@ -831,86 +1110,75 @@ export default function Drafts() {
 															styles.iconButton
 														}
 														title="Edit Draft"
-														onClick={() =>
+														onClick={(
+															event
+														) => {
+															event.stopPropagation();
+
 															handleEdit(
 																draft
-															)
-														}
+															);
+														}}
 													>
-
 														<Pencil
-															size={15}
+															size={
+																15
+															}
 														/>
-
 													</button>
 
-
-													{/* DELETE */}
+													{/* DELETE / TRASH */}
 
 													<button
 														type="button"
 														className={`${styles.iconButton} ${styles.deleteIcon}`}
-														title="Delete Draft"
-														onClick={() =>
+														title="Move to Trash"
+														onClick={(
+															event
+														) =>
 															handleDelete(
-																draft.id
+																draft,
+																event
 															)
 														}
 													>
-
 														<Trash2
-															size={15}
+															size={
+																15
+															}
 														/>
-
 													</button>
-
 												</div>
-
 											</td>
-
 										</tr>
-
 									);
-
 								}
 							)
-
 						) : (
-
 							<tr>
-
 								<td
 									colSpan="3"
 									className={
 										styles.noRecords
 									}
 								>
-
 									No drafts found
-
 								</td>
-
 							</tr>
-
 						)}
-
 					</tbody>
-
 				</table>
-
 			</div>
 
-
 			{/* =================================================
-                FOOTER
-            ================================================= */}
+			    FOOTER
+			================================================= */}
 
 			<div
 				className={
 					styles.tableFooter
 				}
 			>
-
 				{/* ENTRIES INFO */}
 
 				<div
@@ -918,40 +1186,33 @@ export default function Drafts() {
 						styles.entriesInfo
 					}
 				>
-
 					Showing{" "}
-
-					{filteredDrafts.length === 0
+					{filteredDrafts.length ===
+					0
 						? 0
-						: startIndex + 1}
-
-					{" - "}
-
+						: startIndex + 1}{" "}
+					-{" "}
 					{Math.min(
 						startIndex +
-						entriesPerPage,
+							entriesPerPage,
 						filteredDrafts.length
-					)}
-
-					{" "}of{" "}
-
-					{filteredDrafts.length}
-
-					{" "}entries
-
+					)}{" "}
+					of{" "}
+					{filteredDrafts.length}{" "}
+					entries
 				</div>
-
 
 				{/* ENTRIES PER PAGE */}
 
 				<div
 					style={{
-						display: "flex",
-						alignItems: "center",
+						display:
+							"flex",
+						alignItems:
+							"center",
 						gap: "8px",
 					}}
 				>
-
 					<span>
 						Show:
 					</span>
@@ -964,7 +1225,6 @@ export default function Drafts() {
 							handleEntriesChange
 						}
 					>
-
 						<option value="5">
 							5
 						</option>
@@ -980,11 +1240,8 @@ export default function Drafts() {
 						<option value="50">
 							50
 						</option>
-
 					</select>
-
 				</div>
-
 
 				{/* PAGINATION */}
 
@@ -993,25 +1250,23 @@ export default function Drafts() {
 						styles.pagination
 					}
 				>
-
 					<button
 						type="button"
 						disabled={
-							currentPage === 1
+							currentPage ===
+							1
 						}
 						onClick={() =>
 							changePage(
-								currentPage - 1
+								currentPage -
+									1
 							)
 						}
 					>
-
 						<ChevronLeft
 							size={15}
 						/>
-
 					</button>
-
 
 					{Array.from(
 						{
@@ -1022,7 +1277,6 @@ export default function Drafts() {
 							index + 1
 					).map(
 						(number) => (
-
 							<button
 								type="button"
 								key={
@@ -1030,7 +1284,7 @@ export default function Drafts() {
 								}
 								className={
 									currentPage ===
-										number
+									number
 										? styles.activePage
 										: ""
 								}
@@ -1040,14 +1294,12 @@ export default function Drafts() {
 									)
 								}
 							>
-
-								{number}
-
+								{
+									number
+								}
 							</button>
-
 						)
 					)}
-
 
 					<button
 						type="button"
@@ -1057,23 +1309,17 @@ export default function Drafts() {
 						}
 						onClick={() =>
 							changePage(
-								currentPage + 1
+								currentPage +
+									1
 							)
 						}
 					>
-
 						<ChevronRight
 							size={15}
 						/>
-
 					</button>
-
 				</div>
-
 			</div>
-
 		</div>
-
 	);
-
 }

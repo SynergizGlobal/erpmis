@@ -25,6 +25,8 @@ export default function Inbox() {
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState("");
 	const [actionMode, setActionMode] = useState(null);
+	const [message, setMessage] = useState("");
+
 
 	const [actionTo, setActionTo] = useState("");
 	const [actionCc, setActionCc] = useState("");
@@ -38,6 +40,8 @@ export default function Inbox() {
 	const [quotedDate, setQuotedDate] = useState("");
 
 	const [actionSending, setActionSending] = useState(false);
+
+	const [actionMailId, setActionMailId] = useState(null);
 
 	// =========================================================
 	// GET LOGGED-IN USER
@@ -94,6 +98,100 @@ export default function Inbox() {
 		}
 
 		setQuotedBody(mail.body || "");
+	};
+
+	const handleDeleteMail = async (mail, event) => {
+		if (event) {
+			event.stopPropagation();
+		}
+
+		const mailId = mail?.id;
+
+		if (!mailId) {
+			console.error("Mail ID missing:", mail);
+			alert("Unable to delete mail. Mail ID is missing.");
+			return;
+		}
+
+		const confirmed = window.confirm(
+			"Move this mail to Trash?"
+		);
+
+		if (!confirmed) {
+			return;
+		}
+
+		try {
+			const response = await fetch(
+				`${API_BASE_URL}/api/mail/${mailId}/trash`,
+				{
+					method: "PUT",
+					credentials: "include",
+					headers: {
+						Accept: "application/json",
+					},
+				}
+			);
+
+			const responseText = await response.text();
+
+			console.log("=================================");
+			console.log("MOVE TO TRASH");
+			console.log("MAIL ID:", mailId);
+			console.log("STATUS:", response.status);
+			console.log("RESPONSE:", responseText);
+			console.log("=================================");
+
+			if (!response.ok) {
+				throw new Error(
+					responseText ||
+					`Failed to move mail to trash (${response.status})`
+				);
+			}
+
+			// Remove from Inbox immediately
+			setMails((previous) =>
+				previous.filter((item) => {
+					const itemMail =
+						item?.mail ||
+						item?.mailEntity ||
+						item?.mailData ||
+						item;
+
+					const itemMailId =
+						itemMail?.id ||
+						itemMail?.mailId ||
+						item?.mailId ||
+						item?.mail_id;
+
+					return String(itemMailId) !== String(mailId);
+				})
+			);
+
+			// Close preview if this mail is open
+			setSelectedMail((previous) => {
+				if (
+					previous &&
+					String(previous.id) === String(mailId)
+				) {
+					return null;
+				}
+
+				return previous;
+			});
+
+			setShowPreview(false);
+
+			alert("Mail moved to Trash successfully.");
+
+		} catch (error) {
+			console.error("Move to trash error:", error);
+
+			alert(
+				error.message ||
+				"Failed to move mail to Trash."
+			);
+		}
 	};
 	// =========================================================
 	// TOGGLE STAR
@@ -318,154 +416,235 @@ export default function Inbox() {
 	};
 
 	const handleActionSend = async () => {
-		if (!selectedMail) {
-			alert("Please select a mail.");
-			return;
-		}
-
-		if (!actionTo.trim()) {
-			alert("Recipient email is required.");
-			return;
-		}
-
-		if (!actionBody.trim()) {
-			alert("Message is required.");
-			return;
-		}
-
-		setActionSending(true);
-
 		try {
+			setActionSending(true);
+			setError("");
+			setMessage("");
+
+			// --------------------------------------------------
+			// 1. Get the actual Mail ID
+			// --------------------------------------------------
+			const mailId =
+				actionMailId ||
+				selectedMail?.mailId ||
+				selectedMail?.mailID ||
+				selectedMail?.mail_id ||
+				selectedMail?.id;
+
+			console.log("========== ACTION SEND ==========");
+			console.log("Action:", actionMode);
+			console.log("actionMailId:", actionMailId);
+			console.log("selectedMail.id:", selectedMail?.id);
+			console.log("selectedMail.mailId:", selectedMail?.mailId);
+			console.log("FINAL MAIL ID:", mailId);
+			console.log("=================================");
+
+			if (!mailId) {
+				throw new Error("Mail ID is missing");
+			}
+
+			// --------------------------------------------------
+			// 2. Validate action
+			// --------------------------------------------------
+			if (!actionMode) {
+				throw new Error("Mail action is missing");
+			}
+
+			// --------------------------------------------------
+			// 3. Convert recipients to arrays
+			// --------------------------------------------------
 			const to = convertEmailsToArray(actionTo);
 			const cc = convertEmailsToArray(actionCc);
 			const bcc = convertEmailsToArray(actionBcc);
 
-			const requestBody = {
+			// --------------------------------------------------
+			// 4. Validate recipients
+			// --------------------------------------------------
+			if (actionMode === "REPLY" || actionMode === "REPLY_ALL") {
+				if (to.length === 0 && cc.length === 0) {
+					throw new Error("At least one recipient is required");
+				}
+			}
+
+			if (actionMode === "FORWARD") {
+				if (to.length === 0) {
+					throw new Error("Forward recipient is required");
+				}
+			}
+
+			// --------------------------------------------------
+			// 5. Validate body
+			// --------------------------------------------------
+			if (!actionBody || actionBody.trim() === "") {
+				throw new Error("Mail body is required");
+			}
+
+			// --------------------------------------------------
+			// 6. Prepare request
+			// --------------------------------------------------
+			const request = {
 				to: to,
 				cc: cc,
 				bcc: bcc,
-				subject: actionSubject.trim(),
-				body: actionBody.trim(),
+				subject: actionSubject || "",
+				body: actionBody,
 			};
 
-			console.log(
-				"ACTION MAIL ID:",
-				selectedMail.id
-			);
+			console.log("ACTION REQUEST:", request);
 
-			console.log(
-				"REPLY REQUEST:",
-				requestBody
-			);
-
-			// =====================================================
-			// REPLY
-			// =====================================================
-
-			let endpoint;
+			// --------------------------------------------------
+			// 7. Select endpoint
+			// --------------------------------------------------
+			let endpoint = "";
 
 			if (actionMode === "REPLY") {
 				endpoint =
-					`${API_BASE_URL}/api/mail/${selectedMail.id}/reply`;
-			}
-
-			// =====================================================
-			// REPLY ALL
-			// =====================================================
-
-			else if (actionMode === "REPLY_ALL") {
+					`${API_BASE_URL}/api/mail/${mailId}/reply`;
+			} else if (actionMode === "REPLY_ALL") {
 				endpoint =
-					`${API_BASE_URL}/api/mail/${selectedMail.id}/reply-all`;
-			}
-
-			// =====================================================
-			// FORWARD
-			// =====================================================
-
-			else if (actionMode === "FORWARD") {
+					`${API_BASE_URL}/api/mail/${mailId}/reply-all`;
+			} else if (actionMode === "FORWARD") {
 				endpoint =
-					`${API_BASE_URL}/api/mail/${selectedMail.id}/forward`;
-			}
-
-			else {
+					`${API_BASE_URL}/api/mail/${mailId}/forward`;
+			} else {
 				throw new Error(
-					"Invalid mail action."
+					`Unsupported mail action: ${actionMode}`
 				);
 			}
 
-			console.log(
-				"ACTION ENDPOINT:",
-				endpoint
-			);
+			console.log("ACTION ENDPOINT:", endpoint);
 
-			const response = await fetch(
-				endpoint,
-				{
-					method: "POST",
+			// --------------------------------------------------
+			// 8. Call backend
+			// --------------------------------------------------
+			const response = await fetch(endpoint, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Accept: "application/json",
+				},
+				credentials: "include",
+				body: JSON.stringify(request),
+			});
 
-					headers: {
-						"Content-Type": "application/json",
-					},
-
-					// IMPORTANT:
-					// Send JSESSIONID to Spring Boot
-					credentials: "include",
-
-					body: JSON.stringify(
-						requestBody
-					),
-				}
-			);
-
-			const responseText =
-				await response.text();
+			// --------------------------------------------------
+			// 9. Read response
+			// --------------------------------------------------
+			const responseText = await response.text();
 
 			console.log(
-				"REPLY STATUS:",
-				response.status
-			);
-
-			console.log(
-				"REPLY RESPONSE:",
+				"ACTION RESPONSE:",
+				response.status,
 				responseText
 			);
 
+			let result = {};
+
+			if (responseText) {
+				try {
+					result = JSON.parse(responseText);
+				} catch (parseError) {
+					console.error(
+						"Response JSON parse error:",
+						parseError
+					);
+				}
+			}
+
+			// --------------------------------------------------
+			// 10. Handle backend error
+			// --------------------------------------------------
 			if (!response.ok) {
 				throw new Error(
+					result?.message ||
+					result?.error ||
 					responseText ||
-					`Request failed with status ${response.status}`
+					"Failed to send mail"
 				);
 			}
 
-			alert(
-				actionMode === "REPLY_ALL"
-					? "Reply All sent successfully."
-					: actionMode === "FORWARD"
-						? "Mail forwarded successfully."
-						: "Reply sent successfully."
+			// --------------------------------------------------
+			// 11. Check backend success
+			// --------------------------------------------------
+			if (result?.success === false) {
+				throw new Error(
+					result?.message ||
+					"Mail could not be sent"
+				);
+			}
+
+			// --------------------------------------------------
+			// 12. SUCCESS MESSAGE
+			// --------------------------------------------------
+			let successMessage =
+				result?.message;
+
+			if (!successMessage) {
+				if (actionMode === "REPLY") {
+					successMessage = "Reply sent successfully";
+				} else if (actionMode === "REPLY_ALL") {
+					successMessage = "Reply All sent successfully";
+				} else if (actionMode === "FORWARD") {
+					successMessage = "Mail forwarded successfully";
+				} else {
+					successMessage = "Mail sent successfully";
+				}
+			}
+
+			setMessage(successMessage);
+
+			console.log(
+				"SUCCESS MESSAGE:",
+				successMessage
 			);
 
-			closeActionComposer();
+			// --------------------------------------------------
+			// 13. Close action compose
+			// --------------------------------------------------
+			setActionMode(null);
 
+			setActionTo("");
+			setActionCc("");
+			setActionBcc("");
+			setActionSubject("");
+			setActionBody("");
+
+			setQuotedBody("");
+			setQuotedSender("");
+			setQuotedDate("");
+
+			setActionMailId(null);
+
+			// --------------------------------------------------
+			// 14. Refresh inbox
+			// --------------------------------------------------
 			await fetchInbox();
 
-		} catch (error) {
+			// --------------------------------------------------
+			// 15. Keep success message visible
+			// --------------------------------------------------
+			setTimeout(() => {
+				setMessage("");
+			}, 3000);
 
+		} catch (err) {
 			console.error(
-				"Reply error:",
-				error
+				"ACTION SEND ERROR:",
+				err
 			);
 
-			alert(
-				error.message ||
-				"Failed to send mail."
+			setError(
+				err?.message ||
+				"Failed to send mail"
 			);
+
+			// Do NOT close the compose/action window
+			// when sending fails.
 
 		} finally {
 			setActionSending(false);
 		}
 	};
-
 	// =========================================================
 	// FETCH INBOX
 	// =========================================================
@@ -608,6 +787,40 @@ export default function Inbox() {
 		return false;
 	};
 
+
+	const normalizeDateValue = (value) => {
+		if (!value) return null;
+
+		if (Array.isArray(value)) {
+			const [
+				year,
+				month,
+				day,
+				hour = 0,
+				minute = 0,
+				second = 0,
+				nano = 0,
+			] = value;
+
+			return new Date(
+				year,
+				month - 1,
+				day,
+				hour,
+				minute,
+				second,
+				Math.floor(nano / 1000000)
+			);
+		}
+
+		const date = new Date(value);
+
+		if (Number.isNaN(date.getTime())) {
+			return null;
+		}
+
+		return date;
+	};
 	// =========================================================
 	// CONVERT BACKEND DATA
 	// =========================================================
@@ -637,7 +850,6 @@ export default function Inbox() {
 
 			const mailId =
 				getValue(mail, [
-					"id",
 					"mailId",
 					"mailID",
 					"mail_id",
@@ -648,6 +860,11 @@ export default function Inbox() {
 					"mail_id",
 					"mailIdFk",
 					"mail_id_fk",
+				]) ||
+				getValue(mail, [
+					"id",
+				]) ||
+				getValue(recipient, [
 					"id",
 				]);
 
@@ -1024,7 +1241,18 @@ export default function Inbox() {
 					"hasAttachment",
 					"hasAttachments",
 				]);
-
+			const threadId =
+				getValue(mail, [
+					"threadId",
+					"threadID",
+					"thread_id",
+				]) ||
+				getValue(recipient, [
+					"threadId",
+					"threadID",
+					"thread_id",
+				]) ||
+				mailId;
 			// -------------------------------------------------------
 			// ATTACHMENTS ARRAY
 			// -------------------------------------------------------
@@ -1164,6 +1392,17 @@ export default function Inbox() {
 				unread,
 				starred,
 				attachment,
+				threadId,
+
+				parentMailId: getValue(mail, [
+					"parentMailId",
+					"parentMailID",
+					"parent_mail_id",
+				]) || getValue(recipient, [
+					"parentMailId",
+					"parentMailID",
+					"parent_mail_id",
+				]) || null,
 				attachments,
 				status,
 				acknowledged,
@@ -1190,6 +1429,106 @@ export default function Inbox() {
 		});
 	}, [mails]);
 
+	const uniqueFormattedMails = useMemo(() => {
+		const map = new Map();
+
+		formattedMails.forEach((mail) => {
+			const key = String(mail.id);
+
+			if (!map.has(key)) {
+				map.set(key, mail);
+			}
+		});
+
+		return Array.from(map.values());
+	}, [formattedMails]);
+
+	const threadedMails = useMemo(() => {
+
+		const groups = new Map();
+
+		uniqueFormattedMails.forEach((mail) => {
+
+			const threadId =
+				mail.threadId != null
+					? String(mail.threadId)
+					: String(mail.id);
+
+			if (!groups.has(threadId)) {
+				groups.set(threadId, []);
+			}
+
+			groups
+				.get(threadId)
+				.push(mail);
+		});
+
+		return Array.from(
+			groups.entries()
+		).map(
+			([threadId, messages]) => {
+
+				const sortedMessages =
+					[...messages].sort(
+						(a, b) => {
+
+							const dateA =
+								normalizeDateValue(
+									a.sentAt ||
+									a.createdAt
+								)?.getTime() || 0;
+
+							const dateB =
+								normalizeDateValue(
+									b.sentAt ||
+									b.createdAt
+								)?.getTime() || 0;
+
+							return dateA - dateB;
+						}
+					);
+
+				const latestMail =
+					sortedMessages[
+					sortedMessages.length - 1
+					];
+
+				return {
+
+					...latestMail,
+
+					threadId,
+
+					messages:
+						sortedMessages,
+
+					messageCount:
+						sortedMessages.length,
+
+					unread:
+						sortedMessages.some(
+							(message) =>
+								message.unread
+						),
+
+					starred:
+						sortedMessages.some(
+							(message) =>
+								message.starred
+						),
+
+					// IMPORTANT
+					latestMessageId:
+						latestMail?.id || null,
+
+					latestParentMailId:
+						latestMail?.parentMailId ||
+						null,
+				};
+			}
+		);
+
+	}, [uniqueFormattedMails]);
 	// =========================================================
 	// SEARCH
 	// =========================================================
@@ -1198,29 +1537,53 @@ export default function Inbox() {
 		const value = search.toLowerCase().trim();
 
 		if (!value) {
-			return formattedMails;
+			return threadedMails;
 		}
 
-		return formattedMails.filter((mail) => {
+		return threadedMails.filter((mail) => {
 			return (
 				mail.from
 					?.toLowerCase()
 					.includes(value) ||
+
 				mail.subject
 					?.toLowerCase()
 					.includes(value) ||
+
 				mail.preview
 					?.toLowerCase()
 					.includes(value) ||
+
 				mail.referenceId
 					?.toLowerCase()
 					.includes(value) ||
+
 				mail.category
 					?.toLowerCase()
 					.includes(value) ||
+
 				mail.priority
 					?.toLowerCase()
 					.includes(value) ||
+
+				mail.messages?.some((threadMail) =>
+					threadMail.from
+						?.toLowerCase()
+						.includes(value) ||
+
+					threadMail.subject
+						?.toLowerCase()
+						.includes(value) ||
+
+					threadMail.preview
+						?.toLowerCase()
+						.includes(value) ||
+
+					threadMail.senderEmail
+						?.toLowerCase()
+						.includes(value)
+				) ||
+
 				mail.tags?.some((tag) =>
 					tag
 						.toLowerCase()
@@ -1228,15 +1591,14 @@ export default function Inbox() {
 				)
 			);
 		});
-	}, [formattedMails, search]);
-
+	}, [threadedMails, search]);
 	// =========================================================
 	// COUNTS
 	// =========================================================
 
-	const totalMails = formattedMails.length;
+	const totalMails = threadedMails.length;
 
-	const unreadMails = formattedMails.filter(
+	const unreadMails = threadedMails.filter(
 		(mail) => mail.unread
 	).length;
 
@@ -1245,14 +1607,32 @@ export default function Inbox() {
 	// =========================================================
 
 	const openMail = async (mail) => {
+		if (!mail) {
+			return;
+		}
+
+		console.log("=================================");
+		console.log("OPEN THREAD");
+		console.log("Thread ID:", mail.threadId);
+		console.log("Latest Mail ID:", mail.id);
+		console.log("Message Count:", mail.messageCount);
+		console.log("Messages:", mail.messages);
+		console.log("=================================");
+
 		setSelectedMail(mail);
 		setShowPreview(true);
 
-		if (mail.unread) {
+		// Mark every unread message in the thread as read
+		if (mail.messages?.length > 0) {
+			for (const threadMail of mail.messages) {
+				if (threadMail.unread) {
+					await markAsRead(threadMail);
+				}
+			}
+		} else if (mail.unread) {
 			await markAsRead(mail);
 		}
 	};
-
 	// =========================================================
 	// MARK AS READ
 	// =========================================================
@@ -1338,74 +1718,227 @@ export default function Inbox() {
 		}
 	};
 
-
-	// =========================================================
-	// FORWARD
-	// =========================================================
-	const handleForward = async () => {
-		if (!selectedMail?.id) {
-			console.error("Mail ID missing");
+	const handleReply = (mail) => {
+		if (!mail) {
+			console.error("Reply: mail is missing");
 			return;
 		}
 
-		try {
-			const request = {
-				to: [],
-				cc: [],
-				bcc: [],
-				subject: selectedMail.subject?.startsWith("Fwd:")
-					? selectedMail.subject
-					: `Fwd: ${selectedMail.subject || ""}`,
+		const latestMessage = getLatestMessage(mail);
 
-				body: selectedMail.body || "",
-				parentMailId: selectedMail.id,
-			};
-
-			console.log("FORWARD REQUEST:", request);
-
-			const response = await fetch(
-				`${API_BASE_URL}/api/mail/${selectedMail.id}/forward`,
-				{
-					method: "POST",
-					credentials: "include",
-					headers: {
-						"Content-Type": "application/json",
-						Accept: "application/json",
-					},
-					body: JSON.stringify(request),
-				}
-			);
-
-			const responseText = await response.text();
-
-			console.log(
-				"FORWARD STATUS:",
-				response.status
-			);
-
-			console.log(
-				"FORWARD RESPONSE:",
-				responseText
-			);
-
-			if (!response.ok) {
-				throw new Error(
-					responseText ||
-					`Forward failed (${response.status})`
-				);
-			}
-
-			const data = responseText
-				? JSON.parse(responseText)
-				: null;
-
-			console.log("FORWARD SUCCESS:", data);
-		} catch (error) {
-			console.error("Forward error:", error);
-			alert(error.message || "Failed to forward");
+		if (!latestMessage) {
+			console.error("Reply: latest message is missing");
+			return;
 		}
+
+		console.log("REPLY MAIL:", latestMessage);
+
+		setActionMailId(latestMessage.id);
+
+		const senderEmail = getSenderEmail(latestMessage);
+
+		if (!senderEmail) {
+			console.error("Reply: sender email not found");
+			return;
+		}
+
+		setActionMode("REPLY");
+		setActionTo(senderEmail);
+		setActionCc("");
+		setActionBcc("");
+		setActionSubject(
+			latestMessage.subject?.startsWith("Re:")
+				? latestMessage.subject
+				: `Re: ${latestMessage.subject || ""}`
+		);
+		setActionBody("");
+		prepareQuotedMail(latestMessage);
 	};
 
+	const handleReplyAll = (mail) => {
+		console.log("========== REPLY ALL CLICK ==========");
+		console.log("FULL MAIL:", mail);
+		console.log("mail.id:", mail?.id);
+		console.log("mail.mailId:", mail?.mailId);
+		console.log("mail.parentMailId:", mail?.parentMailId);
+		console.log("mail.threadId:", mail?.threadId);
+		console.log("mail.messages:", mail?.messages);
+		console.log("======================================");
+
+		if (!mail) {
+			console.error("Reply All: mail is missing");
+			return;
+		}
+
+		const latestMessage = getLatestMessage(mail);
+
+		console.log("========== LATEST MESSAGE ==========");
+		console.log("latestMessage:", latestMessage);
+		console.log("latestMessage.id:", latestMessage?.id);
+		console.log("latestMessage.mailId:", latestMessage?.mailId);
+		console.log("latestMessage.parentMailId:", latestMessage?.parentMailId);
+		console.log("latestMessage.threadId:", latestMessage?.threadId);
+		console.log("====================================");
+
+		if (!latestMessage) {
+			console.error("Reply All: latest message is missing");
+			return;
+		}
+
+		const actualMailId =
+			latestMessage.mailId ||
+			latestMessage.id;
+
+		console.log("ACTUAL REPLY ALL MAIL ID:", actualMailId);
+
+		setActionMailId(actualMailId);
+
+		const senderEmail = getSenderEmail(latestMessage);
+
+		const currentUser = String(getLoggedInUser() || "")
+			.trim()
+			.toLowerCase();
+
+		const toEmails = [];
+		const ccEmails = [];
+
+		if (
+			senderEmail &&
+			senderEmail.toLowerCase() !== currentUser
+		) {
+			toEmails.push(senderEmail);
+		}
+
+		convertEmailsToArray(latestMessage.to).forEach((email) => {
+			if (
+				email &&
+				email.toLowerCase() !== currentUser &&
+				!toEmails.some(
+					(existing) =>
+						existing.toLowerCase() === email.toLowerCase()
+				)
+			) {
+				toEmails.push(email);
+			}
+		});
+
+		convertEmailsToArray(latestMessage.cc).forEach((email) => {
+			if (
+				email &&
+				email.toLowerCase() !== currentUser &&
+				!ccEmails.some(
+					(existing) =>
+						existing.toLowerCase() === email.toLowerCase()
+				) &&
+				!toEmails.some(
+					(existing) =>
+						existing.toLowerCase() === email.toLowerCase()
+				)
+			) {
+				ccEmails.push(email);
+			}
+		});
+
+		setActionMode("REPLY_ALL");
+		setActionTo(toEmails.join(", "));
+		setActionCc(ccEmails.join(", "));
+		setActionBcc("");
+
+		setActionSubject(
+			latestMessage.subject?.startsWith("Re:")
+				? latestMessage.subject
+				: `Re: ${latestMessage.subject || ""}`
+		);
+
+		setActionBody("");
+
+		prepareQuotedMail(latestMessage);
+	};
+	// =========================================================
+// FORWARD
+// =========================================================
+const handleForward = (mail) => {
+    console.log("========== FORWARD CLICK ==========");
+    console.log("FULL MAIL:", mail);
+    console.log("mail.id:", mail?.id);
+    console.log("mail.mailId:", mail?.mailId);
+    console.log("mail.parentMailId:", mail?.parentMailId);
+    console.log("mail.threadId:", mail?.threadId);
+    console.log("mail.messages:", mail?.messages);
+    console.log("===================================");
+
+    if (!mail) {
+        console.error("Forward: mail is missing");
+        return;
+    }
+
+    const latestMessage = getLatestMessage(mail);
+
+    console.log("========== LATEST FORWARD MESSAGE ==========");
+    console.log("latestMessage:", latestMessage);
+    console.log("latestMessage.id:", latestMessage?.id);
+    console.log("latestMessage.mailId:", latestMessage?.mailId);
+    console.log(
+        "latestMessage.parentMailId:",
+        latestMessage?.parentMailId
+    );
+    console.log(
+        "latestMessage.threadId:",
+        latestMessage?.threadId
+    );
+    console.log("============================================");
+
+    if (!latestMessage) {
+        console.error("Forward: latest message is missing");
+        return;
+    }
+
+    // IMPORTANT:
+    // mailId = actual Mail table ID
+    // Do NOT use MailRecipient.id
+    const actualMailId =
+        latestMessage.mailId ||
+        latestMessage.mailID ||
+        latestMessage.mail_id ||
+        latestMessage.id;
+
+    console.log(
+        "ACTUAL FORWARD SOURCE MAIL ID:",
+        actualMailId
+    );
+
+    if (!actualMailId) {
+        console.error(
+            "Forward: actual Mail ID is missing"
+        );
+        return;
+    }
+
+    setActionMailId(actualMailId);
+
+    setActionMode("FORWARD");
+
+    setActionTo("");
+    setActionCc("");
+    setActionBcc("");
+
+    setActionSubject(
+        latestMessage.subject?.startsWith("Fwd:")
+            ? latestMessage.subject
+            : `Fwd: ${latestMessage.subject || ""}`
+    );
+
+    setActionBody("");
+
+    prepareQuotedMail(latestMessage);
+
+    console.log(
+        "========== FORWARD ACTION SET =========="
+    );
+    console.log("actionMailId:", actualMailId);
+    console.log("actionMode: FORWARD");
+    console.log("========================================");
+};
 	// =========================================================
 	// FORMAT DATE
 	// =========================================================
@@ -1479,6 +2012,25 @@ export default function Inbox() {
 		});
 	};
 
+	const getLatestMessage = (mail) => {
+		if (!mail) return null;
+
+		if (Array.isArray(mail.messages) && mail.messages.length > 0) {
+			const sorted = [...mail.messages].sort((a, b) => {
+				const dateA =
+					new Date(a.sentAt || a.createdAt || 0).getTime();
+
+				const dateB =
+					new Date(b.sentAt || b.createdAt || 0).getTime();
+
+				return dateA - dateB;
+			});
+
+			return sorted[sorted.length - 1];
+		}
+
+		return mail;
+	};
 	// =========================================================
 	// LOADING
 	// =========================================================
@@ -1486,6 +2038,18 @@ export default function Inbox() {
 	if (loading) {
 		return (
 			<div className={styles.container}>
+
+				{message && (
+					<div className={styles.successMessage}>
+						{message}
+					</div>
+				)}
+
+				{error && (
+					<div className={styles.errorMessage}>
+						{error}
+					</div>
+				)}
 				<div
 					style={{
 						padding: "40px",
@@ -1531,88 +2095,8 @@ export default function Inbox() {
 	}
 
 
-	const handleReply = (mail) => {
-		if (!mail) {
-			return;
-		}
 
-		setActionMode("REPLY");
 
-		// Reply goes to original sender
-		setActionTo(getSenderEmail(mail));
-
-		// Reply normally does not automatically include CC/BCC
-		setActionCc("");
-		setActionBcc("");
-
-		const subject = mail.subject || "";
-
-		setActionSubject(
-			subject.toLowerCase().startsWith("re:")
-				? subject
-				: `Re: ${subject}`
-		);
-
-		setActionBody("");
-
-		prepareQuotedMail(mail);
-	};
-
-	const handleReplyAll = (mail) => {
-		if (!mail) {
-			return;
-		}
-
-		setActionMode("REPLY_ALL");
-
-		const senderEmail = getSenderEmail(mail);
-
-		// Original sender
-		const toEmails = [];
-
-		if (senderEmail) {
-			toEmails.push(senderEmail);
-		}
-
-		// Existing TO recipients
-		const originalTo = convertEmailsToArray(mail.to);
-
-		originalTo.forEach((email) => {
-			if (
-				email &&
-				!toEmails.some(
-					(existing) =>
-						existing.toLowerCase() === email.toLowerCase()
-				)
-			) {
-				toEmails.push(email);
-			}
-		});
-
-		setActionTo(toEmails.join(", "));
-
-		// Existing CC
-		setActionCc(
-			convertEmailsToArray(mail.cc).join(", ")
-		);
-
-		// Existing BCC
-		setActionBcc(
-			convertEmailsToArray(mail.bcc).join(", ")
-		);
-
-		const subject = mail.subject || "";
-
-		setActionSubject(
-			subject.toLowerCase().startsWith("re:")
-				? subject
-				: `Re: ${subject}`
-		);
-
-		setActionBody("");
-
-		prepareQuotedMail(mail);
-	};
 	// =========================================================
 	// UI
 	// =========================================================
@@ -1965,8 +2449,18 @@ export default function Inbox() {
 													handleToggleImportant(mail, event)
 												}
 											/>
-
+											<button
+												type="button"
+												className={styles.iconButton}
+												title="Move to Trash"
+												onClick={(event) =>
+													handleDeleteMail(mail, event)
+												}
+											>
+												<Trash2 size={15} />
+											</button>
 										</div>
+
 									</div>
 								</div>
 							);
@@ -2400,23 +2894,150 @@ export default function Inbox() {
 
 					{/* BODY */}
 
-					<div
-						className={
-							styles.mailBody
-						}
-					>
-						{selectedMail.body ? (
-							<div
-								dangerouslySetInnerHTML={{
-									__html:
-										selectedMail.body,
-								}}
-							/>
-						) : (
-							<p>
-								No message content.
-							</p>
-						)}
+					{/* =================================================
+    CONVERSATION / THREAD
+================================================= */}
+
+					<div className={styles.conversationContainer}>
+
+						{(selectedMail.messages?.length > 0
+							? selectedMail.messages
+							: [selectedMail]
+						).map((message, index) => {
+
+							const messageDate = formatDate(
+								message.sentAt || message.createdAt
+							);
+
+							return (
+								<div
+									key={message.id || index}
+									className={styles.conversationMessage}
+								>
+
+									{/* MESSAGE HEADER */}
+									<div className={styles.conversationHeader}>
+
+										<div className={styles.conversationSender}>
+
+											<div className={styles.avatar}>
+												{message.from
+													? message.from
+														.charAt(0)
+														.toUpperCase()
+													: "U"}
+											</div>
+
+											<div>
+												<strong>
+													{message.from || "Unknown sender"}
+												</strong>
+
+												<div className={styles.conversationEmail}>
+													{getSenderEmail(message) ||
+														message.emailId ||
+														"Email not available"}
+												</div>
+											</div>
+
+										</div>
+
+										<div className={styles.conversationDate}>
+											{messageDate.date} • {messageDate.time}
+										</div>
+
+									</div>
+
+									{/* TO */}
+									<div className={styles.conversationRecipients}>
+
+										<strong>To:</strong>{" "}
+
+										{formatEmailList(message.to) || "-"}
+
+										{message.cc &&
+											convertEmailsToArray(message.cc).length > 0 && (
+												<>
+													{"  "}
+													<strong>CC:</strong>{" "}
+													{formatEmailList(message.cc)}
+												</>
+											)}
+
+									</div>
+
+									{/* MESSAGE BODY */}
+									<div className={styles.mailBody}>
+
+										{message.body ? (
+											<div
+												dangerouslySetInnerHTML={{
+													__html: message.body,
+												}}
+											/>
+										) : (
+											<p>No message content.</p>
+										)}
+
+									</div>
+
+									{/* ATTACHMENTS */}
+									{message.attachments?.length > 0 && (
+										<div className={styles.attachmentSection}>
+
+											<h4>Attachments</h4>
+
+											<div className={styles.attachments}>
+
+												{message.attachments.map(
+													(file, fileIndex) => (
+														<div
+															key={
+																file.id ||
+																fileIndex
+															}
+															className={
+																styles.attachmentCard
+															}
+														>
+
+															<div
+																className={
+																	styles.fileIcon
+																}
+															>
+																📄
+															</div>
+
+															<div
+																className={
+																	styles.fileName
+																}
+															>
+																{file.fileName ||
+																	file.name ||
+																	"Attachment"}
+															</div>
+
+														</div>
+													)
+												)}
+
+											</div>
+
+										</div>
+									)}
+
+									{/* MESSAGE ACTIONS */}
+									<div className={styles.messageActions}>
+
+
+									</div>
+
+								</div>
+							);
+						})}
+
 					</div>
 
 					{/* ATTACHMENTS */}
@@ -2588,26 +3209,28 @@ export default function Inbox() {
 					{/* ACTIONS */}
 
 					<div className={styles.bottomActions}>
+
 						<button
-							className={styles.primaryBtn}
-							onClick={handleReply}
+							type="button"
+							onClick={() => handleReply(selectedMail)}
 						>
 							Reply
 						</button>
 
 						<button
-							className={styles.secondaryBtn}
-							onClick={handleReplyAll}
+							type="button"
+							onClick={() => handleReplyAll(selectedMail)}
 						>
 							Reply All
 						</button>
 
 						<button
-							className={styles.secondaryBtn}
-							onClick={handleForward}
+							type="button"
+							onClick={() => handleForward(selectedMail)}
 						>
 							Forward
 						</button>
+
 					</div>
 
 					{	/*<div className={styles.bottomActions}>
@@ -2772,6 +3395,7 @@ export default function Inbox() {
 												? "Send Forward"
 												: "Send Reply"}
 								</button>
+
 							</div>
 						</div>
 					)}
