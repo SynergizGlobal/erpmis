@@ -170,7 +170,7 @@ const initialReceipts = [
 
 export default function QualityTestRegister() {
   const location = useLocation();
-  const editModalView = "contractor";
+  const editModalView = "engineer";
 
   /* =======================================================
        DATA

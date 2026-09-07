@@ -966,6 +966,14 @@
   font-size: 12px;
 }
 
+.editModalBody .formGroup .invalidControl {
+  border-color: var(--railway-red) !important;
+}
+
+.editModalBody .formGroup .invalidControl:focus {
+  box-shadow: 0 0 0 3px rgba(193, 18, 31, 0.12) !important;
+}
+
 .scopeFieldset {
   padding: 0;
   margin: 22px 0;
@@ -1560,6 +1568,85 @@
   min-width: 92px;
 }
 
+.postSubmissionBody {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.postSubmissionBody .formGroup {
+  gap: 6px;
+}
+
+.postSubmissionSelectGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.postSubmissionUpload {
+  display: flex;
+  min-height: 96px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--primary-color);
+  text-align: center;
+  background: var(--background);
+  border: 1px dashed var(--primary-color);
+  border-radius: 6px;
+}
+
+.postSubmissionUpload strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.postSubmissionUpload span {
+  color: var(--secondary-text);
+  font-size: 10px;
+}
+
+.postSubmissionInfo {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  color: var(--secondary-text);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.postSubmissionInfo svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--primary-color);
+}
+
+.editModalFooter .returnActionButton {
+  color: var(--white);
+  background-color: #d97706;
+  border-color: #d97706;
+}
+
+.editModalFooter .returnActionButton:hover {
+  background-color: #b45309;
+  border-color: #b45309;
+}
+
+.editModalFooter .ncrActionButton {
+  color: var(--white);
+  background-color: var(--railway-red);
+  border-color: var(--railway-red);
+}
+
+.editModalFooter .ncrActionButton:hover {
+  background-color: #9f101a;
+  border-color: #9f101a;
+}
+
 @media (max-width: 768px) {
   .editModalHeader,
   .editModalBody,
@@ -1616,6 +1703,10 @@
 
   .editModalFooter {
     flex-wrap: wrap;
+  }
+
+  .postSubmissionSelectGrid {
+    grid-template-columns: 1fr;
   }
 
   .editModalFooter button {
