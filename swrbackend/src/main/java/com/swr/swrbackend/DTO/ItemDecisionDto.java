@@ -13,4 +13,5 @@ public class ItemDecisionDto {
     private Integer itemId;
     private BigDecimal verifiedQuantity;
     private String engineerItemRemarks;
+    private String itemDecision;
 }

@@ -48,7 +48,7 @@ public interface IMaterialReceiptRepo {
 
 	String store(MultipartFile multipartFile);
 
-    void updateItemVerification(Integer itemId, BigDecimal verifiedQty, String remarks);
+    void updateItemVerification(Integer itemId, BigDecimal verifiedQty, String remarks,String itemDecision);
     int getRevisionNo(String receiptId);
     void recordDecision(String receiptId, String status, String decision,
                          String remarks, String engineerId, String engineerName, int roundNo);
@@ -64,4 +64,6 @@ public interface IMaterialReceiptRepo {
 	List<ReceiptItemViewDTO> getReceiptItems(String receiptId);
 
 	List<ReceiptDocumentViewDTO> getReceiptDocuments(String receiptId);
+
+	String getDocumentFilePath(Integer docId);
 }

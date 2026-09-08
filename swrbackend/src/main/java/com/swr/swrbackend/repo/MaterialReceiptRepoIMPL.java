@@ -412,17 +412,15 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 		    }
 
 
-		    @Override
-		    public void updateItemVerification(Integer itemId, BigDecimal verifiedQty, String remarks) {
-		    	jdbcTemplate.update("""
-		            UPDATE material_receipt_item
-		            SET verified_quantity = ?, engineer_item_remarks = ?
-		            WHERE item_id = ?
-		            """,
-		            verifiedQty, remarks, itemId
-		        );
-		    }
-
+			public void updateItemVerification(Integer itemId, BigDecimal verifiedQty, String remarks, String itemDecision) {
+			    jdbcTemplate.update("""
+			        UPDATE material_receipt_item
+			        SET verified_quantity = ?, engineer_item_remarks = ?, item_decision = ?
+			        WHERE item_id = ?
+			        """,
+			        verifiedQty, remarks, itemDecision, itemId
+			    );
+			}
 
 
             @Override
@@ -718,18 +716,38 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 			}
 
 			public List<ReceiptItemViewDTO> getReceiptItems(String receiptId) {
-				return jdbcTemplate.query("""
-						SELECT ri.item_id, ri.material_code, mm.material_name,
-						       ri.grade_spec, ri.size_type, ri.unit, ri.quantity,
-						       ri.item_batch_lot_no, ri.remarks,
-						       ri.verified_quantity, ri.engineer_item_remarks
-						FROM material_receipt_item ri
-						LEFT JOIN material_master mm ON mm.material_code = ri.material_code
-						WHERE ri.receipt_id = ?
-						ORDER BY ri.item_id
-						""", (rs, rowNum) -> mapItemRow(rs), receiptId);
+			    return jdbcTemplate.query("""
+			        SELECT ri.item_id, ri.material_code, mm.material_name,
+			               ri.grade_spec, ri.size_type, ri.unit, ri.quantity,
+			               ri.item_batch_lot_no, ri.remarks,
+			               ri.verified_quantity, ri.engineer_item_remarks, ri.item_decision
+			        FROM material_receipt_item ri
+			        LEFT JOIN material_master mm ON mm.material_code = ri.material_code
+			        WHERE ri.receipt_id = ?
+			        ORDER BY ri.item_id
+			        """,
+			        (rs, rowNum) -> mapItemRow(rs),
+			        receiptId
+			    );
 			}
 
+			private ReceiptItemViewDTO mapItemRow(ResultSet rs) throws SQLException {
+			    ReceiptItemViewDTO dto = new ReceiptItemViewDTO();
+			    dto.setItemId(rs.getInt("item_id"));
+			    dto.setMaterialCode(rs.getString("material_code"));
+			    dto.setMaterialName(rs.getString("material_name"));
+			    dto.setGradeSpec(rs.getString("grade_spec"));
+			    dto.setSizeType(rs.getString("size_type"));
+			    dto.setUnit(rs.getString("unit"));
+			    dto.setQuantity(rs.getBigDecimal("quantity"));
+			    dto.setItemBatchLotNo(rs.getString("item_batch_lot_no"));
+			    dto.setRemarks(rs.getString("remarks"));
+			    dto.setVerifiedQuantity(rs.getBigDecimal("verified_quantity"));
+			    dto.setEngineerItemRemarks(rs.getString("engineer_item_remarks"));
+			    dto.setItemDecision(rs.getString("item_decision"));   // ← new
+			    return dto;
+			}
+			
 			public List<ReceiptDocumentViewDTO> getReceiptDocuments(String receiptId) {
 				return jdbcTemplate.query("""
 						SELECT doc_id, item_id, doc_type, file_path, uploaded_by,
@@ -770,30 +788,29 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 				return dto;
 			}
 
-			private ReceiptItemViewDTO mapItemRow(ResultSet rs) throws SQLException {
-				ReceiptItemViewDTO dto = new ReceiptItemViewDTO();
-				dto.setItemId(rs.getInt("item_id"));
-				dto.setMaterialCode(rs.getString("material_code"));
-				dto.setMaterialName(rs.getString("material_name"));
-				dto.setGradeSpec(rs.getString("grade_spec"));
-				dto.setSizeType(rs.getString("size_type"));
-				dto.setUnit(rs.getString("unit"));
-				dto.setQuantity(rs.getBigDecimal("quantity"));
-				dto.setItemBatchLotNo(rs.getString("item_batch_lot_no"));
-				dto.setRemarks(rs.getString("remarks"));
-				dto.setVerifiedQuantity(rs.getBigDecimal("verified_quantity"));
-				dto.setEngineerItemRemarks(rs.getString("engineer_item_remarks"));
-				return dto;
-			}
-
+		
 			private ReceiptDocumentViewDTO mapDocumentRow(ResultSet rs) throws SQLException {
 			    ReceiptDocumentViewDTO dto = new ReceiptDocumentViewDTO();
 			    dto.setDocId(rs.getInt("doc_id"));
 			    dto.setItemId(rs.getObject("item_id") != null ? rs.getInt("item_id") : null);
 			    dto.setDocType(rs.getString("doc_type"));
-			    dto.setFilePath(rs.getString("file_path"));
+			    String filePath = rs.getString("file_path");
+			    if (filePath != null) {
+			        // extract just the filename from the full stored path
+			        String fileName = Paths.get(filePath).getFileName().toString();
+			        dto.setFileName(fileName);
+			        dto.setDownloadUrl("/material-receipt/download-document/" + rs.getInt("doc_id"));
+			    }
 			    dto.setUploadedBy(rs.getString("uploaded_by"));
 			    dto.setUploadedOn(rs.getString("uploaded_on"));
 			    return dto;
+			}
+
+
+			@Override
+			public String getDocumentFilePath(Integer docId) {
+			    return jdbcTemplate.query("SELECT file_path FROM material_receipt_document WHERE doc_id = ?",
+			            (rs, rowNum) -> rs.getString("file_path"), docId)
+			        .stream().findFirst().orElse(null);
 			}
 }

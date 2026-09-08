@@ -406,7 +406,7 @@ public class MaterialReceiptServiceIMPL implements IMaterialReceiptService {
         // apply engineer's per-item verification first
         if (dto.getItems() != null) {
             for (ItemDecisionDto item : dto.getItems()) {
-            	repository.updateItemVerification(item.getItemId(), item.getVerifiedQuantity(), item.getEngineerItemRemarks());
+            	repository.updateItemVerification(item.getItemId(), item.getVerifiedQuantity(), item.getEngineerItemRemarks(), item.getItemDecision());
             }
         }
 
@@ -454,6 +454,13 @@ public class MaterialReceiptServiceIMPL implements IMaterialReceiptService {
 	    receipt.setDocuments(repository.getReceiptDocuments(receiptId));
 
 	    return receipt;
+	}
+
+
+	@Override
+	public String getDocumentFilePath(Integer docId) {
+	
+		return repository.getDocumentFilePath( docId) ;
 	}
 
 }

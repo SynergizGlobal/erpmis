@@ -22,5 +22,6 @@ public class ReceiptItemViewDTO {
     private String remarks;
     private BigDecimal verifiedQuantity;
     private String engineerItemRemarks;
+    private String itemDecision;
 
 }

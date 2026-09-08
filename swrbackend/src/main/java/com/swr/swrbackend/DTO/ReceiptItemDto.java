@@ -19,6 +19,7 @@ public class ReceiptItemDto {
     private BigDecimal quantity;
     private String itemBatchLotNo;       // nullable — overrides header batch/lot if set
     private String remarks;
+    private String itemDecision;
 
     // engineer-filled fields (slide 15 / decision flow) — null when Contractor is saving,
     // populated when Engineer's /decision payload includes item verification

@@ -50,4 +50,6 @@ public interface IMaterialReceiptService  {
 
 	MaterialReceiptViewDTO getMaterialReceiptDetail(String receiptId, MaterialReceiptListRequestDTO requestDTO);
 
+	String getDocumentFilePath(Integer docId);
+
 }

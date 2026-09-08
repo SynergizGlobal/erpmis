@@ -12,6 +12,8 @@ public class ReceiptDocumentViewDTO {
     private Integer itemId;
     private String docType;
     private String filePath;
+    private String fileName;      
+    private String downloadUrl; 
     private String uploadedBy;
     private String uploadedOn;
 

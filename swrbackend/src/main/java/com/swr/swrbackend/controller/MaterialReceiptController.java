@@ -1,5 +1,7 @@
 package com.swr.swrbackend.controller;
 
+import java.io.File;
+import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +46,8 @@ import com.swr.swrbackend.dms.dto.ContractDTO;
 import com.swr.swrbackend.entity.User;
 import com.swr.swrbackend.service.IMaterialReceiptService;
 import com.swr.swrbackend.service.IUserService;
+
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.xml.bind.ValidationException;
 
@@ -452,5 +456,40 @@ public class MaterialReceiptController {
 	                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
 	                    .body(ApiResponseDTO.error("DEBUG: " + e.getClass().getSimpleName() + " - " + e.getMessage()));
 	        }
-	    }
+	        
+	    } 
+	        
+	        
+	        @GetMapping("/download-document/{docId}")
+	        public void downloadDocument(@PathVariable Integer docId, HttpSession session, HttpServletResponse response) {
+	            try {
+	                User user = (User) session.getAttribute("user");
+	                if (user == null) {
+	                    response.setStatus(HttpStatus.UNAUTHORIZED.value());
+	                    return;
+	                }
+
+	                String filePath = service.getDocumentFilePath(docId);
+	                if (filePath == null) {
+	                    response.setStatus(HttpStatus.NOT_FOUND.value());
+	                    return;
+	                }
+
+	                File file = new File(filePath);
+	                if (!file.exists()) {
+	                    response.setStatus(HttpStatus.NOT_FOUND.value());
+	                    return;
+	                }
+
+	                response.setContentType("application/octet-stream");
+	                response.setHeader("Content-Disposition", "attachment; filename=\"" + file.getName() + "\"");
+	                Files.copy(file.toPath(), response.getOutputStream());
+	                response.getOutputStream().flush();
+
+	            } catch (Exception e) {
+	                e.printStackTrace();
+	                response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
+	            }
+	        }
+	    
 }
