@@ -15,9 +15,18 @@ import { LuCloudDownload } from "react-icons/lu";
 import { MdEditNote } from "react-icons/md";
 import { format, isValid, startOfDay } from "date-fns";
 import DatePicker from "react-datepicker";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast, ToastContainer } from "react-toastify";
 import "react-datepicker/dist/react-datepicker.css";
+import "react-toastify/dist/ReactToastify.css";
 import api from "../../../api/axiosInstance";
 import { API_BASE_URL } from "../../../config";
+import {
+  fetchMaterialReceiptDetails,
+  getMaterialReceiptDetailsErrorMessage,
+  getMaterialReceiptDetailsErrorStatus,
+  getMaterialReceiptDetailsQueryKey
+} from "./materialReceiptDetails.query";
 
 import styles from "./MaterialReceipts.module.css";
 
@@ -57,6 +66,7 @@ export default function MaterialReceipts() {
 
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
 
   /* =======================================================
      DATA
@@ -65,6 +75,7 @@ export default function MaterialReceipts() {
   const [receipts, setReceipts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
+  const [openingReceiptId, setOpeningReceiptId] = useState(null);
 
   const [totalRecords, setTotalRecords] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -304,18 +315,32 @@ export default function MaterialReceipts() {
     navigate("materialreceiptsform");
   };
 
-  const handleEdit = (receipt) => {
-    navigate(
-      `materialreceiptsform/${encodeURIComponent(receipt.receipt_id)}`,
-      {
-        state: {
-          receipt,
-          receiptItems: receipts.filter(
-            (item) => item.receipt_id === receipt.receipt_id
-          ),
-        },
+  const handleEdit = async (receipt) => {
+    const receiptId = receipt?.receipt_id;
+
+    if (!receiptId || openingReceiptId) {
+      return;
+    }
+
+    setOpeningReceiptId(receiptId);
+
+    try {
+      await queryClient.fetchQuery({
+        queryKey: getMaterialReceiptDetailsQueryKey(receiptId),
+        queryFn: ({ signal }) =>
+          fetchMaterialReceiptDetails(receiptId, signal),
+        staleTime: 0,
+        retry: false
+      });
+
+      navigate(`materialreceiptsform/${encodeURIComponent(receiptId)}`);
+    } catch (error) {
+      if (getMaterialReceiptDetailsErrorStatus(error) !== 401) {
+        toast.error(getMaterialReceiptDetailsErrorMessage(error));
       }
-    );
+    } finally {
+      setOpeningReceiptId(null);
+    }
   };
 
 
@@ -709,14 +734,34 @@ export default function MaterialReceipts() {
                         </span>
                       </td>
                       <td>{receipt.created_on}</td>
-                      <td>
+                      <td className={styles.actionCell}>
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-primary"
-                          title="Edit"
+                          className={styles.receiptActionButton}
+                          title={
+                            openingReceiptId === receipt.receipt_id
+                              ? "Opening receipt"
+                              : "Edit"
+                          }
+                          aria-label={
+                            openingReceiptId === receipt.receipt_id
+                              ? "Opening material receipt"
+                              : `Edit material receipt ${receipt.receipt_id}`
+                          }
                           onClick={() => handleEdit(receipt)}
+                          disabled={openingReceiptId !== null}
                         >
-                          <FaEdit />
+                          {openingReceiptId === receipt.receipt_id ? (
+                            <span
+                              className={styles.actionSpinner}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <FaEdit
+                              className={styles.editActionIcon}
+                              aria-hidden="true"
+                            />
+                          )}
                         </button>
                       </td>
                     </tr>
@@ -857,6 +902,13 @@ export default function MaterialReceipts() {
         </div>
       )}
       <Outlet context={{ onSaved: fetchReceipts }} />
+      <ToastContainer
+        position="top-right"
+        autoClose={4000}
+        newestOnTop
+        closeOnClick
+        pauseOnHover
+      />
     </div>
   );
 }

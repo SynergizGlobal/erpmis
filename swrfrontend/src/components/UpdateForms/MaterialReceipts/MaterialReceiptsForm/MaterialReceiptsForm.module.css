@@ -351,6 +351,52 @@
   line-height: 1.4;
 }
 
+.detailsLoadingState {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 240px;
+}
+
+.detailsSpinner {
+  width: 36px;
+  height: 36px;
+  box-sizing: border-box;
+  border: 4px solid rgba(30, 79, 138, 0.2);
+  border-top-color: var(--primary-color);
+  border-radius: 50%;
+  animation: materialReceiptDetailsSpin 0.8s linear infinite;
+}
+
+@keyframes materialReceiptDetailsSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.detailsErrorState {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 28px;
+}
+
+.detailsErrorState h2,
+.detailsErrorState p {
+  margin: 0;
+}
+
+.detailsErrorState p {
+  color: var(--secondary-text);
+}
+
+.detailsErrorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .unavailableState {
   display: flex;
   flex-direction: column;
@@ -506,6 +552,7 @@
 
 .documentStatus,
 .uploadDocumentButton,
+.downloadDocumentButton,
 .removeDocumentButton {
   display: inline-flex;
   align-items: center;
@@ -542,11 +589,30 @@
   cursor: pointer;
 }
 
+.downloadDocumentButton {
+  padding: 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--primary-blue);
+  cursor: pointer;
+}
+
+.downloadDocumentButton:hover:not(:disabled) {
+  color: var(--accent-blue);
+}
+
+.downloadDocumentButton:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
 .removeDocumentButton:hover {
   color: var(--railway-red);
 }
 
 .uploadDocumentButton:focus-within,
+.downloadDocumentButton:focus-visible,
 .removeDocumentButton:focus-visible {
   outline: 2px solid var(--accent-blue);
   outline-offset: -1px;

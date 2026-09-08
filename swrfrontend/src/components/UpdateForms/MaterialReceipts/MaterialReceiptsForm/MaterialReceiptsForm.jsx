@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate, useParams } from "react-router-dom";
+import { format, isValid, parse } from "date-fns";
 import {
   FaDownload,
   FaFileExcel,
@@ -15,8 +17,15 @@ import styles from "./MaterialReceiptsForm.module.css";
 import { createMaterialReceiptSchema } from "./MaterialReceiptsForm.schema";
 import api from "../../../../api/axiosInstance";
 import { API_BASE_URL } from "../../../../config";
+import {
+  fetchMaterialReceiptDetails,
+  getMaterialReceiptDetailsErrorMessage,
+  getMaterialReceiptDetailsErrorStatus,
+  getMaterialReceiptDetailsQueryKey
+} from "../materialReceiptDetails.query";
 
 const createEmptyMaterialRow = () => ({
+  itemId: null,
   materialCode: "",
   materialName: "",
   specification: "",
@@ -35,6 +44,7 @@ const FORM_MODE = {
   CONTRACTOR_READ_ONLY: "CONTRACTOR_READ_ONLY",
   ENGINEER_REVIEW: "ENGINEER_REVIEW",
   ENGINEER_READ_ONLY: "ENGINEER_READ_ONLY",
+  LOADING: "LOADING",
   UNAVAILABLE: "UNAVAILABLE"
 };
 
@@ -69,60 +79,113 @@ const normalizeReceiptStatus = (status) => {
     .replace(/\b\w/g, (character) => character.toUpperCase());
 };
 
+const normalizeEngineerDecision = (decision) => {
+  const normalizedDecision = normalizeReceiptStatus(decision);
+
+  return ENGINEER_DECISIONS.includes(normalizedDecision)
+    ? normalizedDecision
+    : "";
+};
+
+const formatDateForInput = (value, dateFormat) => {
+  const parsedDate = parse(value, dateFormat, new Date());
+
+  return isValid(parsedDate) ? format(parsedDate, "yyyy-MM-dd") : "";
+};
+
 const normalizeDateForInput = (dateValue) => {
+  if (Array.isArray(dateValue) && dateValue.length === 3) {
+    const [year, month, day] = dateValue;
+
+    if (
+      Number.isInteger(year) &&
+      Number.isInteger(month) &&
+      Number.isInteger(day)
+    ) {
+      return formatDateForInput(`${year}-${month}-${day}`, "yyyy-M-d");
+    }
+
+    return "";
+  }
+
   const value = String(dateValue ?? "").trim();
 
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return value;
+    return formatDateForInput(value, "yyyy-MM-dd");
   }
 
-  const dateParts = value.split(/[/-]/);
-  if (dateParts.length === 3 && dateParts[2].length === 4) {
-    return `${dateParts[2]}-${dateParts[1]}-${dateParts[0]}`;
+  if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(value)) {
+    return formatDateForInput(value, "d/M/yyyy");
+  }
+
+  if (/^\d{1,2}-\d{1,2}-\d{4}$/.test(value)) {
+    return formatDateForInput(value, "d-M-yyyy");
   }
 
   return "";
 };
 
-const buildFormDefaults = (receipt = null, receiptItems = []) => {
-  const items = receiptItems.length > 0
-    ? receiptItems
-    : receipt
-      ? [receipt]
-      : [];
+const buildFormDefaults = (receipt = null) => {
+  const items = Array.isArray(receipt?.items) ? receipt.items : [];
+  const documents = Array.isArray(receipt?.documents)
+    ? receipt.documents
+    : [];
 
   return {
-    project: receipt?.project_id ?? "",
+    project: receipt?.projectId ?? "",
     section:
-      receipt?.section_id === null || receipt?.section_id === undefined
+      receipt?.sectionId === null || receipt?.sectionId === undefined
         ? ""
-        : String(receipt.section_id),
-    contract: receipt?.contract_id ?? "",
+        : String(receipt.sectionId),
+    contract: receipt?.contractId ?? "",
     workPackage: "",
-    supplier: receipt?.source_supplier ?? "",
-    batchLotNo: receipt?.batch_lot_no ?? "",
-    invoiceNo: receipt?.invoice_no ?? "",
-    vehicleChallanNo: receipt?.vehicle_challan_no ?? "",
-    dateOfDelivery: normalizeDateForInput(receipt?.delivery_date),
+    supplier: receipt?.sourceSupplier ?? "",
+    batchLotNo: receipt?.batchLotNo ?? "",
+    invoiceNo: receipt?.invoiceNo ?? "",
+    vehicleChallanNo: receipt?.vehicleChallanNo ?? "",
+    dateOfDelivery: normalizeDateForInput(receipt?.deliveryDate),
     remarks: receipt?.remarks ?? "",
     materialRows:
       items.length > 0
         ? items.map((item) => ({
             ...createEmptyMaterialRow(),
-            materialCode: item.material_code ?? item.material_name ?? "",
-            materialName: item.material_name ?? "",
-            specification: item.grade_spec ?? item.specification ?? "",
-            size: item.size_type ?? item.size ?? "",
+            itemId: item.itemId ?? null,
+            materialCode: item.materialCode ?? item.materialName ?? "",
+            materialName: item.materialName ?? "",
+            specification: item.gradeSpec ?? "",
+            size: item.sizeType ?? "",
             unit: item.unit ?? "",
             quantity:
               item.quantity === null || item.quantity === undefined
                 ? ""
                 : String(item.quantity),
-            remarks: item.remarks ?? ""
+            remarks: item.remarks ?? "",
+            verifiedQuantity:
+              item.verifiedQuantity === null ||
+              item.verifiedQuantity === undefined
+                ? ""
+                : String(item.verifiedQuantity),
+            engineerDecision: normalizeEngineerDecision(item.itemDecision),
+            engineerRemarks: item.engineerItemRemarks ?? ""
           }))
         : [createEmptyMaterialRow()],
-    documents: [],
-    engineerOverallRemarks: ""
+    documents: documents.map((document, index) => {
+      const documentId = document.docId ?? `receipt-document-${index}`;
+
+      return {
+        id: documentId,
+        documentId,
+        docId: document.docId ?? null,
+        name: document.docType ?? document.fileName ?? "Document",
+        fileName: document.fileName ?? "",
+        downloadUrl: document.downloadUrl ?? "",
+        mandatory: false,
+        checklist: true,
+        file: null,
+        existing: true
+      };
+    }),
+    engineerOverallRemarks: receipt?.engineerRemarks ?? ""
   };
 };
 
@@ -323,13 +386,25 @@ const normalizeDocuments = (data, previousDocuments) => {
       return;
     }
 
+    const previousDocument =
+      previousDocumentsById.get(documentKey) ??
+      previousDocuments.find(
+        (document) =>
+          String(document.name ?? "").trim().toLowerCase() ===
+          String(item.documentName ?? "").trim().toLowerCase()
+      );
+
     documentsById.set(documentKey, {
       id: item.documentId,
       documentId: item.documentId,
       name: String(item.documentName ?? "").trim(),
       mandatory: Boolean(item.mandatory),
       checklist: true,
-      file: previousDocumentsById.get(documentKey)?.file ?? null
+      file: previousDocument?.file ?? null,
+      docId: previousDocument?.docId ?? null,
+      fileName: previousDocument?.fileName ?? "",
+      downloadUrl: previousDocument?.downloadUrl ?? "",
+      existing: Boolean(previousDocument?.existing)
     });
   });
 
@@ -338,14 +413,19 @@ const normalizeDocuments = (data, previousDocuments) => {
 
 export default function MaterialReceiptsForm() {
   const { id } = useParams();
-  const location = useLocation();
   const navigate = useNavigate();
   const isExistingReceipt = Boolean(id);
-  const receipt = location.state?.receipt ?? null;
-  const routedReceiptItems = location.state?.receiptItems;
-  const receiptItems = useMemo(
-    () => (Array.isArray(routedReceiptItems) ? routedReceiptItems : []),
-    [routedReceiptItems]
+  const receiptDetailsQuery = useQuery({
+    queryKey: getMaterialReceiptDetailsQueryKey(id),
+    queryFn: ({ signal }) => fetchMaterialReceiptDetails(id, signal),
+    enabled: isExistingReceipt,
+    staleTime: 30_000,
+    retry: false,
+    refetchOnWindowFocus: false
+  });
+  const receipt = receiptDetailsQuery.data ?? null;
+  const [initializedReceiptId, setInitializedReceiptId] = useState(
+    isExistingReceipt ? null : "create"
   );
   const isContractor =
     localStorage.getItem("userRoleNameFk") === "Contractor";
@@ -358,7 +438,7 @@ export default function MaterialReceiptsForm() {
     }
 
     if (!receipt) {
-      return FORM_MODE.UNAVAILABLE;
+      return FORM_MODE.LOADING;
     }
 
     if (isContractor) {
@@ -385,8 +465,8 @@ export default function MaterialReceiptsForm() {
     formMode === FORM_MODE.ENGINEER_READ_ONLY;
   const receiptFieldsReadOnly = isEngineerView || isReadOnlyMode;
   const initialFormValues = useMemo(
-    () => buildFormDefaults(receipt, receiptItems),
-    [receipt, receiptItems]
+    () => buildFormDefaults(receipt),
+    [receipt]
   );
   const [projectOptions, setProjectOptions] = useState([]);
   const [sectionOptions, setSectionOptions] = useState([]);
@@ -395,6 +475,7 @@ export default function MaterialReceiptsForm() {
   const [selectedImportFile, setSelectedImportFile] = useState(null);
   const [isImporting, setIsImporting] = useState(false);
   const [savingAction, setSavingAction] = useState(null);
+  const [downloadingDocumentId, setDownloadingDocumentId] = useState(null);
   const importFileInputRef = useRef(null);
   const materialTableContainerRef = useRef(null);
   const shouldScrollToNewRowRef = useRef(false);
@@ -499,8 +580,28 @@ export default function MaterialReceiptsForm() {
   }, [clearErrors, finalReceiptDecision, isEngineerReviewMode]);
 
   useEffect(() => {
+    if (!isExistingReceipt) {
+      if (initializedReceiptId !== "create") {
+        reset(buildFormDefaults());
+        setInitializedReceiptId("create");
+      }
+      return;
+    }
+
+    if (!receipt || initializedReceiptId === id) {
+      return;
+    }
+
     reset(initialFormValues);
-  }, [initialFormValues, reset]);
+    setInitializedReceiptId(id);
+  }, [
+    id,
+    initialFormValues,
+    initializedReceiptId,
+    isExistingReceipt,
+    receipt,
+    reset
+  ]);
 
   useEffect(() => {
     if (!shouldScrollToNewRowRef.current) {
@@ -843,6 +944,48 @@ export default function MaterialReceiptsForm() {
     });
   };
 
+  const handleDownloadDocument = async (receiptDocument) => {
+    if (!receiptDocument?.downloadUrl || downloadingDocumentId !== null) {
+      return;
+    }
+
+    const documentId = String(
+      receiptDocument.docId ??
+        receiptDocument.documentId ??
+        receiptDocument.id
+    );
+    const downloadUrl = /^https?:\/\//i.test(receiptDocument.downloadUrl)
+      ? receiptDocument.downloadUrl
+      : `${API_BASE_URL.replace(/\/+$/, "")}/${receiptDocument.downloadUrl.replace(/^\/+/, "")}`;
+
+    setDownloadingDocumentId(documentId);
+
+    try {
+      const response = await api.get(downloadUrl, {
+        responseType: "blob"
+      });
+      const objectUrl = window.URL.createObjectURL(response.data);
+      const link = document.createElement("a");
+
+      link.href = objectUrl;
+      link.download =
+        receiptDocument.fileName || receiptDocument.name || "document";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(objectUrl);
+    } catch (error) {
+      console.error("Error downloading material receipt document:", error);
+      toast.error(
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to download the document. Please try again."
+      );
+    } finally {
+      setDownloadingDocumentId(null);
+    }
+  };
+
   /* =====================================================
      SUBMIT
   ===================================================== */
@@ -966,6 +1109,17 @@ export default function MaterialReceiptsForm() {
     return handleSubmit(onSubmit)(event);
   };
 
+  const receiptDetailsErrorStatus = getMaterialReceiptDetailsErrorStatus(
+    receiptDetailsQuery.error
+  );
+  const receiptDetailsErrorMessage = getMaterialReceiptDetailsErrorMessage(
+    receiptDetailsQuery.error
+  );
+  const isNonRetryableDetailsError =
+    receiptDetailsErrorStatus === 403 || receiptDetailsErrorStatus === 404;
+  const isReceiptFormInitialized =
+    !isExistingReceipt || initializedReceiptId === id;
+
   const formTitle = (() => {
     switch (formMode) {
       case FORM_MODE.CONTRACTOR_CREATE:
@@ -978,6 +1132,60 @@ export default function MaterialReceiptsForm() {
         return "Material Receipt";
     }
   })();
+
+  if (
+    isExistingReceipt &&
+    (receiptDetailsQuery.isPending ||
+      (receiptDetailsQuery.isSuccess && !isReceiptFormInitialized) ||
+      receiptDetailsErrorStatus === 401)
+  ) {
+    return (
+      <div className={`${styles.container} container-padding`}>
+        <div className="card">
+          <div className={styles.detailsLoadingState}>
+            <div className={styles.detailsSpinner} role="status">
+              <span className={styles.visuallyHidden}>
+                Loading material receipt details
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (isExistingReceipt && receiptDetailsQuery.isError) {
+    return (
+      <div className={`${styles.container} container-padding`}>
+        <div className={`card ${styles.detailsErrorState}`}>
+          <h2>Unable to open material receipt</h2>
+          <p role="alert">{receiptDetailsErrorMessage}</p>
+          <div className={styles.detailsErrorActions}>
+            {!isNonRetryableDetailsError && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => receiptDetailsQuery.refetch()}
+                disabled={receiptDetailsQuery.isFetching}
+              >
+                {receiptDetailsQuery.isFetching ? "Retrying..." : "Retry"}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-white"
+              onClick={() =>
+                navigate("..", { replace: true, relative: "route" })
+              }
+              disabled={receiptDetailsQuery.isFetching}
+            >
+              Back to Material Receipts
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (formMode === FORM_MODE.UNAVAILABLE) {
     return (
@@ -1037,24 +1245,43 @@ export default function MaterialReceiptsForm() {
                     Project <span className="red">*</span>
                   </label>
 
-                  <select
-                    {...register("project", {
-                      onChange: () => {
-                        setValue("section", "");
-                        setValue("contract", "");
-                      }
-                    })}
-                    className="form-control"
-                    disabled={!isContractorCreateMode || !projectOptions.length}
-                  >
-                    <option value="">Select Project</option>
-                    {projectOptions.map((opt) => (
-                      <option
-                        value={opt.projectIdFk}
-                        key={opt.projectIdFk}
-                      >{`${opt.projectIdFk}- ${opt.projectName}`}</option>
-                    ))}
-                  </select>
+                  <Controller
+                    control={control}
+                    name="project"
+                    render={({ field }) => (
+                      <select
+                        {...field}
+                        value={field.value ?? ""}
+                        onChange={(event) => {
+                          field.onChange(event);
+                          setValue("section", "");
+                          setValue("contract", "");
+                        }}
+                        className="form-control"
+                        disabled={
+                          !isContractorCreateMode || !projectOptions.length
+                        }
+                      >
+                        <option value="">Select Project</option>
+                        {receipt?.projectId &&
+                          !projectOptions.some(
+                            (option) =>
+                              String(option.projectIdFk) ===
+                              String(receipt.projectId)
+                          ) && (
+                            <option value={receipt.projectId}>
+                              {`${receipt.projectId}- ${receipt.projectName || receipt.projectId}`}
+                            </option>
+                          )}
+                        {projectOptions.map((opt) => (
+                          <option
+                            value={opt.projectIdFk}
+                            key={opt.projectIdFk}
+                          >{`${opt.projectIdFk}- ${opt.projectName}`}</option>
+                        ))}
+                      </select>
+                    )}
+                  />
                   {errors.project && (
                     <span className="red">{errors.project.message}</span>
                   )}
@@ -1065,18 +1292,35 @@ export default function MaterialReceiptsForm() {
                 <div className="form-field">
                   <label>Section</label>
 
-                  <select
-                    {...register("section")}
-                    className="form-control"
-                    disabled={receiptFieldsReadOnly || !selectedProject}
-                  >
-                    <option value="">Select Section</option>
-                    {sectionOptions.map((opt) => (
-                      <option value={opt.section_id} key={opt.section_id}>
-                        {`${opt.section_id}- ${opt.section_name}`}
-                      </option>
-                    ))}
-                  </select>
+                  <Controller
+                    control={control}
+                    name="section"
+                    render={({ field }) => (
+                      <select
+                        {...field}
+                        value={field.value ?? ""}
+                        className="form-control"
+                        disabled={receiptFieldsReadOnly || !selectedProject}
+                      >
+                        <option value="">Select Section</option>
+                        {receipt?.sectionId != null &&
+                          !sectionOptions.some(
+                            (option) =>
+                              String(option.section_id) ===
+                              String(receipt.sectionId)
+                          ) && (
+                            <option value={String(receipt.sectionId)}>
+                              {`${receipt.sectionId}- ${receipt.sectionName || receipt.sectionId}`}
+                            </option>
+                          )}
+                        {sectionOptions.map((opt) => (
+                          <option value={opt.section_id} key={opt.section_id}>
+                            {`${opt.section_id}- ${opt.section_name}`}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  />
                 </div>
 
                 {/* CONTRACT */}
@@ -1086,18 +1330,34 @@ export default function MaterialReceiptsForm() {
                     Contract <span className="red">*</span>
                   </label>
 
-                  <select
-                    {...register("contract")}
-                    className="form-control"
-                    disabled={receiptFieldsReadOnly || !selectedProject}
-                  >
-                    <option value="">Select Contract</option>
-                    {contractOptions.map((opt) => (
-                      <option value={opt.id} key={opt.id}>
-                        {`${opt.id}- ${opt.name}`}
-                      </option>
-                    ))}
-                  </select>
+                  <Controller
+                    control={control}
+                    name="contract"
+                    render={({ field }) => (
+                      <select
+                        {...field}
+                        value={field.value ?? ""}
+                        className="form-control"
+                        disabled={receiptFieldsReadOnly || !selectedProject}
+                      >
+                        <option value="">Select Contract</option>
+                        {receipt?.contractId &&
+                          !contractOptions.some(
+                            (option) =>
+                              String(option.id) === String(receipt.contractId)
+                          ) && (
+                            <option value={receipt.contractId}>
+                              {`${receipt.contractId}- ${receipt.contractShortName || receipt.contractId}`}
+                            </option>
+                          )}
+                        {contractOptions.map((opt) => (
+                          <option value={opt.id} key={opt.id}>
+                            {`${opt.id}- ${opt.name}`}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  />
                   {errors.contract && (
                     <span className="red">{errors.contract.message}</span>
                   )}
@@ -1750,6 +2010,16 @@ export default function MaterialReceiptsForm() {
                       ) : (
                         documents.map((doc, index) => {
                           const displayName = doc.name;
+                          const displayedFileName =
+                            doc.file?.name || doc.fileName;
+                          const isUploaded = Boolean(
+                            doc.file || doc.downloadUrl
+                          );
+                          const documentId = String(
+                            doc.docId ?? doc.documentId ?? doc.id
+                          );
+                          const isDownloading =
+                            downloadingDocumentId === documentId;
 
                           return (
                             <div
@@ -1778,18 +2048,18 @@ export default function MaterialReceiptsForm() {
                                   )}
                                 </div>
 
-                                {doc.file && (
+                                {displayedFileName && (
                                   <div
                                     className={styles.documentFileName}
-                                    title={doc.file.name}
+                                    title={displayedFileName}
                                   >
-                                    {doc.file.name}
+                                    {displayedFileName}
                                   </div>
                                 )}
                               </div>
 
                               <div className={styles.documentActions}>
-                                {doc.file ? (
+                                {isUploaded ? (
                                   <>
                                     <span className={styles.documentStatus}>
                                       <FaPaperclip
@@ -1801,18 +2071,51 @@ export default function MaterialReceiptsForm() {
                                       </span>
                                     </span>
 
-                                    <button
-                                      type="button"
-                                      className={styles.removeDocumentButton}
-                                      onClick={() =>
-                                        handleDeleteDocument(index)
-                                      }
-                                      aria-label={`Remove ${displayName}`}
-                                      title="Remove uploaded document"
-                                    >
-                                      <FaTrash aria-hidden="true" />
-                                    </button>
+                                    {doc.downloadUrl && (
+                                      <button
+                                        type="button"
+                                        className={styles.downloadDocumentButton}
+                                        onClick={() =>
+                                          handleDownloadDocument(doc)
+                                        }
+                                        disabled={
+                                          downloadingDocumentId !== null
+                                        }
+                                        aria-label={`Download ${displayedFileName || displayName}`}
+                                        title={
+                                          isDownloading
+                                            ? "Downloading document"
+                                            : `Download ${displayedFileName || displayName}`
+                                        }
+                                      >
+                                        <FaDownload aria-hidden="true" />
+                                      </button>
+                                    )}
+
+                                    {doc.file && (
+                                      <button
+                                        type="button"
+                                        className={styles.removeDocumentButton}
+                                        onClick={() =>
+                                          handleDeleteDocument(index)
+                                        }
+                                        aria-label={`Remove ${displayName}`}
+                                        title="Remove uploaded document"
+                                      >
+                                        <FaTrash aria-hidden="true" />
+                                      </button>
+                                    )}
                                   </>
+                                ) : receiptFieldsReadOnly ? (
+                                  <span className={styles.documentStatus}>
+                                    <FaPaperclip
+                                      className={styles.notUploadedIcon}
+                                      aria-hidden="true"
+                                    />
+                                    <span className={styles.visuallyHidden}>
+                                      Not uploaded
+                                    </span>
+                                  </span>
                                 ) : (
                                   <label
                                     className={styles.uploadDocumentButton}

@@ -61,9 +61,13 @@ const requiredMaterialRowSchema =
 const documentChecklistItemSchema = z.object({
   id: z.union([z.string(), z.number()]),
   documentId: z.union([z.string(), z.number()]),
+  docId: z.union([z.string(), z.number()]).nullable().optional(),
   name: normalizedString,
+  fileName: normalizedString.optional(),
+  downloadUrl: normalizedString.optional(),
   mandatory: z.boolean(),
   checklist: z.boolean(),
+  existing: z.boolean().optional(),
   file: z.unknown().nullable().optional()
 });
 

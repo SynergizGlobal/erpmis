@@ -82,6 +82,70 @@
   border: 0;
 }
 
+.actionCell {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.receiptActionButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  min-width: 32px;
+  max-width: none;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--primary-color);
+  border-radius: 3px;
+  color: var(--primary-color);
+  background-color: var(--white);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.receiptActionButton:hover:not(:disabled),
+.receiptActionButton:focus-visible:not(:disabled) {
+  color: var(--white);
+  background-color: var(--primary-color);
+}
+
+.receiptActionButton:focus-visible {
+  outline: 2px solid rgba(30, 79, 138, 0.3);
+  outline-offset: 2px;
+}
+
+.receiptActionButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.editActionIcon {
+  display: block;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  color: currentColor;
+  fill: currentColor;
+}
+
+.actionSpinner {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: materialReceiptActionSpin 0.7s linear infinite;
+}
+
+@keyframes materialReceiptActionSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .templateDownloadSection {
   position: relative;
   display: inline-block;
