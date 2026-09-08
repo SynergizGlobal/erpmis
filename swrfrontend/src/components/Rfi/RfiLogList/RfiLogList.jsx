@@ -3751,11 +3751,11 @@ const generatePDF = async (
                 </span>
             ),
         },
-        {
-            Header: "Notes",
-            accessor: "notes",
-            Cell: ({ value }) => <NotesCell value={value} />
-        },
+		{
+		    Header: "Notes",
+		    accessor: "notes",
+		    Cell: ({ value }) => value?.trim() ? <NotesCell value={value} /> : "-"
+		},
         {
             Header: 'View',
             columns: [
@@ -4705,20 +4705,16 @@ const generatePDF = async (
                                         <label>Contractor Inspected Date:</label>
                                         <p>{selectedInspection.conInspDate || "NA"}</p>
                                     </div>
-
-
+									
+									<div className="form-fields">
+									     <label>Contractor Inspection Time:</label>
+									     <p>{selectedInspection.conInspTime || "NA"}</p>
+									 </div>
 
                                     <div className="form-fields">
                                         <label>Client Inspection Date:</label>
                                         <p>{selectedInspection.enggInspDate || "NA"}</p>
                                     </div>
-
-
-                                    <div className="form-fields">
-                                        <label>Contractor Inspection Time:</label>
-                                        <p>{selectedInspection.conInspTime}</p>
-                                    </div>
-
 
                                     <div className="form-fields">
                                         <label>Description:</label>
@@ -4874,13 +4870,13 @@ const generatePDF = async (
 
                                             <h3>{group.enclosureName}</h3>
 
-                                            <div style={{ marginBottom: "10px" }}>
+                                            <div style={{ marginBottom: "10px", textAlign: "center" }}>
                                                 <strong>RFI Description:</strong>{" "}
                                                 {group.rfiDescription || "---"}
                                             </div>
 
                                             {group.gradeOfConcrete && (
-                                                <div style={{ marginBottom: "10px" }}>
+                                                <div style={{ marginBottom: "10px", textAlign: "center" }}>
                                                     <strong>Grade Of Concrete:</strong>{" "}
                                                     {group.gradeOfConcrete}
                                                 </div>
@@ -4914,8 +4910,10 @@ const generatePDF = async (
                                         </div>
                                     ))
                                 ) : (
-                                    <p>No checklist items found.</p>
-                                )}
+									<div style={{ textAlign: "center", padding: "20px" }}>
+									    <p>No checklist items found.</p>
+									</div>
+								)}
 
 
 
@@ -4936,8 +4934,8 @@ const generatePDF = async (
 
                                         {selectedInspection.selfieContractor && (
                                             <>
-                                                <h4>Selfie</h4>
-                                                <div className="image-gallery">
+                                                <h4 style={{ textAlign: "center" }}>Selfie</h4>
+                                                <div className="image-gallery-img">
                                                     {selectedInspection.selfieContractor.split(',').map((img, idx) => {
                                                         const fileUrl = `${fileBaseURL}?filepath=${encodeURIComponent(img.trim())}`;
 
@@ -4957,8 +4955,8 @@ const generatePDF = async (
 
                                         {selectedInspection.imagesUploadedByContractor && (
                                             <>
-                                                <h4>Site Images</h4>
-                                                <div className="image-gallery">
+                                                <h4 style={{ textAlign: "center" }}>Site Images</h4>
+                                                <div className="image-gallery-img">
                                                     {selectedInspection.imagesUploadedByContractor.split(',').map((img, idx) => {
                                                         const fileUrl = `${fileBaseURL}?filepath=${encodeURIComponent(img.trim())}`;
 
@@ -4983,8 +4981,8 @@ const generatePDF = async (
 
                                         {selectedInspection.selfieClient && (
                                             <>
-                                                <h4>Selfie</h4>
-                                                <div className="image-gallery">
+                                                <h4 style={{ textAlign: "center" }}>Selfie</h4>
+                                                <div className="image-gallery-img">
                                                     {selectedInspection.selfieClient.split(',').map((img, idx) => {
                                                         const fileUrl = `${fileBaseURL}?filepath=${encodeURIComponent(img.trim())}`;
 
@@ -5004,8 +5002,8 @@ const generatePDF = async (
 
                                         {selectedInspection.imagesUploadedByClient && (
                                             <>
-                                                <h4>Site Images</h4>
-                                                <div className="image-gallery">
+                                                <h4 style={{ textAlign: "center" }}>Site Images</h4>
+                                                <div className="image-gallery-img">
                                                     {selectedInspection.imagesUploadedByClient.split(',').map((img, idx) => {
                                                         const fileUrl = `${fileBaseURL}?filepath=${encodeURIComponent(img.trim())}`;
 
@@ -5029,7 +5027,7 @@ const generatePDF = async (
 
                                 {enclosures && enclosures.length > 0 ? (
                                     <>
-                                        <h3>Enclosures Uploaded</h3>
+                                        <h3 style={{ textAlign: "center" }} >Enclosures Uploaded</h3>
 
                                         {enclosures.map((item, idx) => {
                                             const path = item.file?.trim();
@@ -5047,15 +5045,15 @@ const generatePDF = async (
                                                     className="previewTable-section"
                                                     style={{ marginBottom: "25px" }}
                                                 >
-                                                    <div style={{ marginBottom: "10px" }}>
-                                                        <strong>RFI Description:</strong>{" "}
-                                                        {item.rfiDescription || "---"}
-                                                    </div>
+												<div style={{ marginBottom: "10px", textAlign: "center" }}>
+												    <strong>RFI Description:</strong>{" "}
+												    {item.rfiDescription || "---"}
+												</div>
 
-                                                    <div style={{ marginBottom: "10px" }}>
-                                                        <strong>Enclosure:</strong>{" "}
-                                                        {item.enclosureName || "---"}
-                                                    </div>
+												<div style={{ marginBottom: "10px", textAlign: "center" }}>
+												    <strong>Enclosure:</strong>{" "}
+												    {item.enclosureName || "---"}
+												</div>
 
                                                     <div className="image-gallery">
                                                         <a
@@ -5108,7 +5106,7 @@ const generatePDF = async (
 
                                 {selectedInspection.conSupportFilePaths && (
                                     <>
-                                        <h4>Support Docs Uploaded By Contractor</h4>
+                                        <h4 style={{ textAlign: "center" }}>Support Docs Uploaded By Contractor</h4>
 
                                         <div className="image-gallery">
                                             {JSON.parse(selectedInspection.conSupportFilePaths).map((doc, index) => {
@@ -5122,8 +5120,9 @@ const generatePDF = async (
 
                                                 return (
                                                     <div key={index} className="mb-3">
-                                                        <p><strong>Description:</strong> {description}</p>
-
+													<p style={{ textAlign: "center" }}>
+													    <strong>Description:</strong> {description}
+													</p>
                                                         <a href={fileUrl} target="_blank" rel="noopener noreferrer">
                                                             {extension === "pdf" ? (
                                                                 <embed
@@ -5153,7 +5152,7 @@ const generatePDF = async (
 
                                 {selectedInspection.enggSupportFilePaths && (
                                     <>
-                                        <h4>Support Docs Uploaded By Engineer</h4>
+                                        <h4 style={{ textAlign: "center" }} >Support Docs Uploaded By Engineer</h4>
 
                                         <div className="image-gallery">
                                             {JSON.parse(selectedInspection.enggSupportFilePaths).map((doc, index) => {
@@ -5167,8 +5166,9 @@ const generatePDF = async (
 
                                                 return (
                                                     <div key={index} className="mb-3">
-                                                        <p><strong>Description:</strong> {description}</p>
-
+													<p style={{ textAlign: "center" }}>
+													    <strong>Description:</strong> {description}
+													</p>
                                                         <a href={fileUrl} target="_blank" rel="noopener noreferrer">
                                                             {extension === "pdf" ? (
                                                                 <embed
@@ -5198,7 +5198,7 @@ const generatePDF = async (
 
                                 {selectedInspection.attachments?.length > 0 && (
                                     <>
-                                        <h4>Attached Documents</h4>
+                                        <h4 style={{ textAlign: "center" }}>Attached Documents</h4>
 
                                         <div className="image-gallery">
                                             {selectedInspection.attachments.map((att, index) => {
@@ -5214,9 +5214,9 @@ const generatePDF = async (
 
                                                 return (
                                                     <div key={index} className="mb-3">
-                                                        <p>
-                                                            <strong>Description:</strong> {description || "-"}
-                                                        </p>
+													<p style={{ textAlign: "center" }}>
+													    <strong>Description:</strong> {description || "-"}
+													</p>
 
                                                         <a href={fileUrl} target="_blank" rel="noopener noreferrer">
                                                             {extension === "pdf" ? (
@@ -5289,7 +5289,7 @@ const generatePDF = async (
 
                                 {selectedInspection.testResultEngineer && (
                                     <>
-                                        <h4>Test Result Uploaded By Engineer</h4>
+                                        <h4 style={{ textAlign: "center" }}>Test Result Uploaded By Engineer</h4>
                                         <div className="image-gallery">
 
                                             {(() => {
@@ -5330,7 +5330,7 @@ const generatePDF = async (
 
                                 {selectedInspection.testSiteDocumentsContractor && (
                                     <>
-                                        <h4>Test Report Uploaded By Contractor</h4>
+                                        <h4 style={{ textAlign: "center" }}>Test Report Uploaded By Contractor</h4>
                                         <div className="image-gallery">
 
                                             {(() => {

@@ -167,6 +167,13 @@
 .rfi-table-container .image-gallery {
   flex-wrap: wrap;
 }
+
+.rfi-table-container .image-gallery-img {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
 .rfi-table-container .preview-table {
   width: 100%;
   border-collapse: collapse;
