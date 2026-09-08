@@ -7201,5 +7201,25 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 	        @Param("rfiId") Long rfiId,
 	        @Param("txnId") String txnId
 	);
+	
+	
+    @Query(value = """
+            SELECT
+                CASE
+                    WHEN can_inspect = TRUE THEN 'CONTRACTOR'
+                    WHEN can_verify = TRUE THEN 'ENGINEER'
+                    ELSE 'NO_ACCESS'
+                END
+            FROM dbo.user_permissions
+            WHERE user_id = :userId
+              AND LOWER(module_name) = 'rfi'
+              AND LOWER(permission_type) = LOWER(:permissionType)
+              AND (can_inspect = TRUE OR can_verify = TRUE)
+            LIMIT 1
+            """, nativeQuery = true)
+        String getInspectionAccess(
+                @Param("userId") String userId,
+                @Param("permissionType") String permissionType
+        );
  
 }

@@ -105,78 +105,171 @@ public class InspectionController {
 		return ResponseEntity.ok(inspectionService.getById(id));
 	}
 
-	@PostMapping(value = "/rfi/saveDraft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-	public ResponseEntity<Long> saveDraftInspection(HttpSession session, @RequestPart("data") String dataJson,
-			@RequestPart(value = "selfie", required = false) MultipartFile selfie,
-			@RequestPart(value = "testReport", required = false) MultipartFile testDocument,
-			@RequestPart(value = "supportingFiles", required = false) List<MultipartFile> supportingFiles) {
+	@PostMapping(
+	        value = "/rfi/saveDraft",
+	        consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+	)
+	public ResponseEntity<Long> saveDraftInspection(
+	        HttpSession session,
+	        @RequestPart("data") String dataJson,
+	        @RequestPart(value = "selfie", required = false) MultipartFile selfie,
+	        @RequestPart(value = "testReport", required = false) MultipartFile testDocument,
+	        @RequestPart(value = "supportingFiles", required = false) List<MultipartFile> supportingFiles) {
 
-		String deptFk = (String) session.getAttribute("departmentFk");
+	    try {
 
-		try {
-			ObjectMapper objectMapper = new ObjectMapper();
-			RFIInspectionRequestDTO dto = objectMapper.readValue(dataJson, RFIInspectionRequestDTO.class);
+	        ObjectMapper objectMapper = new ObjectMapper();
 
-			Long inspectionId = inspectionService.startInspection(dto, selfie, testDocument, supportingFiles, deptFk);
+	        RFIInspectionRequestDTO dto =
+	                objectMapper.readValue(
+	                        dataJson,
+	                        RFIInspectionRequestDTO.class
+	                );
 
-			return ResponseEntity.ok(inspectionId);
-		} catch (Exception e) {
-			e.printStackTrace();
-			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(null);
-		}
+	        String uploadedBy = dto.getUploadedBy();
+
+	        if (uploadedBy == null || uploadedBy.isBlank()) {
+	            return ResponseEntity
+	                    .badRequest()
+	                    .body(null);
+	        }
+
+	        if (!"CON".equalsIgnoreCase(uploadedBy)
+	                && !"ENGG".equalsIgnoreCase(uploadedBy)) {
+
+	            return ResponseEntity
+	                    .badRequest()
+	                    .body(null);
+	        }
+
+	        Long inspectionId =
+	                inspectionService.startInspection(
+	                        dto,
+	                        selfie,
+	                        testDocument,
+	                        supportingFiles,
+	                        uploadedBy
+	                );
+
+	        return ResponseEntity.ok(inspectionId);
+
+	    } catch (Exception e) {
+
+	        e.printStackTrace();
+
+	        return ResponseEntity
+	                .status(HttpStatus.BAD_REQUEST)
+	                .body(null);
+	    }
+	}
+	
+	
+	
+
+	@PostMapping(
+	        value = "/rfi/finalSubmit",
+	        consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+	)
+	public ResponseEntity<String> finalSubmitInspection(
+	        HttpSession session,
+	        @RequestPart("data") String dataJson,
+	        @RequestPart(value = "selfie", required = false) MultipartFile selfie,
+	        @RequestPart(value = "testReport", required = false) MultipartFile testDocument,
+	        @RequestPart(value = "supportingFiles", required = false) List<MultipartFile> supportingFiles) {
+
+	    String userName = (String) session.getAttribute("userName");
+
+	    try {
+
+	        ObjectMapper objectMapper = new ObjectMapper();
+
+	        RFIInspectionRequestDTO dto =
+	                objectMapper.readValue(
+	                        dataJson,
+	                        RFIInspectionRequestDTO.class
+	                );
+
+	        String uploadedBy = dto.getUploadedBy();
+
+	        if (uploadedBy == null || uploadedBy.isBlank()) {
+	            return ResponseEntity
+	                    .badRequest()
+	                    .body("UploadedBy is required.");
+	        }
+
+	        if (!"CON".equalsIgnoreCase(uploadedBy)
+	                && !"ENGG".equalsIgnoreCase(uploadedBy)) {
+
+	            return ResponseEntity
+	                    .badRequest()
+	                    .body("Invalid uploadedBy value.");
+	        }
+
+	        InspectionSubmitResult result =
+	                inspectionService.finalizeInspection(
+	                        dto,
+	                        selfie,
+	                        testDocument,
+	                        supportingFiles,
+	                        uploadedBy,
+	                        userName
+	                );
+
+	        switch (result) {
+
+	            case ENGINEER_SUCCESS:
+	                return ResponseEntity.ok(
+	                        "Inspection Submitted."
+	                );
+
+	            case CONTRACTOR_SUCCESS:
+	                return ResponseEntity.ok(
+	                        "Inspection Submitted."
+	                );
+
+	            default:
+	                return ResponseEntity.ok(
+	                        "RFI Submission Failed..!"
+	                );
+	        }
+
+	    } catch (Exception e) {
+
+	        e.printStackTrace();
+
+	        return ResponseEntity
+	                .status(HttpStatus.BAD_REQUEST)
+	                .body("Error: " + e.getMessage());
+	    }
 	}
 
-	@PostMapping(value = "/rfi/finalSubmit", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-	public ResponseEntity<String> finalSubmitInspection(HttpSession session, @RequestPart("data") String dataJson,
-			@RequestPart(value = "selfie", required = false) MultipartFile selfie,
-			@RequestPart(value = "testReport", required = false) MultipartFile testDocument,
-			@RequestPart(value = "supportingFiles", required = false) List<MultipartFile> supportingFiles) {
+	@PostMapping(
+		    value = "/rfi/inspection/uploadSiteImage",
+		    consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+		)
+		public ResponseEntity<String> uploadSiteImage(
+		        @RequestPart("siteImage") MultipartFile siteImage,
+		        @RequestParam("RfiId") Long rfiId,
+		        @RequestParam("uploadedBy") String uploadedBy,
+		        HttpSession session) {
 
-		String deptFk = (String) session.getAttribute("departmentFk");
-		
-		String userName = (String) session.getAttribute("userName");
+		    try {
+		        String message = inspectionService.UploadSiteImage(
+		                siteImage,
+		                rfiId,
+		                uploadedBy
+		        );
 
-		try {
-			ObjectMapper objectMapper = new ObjectMapper();
-			RFIInspectionRequestDTO dto = objectMapper.readValue(dataJson, RFIInspectionRequestDTO.class);
+		        return ResponseEntity.ok(message);
 
-			InspectionSubmitResult result = inspectionService.finalizeInspection(dto, selfie, testDocument,
-					supportingFiles, deptFk, userName);
+		    } catch (Exception e) {
+		        e.printStackTrace();
 
-			switch (result) {
-			case ENGINEER_SUCCESS:
-				return ResponseEntity.ok("Inspection Submitted.");
-			case CONTRACTOR_SUCCESS:
-				return ResponseEntity.ok("Inspection Submitted.");
-			default:
-				return ResponseEntity.ok("RFI Submission Failed..!");
-			}
-		} catch (Exception e) {
-			e.printStackTrace();
-			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Error: " + e.getMessage());
+		        return ResponseEntity
+		                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+		                .body("Error uploading site image: " + e.getMessage());
+		    }
 		}
-	}
-
-	@PostMapping(value = "/rfi/inspection/uploadSiteImage", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-	public ResponseEntity<String> uploadSiteImage(@RequestPart("siteImage") MultipartFile siteImage, 
-			@RequestParam("RfiId") Long rfiId, 
-			HttpSession session) {
-
-		String deptFk = (String) session.getAttribute("departmentFk");
-
-		if (deptFk == null || deptFk.isEmpty()) {
-			return ResponseEntity.badRequest().body("? Department not found in session.");
-		}
-
-		try {
-			String message = inspectionService.UploadSiteImage(siteImage, rfiId, deptFk);
-			return ResponseEntity.ok(message);
-		} catch (Exception e) {
-			e.printStackTrace();
-			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-					.body("? Error uploading site image: " + e.getMessage());
-		}
-	}
 	
 	@PostMapping("/rfi/delete-site-img")
 	public ResponseEntity<String> deleteSiteImg(
@@ -382,21 +475,41 @@ public class InspectionController {
 //	}
 
 	@PostMapping("/rfi/upload")
-	public ResponseEntity<String> uploadEnclosure(@RequestParam("rfiId") Long rfiId, HttpSession session,
+	public ResponseEntity<String> uploadEnclosure(
+	        @RequestParam("rfiId") Long rfiId,
+	        @RequestParam("enclosureName") String enclosureName,
+	        @RequestParam("file") MultipartFile file,
+	        @RequestParam(value = "rfiDescription", required = false) String description,
+	        @RequestParam("uploadedBy") String uploadedBy,
+	        HttpSession session) {
 
-			@RequestParam("enclosureName") String enclosureName, @RequestParam("file") MultipartFile file,
-			@RequestParam(value = "rfiDescription", required = false) String description) {
-		String deptFk = (String) session.getAttribute("departmentFk");
+	    try {
 
-		try {
-			String savedFileName = rfiEnclosureService.uploadEnclosureFile(rfiId, deptFk, enclosureName, file,
-					description);
-			return ResponseEntity.ok("Uploaded successfully as: " + savedFileName);
-		} catch (IllegalArgumentException e) {
-			return ResponseEntity.badRequest().body(e.getMessage());
-		} catch (RuntimeException e) {
-			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Upload failed: " + e.getMessage());
-		}
+	        String savedFileName =
+	                rfiEnclosureService.uploadEnclosureFile(
+	                        rfiId,
+	                        uploadedBy,
+	                        enclosureName,
+	                        file,
+	                        description
+	                );
+
+	        return ResponseEntity.ok(
+	                "Uploaded successfully as: " + savedFileName
+	        );
+
+	    } catch (IllegalArgumentException e) {
+
+	        return ResponseEntity
+	                .badRequest()
+	                .body(e.getMessage());
+
+	    } catch (RuntimeException e) {
+
+	        return ResponseEntity
+	                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                .body("Upload failed: " + e.getMessage());
+	    }
 	}
 
 	@GetMapping("/rfi/enclosures/{rfiId}")
@@ -411,19 +524,19 @@ public class InspectionController {
 	
 	@DeleteMapping("/rfi/enclosure/files")
 	public ResponseEntity<String> deleteSingleFile(
-	        HttpSession session,
-	        @RequestParam("enclosureUploadedFileId") Long enclosureUploadedFileId) {
-
-	    String deptFk = (String) session.getAttribute("departmentFk");
+	        @RequestParam("enclosureUploadedFileId") Long enclosureUploadedFileId,
+	        @RequestParam("uploadedBy") String uploadedBy) {
 
 	    try {
 
 	        rfiEnclosureService.deleteSingleFile(
 	                enclosureUploadedFileId,
-	                deptFk
+	                uploadedBy
 	        );
 
-	        return ResponseEntity.ok("File deleted successfully");
+	        return ResponseEntity.ok(
+	                "File deleted successfully"
+	        );
 
 	    } catch (SecurityException e) {
 
@@ -438,6 +551,8 @@ public class InspectionController {
 	                .body(e.getMessage());
 
 	    } catch (Exception e) {
+
+	        e.printStackTrace();
 
 	        return ResponseEntity
 	                .status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -967,4 +1082,99 @@ public class InspectionController {
             return ResponseEntity.badRequest().body(result);
         }
     }
+	
+	
+	 @GetMapping("/inspection-access")
+	    public ResponseEntity<?> getInspectionAccess(
+	            @RequestParam String rfiCategory,
+	            HttpSession session) {
+
+	        Object userIdObject =
+	                session.getAttribute("userId");
+
+	        if (userIdObject == null) {
+
+	            return ResponseEntity
+	                    .status(HttpStatus.UNAUTHORIZED)
+	                    .body(Map.of(
+	                            "hasAccess", false,
+	                            "accessType", "NO_ACCESS",
+	                            "message", "User session expired"
+	                    ));
+	        }
+
+	        String userId = userIdObject.toString();
+
+	        String permissionType;
+
+	        switch (rfiCategory.toUpperCase()) {
+
+	            case "QUALITY_OR_SAFETY":
+	            case "QUALITY":
+	            case "SAFETY":
+	                permissionType = "quality";
+	                break;
+
+	            case "MATERIAL":
+	                permissionType = "material";
+	                break;
+
+	            case "WORK":
+	                permissionType = "work";
+	                break;
+
+	            default:
+	                return ResponseEntity.ok(
+	                        Map.of(
+	                                "hasAccess", false,
+	                                "accessType", "NO_ACCESS",
+	                                "message",
+	                                "Invalid RFI category"
+	                        )
+	                );
+	        }
+
+	        String accessType =
+	                inspectionService.getInspectionAccess(
+	                        userId,
+	                        permissionType
+	                );
+
+	        if ("CONTRACTOR".equals(accessType)) {
+
+	            return ResponseEntity.ok(
+	                    Map.of(
+	                            "hasAccess", true,
+	                            "accessType", "CONTRACTOR",
+	                            "permissionType", permissionType,
+	                            "message",
+	                            "Contractor inspection access granted"
+	                    )
+	            );
+	        }
+
+	        if ("ENGINEER".equals(accessType)) {
+
+	            return ResponseEntity.ok(
+	                    Map.of(
+	                            "hasAccess", true,
+	                            "accessType", "ENGINEER",
+	                            "permissionType", permissionType,
+	                            "message",
+	                            "Engineer inspection access granted"
+	                    )
+	            );
+	        }
+
+	        return ResponseEntity.ok(
+	                Map.of(
+	                        "hasAccess", false,
+	                        "accessType", "NO_ACCESS",
+	                        "permissionType", permissionType,
+	                        "message",
+	                        "You do not have inspection permission for "
+	                                + permissionType
+	                )
+	        );
+	    }
 }

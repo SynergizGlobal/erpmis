@@ -1149,61 +1149,61 @@ const Inspection = () => {
 	};
 
 
-
-	const handleInspectionComplete = (rfi, status, dateOfInspection, timeOfInspection,inspectionStatus) => {
-
-		if (!isInspectionTimeValid(dateOfInspection, timeOfInspection)) {
-			alert("? Inspection cannot be started before the scheduled date and time.");
-			return;
-		}
-
-
-		if (status === "INSPECTION_DONE") {
-			alert("Inspection is already closed. Further inspection not allowed.");
-			return;
-		}
-		if (status === "VALIDATION_PENDING") {
-			alert("Inspection is under validation process. Further inspection not allowed");
-			return;
-		}
-		if (deptFK === "engg") {
-			if (status === "INSPECTED_BY_AE") {
-				alert("Inspection Submitted . Further inspection not allowed.");
-				return;
-			}
-			const allowedStatuses = ["INSPECTED_BY_CON", "AE_INSP_ONGOING", "UPDATED", "RESCHEDULED", "REASSIGNED","UNDER_ENGG_RECTIFICATION"];
-
-			if (status === "RESCHEDULED" ||  status === "UPDATED" || status === "REASSIGNED") {
-				
-				if (!inspectionStatus) {
-					alert("Inspection not allowed until Contractor completes inspection.");
-					return;
-				}
-
-			}
-			if (!allowedStatuses.includes(status)) {
-				alert("Inspection not allowed until Contractor completes inspection.");
-				return;
-			}
-		}
-		else {
-			if (status === "INSPECTED_BY_CON") {
-				alert("Inspection Submitted . Further inspection not allowed.");
-				return;
-			}
-			const allowedStatuses = ["CREATED", "CON_INSP_ONGOING", "UPDATED", "RESCHEDULED", "REASSIGNED","UNDER_CON_RECTIFICATION"];
-			if (!allowedStatuses.includes(status)) {
-				alert("Inspection Submitted . Further inspection not allowed.");
-				return;
-			}
-		}
-		navigate(`/rfi/rfi-inspection-form`, {
-		    state: {
-		        rfi,
-		        inspectionMode: "ONLINE"
-		    }
-		});
-	};
+//
+//	const handleInspectionComplete = (rfi, status, dateOfInspection, timeOfInspection,inspectionStatus) => {
+//
+//		if (!isInspectionTimeValid(dateOfInspection, timeOfInspection)) {
+//			alert("? Inspection cannot be started before the scheduled date and time.");
+//			return;
+//		}
+//
+//
+//		if (status === "INSPECTION_DONE") {
+//			alert("Inspection is already closed. Further inspection not allowed.");
+//			return;
+//		}
+//		if (status === "VALIDATION_PENDING") {
+//			alert("Inspection is under validation process. Further inspection not allowed");
+//			return;
+//		}
+//		if (deptFK === "engg") {
+//			if (status === "INSPECTED_BY_AE") {
+//				alert("Inspection Submitted . Further inspection not allowed.");
+//				return;
+//			}
+//			const allowedStatuses = ["INSPECTED_BY_CON", "AE_INSP_ONGOING", "UPDATED", "RESCHEDULED", "REASSIGNED","UNDER_ENGG_RECTIFICATION"];
+//
+//			if (status === "RESCHEDULED" ||  status === "UPDATED" || status === "REASSIGNED") {
+//				
+//				if (!inspectionStatus) {
+//					alert("Inspection not allowed until Contractor completes inspection.");
+//					return;
+//				}
+//
+//			}
+//			if (!allowedStatuses.includes(status)) {
+//				alert("Inspection not allowed until Contractor completes inspection.");
+//				return;
+//			}
+//		}
+//		else {
+//			if (status === "INSPECTED_BY_CON") {
+//				alert("Inspection Submitted . Further inspection not allowed.");
+//				return;
+//			}
+//			const allowedStatuses = ["CREATED", "CON_INSP_ONGOING", "UPDATED", "RESCHEDULED", "REASSIGNED","UNDER_CON_RECTIFICATION"];
+//			if (!allowedStatuses.includes(status)) {
+//				alert("Inspection Submitted . Further inspection not allowed.");
+//				return;
+//			}
+//		}
+//		navigate(`/rfi/rfi-inspection-form`, {
+//		    state: {
+//		        rfi,
+//		        inspectionMode: "ONLINE"
+//		    }
+//		});
+//	};
 
 
 //	const [downloadingId, setDownloadingId] = useState(null);
@@ -1240,7 +1240,389 @@ const Inspection = () => {
 	//			setDownloadingId(null);
 	//		}
 	//	};
+	
+	
+	
+	
+	const checkInspectionAccess = async (rfiCategory) => {
+	    try {
+	        const response = await axios.get(
+	            `${API_BASE_URL}/inspection-access`,
+	            {
+	                params: {
+	                    rfiCategory: rfiCategory
+	                },
+	                withCredentials: true
+	            }
+	        );
 
+	        return response.data;
+
+	    } catch (error) {
+	        console.error(
+	            "Inspection permission check failed:",
+	            error
+	        );
+
+	        return {
+	            hasAccess: false,
+	            accessType: "NO_ACCESS",
+	            message: "Unable to verify inspection permission."
+	        };
+	    }
+	};
+
+
+	const handleInspectionComplete = async (
+	    rfi,
+	    status,
+	    dateOfInspection,
+	    timeOfInspection,
+	    inspectionStatus,
+	    rfiCategory
+	) => {
+
+	    // ------------------------------------------------
+	    // 1. Scheduled date/time validation
+	    // ------------------------------------------------
+
+	    if (!isInspectionTimeValid(
+	        dateOfInspection,
+	        timeOfInspection
+	    )) {
+	        alert(
+	            "Inspection cannot be started before the scheduled date and time."
+	        );
+	        return;
+	    }
+
+
+	    // ------------------------------------------------
+	    // 2. Check user permission from backend
+	    // ------------------------------------------------
+
+	    const access = await checkInspectionAccess(
+	        rfiCategory
+	    );
+
+	    console.log(
+	        "Inspection Permission:",
+	        access
+	    );
+
+	    if (!access.hasAccess) {
+	        alert(
+	            access.message ||
+	            "You do not have permission to perform inspection."
+	        );
+	        return;
+	    }
+
+
+	    // ------------------------------------------------
+	    // 3. Inspection already completed
+	    // ------------------------------------------------
+
+	    if (status === "INSPECTION_DONE") {
+	        alert(
+	            "Inspection is already closed. Further inspection not allowed."
+	        );
+	        return;
+	    }
+
+
+	    // ------------------------------------------------
+	    // 4. Validation pending
+	    // ------------------------------------------------
+
+	    if (status === "VALIDATION_PENDING") {
+	        alert(
+	            "Inspection is under validation process. Further inspection not allowed."
+	        );
+	        return;
+	    }
+
+
+	    // ------------------------------------------------
+	    // 5. ENGINEER INSPECTION
+	    // ------------------------------------------------
+
+	    if (access.accessType === "ENGINEER") {
+
+	        if (status === "INSPECTED_BY_AE") {
+	            alert(
+	                "Inspection Submitted. Further inspection not allowed."
+	            );
+	            return;
+	        }
+
+	        const allowedStatuses = [
+	            "INSPECTED_BY_CON",
+	            "AE_INSP_ONGOING",
+	            "UPDATED",
+	            "RESCHEDULED",
+	            "REASSIGNED",
+	            "UNDER_ENGG_RECTIFICATION"
+	        ];
+
+
+	        if (
+	            status === "RESCHEDULED" ||
+	            status === "UPDATED" ||
+	            status === "REASSIGNED"
+	        ) {
+
+	            if (!inspectionStatus) {
+	                alert(
+	                    "Inspection not allowed until Contractor completes inspection."
+	                );
+	                return;
+	            }
+	        }
+
+
+	        if (!allowedStatuses.includes(status)) {
+	            alert(
+	                "Inspection not allowed until Contractor completes inspection."
+	            );
+	            return;
+	        }
+	    }
+
+
+	    // ------------------------------------------------
+	    // 6. CONTRACTOR INSPECTION
+	    // ------------------------------------------------
+
+	    else if (access.accessType === "CONTRACTOR") {
+
+	        if (status === "INSPECTED_BY_CON") {
+	            alert(
+	                "Inspection Submitted. Further inspection not allowed."
+	            );
+	            return;
+	        }
+
+
+	        const allowedStatuses = [
+	            "CREATED",
+	            "CON_INSP_ONGOING",
+	            "UPDATED",
+	            "RESCHEDULED",
+	            "REASSIGNED",
+	            "UNDER_CON_RECTIFICATION"
+	        ];
+
+
+	        if (!allowedStatuses.includes(status)) {
+	            alert(
+	                "Inspection Submitted. Further inspection not allowed."
+	            );
+	            return;
+	        }
+	    }
+
+
+	    // ------------------------------------------------
+	    // 7. Navigate to inspection form
+	    // ------------------------------------------------
+
+	    navigate(`/rfi/rfi-inspection-form`, {
+	        state: {
+	            rfi,
+	            inspectionMode: "ONLINE",
+	            accessType: access.accessType
+	        }
+	    });
+	};
+	
+
+	const handleOfflineInspection = async (r) => {
+
+	    // ------------------------------------------------
+	    // 1. CHECK USER PERMISSION FIRST
+	    // ------------------------------------------------
+
+	    const access = await checkInspectionAccess(
+	        r.rfiCategory
+	    );
+
+	    console.log("RFI Category:", r.rfiCategory);
+	    console.log("Inspection Access:", access);
+
+
+	    if (!access?.hasAccess) {
+
+	        alert(
+	            access?.message ||
+	            "You do not have permission to perform inspection."
+	        );
+
+	        return;
+	    }
+
+
+
+
+	    // ------------------------------------------------
+	    // 4. Inspection completed
+	    // ------------------------------------------------
+
+	    if (r.status === "INSPECTION_DONE") {
+
+	        alert(
+	            "Inspection is already closed. Further inspection not allowed."
+	        );
+
+	        return;
+	    }
+
+
+	    // ------------------------------------------------
+	    // 5. Validation pending
+	    // ------------------------------------------------
+
+	    if (r.status === "VALIDATION_PENDING") {
+
+	        alert(
+	            "Inspection is under validation process. Further inspection not allowed."
+	        );
+
+	        return;
+	    }
+
+
+	    // ------------------------------------------------
+	    // 6. ENGINEER
+	    // ------------------------------------------------
+
+	    if (access.accessType === "ENGINEER") {
+
+	        if (r.status === "INSPECTED_BY_AE") {
+
+	            alert(
+	                "Inspection Submitted. Further inspection not allowed."
+	            );
+
+	            return;
+	        }
+
+
+	        const allowedStatuses = [
+	            "INSPECTED_BY_CON",
+	            "AE_INSP_PENDING",
+	            "AE_INSP_ONGOING",
+	            "UPDATED",
+	            "RESCHEDULED",
+	            "REASSIGNED",
+	            "UNDER_ENGG_RECTIFICATION"
+	        ];
+
+
+	        if (!allowedStatuses.includes(r.status)) {
+
+	            alert(
+	                "Inspection not allowed until Contractor completes inspection."
+	            );
+
+	            return;
+	        }
+	    }
+
+
+	    // ------------------------------------------------
+	    // 7. CONTRACTOR
+	    // ------------------------------------------------
+
+	    else if (access.accessType === "CONTRACTOR") {
+			
+			
+
+			// ------------------------------------------------
+			// 2. Check RFI escalation
+			// ------------------------------------------------
+
+			if (r.isRfiRequired?.toLowerCase() === "no") {
+
+			    alert(
+			        "Inspection is already escalated to Engineer. No Further Inspection allowed."
+			    );
+
+			    return;
+			}
+
+
+			// ------------------------------------------------
+			// 3. Scheduled date/time
+			// ------------------------------------------------
+
+			if (
+			    !isInspectionTimeValid(
+			        r.dateOfInspection,
+			        r.timeOfInspection
+			    )
+			) {
+
+			    alert(
+			        "Inspection cannot be started before the scheduled date and time."
+			    );
+
+			    return;
+			}
+
+	        if (r.status === "INSPECTED_BY_CON") {
+
+	            alert(
+	                "Inspection Submitted. Further inspection not allowed."
+	            );
+
+	            return;
+	        }
+
+
+	        const allowedStatuses = [
+	            "CREATED",
+	            "CON_INSP_ONGOING",
+	            "UPDATED",
+	            "RESCHEDULED",
+	            "REASSIGNED"
+	        ];
+
+
+	        if (!allowedStatuses.includes(r.status)) {
+
+	            alert(
+	                "Inspection Submitted. Further inspection not allowed."
+	            );
+
+	            return;
+	        }
+	    }
+
+
+	    // ------------------------------------------------
+	    // 8. Navigate
+	    // ------------------------------------------------
+
+	    navigate("/rfi/rfi-inspection-form", {
+
+	        state: {
+	            rfi: r.id,
+	            skipSelfie: true,
+	            inspectionMode: "OFFLINE",
+	            accessType: access.accessType
+	        }
+
+	    });
+
+
+	    setOpenDropdownRow(null);
+
+	    setDropdownInfo({
+	        rowId: null,
+	        targetRef: null
+	    });
+	};
 
 
 
@@ -1673,9 +2055,14 @@ const handleSelectPerson = (e) => {
 							>
 							{row.original.isRfiRequired?.toUpperCase() !== "NO" &&
 							 row.original.inspectionMode?.toUpperCase() !== "OFFLINE" && (
+
 							    <button
 							        onClick={() => {
-							            console.log("Full Row Data:", row.original);
+
+							            console.log(
+							                "Full Row Data:",
+							                row.original
+							            );
 
 							            if (
 							                !isInspectionTimeValid(
@@ -1694,7 +2081,8 @@ const handleSelectPerson = (e) => {
 							                row.original.status,
 							                row.original.dateOfInspection,
 							                row.original.timeOfInspection,
-							                row.original.inspectionStatus
+							                row.original.inspectionStatus,
+							                row.original.rfiCategory
 							            );
 							        }}
 							    >
@@ -1704,112 +2092,19 @@ const handleSelectPerson = (e) => {
 							
 							
 							{row.original.inspectionMode?.toUpperCase() !== "ONLINE" && (
+
 							    <button
 							        onClick={() => {
+
 							            const r = row.original;
 
-							            if (
-							                deptFK !== "engg" &&
-							                r.isRfiRequired?.toLowerCase() === "no"
-							            ) {
-							                alert(
-							                    "Inspection is already escalated to Engineer. No Further Inspection allowed."
-							                );
-							                return;
-							            }
+							            console.log("Full Row Data:", r);
 
-							            if (deptFK !== "engg") {
-							                if (
-							                    !isInspectionTimeValid(
-							                        r.dateOfInspection,
-							                        r.timeOfInspection
-							                    )
-							                ) {
-							                    alert(
-							                        "Inspection cannot be started before the scheduled date and time."
-							                    );
-							                    return;
-							                }
-							            }
-
-							            if (r.status === "INSPECTION_DONE") {
-							                alert(
-							                    "Inspection is already closed. Further inspection not allowed."
-							                );
-							                return;
-							            }
-
-							            if (r.status === "VALIDATION_PENDING") {
-							                alert(
-							                    "Inspection is under validation process. Further inspection not allowed."
-							                );
-							                return;
-							            }
-
-							            if (deptFK === "engg") {
-							                if (r.status === "INSPECTED_BY_AE") {
-							                    alert(
-							                        "Inspection Submitted. Further inspection not allowed."
-							                    );
-							                    return;
-							                }
-
-							                const allowedStatuses = [
-							                    "INSPECTED_BY_CON",
-							                    "AE_INSP_PENDING",
-							                    "AE_INSP_ONGOING",
-							                    "UPDATED",
-							                    "RESCHEDULED",
-							                    "REASSIGNED",
-							                    "UNDER_ENGG_RECTIFICATION"
-							                ];
-
-							                if (!allowedStatuses.includes(r.status)) {
-							                    alert(
-							                        "Inspection not allowed until Contractor completes inspection."
-							                    );
-							                    return;
-							                }
-
-							            } else {
-							                if (r.status === "INSPECTED_BY_CON") {
-							                    alert(
-							                        "Inspection Submitted. Further inspection not allowed."
-							                    );
-							                    return;
-							                }
-
-							                const allowedStatuses = [
-							                    "CREATED",
-							                    "CON_INSP_ONGOING",
-							                    "UPDATED",
-							                    "RESCHEDULED",
-							                    "REASSIGNED"
-							                ];
-
-							                if (!allowedStatuses.includes(r.status)) {
-							                    alert(
-							                        "Inspection Submitted. Further inspection not allowed."
-							                    );
-							                    return;
-							                }
-							            }
-
-							            navigate("/rfi/rfi-inspection-form", {
-							                state: {
-							                    rfi: r.id,
-							                    skipSelfie: true,
-							                    inspectionMode: "OFFLINE"
-							                }
-							            });
-
-							            setOpenDropdownRow(null);
-							            setDropdownInfo({
-							                rowId: null,
-							                targetRef: null
-							            });
+							            handleOfflineInspection(r);
 							        }}
+
 							        disabled={row.original.status === "CANCELLED"}
+
 							        style={
 							            row.original.status === "CANCELLED"
 							                ? {
@@ -1821,6 +2116,7 @@ const handleSelectPerson = (e) => {
 							    >
 							        Start Inspection Offline
 							    </button>
+
 							)}
 
 								{row.original.approvalStatus?.toLowerCase() === 'accepted' &&  (row.original.status === "INSPECTED_BY_AE"

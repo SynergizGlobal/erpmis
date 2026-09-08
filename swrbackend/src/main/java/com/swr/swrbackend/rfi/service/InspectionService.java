@@ -62,9 +62,9 @@ public interface InspectionService {
 	public boolean removeSupportingFileByRfiId(Long rfiId, String fileName) throws IOException;
 
 	public List<SupportingDocDTO> getSupportingFilesByRfiId(Long rfiId) throws Exception;
-	
-    public String uploadAttachment(Long rfiId, String description, MultipartFile file, String userId);
 
+	public String uploadAttachment(Long rfiId, String description, MultipartFile file, String userId);
 
+	public String getInspectionAccess(String userId, String permissionType);
 
 }

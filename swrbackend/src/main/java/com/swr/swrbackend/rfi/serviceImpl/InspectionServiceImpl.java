@@ -1099,7 +1099,23 @@ public class InspectionServiceImpl implements InspectionService {
 	}
 
 
+    @Override
+    public String getInspectionAccess(
+            String userId,
+            String permissionType) {
 
+        String accessType =
+                rfiRepository.getInspectionAccess(
+                        userId,
+                        permissionType
+                );
+
+        if (accessType == null) {
+            return "NO_ACCESS";
+        }
+
+        return accessType;
+    }
 
 
 }

@@ -377,11 +377,12 @@ export async function generateInspectionPdf(rfiData) {
 	// ==============================
 	// Mandatory & optional fields handling
 	// ==============================
+	const rfiCategory = rfiData.rfiCategory || "";
+	const inspectionMode = rfiData.inspectionMode || "";
 	const contract = rfiData.contract || "";
 	const contractor = rfiData.contractor || rfiData.createdBy || "";
 	const contractorRep = rfiData.contractorRep || "";
 	const locationText = rfiData.location || "Not Provided"; 
-	const measurements = Array.isArray(rfiData.measurements) ? rfiData.measurements : []; // mandatory
 	const conSubOn = rfiData.conSubmittedOn || "";
 	const enggSubOn = rfiData.enggSubmittedOn || "";
 	const raisedOn = rfiData.raisedOn || "";
@@ -402,6 +403,19 @@ export async function generateInspectionPdf(rfiData) {
 	const supportingDescriptions = rfiData.supportingDescriptions || [];
 	const inspDescriptionCon = rfiData.inspDescriptionCon || "";
 	const inspDescriptionEngg = rfiData.inspDescriptionEngg || "";
+	const measurements = Array.isArray(rfiData.measurements) ? rfiData.measurements : []; 
+	const materialDetails =
+	    rfiCategory === "MATERIAL" &&
+	    Array.isArray(rfiData.materialDetails)
+	        ? rfiData.materialDetails
+	        : [];
+
+	const workDetails =
+	    rfiCategory === "WORK" &&
+	    Array.isArray(rfiData.workDetails)
+	        ? rfiData.workDetails
+	        : [];
+
 
 
 
@@ -430,7 +444,7 @@ export async function generateInspectionPdf(rfiData) {
 	}
 
 	doc.setFont("helvetica", "bold").setFontSize(16);
-	doc.text("West Central Railway", 320, 55, { align: "center" });
+	doc.text("South Western Railway", 320, 55, { align: "center" });
 	doc.setFont("helvetica", "normal").setFontSize(10);
 	doc.text("(Ministry of Railways, Government of India)", 320, 70, { align: "center" });
 
@@ -470,18 +484,75 @@ export async function generateInspectionPdf(rfiData) {
 	doc.text("Engineer Submitted On:", 350, 225);
 	doc.text(enggSubOn, 465, 225);
 
-	doc.setTextColor(100, 100, 100); 
+	doc.setTextColor(100, 100, 100);
 	doc.setFont("helvetica", "bold");
-	doc.text("Structure Type/Structure/Component/Element/Activity/Rfi-Description :", 40, 245);
-	
+
+	let inspectionDetailsLabel = "";
+
+	if (rfiCategory === "WORK") {
+
+	    inspectionDetailsLabel =
+	        "Structure Type/Structure/Component/Element/Activity/Rfi-Description :";
+
+	} else if (rfiCategory === "QUALITY_OR_SAFETY") {
+
+	    inspectionDetailsLabel =
+	        "Structure Type/Structure/Rfi-Description :";
+
+	} else if (rfiCategory === "MATERIAL") {
+
+	    inspectionDetailsLabel =
+	        "Rfi-Description :";
+
+	} else {
+
+	    inspectionDetailsLabel =
+	        "Structure Type/Structure/Component/Element/Activity/Rfi-Description :";
+	}
+
+	doc.text(
+	    inspectionDetailsLabel,
+	    40,
+	    245
+	);
+
 	doc.setTextColor(0, 0, 0);
 	doc.setFont("helvetica", "normal").setFontSize(10);
-	doc.text(`${StructureType} / ${Structure} / ${Component} / ${Element} / ${activity} / ${rfiSelectedDescription}`, 40, 260, { maxWidth: 500 });
+
+	let inspectionDetailsText = "";
+
+	if (rfiCategory === "WORK") {
+
+	    inspectionDetailsText =
+	        `${StructureType} / ${Structure} / ${Component} / ${Element} / ${activity} / ${rfiSelectedDescription}`;
+
+	} else if (rfiCategory === "QUALITY_OR_SAFETY") {
+
+	    inspectionDetailsText =
+	        `${StructureType} / ${Structure} / ${rfiSelectedDescription}`;
+
+	} else if (rfiCategory === "MATERIAL") {
+
+	    inspectionDetailsText =
+	        `${rfiSelectedDescription}`;
+
+	} else {
+
+	    inspectionDetailsText =
+	        `${StructureType} / ${Structure} / ${Component} / ${Element} / ${activity} / ${rfiSelectedDescription}`;
+	}
+
+	doc.text(
+	    inspectionDetailsText,
+	    40,
+	    260,
+	    { maxWidth: 500 }
+	);
 
 	doc.setFont("helvetica", "bold");
 	doc.text("Location:", 40, 282);
-	doc.setFont("helvetica", "normal");
 
+	doc.setFont("helvetica", "normal");
 	const devanagariBase64 = await loadFontAsBase64(devanagariFontUrl);
 
 	// ? Register + use font
@@ -499,42 +570,51 @@ export async function generateInspectionPdf(rfiData) {
 	doc.rect(40, 328, 510, 40);
 	doc.text(rfiDescription, 45, 343, { maxWidth: 500 });
 
-//  Enclosure Dynamic Places..
+	// Enclosure Dynamic Places
 
 	doc.setFont("helvetica", "bold").setFontSize(11);
+
 	doc.text("Enclosures:", 40, 390);
 
 	const dynamicEnclosures = [
-		...new Set(
-			(enclosuresData || [])
-				.map(e => (e && e.enclosure ? String(e.enclosure).trim() : ""))
-				.filter(name => name.length > 0)
-		)
+	    ...new Set(
+	        (enclosuresData || [])
+	            .map(e => String(e?.enclosure || "").trim())
+	            .filter(Boolean)
+	    )
 	];
 
 	doc.setFont("helvetica", "normal").setFontSize(10);
 
 	// Layout config
-	const startX = 60;          // starting X position
-	const startY = 405;         // starting Y position (below "Enclosures:")
-	const colWidth = 160;       // width per column
-	const rowHeight = 22;       // spacing between rows
-	const columns = 3;          // number of columns
+	const startX = 60;
+	const startY = 405;
+	const colWidth = 160;
+	const rowHeight = 22;
+	const columns = 3;
 
-	// Draw checkboxes and labels
+	// Draw checkboxes and distinct enclosure names
 	dynamicEnclosures.forEach((item, i) => {
-		const col = i % columns;
-		const row = Math.floor(i / columns);
-		const x = startX + col * colWidth;
-		const y = startY + row * rowHeight;
+	    const col = i % columns;
+	    const row = Math.floor(i / columns);
+	    const x = startX + col * colWidth;
+	    const y = startY + row * rowHeight;
 
-		// Checkbox
-		doc.rect(x, y - 8, 8, 8);
-		doc.text("?", x + 1.8, y - 1.5);
+	    // Checkbox
+	    doc.rect(x, y - 8, 8, 8);
 
-		// Label
-		doc.text(`${i + 1}) ${item}`, x + 12, y - 1.5, { maxWidth: colWidth - 20 });
+	    // Auto tick
+	    doc.setLineWidth(1.2);
+	    doc.line(x + 1.5, y - 4, x + 3.5, y - 1.5);
+	    doc.line(x + 3.5, y - 1.5, x + 7, y - 7);
+	    doc.setLineWidth(1);
+
+	    // Label
+	    doc.text(`${i + 1}) ${item}`, x + 12, y - 1.5, {
+	        maxWidth: colWidth - 20
+	    });
 	});
+
 
 
 	// ==============================
@@ -552,8 +632,23 @@ export async function generateInspectionPdf(rfiData) {
 	doc.rect(50, 490, 12, 12);  // Approved
 	doc.rect(350, 490, 12, 12); // Not Approved
 
-	if (inspectionStatus === "Accepted") doc.text("?", 53, 499);
-	else if (inspectionStatus === "Rejected") doc.text("?", 353, 499);
+	// Auto tick based on inspection status
+	if (inspectionStatus === "Accepted") {
+
+	    // Approved tick
+	    doc.setLineWidth(1.5);
+	    doc.line(52, 496, 55, 499);
+	    doc.line(55, 499, 60, 492);
+	    doc.setLineWidth(1);
+
+	} else if (inspectionStatus === "Rejected") {
+
+	    // Not Approved tick
+	    doc.setLineWidth(1.5);
+	    doc.line(352, 496, 355, 499);
+	    doc.line(355, 499, 360, 492);
+	    doc.setLineWidth(1);
+	}
 
 	doc.text("Approved", 70, 500);
 	doc.text("Not Approved", 370, 500);
@@ -563,7 +658,10 @@ export async function generateInspectionPdf(rfiData) {
 
 	doc.setFont("helvetica", "normal").setFontSize(10);
 	const remarksY = 550;
-	const remarkText = inspectionStatus === "REJECTED" ? engineerRemarks || "" : "";
+	const remarkText =
+	    String(inspectionStatus || "").trim().toLowerCase() === "rejected"
+	        ? engineerRemarks || ""
+	        : "";
 	const maxWidth = doc.internal.pageSize.getWidth() - 100;
 	const wrappedText = doc.splitTextToSize(remarkText, maxWidth);
 	doc.text(wrappedText, 50, remarksY);
@@ -573,7 +671,7 @@ export async function generateInspectionPdf(rfiData) {
 	let pageHeight = doc.internal.pageSize.getHeight();
 	const signY = pageHeight - 60;
 	doc.text("Contractor Representative", 80, signY);
-	doc.text("WCR Representative", 316, signY);
+	doc.text("SWR Representative", 316, signY);
 
 	// ==============================
 	// Measurement Record (mandatory)
@@ -641,207 +739,571 @@ export async function generateInspectionPdf(rfiData) {
 	    .replace(/\s+/g, " ")
 	    .trim();
 
-	/* ================= INSPECTION DESCRIPTIONS ================= */
+		/* ================= INSPECTION DESCRIPTIONS ================= */
 
-	doc.setFont("helvetica", "bold").setFontSize(10);
-	doc.text("Inspection Description (Contractor):", 40, y);
+		doc.setFont("helvetica", "bold").setFontSize(10);
 
-	doc.setFont("helvetica", "normal").setFontSize(9);
-	const descCon = normalizeText(inspDescriptionCon);
-	const descLinesCon = doc.splitTextToSize(descCon, 500);
-	doc.text(descLinesCon, 40, y + 14);
-	y += 14 + descLinesCon.length * 14 + 15;
+		doc.text(
+		    "Inspection Description (Contractor):",
+		    40,
+		    y
+		);
 
-	/* Client Description */
-	doc.setFont("helvetica", "bold").setFontSize(10);
-	doc.text("Inspection Description (Client):", 40, y);
+		doc.setFont("helvetica", "normal").setFontSize(9);
 
-	doc.setFont("helvetica", "normal").setFontSize(9);
-	const descEngg = normalizeText(inspDescriptionEngg);
-	const descLinesEngg = doc.splitTextToSize(descEngg, 500);
-	doc.text(descLinesEngg, 40, y + 14);
-	y += 14 + descLinesEngg.length * 14 + 20;
+		const descCon = normalizeText(inspDescriptionCon);
 
-	/* ================= MEASUREMENT TABLE ================= */
+		const descLinesCon = doc.splitTextToSize(
+		    descCon,
+		    500
+		);
 
-	doc.setFont("helvetica", "bold").setFontSize(11);
-	doc.text("Measurement Record", 40, y);
+		doc.text(
+		    descLinesCon,
+		    40,
+		    y + 14
+		);
 
-	const tableStartY = y + 12;
-
-	autoTable(doc, {
-	  startY: tableStartY,
-	  head: [["Type of Measurement", "Units", "L", "B", "H", "Weight", "No.", "Total Qty."]],
-	  body: measurements.map((m) => [
-	    m.type || "",
-	    m.units || "",
-	    m.l || "",
-	    m.b || "",
-	    m.h || "",
-	    m.weight || "",
-	    m.no || "",
-	    m.total || ""
-	  ]),
-	  styles: { fontSize: 8, cellPadding: 3 },
-	  headStyles: { fillColor: [220, 220, 220], textColor: 0, fontStyle: "bold" }
-	});
-
-	/* ================= ENCLOSURES SECTION ================= */
-
-	let encY = (doc.lastAutoTable?.finalY || tableStartY) + 30;
-
-	if (encY > pageHeight - 120) {
-	    doc.addPage();
-	    doc.rect(30, 30, 540, 810);
-	    encY = 60;
-	}
-
-	const enclosuresWithChecklist = (enclosuresData || []).filter(
-	    enc =>
-	        Array.isArray(enc.checklist) &&
-	        enc.checklist.length > 0
-	);
-
-	if (enclosuresWithChecklist.length > 0) {
-
-	    doc.setFont("helvetica", "bold").setFontSize(12);
-	    doc.text("Enclosures: (RFI Description / Enclosure)", 40, encY);
-	    encY += 20;
-
-	    let enclosureCounter = 1;
-
-	    for (const enc of enclosuresWithChecklist) {
-
-	        // Only include checklist rows that have actual status/remarks entered
-	        const validChecklistRows = (enc.checklist || []).filter(row =>
-	            row &&
-	            (
-	                row.contractorStatus?.trim() ||
-	                row.engineerStatus?.trim() ||
-	                row.contractorRemark?.trim() ||
-	                row.aeRemark?.trim()
-	            )
-	        );
-
-	        // Skip enclosure if no checklist was actually filled
-	        if (validChecklistRows.length === 0) {
-	            continue;
-	        }
-
-	        if (encY > pageHeight - 120) {
-	            doc.addPage();
-	            doc.rect(30, 30, 540, 810);
-	            encY = 60;
-	        }
-
-	        doc.setFont("helvetica", "bold").setFontSize(11);
-
-	        doc.text(
-	            `Enclosure ${enclosureCounter}: ${enc.rfiDescription || ""} / ${enc.enclosure || ""}`,
-	            40,
-	            encY
-	        );
-
-	        enclosureCounter++;
-	        encY += 15;
-
-	        autoTable(doc, {
-	            startY: encY,
-	            head: [[
-	                "ID",
-	                "Description",
-	                "Contractor Status",
-	                "Engineer Status",
-	                "Contractor Remark",
-	                "Engineer Remark"
-	            ]],
-	            body: validChecklistRows.map((row, i) => [
-	                row.id || i + 1,
-	                row.description || "",
-	                row.contractorStatus || "",
-	                row.engineerStatus || "",
-	                row.contractorRemark || "",
-	                row.aeRemark || ""
-	            ]),
-	            styles: {
-	                fontSize: 8,
-	                cellPadding: 3
-	            },
-	            headStyles: {
-	                fillColor: [220, 220, 220]
-	            }
-	        });
-
-	        encY = doc.lastAutoTable.finalY + 20;
-	    }
-	}
+		y += 14 + descLinesCon.length * 14 + 15;
 
 
-	// ==============================
-	// Site Images (auto-paginated)
-	// ==============================
-	const renderSiteImages = (sectionTitle, imageArray) => {
-		if (!imageArray || imageArray.length === 0) return;
+		/* ================= CLIENT DESCRIPTION ================= */
 
-		const pageHeight = doc.internal.pageSize.getHeight();
-		const imageWidth = 220;
-		const imageHeight = 140;
-		const imagesPerRow = 2;
-		const columnSpacing = 250;
-		const rowSpacing = 180;
-		const imgStartX = 60;
+		doc.setFont("helvetica", "bold").setFontSize(10);
 
-		// Ensure space for section title
-		if (encY + 60 > pageHeight - 150) {
-			doc.addPage();
-			encY = 60;
-		}
+		doc.text(
+		    "Inspection Description (Client):",
+		    40,
+		    y
+		);
 
-		doc.setFont("helvetica", "bold").setFontSize(12);
-		doc.text(sectionTitle, 40, encY + 10);
+		doc.setFont("helvetica", "normal").setFontSize(9);
 
-		let currentY = encY + 25;
+		const descEngg = normalizeText(inspDescriptionEngg);
 
-		imageArray.forEach((img, i) => {
-			if (!img?.startsWith("data:image")) {
-				console.warn(`${sectionTitle} ? Skipping invalid image`, img);
-				return;
-			}
+		const descLinesEngg = doc.splitTextToSize(
+		    descEngg,
+		    500
+		);
 
-			const col = i % imagesPerRow;
-			const x = imgStartX + col * columnSpacing;
+		doc.text(
+		    descLinesEngg,
+		    40,
+		    y + 14
+		);
 
-			// Page break if image overflows
-			if (currentY + imageHeight > pageHeight - 80) {
-				doc.addPage();
-				currentY = 60;
-				doc.setFont("helvetica", "bold").setFontSize(12);
-				doc.text(`${sectionTitle} (continuation):`, 40, currentY);
-				currentY += 20;
-			}
+		y += 14 + descLinesEngg.length * 14 + 20;
 
-			try {
-				doc.addImage(img, "JPEG", x, currentY, imageWidth, imageHeight);
-			} catch (e) {
-				console.warn(`${sectionTitle} ? Failed to add image`, e);
-			}
 
-			const isEndOfRow = col === imagesPerRow - 1;
-			const isLastImage = i === imageArray.length - 1;
+		/* ================= MEASUREMENT TABLE ================= */
 
-			// ? MOVE DOWN IF ROW COMPLETE OR LAST IMAGE
-			if (isEndOfRow || isLastImage) {
-				currentY += rowSpacing;
-			}
+		doc.setFont("helvetica", "bold").setFontSize(11);
+
+		doc.text(
+		    "Measurement Record",
+		    40,
+		    y
+		);
+
+		const tableStartY = y + 12;
+
+		autoTable(doc, {
+		    startY: tableStartY,
+
+		    head: [[
+		        "Type of Measurement",
+		        "Units",
+		        "L",
+		        "B",
+		        "H",
+		        "Weight",
+		        "No.",
+		        "Total Qty."
+		    ]],
+
+		    body: measurements.map((m) => [
+		        m.type || "",
+		        m.units || "",
+		        m.l || "",
+		        m.b || "",
+		        m.h || "",
+		        m.weight || "",
+		        m.no || "",
+		        m.total || ""
+		    ]),
+
+		    styles: {
+		        fontSize: 8,
+		        cellPadding: 3
+		    },
+
+		    headStyles: {
+		        fillColor: [220, 220, 220],
+		        textColor: 0,
+		        fontStyle: "bold"
+		    },
+
+		    theme: "grid"
 		});
 
-		// Space after section
-		encY = currentY + 40;
+
+		/* =====================================================
+		   CATEGORY SPECIFIC DETAILS
+		   ===================================================== */
+
+		let categoryDetailsY =
+		    doc.lastAutoTable?.finalY
+		        ? doc.lastAutoTable.finalY + 20
+		        : tableStartY + 20;
+
+
+		/* =====================================================
+		   MATERIAL DETAILS
+		   ===================================================== */
+
+		if (
+		    rfiCategory === "MATERIAL" &&
+		    Array.isArray(materialDetails) &&
+		    materialDetails.length > 0
+		) {
+
+		    console.log(
+		        "PRINTING MATERIAL DETAILS:",
+		        materialDetails
+		    );
+
+		    doc.setFont("helvetica", "bold");
+		    doc.setFontSize(11);
+
+		    doc.text(
+		        "Material Details",
+		        40,
+		        categoryDetailsY
+		    );
+
+		    categoryDetailsY += 8;
+
+		    autoTable(doc, {
+		        startY: categoryDetailsY,
+
+		        head: [[
+		            "Material",
+		            "Inspection Quantity"
+		        ]],
+
+		        body: materialDetails.map((m) => [
+		            m.material || "",
+		            m.inspectionQuantity || ""
+		        ]),
+
+		        styles: {
+		            fontSize: 8,
+		            cellPadding: 3
+		        },
+
+		        headStyles: {
+		            fillColor: [220, 220, 220],
+		            textColor: 0,
+		            fontStyle: "bold"
+		        },
+
+		        bodyStyles: {
+		            textColor: 0
+		        },
+
+		        theme: "grid"
+		    });
+
+		    /*
+		     * IMPORTANT:
+		     * Move Y below the Material Details table.
+		     */
+		    categoryDetailsY =
+		        doc.lastAutoTable?.finalY
+		            ? doc.lastAutoTable.finalY + 20
+		            : categoryDetailsY + 20;
+		}
+
+
+		/* =====================================================
+		   WORK DETAILS
+		   ===================================================== */
+
+		if (
+		    rfiCategory === "WORK" &&
+		    Array.isArray(workDetails) &&
+		    workDetails.length > 0
+		) {
+
+		    console.log(
+		        "========== PRINTING WORK DETAILS =========="
+		    );
+
+		    console.log(
+		        "rfiCategory:",
+		        rfiCategory
+		    );
+
+		    console.log(
+		        "workDetails:",
+		        workDetails
+		    );
+
+		    console.log(
+		        "workDetails.length:",
+		        workDetails.length
+		    );
+
+		    console.log(
+		        "==========================================="
+		    );
+
+
+		    doc.setFont("helvetica", "bold");
+		    doc.setFontSize(11);
+
+		    doc.text(
+		        "Work Details",
+		        40,
+		        categoryDetailsY
+		    );
+
+		    categoryDetailsY += 8;
+
+
+		    autoTable(doc, {
+		        startY: categoryDetailsY,
+
+		        head: [[
+		            "Activity",
+		            "Unit",
+		            "Scope",
+		            "Completed Till Date",
+		            "Inspection Quantity"
+		        ]],
+
+		        body: workDetails.map((w) => [
+		            w.activityName || "",
+		            w.unit || "",
+		            w.scope || "",
+		            w.completedTillDate || "",
+		            w.inspectionQuantity || ""
+		        ]),
+
+		        styles: {
+		            fontSize: 8,
+		            cellPadding: 3
+		        },
+
+		        headStyles: {
+		            fillColor: [220, 220, 220],
+		            textColor: 0,
+		            fontStyle: "bold"
+		        },
+
+		        bodyStyles: {
+		            textColor: 0
+		        },
+
+		        theme: "grid"
+		    });
+
+
+		    /*
+		     * IMPORTANT:
+		     * Move Y below the Work Details table.
+		     */
+		    categoryDetailsY =
+		        doc.lastAutoTable?.finalY
+		            ? doc.lastAutoTable.finalY + 20
+		            : categoryDetailsY + 20;
+		}
+
+
+		/* ================= ENCLOSURES SECTION ================= */
+
+		let encY =
+		    doc.lastAutoTable?.finalY ||
+		    categoryDetailsY ||
+		    tableStartY;
+
+
+		if (inspectionMode !== "OFFLINE") {
+
+		    encY += 30;
+
+
+		    if (encY > pageHeight - 120) {
+
+		        doc.addPage();
+
+		        doc.rect(
+		            30,
+		            30,
+		            540,
+		            810
+		        );
+
+		        encY = 60;
+		    }
+
+
+		    const enclosuresWithChecklist =
+		        (enclosuresData || []).filter(
+		            enc =>
+		                Array.isArray(enc.checklist) &&
+		                enc.checklist.length > 0
+		        );
+
+
+		    if (enclosuresWithChecklist.length > 0) {
+
+		        doc.setFont(
+		            "helvetica",
+		            "bold"
+		        );
+
+		        doc.setFontSize(12);
+
+		        doc.text(
+		            "Enclosures: (RFI Description / Enclosure)",
+		            40,
+		            encY
+		        );
+
+		        encY += 20;
+
+
+		        let enclosureCounter = 1;
+
+
+		        for (
+		            const enc of enclosuresWithChecklist
+		        ) {
+
+		            const validChecklistRows =
+		                (enc.checklist || []).filter(
+		                    row =>
+		                        row &&
+		                        (
+		                            row.contractorStatus?.trim() ||
+		                            row.engineerStatus?.trim() ||
+		                            row.contractorRemark?.trim() ||
+		                            row.aeRemark?.trim()
+		                        )
+		                );
+
+
+		            if (
+		                validChecklistRows.length === 0
+		            ) {
+		                continue;
+		            }
+
+
+		            if (
+		                encY > pageHeight - 120
+		            ) {
+
+		                doc.addPage();
+
+		                doc.rect(
+		                    30,
+		                    30,
+		                    540,
+		                    810
+		                );
+
+		                encY = 60;
+		            }
+
+
+		            doc.setFont(
+		                "helvetica",
+		                "bold"
+		            );
+
+		            doc.setFontSize(11);
+
+
+		            doc.text(
+		                `Enclosure ${enclosureCounter}: ${
+		                    enc.rfiDescription || ""
+		                } / ${
+		                    enc.enclosure || ""
+		                }`,
+		                40,
+		                encY
+		            );
+
+
+		            enclosureCounter++;
+
+		            encY += 15;
+
+
+		            autoTable(doc, {
+
+		                startY: encY,
+
+		                head: [[
+		                    "ID",
+		                    "Description",
+		                    "Contractor Status",
+		                    "Engineer Status",
+		                    "Contractor Remark",
+		                    "Engineer Remark"
+		                ]],
+
+		                body: validChecklistRows.map(
+		                    (row, i) => [
+		                        row.id || i + 1,
+		                        row.description || "",
+		                        row.contractorStatus || "",
+		                        row.engineerStatus || "",
+		                        row.contractorRemark || "",
+		                        row.aeRemark || ""
+		                    ]
+		                ),
+
+		                styles: {
+		                    fontSize: 8,
+		                    cellPadding: 3
+		                },
+
+		                headStyles: {
+		                    fillColor: [220, 220, 220],
+		                    textColor: 0,
+		                    fontStyle: "bold"
+		                },
+
+		                bodyStyles: {
+		                    textColor: 0
+		                },
+
+		                theme: "grid"
+		            });
+
+
+		            encY =
+		                doc.lastAutoTable?.finalY
+		                    ? doc.lastAutoTable.finalY + 20
+		                    : encY + 20;
+		        }
+		    }
+		}
+
+
+	// ==============================
+	// Site Images
+	// ==============================
+
+	const renderSiteImages = (sectionTitle, imageArray) => {
+
+	    if (!imageArray || imageArray.length === 0) {
+	        return;
+	    }
+
+	    const pageHeight = doc.internal.pageSize.getHeight();
+
+	    const imageWidth = 220;
+	    const imageHeight = 140;
+	    const imagesPerRow = 2;
+	    const columnSpacing = 250;
+	    const rowSpacing = 180;
+	    const imgStartX = 60;
+
+	    // Use encY declared outside this function
+	    if (encY + 60 > pageHeight - 150) {
+	        doc.addPage();
+	        doc.rect(30, 30, 540, 810);
+	        encY = 60;
+	    }
+
+	    doc.setFont("helvetica", "bold").setFontSize(12);
+
+	    doc.text(
+	        sectionTitle,
+	        40,
+	        encY + 10
+	    );
+
+	    let currentY = encY + 25;
+
+	    imageArray.forEach((img, i) => {
+
+	        if (!img?.startsWith("data:image")) {
+	            console.warn(
+	                `${sectionTitle} - Skipping invalid image`,
+	                img
+	            );
+	            return;
+	        }
+
+	        const col = i % imagesPerRow;
+	        const x = imgStartX + col * columnSpacing;
+
+	        if (currentY + imageHeight > pageHeight - 80) {
+
+	            doc.addPage();
+	            doc.rect(30, 30, 540, 810);
+
+	            currentY = 60;
+
+	            doc.setFont("helvetica", "bold").setFontSize(12);
+
+	            doc.text(
+	                `${sectionTitle} (continuation):`,
+	                40,
+	                currentY
+	            );
+
+	            currentY += 20;
+	        }
+
+	        try {
+
+	            doc.addImage(
+	                img,
+	                "JPEG",
+	                x,
+	                currentY,
+	                imageWidth,
+	                imageHeight
+	            );
+
+	        } catch (e) {
+
+	            console.warn(
+	                `${sectionTitle} - Failed to add image`,
+	                e
+	            );
+	        }
+
+	        const isEndOfRow =
+	            col === imagesPerRow - 1;
+
+	        const isLastImage =
+	            i === imageArray.length - 1;
+
+	        if (isEndOfRow || isLastImage) {
+	            currentY += rowSpacing;
+	        }
+	    });
+
+	    encY = currentY + 40;
 	};
 
 
-	renderSiteImages("Contractor Site Images:", images.contractor);
-	renderSiteImages("Engineer Site Images:", images.engineer);
+	renderSiteImages(
+	    "Contractor Site Images:",
+	    images.contractor
+	);
+
+	renderSiteImages(
+	    "Engineer Site Images:",
+	    images.engineer
+	);
 
 
 
