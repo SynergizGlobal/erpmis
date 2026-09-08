@@ -824,19 +824,19 @@ public class EmailSenderServiceImpl implements EmailSenderService {
 	            "Sending mail through Python Mail API..."
 	    );
 
-	    sendMailViaApi(
-	            to,
-	            cc,
-	            bcc,
-	            subject,
-	            htmlBody,
-	            attachments,
-	            category,
-	            requiredResponse,
-	            responseDate,
-	            priority,
-	            tags
-	    );
+//	    sendMailViaApi(
+//	            to,
+//	            cc,
+//	            bcc,
+//	            subject,
+//	            htmlBody,
+//	            attachments,
+//	            category,
+//	            requiredResponse,
+//	            responseDate,
+//	            priority,
+//	            tags
+//	    );
 
 	    log.info("==========================================");
 	    log.info("MAIL SENT SUCCESSFULLY VIA PYTHON API");
@@ -1448,19 +1448,19 @@ public class EmailSenderServiceImpl implements EmailSenderService {
 		/*
 	     * Call your existing Mail API method.
 	     */
-	    sendMailViaApi(
-	            to,
-	            cc,
-	            bcc,
-	            subject,
-	            htmlBody,
-	            apiAttachments,
-	            category,
-	            requiredResponse,
-	            responseDate,
-	            priority,
-	            tags
-	            );
+//	    sendMailViaApi(
+//	            to,
+//	            cc,
+//	            bcc,
+//	            subject,
+//	            htmlBody,
+//	            apiAttachments,
+//	            category,
+//	            requiredResponse,
+//	            responseDate,
+//	            priority,
+//	            tags
+//	            );
 
 	    log.info("==========================================");
 	    log.info("MAIL SENT SUCCESSFULLY");

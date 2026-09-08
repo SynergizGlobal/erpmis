@@ -9,6 +9,7 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -3675,72 +3676,181 @@ public class MailServiceImpl implements MailService {
 	@Transactional
 	public List<StarredMailDTO> getStarredMails(String userId) {
 
-		List<StarredMailDTO> result = new ArrayList<>();
+	    System.out.println("========== GET STARRED THREADS ==========");
 
-		// =====================================================
-		// STARRED RECEIVED MAILS
-		// =====================================================
+	    Set<Long> threadIds = new HashSet<>();
 
-		List<MailRecipient> recipientStars = mailRecipientRepository.findStarredRecipients(userId);
+	    // =====================================================
+	    // 1. FIND STARRED RECEIVED MAILS
+	    // =====================================================
 
-		for (MailRecipient recipient : recipientStars) {
+	    List<MailRecipient> recipientStars =
+	            mailRecipientRepository.findStarredRecipients(userId);
 
-			if (recipient == null || recipient.getMailId() == null) {
-				continue;
-			}
+	    for (MailRecipient recipient : recipientStars) {
 
-			Mail mail = mailRepository.findById(recipient.getMailId()).orElse(null);
+	        if (recipient == null || recipient.getMailId() == null) {
+	            continue;
+	        }
 
-			if (mail == null) {
-				continue;
-			}
+	        Mail mail = mailRepository
+	                .findById(recipient.getMailId())
+	                .orElse(null);
 
-			result.add(buildStarredMailDTO(mail, userId, true));
-		}
+	        if (mail == null) {
+	            continue;
+	        }
 
-		// =====================================================
-		// STARRED SENT MAILS
-		// =====================================================
+	        Long threadId = mail.getThreadId();
 
-		List<Mail> sentStars = mailRepository.findStarredSentMails(userId);
+	        if (threadId == null) {
+	            threadId = mail.getId();
+	        }
 
-		for (Mail mail : sentStars) {
+	        threadIds.add(threadId);
+	    }
 
-			if (mail == null || mail.getId() == null) {
-				continue;
-			}
+	    // =====================================================
+	    // 2. FIND STARRED SENT MAILS
+	    // =====================================================
 
-			boolean alreadyExists = result.stream()
-					.anyMatch(dto -> dto.getId() != null && dto.getId().equals(mail.getId()));
+	    List<Mail> sentStars =
+	            mailRepository.findStarredSentMails(userId);
 
-			if (!alreadyExists) {
+	    for (Mail mail : sentStars) {
 
-				result.add(buildStarredMailDTO(mail, userId, false));
-			}
-		}
+	        if (mail == null || mail.getId() == null) {
+	            continue;
+	        }
 
-		// =====================================================
-		// NEWEST FIRST
-		// =====================================================
+	        Long threadId = mail.getThreadId();
 
-		result.sort((a, b) -> {
+	        if (threadId == null) {
+	            threadId = mail.getId();
+	        }
 
-			if (a.getSentAt() == null && b.getSentAt() == null) {
-				return 0;
-			}
+	        threadIds.add(threadId);
+	    }
 
-			if (a.getSentAt() == null) {
-				return 1;
-			}
+	    System.out.println("STARRED THREAD IDS: " + threadIds);
 
-			if (b.getSentAt() == null) {
-				return -1;
-			}
+	    if (threadIds.isEmpty()) {
+	        return new ArrayList<>();
+	    }
 
-			return b.getSentAt().compareTo(a.getSentAt());
-		});
+	    // =====================================================
+	    // 3. LOAD ALL MAILS IN THOSE THREADS
+	    // =====================================================
 
-		return result;
+	    List<Mail> threadMails =
+	            mailRepository.findAllMessagesByThreadIds(threadIds);
+
+	    System.out.println("TOTAL THREAD MAILS: " + threadMails.size());
+
+	    for (Mail mail : threadMails) {
+
+	        System.out.println(
+	                "MAIL ID=" + mail.getId()
+	                + " | THREAD=" + mail.getThreadId()
+	                + " | PARENT=" + mail.getParentMailId()
+	                + " | ACTION=" + mail.getMailAction()
+	                + " | STARRED=" + mail.getStarred()
+	        );
+	    }
+
+	    // =====================================================
+	    // 4. BUILD DTO FOR EVERY MESSAGE
+	    // =====================================================
+
+	    List<StarredMailDTO> result = new ArrayList<>();
+
+	    for (Mail mail : threadMails) {
+
+	        if (mail == null || mail.getId() == null) {
+	            continue;
+	        }
+
+	        boolean starredByUser = false;
+
+	        // -------------------------------------------------
+	        // SENT MAIL
+	        // -------------------------------------------------
+
+	        if (userId.equals(mail.getSenderId())) {
+
+	            starredByUser =
+	                    Boolean.TRUE.equals(mail.getStarred());
+
+	        }
+
+	        // -------------------------------------------------
+	        // RECEIVED MAIL
+	        // -------------------------------------------------
+
+	        else {
+
+	            Optional<MailRecipient> recipientOptional =
+	                    mailRecipientRepository
+	                            .findByMailIdAndUserId(
+	                                    mail.getId(),
+	                                    userId
+	                            );
+
+	            if (recipientOptional.isPresent()) {
+
+	                starredByUser =
+	                        Boolean.TRUE.equals(
+	                                recipientOptional
+	                                        .get()
+	                                        .getStarred()
+	                        );
+	            }
+	        }
+
+	        StarredMailDTO dto =
+	                buildStarredMailDTO(
+	                        mail,
+	                        userId,
+	                        starredByUser
+	                );
+
+	        // IMPORTANT:
+	        // We are returning the complete thread,
+	        // not only starred messages.
+
+	        result.add(dto);
+	    }
+
+	    // =====================================================
+	    // 5. SORT NEWEST FIRST
+	    // =====================================================
+
+	    result.sort((a, b) -> {
+
+	        if (a.getSentAt() == null && b.getSentAt() == null) {
+	            return 0;
+	        }
+
+	        if (a.getSentAt() == null) {
+	            return 1;
+	        }
+
+	        if (b.getSentAt() == null) {
+	            return -1;
+	        }
+
+	        return b.getSentAt()
+	                .compareTo(a.getSentAt());
+	    });
+
+	    System.out.println(
+	            "RETURNING STARRED THREAD MESSAGES: "
+	            + result.size()
+	    );
+
+	    System.out.println("========================================");
+
+	    return result;
 	}
 
 	private StarredMailDTO buildStarredMailDTO(Mail mail, String userId, boolean recipientStarred) {
@@ -3774,6 +3884,8 @@ public class MailServiceImpl implements MailService {
 		dto.setSentAt(mail.getSentAt());
 
 		dto.setParentMailId(mail.getParentMailId());
+		dto.setThreadId(mail.getThreadId());
+
 
 		dto.setMailAction(mail.getMailAction());
 
@@ -3781,8 +3893,7 @@ public class MailServiceImpl implements MailService {
 		// STARRED
 		// =========================================================
 
-		dto.setStarred(true);
-
+		dto.setStarred(recipientStarred);
 		// =========================================================
 		// RECIPIENTS
 		// =========================================================

@@ -2,6 +2,7 @@ package com.swr.swrbackend.repo;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -65,6 +66,16 @@ public interface MailRepository  extends JpaRepository<Mail, Long> {
 
 				Optional<Mail> findByIdAndDeletedTrue(Long mailId);
 
+				@Query("""
+					    SELECT m
+					    FROM Mail m
+					    WHERE m.threadId IN :threadIds
+					       OR m.id IN :threadIds
+					    ORDER BY m.createdAt ASC
+					""")
+					List<Mail> findAllMessagesByThreadIds(
+					        @Param("threadIds") Set<Long> threadIds
+					);
 	
 
 }

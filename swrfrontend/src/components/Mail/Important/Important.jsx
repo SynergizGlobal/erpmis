@@ -46,6 +46,8 @@ export default function Starred() {
 
 	const [actionSending, setActionSending] = useState(false);
 
+	const [expandedMessages, setExpandedMessages] = useState({});
+
 	// =========================================================
 	// LOGGED-IN USER
 	// =========================================================
@@ -105,6 +107,13 @@ export default function Starred() {
 			value === 1 ||
 			value === "1"
 		);
+	};
+
+	const toggleMessage = (messageId) => {
+		setExpandedMessages((prev) => ({
+			...prev,
+			[messageId]: !prev[messageId],
+		}));
 	};
 
 	// =========================================================
@@ -971,7 +980,7 @@ export default function Starred() {
 	}, []);
 
 
-// =========================================================
+	// =========================================================
 	// FORMATTED MAILS
 	// =========================================================
 
@@ -1113,7 +1122,7 @@ export default function Starred() {
 
 	}, [formattedMails]);
 
-	
+
 
 	// =========================================================
 	// SEARCH
@@ -1977,1144 +1986,1122 @@ export default function Starred() {
 		}
 	};
 
-// =========================================================
-// LOADING
-// =========================================================
+	// =========================================================
+	// LOADING
+	// =========================================================
 
-if (loading) {
-    return (
-        <div className={styles.container}>
-            <div className={styles.loading}>
-                Loading starred mails...
-            </div>
-        </div>
-    );
-}
+	if (loading) {
+		return (
+			<div className={styles.container}>
+				<div className={styles.loading}>
+					Loading starred mails...
+				</div>
+			</div>
+		);
+	}
 
-// =========================================================
-// PREVIEW
-// =========================================================
+	// =========================================================
+	// PREVIEW
+	// =========================================================
 
-if (showPreview && selectedMail) {
+	if (showPreview && selectedMail) {
 
-    const latestMail =
-        getLatestMessage(selectedMail);
+		const latestMail =
+			getLatestMessage(selectedMail);
 
-    const sentDate = formatDate(
-        latestMail?.sentAt ||
-        latestMail?.createdAt
-    );
+		const sentDate = formatDate(
+			latestMail?.sentAt ||
+			latestMail?.createdAt
+		);
 
-    const threadMessages =
-        Array.isArray(selectedMail.messages) &&
-        selectedMail.messages.length > 0
-            ? selectedMail.messages
-            : [selectedMail];
+		const threadMessages =
+			Array.isArray(selectedMail.messages) &&
+				selectedMail.messages.length > 0
+				? selectedMail.messages
+				: [selectedMail];
 
-    return (
-        <div className={styles.container}>
+		return (
+			<div className={styles.container}>
 
-            {/* =====================================================
+				{/* =====================================================
                 PREVIEW HEADER
             ===================================================== */}
 
-            <div className={styles.previewHeader}>
+				<div className={styles.previewHeader}>
 
-                <button
-                    className={styles.backButton}
-                    onClick={closePreview}
-                >
-                    <ChevronLeft size={20} />
-                    Back to Starred
-                </button>
+					<button
+						className={styles.backButton}
+						onClick={closePreview}
+					>
+						<ChevronLeft size={20} />
+						Back to Starred
+					</button>
 
-                <div className={styles.previewActions}>
+					<div className={styles.previewActions}>
 
-                    {/* REPLY */}
-                    <button
-                        onClick={handleReply}
-                        title="Reply"
-                    >
-                        <Reply size={18} />
-                    </button>
+						{/* REPLY */}
+						<button
+							onClick={handleReply}
+							title="Reply"
+						>
+							<Reply size={18} />
+						</button>
 
-                    {/* REPLY ALL */}
-                    <button
-                        onClick={handleReplyAll}
-                        title="Reply All"
-                    >
-                        <ReplyAll size={18} />
-                    </button>
+						{/* REPLY ALL */}
+						<button
+							onClick={handleReplyAll}
+							title="Reply All"
+						>
+							<ReplyAll size={18} />
+						</button>
 
-                    {/* FORWARD */}
-                    <button
-                        onClick={handleForward}
-                        title="Forward"
-                    >
-                        <Forward size={18} />
-                    </button>
+						{/* FORWARD */}
+						<button
+							onClick={handleForward}
+							title="Forward"
+						>
+							<Forward size={18} />
+						</button>
 
-                    {/* STAR */}
-                    <button
-                        onClick={(event) =>
-                            toggleStar(
-                                event,
-                                latestMail
-                            )
-                        }
-                        title={
-                            selectedMail.starred
-                                ? "Remove Star"
-                                : "Star"
-                        }
-                    >
-                        <Star
-                            size={18}
-                            fill={
-                                selectedMail.starred
-                                    ? "#fbbf24"
-                                    : "none"
-                            }
-                            stroke="#fbbf24"
-                        />
-                    </button>
+						{/* STAR */}
+						<button
+							onClick={(event) =>
+								toggleStar(
+									event,
+									latestMail
+								)
+							}
+							title={
+								selectedMail.starred
+									? "Remove Star"
+									: "Star"
+							}
+						>
+							<Star
+								size={18}
+								fill={
+									selectedMail.starred
+										? "#fbbf24"
+										: "none"
+								}
+								stroke="#fbbf24"
+							/>
+						</button>
 
-                </div>
-            </div>
+					</div>
+				</div>
 
-            {/* =====================================================
+				{/* =====================================================
                 MAIL DETAIL
             ===================================================== */}
 
-            <div className={styles.mailDetail}>
+				<div className={styles.mailDetail}>
 
-                {/* =================================================
+					{/* =================================================
                     SUBJECT
                 ================================================= */}
 
-                <div className={styles.subjectRow}>
+					<div className={styles.subjectRow}>
 
-                    <div>
+						<div>
 
-                        <h2>
-                            {latestMail?.subject ||
-                                selectedMail.subject ||
-                                "(No Subject)"}
+							<h2>
+								{latestMail?.subject ||
+									selectedMail.subject ||
+									"(No Subject)"}
 
-                            {threadMessages.length > 1 && (
-                                <span
-                                    className={
-                                        styles.previewThreadCount
-                                    }
-                                >
-                                    ({threadMessages.length})
-                                </span>
-                            )}
-                        </h2>
+								{threadMessages.length > 1 && (
+									<span
+										className={
+											styles.previewThreadCount
+										}
+									>
+										({threadMessages.length})
+									</span>
+								)}
+							</h2>
 
-                        {latestMail?.referenceId && (
-                            <div
-                                className={
-                                    styles.reference
-                                }
-                            >
-                                Reference:{" "}
-                                {latestMail.referenceId}
-                            </div>
-                        )}
+							{latestMail?.referenceId && (
+								<div
+									className={
+										styles.reference
+									}
+								>
+									Reference:{" "}
+									{latestMail.referenceId}
+								</div>
+							)}
 
-                    </div>
+						</div>
 
-                    <Star
-                        size={22}
-                        fill={
-                            selectedMail.starred
-                                ? "#fbbf24"
-                                : "none"
-                        }
-                        stroke="#fbbf24"
-                    />
+						<Star
+							size={22}
+							fill={
+								selectedMail.starred
+									? "#fbbf24"
+									: "none"
+							}
+							stroke="#fbbf24"
+						/>
 
-                </div>
+					</div>
 
-                {/* =================================================
+					{/* =================================================
                     THREAD
                 ================================================= */}
 
-                <div
-                    className={
-                        styles.threadContainer
-                    }
-                >
+					<div
+						className={
+							styles.threadContainer
+						}
+					>
 
-                    {threadMessages.map(
-                        (message, index) => {
+						{threadMessages.map((message, index) => {
+							const messageId =
+								message.mailId ||
+								message.mailID ||
+								message.mail_id ||
+								message.id ||
+								index;
 
-                            const messageDate =
-                                formatDate(
-                                    message.sentAt ||
-                                    message.createdAt
-                                );
+							const messageDate = formatDate(
+								message.sentAt || message.createdAt
+							);
 
-                            const sender =
-                                message.senderEmail ||
-                                message.from ||
-                                message.senderId ||
-                                "Unknown sender";
+							const sender =
+								message.senderEmail ||
+								message.from ||
+								message.senderId ||
+								"Unknown sender";
 
-                            const isLatest =
-                                index ===
-                                threadMessages.length - 1;
+							// Latest message is expanded by default
+							const isLatest =
+								index === threadMessages.length - 1;
 
-                            return (
-                                <div
-                                    key={
-                                        message.id ||
-                                        message.mailId ||
-                                        index
-                                    }
-                                    className={
-                                        isLatest
-                                            ? `${styles.threadMessage} ${styles.latestMessage}`
-                                            : styles.threadMessage
-                                    }
-                                >
+							const isExpanded =
+								expandedMessages[messageId] !== undefined
+									? expandedMessages[messageId]
+									: isLatest;
 
-                                    {/* =================================
-                                        MESSAGE HEADER
-                                    ================================= */}
+							return (
+								<div
+									key={messageId}
+									className={`${styles.threadMessage} ${isExpanded
+											? styles.latestMessage
+											: styles.collapsedMessage
+										}`}
+								>
+									{/* =========================================
+                MESSAGE HEADER
+            ========================================= */}
+									<div
+										className={styles.threadMessageHeader}
+										onClick={() =>
+											toggleMessage(messageId)
+										}
+									>
+										<div className={styles.senderSection}>
+											<div className={styles.senderAvatar}>
+												{sender
+													.charAt(0)
+													.toUpperCase()}
+											</div>
 
-                                    <div
-                                        className={
-                                            styles.threadMessageHeader
-                                        }
-                                    >
+											<div>
+												<div className={styles.senderName}>
+													{sender}
+												</div>
 
-                                        <div
-                                            className={
-                                                styles.senderSection
-                                            }
-                                        >
+												{/* Show recipient when expanded */}
+												{isExpanded && (
+													<>
+														<div
+															className={
+																styles.messageTo
+															}
+														>
+															To:{" "}
+															{formatEmailList(
+																message.to
+															)}
+														</div>
 
-                                            <div
-                                                className={
-                                                    styles.senderAvatar
-                                                }
-                                            >
-                                                {sender
-                                                    .charAt(0)
-                                                    .toUpperCase()}
-                                            </div>
+														{message.cc &&
+															convertEmailsToArray(
+																message.cc
+															).length > 0 && (
+																<div
+																	className={
+																		styles.messageTo
+																	}
+																>
+																	CC:{" "}
+																	{formatEmailList(
+																		message.cc
+																	)}
+																</div>
+															)}
 
-                                            <div>
+														{message.bcc &&
+															convertEmailsToArray(
+																message.bcc
+															).length > 0 && (
+																<div
+																	className={
+																		styles.messageTo
+																	}
+																>
+																	BCC:{" "}
+																	{formatEmailList(
+																		message.bcc
+																	)}
+																</div>
+															)}
+													</>
+												)}
+											</div>
+										</div>
 
-                                                <div
-                                                    className={
-                                                        styles.senderName
-                                                    }
-                                                >
-                                                    {sender}
-                                                </div>
+										<div
+											className={
+												styles.messageHeaderRight
+											}
+										>
+											{message.mailAction && (
+												<span
+													className={
+														styles.messageAction
+													}
+												>
+													{message.mailAction}
+												</span>
+											)}
 
-                                                <div
-                                                    className={
-                                                        styles.messageTo
-                                                    }
-                                                >
-                                                    To:{" "}
-                                                    {formatEmailList(
-                                                        message.to
-                                                    )}
-                                                </div>
+											<span
+												className={
+													styles.messageDate
+												}
+											>
+												{messageDate.date}{" "}
+												{messageDate.time}
+											</span>
 
-                                                {message.cc &&
-                                                    convertEmailsToArray(
-                                                        message.cc
-                                                    ).length > 0 && (
-                                                        <div
-                                                            className={
-                                                                styles.messageTo
-                                                            }
-                                                        >
-                                                            CC:{" "}
-                                                            {formatEmailList(
-                                                                message.cc
-                                                            )}
-                                                        </div>
-                                                    )}
+											<Star
+												size={17}
+												fill={
+													message.starred
+														? "#fbbf24"
+														: "none"
+												}
+												stroke="#fbbf24"
+												onClick={(event) => {
+													event.stopPropagation();
+													toggleStar(
+														event,
+														message
+													);
+												}}
+											/>
 
-                                                {message.bcc &&
-                                                    convertEmailsToArray(
-                                                        message.bcc
-                                                    ).length > 0 && (
-                                                        <div
-                                                            className={
-                                                                styles.messageTo
-                                                            }
-                                                        >
-                                                            BCC:{" "}
-                                                            {formatEmailList(
-                                                                message.bcc
-                                                            )}
-                                                        </div>
-                                                    )}
+											<span
+												className={
+													styles.expandIcon
+												}
+											>
+												{isExpanded ? "⌃" : "⌄"}
+											</span>
+										</div>
+									</div>
 
-                                            </div>
+									{/* =========================================
+                MESSAGE BODY
+            ========================================= */}
+									{isExpanded && (
+										<div className={styles.threadBody}>
+											<div
+												dangerouslySetInnerHTML={{
+													__html:
+														message.body ||
+														"<p></p>",
+												}}
+											/>
 
-                                        </div>
+											{/* =================================
+                        ATTACHMENTS
+                    ================================= */}
+											{message.attachments?.length > 0 && (
+												<div
+													className={
+														styles.threadAttachments
+													}
+												>
+													<div
+														className={
+															styles.sectionTitle
+														}
+													>
+														Attachments
+													</div>
 
-                                        <div
-                                            className={
-                                                styles.messageHeaderRight
-                                            }
-                                        >
+													<div
+														className={
+															styles.attachments
+														}
+													>
+														{message.attachments.map(
+															(
+																attachment,
+																attachmentIndex
+															) => (
+																<div
+																	key={
+																		attachment.id ||
+																		attachmentIndex
+																	}
+																	className={
+																		styles.attachmentItem
+																	}
+																>
+																	<Paperclip
+																		size={17}
+																	/>
 
-                                            {message.mailAction && (
-                                                <span
-                                                    className={
-                                                        styles.messageAction
-                                                    }
-                                                >
-                                                    {message.mailAction}
-                                                </span>
-                                            )}
+																	<span>
+																		{attachment.fileName ||
+																			attachment.filename ||
+																			attachment.name ||
+																			`Attachment ${attachmentIndex +
+																			1
+																			}`}
+																	</span>
+																</div>
+															)
+														)}
+													</div>
+												</div>
+											)}
 
-                                            <span
-                                                className={
-                                                    styles.messageDate
-                                                }
-                                            >
-                                                {messageDate.date}{" "}
-                                                {messageDate.time}
-                                            </span>
+											{/* =================================
+                        REPOSITORY DOCUMENTS
+                    ================================= */}
+											{message.repositoryDocumentIds
+												?.length > 0 && (
+													<div
+														className={
+															styles.detailSection
+														}
+													>
+														<div
+															className={
+																styles.sectionTitle
+															}
+														>
+															Repository Documents
+														</div>
 
-                                        </div>
+														<div
+															className={
+																styles.documentList
+															}
+														>
+															{message.repositoryDocumentIds.map(
+																(
+																	id,
+																	documentIndex
+																) => (
+																	<div
+																		key={
+																			documentIndex
+																		}
+																		className={
+																			styles.documentItem
+																		}
+																	>
+																		Document ID:{" "}
+																		{id}
+																	</div>
+																)
+															)}
+														</div>
+													</div>
+												)}
 
-                                    </div>
+											{/* =================================
+                        LINKED DOCUMENTS
+                    ================================= */}
+											{message.linkedDocumentIds
+												?.length > 0 && (
+													<div
+														className={
+															styles.detailSection
+														}
+													>
+														<div
+															className={
+																styles.sectionTitle
+															}
+														>
+															Linked Documents
+														</div>
 
-                                    {/* =================================
-                                        MESSAGE BODY
-                                    ================================= */}
+														<div
+															className={
+																styles.documentList
+															}
+														>
+															{message.linkedDocumentIds.map(
+																(
+																	id,
+																	documentIndex
+																) => (
+																	<div
+																		key={
+																			documentIndex
+																		}
+																		className={
+																			styles.documentItem
+																		}
+																	>
+																		Document ID:{" "}
+																		{id}
+																	</div>
+																)
+															)}
+														</div>
+													</div>
+												)}
+										</div>
+									)}
+								</div>
+							);
+						})}
 
-                                    <div
-                                        className={
-                                            styles.threadBody
-                                        }
-                                        dangerouslySetInnerHTML={{
-                                            __html:
-                                                message.body ||
-                                                "<p></p>",
-                                        }}
-                                    />
+					</div>
 
-                                    {/* =================================
-                                        MESSAGE ATTACHMENTS
-                                    ================================= */}
-
-                                    {message.attachments?.length >
-                                        0 && (
-                                        <div
-                                            className={
-                                                styles.threadAttachments
-                                            }
-                                        >
-
-                                            <div
-                                                className={
-                                                    styles.sectionTitle
-                                                }
-                                            >
-                                                Attachments
-                                            </div>
-
-                                            <div
-                                                className={
-                                                    styles.attachments
-                                                }
-                                            >
-
-                                                {message.attachments.map(
-                                                    (
-                                                        attachment,
-                                                        attachmentIndex
-                                                    ) => (
-                                                        <div
-                                                            key={
-                                                                attachment.id ||
-                                                                attachmentIndex
-                                                            }
-                                                            className={
-                                                                styles.attachmentItem
-                                                            }
-                                                        >
-
-                                                            <Paperclip
-                                                                size={17}
-                                                            />
-
-                                                            <span>
-                                                                {attachment.fileName ||
-                                                                    attachment.filename ||
-                                                                    attachment.name ||
-                                                                    `Attachment ${
-                                                                        attachmentIndex +
-                                                                        1
-                                                                    }`}
-                                                            </span>
-
-                                                        </div>
-                                                    )
-                                                )}
-
-                                            </div>
-
-                                        </div>
-                                    )}
-
-                                    {/* =================================
-                                        REPOSITORY DOCUMENTS
-                                    ================================= */}
-
-                                    {message.repositoryDocumentIds
-                                        ?.length > 0 && (
-                                        <div
-                                            className={
-                                                styles.detailSection
-                                            }
-                                        >
-
-                                            <div
-                                                className={
-                                                    styles.sectionTitle
-                                                }
-                                            >
-                                                Repository Documents
-                                            </div>
-
-                                            <div
-                                                className={
-                                                    styles.documentList
-                                                }
-                                            >
-
-                                                {message.repositoryDocumentIds.map(
-                                                    (
-                                                        id,
-                                                        documentIndex
-                                                    ) => (
-                                                        <div
-                                                            key={
-                                                                documentIndex
-                                                            }
-                                                            className={
-                                                                styles.documentItem
-                                                            }
-                                                        >
-                                                            Document ID:{" "}
-                                                            {id}
-                                                        </div>
-                                                    )
-                                                )}
-
-                                            </div>
-
-                                        </div>
-                                    )}
-
-                                    {/* =================================
-                                        LINKED DOCUMENTS
-                                    ================================= */}
-
-                                    {message.linkedDocumentIds
-                                        ?.length > 0 && (
-                                        <div
-                                            className={
-                                                styles.detailSection
-                                            }
-                                        >
-
-                                            <div
-                                                className={
-                                                    styles.sectionTitle
-                                                }
-                                            >
-                                                Linked Documents
-                                            </div>
-
-                                            <div
-                                                className={
-                                                    styles.documentList
-                                                }
-                                            >
-
-                                                {message.linkedDocumentIds.map(
-                                                    (
-                                                        id,
-                                                        documentIndex
-                                                    ) => (
-                                                        <div
-                                                            key={
-                                                                documentIndex
-                                                            }
-                                                            className={
-                                                                styles.documentItem
-                                                            }
-                                                        >
-                                                            Document ID:{" "}
-                                                            {id}
-                                                        </div>
-                                                    )
-                                                )}
-
-                                            </div>
-
-                                        </div>
-                                    )}
-
-                                    {/* =================================
-                                        MESSAGE DIVIDER
-                                    ================================= */}
-
-                                    {index <
-                                        threadMessages.length - 1 && (
-                                        <div
-                                            className={
-                                                styles.threadDivider
-                                            }
-                                        />
-                                    )}
-
-                                </div>
-                            );
-                        }
-                    )}
-
-                </div>
-
-                {/* =================================================
+					{/* =================================================
                     THREAD INFORMATION
                 ================================================= */}
 
-                <div className={styles.infoGrid}>
+					<div className={styles.infoGrid}>
 
-                    {latestMail?.category && (
-                        <div
-                            className={
-                                styles.infoItem
-                            }
-                        >
-                            <span>
-                                Category
-                            </span>
+						{latestMail?.category && (
+							<div
+								className={
+									styles.infoItem
+								}
+							>
+								<span>
+									Category
+								</span>
 
-                            <strong>
-                                {latestMail.category}
-                            </strong>
-                        </div>
-                    )}
+								<strong>
+									{latestMail.category}
+								</strong>
+							</div>
+						)}
 
-                    <div
-                        className={
-                            styles.infoItem
-                        }
-                    >
-                        <span>
-                            Priority
-                        </span>
+						<div
+							className={
+								styles.infoItem
+							}
+						>
+							<span>
+								Priority
+							</span>
 
-                        <strong>
-                            {latestMail?.priority ||
-                                selectedMail.priority ||
-                                "NORMAL"}
-                        </strong>
-                    </div>
+							<strong>
+								{latestMail?.priority ||
+									selectedMail.priority ||
+									"NORMAL"}
+							</strong>
+						</div>
 
-                    <div
-                        className={
-                            styles.infoItem
-                        }
-                    >
-                        <span>
-                            Required Response
-                        </span>
+						<div
+							className={
+								styles.infoItem
+							}
+						>
+							<span>
+								Required Response
+							</span>
 
-                        <strong>
-                            {latestMail?.requiredResponse
-                                ? "Yes"
-                                : "No"}
-                        </strong>
-                    </div>
+							<strong>
+								{latestMail?.requiredResponse
+									? "Yes"
+									: "No"}
+							</strong>
+						</div>
 
-                    {latestMail?.responseDate && (
-                        <div
-                            className={
-                                styles.infoItem
-                            }
-                        >
-                            <span>
-                                Response Date
-                            </span>
+						{latestMail?.responseDate && (
+							<div
+								className={
+									styles.infoItem
+								}
+							>
+								<span>
+									Response Date
+								</span>
 
-                            <strong>
-                                {formatResponseDate(
-                                    latestMail.responseDate
-                                )}
-                            </strong>
-                        </div>
-                    )}
+								<strong>
+									{formatResponseDate(
+										latestMail.responseDate
+									)}
+								</strong>
+							</div>
+						)}
 
-                </div>
+					</div>
 
-                {/* =================================================
+					{/* =================================================
                     TAGS
                 ================================================= */}
 
-                {latestMail?.tags?.length > 0 && (
-                    <div
-                        className={
-                            styles.detailSection
-                        }
-                    >
+					{latestMail?.tags?.length > 0 && (
+						<div
+							className={
+								styles.detailSection
+							}
+						>
 
-                        <div
-                            className={
-                                styles.sectionTitle
-                            }
-                        >
-                            Tags
-                        </div>
+							<div
+								className={
+									styles.sectionTitle
+								}
+							>
+								Tags
+							</div>
 
-                        <div
-                            className={
-                                styles.tags
-                            }
-                        >
+							<div
+								className={
+									styles.tags
+								}
+							>
 
-                            {latestMail.tags.map(
-                                (
-                                    tag,
-                                    index
-                                ) => (
-                                    <span
-                                        key={index}
-                                        className={
-                                            styles.tag
-                                        }
-                                    >
-                                        #{tag}
-                                    </span>
-                                )
-                            )}
+								{latestMail.tags.map(
+									(
+										tag,
+										index
+									) => (
+										<span
+											key={index}
+											className={
+												styles.tag
+											}
+										>
+											#{tag}
+										</span>
+									)
+								)}
 
-                        </div>
+							</div>
 
-                    </div>
-                )}
+						</div>
+					)}
 
-                {/* =================================================
+					{/* =================================================
                     ACTION COMPOSER
                 ================================================= */}
 
-                {actionMode && (
-                    <div
-                        className={
-                            styles.actionComposer
-                        }
-                    >
+					{actionMode && (
+						<div
+							className={
+								styles.actionComposer
+							}
+						>
 
-                        <div
-                            className={
-                                styles.actionHeader
-                            }
-                        >
+							<div
+								className={
+									styles.actionHeader
+								}
+							>
 
-                            <strong>
-                                {actionMode ===
-                                "REPLY"
-                                    ? "Reply"
-                                    : actionMode ===
-                                      "REPLY_ALL"
-                                    ? "Reply All"
-                                    : "Forward"}
-                            </strong>
+								<strong>
+									{actionMode ===
+										"REPLY"
+										? "Reply"
+										: actionMode ===
+											"REPLY_ALL"
+											? "Reply All"
+											: "Forward"}
+								</strong>
 
-                            <button
-                                onClick={
-                                    closeActionComposer
-                                }
-                            >
-                                <X size={18} />
-                            </button>
+								<button
+									onClick={
+										closeActionComposer
+									}
+								>
+									<X size={18} />
+								</button>
 
-                        </div>
+							</div>
 
-                        <div
-                            className={
-                                styles.actionFields
-                            }
-                        >
+							<div
+								className={
+									styles.actionFields
+								}
+							>
 
-                            <input
-                                value={actionTo}
-                                onChange={(e) =>
-                                    setActionTo(
-                                        e.target.value
-                                    )
-                                }
-                                placeholder="To"
-                            />
+								<input
+									value={actionTo}
+									onChange={(e) =>
+										setActionTo(
+											e.target.value
+										)
+									}
+									placeholder="To"
+								/>
 
-                            <input
-                                value={actionCc}
-                                onChange={(e) =>
-                                    setActionCc(
-                                        e.target.value
-                                    )
-                                }
-                                placeholder="Cc"
-                            />
+								<input
+									value={actionCc}
+									onChange={(e) =>
+										setActionCc(
+											e.target.value
+										)
+									}
+									placeholder="Cc"
+								/>
 
-                            <input
-                                value={actionBcc}
-                                onChange={(e) =>
-                                    setActionBcc(
-                                        e.target.value
-                                    )
-                                }
-                                placeholder="Bcc"
-                            />
+								<input
+									value={actionBcc}
+									onChange={(e) =>
+										setActionBcc(
+											e.target.value
+										)
+									}
+									placeholder="Bcc"
+								/>
 
-                            <input
-                                value={actionSubject}
-                                onChange={(e) =>
-                                    setActionSubject(
-                                        e.target.value
-                                    )
-                                }
-                                placeholder="Subject"
-                            />
+								<input
+									value={actionSubject}
+									onChange={(e) =>
+										setActionSubject(
+											e.target.value
+										)
+									}
+									placeholder="Subject"
+								/>
 
-                            <textarea
-                                value={actionBody}
-                                onChange={(e) =>
-                                    setActionBody(
-                                        e.target.value
-                                    )
-                                }
-                                placeholder="Write your message..."
-                                rows={8}
-                            />
+								<textarea
+									value={actionBody}
+									onChange={(e) =>
+										setActionBody(
+											e.target.value
+										)
+									}
+									placeholder="Write your message..."
+									rows={8}
+								/>
 
-                        </div>
+							</div>
 
-                        {/* QUOTED MAIL */}
+							{/* QUOTED MAIL */}
 
-                        {quotedBody && (
-                            <div
-                                className={
-                                    styles.quotedMail
-                                }
-                            >
+							{quotedBody && (
+								<div
+									className={
+										styles.quotedMail
+									}
+								>
 
-                                <div>
-                                    On{" "}
-                                    {quotedDate},{" "}
-                                    {quotedSender} wrote:
-                                </div>
+									<div>
+										On{" "}
+										{quotedDate},{" "}
+										{quotedSender} wrote:
+									</div>
 
-                                <div
-                                    className={
-                                        styles.quoteContent
-                                    }
-                                    dangerouslySetInnerHTML={{
-                                        __html:
-                                            quotedBody,
-                                    }}
-                                />
+									<div
+										className={
+											styles.quoteContent
+										}
+										dangerouslySetInnerHTML={{
+											__html:
+												quotedBody,
+										}}
+									/>
 
-                            </div>
-                        )}
+								</div>
+							)}
 
-                        {/* SEND */}
+							{/* SEND */}
 
-                        <div
-                            className={
-                                styles.actionFooter
-                            }
-                        >
+							<div
+								className={
+									styles.actionFooter
+								}
+							>
 
-                            <button
-                                className={
-                                    styles.sendButton
-                                }
-                                onClick={
-                                    handleActionSend
-                                }
-                                disabled={
-                                    actionSending
-                                }
-                            >
+								<button
+									className={
+										styles.sendButton
+									}
+									onClick={
+										handleActionSend
+									}
+									disabled={
+										actionSending
+									}
+								>
 
-                                <Send size={17} />
+									<Send size={17} />
 
-                                {actionSending
-                                    ? "Sending..."
-                                    : "Send"}
+									{actionSending
+										? "Sending..."
+										: "Send"}
 
-                            </button>
+								</button>
 
-                        </div>
+							</div>
 
-                    </div>
-                )}
+						</div>
+					)}
 
-                {/* =================================================
+					{/* =================================================
                     BOTTOM ACTIONS
                 ================================================= */}
 
-                {!actionMode && (
-                    <div
-                        className={
-                            styles.bottomActions
-                        }
-                    >
+					{!actionMode && (
+						<div
+							className={
+								styles.bottomActions
+							}
+						>
 
-                        <button
-                            onClick={
-                                handleReply
-                            }
-                        >
-                            <Reply size={17} />
-                            Reply
-                        </button>
+							<button
+								onClick={
+									handleReply
+								}
+							>
+								<Reply size={17} />
+								Reply
+							</button>
 
-                        <button
-                            onClick={
-                                handleReplyAll
-                            }
-                        >
-                            <ReplyAll size={17} />
-                            Reply All
-                        </button>
+							<button
+								onClick={
+									handleReplyAll
+								}
+							>
+								<ReplyAll size={17} />
+								Reply All
+							</button>
 
-                        <button
-                            onClick={
-                                handleForward
-                            }
-                        >
-                            <Forward size={17} />
-                            Forward
-                        </button>
+							<button
+								onClick={
+									handleForward
+								}
+							>
+								<Forward size={17} />
+								Forward
+							</button>
 
-                    </div>
-                )}
+						</div>
+					)}
 
-            </div>
-        </div>
-    );
-}
+				</div>
+			</div>
+		);
+	}
 
-// =========================================================
-// LIST VIEW
-// =========================================================
+	// =========================================================
+	// LIST VIEW
+	// =========================================================
 
-return (
-    <div className={styles.container}>
+	return (
+		<div className={styles.container}>
 
-        {/* =====================================================
+			{/* =====================================================
             HEADER
         ===================================================== */}
 
-        <div className={styles.header}>
+			<div className={styles.header}>
 
-            <div>
-                <h1>
-                    Starred
-                </h1>
+				<div>
+					<h1>
+						Starred
+					</h1>
 
-                <span>
-                    {filteredMails.length}{" "}
-                    starred{" "}
-                    {filteredMails.length === 1
-                        ? "thread"
-                        : "threads"}
-                </span>
-            </div>
+					<span>
+						{filteredMails.length}{" "}
+						starred{" "}
+						{filteredMails.length === 1
+							? "thread"
+							: "threads"}
+					</span>
+				</div>
 
-            <div
-                className={
-                    styles.headerActions
-                }
-            >
+				<div
+					className={
+						styles.headerActions
+					}
+				>
 
-                <button
-                    onClick={
-                        fetchStarred
-                    }
-                    title="Refresh"
-                >
-                    <RefreshCw size={17} />
-                </button>
+					<button
+						onClick={
+							fetchStarred
+						}
+						title="Refresh"
+					>
+						<RefreshCw size={17} />
+					</button>
 
-                <button
-                    title="Filter"
-                >
-                    <Filter size={17} />
-                </button>
+					<button
+						title="Filter"
+					>
+						<Filter size={17} />
+					</button>
 
-            </div>
+				</div>
 
-        </div>
+			</div>
 
-        {/* =====================================================
+			{/* =====================================================
             SEARCH
         ===================================================== */}
 
-        <div
-            className={
-                styles.searchBar
-            }
-        >
+			<div
+				className={
+					styles.searchBar
+				}
+			>
 
-            <input
-                value={search}
-                onChange={(e) =>
-                    setSearch(
-                        e.target.value
-                    )
-                }
-                placeholder="Search starred mails..."
-            />
+				<input
+					value={search}
+					onChange={(e) =>
+						setSearch(
+							e.target.value
+						)
+					}
+					placeholder="Search starred mails..."
+				/>
 
-        </div>
+			</div>
 
-        {/* =====================================================
+			{/* =====================================================
             ERROR
         ===================================================== */}
 
-        {error && (
-            <div
-                className={
-                    styles.error
-                }
-            >
-                {error}
-            </div>
-        )}
+			{error && (
+				<div
+					className={
+						styles.error
+					}
+				>
+					{error}
+				</div>
+			)}
 
-        {/* =====================================================
+			{/* =====================================================
             EMPTY
         ===================================================== */}
 
-        {filteredMails.length === 0 ? (
+			{filteredMails.length === 0 ? (
 
-            <div
-                className={
-                    styles.empty
-                }
-            >
+				<div
+					className={
+						styles.empty
+					}
+				>
 
-                <Star size={42} />
+					<Star size={42} />
 
-                <h3>
-                    No starred mails
-                </h3>
+					<h3>
+						No starred mails
+					</h3>
 
-                <p>
-                    Mails that you star
-                    will appear here.
-                </p>
+					<p>
+						Mails that you star
+						will appear here.
+					</p>
 
-            </div>
+				</div>
 
-        ) : (
+			) : (
 
-            /* =================================================
-               THREAD LIST
-            ================================================= */
+				/* =================================================
+				   THREAD LIST
+				================================================= */
 
-            <div
-                className={
-                    styles.mailList
-                }
-            >
+				<div
+					className={
+						styles.mailList
+					}
+				>
 
-                {filteredMails.map(
-                    (thread) => {
+					{filteredMails.map(
+						(thread) => {
 
-                        const latest =
-                            getLatestMessage(
-                                thread
-                            );
+							const latest =
+								getLatestMessage(
+									thread
+								);
 
-                        const date =
-                            formatDate(
-                                latest?.sentAt ||
-                                latest?.createdAt
-                            );
+							const date =
+								formatDate(
+									latest?.sentAt ||
+									latest?.createdAt
+								);
 
-                        const messageCount =
-                            thread.messages?.length ||
-                            thread.messageCount ||
-                            1;
+							const messageCount =
+								thread.messages?.length ||
+								thread.messageCount ||
+								1;
 
-                        return (
+							return (
 
-                            <div
-                                key={
-                                    thread.threadId ||
-                                    thread.id
-                                }
-                                className={
-                                    styles.mailRow
-                                }
-                                onClick={() =>
-                                    openMail(
-                                        thread
-                                    )
-                                }
-                            >
+								<div
+									key={
+										thread.threadId ||
+										thread.id
+									}
+									className={
+										styles.mailRow
+									}
+									onClick={() =>
+										openMail(
+											thread
+										)
+									}
+								>
 
-                                {/* =================================
+									{/* =================================
                                     STAR
                                 ================================= */}
 
-                                <div
-                                    className={
-                                        styles.rowStar
-                                    }
-                                >
+									<div
+										className={
+											styles.rowStar
+										}
+									>
 
-                                    <Star
-                                        size={17}
-                                        fill={
-                                            thread.starred
-                                                ? "#fbbf24"
-                                                : "none"
-                                        }
-                                        stroke="#fbbf24"
-                                        onClick={(event) =>
-                                            toggleStar(
-                                                event,
-                                                latest
-                                            )
-                                        }
-                                    />
+										<Star
+											size={17}
+											fill={
+												thread.starred
+													? "#fbbf24"
+													: "none"
+											}
+											stroke="#fbbf24"
+											onClick={(event) =>
+												toggleStar(
+													event,
+													latest
+												)
+											}
+										/>
 
-                                </div>
+									</div>
 
-                                {/* =================================
+									{/* =================================
                                     SENDER
                                 ================================= */}
 
-                                <div
-                                    className={
-                                        styles.sender
-                                    }
-                                >
-                                    {latest?.senderEmail ||
-                                        latest?.from ||
-                                        latest?.senderId ||
-                                        "Unknown sender"}
-                                </div>
+									<div
+										className={
+											styles.sender
+										}
+									>
+										{latest?.senderEmail ||
+											latest?.from ||
+											latest?.senderId ||
+											"Unknown sender"}
+									</div>
 
-                                {/* =================================
+									{/* =================================
                                     SUBJECT + THREAD COUNT
                                 ================================= */}
 
-                                <div
-                                    className={
-                                        styles.subject
-                                    }
-                                >
+									<div
+										className={
+											styles.subject
+										}
+									>
 
-                                    <strong>
-                                        {latest?.subject ||
-                                            "(No Subject)"}
+										<strong>
+											{latest?.subject ||
+												"(No Subject)"}
 
-                                        {messageCount > 1 && (
-                                            <span
-                                                className={
-                                                    styles.threadCount
-                                                }
-                                            >
-                                                ({messageCount})
-                                            </span>
-                                        )}
-                                    </strong>
+											{messageCount > 1 && (
+												<span
+													className={
+														styles.threadCount
+													}
+												>
+													({messageCount})
+												</span>
+											)}
+										</strong>
 
-                                    <span>
-                                        {" "}
-                                        -{" "}
-                                        {latest?.preview ||
-                                            getPreview(
-                                                latest?.body
-                                            )}
-                                    </span>
+										<span>
+											{" "}
+											-{" "}
+											{latest?.preview ||
+												getPreview(
+													latest?.body
+												)}
+										</span>
 
-                                </div>
+									</div>
 
-                                {/* =================================
+									{/* =================================
                                     RIGHT SIDE
                                 ================================= */}
 
-                                <div
-                                    className={
-                                        styles.rowRight
-                                    }
-                                >
+									<div
+										className={
+											styles.rowRight
+										}
+									>
 
-                                    {/* ATTACHMENT */}
+										{/* ATTACHMENT */}
 
-                                    {latest?.attachments
-                                        ?.length > 0 && (
-                                        <Paperclip
-                                            size={15}
-                                        />
-                                    )}
+										{latest?.attachments
+											?.length > 0 && (
+												<Paperclip
+													size={15}
+												/>
+											)}
 
-                                    {/* THREAD COUNT */}
+										{/* THREAD COUNT */}
 
-                                    {messageCount > 1 && (
-                                        <span
-                                            className={
-                                                styles.rowThreadCount
-                                            }
-                                        >
-                                            {messageCount}
-                                        </span>
-                                    )}
+										{messageCount > 1 && (
+											<span
+												className={
+													styles.rowThreadCount
+												}
+											>
+												{messageCount}
+											</span>
+										)}
 
-                                    {/* STAR */}
+										{/* STAR */}
 
-                                    <Star
-                                        size={16}
-                                        fill={
-                                            thread.starred
-                                                ? "#fbbf24"
-                                                : "none"
-                                        }
-                                        stroke="#fbbf24"
-                                    />
+										<Star
+											size={16}
+											fill={
+												thread.starred
+													? "#fbbf24"
+													: "none"
+											}
+											stroke="#fbbf24"
+										/>
 
-                                    {/* DATE */}
+										{/* DATE */}
 
-                                    <span>
-                                        {date.date}
-                                    </span>
+										<span>
+											{date.date}
+										</span>
 
-                                </div>
+									</div>
 
-                            </div>
-                        );
-                    }
-                )}
+								</div>
+							);
+						}
+					)}
 
-            </div>
-        )}
+				</div>
+			)}
 
-    </div>
-);
+		</div>
+	);
 
 
 }
