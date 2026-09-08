@@ -728,6 +728,10 @@ public class DesignRepository implements IDesignRepo {
 		    }
 		}
 		
+		private String nullIfEmpty(String val) {
+		    return (val == null || val.trim().isEmpty()) ? null : val;
+		}
+		
 		@Override
 		public String addDesign(Design obj) throws Exception {
 		    TransactionDefinition def = new DefaultTransactionDefinition();
@@ -852,12 +856,12 @@ public class DesignRepository implements IDesignRepo {
 		            "submitted_to_department," +
 		            "submitted_to_official," +
 		            "submssion_purpose," +
-		            "correspondence," +         
+		            "correspondence," +
 		            "remarks," +
 		            "submitted_date," +
 		            "latest," +
 		            "upload_file" +
-		            ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"; 
+		            ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
 
 		    if (obj.getSub_drawing_nos() == null) {
 		        return;
@@ -865,39 +869,43 @@ public class DesignRepository implements IDesignRepo {
 
 		    for (int i = 0; i < obj.getSub_drawing_nos().length; i++) {
 
-		        String uploadFile = null;
-		        if (obj.getUpload_files() != null && obj.getUpload_files().length > i) {
-		            uploadFile = obj.getUpload_files()[i];
-		        }
-
-		        String correspondence = null;
-		        if (obj.getCorrespondences() != null && obj.getCorrespondences().length > i) {
-		            correspondence = obj.getCorrespondences()[i];
-		        }
+		        String uploadFile = (obj.getUpload_files() != null && obj.getUpload_files().length > i) ? obj.getUpload_files()[i] : null;
+		        String correspondence = (obj.getCorrespondences() != null && obj.getCorrespondences().length > i) ? obj.getCorrespondences()[i] : null;
 
 		        java.sql.Date submittedDate = null;
-		        String rawDate = obj.getSubmitted_dates()[i];
-		        if (rawDate != null && !rawDate.isEmpty()) {
-		            submittedDate = java.sql.Date.valueOf(rawDate);
+		        if (obj.getSubmitted_dates() != null && obj.getSubmitted_dates().length > i) {
+		            String rawDate = obj.getSubmitted_dates()[i];
+		            if (rawDate != null && !rawDate.isEmpty()) {
+		                submittedDate = java.sql.Date.valueOf(rawDate);
+		            }
 		        }
-		        
-		        System.out.println("Row " + i + " correspondence = [" + correspondence + "]");
+
+		        String stageFk = (obj.getStage_fks() != null && obj.getStage_fks().length > i) ? obj.getStage_fks()[i] : null;
+		        String subByAuth = (obj.getSubmitted_by_authority() != null && obj.getSubmitted_by_authority().length > i) ? obj.getSubmitted_by_authority()[i] : null;
+		        String subByDept = (obj.getSubmitted_by_department() != null && obj.getSubmitted_by_department().length > i) ? obj.getSubmitted_by_department()[i] : null;
+		        String subByOff = (obj.getSubmitted_by_official() != null && obj.getSubmitted_by_official().length > i) ? obj.getSubmitted_by_official()[i] : null;
+		        String subToAuth = (obj.getSubmitted_to_authority() != null && obj.getSubmitted_to_authority().length > i) ? obj.getSubmitted_to_authority()[i] : null;
+		        String subToDept = (obj.getSubmitted_to_department() != null && obj.getSubmitted_to_department().length > i) ? obj.getSubmitted_to_department()[i] : null;
+		        String subToOff = (obj.getSubmitted_to_official() != null && obj.getSubmitted_to_official().length > i) ? obj.getSubmitted_to_official()[i] : null;
+		        String purpose = (obj.getSubmssion_purposes() != null && obj.getSubmssion_purposes().length > i) ? obj.getSubmssion_purposes()[i] : null;
+		        String remarksVal = (obj.getStatus_remarks_arr() != null && obj.getStatus_remarks_arr().length > i) ? obj.getStatus_remarks_arr()[i] : null;
+		        String latestVal = (obj.getLatest() != null && obj.getLatest().length > i) ? obj.getLatest()[i] : "No";
 
 		        jdbcTemplate.update(sql,
 		            Integer.parseInt(designId),
 		            Integer.parseInt(obj.getSub_drawing_nos()[i]),
-		            obj.getStage_fks()[i],
-		            obj.getSubmitted_by_authority()[i],
-		            obj.getSubmitted_by_department()[i],
-		            obj.getSubmitted_by_official()[i],
-		            obj.getSubmitted_to_authority()[i],
-		            obj.getSubmitted_to_department()[i],
-		            obj.getSubmitted_to_official()[i],
-		            obj.getSubmssion_purposes()[i],
-		            correspondence,                          
-		            obj.getStatus_remarks_arr()[i],
+		            stageFk,
+		            subByAuth,
+		            subByDept,
+		            subByOff,
+		            subToAuth,
+		            subToDept,
+		            subToOff,
+		            purpose,
+		            correspondence,
+		            remarksVal,
 		            submittedDate,
-		            obj.getLatest()[i],
+		            latestVal,
 		            uploadFile
 		        );
 		    }
@@ -2748,34 +2756,34 @@ public class DesignRepository implements IDesignRepo {
 	
 		@Override
 		public List<Design> getStructureIdsforDesign(Design obj) throws Exception {
-			List<Design> objsList = null;
-			try {
-				String qry ="select distinct structure_id as structure_id_fk,structure_name from structure where 0=0  ";
-				int arrSize = 0;
-				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_type_fk())) {
-					qry = qry + " and structure_type_fk = ? ";
-					arrSize++;
-				}
-				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
-					qry = qry + " and project_id_fk = ? ";
-					arrSize++;
-				}			
-				Object[] pValues = new Object[arrSize];
-				
-				int i = 0;
-				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_type_fk())) {
-					pValues[i++] = obj.getStructure_type_fk();
-				}
-				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
-					pValues[i++] = obj.getProject_id_fk();
-				}			
-				objsList = jdbcTemplate.query( qry,pValues, new BeanPropertyRowMapper<Design>(Design.class));	
-			}catch(Exception e){ 
-			throw new Exception(e);
-			}
-			return objsList;
+		    List<Design> objsList = null;
+		    try {
+		        String qry = "select distinct structure_id as structure_id_fk, structure_name from structure where 0=0 ";
+		        int arrSize = 0;
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_type_fk())) {
+		            qry = qry + " and structure_type_fk = ? ";
+		            arrSize++;
+		        }
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
+		            qry = qry + " and contract_id_fk = ? ";
+		            arrSize++;
+		        }
+		        Object[] pValues = new Object[arrSize];
+
+		        int i = 0;
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_type_fk())) {
+		            pValues[i++] = obj.getStructure_type_fk();
+		        }
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
+		            pValues[i++] = obj.getContract_id_fk();
+		        }
+		        objsList = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<Design>(Design.class));
+		    } catch (Exception e) {
+		        throw new Exception(e);
+		    }
+		    return objsList;
 		}
-	
+		
 		@Override
 		public List<Design> getDesignRevisions(Design obj) throws Exception {
 			List<Design> objsList = null;
@@ -3061,25 +3069,26 @@ public class DesignRepository implements IDesignRepo {
 	
 		@Override
 		public List<Design> getStructureTypesforDesign(Design obj) throws Exception {
-			List<Design> objsList = null;
-			try {
-				String qry ="select distinct structure_type_fk from structure where 0=0 ";
-				int arrSize = 0;
-				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
-					qry = qry + " and project_id_fk = ? ";
-					arrSize++;
-				}
-				Object[] pValues = new Object[arrSize];
-				
-				int i = 0;
-				if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
-					pValues[i++] = obj.getProject_id_fk();
-				}
-				objsList = jdbcTemplate.query( qry,pValues, new BeanPropertyRowMapper<Design>(Design.class));	
-			}catch(Exception e){ 
-			throw new Exception(e);
-			}
-			return objsList;
+		    List<Design> objsList = null;
+		    try {
+		        String qry = "select distinct structure_type_fk from structure where 0=0 ";
+		        System.out.println("DEBUG contract_id_fk received: [" + obj.getContract_id_fk() + "]");
+		        int arrSize = 0;
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
+		            qry = qry + " and contract_id_fk = ? ";
+		            arrSize++;
+		        }
+		        Object[] pValues = new Object[arrSize];
+
+		        int i = 0;
+		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
+		            pValues[i++] = obj.getContract_id_fk();
+		        }
+		        objsList = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<Design>(Design.class));
+		    } catch (Exception e) {
+		        throw new Exception(e);
+		    }
+		    return objsList;
 		}
 	
 		@Override

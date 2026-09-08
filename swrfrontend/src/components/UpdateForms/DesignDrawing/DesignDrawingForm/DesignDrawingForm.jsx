@@ -518,42 +518,62 @@ export default function DesignDrawingForm() {
 		});
 	};
 
-	// ✅ UPDATED: Fetch Structure Types when Project changes
-	const fetchStructureTypesForProject = async (projectId) => {
-		if (!projectId) {
-			// If no project selected, show all structure types
-			setStructureTypeOptions(allStructureTypes);
-			setValue("structure_type_fk", null);
-			setValue("structure_id_fk", null);
-			setStructureOptions(allStructures);
-			return;
-		}
+	const fetchStructureTypesForContract = async (contractId) => {
+	    if (!contractId) {
+	        setStructureTypeOptions(allStructureTypes);
+	        setValue("structure_type_fk", null);
+	        setValue("structure_id_fk", null);
+	        setStructureOptions(allStructures);
+	        return;
+	    }
+	    try {
+	        const response = await fetch(
+	            `${API_BASE_URL}/design/ajax/getStructureTypesforDesign`,
+	            {
+	                method: "POST",
+	                headers: { "Content-Type": "application/json" },
+	                body: JSON.stringify({ contract_id_fk: contractId }),
+	            }
+	        );
+	        const data = await response.json();
+	        const formattedTypes = data?.map((s) => ({
+	            value: s.structure_type_fk,
+	            label: s.structure_type_fk,
+	        })) || [];
+	        setStructureTypeOptions(formattedTypes);
+	        setValue("structure_type_fk", null);
+	        setValue("structure_id_fk", null);
+	        setStructureOptions([]);
+	    } catch (error) {
+	        console.error("Error fetching structure types:", error);
+	    }
+	};
 
-		try {
-			const response = await fetch(
-				`${API_BASE_URL}/design/ajax/getStructureTypesforDesign`,
-				{
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ project_id_fk: projectId }),
-				}
-			);
-
-			const data = await response.json();
-
-			const formattedTypes =
-				data?.map((s) => ({
-					value: s.structure_type_fk,
-					label: s.structure_type_fk,
-				})) || [];
-
-			setStructureTypeOptions(formattedTypes);
-			setValue("structure_type_fk", null);
-			setValue("structure_id_fk", null);
-			setStructureOptions([]); // Clear structures when project changes
-		} catch (error) {
-			console.error("Error fetching structure types:", error);
-		}
+	const fetchStructureIdsForContract = async (contractId, structureType) => {
+	    if (!contractId || !structureType) {
+	        setStructureOptions(allStructures);
+	        setValue("structure_id_fk", null);
+	        return;
+	    }
+	    try {
+	        const response = await fetch(
+	            `${API_BASE_URL}/design/ajax/getStructureIdsforDesign`,
+	            {
+	                method: "POST",
+	                headers: { "Content-Type": "application/json" },
+	                body: JSON.stringify({ contract_id_fk: contractId, structure_type_fk: structureType }),
+	            }
+	        );
+	        const data = await response.json();
+	        const formattedStructures = data?.map((s) => ({
+	            value: s.structure_id_fk,
+	            label: s.structure_name,
+	        })) || [];
+	        setStructureOptions(formattedStructures);
+	        setValue("structure_id_fk", null);
+	    } catch (error) {
+	        console.error("Error fetching structure IDs:", error);
+	    }
 	};
 
 	// ✅ UPDATED: Fetch Structure IDs when Structure Type changes
@@ -955,7 +975,6 @@ export default function DesignDrawingForm() {
 											onChange={(selected) => {
 												field.onChange(selected);
 												const projectId = selected?.value || "";
-												fetchStructureTypesForProject(projectId);
 												fetchContractsByProject(projectId);
 											}}
 										/>
@@ -983,33 +1002,57 @@ export default function DesignDrawingForm() {
 								/>
 								{errors.approving_railway && <span className="red">Required</span>}
 							</div>
-
-							{/* STRUCTURE TYPE */}
+							
+							{/* CONTRACT */}
 							<div className="form-field">
-								<label>Structure Type <span className="red">*</span></label>
-								<Controller
-									name="structure_type_fk"
-									control={control}
-									rules={{ required: true }}
-									render={({ field }) => (
-										<Select
-											{...field}
-											options={structureTypeOptions}
-											classNamePrefix="react-select"
-											placeholder="Select Value"
-											isSearchable
-											isClearable
-											onChange={(selected) => {
-												field.onChange(selected);
-												const projectId = watch("project_id_fk")?.value || "";
-												const structureType = selected?.value || "";
-												fetchStructureIdsForType(projectId, structureType);
-											}}
-										/>
-									)}
-								/>
-								{errors.structure_type_fk && <span className="red">Required</span>}
+							    <label>Contract</label>
+							    <Controller
+							        name="contract_id_fk"
+							        control={control}
+							        render={({ field }) => (
+							            <Select
+							                {...field}
+							                options={contractOptions}
+							                classNamePrefix="react-select"
+							                placeholder="Select"
+							                isSearchable
+							                isClearable
+							                onChange={(selected) => {
+							                    field.onChange(selected);
+							                    const contractId = selected?.value || "";
+							                    fetchStructureTypesForContract(contractId);
+							                }}
+							            />
+							        )}
+							    />
 							</div>
+
+						   {/* STRUCTURE TYPE */}
+						   <div className="form-field">
+						       <label>Structure Type <span className="red">*</span></label>
+						       <Controller
+						           name="structure_type_fk"
+						           control={control}
+						           rules={{ required: true }}
+						           render={({ field }) => (
+						               <Select
+						                   {...field}
+						                   options={structureTypeOptions}
+						                   classNamePrefix="react-select"
+						                   placeholder="Select Value"
+						                   isSearchable
+						                   isClearable
+						                   onChange={(selected) => {
+						                       field.onChange(selected);
+						                       const contractId = watch("contract_id_fk")?.value || "";
+						                       const structureType = selected?.value || "";
+						                       fetchStructureIdsForContract(contractId, structureType);
+						                   }}
+						               />
+						           )}
+						       />
+						       {errors.structure_type_fk && <span className="red">Required</span>}
+						   </div>
 
 							{/* STRUCTURE */}
 							<div className="form-field">
@@ -1039,25 +1082,6 @@ export default function DesignDrawingForm() {
 									{...register("component")}
 									type="text"
 									placeholder="Enter Component"
-								/>
-							</div>
-
-							{/* CONTRACT */}
-							<div className="form-field">
-								<label>Contract</label>
-								<Controller
-									name="contract_id_fk"
-									control={control}
-									render={({ field }) => (
-										<Select
-											{...field}
-											options={contractOptions}
-											classNamePrefix="react-select"
-											placeholder="Select"
-											isSearchable
-											isClearable
-										/>
-									)}
 								/>
 							</div>
 
@@ -1097,16 +1121,6 @@ export default function DesignDrawingForm() {
 									{...register("proof_consultant_contract_id_fk")}
 									type="text"
 									placeholder="Enter Proof Consultant"
-								/>
-							</div>
-
-							{/* 3PVC */}
-							<div className="form-field">
-								<label>3PVC</label>
-								<input
-									{...register("threepvc")}
-									type="text"
-									placeholder="Enter 3PVC"
 								/>
 							</div>
 
@@ -1209,7 +1223,7 @@ export default function DesignDrawingForm() {
 								<table className="table table-bordered align-middle">
 									<thead className="table-light">
 										<tr>
-											<th rowSpan={2} style={{ width: "150px" }}>Drawing No. <span className="red">*</span></th>
+											<th rowSpan={2} style={{ width: "150px" }}>Drawing No</th>
 											<th rowSpan={2} style={{ width: "160px", verticalAlign: "middle" }}>Stage</th>
 											<th colSpan={3} className="text-center">Submitted By</th>
 											<th colSpan={3} className="text-center">Submitted To</th>

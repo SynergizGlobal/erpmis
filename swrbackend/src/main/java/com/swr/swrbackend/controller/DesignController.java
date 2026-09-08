@@ -845,7 +845,7 @@ public class DesignController {
 	}
 
 	@PostMapping(value = "/add-design")
-	public String addDesign(@ModelAttribute Design obj, HttpSession session) {
+	public ResponseEntity<?> addDesign(@ModelAttribute Design obj, HttpSession session) {
 		// ModelAndView model = new ModelAndView();
 		try {
 			// String user_Id = (String) session.getAttribute("USER_ID");
@@ -881,18 +881,15 @@ public class DesignController {
 			obj.setRequired_date(DateParser.parse(obj.getRequired_date()));
 			obj.setSubmitted_date(DateParser.parse(obj.getSubmitted_date()));
 			String designid = designService.addDesign(obj);
-			/*
-			 * if(!StringUtils.isEmpty(designid)) { attributes.addFlashAttribute("success",
-			 * "Design "+designid+" Added Succesfully."); } else {
-			 * attributes.addFlashAttribute("error","Adding Design is failed. Try again.");
-			 * }
-			 */
-			return designid;
-		} catch (Exception e) {
-			// attributes.addFlashAttribute("error","Adding Design is failed. Try again.");
-			logger.error("addDesign : " + e.getMessage());
-		}
-		return null;
+			  if (designid != null) {
+		            return ResponseEntity.ok(designid);
+		        } else {
+		            return ResponseEntity.status(500).body("Adding Design failed.");
+		        }
+		    } catch (Exception e) {
+		        logger.error("addDesign : " + e.getMessage());
+		        return ResponseEntity.status(500).body("Adding Design failed: " + e.getMessage());
+		    }
 	}
 
 	@PostMapping(value = "/update-design")
