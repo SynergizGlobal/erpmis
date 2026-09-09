@@ -295,30 +295,243 @@
    ATTACHMENTS
 =========================== */
 
+.attachmentSection{
+    width:100%;
+    margin-top:4px;
+}
+
 .attachmentActions{
     display:flex;
-    gap:14px;
+    align-items:center;
+    gap:12px;
     flex-wrap:wrap;
 }
 
-.attachmentBtn{
+/* ===========================
+   ATTACH BUTTON
+=========================== */
+
+.attachButton,
+.repositoryButton{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+
+    min-height:42px;
+    padding:10px 16px;
+
+    border-radius:9px;
+
+    font-family:inherit;
+    font-size:13px;
+    font-weight:600;
+
+    cursor:pointer;
+
+    transition:
+        background .2s ease,
+        border-color .2s ease,
+        color .2s ease,
+        box-shadow .2s ease,
+        transform .15s ease;
+}
+
+/* SYSTEM FILE */
+
+.attachButton{
+    background:var(--accent-blue);
+    color:var(--white);
+    border:1px solid var(--accent-blue);
+}
+
+.attachButton svg{
+    color:var(--white);
+}
+
+.attachButton:hover{
+    background:var(--primary-blue);
+    border-color:var(--primary-blue);
+    box-shadow:0 3px 10px rgba(0,0,0,.10);
+}
+
+/* REPOSITORY */
+
+.repositoryButton{
+    background:var(--white);
+    color:var(--primary-text);
+    border:1px solid var(--borders-inputs);
+}
+
+.repositoryButton svg{
+    color:var(--accent-blue);
+}
+
+.repositoryButton:hover{
+    background:var(--background);
+    border-color:var(--accent-blue);
+    color:var(--accent-blue);
+    box-shadow:0 3px 10px rgba(0,0,0,.06);
+}
+
+/* CLICK */
+
+.attachButton:active,
+.repositoryButton:active{
+    transform:translateY(1px);
+}
+
+/* KEYBOARD FOCUS */
+
+.attachButton:focus-visible,
+.repositoryButton:focus-visible{
+    outline:none;
+    box-shadow:0 0 0 3px rgba(37,99,235,.15);
+}
+
+
+/* ===========================
+   ATTACHMENT LIST
+=========================== */
+
+.attachmentsList{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+
+    width:100%;
+    margin-top:12px;
+}
+
+
+/* ===========================
+   ATTACHMENT ITEM
+=========================== */
+
+.attachmentItem{
     display:flex;
     align-items:center;
     gap:10px;
-    padding:12px 18px;
-    border:1px dashed var(--accent-blue);
+
+    width:100%;
+    min-height:48px;
+
+    padding:8px 10px;
+
     background:var(--white);
-    color:var(--accent-blue);
-    border-radius:10px;
-    cursor:pointer;
-    font-size:14px;
-    font-weight:600;
-    transition:.25s;
+    border:1px solid var(--borders-cards);
+    border-radius:9px;
+
+    box-sizing:border-box;
+
+    transition:
+        border-color .2s ease,
+        background .2s ease,
+        box-shadow .2s ease;
 }
 
-.attachmentBtn:hover{
-    background:var(--accent-blue);
-    color:var(--white);
+.attachmentItem:hover{
+    border-color:var(--borders-inputs);
+    background:var(--background);
+    box-shadow:0 2px 8px rgba(0,0,0,.04);
+}
+
+
+/* ===========================
+   FILE ICON
+=========================== */
+
+.attachmentFileIcon{
+    width:32px;
+    height:32px;
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    flex-shrink:0;
+
+    border-radius:7px;
+
+    background:var(--background);
+    color:var(--accent-blue);
+}
+
+.attachmentFileIcon svg{
+    color:var(--accent-blue);
+}
+
+
+/* ===========================
+   FILE INFORMATION
+=========================== */
+
+.attachmentInfo{
+    flex:1;
+    min-width:0;
+
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+}
+
+.attachmentInfo span{
+    display:block;
+
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+
+    color:var(--primary-text);
+
+    font-size:13px;
+    font-weight:600;
+}
+
+.attachmentInfo small{
+    color:var(--secondary-text);
+    font-size:11px;
+}
+
+
+/* ===========================
+   REMOVE BUTTON
+=========================== */
+
+.removeAttachment{
+    width:30px;
+    height:30px;
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    flex-shrink:0;
+
+    padding:0;
+
+    border:none;
+    border-radius:7px;
+
+    background:transparent;
+    color:var(--secondary-text);
+
+    cursor:pointer;
+
+    transition:
+        background .2s ease,
+        color .2s ease;
+}
+
+.removeAttachment:hover{
+    background:#fee2e2;
+    color:#dc2626;
+}
+
+.removeAttachment:focus-visible{
+    outline:none;
+    background:#fee2e2;
+    color:#dc2626;
 }
 
 /* ===========================
@@ -635,7 +848,13 @@
     }
 
     .attachmentActions{
-        flex-direction:column;
+        flex-direction:row;
+        align-items:center;
+    }
+
+    .attachButton,
+    .repositoryButton{
+        width:auto;
     }
 
     .editorToolbar{

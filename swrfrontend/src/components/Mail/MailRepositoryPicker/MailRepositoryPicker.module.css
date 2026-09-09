@@ -1,0 +1,658 @@
+.container {
+  background-color: #fff;
+}
+/* MailRepositoryPicker.module.css */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+
+  z-index: 2000;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 20px;
+
+  background: rgba(15, 23, 42, 0.52);
+}
+
+.modal {
+  width: min(900px, 96vw);
+  height: min(680px, 90vh);
+
+  display: flex;
+  flex-direction: column;
+
+  background: var(--white);
+
+  border: 1px solid var(--borders-cards);
+  border-radius: 12px;
+
+  box-shadow:
+    0 25px 70px rgba(15, 23, 42, 0.22);
+
+  overflow: hidden;
+}
+
+/* ============================================================
+   HEADER
+============================================================ */
+
+.header {
+  padding: 16px 20px;
+
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+
+  border-bottom: 1px solid var(--borders-cards);
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+
+  color: var(--primary-blue);
+}
+
+.titleRow h3 {
+  margin: 0;
+
+  color: var(--primary-text);
+
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.header p {
+  margin: 4px 0 0 30px;
+
+  color: var(--secondary-text);
+
+  font-size: 12px;
+}
+
+.closeButton {
+  width: 34px;
+  height: 34px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0;
+
+  border: none;
+  border-radius: 6px;
+
+  background: transparent;
+  color: var(--secondary-text);
+
+  cursor: pointer;
+
+  transition: 0.2s ease;
+}
+
+.closeButton:hover {
+  background: var(--table-hover);
+  color: var(--railway-red);
+}
+
+/* ============================================================
+   BREADCRUMB
+============================================================ */
+
+.breadcrumb {
+  min-height: 42px;
+
+  padding: 0 18px;
+
+  display: flex;
+  align-items: center;
+  gap: 3px;
+
+  border-bottom: 1px solid var(--borders-cards);
+
+  background: var(--background);
+
+  overflow-x: auto;
+}
+
+.breadcrumbButton,
+.currentBreadcrumb {
+  min-height: 28px;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+
+  padding: 4px 7px;
+
+  border: none;
+  border-radius: 5px;
+
+  background: transparent;
+
+  font-size: 12px;
+
+  white-space: nowrap;
+
+  cursor: pointer;
+}
+
+.breadcrumbButton {
+  color: var(--secondary-blue);
+}
+
+.breadcrumbButton:hover {
+  background: var(--table-hover);
+  color: var(--primary-blue);
+}
+
+.currentBreadcrumb {
+  color: var(--primary-text);
+  font-weight: 600;
+  cursor: default;
+}
+
+.breadcrumb > svg {
+  flex-shrink: 0;
+  color: var(--secondary-text);
+}
+
+/* ============================================================
+   SEARCH
+============================================================ */
+
+.searchBox {
+  height: 38px;
+
+  margin: 12px 18px;
+
+  padding: 0 10px;
+
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  border: 1px solid var(--borders-inputs);
+  border-radius: 6px;
+
+  background: var(--white);
+
+  box-shadow: var(--shadows-cards);
+}
+
+.searchBox > svg {
+  flex-shrink: 0;
+  color: var(--secondary-text);
+}
+
+.searchBox input {
+  width: 100%;
+  height: 100%;
+
+  padding: 0;
+
+  border: none;
+  outline: none;
+
+  background: transparent;
+  color: var(--primary-text);
+
+  font-size: 12px;
+}
+
+.searchBox input::placeholder {
+  color: var(--secondary-text);
+}
+
+.searchBox button {
+  width: 25px;
+  height: 25px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0;
+
+  border: none;
+  border-radius: 4px;
+
+  background: transparent;
+  color: var(--secondary-text);
+
+  cursor: pointer;
+}
+
+.searchBox button:hover {
+  color: var(--railway-red);
+  background: rgba(193, 18, 31, 0.06);
+}
+
+/* ============================================================
+   CONTENT
+============================================================ */
+
+.content {
+  flex: 1;
+
+  min-height: 0;
+
+  padding: 0 18px 18px;
+
+  overflow-y: auto;
+}
+
+.loading {
+  min-height: 250px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  color: var(--secondary-text);
+
+  font-size: 13px;
+}
+
+.empty {
+  min-height: 250px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  text-align: center;
+
+  color: var(--secondary-text);
+}
+
+.empty svg {
+  margin-bottom: 12px;
+  color: var(--secondary-blue);
+}
+
+.empty strong {
+  color: var(--primary-text);
+  font-size: 14px;
+}
+
+.empty span {
+  margin-top: 5px;
+  font-size: 12px;
+}
+
+/* ============================================================
+   FILE GRID
+============================================================ */
+
+.grid {
+  display: grid;
+
+  grid-template-columns:
+    repeat(auto-fill, minmax(175px, 1fr));
+
+  gap: 12px;
+}
+
+/* ============================================================
+   FILE ITEM
+============================================================ */
+
+.item {
+  position: relative;
+
+  min-width: 0;
+
+  min-height: 145px;
+
+  padding: 15px;
+
+  display: flex;
+  flex-direction: column;
+
+  background: var(--white);
+
+  border: 1px solid var(--borders-cards);
+  border-radius: 8px;
+
+  cursor: pointer;
+
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.item:hover {
+  border-color: var(--inner-card-border);
+
+  background: var(--table-hover);
+
+  box-shadow:
+    0 7px 18px rgba(15, 23, 42, 0.07);
+
+  transform: translateY(-1px);
+}
+
+.item.selected {
+  border-color: var(--accent-blue);
+
+  background: var(--table-hover);
+
+  box-shadow:
+    0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+
+/* ============================================================
+   SELECTION CHECK
+============================================================ */
+
+.checkbox {
+  position: absolute;
+
+  top: 9px;
+  right: 9px;
+
+  width: 21px;
+  height: 21px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: 1px solid var(--borders-inputs);
+  border-radius: 5px;
+
+  background: var(--white);
+
+  color: var(--white);
+
+  transition: 0.18s ease;
+}
+
+.item.selected .checkbox {
+  background: var(--accent-blue);
+  border-color: var(--accent-blue);
+}
+
+/* ============================================================
+   ICON
+============================================================ */
+
+.icon {
+  width: 52px;
+  height: 52px;
+
+  margin-bottom: 13px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 8px;
+
+  background: var(--background);
+
+  color: var(--secondary-blue);
+
+  cursor: pointer;
+}
+
+.item:hover .icon,
+.item.selected .icon {
+  background: var(--white);
+}
+
+.icon svg {
+  color: var(--secondary-blue);
+}
+
+/* ============================================================
+   ITEM INFO
+============================================================ */
+
+.itemInfo {
+  min-width: 0;
+
+  padding-right: 24px;
+}
+
+.itemName {
+  overflow: hidden;
+
+  color: var(--primary-text);
+
+  font-size: 13px;
+  font-weight: 600;
+
+  line-height: 19px;
+
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.itemMeta {
+  margin-top: 4px;
+
+  color: var(--secondary-text);
+
+  font-size: 10px;
+}
+
+/* ============================================================
+   DOWNLOAD
+============================================================ */
+
+.downloadButton {
+  position: absolute;
+
+  right: 9px;
+  bottom: 9px;
+
+  width: 27px;
+  height: 27px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0;
+
+  border: none;
+  border-radius: 5px;
+
+  background: transparent;
+  color: var(--secondary-text);
+
+  cursor: pointer;
+
+  opacity: 0;
+
+  transition: 0.18s ease;
+}
+
+.item:hover .downloadButton {
+  opacity: 1;
+}
+
+.downloadButton:hover {
+  background: var(--white);
+  color: var(--primary-blue);
+}
+
+/* ============================================================
+   FOOTER
+============================================================ */
+
+.footer {
+  min-height: 58px;
+
+  padding: 10px 18px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 15px;
+
+  border-top: 1px solid var(--borders-cards);
+
+  background: var(--background);
+
+  color: var(--secondary-text);
+
+  font-size: 12px;
+}
+
+.footerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.attachButton,
+.cancelButton {
+  min-height: 36px;
+
+  padding: 0 14px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 6px;
+
+  border-radius: 6px;
+
+  font-size: 12px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition: 0.2s ease;
+}
+
+.cancelButton {
+  border: 1px solid var(--borders-inputs);
+
+  background: var(--white);
+
+  color: var(--secondary-text);
+}
+
+.cancelButton:hover {
+  background: var(--background);
+}
+
+.attachButton {
+  border: 1px solid var(--primary-blue);
+
+  background: var(--primary-blue);
+
+  color: var(--white);
+}
+
+.attachButton:hover:not(:disabled) {
+  background: var(--secondary-blue);
+  border-color: var(--secondary-blue);
+}
+
+.attachButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ============================================================
+   SCROLLBAR
+============================================================ */
+
+.content::-webkit-scrollbar,
+.breadcrumb::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.content::-webkit-scrollbar-track,
+.breadcrumb::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.content::-webkit-scrollbar-thumb,
+.breadcrumb::-webkit-scrollbar-thumb {
+  background: var(--borders-inputs);
+  border-radius: 10px;
+}
+
+.content::-webkit-scrollbar-thumb:hover,
+.breadcrumb::-webkit-scrollbar-thumb:hover {
+  background: var(--secondary-text);
+}
+
+/* ============================================================
+   RESPONSIVE
+============================================================ */
+
+@media (max-width: 700px) {
+
+  .overlay {
+    padding: 10px;
+  }
+
+  .modal {
+    width: 100%;
+    height: 94vh;
+  }
+
+  .header {
+    padding: 14px;
+  }
+
+  .breadcrumb {
+    padding: 0 12px;
+  }
+
+  .searchBox {
+    margin: 10px 12px;
+  }
+
+  .content {
+    padding: 0 12px 12px;
+  }
+
+  .grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .footer {
+    padding: 9px 12px;
+  }
+}
+
+@media (max-width: 450px) {
+
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .footerActions {
+    width: 100%;
+  }
+
+  .footerActions button {
+    flex: 1;
+  }
+}
