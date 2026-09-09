@@ -286,18 +286,130 @@ public class ChecklistDescriptionServiceIMPL {
 
     }
     
+//    public ChecklistResponseDTO getChecklistDesciptionDetails(
+//            String encloserName,
+//            String rfiDescription,
+//            Long rfiId,
+//            String dept) {
+//
+//        List<ChecklistProjection> allWithConditionalChecklistDescription =
+//                descriptionRepository.findAllChecklistDescriptionByName(encloserName);
+//
+//        List<Long> listOfCheckListIds = allWithConditionalChecklistDescription.stream()
+//                .map(ChecklistProjection::getChecklistId)
+//                .toList();
+//
+//        List<ChecklistDescription> allById =
+//                descriptionRepository.findAllById(listOfCheckListIds);
+//
+//        List<Long> checkListDescriptionIds =
+//                allById.stream()
+//                        .map(ChecklistDescription::getId)
+//                        .toList();
+//
+//        List<RFIChecklistItem> byChecklistDescription =
+//                checklistItemRepository.findByChecklistDescriptionAndRfi(
+//                        checkListDescriptionIds,
+//                        rfiId,
+//                        rfiDescription,
+//                        encloserName);
+//
+//        Optional<Integer> enggWorkStatusValue = Optional.empty();
+//        InspectionWorkFlowStatus enggWorkStatus = null;
+//
+//        if (!dept.equalsIgnoreCase("Engg")) {
+//            enggWorkStatusValue =
+//                    checklistItemRepository.getWorkStatusbyRfiIdAndUploadedby(
+//                            rfiId,
+//                            "Engg");
+//
+//            if (enggWorkStatusValue.isPresent()) {
+//                enggWorkStatus =
+//                        (enggWorkStatusValue.get() == 1)
+//                                ? InspectionWorkFlowStatus.SUBMITTED
+//                                : InspectionWorkFlowStatus.draft;
+//            }
+//        }
+//
+//        ChecklistResponseDTO response = new ChecklistResponseDTO();
+//
+//        response.setEnclosureName(encloserName);
+//        response.setRfiDescription(rfiDescription);
+//
+//        List<ChecklistItemsDTO> items = new ArrayList<>();
+//
+//        for (ChecklistDescription check : allById) {
+//
+//            ChecklistItemsDTO itemDto = new ChecklistItemsDTO();
+//
+//            itemDto.setChecklistDescId(check.getId());
+//            itemDto.setChecklistDescription(check.getChecklistDescription());
+//
+//            RFIChecklistItem matchedItem =
+//                    byChecklistDescription.stream()
+//                            .filter(item ->
+//                                    item.getChecklistDescription()
+//                                            .getId()
+//                                            .equals(check.getId()))
+//                            .findFirst()
+//                            .orElse(null);
+//
+//            if (matchedItem != null) {
+//
+//                response.setGradeOfConcrete(
+//                        matchedItem.getGradeOfConcrete());
+//
+//                itemDto.setContractorStatus(
+//                        matchedItem.getContractorStatus());
+//
+//                itemDto.setContractorRemarks(
+//                        matchedItem.getContractorRemark());
+//
+//                if (dept.equalsIgnoreCase("Engg")) {
+//
+//                    itemDto.setEngineerStatus(
+//                            matchedItem.getEngineerStatus());
+//
+//                    itemDto.setEngineerRemark(
+//                            matchedItem.getAeRemark());
+//
+//                } else if (enggWorkStatus ==
+//                        InspectionWorkFlowStatus.SUBMITTED) {
+//
+//                    itemDto.setEngineerStatus(
+//                            matchedItem.getEngineerStatus());
+//
+//                    itemDto.setEngineerRemark(
+//                            matchedItem.getAeRemark());
+//                }
+//            }
+//
+//            items.add(itemDto);
+//        }
+//
+//        response.setChecklistItems(items);
+//
+//        return response;
+//    }
+    
+    
     public ChecklistResponseDTO getChecklistDesciptionDetails(
             String encloserName,
             String rfiDescription,
-            Long rfiId,
-            String dept) {
+            Long rfiId) {
+
+        // ============================================================
+        // 1. Get checklist descriptions for this enclosure
+        // ============================================================
 
         List<ChecklistProjection> allWithConditionalChecklistDescription =
-                descriptionRepository.findAllChecklistDescriptionByName(encloserName);
+                descriptionRepository.findAllChecklistDescriptionByName(
+                        encloserName);
 
-        List<Long> listOfCheckListIds = allWithConditionalChecklistDescription.stream()
-                .map(ChecklistProjection::getChecklistId)
-                .toList();
+        List<Long> listOfCheckListIds =
+                allWithConditionalChecklistDescription.stream()
+                        .map(ChecklistProjection::getChecklistId)
+                        .toList();
 
         List<ChecklistDescription> allById =
                 descriptionRepository.findAllById(listOfCheckListIds);
@@ -307,6 +419,12 @@ public class ChecklistDescriptionServiceIMPL {
                         .map(ChecklistDescription::getId)
                         .toList();
 
+
+        // ============================================================
+        // 2. Get saved checklist data
+        //    NO DEPARTMENT RESTRICTION
+        // ============================================================
+
         List<RFIChecklistItem> byChecklistDescription =
                 checklistItemRepository.findByChecklistDescriptionAndRfi(
                         checkListDescriptionIds,
@@ -314,22 +432,10 @@ public class ChecklistDescriptionServiceIMPL {
                         rfiDescription,
                         encloserName);
 
-        Optional<Integer> enggWorkStatusValue = Optional.empty();
-        InspectionWorkFlowStatus enggWorkStatus = null;
 
-        if (!dept.equalsIgnoreCase("Engg")) {
-            enggWorkStatusValue =
-                    checklistItemRepository.getWorkStatusbyRfiIdAndUploadedby(
-                            rfiId,
-                            "Engg");
-
-            if (enggWorkStatusValue.isPresent()) {
-                enggWorkStatus =
-                        (enggWorkStatusValue.get() == 1)
-                                ? InspectionWorkFlowStatus.SUBMITTED
-                                : InspectionWorkFlowStatus.draft;
-            }
-        }
+        // ============================================================
+        // 3. Create response
+        // ============================================================
 
         ChecklistResponseDTO response = new ChecklistResponseDTO();
 
@@ -338,26 +444,46 @@ public class ChecklistDescriptionServiceIMPL {
 
         List<ChecklistItemsDTO> items = new ArrayList<>();
 
+
+        // ============================================================
+        // 4. Populate checklist items
+        // ============================================================
+
         for (ChecklistDescription check : allById) {
 
             ChecklistItemsDTO itemDto = new ChecklistItemsDTO();
 
             itemDto.setChecklistDescId(check.getId());
-            itemDto.setChecklistDescription(check.getChecklistDescription());
 
+            itemDto.setChecklistDescription(
+                    check.getChecklistDescription());
+
+
+            // Find saved checklist record
             RFIChecklistItem matchedItem =
                     byChecklistDescription.stream()
                             .filter(item ->
-                                    item.getChecklistDescription()
+                                    item.getChecklistDescription() != null
+                                    && item.getChecklistDescription()
                                             .getId()
                                             .equals(check.getId()))
                             .findFirst()
                             .orElse(null);
 
+
             if (matchedItem != null) {
+
+                // ====================================================
+                // Grade
+                // ====================================================
 
                 response.setGradeOfConcrete(
                         matchedItem.getGradeOfConcrete());
+
+
+                // ====================================================
+                // Contractor data
+                // ====================================================
 
                 itemDto.setContractorStatus(
                         matchedItem.getContractorStatus());
@@ -365,27 +491,26 @@ public class ChecklistDescriptionServiceIMPL {
                 itemDto.setContractorRemarks(
                         matchedItem.getContractorRemark());
 
-                if (dept.equalsIgnoreCase("Engg")) {
 
-                    itemDto.setEngineerStatus(
-                            matchedItem.getEngineerStatus());
+                // ====================================================
+                // Engineer data
+                // ====================================================
 
-                    itemDto.setEngineerRemark(
-                            matchedItem.getAeRemark());
+                itemDto.setEngineerStatus(
+                        matchedItem.getEngineerStatus());
 
-                } else if (enggWorkStatus ==
-                        InspectionWorkFlowStatus.SUBMITTED) {
-
-                    itemDto.setEngineerStatus(
-                            matchedItem.getEngineerStatus());
-
-                    itemDto.setEngineerRemark(
-                            matchedItem.getAeRemark());
-                }
+                itemDto.setEngineerRemark(
+                        matchedItem.getAeRemark());
             }
+
 
             items.add(itemDto);
         }
+
+
+        // ============================================================
+        // 5. Set checklist items
+        // ============================================================
 
         response.setChecklistItems(items);
 
