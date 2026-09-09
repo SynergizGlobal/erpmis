@@ -4719,7 +4719,6 @@ const parseServerDateTime = (str) => {
 //    }
 //};
 
-
 const handleSubmitInspection = async () => {
 
     // ========================================================
@@ -4747,7 +4746,6 @@ const handleSubmitInspection = async () => {
 
     // ========================================================
     // UPLOADED BY
-    //
     // Contractor -> CON
     // Engineer   -> ENGG
     // ========================================================
@@ -4756,6 +4754,18 @@ const handleSubmitInspection = async () => {
         isEngg
             ? "ENGG"
             : "CON";
+
+    // ========================================================
+    // RFI REQUIRED CHECK
+    // ========================================================
+
+    const rfiRequired =
+        String(isRfiRequired ?? "")
+            .trim()
+            .toLowerCase();
+
+    const isRfiNotRequired =
+        rfiRequired === "no";
 
     // ========================================================
     // RECTIFICATION
@@ -4869,19 +4879,18 @@ const handleSubmitInspection = async () => {
     // ========================================================
     // ENCLOSURES
     //
-    // Required for both Contractor and Engineer,
-    // except Engineer rectification flow.
+    // Only validate when RFI is required.
     // ========================================================
 
-	if (
-	    String(isRfiRequired).trim().toLowerCase() !== "no" &&
-	    (isCon || !isReturningForRectification) &&
-	    !validateEnclosures()
-	) {
-	    return;
-	}
-	
-	
+    if (
+        !isRfiNotRequired &&
+        String(isRfiRequired).trim().toLowerCase() !== "no" &&
+        (isCon || !isReturningForRectification) &&
+        !validateEnclosures()
+    ) {
+
+        return;
+    }
 
     // ========================================================
     // PREVENT DOUBLE SUBMISSION
@@ -4912,9 +4921,14 @@ const handleSubmitInspection = async () => {
 
     // ========================================================
     // CONTRACTOR CHECKLIST VALIDATION
+    //
+    // Only relevant when RFI is required.
     // ========================================================
 
-    if (isCon) {
+    if (
+        isCon &&
+        !isRfiNotRequired
+    ) {
 
         const hasNo =
             Object.values(
@@ -4946,10 +4960,13 @@ const handleSubmitInspection = async () => {
 
     // ========================================================
     // ENGINEER CHECKLIST CONFLICT
+    //
+    // Only check checklist when RFI is required.
     // ========================================================
 
     if (
         isEngg &&
+        !isRfiNotRequired &&
         !isReturningForRectification
     ) {
 
@@ -5073,13 +5090,6 @@ const handleSubmitInspection = async () => {
             rfiId:
                 rfiData.id,
 
-            // ====================================================
-            // PERMISSION-BASED UPLOADER
-            //
-            // Contractor -> CON
-            // Engineer   -> ENGG
-            // ====================================================
-
             uploadedBy:
                 uploadedBy,
 
@@ -5154,7 +5164,6 @@ const handleSubmitInspection = async () => {
                     ),
 
             supportingDescriptions:
-
                 supportingDescriptions,
 
             inspectionMode:
@@ -5174,6 +5183,16 @@ const handleSubmitInspection = async () => {
         console.log(
             "Uploaded By:",
             uploadedBy
+        );
+
+        console.log(
+            "isRfiRequired:",
+            isRfiRequired
+        );
+
+        console.log(
+            "RFI PDF Required:",
+            !isRfiNotRequired
         );
 
         console.log(
@@ -5228,7 +5247,144 @@ const handleSubmitInspection = async () => {
         }
 
         // ========================================================
+        // ========================================================
+        // RFI NOT REQUIRED
+        //
+        // IMPORTANT:
+        // NO PDF GENERATION
+        // NO PDF UPLOAD
+        // NO STAMP
+        //
+        // ONLY /rfi/finalSubmit
+        // ========================================================
+        // ========================================================
+
+        if (isRfiNotRequired) {
+
+            console.log(
+                "RFI Required = NO"
+            );
+
+            console.log(
+                "Skipping PDF generation, PDF upload and stamping."
+            );
+
+            setStepStatus(
+                "pdf",
+                "done"
+            );
+
+            setStepStatus(
+                "upload",
+                "done"
+            );
+
+            setStepStatus(
+                "stamp",
+                "done"
+            );
+
+            setStepStatus(
+                "final",
+                "active"
+            );
+
+            let finalRes;
+
+            try {
+
+                finalRes =
+                    await fetchWithTimeout(
+                        `${API_BASE_URL}/rfi/finalSubmit`,
+                        {
+                            method: "POST",
+                            body: formData,
+                            credentials: "include"
+                        }
+                    );
+
+            } catch (err) {
+
+                setStepStatus(
+                    "final",
+                    "error"
+                );
+
+                if (
+                    err.isSessionExpired
+                ) {
+
+                    failSubmitModal(
+                        "Session",
+                        "Your session expired during submission. Please log in again."
+                    );
+
+                } else if (
+                    err.isNetworkError
+                ) {
+
+                    failSubmitModal(
+                        "Final submit",
+                        "Poor internet connection. Please retry."
+                    );
+
+                } else {
+
+                    failSubmitModal(
+                        "Final submit",
+                        `Final submit error: ${err.message}`
+                    );
+                }
+
+                setIsSubmitting(false);
+
+                return;
+            }
+
+            if (!finalRes.ok) {
+
+                const errText =
+                    await finalRes
+                        .text()
+                        .catch(
+                            () => ""
+                        );
+
+                setStepStatus(
+                    "final",
+                    "error"
+                );
+
+                failSubmitModal(
+                    "Final submit",
+                    `Final submit failed: ${errText || finalRes.status}`
+                );
+
+                setIsSubmitting(false);
+
+                return;
+            }
+
+            setStepStatus(
+                "final",
+                "done"
+            );
+
+            finishSubmitModal();
+
+            setIsSubmitting(false);
+
+            navigate(
+                "/rfi/inspection"
+            );
+
+            return;
+        }
+
+        // ========================================================
         // ENGINEER RECTIFICATION FLOW
+        //
+        // This flow already skips PDF/upload/stamp.
         // ========================================================
 
         if (
@@ -5336,11 +5492,17 @@ const handleSubmitInspection = async () => {
 
             setIsSubmitting(false);
 
+            navigate(
+                "/rfi/inspection"
+            );
+
             return;
         }
 
         // ========================================================
         // FULL FLOW
+        //
+        // RFI REQUIRED = YES
         //
         // Generate PDF
         // -> Upload PDF
@@ -5480,188 +5642,207 @@ const handleSubmitInspection = async () => {
                 }
             );
 
- 
-			// ========================================================
-			// EXISTING SUPPORTING DOCUMENTS
-			// CONTRACTOR + ENGINEER
-			// ========================================================
+        // ========================================================
+        // EXISTING SUPPORTING DOCUMENTS
+        // CONTRACTOR + ENGINEER
+        // ========================================================
 
-			let contractorSupportingDocs = [];
-			let engineerSupportingDocs = [];
+        let contractorSupportingDocs = [];
+        let engineerSupportingDocs = [];
 
-			// ========================================================
-			// PARSE CONTRACTOR SUPPORTING DOCUMENTS
-			// ========================================================
+        // ========================================================
+        // PARSE CONTRACTOR SUPPORTING DOCUMENTS
+        // ========================================================
 
-			try {
-			    if (rfiData?.conSupDocs) {
+        try {
 
-			        contractorSupportingDocs =
-			            typeof rfiData.conSupDocs === "string"
-			                ? JSON.parse(rfiData.conSupDocs)
-			                : rfiData.conSupDocs;
+            if (
+                rfiData?.conSupDocs
+            ) {
 
-			        if (!Array.isArray(contractorSupportingDocs)) {
-			            contractorSupportingDocs = [];
-			        }
-			    }
-			} catch (err) {
+                contractorSupportingDocs =
+                    typeof rfiData.conSupDocs === "string"
+                        ? JSON.parse(
+                            rfiData.conSupDocs
+                        )
+                        : rfiData.conSupDocs;
 
-			    console.error(
-			        "Failed to parse contractor supporting documents:",
-			        err
-			    );
+                if (
+                    !Array.isArray(
+                        contractorSupportingDocs
+                    )
+                ) {
 
-			    contractorSupportingDocs = [];
-			}
+                    contractorSupportingDocs =
+                        [];
+                }
+            }
 
-			// ========================================================
-			// PARSE ENGINEER SUPPORTING DOCUMENTS
-			// ========================================================
+        } catch (err) {
 
-			try {
-			    if (rfiData?.enggSupDocs) {
+            console.error(
+                "Failed to parse contractor supporting documents:",
+                err
+            );
 
-			        engineerSupportingDocs =
-			            typeof rfiData.enggSupDocs === "string"
-			                ? JSON.parse(rfiData.enggSupDocs)
-			                : rfiData.enggSupDocs;
+            contractorSupportingDocs =
+                [];
+        }
 
-			        if (!Array.isArray(engineerSupportingDocs)) {
-			            engineerSupportingDocs = [];
-			        }
-			    }
-			} catch (err) {
+        // ========================================================
+        // PARSE ENGINEER SUPPORTING DOCUMENTS
+        // ========================================================
 
-			    console.error(
-			        "Failed to parse engineer supporting documents:",
-			        err
-			    );
+        try {
 
-			    engineerSupportingDocs = [];
-			}
+            if (
+                rfiData?.enggSupDocs
+            ) {
 
-			// ========================================================
-			// EXISTING DB FILES - CONTRACTOR
-			// ========================================================
+                engineerSupportingDocs =
+                    typeof rfiData.enggSupDocs === "string"
+                        ? JSON.parse(
+                            rfiData.enggSupDocs
+                        )
+                        : rfiData.enggSupDocs;
 
-			const contractorSupportingDocsForPdf =
-			    contractorSupportingDocs
-			        .filter(
-			            (doc) =>
-			                doc?.filePath
-			        )
-			        .map(
-			            (doc) => ({
+                if (
+                    !Array.isArray(
+                        engineerSupportingDocs
+                    )
+                ) {
 
-			                file:
-			                    `${API_BASE_URL}/rfi/supporting-docs?fileName=${encodeURIComponent(
-			                        doc.filePath
-			                    )}`,
+                    engineerSupportingDocs =
+                        [];
+                }
+            }
 
-			                description:
-			                    doc.documentsDescription || "",
+        } catch (err) {
 
-			                fileName:
-			                    doc.filePath,
+            console.error(
+                "Failed to parse engineer supporting documents:",
+                err
+            );
 
-			                uploadedBy:
-			                    "CON",
+            engineerSupportingDocs =
+                [];
+        }
 
-			                source:
-			                    "DB"
-			            })
-			        );
+        // ========================================================
+        // EXISTING DB FILES - CONTRACTOR
+        // ========================================================
 
-			// ========================================================
-			// EXISTING DB FILES - ENGINEER
-			// ========================================================
+        const contractorSupportingDocsForPdf =
+            contractorSupportingDocs
+                .filter(
+                    (doc) =>
+                        doc?.filePath
+                )
+                .map(
+                    (doc) => ({
 
-			const engineerSupportingDocsForPdf =
-			    engineerSupportingDocs
-			        .filter(
-			            (doc) =>
-			                doc?.filePath
-			        )
-			        .map(
-			            (doc) => ({
+                        file:
+                            `${API_BASE_URL}/rfi/supporting-docs?fileName=${encodeURIComponent(
+                                doc.filePath
+                            )}`,
 
-			                file:
-			                    `${API_BASE_URL}/rfi/supporting-docs?fileName=${encodeURIComponent(
-			                        doc.filePath
-			                    )}`,
+                        description:
+                            doc.documentsDescription || "",
 
-			                description:
-			                    doc.documentsDescription || "",
+                        fileName:
+                            doc.filePath,
 
-			                fileName:
-			                    doc.filePath,
+                        uploadedBy:
+                            "CON",
 
-			                uploadedBy:
-			                    "ENGG",
+                        source:
+                            "DB"
 
-			                source:
-			                    "DB"
-			            })
-			        );
+                    })
+                );
 
-			// ========================================================
-			// NEWLY SELECTED FORM FILES
-			// ========================================================
+        // ========================================================
+        // EXISTING DB FILES - ENGINEER
+        // ========================================================
 
-			const newSupportingDocsForPdf =
-			    (
-			        supportingDocs || []
-			    )
-			        .filter(
-			            (doc) =>
-			                doc?.file
-			        )
-			        .map(
-			            (doc) => ({
+        const engineerSupportingDocsForPdf =
+            engineerSupportingDocs
+                .filter(
+                    (doc) =>
+                        doc?.filePath
+                )
+                .map(
+                    (doc) => ({
 
-			                file:
-			                    doc.file,
+                        file:
+                            `${API_BASE_URL}/rfi/supporting-docs?fileName=${encodeURIComponent(
+                                doc.filePath
+                            )}`,
 
-			                description:
-			                    doc.description || "",
+                        description:
+                            doc.documentsDescription || "",
 
-			                fileName:
-			                    doc.file?.name || "",
+                        fileName:
+                            doc.filePath,
 
-			                uploadedBy:
-			                    uploadedBy,
+                        uploadedBy:
+                            "ENGG",
 
-			                source:
-			                    "FORM"
-			            })
-			        );
+                        source:
+                            "DB"
 
-			// ========================================================
-			// MERGE ALL SUPPORTING FILES
-			//
-			// Contractor DB
-			// + Engineer DB
-			// + Newly selected files
-			// ========================================================
+                    })
+                );
 
-			const supportingDocsForPdf = [
+        // ========================================================
+        // NEWLY SELECTED FORM FILES
+        // ========================================================
 
-			    ...contractorSupportingDocsForPdf,
+        const newSupportingDocsForPdf =
+            (
+                supportingDocs || []
+            )
+                .filter(
+                    (doc) =>
+                        doc?.file
+                )
+                .map(
+                    (doc) => ({
 
-			    ...engineerSupportingDocsForPdf,
+                        file:
+                            doc.file,
 
-			    ...newSupportingDocsForPdf
+                        description:
+                            doc.description || "",
 
-			].filter(
-			    (doc) =>
-			        doc?.file
-			);
+                        fileName:
+                            doc.file?.name || "",
 
-		
-			
-			
-			
+                        uploadedBy:
+                            uploadedBy,
+
+                        source:
+                            "FORM"
+
+                    })
+                );
+
+        // ========================================================
+        // MERGE ALL SUPPORTING FILES
+        // ========================================================
+
+        const supportingDocsForPdf = [
+
+            ...contractorSupportingDocsForPdf,
+
+            ...engineerSupportingDocsForPdf,
+
+            ...newSupportingDocsForPdf
+
+        ].filter(
+            (doc) =>
+                doc?.file
+        );
 
         // ========================================================
         // ATTACHMENTS
@@ -6171,7 +6352,6 @@ const handleSubmitInspection = async () => {
                 rfiData?.id
             );
 
-            // Explicitly send uploader role
             pdfFormData.append(
                 "uploadedBy",
                 "CON"
@@ -6471,7 +6651,6 @@ const handleSubmitInspection = async () => {
                 rfiData?.id
             );
 
-            // Explicitly send uploader role
             pdfFormData.append(
                 "uploadedBy",
                 "ENGG"
@@ -9944,7 +10123,10 @@ const handleSubmitInspection = async () => {
 									onCancel={() => setShowCamera(false)}
 								/>
 							</div>
-						)}{submitModal.open && (
+						)}
+						
+						
+						{submitModal.open && (
 							<div style={{
 								position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)",
 								display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000
@@ -9960,50 +10142,37 @@ const handleSubmitInspection = async () => {
 												Please do not close or refresh this window until submission completes.
 											</p>
 											<div className="submission-steps">
-
-											    {submitModal.steps.map((s, index) => (
-
+											    {(String(isRfiRequired ?? "").trim().toLowerCase() === "no"
+											        ? submitModal.steps.filter((s) => s.key === "final")
+											        : submitModal.steps
+											    ).map((s, index, steps) => (
 											        <div
 											            key={s.key}
 											            className={`step-item ${s.status}`}
 											        >
-
-											            {index !== submitModal.steps.length - 1 && (
+											            {index !== steps.length - 1 && (
 											                <div className="step-line"></div>
 											            )}
 
 											            <div className="step-icon">
-
 											                {s.status === "done" && "✓"}
-
 											                {s.status === "error" && "✕"}
-
 											            </div>
 
 											            <div className="step-text">
-
 											                <div className="step-title">
 											                    {s.label}
 											                </div>
 
 											                <div className="step-status">
-
 											                    {s.status === "done" && "Completed"}
-
 											                    {s.status === "active" && "Processing..."}
-
 											                    {s.status === "pending" && "Waiting"}
-
 											                    {s.status === "error" && "Failed"}
-
 											                </div>
-
 											            </div>
-
 											        </div>
-
 											    ))}
-
 											</div>
 										</>
 									)}

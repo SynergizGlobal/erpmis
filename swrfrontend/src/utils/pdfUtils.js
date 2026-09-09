@@ -570,51 +570,51 @@ export async function generateInspectionPdf(rfiData) {
 	doc.rect(40, 328, 510, 40);
 	doc.text(rfiDescription, 45, 343, { maxWidth: 500 });
 
-	// Enclosure Dynamic Places
-
-	doc.setFont("helvetica", "bold").setFontSize(11);
-
-	doc.text("Enclosures:", 40, 390);
-
-	const dynamicEnclosures = [
-	    ...new Set(
-	        (enclosuresData || [])
-	            .map(e => String(e?.enclosure || "").trim())
-	            .filter(Boolean)
-	    )
-	];
-
-	doc.setFont("helvetica", "normal").setFontSize(10);
-
-	// Layout config
-	const startX = 60;
-	const startY = 405;
-	const colWidth = 160;
-	const rowHeight = 22;
-	const columns = 3;
-
-	// Draw checkboxes and distinct enclosure names
-	dynamicEnclosures.forEach((item, i) => {
-	    const col = i % columns;
-	    const row = Math.floor(i / columns);
-	    const x = startX + col * colWidth;
-	    const y = startY + row * rowHeight;
-
-	    // Checkbox
-	    doc.rect(x, y - 8, 8, 8);
-
-	    // Auto tick
-	    doc.setLineWidth(1.2);
-	    doc.line(x + 1.5, y - 4, x + 3.5, y - 1.5);
-	    doc.line(x + 3.5, y - 1.5, x + 7, y - 7);
-	    doc.setLineWidth(1);
-
-	    // Label
-	    doc.text(`${i + 1}) ${item}`, x + 12, y - 1.5, {
-	        maxWidth: colWidth - 20
-	    });
-	});
-
+//	// Enclosure Dynamic Places
+//
+//	doc.setFont("helvetica", "bold").setFontSize(11);
+//
+//	doc.text("Enclosures:", 40, 390);
+//
+//	const dynamicEnclosures = [
+//	    ...new Set(
+//	        (enclosuresData || [])
+//	            .map(e => String(e?.enclosure || "").trim())
+//	            .filter(Boolean)
+//	    )
+//	];
+//
+//	doc.setFont("helvetica", "normal").setFontSize(10);
+//
+//	// Layout config
+//	const startX = 60;
+//	const startY = 405;
+//	const colWidth = 160;
+//	const rowHeight = 22;
+//	const columns = 3;
+//
+//	// Draw checkboxes and distinct enclosure names
+//	dynamicEnclosures.forEach((item, i) => {
+//	    const col = i % columns;
+//	    const row = Math.floor(i / columns);
+//	    const x = startX + col * colWidth;
+//	    const y = startY + row * rowHeight;
+//
+//	    // Checkbox
+//	    doc.rect(x, y - 8, 8, 8);
+//
+//	    // Auto tick
+//	    doc.setLineWidth(1.2);
+//	    doc.line(x + 1.5, y - 4, x + 3.5, y - 1.5);
+//	    doc.line(x + 3.5, y - 1.5, x + 7, y - 7);
+//	    doc.setLineWidth(1);
+//
+//	    // Label
+//	    doc.text(`${i + 1}) ${item}`, x + 12, y - 1.5, {
+//	        maxWidth: colWidth - 20
+//	    });
+//	});
+//
 
 
 	// ==============================
@@ -728,6 +728,89 @@ export async function generateInspectionPdf(rfiData) {
 	y += 15; // space before next section
 
 
+	/* ================= ENCLOSURES ================= */
+
+	doc.setFont("helvetica", "bold").setFontSize(11);
+
+	doc.text("Enclosures:", 40, y);
+
+	y += 20;
+
+	const dynamicEnclosures = [
+	    ...new Set(
+	        (enclosuresData || [])
+	            .map(e => String(e?.enclosure || "").trim())
+	            .filter(Boolean)
+	    )
+	];
+
+	doc.setFont("helvetica", "normal").setFontSize(10);
+
+	// Layout
+	const enclosureStartX = 60;
+	const enclosureColWidth = 160;
+	const enclosureRowHeight = 22;
+	const enclosureColumns = 3;
+
+	dynamicEnclosures.forEach((item, i) => {
+
+	    const col = i % enclosureColumns;
+	    const row = Math.floor(i / enclosureColumns);
+
+	    const x =
+	        enclosureStartX +
+	        col * enclosureColWidth;
+
+	    const enclosureY =
+	        y +
+	        row * enclosureRowHeight;
+
+	    // Checkbox
+	    doc.rect(
+	        x,
+	        enclosureY - 8,
+	        8,
+	        8
+	    );
+
+	    // Tick
+	    doc.setLineWidth(1.2);
+
+	    doc.line(
+	        x + 1.5,
+	        enclosureY - 4,
+	        x + 3.5,
+	        enclosureY - 1.5
+	    );
+
+	    doc.line(
+	        x + 3.5,
+	        enclosureY - 1.5,
+	        x + 7,
+	        enclosureY - 7
+	    );
+
+	    doc.setLineWidth(1);
+
+	    // Enclosure name
+	    doc.text(
+	        `${i + 1}) ${item}`,
+	        x + 12,
+	        enclosureY - 1.5,
+	        {
+	            maxWidth: enclosureColWidth - 20
+	        }
+	    );
+	});
+
+	// Move Y below enclosure list
+	const enclosureRows = Math.ceil(
+	    dynamicEnclosures.length / enclosureColumns
+	);
+
+	y += enclosureRows * enclosureRowHeight + 10;
+	
+	y += 15; // space before next section
 
 
 
