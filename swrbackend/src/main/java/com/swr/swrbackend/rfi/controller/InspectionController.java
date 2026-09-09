@@ -569,21 +569,39 @@ public class InspectionController {
 		return ResponseEntity.ok(dto);
 	}
 
-	@PostMapping(value = "/rfi/saveChecklist", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-	public ResponseEntity<String> saveChecklist(HttpSession session, @RequestPart("data") String checklistJson) {
-		String deptFk = (String) session.getAttribute("departmentFk");
-		try {
-			ObjectMapper mapper = new ObjectMapper();
+	@PostMapping(
+		    value = "/rfi/saveChecklist",
+		    consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+		)
+		public ResponseEntity<String> saveChecklist(
+		        @RequestPart("data") String checklistJson) {
 
-			RFIInspectionChecklistDTO dto = mapper.readValue(checklistJson, RFIInspectionChecklistDTO.class);
+		    try {
 
-			checklistService.saveChecklistWithFiles(dto, deptFk);
-			return ResponseEntity.ok("Checklist saved successfully");
-		} catch (Exception e) {
-			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-					.body("Failed to save checklist: " + e.getMessage());
+		        ObjectMapper mapper = new ObjectMapper();
+
+		        RFIInspectionChecklistDTO dto =
+		                mapper.readValue(
+		                        checklistJson,
+		                        RFIInspectionChecklistDTO.class
+		                );
+
+		        checklistService.saveChecklistWithFiles(dto);
+
+		        return ResponseEntity.ok(
+		                "Checklist saved successfully"
+		        );
+
+		    } catch (Exception e) {
+
+		        return ResponseEntity
+		                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+		                .body(
+		                        "Failed to save checklist: " +
+		                        e.getMessage()
+		                );
+		    }
 		}
-	}
 
 	@GetMapping("/rfi/downloadSiteImagesPdf")
 	public ResponseEntity<byte[]> downloadSiteImagesPdf(@RequestParam Long id, @RequestParam String uploadedBy)

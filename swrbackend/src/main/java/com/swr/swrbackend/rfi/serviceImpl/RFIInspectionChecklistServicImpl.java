@@ -35,63 +35,180 @@ public class RFIInspectionChecklistServicImpl implements RFIInspectionChecklistS
 
     
     
-	@Override
+    @Override
     @Transactional
-	public void saveChecklistWithFiles(RFIInspectionChecklistDTO dto,String deptFk)  {
-		
-	
+    public void saveChecklistWithFiles(
+            RFIInspectionChecklistDTO dto) {
 
-	    // Fetch the RFIInspectionDetails using the ID
-	    RFI inspection = rfiRepository.findById(dto.getRfiId())
-	            .orElseThrow(() -> new RuntimeException("Invalid inspection ID: " + dto.getRfiId()));
+        // ========================================================
+        // VALIDATE UPLOADED BY
+        // ========================================================
 
-	    if (dto.getChecklistRows() != null) {
-	        for (ChecklistRowDTO row : dto.getChecklistRows()) {
+        String uploadedBy = dto.getUploadedBy();
 
-	            ChecklistDescription description = null;
-	            if (row.getChecklistDescriptionId() != null) {
-	                description = checklistDescriptionRepo.findById(row.getChecklistDescriptionId())
-	                        .orElseThrow(() -> new RuntimeException(
-	                                "Invalid checklist description id: " + row.getChecklistDescriptionId()));
-	            }
+        if (uploadedBy == null ||
+                (
+                    !"CON".equalsIgnoreCase(uploadedBy) &&
+                    !"ENGG".equalsIgnoreCase(uploadedBy)
+                )) {
 
-	            // 🔎 Check if record exists
-	            Optional<RFIChecklistItem> existing =
-	            	    checklistRepository
-	            	        .findByRfiAndEnclosureNameAndRfiDescriptionAndChecklistDescription(
-	            	            inspection,
-	            	            dto.getEnclosureName(),
-	            	            dto.getRfiDescription(),
-	            	            description
-	            	        );
+            throw new RuntimeException(
+                    "Invalid uploadedBy. Allowed values are CON or ENGG."
+            );
+        }
 
-	            RFIChecklistItem checklist;
-	            if (existing.isPresent()) {
-	                // ✅ Update existing
-	                checklist = existing.get();
-	            } else {
-	                // ➕ Create new
-	                checklist = new RFIChecklistItem();
-	                checklist.setRfi(inspection);
-	                checklist.setEnclosureIdFk(dto.getEnclosureId());
-	                checklist.setEnclosureName(dto.getEnclosureName());
-	                checklist.setRfiDescriptionIdFk(dto.getRfiDescriptionId());
-	                checklist.setRfiDescription(dto.getRfiDescription());
-	                checklist.setUploadedby(deptFk);
-	                checklist.setChecklistDescription(description);
-	            }
+        // Normalize value before saving
+        uploadedBy = uploadedBy.toUpperCase();
 
-	            // Update fields
-	            checklist.setGradeOfConcrete(dto.getGradeOfConcrete());
-	            checklist.setContractorStatus(row.getContractorStatus());
-	            checklist.setEngineerStatus(row.getEngineerStatus());
-	            checklist.setContractorRemark(row.getContractorRemark());
-	            checklist.setAeRemark(row.getAeRemark());
+        // ========================================================
+        // FETCH RFI INSPECTION
+        // ========================================================
 
-	            checklistRepository.save(checklist);
-	        }
-	    }
-	}
+        RFI inspection =
+                rfiRepository.findById(dto.getRfiId())
+                        .orElseThrow(
+                                () -> new RuntimeException(
+                                        "Invalid inspection ID: " +
+                                        dto.getRfiId()
+                                )
+                        );
+
+        // ========================================================
+        // SAVE CHECKLIST ROWS
+        // ========================================================
+
+        if (dto.getChecklistRows() == null) {
+            return;
+        }
+
+        for (ChecklistRowDTO row : dto.getChecklistRows()) {
+
+            // ====================================================
+            // CHECKLIST DESCRIPTION
+            // ====================================================
+
+            ChecklistDescription description = null;
+
+            if (row.getChecklistDescriptionId() != null) {
+
+                description =
+                        checklistDescriptionRepo
+                                .findById(
+                                        row.getChecklistDescriptionId()
+                                )
+                                .orElseThrow(
+                                        () -> new RuntimeException(
+                                                "Invalid checklist description id: " +
+                                                row.getChecklistDescriptionId()
+                                        )
+                                );
+            }
+
+            // ====================================================
+            // CHECK IF CHECKLIST ALREADY EXISTS
+            // ====================================================
+
+            Optional<RFIChecklistItem> existing =
+                    checklistRepository
+                            .findByRfiAndEnclosureNameAndRfiDescriptionAndChecklistDescription(
+                                    inspection,
+                                    dto.getEnclosureName(),
+                                    dto.getRfiDescription(),
+                                    description
+                            );
+
+            RFIChecklistItem checklist;
+
+            // ====================================================
+            // UPDATE EXISTING
+            // ====================================================
+
+            if (existing.isPresent()) {
+
+                checklist = existing.get();
+
+            }
+
+            // ====================================================
+            // CREATE NEW
+            // ====================================================
+
+            else {
+
+                checklist =
+                        new RFIChecklistItem();
+
+                checklist.setRfi(
+                        inspection
+                );
+
+                checklist.setEnclosureIdFk(
+                        dto.getEnclosureId()
+                );
+
+                checklist.setEnclosureName(
+                        dto.getEnclosureName()
+                );
+
+                checklist.setRfiDescriptionIdFk(
+                        dto.getRfiDescriptionId()
+                );
+
+                checklist.setRfiDescription(
+                        dto.getRfiDescription()
+                );
+
+                checklist.setChecklistDescription(
+                        description
+                );
+            }
+
+            // ====================================================
+            // UPDATE COMMON FIELDS
+            // ====================================================
+
+            checklist.setGradeOfConcrete(
+                    dto.getGradeOfConcrete()
+            );
+
+            checklist.setContractorStatus(
+                    row.getContractorStatus()
+            );
+
+            checklist.setEngineerStatus(
+                    row.getEngineerStatus()
+            );
+
+            checklist.setContractorRemark(
+                    row.getContractorRemark()
+            );
+
+            checklist.setAeRemark(
+                    row.getAeRemark()
+            );
+
+            // ====================================================
+            // UPLOADED BY
+            //
+            // CON  = Contractor
+            // ENGG = Engineer
+            // ====================================================
+
+            checklist.setUploadedby(
+                    uploadedBy
+            );
+
+            // ====================================================
+            // SAVE
+            // ====================================================
+
+            checklistRepository.save(
+                    checklist
+            );
+        }
+    }
+    
+    
 //    @Override
 //    @Transactional
 //    public void saveChecklistWithFiles(RFIInspectionChecklistDTO dto, String deptFk) throws IOException {

@@ -141,6 +141,140 @@
     flex-shrink:0;
 }
 
+/* =========================================================
+   LABEL HEADER
+========================================================= */
+
+.labelHeader {
+  width: 100%;
+  border: none;
+  background: transparent;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 8px 0;
+
+  cursor: pointer;
+
+  color: #64748b;
+
+  font-size: 12px;
+  font-weight: 600;
+
+  letter-spacing: 0.5px;
+}
+
+
+/* LEFT SIDE OF LABEL HEADER */
+
+.labelHeaderLeft {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+
+/* ADD LABEL BUTTON */
+
+.addBtn {
+  width: 24px;
+  height: 24px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 5px;
+
+  color: #2563eb;
+
+  cursor: pointer;
+}
+
+.addBtn:hover {
+  background: #eff6ff;
+}
+
+
+/* =========================================================
+   LABEL LIST
+========================================================= */
+
+.labelsList {
+  display: flex;
+
+  flex-direction: column;
+
+  margin-top: 4px;
+}
+
+
+/* =========================================================
+   LABEL ITEM
+========================================================= */
+
+.labelItem {
+  display: flex;
+  align-items: center;
+
+  gap: 10px;
+
+  width: 100%;
+
+  padding: 9px 10px;
+
+  border-radius: 6px;
+
+  color: #475569;
+
+  text-decoration: none;
+
+  font-size: 13px;
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.labelItem:hover {
+  background: #f1f5f9;
+  color: #1e3a8a;
+}
+
+
+/* SELECTED LABEL */
+
+.labelActive {
+  background: #eff6ff;
+
+  color: #1d4ed8;
+
+  font-weight: 600;
+}
+
+
+/* =========================================================
+   LABEL DOT
+========================================================= */
+
+.dot {
+  width: 8px;
+  height: 8px;
+
+  border-radius: 50%;
+
+  flex-shrink: 0;
+}
+
+.labelHeaderLeft{
+    background-color: transparent;
+    border: 0;
+    cursor: pointer;
+}
 @media(max-width:992px){
 
 .sidebar{

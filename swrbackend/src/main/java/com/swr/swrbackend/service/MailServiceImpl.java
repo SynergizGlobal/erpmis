@@ -1,7 +1,6 @@
 package com.swr.swrbackend.service;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -10,7 +9,6 @@ import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -41,7 +39,6 @@ import com.swr.swrbackend.DTO.SendMailRequest;
 import com.swr.swrbackend.DTO.SentMailDTO;
 import com.swr.swrbackend.DTO.StarredMailDTO;
 import com.swr.swrbackend.DTO.TrashMailDTO;
-import com.swr.swrbackend.dms.service.impl.FileStorageService;
 import com.swr.swrbackend.entity.DocumentRepository;
 import com.swr.swrbackend.entity.Mail;
 import com.swr.swrbackend.entity.MailAttachment;

@@ -362,18 +362,20 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 
     {/* Mail */}
 		<li>
-		  <div
+		  {/* <div
 		    className={styles.dropdownHeader}
 		    onClick={() => setMailOpen(!mailOpen)}
-		  >
-		    <span className={styles.navIcon}>📋</span>
-		    <div className={styles.navName}>Mail</div>
-		    <span className={styles.arrow}>
-		      {mailOpen ? "▲" : "▼"}
-		    </span>
-		  </div>
+		  > */}
+        <NavLink to="mail/inbox">
+          <span className={styles.navIcon}>✉️</span>
+          <div className={styles.navName}>Mail</div>
+          {/* <span className={styles.arrow}>
+            {mailOpen ? "▲" : "▼"}
+          </span> */}
+        </NavLink>
+		  {/* </div> */}
 
-		  {mailOpen && (
+		  {/* {mailOpen && (
 		    <ul className={styles.submenu}>
 
           <li>
@@ -409,7 +411,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 		      
 
 		    </ul>
-		  )}
+		  )} */}
 		</li>
 		
 		<li>
