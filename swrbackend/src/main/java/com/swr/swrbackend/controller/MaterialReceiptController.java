@@ -299,7 +299,7 @@ public class MaterialReceiptController {
 	    public ResponseEntity<ApiResponseDTO<Map<String, Object>>> saveMaterialReceipt(
 	            @RequestPart("payload") String receiptJson,
 	            @RequestPart(value = "receiptDocumentFiles[]", required = false) MultipartFile[] receiptDocumentFiles,
-	            HttpSession session) throws ValidationException {
+	            HttpSession session) {
 
 	        try {
 	            User user = (User) session.getAttribute("user");
@@ -332,13 +332,18 @@ public class MaterialReceiptController {
 
 	            return ResponseEntity.ok(ApiResponseDTO.success(result));
 
+	        } catch (ValidationException ve) {
+	            return ResponseEntity
+	                    .status(HttpStatus.BAD_REQUEST)
+	                    .body(ApiResponseDTO.error(ve.getMessage()));
+
 	        } catch (Exception e) {
-	        	  e.printStackTrace();  
+	            e.printStackTrace();
 	            return ResponseEntity
 	                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
 	                    .body(ApiResponseDTO.error("Failed to save material receipt. Please try again."));
 	        }
-}
+	    }
 	    
 	    @PostMapping("/decision")
 	    public ResponseEntity<ApiResponseDTO<Map<String, Object>>> decideMaterialReceipt(
@@ -364,7 +369,7 @@ public class MaterialReceiptController {
 
 	            Map<String, Object> result = new HashMap<>();
 	            result.put("receiptId", dto.getReceiptId());
-	            result.put("decision", dto.getDecision());
+	            result.put("action", dto.getAction());
 
 	            return ResponseEntity.ok(ApiResponseDTO.success(result));
 

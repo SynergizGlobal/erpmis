@@ -50,8 +50,8 @@ public interface IMaterialReceiptRepo {
 
     void updateItemVerification(Integer itemId, BigDecimal verifiedQty, String remarks,String itemDecision);
     int getRevisionNo(String receiptId);
-    void recordDecision(String receiptId, String status, String decision,
-                         String remarks, String engineerId, String engineerName, int roundNo);
+//    void recordDecision(String receiptId, String status, String decision,
+//                         String remarks, String engineerId, String engineerName, int roundNo);
 
 	PagedResponse<MaterialReceipt> getmaterialReceiptList(MaterialReceipt obj)throws Exception;
 
@@ -66,4 +66,7 @@ public interface IMaterialReceiptRepo {
 	List<ReceiptDocumentViewDTO> getReceiptDocuments(String receiptId);
 
 	String getDocumentFilePath(Integer docId);
+
+	void recordDecision(String receiptId, String string, String string2, String remarks, String engineerId,
+			String userName);
 }

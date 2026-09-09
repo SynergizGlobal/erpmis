@@ -26,6 +26,7 @@ import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptDto;
+import com.swr.swrbackend.DTO.MaterialReceiptStatus;
 import com.swr.swrbackend.DTO.MaterialReceiptViewDTO;
 import com.swr.swrbackend.DTO.PagedResponse;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
@@ -285,13 +286,11 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 		        );
 		    }
 
-
-
 		   @Transactional
 		   public String save(MaterialReceiptDto dto, String userId, String userName, String userRoleCode, boolean isResubmission) throws DataAccessException, ValidationException {
 		       boolean isNew = (dto.getReceiptId() == null);
 		       String receiptId = isNew ? generateReceiptId(dto) : dto.getReceiptId();
-		       boolean isSubmit = "SUBMITTED".equals(dto.getStatus());
+		       boolean isSubmit = MaterialReceiptStatus.PENDING_REVIEW.equals(dto.getStatus());
 
 		       if (isNew) {
 		    	   jdbcTemplate.update("""
@@ -383,22 +382,28 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 			}
 	    
 		   private String generateReceiptId(MaterialReceiptDto dto) throws DataAccessException, ValidationException {
-			    String contractShortName = jdbcTemplate.query(
-			            "SELECT contract_short_name FROM contract WHERE contract_id = ?",
-			            (rs, rowNum) -> rs.getString("contract_short_name"),
+			    String contractorShortCode = jdbcTemplate.query("""
+			            SELECT co.contractor_short_code
+			            FROM contract c
+			            JOIN contractor co ON co.contractor_id = c.contractor_id_fk
+			            WHERE c.contract_id = ?
+			            """,
+			            (rs, rowNum) -> rs.getString("contractor_short_code"),
 			            dto.getContractId())
 			        .stream().findFirst()
-			        .orElseThrow(() -> new ValidationException("Invalid contract selected."));
+			        .orElseThrow(() -> new ValidationException("Invalid contract selected — contractor not found."));
 
 			    String materialCode = dto.getItems().get(0).getMaterialCode();
 
-			    String prefix = contractShortName + "-" + materialCode + "-";
+			    String prefix = contractorShortCode + "-" + materialCode + "-";
 			    Integer maxSeq = jdbcTemplate.queryForObject("""
 			        SELECT COALESCE(MAX(CAST(SUBSTRING(receipt_id FROM LENGTH(?)+1) AS INT)), 0)
 			        FROM material_receipt WHERE receipt_id LIKE ?
 			        """, Integer.class, prefix, prefix + "%");
 			    return prefix + String.format("%04d", maxSeq + 1);
-			}		    @Override
+			}
+		   
+		    @Override
 		    public String store(MultipartFile file) {
 		        try {
 		            String fileName = System.currentTimeMillis() + "_" + file.getOriginalFilename();
@@ -412,47 +417,40 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 		    }
 
 
-			public void updateItemVerification(Integer itemId, BigDecimal verifiedQty, String remarks, String itemDecision) {
-			    jdbcTemplate.update("""
-			        UPDATE material_receipt_item
-			        SET verified_quantity = ?, engineer_item_remarks = ?, item_decision = ?
-			        WHERE item_id = ?
-			        """,
-			        verifiedQty, remarks, itemDecision, itemId
-			    );
+			public void updateItemVerification(Integer itemId, BigDecimal verifiedQty, String remarks,
+					String itemDecision) {
+				jdbcTemplate.update("""
+						UPDATE material_receipt_item
+						SET verified_quantity = ?, engineer_item_remarks = ?, item_decision = ?
+						WHERE item_id = ?
+						""", verifiedQty, remarks, itemDecision, itemId);
 			}
 
+			@Override
+			public int getRevisionNo(String receiptId) {
+				Integer revNo = jdbcTemplate.queryForObject(
+						"SELECT revision_no FROM material_receipt WHERE receipt_id=?", Integer.class, receiptId);
+				return revNo != null ? revNo : 1;
+			}
 
-            @Override
-           public int getRevisionNo(String receiptId) {
-          Integer revNo = jdbcTemplate.queryForObject(
-            "SELECT revision_no FROM material_receipt WHERE receipt_id=?", Integer.class, receiptId);
-             return revNo != null ? revNo : 1;
-         }
+			public void recordDecision(String receiptId, String status, String action, String remarks,
+					String engineerId, String engineerName) {
 
+				jdbcTemplate.update("""
+						UPDATE material_receipt SET
+						  status = ?, engineer_id = ?, engineer_decision = ?,
+						  engineer_remarks = ?, decision_on = now()
+						WHERE receipt_id = ?
+						""", status, engineerId, action, remarks, receiptId);
 
-            @Override
-            public void recordDecision(String receiptId, String status, String decision,
-                                        String remarks, String engineerId, String engineerName, int roundNo) {
+				int roundNo = getRevisionNo(receiptId);
+				jdbcTemplate.update("""
+						INSERT INTO material_receipt_decision_history
+						(receipt_id, round_no, decision, remarks, decided_by, decided_by_name, decided_on)
+						VALUES (?,?,?,?,?,?, now())
+						""", receiptId, roundNo, status, remarks, engineerId, engineerName);
+			}
 
-            	jdbcTemplate.update("""
-                    UPDATE material_receipt SET
-                      status = ?, engineer_id = ?, engineer_decision = ?,
-                      engineer_remarks = ?, decision_on = now()
-                    WHERE receipt_id = ?
-                    """,
-                    status, engineerId, decision, remarks, receiptId
-                );
-
-            	jdbcTemplate.update("""
-                    INSERT INTO material_receipt_decision_history
-                    (receipt_id, round_no, decision, remarks, decided_by, decided_by_name, decided_on)
-                    VALUES (?,?,?,?,?,?, now())
-                    """,
-                    receiptId, roundNo, decision, remarks, engineerId, engineerName
-                );
-            }
-			
             @Override
             public PagedResponse<MaterialReceipt> getmaterialReceiptList(MaterialReceipt obj) throws Exception {
                 try {

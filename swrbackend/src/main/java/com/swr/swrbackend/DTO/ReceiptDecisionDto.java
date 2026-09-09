@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class ReceiptDecisionDto {
     private String receiptId;
-    private String decision;             
+    private String action;             
     private String remarks;             
     private List<ItemDecisionDto> items;
 }
