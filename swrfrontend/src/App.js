@@ -2,6 +2,7 @@ import MailRepository from "./components/Mail/MailRepository/MailRepository";
 import MailRepositoryPicker from "./components/Mail/MailRepositoryPicker/MailRepositoryPicker";
 import Repository from "./components/Mail/Repository/Repository";
 import MailLabel from "./components/Mail/MailLabel/MailLabel";
+import NcrObservations from "./components/UpdateForms/NcrObservations/NcrObservations";
 import QualityTestRegister from "./components/UpdateForms/QualityTestRegister/QualityTestRegister";
 import Trash from "./components/Mail/Trash/Trash";
 import Drafts from "./components/Mail/Drafts/Drafts";
@@ -496,6 +497,10 @@ function App() {
 								<Route
 									path="qualitytestregister"
 									element={<QualityTestRegister />}
+								/>
+								<Route
+									path="ncr-observations"
+									element={<NcrObservations />}
 								/>
 							</Route>
 							<Route path="letter-view" element={<LetterViewPage />} />

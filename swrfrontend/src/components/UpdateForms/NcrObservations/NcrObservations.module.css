@@ -1,0 +1,234 @@
+.container {
+  min-width: 0;
+  background-color: #f9f9f9;
+  border-radius: 8px;
+}
+
+.heading {
+  min-height: 60px;
+  justify-content: center;
+  text-align: center;
+}
+
+.heading h2 {
+  position: static;
+  left: auto;
+  margin: 0;
+  transform: none;
+}
+
+.dateRangeFilter {
+  position: relative;
+}
+
+.datePickerWrapper {
+  display: block;
+  width: 100%;
+}
+
+.dateRangeInput {
+  width: 100%;
+  min-width: 0 !important;
+  padding-right: 34px !important;
+  color: var(--primary-text);
+  background: var(--white);
+}
+
+.dateRangeInput:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px rgba(30, 79, 138, 0.12);
+  outline: none;
+}
+
+.dateRangeHint {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  color: var(--secondary-text);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.searchBox {
+  position: relative;
+  width: min(100%, 340px);
+}
+
+.searchBox input {
+  width: 100%;
+  padding: 7px 34px 7px 10px;
+  border: 1px solid var(--borders-inputs);
+  border-radius: 4px;
+}
+
+.searchBox input:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 2px rgba(30, 79, 138, 0.12);
+  outline: none;
+}
+
+.projectTable {
+  width: 100%;
+  min-width: 1220px;
+  border-collapse: collapse;
+  margin: 0;
+}
+
+.projectTable th {
+  min-width: 80px;
+  padding: 12px;
+  color: white;
+  background: var(--primary-color);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  vertical-align: middle;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  hyphens: auto;
+}
+
+.projectTable td {
+  padding: 14px 12px;
+  border-bottom: 1px solid #f3f4f6;
+  font-size: 13px;
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.projectTable tbody tr:nth-child(even) {
+  background: #f9fafb;
+}
+
+.projectTable tbody tr:hover {
+  background: #f3f4f6;
+  transition: background-color 0.2s ease;
+}
+
+.recordId {
+  color: inherit;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.contractCell {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.referenceCell {
+  min-width: 190px;
+}
+
+.tag,
+.statusTag {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.typeNcr {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.typeObservation {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.severityCritical {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.severityMajor {
+  color: #c2410c;
+  background: #ffedd5;
+}
+
+.severityModerate {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.severityMinor {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.statusOpen {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.statusActionSubmitted {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.statusReturned {
+  color: #c2410c;
+  background: #ffedd5;
+}
+
+.statusClosed {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.statusOverdue {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.actionCell {
+  width: 64px;
+}
+
+.noRecords {
+  padding: 28px !important;
+  color: var(--secondary-text);
+  text-align: center !important;
+}
+
+.activePage {
+  color: #fff !important;
+  background: var(--primary-color) !important;
+}
+
+.ellipsis {
+  padding: 0 4px;
+  color: var(--secondary-text);
+  font-weight: 700;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 767px) {
+  .heading h2 {
+    font-size: 22px;
+  }
+
+  .searchBox {
+    width: 100%;
+  }
+}
