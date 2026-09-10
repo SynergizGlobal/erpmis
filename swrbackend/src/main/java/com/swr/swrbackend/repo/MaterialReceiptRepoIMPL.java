@@ -346,53 +346,41 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 		       }
 
 		       if (dto.getDocuments() != null) {
-		           for (ReceiptDocumentDto doc : dto.getDocuments()) {
+		    	    for (ReceiptDocumentDto doc : dto.getDocuments()) {
 
-		               if (doc.getDocId() != null && doc.isMarkedForDeletion()) {
-		                   // DELETE — existing document explicitly marked for removal
-		                   String oldPath = jdbcTemplate.query(
-		                           "SELECT file_path FROM material_receipt_document WHERE doc_id = ?",
-		                           (rs, rn) -> rs.getString("file_path"), doc.getDocId())
-		                       .stream().findFirst().orElse(null);
+		    	        if (doc.getDocId() != null && doc.isHasNewFile()) {
+		    	            // REPLACE — existing document, new file uploaded in its place
+		    	            String oldPath = jdbcTemplate.query(
+		    	                    "SELECT file_path FROM material_receipt_document WHERE doc_id = ?",
+		    	                    (rs, rn) -> rs.getString("file_path"), doc.getDocId())
+		    	                .stream().findFirst().orElse(null);
 
-		                   jdbcTemplate.update("DELETE FROM material_receipt_document WHERE doc_id = ?", doc.getDocId());
+		    	            jdbcTemplate.update("""
+		    	                    UPDATE material_receipt_document
+		    	                    SET file_path = ?, doc_type = ?, uploaded_by = ?, uploaded_on = now()
+		    	                    WHERE doc_id = ?
+		    	                    """,
+		    	                    doc.getFilePath(), doc.getDocType(), userId, doc.getDocId()
+		    	            );
 
-		                   deleteFileQuietly(oldPath);
+		    	            deleteFileQuietly(oldPath);
 
-		               } else if (doc.getDocId() != null && doc.isHasNewFile()) {
-		                   // REPLACE — existing document, new file uploaded in its place
-		                   String oldPath = jdbcTemplate.query(
-		                           "SELECT file_path FROM material_receipt_document WHERE doc_id = ?",
-		                           (rs, rn) -> rs.getString("file_path"), doc.getDocId())
-		                       .stream().findFirst().orElse(null);
+		    	        } else if (doc.getDocId() != null) {
+		    	            // KEEP — existing document, no new file → untouched
+		    	            continue;
 
-		                   jdbcTemplate.update("""
-		                           UPDATE material_receipt_document
-		                           SET file_path = ?, doc_type = ?, uploaded_by = ?, uploaded_on = now()
-		                           WHERE doc_id = ?
-		                           """,
-		                           doc.getFilePath(), doc.getDocType(), userId, doc.getDocId()
-		                   );
-
-		                   deleteFileQuietly(oldPath);
-
-		               } else if (doc.getDocId() != null) {
-		                   // KEEP — existing document, no new file, not marked for deletion → untouched
-		                   continue;
-
-		               } else if (doc.getFilePath() != null) {
-		                   // NEW — no docId, has a file → insert
-		                   jdbcTemplate.update("""
-		                           INSERT INTO material_receipt_document
-		                           (receipt_id, item_id, doc_type, file_path, uploaded_by, uploaded_on)
-		                           VALUES (?,?,?,?,?, now())
-		                           """,
-		                           receiptId, doc.getItemId(), doc.getDocType(), doc.getFilePath(), userId
-		                   );
-		               }
-		               // no docId and no filePath → empty/malformed entry, skip
-		           }
-		       }
+		    	        } else if (doc.getFilePath() != null) {
+		    	            // NEW — no docId, has a file → insert
+		    	            jdbcTemplate.update("""
+		    	                    INSERT INTO material_receipt_document
+		    	                    (receipt_id, item_id, doc_type, file_path, uploaded_by, uploaded_on)
+		    	                    VALUES (?,?,?,?,?, now())
+		    	                    """,
+		    	                    receiptId, doc.getItemId(), doc.getDocType(), doc.getFilePath(), userId
+		    	            );
+		    	        }
+		    	    }
+		    	}
 
 		       return receiptId;
 		   }
