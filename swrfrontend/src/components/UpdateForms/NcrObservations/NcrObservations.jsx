@@ -2,217 +2,19 @@ import React, { useEffect, useMemo, useState } from "react";
 import { format, startOfDay } from "date-fns";
 import DatePicker from "react-datepicker";
 import { FaEye, FaFilter, FaSearch } from "react-icons/fa";
+import { useNavigate } from "react-router-dom";
 import "react-datepicker/dist/react-datepicker.css";
+import NcrStatusBadge from "./NcrStatusBadge";
+import {
+  formatDisplayDate,
+  NCR_OBSERVATIONS
+} from "./ncrObservations.data";
 import styles from "./NcrObservations.module.css";
-
-const NCR_OBSERVATIONS = [
-  {
-    id: "NCR-2026-00045",
-    type: "NCR",
-    dateRaised: "2026-09-08",
-    project: "Doubling Hospet–Hubballi",
-    section: "Hospet–Hubballi",
-    contract: "SWR/HSPL-HB/CIVIL/01",
-    source: "Quality Test",
-    materialName: "Borrow Soil",
-    materialReceiptId: "MR-2026-00045",
-    severity: "Critical",
-    pendingWith: "Contractor",
-    status: "Open"
-  },
-  {
-    id: "OBS-2026-00044",
-    type: "Observation",
-    dateRaised: "2026-09-07",
-    project: "Doubling Hospet–Hubballi",
-    section: "Hospet–Hubballi",
-    contract: "SWR/HSPL-HB/CIVIL/01",
-    source: "Quality Test",
-    materialName: "Cement",
-    materialReceiptId: "MR-2026-00044",
-    severity: "Minor",
-    pendingWith: "Engineer",
-    status: "Action Submitted"
-  },
-  {
-    id: "NCR-2026-00043",
-    type: "NCR",
-    dateRaised: "2026-09-06",
-    project: "Ballari–Chikjajur",
-    section: "Ballari–Chikjajur",
-    contract: "SWR/BLR-CKJ/CIVIL/02",
-    source: "Quality Test",
-    materialName: "M-Sand",
-    materialReceiptId: "MR-2026-00043",
-    severity: "Major",
-    pendingWith: "Contractor",
-    status: "Returned"
-  },
-  {
-    id: "OBS-2026-00042",
-    type: "Observation",
-    dateRaised: "2026-09-05",
-    project: "Davanagere–Harihar",
-    section: "Davanagere–Harihar",
-    contract: "SWR/DVG-HR/CIVIL/03",
-    source: "Quality Test",
-    materialName: "PCC",
-    materialReceiptId: "MR-2026-00042",
-    severity: "Moderate",
-    pendingWith: "—",
-    status: "Closed"
-  },
-  {
-    id: "NCR-2026-00041",
-    type: "NCR",
-    dateRaised: "2026-09-04",
-    project: "Chitradurga–Hosadurga",
-    section: "Chitradurga–Hosadurga",
-    contract: "SWR/CHD-HDG/CIVIL/04",
-    source: "Quality Test",
-    materialName: "Concrete",
-    materialReceiptId: "MR-2026-00041",
-    severity: "Major",
-    pendingWith: "Contractor",
-    status: "Overdue"
-  },
-  {
-    id: "NCR-2026-00040",
-    type: "NCR",
-    dateRaised: "2026-09-03",
-    project: "Tumakuru–Kadur",
-    section: "Tumakuru–Kadur",
-    contract: "SWR/TMK-KDR/CIVIL/05",
-    source: "Quality Test",
-    materialName: "Steel",
-    materialReceiptId: "MR-2026-00040",
-    severity: "Moderate",
-    pendingWith: "Contractor",
-    status: "Open"
-  },
-  {
-    id: "OBS-2026-00039",
-    type: "Observation",
-    dateRaised: "2026-09-02",
-    project: "Doubling Hospet–Hubballi",
-    section: "Hubballi Yard",
-    contract: "SWR/HSPL-HB/CIVIL/02",
-    source: "Quality Test",
-    materialName: "Fly Ash",
-    materialReceiptId: "MR-2026-00039",
-    severity: "Minor",
-    pendingWith: "—",
-    status: "Closed"
-  },
-  {
-    id: "NCR-2026-00038",
-    type: "NCR",
-    dateRaised: "2026-09-01",
-    project: "Ballari–Chikjajur",
-    section: "Ballari–Chikjajur",
-    contract: "SWR/BLR-CKJ/CIVIL/02",
-    source: "Quality Test",
-    materialName: "Borrow Soil",
-    materialReceiptId: "MR-2026-00038",
-    severity: "Minor",
-    pendingWith: "Engineer",
-    status: "Action Submitted"
-  },
-  {
-    id: "OBS-2026-00037",
-    type: "Observation",
-    dateRaised: "2026-08-31",
-    project: "Davanagere–Harihar",
-    section: "Harihar Yard",
-    contract: "SWR/DVG-HR/CIVIL/03",
-    source: "Quality Test",
-    materialName: "Water",
-    materialReceiptId: "MR-2026-00037",
-    severity: "Moderate",
-    pendingWith: "Contractor",
-    status: "Returned"
-  },
-  {
-    id: "NCR-2026-00036",
-    type: "NCR",
-    dateRaised: "2026-08-30",
-    project: "Chitradurga–Hosadurga",
-    section: "Chitradurga–Hosadurga",
-    contract: "SWR/CHD-HDG/CIVIL/04",
-    source: "Quality Test",
-    materialName: "Bitumen",
-    materialReceiptId: "MR-2026-00036",
-    severity: "Critical",
-    pendingWith: "Contractor",
-    status: "Overdue"
-  },
-  {
-    id: "NCR-2026-00035",
-    type: "NCR",
-    dateRaised: "2026-08-29",
-    project: "Tumakuru–Kadur",
-    section: "Tumakuru–Kadur",
-    contract: "SWR/TMK-KDR/CIVIL/05",
-    source: "Quality Test",
-    materialName: "GSB",
-    materialReceiptId: "MR-2026-00035",
-    severity: "Major",
-    pendingWith: "—",
-    status: "Closed"
-  },
-  {
-    id: "OBS-2026-00034",
-    type: "Observation",
-    dateRaised: "2026-08-28",
-    project: "Doubling Hospet–Hubballi",
-    section: "Hubballi Yard",
-    contract: "SWR/HSPL-HB/CIVIL/02",
-    source: "Quality Test",
-    materialName: "Aggregate",
-    materialReceiptId: "MR-2026-00034",
-    severity: "Minor",
-    pendingWith: "Contractor",
-    status: "Open"
-  },
-  {
-    id: "NCR-2026-00033",
-    type: "NCR",
-    dateRaised: "2026-08-27",
-    project: "Ballari–Chikjajur",
-    section: "Chikjajur Yard",
-    contract: "SWR/BLR-CKJ/CIVIL/03",
-    source: "Quality Test",
-    materialName: "Cement",
-    materialReceiptId: "MR-2026-00033",
-    severity: "Moderate",
-    pendingWith: "Engineer",
-    status: "Action Submitted"
-  },
-  {
-    id: "OBS-2026-00032",
-    type: "Observation",
-    dateRaised: "2026-08-26",
-    project: "Davanagere–Harihar",
-    section: "Davanagere–Harihar",
-    contract: "SWR/DVG-HR/CIVIL/03",
-    source: "Quality Test",
-    materialName: "M-Sand",
-    materialReceiptId: "MR-2026-00032",
-    severity: "Moderate",
-    pendingWith: "Contractor",
-    status: "Overdue"
-  }
-];
 
 const STATUS_OPTIONS = ["Open", "Action Submitted", "Returned", "Closed", "Overdue"];
 const TYPE_OPTIONS = ["NCR", "Observation"];
 
 const uniqueSorted = (values) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
-
-const displayDate = (isoDate) => {
-  const [year, month, day] = isoDate.split("-");
-  return `${day}-${month}-${year}`;
-};
 
 const getPaginationItems = (totalPages, currentPage) =>
   Array.from({ length: totalPages }, (_, index) => index + 1)
@@ -229,6 +31,7 @@ const getPaginationItems = (totalPages, currentPage) =>
     }, []);
 
 export default function NcrObservations() {
+  const navigate = useNavigate();
   const [projectFilter, setProjectFilter] = useState("");
   const [sectionFilter, setSectionFilter] = useState("");
   const [contractFilter, setContractFilter] = useState("");
@@ -288,7 +91,7 @@ export default function NcrObservations() {
       const searchableValues = [
         record.id,
         record.type,
-        displayDate(record.dateRaised),
+        formatDisplayDate(record.dateRaised),
         record.project,
         record.contract,
         record.source,
@@ -360,15 +163,6 @@ export default function NcrObservations() {
     setSearchQuery(searchInput.trim());
     resetPage();
   };
-
-  const statusClass = (status) =>
-    ({
-      Open: styles.statusOpen,
-      "Action Submitted": styles.statusActionSubmitted,
-      Returned: styles.statusReturned,
-      Closed: styles.statusClosed,
-      Overdue: styles.statusOverdue
-    })[status];
 
   const severityClass = (severity) =>
     ({
@@ -549,21 +343,25 @@ export default function NcrObservations() {
                         {record.type}
                       </span>
                     </td>
-                    <td>{displayDate(record.dateRaised)}</td>
+                    <td>{formatDisplayDate(record.dateRaised)}</td>
                     <td>{record.project}</td>
                     <td className={styles.contractCell}>{record.contract}</td>
                     <td>{record.source}</td>
                     <td className={styles.referenceCell}>{record.materialName} ({record.materialReceiptId})</td>
                     <td><span className={`${styles.tag} ${severityClass(record.severity)}`}>{record.severity}</span></td>
                     <td>{record.pendingWith}</td>
-                    <td><span className={`${styles.statusTag} ${statusClass(record.status)}`}>{record.status}</span></td>
+                    <td><NcrStatusBadge status={record.status} /></td>
                     <td className={styles.actionCell}>
                       <button
                         type="button"
                         className="btn btn-sm btn-outline-primary"
-                        aria-disabled="true"
-                        title="View details — not available yet"
-                        aria-label={`View ${record.id} details — not available yet`}
+                        onClick={() =>
+                          navigate(
+                            `/updateforms/ncr-observations/${encodeURIComponent(record.id)}`
+                          )
+                        }
+                        title={`View ${record.type} details`}
+                        aria-label={`View ${record.type} ${record.id} details`}
                       >
                         <FaEye aria-hidden="true" />
                       </button>

@@ -124,8 +124,7 @@
   min-width: 190px;
 }
 
-.tag,
-.statusTag {
+.tag {
   display: inline-block;
   padding: 5px 10px;
   border-radius: 20px;
@@ -163,31 +162,6 @@
 .severityMinor {
   color: #1d4ed8;
   background: #dbeafe;
-}
-
-.statusOpen {
-  color: #92400e;
-  background: #fef3c7;
-}
-
-.statusActionSubmitted {
-  color: #1d4ed8;
-  background: #dbeafe;
-}
-
-.statusReturned {
-  color: #c2410c;
-  background: #ffedd5;
-}
-
-.statusClosed {
-  color: #166534;
-  background: #dcfce7;
-}
-
-.statusOverdue {
-  color: #b91c1c;
-  background: #fee2e2;
 }
 
 .actionCell {
