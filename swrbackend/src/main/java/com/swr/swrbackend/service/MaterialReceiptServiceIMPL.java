@@ -330,7 +330,14 @@ public class MaterialReceiptServiceIMPL implements IMaterialReceiptService {
         String currentStatus = null;
         if (dto.getReceiptId() != null) {
             currentStatus = repository.getStatus(dto.getReceiptId());
-            if (!MaterialReceiptStatus.DRAFT.equals(currentStatus) && !MaterialReceiptStatus.REJECTED.equals(currentStatus))
+
+            boolean isEditable =
+                    MaterialReceiptStatus.DRAFT.equals(currentStatus) ||
+                    MaterialReceiptStatus.REJECTED.equals(currentStatus) ||
+                    MaterialReceiptStatus.PENDING_REVIEW.equals(currentStatus) ||
+                    MaterialReceiptStatus.PARTIALLY_ACCEPTED.equals(currentStatus);
+
+            if (!isEditable)
                 throw new ValidationException("Receipt can no longer be edited in its current status.");
         }
 
@@ -346,9 +353,12 @@ public class MaterialReceiptServiceIMPL implements IMaterialReceiptService {
             // checkMandatoryDocuments(dto);  // still disabled per earlier decision
         }
 
+        // Resubmission = editing something that was already reviewed (in any way)
+        // and pushing it back into the review queue. Any non-DRAFT status editing,
+        // when saved as PENDING_REVIEW, counts as a fresh review cycle.
         boolean isResubmission = dto.getReceiptId() != null
                 && MaterialReceiptStatus.PENDING_REVIEW.equals(dto.getStatus())
-                && MaterialReceiptStatus.REJECTED.equals(currentStatus);
+                && !MaterialReceiptStatus.DRAFT.equals(currentStatus);
 
         if (dto.getReceiptDocumentFiles() != null) {
             attachUploadedFilePaths(dto);
@@ -356,6 +366,7 @@ public class MaterialReceiptServiceIMPL implements IMaterialReceiptService {
 
         return repository.save(dto, userId, requestDTO.getUserName(), requestDTO.getUserRoleCode(), isResubmission);
     }
+    
     private void attachUploadedFilePaths(MaterialReceiptDto dto) {
         MultipartFile[] files = dto.getReceiptDocumentFiles();
         if (files == null || files.length == 0) return;
