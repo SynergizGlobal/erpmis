@@ -293,69 +293,117 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 		       boolean isSubmit = MaterialReceiptStatus.PENDING_REVIEW.equals(dto.getStatus());
 
 		       if (isNew) {
-		    	   jdbcTemplate.update("""
-		    			    INSERT INTO material_receipt
-		    			    (receipt_id, project_id, section_id, contract_id, source_supplier,
-		    			     batch_lot_no, invoice_no, delivery_date, place_chainage, remarks,
-		    			     vehicle_challan_no,
-		    			     status, created_by, created_on, submitted_by, submitted_on, revision_no)
-		    			    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?, now(), ?, ?, 1)
-		    			    """,
-		    			    receiptId, dto.getProjectId(), dto.getSectionId(), dto.getContractId(),
-		    			    dto.getSourceSupplier(), dto.getBatchLotNo(), dto.getInvoiceNo(),
-		    			    dto.getDeliveryDate(), dto.getPlaceChainage(), dto.getRemarks(),
-		    			    dto.getVehicleChallanNo(),
-		    			    dto.getStatus(), userId,
-		    			    isSubmit ? userId : null,
-		    			    isSubmit ? new Timestamp(System.currentTimeMillis()) : null
-		    			);
-		    	} else {
-			    	   jdbcTemplate.update("""
-		    			    UPDATE material_receipt SET
-		    			      project_id=?, section_id=?, contract_id=?, source_supplier=?,
-		    			      batch_lot_no=?, invoice_no=?, delivery_date=?, place_chainage=?,
-		    			      remarks=?, vehicle_challan_no=?, status=?,
-		    			      submitted_by = CASE WHEN ? THEN ? ELSE submitted_by END,
-		    			      submitted_on = CASE WHEN ? THEN now() ELSE submitted_on END,
-		    			      revision_no  = CASE WHEN ? THEN revision_no + 1 ELSE revision_no END
-		    			    WHERE receipt_id=?
-		    			    """,
-		    			    dto.getProjectId(), dto.getSectionId(), dto.getContractId(),
-		    			    dto.getSourceSupplier(), dto.getBatchLotNo(), dto.getInvoiceNo(),
-		    			    dto.getDeliveryDate(), dto.getPlaceChainage(), dto.getRemarks(),
-		    			    dto.getVehicleChallanNo(), dto.getStatus(),
-		    			    isSubmit, userId,
-		    			    isSubmit, isResubmission,
-		    			    receiptId
-		    			);
+		           jdbcTemplate.update("""
+		                   INSERT INTO material_receipt
+		                   (receipt_id, project_id, section_id, contract_id, source_supplier,
+		                    batch_lot_no, invoice_no, delivery_date, place_chainage, remarks,
+		                    vehicle_challan_no,
+		                    status, created_by, created_on, submitted_by, submitted_on, revision_no)
+		                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?, now(), ?, ?, 1)
+		                   """,
+		                   receiptId, dto.getProjectId(), dto.getSectionId(), dto.getContractId(),
+		                   dto.getSourceSupplier(), dto.getBatchLotNo(), dto.getInvoiceNo(),
+		                   dto.getDeliveryDate(), dto.getPlaceChainage(), dto.getRemarks(),
+		                   dto.getVehicleChallanNo(),
+		                   dto.getStatus(), userId,
+		                   isSubmit ? userId : null,
+		                   isSubmit ? new Timestamp(System.currentTimeMillis()) : null
+		           );
+		       } else {
+		           jdbcTemplate.update("""
+		                   UPDATE material_receipt SET
+		                     project_id=?, section_id=?, contract_id=?, source_supplier=?,
+		                     batch_lot_no=?, invoice_no=?, delivery_date=?, place_chainage=?,
+		                     remarks=?, vehicle_challan_no=?, status=?,
+		                     submitted_by = CASE WHEN ? THEN ? ELSE submitted_by END,
+		                     submitted_on = CASE WHEN ? THEN now() ELSE submitted_on END,
+		                     revision_no  = CASE WHEN ? THEN revision_no + 1 ELSE revision_no END
+		                   WHERE receipt_id=?
+		                   """,
+		                   dto.getProjectId(), dto.getSectionId(), dto.getContractId(),
+		                   dto.getSourceSupplier(), dto.getBatchLotNo(), dto.getInvoiceNo(),
+		                   dto.getDeliveryDate(), dto.getPlaceChainage(), dto.getRemarks(),
+		                   dto.getVehicleChallanNo(), dto.getStatus(),
+		                   isSubmit, userId,
+		                   isSubmit, isResubmission,
+		                   receiptId
+		           );
+
+		           // items: still fully replaced — frontend always resends the complete item list
 		           jdbcTemplate.update("DELETE FROM material_receipt_item WHERE receipt_id=?", receiptId);
-		           jdbcTemplate.update("DELETE FROM material_receipt_document WHERE receipt_id=?", receiptId);
+		           // documents: NO blanket delete — handled entry-by-entry below
 		       }
 
 		       for (ReceiptItemDto item : dto.getItems()) {
-		    	   jdbcTemplate.update("""
-		               INSERT INTO material_receipt_item
-		               (receipt_id, material_code, grade_spec, size_type, unit, quantity, item_batch_lot_no, remarks)
-		               VALUES (?,?,?,?,?,?,?,?)
-		               """,
-		               receiptId, item.getMaterialCode(), item.getGradeSpec(), item.getSizeType(),
-		               item.getUnit(), item.getQuantity(), item.getItemBatchLotNo(), item.getRemarks()
+		           jdbcTemplate.update("""
+		                   INSERT INTO material_receipt_item
+		                   (receipt_id, material_code, grade_spec, size_type, unit, quantity, item_batch_lot_no, remarks)
+		                   VALUES (?,?,?,?,?,?,?,?)
+		                   """,
+		                   receiptId, item.getMaterialCode(), item.getGradeSpec(), item.getSizeType(),
+		                   item.getUnit(), item.getQuantity(), item.getItemBatchLotNo(), item.getRemarks()
 		           );
 		       }
 
 		       if (dto.getDocuments() != null) {
 		           for (ReceiptDocumentDto doc : dto.getDocuments()) {
-		        	   jdbcTemplate.update("""
-		                   INSERT INTO material_receipt_document
-		                   (receipt_id, item_id, doc_type, file_path, uploaded_by, uploaded_on)
-		                   VALUES (?,?,?,?,?, now())
-		                   """,
-		                   receiptId, doc.getItemId(), doc.getDocType(), doc.getFilePath(), userId
-		               );
+
+		               if (doc.getDocId() != null && doc.isMarkedForDeletion()) {
+		                   // DELETE — existing document explicitly marked for removal
+		                   String oldPath = jdbcTemplate.query(
+		                           "SELECT file_path FROM material_receipt_document WHERE doc_id = ?",
+		                           (rs, rn) -> rs.getString("file_path"), doc.getDocId())
+		                       .stream().findFirst().orElse(null);
+
+		                   jdbcTemplate.update("DELETE FROM material_receipt_document WHERE doc_id = ?", doc.getDocId());
+
+		                   deleteFileQuietly(oldPath);
+
+		               } else if (doc.getDocId() != null && doc.isHasNewFile()) {
+		                   // REPLACE — existing document, new file uploaded in its place
+		                   String oldPath = jdbcTemplate.query(
+		                           "SELECT file_path FROM material_receipt_document WHERE doc_id = ?",
+		                           (rs, rn) -> rs.getString("file_path"), doc.getDocId())
+		                       .stream().findFirst().orElse(null);
+
+		                   jdbcTemplate.update("""
+		                           UPDATE material_receipt_document
+		                           SET file_path = ?, doc_type = ?, uploaded_by = ?, uploaded_on = now()
+		                           WHERE doc_id = ?
+		                           """,
+		                           doc.getFilePath(), doc.getDocType(), userId, doc.getDocId()
+		                   );
+
+		                   deleteFileQuietly(oldPath);
+
+		               } else if (doc.getDocId() != null) {
+		                   // KEEP — existing document, no new file, not marked for deletion → untouched
+		                   continue;
+
+		               } else if (doc.getFilePath() != null) {
+		                   // NEW — no docId, has a file → insert
+		                   jdbcTemplate.update("""
+		                           INSERT INTO material_receipt_document
+		                           (receipt_id, item_id, doc_type, file_path, uploaded_by, uploaded_on)
+		                           VALUES (?,?,?,?,?, now())
+		                           """,
+		                           receiptId, doc.getItemId(), doc.getDocType(), doc.getFilePath(), userId
+		                   );
+		               }
+		               // no docId and no filePath → empty/malformed entry, skip
 		           }
 		       }
 
 		       return receiptId;
+		   }
+
+		   private void deleteFileQuietly(String filePath) {
+		       if (filePath == null) return;
+		       try {
+		           Files.deleteIfExists(Paths.get(filePath));
+		       } catch (IOException e) {
+		           e.printStackTrace(); // don't fail the whole save over a leftover file on disk
+		       }
 		   }
 		   
 		   

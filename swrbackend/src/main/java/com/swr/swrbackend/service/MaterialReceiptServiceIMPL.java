@@ -358,62 +358,20 @@ public class MaterialReceiptServiceIMPL implements IMaterialReceiptService {
     }
     private void attachUploadedFilePaths(MaterialReceiptDto dto) {
         MultipartFile[] files = dto.getReceiptDocumentFiles();
-        List<ReceiptDocumentDto> docs = dto.getDocuments();
-        for (int i = 0; i < files.length && i < docs.size(); i++) {
+        if (files == null || files.length == 0) return;
+
+        // both brand-new documents AND existing documents being replaced need a file matched
+        List<ReceiptDocumentDto> docsNeedingFiles = dto.getDocuments().stream()
+                .filter(d -> d.getDocId() == null || d.isHasNewFile())
+                .toList();
+
+        for (int i = 0; i < files.length && i < docsNeedingFiles.size(); i++) {
             String savedPath = repository.store(files[i]);
-            docs.get(i).setFilePath(savedPath);
+            docsNeedingFiles.get(i).setFilePath(savedPath);
         }
     }
 
-  
-
-
-//    @Override
-//    public void decideMaterialReceipt(ReceiptDecisionRequestDTO requestDTO) throws ValidationException {
-//        ReceiptDecisionDto dto = requestDTO.getDecision();
-//        String engineerId = requestDTO.getUserId();
-//
-//        if (dto.getReceiptId() == null || dto.getReceiptId().isBlank())
-//            throw new ValidationException("Receipt ID is required.");
-//
-//        if (dto.getDecision() == null ||
-//            !List.of("ACCEPT", "RETURN", "REJECT").contains(dto.getDecision()))
-//            throw new ValidationException("Decision must be ACCEPT, RETURN, or REJECT.");
-//
-//        String currentStatus = repository.getStatus(dto.getReceiptId());
-//        if (!"SUBMITTED".equals(currentStatus) && !"PENDING".equals(currentStatus))
-//            throw new ValidationException("Only submitted receipts pending review can be decided.");
-//
-//        if ("RETURN".equals(dto.getDecision()) && (dto.getRemarks() == null || dto.getRemarks().isBlank()))
-//            throw new ValidationException("Remarks are mandatory when returning a receipt.");
-//
-//        String newStatus = switch (dto.getDecision()) {
-//            case "ACCEPT" -> "ACCEPTED";
-//            case "RETURN" -> "RETURNED";
-//            case "REJECT" -> "REJECTED";
-//            default -> throw new ValidationException("Invalid decision.");
-//        };
-//
-//        // apply engineer's per-item verification first
-//        if (dto.getItems() != null) {
-//            for (ItemDecisionDto item : dto.getItems()) {
-//            	repository.updateItemVerification(item.getItemId(), item.getVerifiedQuantity(), item.getEngineerItemRemarks(), item.getItemDecision());
-//            }
-//        }
-//
-//        int roundNo = repository.getRevisionNo(dto.getReceiptId());
-//
-//        repository.recordDecision(dto.getReceiptId(), newStatus, dto.getDecision(),
-//                dto.getRemarks(), engineerId, requestDTO.getUserName(), roundNo);
-//
-////        if ("ACCEPT".equals(dto.getDecision())) {
-////            testGenerationService.generateTestObligations(dto.getReceiptId());
-////        }
-//
-//      //  notificationService.notifyDecision(dto.getReceiptId(), newStatus);
-//    }
-
-
+ 
     
     @Override
     public void decideMaterialReceipt(ReceiptDecisionRequestDTO requestDTO) throws ValidationException {

@@ -17,4 +17,6 @@ public class ReceiptDocumentDto {
     private Boolean mandatory;        
     private Integer uploadedBy;
     private LocalDateTime uploadedOn;
+    private boolean markedForDeletion; 
+    private boolean hasNewFile;
 }
