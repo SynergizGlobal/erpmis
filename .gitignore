@@ -1,2 +1,7 @@
-/bin/
 *.class
+.cache
+.bin
+/node_modules/
+/bin/
+.history
+/.claude
