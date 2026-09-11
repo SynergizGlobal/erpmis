@@ -54,7 +54,7 @@ public class RdsoAdminController {
 		var user = auth.requireItAdmin(s);
 		if (request == null)
 			request = new RdsoImportRequest(null);
-		audit.record(user.getUserId(), "catalog_import", "catalog", request.catalogJson(), java.util.Map.of());
+		audit.record(user.getUserId(), "catalog_import", "catalog", request.catalogJson(), Map.of());
 		return ResponseEntity.ok(crawler.importCatalog(request.catalogJson()));
 	}
 

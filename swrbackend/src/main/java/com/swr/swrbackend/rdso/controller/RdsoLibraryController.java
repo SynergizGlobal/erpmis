@@ -106,7 +106,7 @@ public class RdsoLibraryController {
 		}
 		var user = auth.requireAuthenticated(s);
 		var file = library.getFile(id);
-		mail.send(file, request.recipient(), request.message());
+		mail.send(file, request.recipient(), request.message(), user.getUserId());
 		library.auditFileAccess(user.getUserId(), id, "send_mail");
 		return ResponseEntity.accepted().build();
 	}

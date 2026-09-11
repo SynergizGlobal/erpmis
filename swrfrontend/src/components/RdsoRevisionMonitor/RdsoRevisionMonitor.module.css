@@ -91,21 +91,10 @@
 }
 .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 
-.primaryBtn {
-  border: 0;
-  border-radius: 5px;
-  padding: 10px 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-weight: 600;
-  cursor: pointer;
-  font-size: 12.5px;
-  background: var(--primary-color, #1e4f8a);
-  color: #fff;
-  white-space: nowrap;
-}
-.primaryBtn:hover { background: var(--primary-fade-color, #0b2f63); }
+/* Search button uses the app-wide .btn / .btn-primary classes from App.css,
+   but that class has no fixed height/padding of its own - pin it to the same
+   38px row-height as .select / .search / .reset so it lines up with them. */
+.actions :global(.btn) { height: 38px; padding: 0 16px; }
 .reset {
   border: 1px solid var(--borders-inputs, #d6dfe9);
   background: #f5f7fa;
@@ -144,19 +133,28 @@
 .emptyState { padding: 22px 16px; color: #8290a4; font-size: 12.5px; line-height: 1.5; }
 .errorState { padding: 16px; color: #b91c1c; font-size: 12.5px; background: #fef2f2; }
 
+/* Plain header, no zebra stripe - matches the Drawing Library / Revision
+   Monitor table in the PPT reference (slide 2), not the app-wide .dataTable
+   look (solid header fill + zebra rows), which doesn't match that mockup. */
 .tableScroll { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; min-width: 620px; }
-th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid #edf0f4; font-size: 12px; }
-th {
-  font-weight: 700;
-  color: #fff;
-  background: var(--table-header-bg, #1e4f8a);
-  font-size: 11px;
-  letter-spacing: .3px;
-  text-transform: uppercase;
+.tableScroll table { border-collapse: collapse; width: 100%; min-width: 620px; }
+.tableScroll th {
+  text-align: left;
+  padding: 12px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #46566d;
+  border-bottom: 1px solid var(--border, #e1e7ee);
   white-space: nowrap;
 }
-tbody tr:nth-child(even) { background: var(--table-altr-row, #f7fafd); }
+.tableScroll td {
+  text-align: left;
+  padding: 12px 14px;
+  font-size: 12.5px;
+  color: #33445c;
+  border-bottom: 1px solid #edf0f4;
+}
+.tableScroll tbody tr:hover { background: #f8fafc; }
 .dwgNo { color: var(--primary-color, #1256a4); font-weight: 700; white-space: nowrap; }
 .remarks { max-width: 220px; color: #5a6b82; }
 
@@ -205,8 +203,6 @@ tbody tr:nth-child(even) { background: var(--table-altr-row, #f7fafd); }
   font-size: 12.5px;
   box-sizing: border-box;
 }
-.modal .primaryBtn { margin-top: 16px; }
-
 .status { background: #dcf7e5; color: #24864a; border-radius: 13px; padding: 4px 9px; font-size: 10.5px; font-weight: 600; }
 .statusArchived { background: #f1f5f9; color: #64748b; border-radius: 13px; padding: 4px 9px; font-size: 10.5px; font-weight: 600; }
 

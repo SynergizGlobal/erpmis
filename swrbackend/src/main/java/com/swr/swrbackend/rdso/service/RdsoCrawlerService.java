@@ -1,6 +1,7 @@
 package com.swr.swrbackend.rdso.service;
 
 import java.io.InputStream;
+import java.net.CookieManager;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.*;
@@ -96,7 +97,7 @@ public class RdsoCrawlerService {
 		// that streams the PDF. Without a cookie jar every postback download
 		// comes back as an HTML error page.
 		this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(connectTimeout))
-				.cookieHandler(new java.net.CookieManager()).followRedirects(HttpClient.Redirect.NORMAL).build();
+				.cookieHandler(new CookieManager()).followRedirects(HttpClient.Redirect.NORMAL).build();
 	}
 
 	@Transactional
@@ -184,10 +185,10 @@ public class RdsoCrawlerService {
 	/**
 	 * Deliberately NOT {@code @Transactional}: {@code runs.save(run)} commits on
 	 * its own, and the async {@link #execute} task below must never start before
-	 * that commit is visible - if it did, {@code execute}'s {@code findById}
-	 * would miss the row, blow up on an unwatched pool thread and leave
-	 * {@link #active} stuck true (wedging the crawler until the next restart).
-	 * The {@link #active} CAS is the real "one run at a time" guard.
+	 * that commit is visible - if it did, {@code execute}'s {@code findById} would
+	 * miss the row, blow up on an unwatched pool thread and leave {@link #active}
+	 * stuck true (wedging the crawler until the next restart). The {@link #active}
+	 * CAS is the real "one run at a time" guard.
 	 */
 	public RdsoCrawlerRun queue(String userId, String mode) {
 		if (runs.existsByStatusIn(List.of("QUEUED", "RUNNING")) || !active.compareAndSet(false, true))
@@ -210,12 +211,12 @@ public class RdsoCrawlerService {
 	}
 
 	/**
-	 * A crawl runs on an in-memory background thread, so a server restart
-	 * kills it and leaves the run stuck at RUNNING. On startup, finish that
-	 * bookkeeping: a run that had reached the file-download phase is resumed
-	 * (pass 1 is skipped, and pass 2 skips every drawing whose current file
-	 * was already fetched during this run); anything earlier is just marked
-	 * FAILED so a fresh crawl can be started.
+	 * A crawl runs on an in-memory background thread, so a server restart kills it
+	 * and leaves the run stuck at RUNNING. On startup, finish that bookkeeping: a
+	 * run that had reached the file-download phase is resumed (pass 1 is skipped,
+	 * and pass 2 skips every drawing whose current file was already fetched during
+	 * this run); anything earlier is just marked FAILED so a fresh crawl can be
+	 * started.
 	 */
 	@EventListener(ApplicationReadyEvent.class)
 	public void recoverInterruptedRuns() {
@@ -245,9 +246,9 @@ public class RdsoCrawlerService {
 
 	/**
 	 * Runs on a background thread (see {@link #queue}). Deliberately NOT
-	 * {@code @Transactional}: each {@code repository.save(...)} commits on its
-	 * own so the category tree, counters and log tail become visible in the UI
-	 * as the crawl progresses, instead of only at the very end.
+	 * {@code @Transactional}: each {@code repository.save(...)} commits on its own
+	 * so the category tree, counters and log tail become visible in the UI as the
+	 * crawl progresses, instead of only at the very end.
 	 */
 	public void execute(Long runId) {
 		var found = runs.findById(runId);
@@ -294,13 +295,13 @@ public class RdsoCrawlerService {
 	 *
 	 * <ol>
 	 * <li><b>Catalog</b> - walk entry &rarr; categories &rarr; subheads &rarr;
-	 * drawings using only HTML pages (no file downloads) and persist every
-	 * category / subhead / drawing row. This is fast, so the whole category
-	 * tree is visible in the UI within a minute or two.</li>
-	 * <li><b>Files</b> - for each discovered drawing, fetch its page and
-	 * download the drawing file(s). This is the slow, failure-prone part (the
-	 * RDSO file host is flaky) and it runs after the catalog is already saved,
-	 * so a storm of file failures can never stop the catalog from appearing.</li>
+	 * drawings using only HTML pages (no file downloads) and persist every category
+	 * / subhead / drawing row. This is fast, so the whole category tree is visible
+	 * in the UI within a minute or two.</li>
+	 * <li><b>Files</b> - for each discovered drawing, fetch its page and download
+	 * the drawing file(s). This is the slow, failure-prone part (the RDSO file host
+	 * is flaky) and it runs after the catalog is already saved, so a storm of file
+	 * failures can never stop the catalog from appearing.</li>
 	 * </ol>
 	 */
 	private void crawl(RdsoCrawlerRun run, ArrayNode catalog, boolean resume) throws Exception {
@@ -322,9 +323,8 @@ public class RdsoCrawlerService {
 		URI entry = safeUri(entryUrl);
 		Document home = fetchEntryOrFailFast(run, entry);
 		List<LinkRef> categoryLinks = discoverCategoryLinks(run, home, entry);
-		log(run, "Entry page " + entry + " -> " + categoryLinks.size() + " category link(s): "
-				+ categoryLinks.stream().map(LinkRef::url).map(URI::toString).limit(60)
-						.reduce((a, b) -> a + " , " + b).orElse("(none)"));
+		log(run, "Entry page " + entry + " -> " + categoryLinks.size() + " category link(s): " + categoryLinks.stream()
+				.map(LinkRef::url).map(URI::toString).limit(60).reduce((a, b) -> a + " , " + b).orElse("(none)"));
 		if (categoryLinks.isEmpty())
 			throw new IllegalStateException("No category links found on the entry page " + entry
 					+ " - see the log for the anchor dump, then adjust discoverCategoryLinks()");
@@ -383,9 +383,8 @@ public class RdsoCrawlerService {
 		log(run, "Catalog done: " + run.getTotalCategories() + " categories / " + run.getTotalSubheads()
 				+ " subheads / " + run.getTotalDrawings() + " drawings.");
 		catalog.removeAll();
-		catalogRows.values().stream()
-				.sorted(Comparator.comparing(r -> r.path("category").asText() + " " + r.path("subhead").asText()
-						+ " " + r.path("name").asText()))
+		catalogRows.values().stream().sorted(Comparator.comparing(
+				r -> r.path("category").asText() + " " + r.path("subhead").asText() + " " + r.path("name").asText()))
 				.forEach(catalog::add);
 		try {
 			writeCatalog(catalog);
@@ -405,11 +404,10 @@ public class RdsoCrawlerService {
 	}
 
 	/**
-	 * Pass 2 - download the file for every drawing, in parallel. A drawing
-	 * whose current file was already fetched during this run is skipped, so a
-	 * run resumed after a restart carries on from where it left off. Files the
-	 * RDSO server has no copy of (404 / HTML) are counted as "missing", not
-	 * "failed".
+	 * Pass 2 - download the file for every drawing, in parallel. A drawing whose
+	 * current file was already fetched during this run is skipped, so a run resumed
+	 * after a restart carries on from where it left off. Files the RDSO server has
+	 * no copy of (404 / HTML) are counted as "missing", not "failed".
 	 */
 	private void runFilePass(RdsoCrawlerRun run, Queue<DrawingRef> drawingRefs, Map<Long, ObjectNode> catalogRows)
 			throws Exception {
@@ -485,14 +483,23 @@ public class RdsoCrawlerService {
 		final AtomicInteger downloaded = new AtomicInteger();
 		final AtomicInteger changed = new AtomicInteger();
 		final AtomicInteger failed = new AtomicInteger();
-		/** RDSO's page references a file but its server has no copy (404 / HTML) - not a crawler failure. */
+		/**
+		 * RDSO's page references a file but its server has no copy (404 / HTML) - not a
+		 * crawler failure.
+		 */
 		final AtomicInteger missing = new AtomicInteger();
-		/** Drawing already had a current file fetched during this run - skipped (resume). */
+		/**
+		 * Drawing already had a current file fetched during this run - skipped
+		 * (resume).
+		 */
 		final AtomicInteger skipped = new AtomicInteger();
 		final Queue<Long> retryDrawings = new ConcurrentLinkedQueue<>();
 	}
 
-	/** RDSO has no file for this drawing: a real 404/403/410, or the postback rendering HTML. */
+	/**
+	 * RDSO has no file for this drawing: a real 404/403/410, or the postback
+	 * rendering HTML.
+	 */
 	private static boolean isMissingFile(Throwable e) {
 		String m = String.valueOf(e.getMessage());
 		return m.contains("HTTP 404") || m.contains("HTTP 403") || m.contains("HTTP 410") || m.contains("HTTP 500")
@@ -586,7 +593,8 @@ public class RdsoCrawlerService {
 			}
 		}
 		ObjectNode row = catalogRows.get(drawing.getId());
-		ArrayNode fileUrls = row != null && row.get("files") instanceof ArrayNode a ? a : objectMapper.createArrayNode();
+		ArrayNode fileUrls = row != null && row.get("files") instanceof ArrayNode a ? a
+				: objectMapper.createArrayNode();
 		synchronized (fileUrls) {
 			// On this RDSO deployment the drawing file is served ONLY through the
 			// __doPostBack('...lnkPdfFile') control - the uploadedDrawing/*.pdf
@@ -618,11 +626,11 @@ public class RdsoCrawlerService {
 	}
 
 	/**
-	 * Downloads one static drawing file. No HEAD probe (the RDSO host rejects
-	 * HEAD for most files) - a single GET, made conditional with
-	 * If-None-Match / If-Modified-Since when we already hold a current copy so
-	 * an unchanged file costs one cheap 304. Transient failures (timeout,
-	 * 429, 5xx) are queued for one retry when {@code queueRetry} is true.
+	 * Downloads one static drawing file. No HEAD probe (the RDSO host rejects HEAD
+	 * for most files) - a single GET, made conditional with If-None-Match /
+	 * If-Modified-Since when we already hold a current copy so an unchanged file
+	 * costs one cheap 304. Transient failures (timeout, 429, 5xx) are queued for
+	 * one retry when {@code queueRetry} is true.
 	 */
 	private void processFile(RdsoCrawlerRun run, RdsoDrawing drawing, URI uri, FileStats stats, boolean queueRetry) {
 		stats.total.incrementAndGet();
@@ -744,18 +752,18 @@ public class RdsoCrawlerService {
 	private boolean isTransient(Throwable e) {
 		String m = String.valueOf(e.getMessage()).toLowerCase();
 		return e instanceof java.io.IOException || m.contains("timed out") || m.contains("timeout")
-				|| m.contains("http 429") || m.contains("http 500") || m.contains("http 502")
-				|| m.contains("http 503") || m.contains("http 504") || m.contains("connection reset")
-				|| m.contains("goaway") || m.contains("eof");
+				|| m.contains("http 429") || m.contains("http 500") || m.contains("http 502") || m.contains("http 503")
+				|| m.contains("http 504") || m.contains("connection reset") || m.contains("goaway")
+				|| m.contains("eof");
 	}
 
 	private static final Pattern POSTBACK_TARGET_PATTERN = Pattern.compile("__doPostBack\\('([^']+)',\\s*''\\)");
 
 	/**
-	 * The real download on this site is not a static file URL: the "to the
-	 * PDF!" link is an ASP.NET WebForms postback (__doPostBack) that streams
-	 * the PDF as the response to a POST back to the same page. Detect that
-	 * control so processPostbackFile can replay the postback.
+	 * The real download on this site is not a static file URL: the "to the PDF!"
+	 * link is an ASP.NET WebForms postback (__doPostBack) that streams the PDF as
+	 * the response to a POST back to the same page. Detect that control so
+	 * processPostbackFile can replay the postback.
 	 */
 	private String findPdfPostbackTarget(Document page) {
 		for (var a : page.select("a[href^=javascript:__doPostBack]")) {
@@ -771,12 +779,12 @@ public class RdsoCrawlerService {
 	}
 
 	/**
-	 * Replays an ASP.NET WebForms postback (submitting every current form
-	 * field plus __EVENTTARGET/__EVENTARGUMENT, exactly as a real postback
-	 * would) to download the file the "to the PDF!" control streams back.
-	 * There is no static URL for this file, so change detection is done by
-	 * comparing the freshly downloaded SHA-256 against the current file's
-	 * hash instead of HEAD-based ETag/Last-Modified/Content-Length.
+	 * Replays an ASP.NET WebForms postback (submitting every current form field
+	 * plus __EVENTTARGET/__EVENTARGUMENT, exactly as a real postback would) to
+	 * download the file the "to the PDF!" control streams back. There is no static
+	 * URL for this file, so change detection is done by comparing the freshly
+	 * downloaded SHA-256 against the current file's hash instead of HEAD-based
+	 * ETag/Last-Modified/Content-Length.
 	 */
 	private void processPostbackFile(RdsoCrawlerRun run, RdsoDrawing drawing, Document drawingPage, URI drawingUrl,
 			String eventTarget, ArrayNode fileUrls, FileStats stats) {
@@ -789,8 +797,9 @@ public class RdsoCrawlerService {
 			// This is the real file download (a multi-MB PDF stream), so give it
 			// the full read timeout, not the short fail-fast file timeout.
 			HttpRequest request = HttpRequest.newBuilder(drawingUrl).timeout(Duration.ofSeconds(readTimeoutSeconds))
-					.header("Content-Type", "application/x-www-form-urlencoded").header("Referer", drawingUrl.toString())
-					.header("User-Agent", USER_AGENT).POST(HttpRequest.BodyPublishers.ofString(body)).build();
+					.header("Content-Type", "application/x-www-form-urlencoded")
+					.header("Referer", drawingUrl.toString()).header("User-Agent", USER_AGENT)
+					.POST(HttpRequest.BodyPublishers.ofString(body)).build();
 			HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
 			int status = response.statusCode();
 			if (status < 200 || status >= 300)
@@ -882,8 +891,8 @@ public class RdsoCrawlerService {
 	}
 
 	/**
-	 * Finds a real PDF URL inside a viewer/HTML page - an embed / iframe /
-	 * object source, an anchor to a .pdf, a hidden hndfilepath field, or a
+	 * Finds a real PDF URL inside a viewer/HTML page - an embed / iframe / object
+	 * source, an anchor to a .pdf, a hidden hndfilepath field, or a
 	 * {@code window.open('...pdf')} call.
 	 */
 	private URI extractPdfUrl(String html, URI base) {
@@ -926,7 +935,8 @@ public class RdsoCrawlerService {
 		for (var select : drawingPage.select("form select[name]")) {
 			var options = select.select("option");
 			var selected = options.select("[selected]").first();
-			String value = selected != null ? selected.attr("value") : (!options.isEmpty() ? options.first().attr("value") : "");
+			String value = selected != null ? selected.attr("value")
+					: (!options.isEmpty() ? options.first().attr("value") : "");
 			fields.put(select.attr("name"), value);
 		}
 		for (var textarea : drawingPage.select("form textarea[name]")) {
@@ -939,8 +949,8 @@ public class RdsoCrawlerService {
 		for (var entry : fields.entrySet()) {
 			if (body.length() > 0)
 				body.append('&');
-			body.append(URLEncoder.encode(entry.getKey(), StandardCharsets.UTF_8)).append('=')
-					.append(URLEncoder.encode(entry.getValue() == null ? "" : entry.getValue(), StandardCharsets.UTF_8));
+			body.append(URLEncoder.encode(entry.getKey(), StandardCharsets.UTF_8)).append('=').append(
+					URLEncoder.encode(entry.getValue() == null ? "" : entry.getValue(), StandardCharsets.UTF_8));
 		}
 		return body.toString();
 	}
@@ -953,11 +963,11 @@ public class RdsoCrawlerService {
 	}
 
 	/**
-	 * Reachability gate for the very first request of a crawl. A normal page
-	 * fetch ({@link #getHtml(URI)}) retries {@code maxRetries} times at
+	 * Reachability gate for the very first request of a crawl. A normal page fetch
+	 * ({@link #getHtml(URI)}) retries {@code maxRetries} times at
 	 * {@code readTimeoutSeconds} each - appropriate for one flaky page mid-walk,
-	 * but if the whole RDSO site is down that adds up to several minutes before
-	 * the run fails with a generic error. This does one attempt, capped at 20s
+	 * but if the whole RDSO site is down that adds up to several minutes before the
+	 * run fails with a generic error. This does one attempt, capped at 20s
 	 * regardless of the configured timeouts, and turns any failure into a clear
 	 * "site is down" message instead of a raw exception.
 	 */
@@ -974,9 +984,9 @@ public class RdsoCrawlerService {
 			return Jsoup.parse(response.body(), entry.toString());
 		} catch (java.io.IOException | InterruptedException e) {
 			log(run, "Entry page unreachable within " + probeTimeout + "s: " + e);
-			throw new IllegalStateException("RDSO site (" + entry.getHost()
-					+ ") is not responding - it did not answer within " + probeTimeout
-					+ "s. The source server is most likely down; try the crawl again later.");
+			throw new IllegalStateException(
+					"RDSO site (" + entry.getHost() + ") is not responding - it did not answer within " + probeTimeout
+							+ "s. The source server is most likely down; try the crawl again later.");
 		}
 	}
 
@@ -1004,20 +1014,22 @@ public class RdsoCrawlerService {
 		return Jsoup.parse(request(uri, HttpResponse.BodyHandlers.ofString(), "GET").body(), uri.toString());
 	}
 
-	/** Like {@link #getHtml(URI)} but with a bounded timeout - used for the
-	 * pass-2 drawing pages so a slow RDSO page can't stall a worker for
-	 * {@code readTimeoutSeconds}. */
+	/**
+	 * Like {@link #getHtml(URI)} but with a bounded timeout - used for the pass-2
+	 * drawing pages so a slow RDSO page can't stall a worker for
+	 * {@code readTimeoutSeconds}.
+	 */
 	private Document getHtml(URI uri, int timeoutSeconds) throws Exception {
 		return Jsoup.parse(request(uri, HttpResponse.BodyHandlers.ofString(), "GET", timeoutSeconds).body(),
 				uri.toString());
 	}
 
 	/**
-	 * A discovered link. {@code text} is the anchor text; {@code trailingText}
-	 * is the plain text that immediately follows the anchor in the markup. On
-	 * the RDSO subhead page (frmDrawing.aspx) each drawing is rendered as
-	 * {@code <a href="frmDrawingView...">BA-11151</a> General arrangement<br>},
-	 * so the drawing number is the anchor text and the human title is the
+	 * A discovered link. {@code text} is the anchor text; {@code trailingText} is
+	 * the plain text that immediately follows the anchor in the markup. On the RDSO
+	 * subhead page (frmDrawing.aspx) each drawing is rendered as
+	 * {@code <a href="frmDrawingView...">BA-11151</a> General arrangement<br>
+	 * }, so the drawing number is the anchor text and the human title is the
 	 * trailing text.
 	 */
 	private record LinkRef(URI url, String text, String trailingText) {
@@ -1025,23 +1037,23 @@ public class RdsoCrawlerService {
 
 	/**
 	 * The RDSO entry page (frmLink.aspx) is the least predictable page in the
-	 * hierarchy across deployments, so category discovery tries several
-	 * strategies in order and logs what each one found. The first strategy
-	 * that yields more than one link wins; if only strategy would give exactly
-	 * one, the union of all strategies is used so a partial match still beats
-	 * nothing.
+	 * hierarchy across deployments, so category discovery tries several strategies
+	 * in order and logs what each one found. The first strategy that yields more
+	 * than one link wins; if only strategy would give exactly one, the union of all
+	 * strategies is used so a partial match still beats nothing.
 	 *
-	 * If this still returns just one category on the live site, capture the
-	 * real frmLink.aspx HTML and add the matching selector here - every other
-	 * hop (subhead, drawing, title) was fitted to real HTML the same way.
+	 * If this still returns just one category on the live site, capture the real
+	 * frmLink.aspx HTML and add the matching selector here - every other hop
+	 * (subhead, drawing, title) was fitted to real HTML the same way.
 	 */
 	private List<LinkRef> discoverCategoryLinks(RdsoCrawlerRun run, Document page, URI base) {
 		List<Map.Entry<String, List<LinkRef>>> strategies = new ArrayList<>();
 		strategies.add(Map.entry("div.descrip2 a", selectedLinks(page, base, "div.descrip2 a[href]")));
 		strategies.add(Map.entry("div.descrip1 a", selectedLinks(page, base, "div.descrip1 a[href]")));
 		strategies.add(Map.entry("a[href*=frmSubHead]", selectedLinks(page, base, "a[href*='frmSubHead']")));
-		strategies.add(Map.entry("a[href*=frmDrawing.aspx] (no s=)", selectedLinks(page, base, "a[href*='frmDrawing.aspx']")
-				.stream().filter(l -> !l.url().toString().contains("s=")).toList()));
+		strategies.add(
+				Map.entry("a[href*=frmDrawing.aspx] (no s=)", selectedLinks(page, base, "a[href*='frmDrawing.aspx']")
+						.stream().filter(l -> !l.url().toString().contains("s=")).toList()));
 		strategies.add(Map.entry("a href contains frmSubHead/frmCategory/frmDrawing",
 				selectedLinks(page, base, "a[href]").stream().filter(l -> {
 					String h = l.url().toString().toLowerCase();
@@ -1063,9 +1075,9 @@ public class RdsoCrawlerService {
 			if (postbacks > 0)
 				log(run, "  NOTE: entry page has " + postbacks + " __doPostBack link(s) - the category menu is "
 						+ "JavaScript-driven; the crawler needs the real category page URLs to proceed");
-			String dump = page.select("a[href]").stream()
-					.map(a -> "'" + a.text().trim() + "' -> " + a.absUrl("href")).filter(x -> !x.endsWith("-> "))
-					.distinct().limit(60).reduce((a, b) -> a + "\n    " + b).orElse("(no anchors)");
+			String dump = page.select("a[href]").stream().map(a -> "'" + a.text().trim() + "' -> " + a.absUrl("href"))
+					.filter(x -> !x.endsWith("-> ")).distinct().limit(60).reduce((a, b) -> a + "\n    " + b)
+					.orElse("(no anchors)");
 			log(run, "  entry page anchor dump:\n    " + dump);
 		}
 		return best;
@@ -1091,16 +1103,17 @@ public class RdsoCrawlerService {
 	 * <ul>
 	 * <li>{@code <object data="uploadedDrawing/10424-R.pdf">} - the canonical
 	 * relative URL (PDF drawings);</li>
-	 * <li>{@code <input id="ctl00_cntBody_hndfilepath" value="uploadedDrawing/x.jpg">}
-	 * - image drawings; the literal string {@code "no"} for PDF drawings;</li>
-	 * <li>{@code <input id="ctl00_cntBody_hdnDownldFile" value="D:/.../Drawing/uploadedDrawing/10424-R.pdf">}
-	 * (a server-side Windows path, backslashes in the real markup) - only its
-	 * file name is useful.</li>
+	 * <li>{@code <input id="ctl00_cntBody_hndfilepath" value=
+	 * "uploadedDrawing/x.jpg">} - image drawings; the literal string {@code "no"}
+	 * for PDF drawings;</li>
+	 * <li>{@code <input id="ctl00_cntBody_hdnDownldFile" value=
+	 * "D:/.../Drawing/uploadedDrawing/10424-R.pdf">} (a server-side Windows path,
+	 * backslashes in the real markup) - only its file name is useful.</li>
 	 * </ul>
 	 *
-	 * Every source is reduced to a bare file name and one clean URL per file
-	 * is produced, so we no longer generate the mangled/duplicate candidates
-	 * that inflated the "failed" count.
+	 * Every source is reduced to a bare file name and one clean URL per file is
+	 * produced, so we no longer generate the mangled/duplicate candidates that
+	 * inflated the "failed" count.
 	 */
 	private List<URI> fileLinks(Document page, URI base) {
 		Set<String> relatives = new LinkedHashSet<>();
@@ -1123,8 +1136,8 @@ public class RdsoCrawlerService {
 
 	/**
 	 * Turns any of the RDSO file references into a clean
-	 * {@code uploadedDrawing/<filename>} relative path, or null if the value is
-	 * not a drawing file ("no", an icon, no recognised extension).
+	 * {@code uploadedDrawing/<filename>} relative path, or null if the value is not
+	 * a drawing file ("no", an icon, no recognised extension).
 	 */
 	private String uploadedFileRelative(String value) {
 		if (value == null)
@@ -1170,18 +1183,18 @@ public class RdsoCrawlerService {
 
 	/**
 	 * The drawing title that the RDSO subhead page prints next to each drawing
-	 * number link. The real markup nests the link inside inline wrappers and
-	 * puts the title as loose text on the row container:
+	 * number link. The real markup nests the link inside inline wrappers and puts
+	 * the title as loose text on the row container:
 	 *
 	 * <pre>
 	 * &lt;div class="descrip1"&gt;&lt;u&gt;&lt;img/&gt;&amp;nbsp;&lt;a href='frmDrawingView.aspx?h=70'&gt;BA-11151&lt;/a&gt;&lt;/u&gt;
 	 *    General arrangement&lt;/div&gt;
 	 * </pre>
 	 *
-	 * so the title is the {@code div.descrip1} own-text (the text directly in
-	 * that div, excluding the {@code <u>}/{@code <a>}/{@code <img>} children).
-	 * A simpler layout ({@code <a>BA-11151</a> General arrangement<br>}) is
-	 * handled by reading the text node(s) right after the anchor.
+	 * so the title is the {@code div.descrip1} own-text (the text directly in that
+	 * div, excluding the {@code <u>}/{@code <a>}/{@code <img>} children). A simpler
+	 * layout ({@code <a>BA-11151</a> General arrangement<br>
+	 * }) is handled by reading the text node(s) right after the anchor.
 	 */
 	private String trailingText(Element anchor) {
 		for (Element ancestor : anchor.parents()) {
@@ -1235,10 +1248,10 @@ public class RdsoCrawlerService {
 	}
 
 	/**
-	 * Extracts the clean drawing number from link text such as
-	 * "BA-11341 (General arrangement)" -> "BA-11341". The parenthetical
-	 * description is intentionally dropped, not shown anywhere in the UI.
-	 * Text with no parenthetical (e.g. "RDSO/B-1523") is used as-is.
+	 * Extracts the clean drawing number from link text such as "BA-11341 (General
+	 * arrangement)" -> "BA-11341". The parenthetical description is intentionally
+	 * dropped, not shown anywhere in the UI. Text with no parenthetical (e.g.
+	 * "RDSO/B-1523") is used as-is.
 	 */
 	private String drawingNumber(String linkText, Supplier<String> fallback) {
 		if (linkText == null || linkText.isBlank())
@@ -1265,14 +1278,14 @@ public class RdsoCrawlerService {
 	}
 
 	/**
-	 * Best available name for a category / subhead page. The RDSO pages carry
-	 * the authoritative name in a breadcrumb label span whose id contains
-	 * "lblItem" (category) or "lblSubHead" (subhead), e.g.
-	 * {@code <span id="ctl00_ContentPlaceHolder1_lblSubHead">76.2m BGML loading riveted</span>}.
+	 * Best available name for a category / subhead page. The RDSO pages carry the
+	 * authoritative name in a breadcrumb label span whose id contains "lblItem"
+	 * (category) or "lblSubHead" (subhead), e.g. {@code <span id=
+	 * "ctl00_ContentPlaceHolder1_lblSubHead">76.2m BGML loading riveted</span>}.
 	 * That is preferred over the (sometimes truncated) text of the link we
-	 * followed; the page &lt;title&gt; on this site is a useless constant
-	 * (":: Research Design and Standards Organisation ::") so it is only a
-	 * last resort before the URL path.
+	 * followed; the page &lt;title&gt; on this site is a useless constant ("::
+	 * Research Design and Standards Organisation ::") so it is only a last resort
+	 * before the URL path.
 	 */
 	private String pageLabel(Document page, String spanIdFragment, String linkText, URI uri) {
 		for (Element span : page.select("span[id*=" + spanIdFragment + "]")) {

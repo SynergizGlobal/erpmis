@@ -377,7 +377,7 @@ export default function RdsoDigitalLibrary() {
             <button className={styles.secondaryBtn} onClick={openImportStatus}>
               Import Status
             </button>
-            <button className={styles.primaryBtn} onClick={runCrawl} disabled={queuingCrawl}>
+            <button className="btn btn-primary" onClick={runCrawl} disabled={queuingCrawl}>
               <RefreshCw size={15} className={queuingCrawl ? styles.spin : ""} /> Sync Now
             </button>
           </div>
@@ -423,7 +423,7 @@ export default function RdsoDigitalLibrary() {
               <option value="Archived">Archived</option>
             </select>
             <div className={styles.searchActions}>
-              <button className={styles.primaryBtn} onClick={runSearch} disabled={searching}>
+              <button className="btn btn-primary" onClick={runSearch} disabled={searching}>
                 <Search size={15} /> {searching ? "Searching..." : "Search"}
               </button>
               <button
@@ -498,14 +498,14 @@ export default function RdsoDigitalLibrary() {
                     <table>
                       <thead>
                         <tr>
-                          <th>Drawing No.</th>
-                          <th>Title</th>
-                          <th>Department</th>
-                          <th>Rev.</th>
-                          <th>Rev. Date</th>
-                          <th>Status</th>
-                          <th>File Size</th>
-                          <th>Action</th>
+                          <th style={{ width: "130px" }}>Drawing No.</th>
+                          <th style={{ width: "30%" }}>Title</th>
+                          <th style={{ width: "15%" }}>Department</th>
+                          <th style={{ width: "70px" }}>Rev.</th>
+                          <th style={{ width: "110px" }}>Rev. Date</th>
+                          <th style={{ width: "100px" }}>Status</th>
+                          <th style={{ width: "100px" }}>File Size</th>
+                          <th style={{ width: "110px" }}>Action</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -624,11 +624,11 @@ export default function RdsoDigitalLibrary() {
                 <table>
                   <thead>
                     <tr>
-                      <th>File Name</th>
-                      <th>Type</th>
-                      <th>Size</th>
-                      <th>Status</th>
-                      <th>Action</th>
+                      <th style={{ width: "40%" }}>File Name</th>
+                      <th style={{ width: "15%" }}>Type</th>
+                      <th style={{ width: "100px" }}>Size</th>
+                      <th style={{ width: "100px" }}>Status</th>
+                      <th style={{ width: "110px" }}>Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -711,7 +711,7 @@ export default function RdsoDigitalLibrary() {
                 rows={2}
               />
               <button
-                className={styles.primaryBtn}
+                className="btn btn-primary"
                 onClick={submitComment}
                 disabled={postingComment || !commentText.trim()}
               >
@@ -743,7 +743,7 @@ export default function RdsoDigitalLibrary() {
               value={mailMessage}
               onChange={(e) => setMailMessage(e.target.value)}
             />
-            <button className={styles.primaryBtn} onClick={sendMail} disabled={sendingMail}>
+            <button className="btn btn-primary" onClick={sendMail} disabled={sendingMail}>
               {sendingMail ? "Sending..." : "Send"}
             </button>
           </div>

@@ -158,7 +158,7 @@ export default function RdsoRevisionMonitor() {
           title="Show drawings whose file was downloaded on or after this date"
         />
         <div className={styles.actions}>
-          <button className={styles.primaryBtn} onClick={runSearch}><Search size={15} /> Search</button>
+          <button className="btn btn-primary" onClick={runSearch}><Search size={15} /> Search</button>
           <button className={styles.reset} onClick={reset} disabled={!dirty}>Reset</button>
         </div>
       </div>
@@ -181,14 +181,14 @@ export default function RdsoRevisionMonitor() {
               <table>
                 <thead>
                   <tr>
-                    <th>Drawing No.</th>
-                    <th>Title</th>
-                    <th>Department</th>
-                    <th>Rev.</th>
-                    <th>Rev. Date</th>
-                    <th>Status</th>
-                    <th>File Size</th>
-                    <th>Action</th>
+                    <th style={{ width: "130px" }}>Drawing No.</th>
+                    <th style={{ width: "30%" }}>Title</th>
+                    <th style={{ width: "15%" }}>Department</th>
+                    <th style={{ width: "70px" }}>Rev.</th>
+                    <th style={{ width: "110px" }}>Rev. Date</th>
+                    <th style={{ width: "100px" }}>Status</th>
+                    <th style={{ width: "100px" }}>File Size</th>
+                    <th style={{ width: "110px" }}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
