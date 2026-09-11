@@ -88,5 +88,7 @@ public interface RfiDTO {
 
     Long getEnggInspectionId();
     
+    String getContractorName();
+    
     String getContractorSubmittedOn();
 }

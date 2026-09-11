@@ -387,6 +387,14 @@ export async function generateInspectionPdf(rfiData) {
 	const enggSubOn = rfiData.enggSubmittedOn || "";
 	const raisedOn = rfiData.raisedOn || "";
 	const StructureType = rfiData.StructureType || "";
+	const chainageFrom =
+	    rfiData?.chainageFrom || "";
+
+	const chainageTo =
+	    rfiData?.chainageTo || "";
+
+	const layer =
+	    rfiData?.layer || "";
 	const Structure = rfiData.Structure || "";
 	const Component = rfiData.Component || "";
 	const Element = rfiData.Element || "";
@@ -400,7 +408,6 @@ export async function generateInspectionPdf(rfiData) {
 	const testReportFile = rfiData.testReportFile || null;
 	const supportingDocs = rfiData.supportingDocs || [];
 	const attachementFiles = rfiData.attachementFiles || [];
-	const supportingDescriptions = rfiData.supportingDescriptions || [];
 	const inspDescriptionCon = rfiData.inspDescriptionCon || "";
 	const inspDescriptionEngg = rfiData.inspDescriptionEngg || "";
 	const measurements = Array.isArray(rfiData.measurements) ? rfiData.measurements : []; 
@@ -457,7 +464,7 @@ export async function generateInspectionPdf(rfiData) {
 	// Engineer
 	doc.rect(30, 120, 540, 20);
 	doc.setFont("helvetica", "normal").setFontSize(11);
-	doc.text("Engineer :- Western Central Railways", 40, 135);
+	doc.text("Engineer :- South Western Railway", 40, 135);
 
 	// Contractor
 	doc.setFillColor(255, 255, 0);
@@ -467,11 +474,50 @@ export async function generateInspectionPdf(rfiData) {
 
 	// =============================
 	// Part I: RFI Details
-	// ==============================
+	// =============================
+
 	doc.setFont("helvetica", "bold").setFontSize(12);
+
 	doc.rect(30, 170, 540, 490);
+
 	doc.text("Part - I :", 40, 185);
-	doc.text("RFI.No : " + (rfiData.rfi_Id || "………………"), 300, 185, { maxWidth: 400 });
+
+
+	// ==========================================
+	// RFI NUMBER
+	// ==========================================
+
+	// Slightly smaller font for RFI No.
+	doc.setFont("helvetica", "bold").setFontSize(10);
+
+	// Keep RFI text inside the right side of the border
+	const rfiNoText =
+	    "RFI.No : " + (rfiData.rfi_Id || "………………");
+
+	// Available width inside the border
+	const rfiNoMaxWidth = 250;
+
+	// Automatically wrap long RFI number/text
+	const rfiNoLines =
+	    doc.splitTextToSize(
+	        rfiNoText,
+	        rfiNoMaxWidth
+	    );
+
+	// Start position
+	const rfiNoX = 300;
+	const rfiNoY = 185;
+
+	// Draw wrapped text
+	doc.text(
+	    rfiNoLines,
+	    rfiNoX,
+	    rfiNoY,
+	    {
+	        maxWidth: rfiNoMaxWidth,
+	        lineHeightFactor: 1.2
+	    }
+	);
 
 	doc.setFont("helvetica", "normal").setFontSize(10);
 	doc.text("Name of Contractor's Representative :", 40, 205);
@@ -487,24 +533,71 @@ export async function generateInspectionPdf(rfiData) {
 	doc.setTextColor(100, 100, 100);
 	doc.setFont("helvetica", "bold");
 
+	// ==============================
+	// Inspection Details Label
+	// ==============================
+
+	doc.setTextColor(
+	    100,
+	    100,
+	    100
+	);
+
+	doc.setFont(
+	    "helvetica",
+	    "bold"
+	);
+
 	let inspectionDetailsLabel = "";
 
-	if (rfiCategory === "WORK") {
+	if (
+	    rfiCategory === "WORK"
+	) {
+
+	    const normalizedStructureType =
+	        String(
+	            rfiData?.structureType ||
+	            ""
+	        )
+	            .replace(
+	                /\s+/g,
+	                ""
+	            )
+	            .toLowerCase();
+
+	    const isEarthworkOrBlanketing =
+	        [
+	            "earthwork",
+	            "blanketing"
+	        ].includes(
+	            normalizedStructureType
+	        );
 
 	    inspectionDetailsLabel =
-	        "Structure Type/Structure/Component/Element/Activity/Rfi-Description :";
+	        isEarthworkOrBlanketing
+	            ? "Structure Type/Structure/Component/Element/Chainage From/Chainage To/Layer/Rfi-Description :"
+	            : "Structure Type/Structure/Component/Element/Activity/Rfi-Description :";
+	}
 
-	} else if (rfiCategory === "QUALITY_OR_SAFETY") {
+	else if (
+	    rfiCategory ===
+	    "QUALITY_OR_SAFETY"
+	) {
 
 	    inspectionDetailsLabel =
 	        "Structure Type/Structure/Rfi-Description :";
+	}
 
-	} else if (rfiCategory === "MATERIAL") {
+	else if (
+	    rfiCategory ===
+	    "MATERIAL"
+	) {
 
 	    inspectionDetailsLabel =
 	        "Rfi-Description :";
+	}
 
-	} else {
+	else {
 
 	    inspectionDetailsLabel =
 	        "Structure Type/Structure/Component/Element/Activity/Rfi-Description :";
@@ -516,37 +609,92 @@ export async function generateInspectionPdf(rfiData) {
 	    245
 	);
 
-	doc.setTextColor(0, 0, 0);
-	doc.setFont("helvetica", "normal").setFontSize(10);
+	doc.setTextColor(
+	    0,
+	    0,
+	    0
+	);
+
+	doc
+	    .setFont(
+	        "helvetica",
+	        "normal"
+	    )
+	    .setFontSize(10);
+
+
+	// ==============================
+	// Inspection Details Text
+	// ==============================
 
 	let inspectionDetailsText = "";
 
-	if (rfiCategory === "WORK") {
+	if (
+	    rfiCategory === "WORK"
+	) {
+
+	    const normalizedStructureType =
+	        String(
+	            rfiData?.structureType ||
+	            ""
+	        )
+	            .replace(
+	                /\s+/g,
+	                ""
+	            )
+	            .toLowerCase();
+
+	    const isEarthworkOrBlanketing =
+	        [
+	            "earthwork",
+	            "blanketing"
+	        ].includes(
+	            normalizedStructureType
+	        );
 
 	    inspectionDetailsText =
-	        `${StructureType} / ${Structure} / ${Component} / ${Element} / ${activity} / ${rfiSelectedDescription}`;
+	        isEarthworkOrBlanketing
+	            ? `${StructureType}/${Structure}/${Component}/${Element}/${chainageFrom}/${chainageTo}/${layer}/${rfiSelectedDescription}`
+	            : `${StructureType}/${Structure}/${Component}/${Element}/${activity}/${rfiSelectedDescription}`;
+	}
 
-	} else if (rfiCategory === "QUALITY_OR_SAFETY") {
+	else if (
+	    rfiCategory ===
+	    "QUALITY_OR_SAFETY"
+	) {
 
 	    inspectionDetailsText =
-	        `${StructureType} / ${Structure} / ${rfiSelectedDescription}`;
+	        `${StructureType}/${Structure}/${rfiSelectedDescription}`;
+	}
 
-	} else if (rfiCategory === "MATERIAL") {
+	else if (
+	    rfiCategory ===
+	    "MATERIAL"
+	) {
 
 	    inspectionDetailsText =
 	        `${rfiSelectedDescription}`;
+	}
 
-	} else {
+	else {
 
 	    inspectionDetailsText =
-	        `${StructureType} / ${Structure} / ${Component} / ${Element} / ${activity} / ${rfiSelectedDescription}`;
+	        `${StructureType}/${Structure}/${Component}/${Element}/${activity}/${rfiSelectedDescription}`;
 	}
+
+
+	// ==============================
+	// Print Inspection Details
+	// ==============================
 
 	doc.text(
 	    inspectionDetailsText,
 	    40,
 	    260,
-	    { maxWidth: 500 }
+	    {
+	        maxWidth: 500,
+	        lineHeightFactor: 1.2
+	    }
 	);
 
 	doc.setFont("helvetica", "bold");
@@ -569,52 +717,6 @@ export async function generateInspectionPdf(rfiData) {
 	doc.setFont("helvetica", "normal");
 	doc.rect(40, 328, 510, 40);
 	doc.text(rfiDescription, 45, 343, { maxWidth: 500 });
-
-//	// Enclosure Dynamic Places
-//
-//	doc.setFont("helvetica", "bold").setFontSize(11);
-//
-//	doc.text("Enclosures:", 40, 390);
-//
-//	const dynamicEnclosures = [
-//	    ...new Set(
-//	        (enclosuresData || [])
-//	            .map(e => String(e?.enclosure || "").trim())
-//	            .filter(Boolean)
-//	    )
-//	];
-//
-//	doc.setFont("helvetica", "normal").setFontSize(10);
-//
-//	// Layout config
-//	const startX = 60;
-//	const startY = 405;
-//	const colWidth = 160;
-//	const rowHeight = 22;
-//	const columns = 3;
-//
-//	// Draw checkboxes and distinct enclosure names
-//	dynamicEnclosures.forEach((item, i) => {
-//	    const col = i % columns;
-//	    const row = Math.floor(i / columns);
-//	    const x = startX + col * colWidth;
-//	    const y = startY + row * rowHeight;
-//
-//	    // Checkbox
-//	    doc.rect(x, y - 8, 8, 8);
-//
-//	    // Auto tick
-//	    doc.setLineWidth(1.2);
-//	    doc.line(x + 1.5, y - 4, x + 3.5, y - 1.5);
-//	    doc.line(x + 3.5, y - 1.5, x + 7, y - 7);
-//	    doc.setLineWidth(1);
-//
-//	    // Label
-//	    doc.text(`${i + 1}) ${item}`, x + 12, y - 1.5, {
-//	        maxWidth: colWidth - 20
-//	    });
-//	});
-//
 
 
 	// ==============================
@@ -878,66 +980,12 @@ export async function generateInspectionPdf(rfiData) {
 		y += 14 + descLinesEngg.length * 14 + 20;
 
 
-		/* ================= MEASUREMENT TABLE ================= */
-
-		doc.setFont("helvetica", "bold").setFontSize(11);
-
-		doc.text(
-		    "Measurement Record",
-		    40,
-		    y
-		);
-
-		const tableStartY = y + 12;
-
-		autoTable(doc, {
-		    startY: tableStartY,
-
-		    head: [[
-		        "Type of Measurement",
-		        "Units",
-		        "L",
-		        "B",
-		        "H",
-		        "Weight",
-		        "No.",
-		        "Total Qty."
-		    ]],
-
-		    body: measurements.map((m) => [
-		        m.type || "",
-		        m.units || "",
-		        m.l || "",
-		        m.b || "",
-		        m.h || "",
-		        m.weight || "",
-		        m.no || "",
-		        m.total || ""
-		    ]),
-
-		    styles: {
-		        fontSize: 8,
-		        cellPadding: 3
-		    },
-
-		    headStyles: {
-		        fillColor: [220, 220, 220],
-		        textColor: 0,
-		        fontStyle: "bold"
-		    },
-
-		    theme: "grid"
-		});
-
-
 		/* =====================================================
 		   CATEGORY SPECIFIC DETAILS
+		   MATERIAL / WORK DETAILS FIRST
 		   ===================================================== */
 
-		let categoryDetailsY =
-		    doc.lastAutoTable?.finalY
-		        ? doc.lastAutoTable.finalY + 20
-		        : tableStartY + 20;
+		let categoryDetailsY = y;
 
 
 		/* =====================================================
@@ -967,6 +1015,7 @@ export async function generateInspectionPdf(rfiData) {
 		    categoryDetailsY += 8;
 
 		    autoTable(doc, {
+
 		        startY: categoryDetailsY,
 
 		        head: [[
@@ -975,8 +1024,11 @@ export async function generateInspectionPdf(rfiData) {
 		        ]],
 
 		        body: materialDetails.map((m) => [
+
 		            m.material || "",
+
 		            m.inspectionQuantity || ""
+
 		        ]),
 
 		        styles: {
@@ -997,10 +1049,11 @@ export async function generateInspectionPdf(rfiData) {
 		        theme: "grid"
 		    });
 
-		    /*
-		     * IMPORTANT:
-		     * Move Y below the Material Details table.
-		     */
+
+		    /* =================================================
+		       MOVE Y BELOW MATERIAL DETAILS TABLE
+		       ================================================= */
+
 		    categoryDetailsY =
 		        doc.lastAutoTable?.finalY
 		            ? doc.lastAutoTable.finalY + 20
@@ -1055,6 +1108,7 @@ export async function generateInspectionPdf(rfiData) {
 
 
 		    autoTable(doc, {
+
 		        startY: categoryDetailsY,
 
 		        head: [[
@@ -1066,11 +1120,17 @@ export async function generateInspectionPdf(rfiData) {
 		        ]],
 
 		        body: workDetails.map((w) => [
+
 		            w.activityName || "",
+
 		            w.unit || "",
+
 		            w.scope || "",
+
 		            w.completedTillDate || "",
+
 		            w.inspectionQuantity || ""
+
 		        ]),
 
 		        styles: {
@@ -1092,16 +1152,96 @@ export async function generateInspectionPdf(rfiData) {
 		    });
 
 
-		    /*
-		     * IMPORTANT:
-		     * Move Y below the Work Details table.
-		     */
+		    /* =================================================
+		       MOVE Y BELOW WORK DETAILS TABLE
+		       ================================================= */
+
 		    categoryDetailsY =
 		        doc.lastAutoTable?.finalY
 		            ? doc.lastAutoTable.finalY + 20
 		            : categoryDetailsY + 20;
 		}
 
+
+		/* =====================================================
+		   MEASUREMENT TABLE
+		   PRINT AFTER MATERIAL / WORK DETAILS
+		   ===================================================== */
+
+		y = categoryDetailsY;
+
+
+		doc.setFont("helvetica", "bold");
+		doc.setFontSize(11);
+
+		doc.text(
+		    "Measurement Record",
+		    40,
+		    y
+		);
+
+
+		const tableStartY = y + 12;
+
+
+		autoTable(doc, {
+
+		    startY: tableStartY,
+
+		    head: [[
+		        "Type of Measurement",
+		        "Units",
+		        "L",
+		        "B",
+		        "H",
+		        "Weight",
+		        "No.",
+		        "Total Qty."
+		    ]],
+
+		    body: measurements.map((m) => [
+
+		        m.type || "",
+
+		        m.units || "",
+
+		        m.l || "",
+
+		        m.b || "",
+
+		        m.h || "",
+
+		        m.weight || "",
+
+		        m.no || "",
+
+		        m.total || ""
+
+		    ]),
+
+		    styles: {
+		        fontSize: 8,
+		        cellPadding: 3
+		    },
+
+		    headStyles: {
+		        fillColor: [220, 220, 220],
+		        textColor: 0,
+		        fontStyle: "bold"
+		    },
+
+		    theme: "grid"
+		});
+
+
+		/* =====================================================
+		   MOVE Y BELOW MEASUREMENT TABLE
+		   ===================================================== */
+
+		y =
+		    doc.lastAutoTable?.finalY
+		        ? doc.lastAutoTable.finalY + 20
+		        : tableStartY + 20;
 
 		/* ================= ENCLOSURES SECTION ================= */
 
