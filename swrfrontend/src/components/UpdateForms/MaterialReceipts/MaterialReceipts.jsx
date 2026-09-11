@@ -32,6 +32,64 @@ import styles from "./MaterialReceipts.module.css";
 
 import { useNavigate, Outlet, useLocation } from "react-router-dom";
 
+const MATERIAL_RECEIPT_STATUS = Object.freeze({
+  DRAFT: {
+    label: "Draft",
+    className: styles.statusDraft
+  },
+  PENDING: {
+    label: "Pending",
+    className: styles.statusPending
+  },
+  PENDING_REVIEW: {
+    label: "Pending",
+    className: styles.statusPending
+  },
+  PARTIALLY_ACCEPTED: {
+    label: "Partially Accepted",
+    className: styles.statusPartiallyAccepted
+  },
+  ACCEPTED: {
+    label: "Accepted",
+    className: styles.statusAccepted
+  },
+  REJECTED: {
+    label: "Rejected",
+    className: styles.statusRejected
+  }
+});
+
+function MaterialReceiptStatusBadge({ status }) {
+  const rawStatus = String(status ?? "").trim();
+  const normalizedStatus = rawStatus
+    .toUpperCase()
+    .replace(/\s+/g, "_");
+  const presentation = MATERIAL_RECEIPT_STATUS[normalizedStatus];
+
+  return (
+    <span
+      className={`${styles.statusBadge} ${
+        presentation?.className ?? styles.statusUnknown
+      }`}
+    >
+      {presentation?.label ?? (rawStatus || "Unknown")}
+    </span>
+  );
+}
+
+function TruncatedTableText({ value, className = "" }) {
+  const displayValue = String(value ?? "").trim() || "—";
+
+  return (
+    <span
+      className={`${styles.ellipsisText} ${className}`.trim()}
+      title={displayValue}
+    >
+      {displayValue}
+    </span>
+  );
+}
+
 
 /* =========================================================
    HELPERS
@@ -361,32 +419,6 @@ export default function MaterialReceipts() {
   };
 
 
-  /* =======================================================
-     STATUS CLASS
-  ======================================================= */
-
-  const getStatusClass = (status) => {
-
-    switch (status) {
-
-      case "SUBMITTED":
-      case "Accepted":
-        return styles.statusAccepted;
-
-      case "REJECTED":
-      case "Rejected":
-        return styles.statusRejected;
-
-      case "DRAFT":
-      case "Pending Review":
-      default:
-        return styles.statusPending;
-
-    }
-
-  };
-
-
   const startIndex = totalRecords === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
   const endIndex = Math.min(currentPage * itemsPerPage, totalRecords);
 
@@ -713,25 +745,54 @@ export default function MaterialReceipts() {
                   receipts.map((receipt) => (
                     <tr key={receipt.receipt_id}>
                       <td>
-                        <span className={styles.receiptId}>
-                          {receipt.receipt_id}
-                        </span>
+                        <TruncatedTableText
+                          value={receipt.receipt_id}
+                          className={styles.receiptId}
+                        />
                       </td>
-                      <td>{receipt.project_id} - {receipt.project_name}</td>
-                      <td>{receipt.section_name}</td>
-                      <td className={styles.contractCell}>{receipt.contract_short_name}</td>
-                      <td className={styles.materialCell}>{receipt.material_name}</td>
-                      <td className={styles.batchLotNoCell}>{receipt.batch_lot_no}</td>
+                      <td>
+                        <TruncatedTableText
+                          value={[receipt.project_id, receipt.project_name]
+                            .filter(Boolean)
+                            .join(" - ")}
+                          className={styles.projectCell}
+                        />
+                      </td>
+                      <td>
+                        <TruncatedTableText
+                          value={receipt.section_name}
+                          className={styles.sectionCell}
+                        />
+                      </td>
+                      <td>
+                        <TruncatedTableText
+                          value={receipt.contract_short_name}
+                          className={styles.contractCell}
+                        />
+                      </td>
+                      <td>
+                        <TruncatedTableText
+                          value={receipt.material_name}
+                          className={styles.materialCell}
+                        />
+                      </td>
+                      <td>
+                        <TruncatedTableText
+                          value={receipt.batch_lot_no}
+                          className={styles.batchLotNoCell}
+                        />
+                      </td>
                       <td className={styles.qtyReceivedCell}>{receipt.quantity}</td>
                       <td className={styles.unitCell}>{receipt.unit}</td>
                       <td>{formatDate(receipt.delivery_date)}</td>
-                      <td>{receipt.invoice_no}</td>
                       <td>
-                        <span
-                          className={`${styles.statusBadge} ${getStatusClass(receipt.status)}`}
-                        >
-                          {receipt.status}
-                        </span>
+                        <TruncatedTableText
+                          value={receipt.invoice_no}
+                          className={styles.invoiceCell}
+                        />
+                      </td>
+                      <td>
+                        <MaterialReceiptStatusBadge status={receipt.status} />
                       </td>
                       <td>{receipt.created_on}</td>
                       <td className={styles.actionCell}>

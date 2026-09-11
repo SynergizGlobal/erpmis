@@ -82,6 +82,55 @@
   border: 0;
 }
 
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.statusDraft {
+  color: #475569;
+  background-color: #e2e8f0;
+  border-color: #cbd5e1;
+}
+
+.statusPending {
+  color: #92400e;
+  background-color: #fef3c7;
+  border-color: #fde68a;
+}
+
+.statusPartiallyAccepted {
+  color: #c2410c;
+  background-color: #ffedd5;
+  border-color: #fed7aa;
+}
+
+.statusAccepted {
+  color: #166534;
+  background-color: #dcfce7;
+  border-color: #bbf7d0;
+}
+
+.statusRejected {
+  color: #b91c1c;
+  background-color: #fee2e2;
+  border-color: #fecaca;
+}
+
+.statusUnknown {
+  color: #475569;
+  background-color: #e2e8f0;
+  border-color: #cbd5e1;
+}
+
 .actionCell {
   text-align: center;
   vertical-align: middle;
@@ -260,23 +309,89 @@
 .projectTable {
   width: 100%;
   border-collapse: collapse;
-  margin-bottom: 0px;
+  margin: 0;
 }
 
 .projectTable th {
   background: var(--primary-color);
   color: white;
-  padding: 10px;
+  padding: 12px;
   text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: break-word;
+  hyphens: auto;
+  min-width: 80px;
+  vertical-align: middle;
 }
 
 .projectTable td {
-  padding: 8px;
-  border-bottom: 1px solid #ddd;
+  padding: 14px 12px;
+  border-bottom: 1px solid #f3f4f6;
+  font-size: 13px;
+  line-height: 1.4;
+  vertical-align: middle;
+  white-space: nowrap;
 }
 
 .projectTable tr:nth-child(even) {
-  background: #f4f7ff;
+  background: #f9fafb;
+}
+
+.projectTable tbody tr:hover {
+  background: #f3f4f6;
+  transition: background-color 0.2s ease;
+}
+
+.ellipsisText {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.receiptId {
+  max-width: 220px;
+  color: #1e4f8a;
+  font-weight: 700;
+}
+
+.projectCell {
+  max-width: 200px;
+}
+
+.sectionCell {
+  max-width: 140px;
+}
+
+.contractCell {
+  max-width: 160px;
+}
+
+.materialCell {
+  max-width: 140px;
+  color: #5f6f9e;
+  font-weight: 700;
+}
+
+.batchLotNoCell {
+  max-width: 140px;
+}
+
+.invoiceCell {
+  max-width: 130px;
+}
+
+.qtyReceivedCell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.unitCell {
+  text-align: center;
 }
 
 @media(max-width: 992px) {
