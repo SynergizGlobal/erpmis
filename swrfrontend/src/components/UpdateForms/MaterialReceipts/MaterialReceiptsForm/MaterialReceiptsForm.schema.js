@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isAfter, isValid, parseISO, startOfDay } from "date-fns";
 
 const normalizedString = z.preprocess(
   (value) => value ?? "",
@@ -39,6 +40,7 @@ const quantitySchema = z.preprocess(
 );
 
 const optionalMaterialRowSchema = z.object({
+  itemId: z.number().int().positive().nullable().optional(),
   materialCode: normalizedString,
   materialName: normalizedString,
   specification: normalizedString,
@@ -61,8 +63,13 @@ const requiredMaterialRowSchema =
 const documentChecklistItemSchema = z.object({
   id: z.union([z.string(), z.number()]),
   documentId: z.union([z.string(), z.number()]),
+  checklistDocumentId: z
+    .union([z.string(), z.number()])
+    .nullable()
+    .optional(),
   docId: z.union([z.string(), z.number()]).nullable().optional(),
   name: normalizedString,
+  persistedDocType: normalizedString.optional(),
   fileName: normalizedString.optional(),
   downloadUrl: normalizedString.optional(),
   mandatory: z.boolean(),
@@ -71,17 +78,19 @@ const documentChecklistItemSchema = z.object({
   file: z.unknown().nullable().optional()
 });
 
-const createDocumentsSchema = (isEditMode) =>
+const createDocumentsSchema = (shouldValidateMandatory) =>
   z
     .array(documentChecklistItemSchema)
     .superRefine((documents, context) => {
-      if (isEditMode) {
+      if (!shouldValidateMandatory) {
         return;
       }
 
       const hasMissingMandatoryDocument = documents.some(
         (document) =>
-          document.mandatory === true && document.file == null
+          document.mandatory === true &&
+          !document.file &&
+          !document.downloadUrl
       );
 
       if (hasMissingMandatoryDocument) {
@@ -110,11 +119,16 @@ const isCompleteMaterialRow = (row) => {
 
 export const createMaterialReceiptSchema = (mode) => {
   const isContractorCreateMode = mode === "CONTRACTOR_CREATE";
+  const isContractorEditMode = mode === "CONTRACTOR_EDIT";
+  const isContractorFormMode =
+    isContractorCreateMode || isContractorEditMode;
   const isEngineerReviewMode = mode === "ENGINEER_REVIEW";
 
   return z.object({
     project: requiredString("Project is required"),
-    section: normalizedString,
+    section: isContractorFormMode
+      ? requiredString("Section is required")
+      : normalizedString,
     contract: requiredString("Contract is required"),
     workPackage: normalizedString,
     supplier: requiredString("Source / Supplier is required"),
@@ -125,7 +139,7 @@ export const createMaterialReceiptSchema = (mode) => {
       "Date of Delivery is required"
     ),
     remarks: normalizedString,
-    materialRows: isContractorCreateMode
+    materialRows: isContractorFormMode
       ? z
           .array(requiredMaterialRowSchema)
           .refine(
@@ -139,9 +153,29 @@ export const createMaterialReceiptSchema = (mode) => {
             }
           )
       : z.array(optionalMaterialRowSchema),
-    documents: createDocumentsSchema(!isContractorCreateMode),
+    documents: createDocumentsSchema(isContractorFormMode),
     engineerOverallRemarks: normalizedString
   }).superRefine((formData, context) => {
+    if (isContractorFormMode && formData.dateOfDelivery.trim()) {
+      const deliveryDate = parseISO(formData.dateOfDelivery);
+
+      if (!isValid(deliveryDate)) {
+        context.addIssue({
+          code: "custom",
+          path: ["dateOfDelivery"],
+          message: "Enter a valid Date of Delivery."
+        });
+      } else if (
+        isAfter(startOfDay(deliveryDate), startOfDay(new Date()))
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["dateOfDelivery"],
+          message: "Date of Delivery cannot be in the future."
+        });
+      }
+    }
+
     if (!isEngineerReviewMode) {
       return;
     }
