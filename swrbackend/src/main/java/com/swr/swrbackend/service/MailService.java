@@ -3,6 +3,7 @@ package com.swr.swrbackend.service;
 import java.io.IOException;
 import java.util.List;
 
+import org.springframework.core.io.Resource;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.swr.swrbackend.DTO.CreateMailRequest;
@@ -70,5 +71,9 @@ public interface MailService {
 	void permanentlyDeleteMail(Long mailId, String userId);
 
 	Mail sendDraft(Long mailId, CreateMailRequest request, List<MultipartFile> files, String userId) throws Exception;
+
+	List<InboxMailDTO> getMailsByLabel(String labelName, String userId);
+
+	Resource getAttachment(Long attachmentId);
 
 }

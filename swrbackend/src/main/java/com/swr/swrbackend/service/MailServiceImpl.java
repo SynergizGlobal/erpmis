@@ -8,7 +8,9 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -58,6 +60,15 @@ import com.swr.swrbackend.repo.MailRepositoryDocumentRepository;
 import com.swr.swrbackend.repo.MailTagMappingRepository;
 import com.swr.swrbackend.repo.MailTagRepository;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.stereotype.Service;
+
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 
@@ -97,6 +108,8 @@ public class MailServiceImpl implements MailService {
 
 	@Autowired
 	private DocumentRepositoryRepository documentRepository;
+	
+	
 
 	@Value("${mail.attachment.max-size:26214400}")
 	private long maxAttachmentSize;
@@ -4363,5 +4376,226 @@ public class MailServiceImpl implements MailService {
 		mailRepository.delete(mail);
 
 		System.out.println("Mail permanently deleted: " + mailId);
+	}
+	
+	
+	@Override
+	public List<InboxMailDTO> getMailsByLabel(
+	        String labelName,
+	        String userId) {
+
+	    if (labelName == null || labelName.trim().isEmpty()) {
+	        return new ArrayList<>();
+	    }
+
+	    // =====================================================
+	    // NORMALIZE REQUESTED LABEL
+	    // =====================================================
+
+	    String requestedLabel = labelName.trim();
+
+	    if (requestedLabel.startsWith("#")) {
+	        requestedLabel = requestedLabel.substring(1);
+	    }
+
+	    requestedLabel = requestedLabel.trim();
+
+	    // =====================================================
+	    // GET USER INBOX
+	    // =====================================================
+
+	    List<InboxMailDTO> inboxMails = getInbox(userId);
+
+	    List<InboxMailDTO> result = new ArrayList<>();
+
+	    // =====================================================
+	    // FILTER BY TAG
+	    // =====================================================
+
+	    for (InboxMailDTO mail : inboxMails) {
+
+	        if (mail == null) {
+	            continue;
+	        }
+
+	        List<String> tags = mail.getTags();
+
+	        if (tags == null || tags.isEmpty()) {
+	            continue;
+	        }
+
+	        for (String tag : tags) {
+
+	            if (tag == null || tag.trim().isEmpty()) {
+	                continue;
+	            }
+
+	            String dbTag = tag.trim();
+
+	            // Remove # from database tag
+	            if (dbTag.startsWith("#")) {
+	                dbTag = dbTag.substring(1);
+	            }
+
+	            dbTag = dbTag.trim();
+
+	            System.out.println(
+	                "LABEL CHECK -> requested = ["
+	                + requestedLabel
+	                + "] , mailTag = ["
+	                + dbTag
+	                + "]"
+	            );
+
+	            if (dbTag.equalsIgnoreCase(requestedLabel)) {
+
+	                result.add(mail);
+
+	                break;
+	            }
+	        }
+	    }
+
+	    System.out.println(
+	        "LABEL = " + labelName
+	        + " | MATCHED MAILS = " + result.size()
+	    );
+
+	    return result;
+	}
+	
+	@Override
+	public Resource getAttachment(Long attachmentId) {
+
+	    MailAttachment attachment = mailAttachmentRepository
+	            .findById(attachmentId)
+	            .orElseThrow(() ->
+	                    new RuntimeException(
+	                            "Attachment not found: " + attachmentId
+	                    )
+	            );
+
+	    Path filePath;
+
+	    // =====================================================
+	    // LOCAL ATTACHMENT
+	    // =====================================================
+
+	    if ("LOCAL".equalsIgnoreCase(attachment.getAttachmentType())) {
+
+	        String path = attachment.getFilePath();
+
+	        if (path == null || path.trim().isEmpty()) {
+	            throw new RuntimeException(
+	                    "File path not found for attachment: " + attachmentId
+	            );
+	        }
+
+	        filePath = Paths.get(path);
+
+	        // If filePath points to directory and storage_file_name
+	        // contains actual generated filename
+	        if (Files.isDirectory(filePath)
+	                && attachment.getStorageFileName() != null
+	                && !attachment.getStorageFileName().trim().isEmpty()) {
+
+	            filePath = filePath.resolve(
+	                    attachment.getStorageFileName()
+	            );
+	        }
+
+	    }
+
+	    // =====================================================
+	    // REPOSITORY ATTACHMENT
+	    // =====================================================
+
+	    else if ("REPOSITORY".equalsIgnoreCase(
+	            attachment.getAttachmentType())) {
+
+	        Long repositoryDocumentId =
+	                attachment.getRepositoryDocumentId();
+
+	        if (repositoryDocumentId == null) {
+	            throw new RuntimeException(
+	                    "Repository document ID not found for attachment: "
+	                            + attachmentId
+	            );
+	        }
+
+	        DocumentRepository document =
+	        		documentRepository
+	                        .findById(repositoryDocumentId)
+	                        .orElseThrow(() ->
+	                                new RuntimeException(
+	                                        "Repository document not found: "
+	                                                + repositoryDocumentId
+	                                )
+	                        );
+
+	        if (document.getFilePath() == null
+	                || document.getFilePath().trim().isEmpty()) {
+
+	            throw new RuntimeException(
+	                    "Repository file path not found: "
+	                            + repositoryDocumentId
+	            );
+	        }
+
+	        filePath = Paths.get(document.getFilePath());
+	    }
+
+	    else {
+
+	        throw new RuntimeException(
+	                "Unsupported attachment type: "
+	                        + attachment.getAttachmentType()
+	        );
+	    }
+
+	    // =====================================================
+	    // CHECK FILE
+	    // =====================================================
+
+	    try {
+
+	        if (!Files.exists(filePath)) {
+
+	            throw new RuntimeException(
+	                    "Attachment file does not exist: "
+	                            + filePath
+	            );
+	        }
+
+	        if (!Files.isRegularFile(filePath)) {
+
+	            throw new RuntimeException(
+	                    "Attachment path is not a file: "
+	                            + filePath
+	            );
+	        }
+
+	        Resource resource =
+	                new UrlResource(filePath.toUri());
+
+	        if (!resource.exists()
+	                || !resource.isReadable()) {
+
+	            throw new RuntimeException(
+	                    "Attachment file is not readable: "
+	                            + filePath
+	            );
+	        }
+
+	        return resource;
+
+	    } catch (IOException e) {
+
+	        throw new RuntimeException(
+	                "Failed to read attachment: "
+	                        + e.getMessage(),
+	                e
+	        );
+	    }
 	}
 }

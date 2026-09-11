@@ -264,6 +264,332 @@
 
 }
 
+/* =========================================================
+   NOTIFICATION WRAPPER
+========================================================= */
+
+.notificationWrapper {
+  position: relative;
+}
+
+
+/* =========================================================
+   NOTIFICATION BUTTON
+========================================================= */
+
+.notification {
+  position: relative;
+
+  width: 38px;
+  height: 38px;
+
+  border: none;
+  background: transparent;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  cursor: pointer;
+
+  border-radius: 8px;
+}
+
+.notification:hover {
+  background: #f1f5f9;
+}
+
+
+/* =========================================================
+   BADGE
+========================================================= */
+
+.badge {
+  position: absolute;
+
+  top: 1px;
+  right: 0px;
+
+  min-width: 17px;
+  height: 17px;
+
+  padding: 0 4px;
+
+  border-radius: 10px;
+
+  background: #ef4444;
+  color: white;
+
+  font-size: 10px;
+  font-weight: 700;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: 2px solid white;
+}
+
+
+/* =========================================================
+   DROPDOWN
+========================================================= */
+
+.notificationDropdown {
+  position: absolute;
+
+  top: 46px;
+  right: 0;
+
+  width: 380px;
+
+  background: white;
+
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.12);
+
+  z-index: 1000;
+
+  overflow: hidden;
+}
+
+
+/* =========================================================
+   HEADER
+========================================================= */
+
+.notificationHeader {
+  display: flex;
+
+  align-items: center;
+  justify-content: space-between;
+
+  padding: 14px 16px;
+
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.notificationHeader strong {
+  font-size: 15px;
+  color: #111827;
+}
+
+.unreadText {
+  margin-left: 8px;
+
+  font-size: 12px;
+
+  color: #6b7280;
+}
+
+.refreshNotification {
+  width: 30px;
+  height: 30px;
+
+  border: none;
+
+  background: transparent;
+
+  border-radius: 6px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  cursor: pointer;
+}
+
+.refreshNotification:hover {
+  background: #f3f4f6;
+}
+
+
+/* =========================================================
+   NOTIFICATION LIST
+========================================================= */
+
+.notificationList {
+  max-height: 400px;
+
+  overflow-y: auto;
+}
+
+
+/* =========================================================
+   NOTIFICATION ITEM
+========================================================= */
+
+.notificationItem {
+  position: relative;
+
+  display: flex;
+
+  gap: 10px;
+
+  padding: 13px 16px;
+
+  cursor: pointer;
+
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.notificationItem:hover {
+  background: #f8fafc;
+}
+
+
+/* =========================================================
+   MAIL ICON
+========================================================= */
+
+.notificationMailIcon {
+  flex-shrink: 0;
+
+  width: 34px;
+  height: 34px;
+
+  border-radius: 50%;
+
+  background: #eff6ff;
+  color: #2563eb;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+
+/* =========================================================
+   CONTENT
+========================================================= */
+
+.notificationContent {
+  min-width: 0;
+
+  flex: 1;
+}
+
+.notificationSender {
+  font-size: 13px;
+
+  font-weight: 600;
+
+  color: #111827;
+
+  white-space: nowrap;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+}
+
+.notificationSubject {
+  margin-top: 3px;
+
+  font-size: 13px;
+
+  font-weight: 500;
+
+  color: #374151;
+
+  white-space: nowrap;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+}
+
+.notificationPreview {
+  margin-top: 3px;
+
+  font-size: 12px;
+
+  color: #6b7280;
+
+  line-height: 1.4;
+
+  display: -webkit-box;
+
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+
+  overflow: hidden;
+}
+
+
+/* =========================================================
+   UNREAD DOT
+========================================================= */
+
+.unreadDot {
+  width: 7px;
+  height: 7px;
+
+  flex-shrink: 0;
+
+  margin-top: 7px;
+
+  border-radius: 50%;
+
+  background: #2563eb;
+}
+
+
+/* =========================================================
+   EMPTY / LOADING
+========================================================= */
+
+.notificationMessage {
+  min-height: 120px;
+
+  display: flex;
+
+  flex-direction: column;
+
+  align-items: center;
+  justify-content: center;
+
+  gap: 8px;
+
+  color: #6b7280;
+
+  font-size: 13px;
+}
+
+
+/* =========================================================
+   VIEW ALL
+========================================================= */
+
+.viewAllButton {
+  width: 100%;
+
+  padding: 12px;
+
+  border: none;
+
+  border-top: 1px solid #e5e7eb;
+
+  background: white;
+
+  color: #2563eb;
+
+  font-size: 13px;
+
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.viewAllButton:hover {
+  background: #f8fafc;
+}
+
+
+
 /* Responsive */
 
 @media(max-width:992px){

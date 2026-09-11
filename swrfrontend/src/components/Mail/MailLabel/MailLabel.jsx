@@ -1,143 +1,3143 @@
-import React from "react";
+// MailLabel.jsx
+
+import React, { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
+
 import {
-  Mail,
-  Search
+	Mail,
+	Search,
+	RefreshCw,
+	ArrowLeft,
+	Reply,
+	ReplyAll,
+	Forward,
+	Send,
+	Star,
+	Paperclip,
+	X,
+	User,
+	Calendar,
+	Tag,
+	ChevronDown,
 } from "lucide-react";
 
 import styles from "./MailLabel.module.css";
-
-const mails = [
-  {
-    id: 1,
-    label: "Projects",
-    to: "DRM Office, Bengaluru",
-    subject: "Track Inspection Report Submission",
-    date: "May 24, 2025 10:30 AM",
-    status: "Sent"
-  },
-
-  {
-    id: 2,
-    label: "Finance",
-    to: "Accounts Department",
-    subject: "Budget Allocation for Q2",
-    date: "May 23, 2025 09:15 AM",
-    status: "Sent"
-  },
-
-  {
-    id: 3,
-    label: "HR",
-    to: "HR Department",
-    subject: "Recruitment Drive Notification",
-    date: "May 22, 2025 04:20 PM",
-    status: "Sent"
-  }
-];
+import { API_BASE_URL } from "../../../config.js";
 
 export default function MailLabel() {
+	// =====================================================
+	// LABEL
+	// =====================================================
 
-  const { labelName } = useParams();
+	const { labelName } = useParams();
 
-  const label =
-    decodeURIComponent(labelName || "");
+	const label = decodeURIComponent(labelName || "")
+		.replace(/^#/, "")
+		.trim();
 
-  const filteredMails =
-    mails.filter(
-      mail =>
-        mail.label.toLowerCase() ===
-        label.toLowerCase()
-    );
+	// =====================================================
+	// MAIL LIST
+	// =====================================================
 
-  return (
-    <div className={styles.container}>
+	const [mails, setMails] = useState([]);
+	const [search, setSearch] = useState("");
+	const [loading, setLoading] = useState(true);
+	const [error, setError] = useState("");
 
-      <div className={styles.header}>
+	// =====================================================
+	// SELECTED MAIL / PREVIEW
+	// =====================================================
 
-        <div>
-          <span className={styles.eyebrow}>
-            LABEL
-          </span>
+	const [selectedMail, setSelectedMail] = useState(null);
+	const [showPreview, setShowPreview] = useState(false);
 
-          <h1>
-            {label}
-          </h1>
+	// =====================================================
+	// ACTION STATE
+	// =====================================================
 
-          <p>
-            Mails assigned to this label
-          </p>
-        </div>
+	const [actionMode, setActionMode] = useState(null);
+	const [actionTo, setActionTo] = useState("");
+	const [actionCc, setActionCc] = useState("");
+	const [actionBcc, setActionBcc] = useState("");
+	const [actionSubject, setActionSubject] = useState("");
+	const [actionBody, setActionBody] = useState("");
+	const [actionSending, setActionSending] = useState(false);
 
-        <div className={styles.count}>
-          {filteredMails.length} mails
-        </div>
+	// =====================================================
+	// GET USER ID
+	// =====================================================
 
-      </div>
+	const getUserId = () => {
+		return (
+			sessionStorage.getItem("userId") ||
+			localStorage.getItem("userId") ||
+			sessionStorage.getItem("emailId") ||
+			localStorage.getItem("emailId") ||
+			""
+		);
+	};
+
+	// =====================================================
+	// GET ACTUAL MAIL ID
+	// IMPORTANT:
+	// InboxMailDTO.id can be MailRecipient.id.
+	// mailId is the actual Mail.id.
+	// =====================================================
+
+	const getMailId = (mail) => {
+		if (!mail) {
+			return null;
+		}
+
+		return (
+			mail.mailId ??
+			mail.mailID ??
+			mail.mail_id ??
+			mail.id ??
+			mail.mail?.mailId ??
+			mail.mail?.id ??
+			mail.mailEntity?.mailId ??
+			mail.mailEntity?.id ??
+			mail.mailData?.mailId ??
+			mail.mailData?.id ??
+			null
+		);
+	};
+
+	// =====================================================
+	// GET RECIPIENT ID
+	// =====================================================
+
+	const getRecipientId = (mail) => {
+		if (!mail) {
+			return null;
+		}
+
+		return (
+			mail.recipientId ??
+			mail.recipient_id ??
+			mail.recipient?.id ??
+			null
+		);
+	};
+
+	// =====================================================
+	// GET THREAD ID
+	// =====================================================
+
+	const getThreadId = (mail) => {
+		if (!mail) {
+			return null;
+		}
+
+		const threadId =
+			mail.threadId ??
+			mail.threadID ??
+			mail.thread_id ??
+			mail.mail?.threadId ??
+			mail.mailEntity?.threadId ??
+			mail.mailData?.threadId;
+
+		if (threadId !== null && threadId !== undefined) {
+			return String(threadId);
+		}
+
+		const parentMailId =
+			mail.parentMailId ??
+			mail.parentMailID ??
+			mail.parent_mail_id ??
+			mail.mail?.parentMailId ??
+			mail.mailEntity?.parentMailId ??
+			mail.mailData?.parentMailId;
+
+		if (parentMailId !== null && parentMailId !== undefined) {
+			return String(parentMailId);
+		}
+
+		const mailId = getMailId(mail);
+
+		return mailId ? String(mailId) : null;
+	};
+
+	// =====================================================
+	// GET SENDER EMAIL
+	// =====================================================
+
+	const getSenderEmail = (mail) => {
+		return (
+			mail?.senderEmail ||
+			mail?.emailId ||
+			mail?.fromEmail ||
+			mail?.sender?.email ||
+			mail?.sender?.emailId ||
+			mail?.from ||
+			mail?.mail?.senderEmail ||
+			mail?.mail?.emailId ||
+			mail?.mailEntity?.senderEmail ||
+			mail?.mailEntity?.emailId ||
+			mail?.mailData?.senderEmail ||
+			mail?.mailData?.emailId ||
+			""
+		);
+	};
+
+	// =====================================================
+	// GET TO
+	// =====================================================
+
+	const getToArray = (mail) => {
+		if (!mail) {
+			return [];
+		}
+
+		if (Array.isArray(mail.to)) {
+			return mail.to
+				.filter(Boolean)
+				.map((value) => String(value).trim())
+				.filter(Boolean);
+		}
+
+		if (typeof mail.to === "string") {
+			return mail.to
+				.split(/[;,]/)
+				.map((value) => value.trim())
+				.filter(Boolean);
+		}
+
+		if (Array.isArray(mail.recipients)) {
+			return mail.recipients
+				.filter(Boolean)
+				.map((recipient) => {
+					if (typeof recipient === "string") {
+						return recipient;
+					}
+
+					return (
+						recipient?.emailId ||
+						recipient?.email ||
+						recipient?.emailAddress ||
+						""
+					);
+				})
+				.filter(Boolean);
+		}
+
+		return [];
+	};
+
+	const getToDisplay = (mail) => {
+		return getToArray(mail).join(", ");
+	};
+
+	// =====================================================
+	// GET CC
+	// =====================================================
+
+	const getCcArray = (mail) => {
+		if (!mail) {
+			return [];
+		}
+
+		if (Array.isArray(mail.cc)) {
+			return mail.cc
+				.filter(Boolean)
+				.map((value) => String(value).trim())
+				.filter(Boolean);
+		}
+
+		if (typeof mail.cc === "string") {
+			return mail.cc
+				.split(/[;,]/)
+				.map((value) => value.trim())
+				.filter(Boolean);
+		}
+
+		return [];
+	};
+
+	// =====================================================
+	// GET BCC
+	// =====================================================
+
+	const getBccArray = (mail) => {
+		if (!mail) {
+			return [];
+		}
+
+		if (Array.isArray(mail.bcc)) {
+			return mail.bcc
+				.filter(Boolean)
+				.map((value) => String(value).trim())
+				.filter(Boolean);
+		}
+
+		if (typeof mail.bcc === "string") {
+			return mail.bcc
+				.split(/[;,]/)
+				.map((value) => value.trim())
+				.filter(Boolean);
+		}
+
+		return [];
+	};
+
+	// =====================================================
+	// GET SUBJECT
+	// =====================================================
+
+	const getSubject = (mail) => {
+		return (
+			mail?.subject ||
+			mail?.mail?.subject ||
+			mail?.mailEntity?.subject ||
+			mail?.mailData?.subject ||
+			"(No subject)"
+		);
+	};
+
+	// =====================================================
+	// GET BODY
+	// =====================================================
+
+	const getBody = (mail) => {
+		return (
+			mail?.body ||
+			mail?.mail?.body ||
+			mail?.mailEntity?.body ||
+			mail?.mailData?.body ||
+			""
+		);
+	};
+
+	// =====================================================
+	// GET DATE VALUE
+	// =====================================================
+
+	const getDateValue = (mail) => {
+		if (!mail) {
+			return null;
+		}
+
+		return (
+			mail.sentAt ||
+			mail.createdAt ||
+			mail.updatedAt ||
+			mail.mail?.sentAt ||
+			mail.mail?.createdAt ||
+			mail.mailEntity?.sentAt ||
+			mail.mailEntity?.createdAt ||
+			mail.mailData?.sentAt ||
+			mail.mailData?.createdAt ||
+			null
+		);
+	};
+
+	// =====================================================
+	// CONVERT DATE TO SORTABLE VALUE
+	// =====================================================
+
+	const getDateTimestamp = (value) => {
+		if (!value) {
+			return 0;
+		}
+
+		try {
+			if (Array.isArray(value)) {
+				const [
+					year,
+					month,
+					day,
+					hour = 0,
+					minute = 0,
+					second = 0,
+					nano = 0,
+				] = value;
+
+				return new Date(
+					year,
+					month - 1,
+					day,
+					hour,
+					minute,
+					second,
+					Math.floor(nano / 1000000)
+				).getTime();
+			}
+
+			const date = new Date(value);
+
+			if (Number.isNaN(date.getTime())) {
+				return 0;
+			}
+
+			return date.getTime();
+		} catch {
+			return 0;
+		}
+	};
+
+	// =====================================================
+	// DATE FORMAT
+	// =====================================================
+
+	const formatDate = (value) => {
+		if (!value) {
+			return "";
+		}
+
+		try {
+			let date;
+
+			if (Array.isArray(value)) {
+				const [
+					year,
+					month,
+					day,
+					hour = 0,
+					minute = 0,
+					second = 0,
+				] = value;
+
+				date = new Date(
+					year,
+					month - 1,
+					day,
+					hour,
+					minute,
+					second
+				);
+			} else {
+				date = new Date(value);
+			}
+
+			if (Number.isNaN(date.getTime())) {
+				return "";
+			}
+
+			return date.toLocaleString("en-IN", {
+				day: "2-digit",
+				month: "short",
+				year: "numeric",
+				hour: "2-digit",
+				minute: "2-digit",
+			});
+		} catch (err) {
+			console.error("DATE FORMAT ERROR:", err);
+			return "";
+		}
+	};
+
+	// =====================================================
+	// GET TAGS
+	// =====================================================
+
+	const getTags = (mail) => {
+		if (!mail) {
+			return [];
+		}
+
+		let tags =
+			mail.tags ??
+			mail.mail?.tags ??
+			mail.mailEntity?.tags ??
+			mail.mailData?.tags;
+
+		if (!Array.isArray(tags)) {
+			return [];
+		}
+
+		return tags
+			.filter(Boolean)
+			.map((tag) =>
+				String(tag)
+					.replace(/^#/, "")
+					.trim()
+			)
+			.filter(Boolean);
+	};
+
+	// =====================================================
+	// GET ATTACHMENTS
+	// =====================================================
+
+	const getAttachments = (mail) => {
+		if (!mail) {
+			return [];
+		}
+
+		if (Array.isArray(mail.attachments)) {
+			return mail.attachments;
+		}
+
+		if (Array.isArray(mail.mail?.attachments)) {
+			return mail.mail.attachments;
+		}
+
+		if (Array.isArray(mail.mailEntity?.attachments)) {
+			return mail.mailEntity.attachments;
+		}
+
+		if (Array.isArray(mail.mailData?.attachments)) {
+			return mail.mailData.attachments;
+		}
+
+		return [];
+	};
+
+	// =====================================================
+	// GET READ STATUS
+	// =====================================================
+
+	const isMailRead = (mail) => {
+		if (!mail) {
+			return true;
+		}
+
+		if (mail.read !== undefined && mail.read !== null) {
+			return Boolean(mail.read);
+		}
+
+		if (mail.isRead !== undefined && mail.isRead !== null) {
+			return Boolean(mail.isRead);
+		}
+
+		if (mail.mail?.read !== undefined) {
+			return Boolean(mail.mail.read);
+		}
+
+		return true;
+	};
+
+	// =====================================================
+	// GET STAR STATUS
+	// =====================================================
+
+	const isMailStarred = (mail) => {
+		if (!mail) {
+			return false;
+		}
+
+		return Boolean(
+			mail.starred ??
+			mail.isStarred ??
+			mail.important ??
+			mail.is_starred ??
+			mail.mail?.starred ??
+			mail.mailEntity?.starred ??
+			mail.mailData?.starred
+		);
+	};
+
+	// =====================================================
+	// NORMALIZE MAIL
+	// =====================================================
+
+	const normalizeMail = (mail) => {
+		if (!mail) {
+			return null;
+		}
+
+		const actualMailId = getMailId(mail);
+
+		if (!actualMailId) {
+			return null;
+		}
+
+		const normalized = {
+			...mail,
+
+			id: actualMailId,
+			mailId: actualMailId,
+
+			threadId: getThreadId(mail),
+
+			senderEmail: getSenderEmail(mail),
+
+			subject: getSubject(mail),
+
+			body: getBody(mail),
+
+			to: getToArray(mail),
+
+			cc: getCcArray(mail),
+
+			bcc: getBccArray(mail),
+
+			tags: getTags(mail),
+
+			attachments: getAttachments(mail),
+
+			read: isMailRead(mail),
+
+			starred: isMailStarred(mail),
+
+			sentAt:
+				mail.sentAt ??
+				mail.mail?.sentAt ??
+				mail.mailEntity?.sentAt ??
+				mail.mailData?.sentAt,
+
+			createdAt:
+				mail.createdAt ??
+				mail.mail?.createdAt ??
+				mail.mailEntity?.createdAt ??
+				mail.mailData?.createdAt,
+		};
+
+		return normalized;
+	};
+
+	// =====================================================
+	// DEDUPLICATE MAILS
+	// =====================================================
+
+	const uniqueMails = (mailArray) => {
+		const map = new Map();
+
+		for (const rawMail of mailArray || []) {
+			const normalized = normalizeMail(rawMail);
+
+			if (!normalized) {
+				continue;
+			}
+
+			const id = String(normalized.id);
+
+			if (!map.has(id)) {
+				map.set(id, normalized);
+			} else {
+				// Merge additional data when same mail exists
+				map.set(id, {
+					...map.get(id),
+					...normalized,
+					senderEmail:
+						normalized.senderEmail ||
+						map.get(id).senderEmail,
+					subject:
+						normalized.subject !== "(No subject)"
+							? normalized.subject
+							: map.get(id).subject,
+					body:
+						normalized.body ||
+						map.get(id).body,
+					to:
+						normalized.to?.length
+							? normalized.to
+							: map.get(id).to,
+					cc:
+						normalized.cc?.length
+							? normalized.cc
+							: map.get(id).cc,
+					bcc:
+						normalized.bcc?.length
+							? normalized.bcc
+							: map.get(id).bcc,
+					tags:
+						normalized.tags?.length
+							? normalized.tags
+							: map.get(id).tags,
+					attachments:
+						normalized.attachments?.length
+							? normalized.attachments
+							: map.get(id).attachments,
+				});
+			}
+		}
+
+		return Array.from(map.values());
+	};
+
+	// =====================================================
+	// BUILD THREADS
+	//
+	// Same concept as Inbox:
+	//
+	// threadId
+	//     |
+	//     +-- original mail
+	//     +-- reply
+	//     +-- reply
+	//     +-- forward
+	//
+	// =====================================================
+
+	const buildThreadedMails = (labelMails, allMails) => {
+		const normalizedLabelMails = uniqueMails(labelMails);
+		const normalizedAllMails = uniqueMails(allMails);
+
+		const allById = new Map();
+
+		normalizedAllMails.forEach((mail) => {
+			allById.set(String(mail.id), mail);
+		});
+
+		// Make sure label mails are also included
+		normalizedLabelMails.forEach((mail) => {
+			allById.set(String(mail.id), {
+				...allById.get(String(mail.id)),
+				...mail,
+			});
+		});
+
+		const allMessages = Array.from(allById.values());
+
+		// Group every available message by thread
+		const threadMap = new Map();
+
+		allMessages.forEach((mail) => {
+			const threadId =
+				getThreadId(mail) ||
+				String(getMailId(mail));
+
+			if (!threadMap.has(threadId)) {
+				threadMap.set(threadId, []);
+			}
+
+			threadMap.get(threadId).push(mail);
+		});
+
+		// Only display threads that contain at least one
+		// mail belonging to the selected label
+		const labelIds = new Set(
+			normalizedLabelMails.map((mail) =>
+				String(getMailId(mail))
+			)
+		);
+
+		const result = [];
+
+		threadMap.forEach((messages, threadId) => {
+			const sortedMessages = [...messages].sort(
+				(a, b) =>
+					getDateTimestamp(getDateValue(a)) -
+					getDateTimestamp(getDateValue(b))
+			);
+
+			const belongsToLabel = sortedMessages.some(
+				(message) =>
+					labelIds.has(
+						String(getMailId(message))
+					)
+			);
+
+			if (!belongsToLabel) {
+				return;
+			}
+
+			const latest =
+				sortedMessages[sortedMessages.length - 1];
+
+			const unread = sortedMessages.some(
+				(message) => !isMailRead(message)
+			);
+
+			const starred = sortedMessages.some(
+				(message) => isMailStarred(message)
+			);
+
+			const labelMessage =
+				normalizedLabelMails.find(
+					(message) =>
+						String(getMailId(message)) ===
+						String(getMailId(latest))
+				) ||
+				normalizedLabelMails.find(
+					(message) =>
+						getThreadId(message) ===
+						threadId
+				);
+
+			result.push({
+				...latest,
+
+				// Keep the latest mail's data
+				id: getMailId(latest),
+				mailId: getMailId(latest),
+
+				threadId,
+
+				// Full Gmail-like conversation
+				messages: sortedMessages,
+
+				messageCount: sortedMessages.length,
+
+				unread,
+
+				starred,
+
+				latestMessageId: getMailId(latest),
+
+				latestParentMailId:
+					latest.parentMailId ??
+					latest.parentMailID ??
+					null,
+
+				// Preserve selected label information
+				labelSource: labelMessage || null,
+			});
+		});
+
+		// Newest thread first
+		result.sort(
+			(a, b) =>
+				getDateTimestamp(getDateValue(b)) -
+				getDateTimestamp(getDateValue(a))
+		);
+
+		return result;
+	};
+
+	// =====================================================
+	// FETCH JSON HELPER
+	// =====================================================
+
+	const fetchJson = async (url) => {
+		const response = await fetch(url, {
+			method: "GET",
+			credentials: "include",
+		});
+
+		if (!response.ok) {
+			throw new Error(
+				`${response.status} ${response.statusText}`
+			);
+		}
+
+		return response.json();
+	};
+
+	// =====================================================
+	// FETCH LABEL MAILS + INBOX + SENT
+	//
+	// Label API alone may not contain replies.
+	// Therefore we collect:
+	//
+	// 1. Label mails
+	// 2. Inbox mails
+	// 3. Sent mails
+	//
+	// Then build threads from all available messages.
+	// =====================================================
+
+	const fetchLabelMails = async () => {
+		if (!label) {
+			setMails([]);
+			setLoading(false);
+			return;
+		}
+
+		try {
+			setLoading(true);
+			setError("");
+
+			const labelUrl =
+				`${API_BASE_URL}/api/mail/label/` +
+				encodeURIComponent(label);
+
+			console.log("=================================");
+			console.log("LABEL:", label);
+			console.log("LABEL URL:", labelUrl);
+			console.log("=================================");
+
+			// -------------------------------------------------
+			// LABEL
+			// -------------------------------------------------
+
+			const labelPromise = fetchJson(labelUrl);
+
+			// -------------------------------------------------
+			// INBOX
+			// -------------------------------------------------
+
+			const inboxPromise = fetchJson(
+				`${API_BASE_URL}/api/mail/inbox`
+			).catch((err) => {
+				console.warn(
+					"Inbox thread source unavailable:",
+					err
+				);
+
+				return [];
+			});
+
+			// -------------------------------------------------
+			// SENT
+			// -------------------------------------------------
+
+			const sentPromise = fetchJson(
+				`${API_BASE_URL}/api/mail/sent`
+			).catch((err) => {
+				console.warn(
+					"Sent thread source unavailable:",
+					err
+				);
+
+				return [];
+			});
+
+			const [
+				labelData,
+				inboxData,
+				sentData,
+			] = await Promise.all([
+				labelPromise,
+				inboxPromise,
+				sentPromise,
+			]);
+
+			const labelMails = Array.isArray(labelData)
+				? labelData
+				: [];
+
+			const inboxMails = Array.isArray(inboxData)
+				? inboxData
+				: [];
+
+			const sentMails = Array.isArray(sentData)
+				? sentData
+				: [];
+
+			console.log(
+				"LABEL MAILS:",
+				labelMails
+			);
+
+			console.log(
+				"INBOX THREAD SOURCE:",
+				inboxMails
+			);
+
+			console.log(
+				"SENT THREAD SOURCE:",
+				sentMails
+			);
+
+			// -------------------------------------------------
+			// COMBINE ALL AVAILABLE MAILS
+			// -------------------------------------------------
+
+			const allMails = [
+				...labelMails,
+				...inboxMails,
+				...sentMails,
+			];
+
+			// -------------------------------------------------
+			// BUILD THREADS
+			// -------------------------------------------------
+
+			const threaded = buildThreadedMails(
+				labelMails,
+				allMails
+			);
+
+			console.log(
+				"THREADDED LABEL MAILS:",
+				threaded
+			);
+
+			setMails(threaded);
+
+			// -------------------------------------------------
+			// If currently opened mail exists, update it too
+			// -------------------------------------------------
+
+			setSelectedMail((previous) => {
+				if (!previous) {
+					return previous;
+				}
+
+				const previousId = getMailId(previous);
+
+				const updated = threaded.find(
+					(mail) =>
+						String(getMailId(mail)) ===
+						String(previousId)
+				);
+
+				if (!updated) {
+					return previous;
+				}
+
+				return updated;
+			});
+		} catch (err) {
+			console.error(
+				"LABEL MAIL FETCH ERROR:",
+				err
+			);
+
+			setError(
+				err.message ||
+				"Failed to load mails for this label."
+			);
+
+			setMails([]);
+		} finally {
+			setLoading(false);
+		}
+	};
+
+	// =====================================================
+	// LOAD LABEL
+	// =====================================================
+
+	useEffect(() => {
+		fetchLabelMails();
+	}, [label]);
+
+	// =====================================================
+	// GET LATEST MESSAGE
+	//
+	// Reply / Reply All / Forward must always operate
+	// on the latest message in the conversation.
+	// =====================================================
+
+	const getLatestMessage = (mail) => {
+		if (!mail) {
+			return null;
+		}
+
+		if (
+			Array.isArray(mail.messages) &&
+			mail.messages.length > 0
+		) {
+			return mail.messages[
+				mail.messages.length - 1
+			];
+		}
+
+		return mail;
+	};
+
+	// =====================================================
+	// MARK AS READ
+	// =====================================================
+
+	const markAsRead = async (mail) => {
+		const mailId = getMailId(mail);
+
+		if (!mailId) {
+			return;
+		}
+
+		const userId = getUserId();
+
+		if (!userId) {
+			console.warn(
+				"USER ID NOT FOUND FOR MARK READ"
+			);
+			return;
+		}
+
+		try {
+			const response = await fetch(
+				`${API_BASE_URL}/api/mail/${mailId}/read/${encodeURIComponent(
+					userId
+				)}`,
+				{
+					method: "PUT",
+					credentials: "include",
+				}
+			);
+
+			if (!response.ok) {
+				console.warn(
+					"MARK READ FAILED:",
+					await response.text()
+				);
+
+				return;
+			}
+
+			// -------------------------------------------------
+			// Update every message in same thread locally
+			// -------------------------------------------------
+
+			const threadId = getThreadId(mail);
+
+			setMails((previous) =>
+				previous.map((item) => {
+					if (
+						String(getThreadId(item)) !==
+						String(threadId)
+					) {
+						return item;
+					}
+
+					return {
+						...item,
+
+						unread: false,
+
+						read: true,
+
+						messages: Array.isArray(
+							item.messages
+						)
+							? item.messages.map(
+								(message) => ({
+									...message,
+									read: true,
+								})
+							)
+							: item.messages,
+					};
+				})
+			);
+
+			setSelectedMail((previous) => {
+				if (!previous) {
+					return previous;
+				}
+
+				if (
+					String(getThreadId(previous)) !==
+					String(threadId)
+				) {
+					return previous;
+				}
+
+				return {
+					...previous,
+					read: true,
+					unread: false,
+
+					messages: Array.isArray(
+						previous.messages
+					)
+						? previous.messages.map(
+							(message) => ({
+								...message,
+								read: true,
+							})
+						)
+						: previous.messages,
+				};
+			});
+		} catch (err) {
+			console.error(
+				"MARK READ ERROR:",
+				err
+			);
+		}
+	};
+
+	// =====================================================
+	// OPEN MAIL / THREAD
+	// =====================================================
+
+	const openMail = async (mail) => {
+		const mailId = getMailId(mail);
+
+		if (!mailId) {
+			console.error(
+				"MAIL ID NOT FOUND:",
+				mail
+			);
+
+			return;
+		}
+
+		console.log(
+			"OPEN LABEL THREAD:",
+			mailId,
+			"THREAD:",
+			getThreadId(mail)
+		);
+
+		setSelectedMail(mail);
+		setShowPreview(true);
+		setActionMode(null);
+
+		// -------------------------------------------------
+		// Mark all unread messages in thread as read
+		// -------------------------------------------------
+
+		const threadMessages =
+			Array.isArray(mail.messages)
+				? mail.messages
+				: [mail];
+
+		const unreadMessages =
+			threadMessages.filter(
+				(message) =>
+					!isMailRead(message)
+			);
+
+		for (const unreadMessage of unreadMessages) {
+			await markAsRead(unreadMessage);
+		}
+
+		// -------------------------------------------------
+		// Fetch latest mail details
+		// -------------------------------------------------
+
+		try {
+			const response = await fetch(
+				`${API_BASE_URL}/api/mail/${mailId}`,
+				{
+					method: "GET",
+					credentials: "include",
+				}
+			);
+
+			if (response.ok) {
+				const details =
+					await response.json();
+
+				console.log(
+					"MAIL DETAILS:",
+					details
+				);
+
+				if (details) {
+					const normalizedDetails =
+						normalizeMail(details);
+
+					setSelectedMail(
+						(previous) => {
+							if (!previous) {
+								return normalizedDetails;
+							}
+
+							return {
+								...previous,
+								...normalizedDetails,
+
+								// IMPORTANT:
+								// Do not lose thread messages
+								messages:
+									previous.messages ||
+									[normalizedDetails],
+							};
+						}
+					);
+				}
+			}
+		} catch (err) {
+			console.error(
+				"MAIL DETAILS ERROR:",
+				err
+			);
+		}
+	};
+
+	// =====================================================
+	// CLOSE PREVIEW
+	// =====================================================
+
+	const closePreview = () => {
+		setShowPreview(false);
+		setSelectedMail(null);
+
+		setActionMode(null);
+		setActionTo("");
+		setActionCc("");
+		setActionBcc("");
+		setActionSubject("");
+		setActionBody("");
+	};
+
+	// =====================================================
+	// REPLY
+	// =====================================================
+
+	const handleReply = () => {
+		if (!selectedMail) {
+			return;
+		}
+
+		const latestMessage =
+			getLatestMessage(selectedMail);
+
+		if (!latestMessage) {
+			return;
+		}
+
+		const sender =
+			getSenderEmail(latestMessage);
+
+		if (!sender) {
+			alert(
+				"Sender email address not found."
+			);
+
+			return;
+		}
+
+		const subject =
+			getSubject(latestMessage);
+
+		setActionMode("reply");
+
+		setActionTo(sender);
+
+		setActionCc("");
+
+		setActionBcc("");
+
+		setActionSubject(
+			subject
+				.toLowerCase()
+				.startsWith("re:")
+				? subject
+				: `Re: ${subject}`
+		);
+
+		setActionBody("");
+	};
+
+	// =====================================================
+	// REPLY ALL
+	// =====================================================
+
+	const handleReplyAll = () => {
+		if (!selectedMail) {
+			return;
+		}
+
+		const latestMessage =
+			getLatestMessage(selectedMail);
+
+		if (!latestMessage) {
+			return;
+		}
+
+		const sender =
+			getSenderEmail(latestMessage);
+
+		const to =
+			getToArray(latestMessage);
+
+		const cc =
+			getCcArray(latestMessage);
+
+		const allTo = [
+			sender,
+			...to,
+		]
+			.filter(Boolean)
+			.filter(
+				(email, index, array) =>
+					array.findIndex(
+						(value) =>
+							value.toLowerCase() ===
+							email.toLowerCase()
+					) === index
+			);
+
+		setActionMode("reply-all");
+
+		setActionTo(
+			allTo.join(", ")
+		);
+
+		setActionCc(
+			cc.join(", ")
+		);
+
+		setActionBcc("");
+
+		const subject =
+			getSubject(latestMessage);
+
+		setActionSubject(
+			subject
+				.toLowerCase()
+				.startsWith("re:")
+				? subject
+				: `Re: ${subject}`
+		);
+
+		setActionBody("");
+	};
+
+	// =====================================================
+	// FORWARD
+	// =====================================================
+
+	const handleForward = () => {
+		if (!selectedMail) {
+			return;
+		}
+
+		const latestMessage =
+			getLatestMessage(selectedMail);
+
+		if (!latestMessage) {
+			return;
+		}
+
+		const subject =
+			getSubject(latestMessage);
+
+		setActionMode("forward");
+
+		setActionTo("");
+
+		setActionCc("");
+
+		setActionBcc("");
+
+		setActionSubject(
+			subject
+				.toLowerCase()
+				.startsWith("fwd:")
+				? subject
+				: `Fwd: ${subject}`
+		);
+
+		setActionBody(
+			`\n\n---------- Forwarded message ----------\n` +
+			`From: ${getSenderEmail(
+				latestMessage
+			)}\n` +
+			`Date: ${formatDate(
+				getDateValue(latestMessage)
+			)}\n` +
+			`Subject: ${subject}\n\n` +
+			`${getBody(latestMessage)}`
+		);
+	};
+
+	// =====================================================
+	// CANCEL ACTION
+	// =====================================================
+
+	const cancelAction = () => {
+		setActionMode(null);
+		setActionTo("");
+		setActionCc("");
+		setActionBcc("");
+		setActionSubject("");
+		setActionBody("");
+	};
+
+	// =====================================================
+	// SEND REPLY / REPLY ALL / FORWARD
+	// =====================================================
+
+	const sendAction = async () => {
+		if (!selectedMail) {
+			return;
+		}
+
+		// -------------------------------------------------
+		// VERY IMPORTANT:
+		// Use latest message ID, not thread ID.
+		// -------------------------------------------------
+
+		const latestMessage =
+			getLatestMessage(selectedMail);
+
+		const mailId =
+			getMailId(latestMessage);
+
+		if (!mailId) {
+			alert("Mail ID not found.");
+			return;
+		}
+
+		const to = actionTo
+			.split(/[;,]/)
+			.map((value) => value.trim())
+			.filter(Boolean);
+
+		const cc = actionCc
+			.split(/[;,]/)
+			.map((value) => value.trim())
+			.filter(Boolean);
+
+		const bcc = actionBcc
+			.split(/[;,]/)
+			.map((value) => value.trim())
+			.filter(Boolean);
+
+		if (to.length === 0) {
+			alert(
+				"Please enter recipient email."
+			);
+
+			return;
+		}
+
+		try {
+			setActionSending(true);
+
+			let endpoint = "";
+
+			if (actionMode === "reply") {
+				endpoint =
+					`${API_BASE_URL}/api/mail/${mailId}/reply`;
+			} else if (
+				actionMode === "reply-all"
+			) {
+				endpoint =
+					`${API_BASE_URL}/api/mail/${mailId}/reply-all`;
+			} else if (
+				actionMode === "forward"
+			) {
+				endpoint =
+					`${API_BASE_URL}/api/mail/${mailId}/forward`;
+			} else {
+				throw new Error(
+					"Invalid mail action."
+				);
+			}
+
+			const requestBody = {
+				to,
+				cc,
+				bcc,
+
+				subject: actionSubject,
+
+				body: actionBody,
+
+				// Backend uses this to create
+				// the new message in same thread.
+				parentMailId: mailId,
+			};
+
+			console.log(
+				"SEND MAIL ACTION:",
+				{
+					endpoint,
+					requestBody,
+				}
+			);
+
+			const response = await fetch(
+				endpoint,
+				{
+					method: "POST",
+
+					headers: {
+						"Content-Type":
+							"application/json",
+					},
+
+					credentials: "include",
+
+					body: JSON.stringify(
+						requestBody
+					),
+				}
+			);
+
+			if (!response.ok) {
+				const text =
+					await response.text();
+
+				throw new Error(
+					text ||
+					"Failed to send mail"
+				);
+			}
+
+			const result =
+				await response
+					.json()
+					.catch(() => null);
+
+			console.log(
+				"MAIL ACTION RESPONSE:",
+				result
+			);
+
+			alert(
+				actionMode === "forward"
+					? "Mail forwarded successfully."
+					: "Reply sent successfully."
+			);
+
+			cancelAction();
+
+			// Reload so new reply appears
+			// in the same thread.
+			await fetchLabelMails();
+		} catch (err) {
+			console.error(
+				"SEND ACTION ERROR:",
+				err
+			);
+
+			alert(
+				err.message ||
+				"Failed to send mail."
+			);
+		} finally {
+			setActionSending(false);
+		}
+	};
+
+	// =====================================================
+	// TOGGLE STAR
+	// =====================================================
+
+	const toggleStar = async (
+		mail,
+		event
+	) => {
+		if (event) {
+			event.stopPropagation();
+		}
+
+		const mailId = getMailId(mail);
+
+		if (!mailId) {
+			return;
+		}
+
+		try {
+			const response =
+				await fetch(
+					`${API_BASE_URL}/api/mail/${mailId}/star`,
+					{
+						method: "PUT",
+						credentials: "include",
+					}
+				);
+
+			if (!response.ok) {
+				const text =
+					await response.text();
+
+				throw new Error(
+					text ||
+					"Failed to update star"
+				);
+			}
+
+			const result =
+				await response.json();
+
+			console.log(
+				"STAR RESPONSE:",
+				result
+			);
+
+			const starred =
+				typeof result === "boolean"
+					? result
+					: Boolean(
+						result?.starred ??
+						result?.isStarred
+					);
+
+			const threadId =
+				getThreadId(mail);
+
+			// -------------------------------------------------
+			// Update list
+			// -------------------------------------------------
+
+			setMails((previous) =>
+				previous.map((item) => {
+					if (
+						String(
+							getThreadId(item)
+						) !==
+						String(threadId)
+					) {
+						return item;
+					}
+
+					return {
+						...item,
+
+						starred,
+
+						messages:
+							Array.isArray(
+								item.messages
+							)
+								? item.messages.map(
+									(
+										message
+									) => {
+										if (
+											String(
+												getMailId(
+													message
+												)
+											) ===
+											String(
+												mailId
+											)
+										) {
+											return {
+												...message,
+												starred,
+											};
+										}
+
+										return message;
+									}
+								)
+								: item.messages,
+					};
+				})
+			);
+
+			// -------------------------------------------------
+			// Update selected preview
+			// -------------------------------------------------
+
+			setSelectedMail((previous) => {
+				if (!previous) {
+					return previous;
+				}
+
+				if (
+					String(
+						getThreadId(
+							previous
+						)
+					) !==
+					String(threadId)
+				) {
+					return previous;
+				}
+
+				return {
+					...previous,
+
+					starred,
+
+					messages:
+						Array.isArray(
+							previous.messages
+						)
+							? previous.messages.map(
+								(message) => {
+									if (
+										String(
+											getMailId(
+												message
+											)
+										) ===
+										String(
+											mailId
+										)
+									) {
+										return {
+											...message,
+											starred,
+										};
+									}
+
+									return message;
+								}
+							)
+							: previous.messages,
+				};
+			});
+		} catch (err) {
+			console.error(
+				"STAR ERROR:",
+				err
+			);
+
+			alert(
+				err.message ||
+				"Failed to update star."
+			);
+		}
+	};
+
+	// =====================================================
+	// SEARCH
+	//
+	// Search both latest message and all messages
+	// in the thread.
+	// =====================================================
+
+	const filteredMails = useMemo(() => {
+		const searchText =
+			search.trim().toLowerCase();
+
+		if (!searchText) {
+			return mails;
+		}
+
+		return mails.filter((mail) => {
+			const messages =
+				Array.isArray(mail.messages) &&
+					mail.messages.length > 0
+					? mail.messages
+					: [mail];
+
+			return messages.some(
+				(message) => {
+					const sender =
+						getSenderEmail(
+							message
+						).toLowerCase();
+
+					const to =
+						getToDisplay(
+							message
+						).toLowerCase();
+
+					const cc =
+						getCcArray(
+							message
+						)
+							.join(" ")
+							.toLowerCase();
+
+					const subject =
+						getSubject(
+							message
+						).toLowerCase();
+
+					const body =
+						String(
+							getBody(
+								message
+							)
+						).toLowerCase();
+
+					const tags =
+						getTags(
+							message
+						)
+							.join(" ")
+							.toLowerCase();
+
+					return (
+						sender.includes(
+							searchText
+						) ||
+						to.includes(
+							searchText
+						) ||
+						cc.includes(
+							searchText
+						) ||
+						subject.includes(
+							searchText
+						) ||
+						body.includes(
+							searchText
+						) ||
+						tags.includes(
+							searchText
+						)
+					);
+				}
+			);
+		});
+	}, [mails, search]);
+
+	// =====================================================
+	// GET DISPLAY MESSAGE COUNT
+	// =====================================================
+
+	const getMessageCount = (mail) => {
+		if (
+			Array.isArray(mail?.messages)
+		) {
+			return mail.messages.length;
+		}
+
+		return 1;
+	};
+
+	// =====================================================
+	// ATTACHMENT HELPERS
+	// =====================================================
+
+	const getAttachmentName = (file) => {
+		return (
+			file?.fileName ||
+			file?.filename ||
+			file?.name ||
+			file?.originalFileName ||
+			file?.originalFilename ||
+			file?.storageFileName ||
+			"Attachment"
+		);
+	};
+
+	const getAttachmentId = (file) => {
+		return (
+			file?.id ||
+			file?.attachmentId ||
+			file?.attachment_id ||
+			null
+		);
+	};
+
+	const getAttachmentType = (file) => {
+		return (
+			file?.fileType ||
+			file?.contentType ||
+			file?.mimeType ||
+			file?.content_type ||
+			"application/octet-stream"
+		);
+	};
+
+	const getAttachmentSize = (file) => {
+		const size =
+			file?.fileSize ??
+			file?.size ??
+			null;
+
+		if (!size) {
+			return "";
+		}
+
+		const bytes = Number(size);
+
+		if (Number.isNaN(bytes)) {
+			return "";
+		}
+
+		if (bytes < 1024) {
+			return `${bytes} B`;
+		}
+
+		if (bytes < 1024 * 1024) {
+			return `${(bytes / 1024).toFixed(1)} KB`;
+		}
+
+		if (bytes < 1024 * 1024 * 1024) {
+			return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+		}
+
+		return `${(
+			bytes /
+			(1024 * 1024 * 1024)
+		).toFixed(1)} GB`;
+	};
 
 
-      {filteredMails.length > 0 ? (
 
-        <div className={styles.mailList}>
+	// =====================================================
+	// LOADING
+	// =====================================================
 
-          {filteredMails.map(mail => (
+	if (loading) {
+		return (
+			<div className={styles.container}>
+				<div className={styles.loading}>
+					<RefreshCw
+						size={22}
+						className={styles.spin}
+					/>
 
-            <div
-              className={styles.mailRow}
-              key={mail.id}
-            >
+					<span>
+						Loading {label} mails...
+					</span>
+				</div>
+			</div>
+		);
+	}
 
-              <div className={styles.mailIcon}>
-                <Mail size={18} />
-              </div>
+	// =====================================================
+	// MAIN UI
+	// =====================================================
 
-              <div className={styles.mailInfo}>
+	return (
+		<div className={styles.container}>
+			{/* =================================================
+                LIST VIEW
+            ================================================= */}
 
-                <strong>
-                  {mail.to}
-                </strong>
+			{!showPreview && (
+				<>
+					{/* HEADER */}
 
-                <span>
-                  {mail.subject}
-                </span>
+					<div className={styles.header}>
+						<div>
+							<span
+								className={
+									styles.eyebrow
+								}
+							>
+								LABEL
+							</span>
 
-              </div>
+							<h1>{label}</h1>
 
-              <div className={styles.mailDate}>
-                {mail.date}
-              </div>
+							<p>
+								Mails assigned to this
+								label
+							</p>
+						</div>
 
-              <div className={styles.status}>
-                {mail.status}
-              </div>
+						<div
+							className={
+								styles.count
+							}
+						>
+							{filteredMails.length}{" "}
+							{filteredMails.length === 1
+								? "mail"
+								: "mails"}
+						</div>
+					</div>
 
-            </div>
+					{/* TOOLBAR */}
 
-          ))}
+					<div
+						className={
+							styles.toolbar
+						}
+					>
+						<div
+							className={
+								styles.searchBox
+							}
+						>
+							<Search size={18} />
 
-        </div>
+							<input
+								type="text"
+								placeholder="Search mails..."
+								value={search}
+								onChange={(e) =>
+									setSearch(
+										e.target.value
+									)
+								}
+							/>
+						</div>
 
-      ) : (
+						<button
+							type="button"
+							className={
+								styles.refreshButton
+							}
+							onClick={
+								fetchLabelMails
+							}
+							title="Refresh"
+						>
+							<RefreshCw
+								size={18}
+							/>
+						</button>
+					</div>
 
-        <div className={styles.empty}>
+					{/* ERROR */}
 
-          <div className={styles.emptyIcon}>
-            <Mail size={32} />
-          </div>
+					{error && (
+						<div
+							className={
+								styles.error
+							}
+						>
+							{error}
+						</div>
+					)}
 
-          <h2>
-            No mails found
-          </h2>
+					{/* MAIL LIST */}
 
-          <p>
-            There are currently no mails
-            assigned to the "{label}" label.
-          </p>
+					{filteredMails.length > 0 ? (
+						<div
+							className={
+								styles.mailList
+							}
+						>
+							{filteredMails.map(
+								(mail) => {
+									const mailId =
+										getMailId(
+											mail
+										);
 
-        </div>
+									const latest =
+										getLatestMessage(
+											mail
+										);
 
-      )}
+									const sender =
+										getSenderEmail(
+											latest
+										) ||
+										latest?.senderId ||
+										"Unknown sender";
 
-    </div>
-  );
+									const subject =
+										getSubject(
+											latest
+										);
+
+									const to =
+										getToDisplay(
+											latest
+										);
+
+									const date =
+										formatDate(
+											getDateValue(
+												latest
+											)
+										);
+
+									const tags =
+										getTags(
+											latest
+										);
+
+									const unread =
+										Boolean(
+											mail.unread
+										) ||
+										mail.messages?.some(
+											(
+												message
+											) =>
+												!isMailRead(
+													message
+												)
+										);
+
+									const starred =
+										isMailStarred(
+											mail
+										) ||
+										mail.messages?.some(
+											(
+												message
+											) =>
+												isMailStarred(
+													message
+												)
+										);
+
+									const messageCount =
+										getMessageCount(
+											mail
+										);
+
+									return (
+										<div
+											key={
+												String(
+													mailId
+												)
+											}
+											className={`
+                                                ${styles.mailRow}
+                                                ${unread
+													? styles.unread
+													: ""
+												}
+                                            `}
+											onClick={() =>
+												openMail(
+													mail
+												)
+											}
+										>
+											{/* ICON */}
+
+											<div
+												className={
+													styles.mailIcon
+												}
+											>
+												<Mail
+													size={
+														18
+													}
+												/>
+											</div>
+
+											{/* MAIL INFO */}
+
+											<div
+												className={
+													styles.mailInfo
+												}
+											>
+												<strong>
+													{
+														sender
+													}
+												</strong>
+
+												{to && (
+													<small>
+														To:{" "}
+														{
+															to
+														}
+													</small>
+												)}
+
+												<span>
+													{
+														subject
+													}
+
+													{messageCount >
+														1 && (
+															<span
+																style={{
+																	marginLeft:
+																		"8px",
+																	fontSize:
+																		"12px",
+																	opacity:
+																		0.7,
+																}}
+															>
+																(
+																{
+																	messageCount
+																}
+																)
+															</span>
+														)}
+												</span>
+
+												{tags.length >
+													0 && (
+														<div
+															className={
+																styles.tags
+															}
+														>
+															{tags.map(
+																(
+																	tag
+																) => (
+																	<span
+																		key={
+																			tag
+																		}
+																		className={
+																			styles.tag
+																		}
+																	>
+																		#
+																		{
+																			tag
+																		}
+																	</span>
+																)
+															)}
+														</div>
+													)}
+											</div>
+
+											{/* DATE */}
+
+											<div
+												className={
+													styles.mailDate
+												}
+											>
+												{
+													date
+												}
+											</div>
+
+											{/* STATUS */}
+
+											<div
+												className={
+													styles.status
+												}
+											>
+												{unread
+													? "Unread"
+													: "Received"}
+											</div>
+
+											{/* STAR */}
+
+											<button
+												type="button"
+												className={
+													styles.starButton
+												}
+												onClick={(
+													e
+												) =>
+													toggleStar(
+														latest,
+														e
+													)
+												}
+												title={
+													starred
+														? "Unstar"
+														: "Star"
+												}
+											>
+												<Star
+													size={
+														18
+													}
+													fill={
+														starred
+															? "currentColor"
+															: "none"
+													}
+												/>
+											</button>
+										</div>
+									);
+								}
+							)}
+						</div>
+					) : (
+						<div
+							className={
+								styles.empty
+							}
+						>
+							<div
+								className={
+									styles.emptyIcon
+								}
+							>
+								<Mail size={32} />
+							</div>
+
+							<h2>
+								No mails found
+							</h2>
+
+							<p>
+								There are currently no
+								mails assigned to the
+								"{label}" label.
+							</p>
+						</div>
+					)}
+				</>
+			)}
+
+			{/* =================================================
+                MAIL DETAILS / THREAD PREVIEW
+            ================================================= */}
+
+			{showPreview &&
+				selectedMail && (
+					<div
+						className={
+							styles.preview
+						}
+					>
+						{/* PREVIEW HEADER */}
+
+						<div
+							className={
+								styles.previewTopbar
+							}
+						>
+							<button
+								type="button"
+								className={
+									styles.backButton
+								}
+								onClick={
+									closePreview
+								}
+							>
+								<ArrowLeft
+									size={19}
+								/>
+
+								<span>
+									Back
+								</span>
+							</button>
+
+							<div
+								className={
+									styles.previewActions
+								}
+							>
+								<button
+									type="button"
+									title={
+										selectedMail.starred
+											? "Unstar"
+											: "Star"
+									}
+									onClick={(e) =>
+										toggleStar(
+											getLatestMessage(
+												selectedMail
+											),
+											e
+										)
+									}
+								>
+									<Star
+										size={19}
+										fill={
+											selectedMail.starred
+												? "currentColor"
+												: "none"
+										}
+									/>
+								</button>
+
+								<button
+									type="button"
+									title="Refresh"
+									onClick={
+										fetchLabelMails
+									}
+								>
+									<RefreshCw
+										size={18}
+									/>
+								</button>
+
+								<button
+									type="button"
+									title="Close"
+									onClick={
+										closePreview
+									}
+								>
+									<X
+										size={19}
+									/>
+								</button>
+							</div>
+						</div>
+
+						{/* SUBJECT */}
+
+						<div
+							className={
+								styles.subjectSection
+							}
+						>
+							<h1>
+								{getSubject(
+									getLatestMessage(
+										selectedMail
+									)
+								)}
+							</h1>
+
+							<div
+								className={
+									styles.mailMeta
+								}
+							>
+								{selectedMail.referenceId && (
+									<span>
+										{
+											selectedMail.referenceId
+										}
+									</span>
+								)}
+
+								{selectedMail.category && (
+									<span>
+										{
+											selectedMail.category
+										}
+									</span>
+								)}
+
+								{selectedMail.priority && (
+									<span>
+										Priority:{" "}
+										{
+											selectedMail.priority
+										}
+									</span>
+								)}
+
+								{getMessageCount(
+									selectedMail
+								) > 1 && (
+										<span>
+											{
+												getMessageCount(
+													selectedMail
+												)
+											}{" "}
+											messages
+										</span>
+									)}
+							</div>
+						</div>
+
+						{/* =================================================
+                            FULL CONVERSATION
+                        ================================================= */}
+
+						<div
+							className={
+								styles.conversationContainer ||
+								styles.mailBody
+							}
+						>
+							{(Array.isArray(
+								selectedMail.messages
+							)
+								? selectedMail.messages
+								: [selectedMail]
+							).map(
+								(
+									message,
+									index
+								) => {
+									const messageId =
+										getMailId(
+											message
+										);
+
+									const sender =
+										getSenderEmail(
+											message
+										) ||
+										message?.senderId ||
+										"Unknown sender";
+
+									const to =
+										getToArray(
+											message
+										);
+
+									const cc =
+										getCcArray(
+											message
+										);
+
+									const bcc =
+										getBccArray(
+											message
+										);
+
+									const tags =
+										getTags(
+											message
+										);
+
+									const attachments =
+										getAttachments(
+											message
+										);
+
+									const messageStarred =
+										isMailStarred(
+											message
+										);
+
+									return (
+										<div
+											key={`${messageId}-${index}`}
+											className={
+												styles.conversationMessage ||
+												styles.mailBody
+											}
+										>
+											{/* MESSAGE HEADER */}
+
+											<div
+												className={
+													styles.senderSection
+												}
+											>
+												<div
+													className={
+														styles.senderAvatar
+													}
+												>
+													<User
+														size={
+															20
+														}
+													/>
+												</div>
+
+												<div
+													className={
+														styles.senderDetails
+													}
+												>
+													<strong>
+														{
+															sender
+														}
+													</strong>
+
+													<div
+														className={
+															styles.recipientDetails
+														}
+													>
+														{to.length >
+															0 && (
+																<span>
+																	To:{" "}
+																	{
+																		to.join(
+																			", "
+																		)
+																	}
+																</span>
+															)}
+
+														{cc.length >
+															0 && (
+																<span>
+																	CC:{" "}
+																	{
+																		cc.join(
+																			", "
+																		)
+																	}
+																</span>
+															)}
+
+														{bcc.length >
+															0 && (
+																<span>
+																	BCC:{" "}
+																	{
+																		bcc.join(
+																			", "
+																		)
+																	}
+																</span>
+															)}
+													</div>
+												</div>
+
+												<div
+													className={
+														styles.mailTime
+													}
+												>
+													<Calendar
+														size={
+															15
+														}
+													/>
+
+													{formatDate(
+														getDateValue(
+															message
+														)
+													)}
+
+													<button
+														type="button"
+														style={{
+															marginLeft:
+																"8px",
+															border:
+																"none",
+															background:
+																"transparent",
+															cursor:
+																"pointer",
+															padding:
+																"2px",
+														}}
+														title={
+															messageStarred
+																? "Unstar"
+																: "Star"
+														}
+														onClick={(
+															e
+														) =>
+															toggleStar(
+																message,
+																e
+															)
+														}
+													>
+														<Star
+															size={
+																16
+															}
+															fill={
+																messageStarred
+																	? "currentColor"
+																	: "none"
+															}
+														/>
+													</button>
+												</div>
+											</div>
+
+											{/* MESSAGE SUBJECT */}
+
+											{getSubject(
+												message
+											) !==
+												getSubject(
+													getLatestMessage(
+														selectedMail
+													)
+												) && (
+													<div
+														style={{
+															fontWeight:
+																600,
+															marginBottom:
+																"12px",
+														}}
+													>
+														{
+															getSubject(
+																message
+															)
+														}
+													</div>
+												)}
+
+											{/* MESSAGE TAGS */}
+
+											{tags.length >
+												0 && (
+													<div
+														className={
+															styles.previewTags
+														}
+													>
+														<Tag
+															size={
+																16
+															}
+														/>
+
+														{tags.map(
+															(
+																tag
+															) => (
+																<span
+																	key={
+																		tag
+																	}
+																	className={
+																		styles.tag
+																	}
+																>
+																	#
+																	{
+																		tag
+																	}
+																</span>
+															)
+														)}
+													</div>
+												)}
+
+											{/* MESSAGE BODY */}
+
+											<div
+												className={
+													styles.mailBody
+												}
+											>
+												{getBody(
+													message
+												)}
+											</div>
+
+
+											{/* ATTACHMENTS */}
+											{attachments && attachments.length > 0 && (
+												<div className={styles.attachments}>
+													<h3>
+														<Paperclip size={17} />
+														Attachments
+													</h3>
+
+													<div className={styles.attachmentList}>
+														{attachments.map((attachment, attachmentIndex) => {
+
+															const attachmentId =
+																attachment?.id ??
+																attachment?.attachmentId ??
+																attachment?.fileId;
+
+															const fileName =
+																attachment?.fileName ||
+																attachment?.filename ||
+																attachment?.name ||
+																`Attachment ${attachmentIndex + 1}`;
+
+															return (
+																<div
+																	key={
+																		attachmentId ??
+																		`${fileName}-${attachmentIndex}`
+																	}
+																	className={styles.attachment}
+																>
+																	<Paperclip size={16} />
+
+																	{/* FILE NAME - OPEN */}
+																	<span
+																		className={styles.attachmentName}
+																		onClick={() => {
+																			if (!attachmentId) {
+																				console.error(
+																					"Attachment ID not found:",
+																					attachment
+																				);
+																				return;
+																			}
+
+																			window.open(
+																				`${API_BASE_URL}/api/mail/attachment/${attachmentId}`,
+																				"_blank"
+																			);
+																		}}
+																		title="Open attachment"
+																	>
+																		{fileName}
+																	</span>
+
+																	{/* DOWNLOAD */}
+																	<button
+																		type="button"
+																		className={styles.downloadButton}
+																		onClick={() => {
+																			if (!attachmentId) {
+																				console.error(
+																					"Attachment ID not found:",
+																					attachment
+																				);
+																				return;
+																			}
+
+																			const downloadUrl =
+																				`${API_BASE_URL}/api/mail/attachment/${attachmentId}/download`;
+
+																			const link =
+																				document.createElement("a");
+
+																			link.href = downloadUrl;
+																			link.download = fileName;
+
+																			document.body.appendChild(link);
+																			link.click();
+																			document.body.removeChild(link);
+																		}}
+																		title="Download attachment"
+																	>
+																		↓
+																	</button>
+																</div>
+															);
+														})}
+													</div>
+												</div>
+											)}
+
+
+											{/* SEPARATOR */}
+
+											{index <
+												(Array.isArray(
+													selectedMail.messages
+												)
+													? selectedMail
+														.messages
+														.length
+													: 1) -
+												1 && (
+													<div
+														style={{
+															borderBottom:
+																"1px solid #e5e7eb",
+															margin:
+																"24px 0",
+														}}
+													/>
+												)}
+										</div>
+									);
+								}
+							)}
+						</div>
+
+						{/* =================================================
+                            REPLY / FORWARD ACTIONS
+                        ================================================= */}
+
+						<div
+							className={
+								styles.actionButtons
+							}
+						>
+							<button
+								type="button"
+								onClick={
+									handleReply
+								}
+							>
+								<Reply
+									size={17}
+								/>
+
+								Reply
+							</button>
+
+							<button
+								type="button"
+								onClick={
+									handleReplyAll
+								}
+							>
+								<ReplyAll
+									size={17}
+								/>
+
+								Reply All
+							</button>
+
+							<button
+								type="button"
+								onClick={
+									handleForward
+								}
+							>
+								<Forward
+									size={17}
+								/>
+
+								Forward
+							</button>
+						</div>
+
+						{/* =================================================
+                            REPLY / FORWARD COMPOSER
+                        ================================================= */}
+
+						{actionMode && (
+							<div
+								className={
+									styles.actionComposer
+								}
+							>
+								{/* HEADER */}
+
+								<div
+									className={
+										styles.actionHeader
+									}
+								>
+									<strong>
+										{actionMode ===
+											"reply"
+											? "Reply"
+											: actionMode ===
+												"reply-all"
+												? "Reply All"
+												: "Forward"}
+									</strong>
+
+									<button
+										type="button"
+										onClick={
+											cancelAction
+										}
+									>
+										<X
+											size={
+												18
+											}
+										/>
+									</button>
+								</div>
+
+								{/* TO */}
+
+								<div
+									className={
+										styles.actionField
+									}
+								>
+									<label>
+										To
+									</label>
+
+									<input
+										type="text"
+										value={
+											actionTo
+										}
+										onChange={(
+											e
+										) =>
+											setActionTo(
+												e.target
+													.value
+											)
+										}
+										placeholder="Recipient email"
+									/>
+								</div>
+
+								{/* CC */}
+
+								<div
+									className={
+										styles.actionField
+									}
+								>
+									<label>
+										CC
+									</label>
+
+									<input
+										type="text"
+										value={
+											actionCc
+										}
+										onChange={(
+											e
+										) =>
+											setActionCc(
+												e.target
+													.value
+											)
+										}
+										placeholder="CC"
+									/>
+								</div>
+
+								{/* BCC */}
+
+								<div
+									className={
+										styles.actionField
+									}
+								>
+									<label>
+										BCC
+									</label>
+
+									<input
+										type="text"
+										value={
+											actionBcc
+										}
+										onChange={(
+											e
+										) =>
+											setActionBcc(
+												e.target
+													.value
+											)
+										}
+										placeholder="BCC"
+									/>
+								</div>
+
+								{/* SUBJECT */}
+
+								<div
+									className={
+										styles.actionField
+									}
+								>
+									<label>
+										Subject
+									</label>
+
+									<input
+										type="text"
+										value={
+											actionSubject
+										}
+										onChange={(
+											e
+										) =>
+											setActionSubject(
+												e.target
+													.value
+											)
+										}
+									/>
+								</div>
+
+								{/* BODY */}
+
+								<textarea
+									className={
+										styles.actionBody
+									}
+									value={
+										actionBody
+									}
+									onChange={(
+										e
+									) =>
+										setActionBody(
+											e.target
+												.value
+										)
+									}
+									placeholder={
+										actionMode ===
+											"forward"
+											? "Add a message before forwarding..."
+											: "Write your reply..."
+									}
+								/>
+
+								{/* FOOTER */}
+
+								<div
+									className={
+										styles.actionFooter
+									}
+								>
+									<button
+										type="button"
+										className={
+											styles.cancelButton
+										}
+										onClick={
+											cancelAction
+										}
+									>
+										Cancel
+									</button>
+
+									<button
+										type="button"
+										className={
+											styles.sendButton
+										}
+										onClick={
+											sendAction
+										}
+										disabled={
+											actionSending
+										}
+									>
+										<Send
+											size={
+												17
+											}
+										/>
+
+										{actionSending
+											? "Sending..."
+											: "Send"}
+									</button>
+								</div>
+							</div>
+						)}
+					</div>
+				)}
+		</div>
+	);
 }

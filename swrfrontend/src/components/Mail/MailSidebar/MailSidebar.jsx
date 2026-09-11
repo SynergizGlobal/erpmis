@@ -28,7 +28,7 @@ export default function MailSidebar() {
    */
   const labels = [
     {
-      name: "Projects",
+      name: "Project",
       color: "#2563eb"
     },
     {

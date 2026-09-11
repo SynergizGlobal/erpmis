@@ -29,7 +29,9 @@ import com.swr.swrbackend.DTO.MailActionResponse;
 import com.swr.swrbackend.DTO.MailDetailsDTO;
 import com.swr.swrbackend.DTO.SendMailRequest;
 import com.swr.swrbackend.entity.Mail;
+import com.swr.swrbackend.entity.MailAttachment;
 import com.swr.swrbackend.entity.MailRecipient;
+import com.swr.swrbackend.repo.MailAttachmentRepository;
 import com.swr.swrbackend.service.MailService;
 import com.swr.swrbackend.DTO.SentMailDTO;
 import com.swr.swrbackend.DTO.StarredMailDTO;
@@ -37,12 +39,21 @@ import com.swr.swrbackend.DTO.TrashMailDTO;
 
 import jakarta.servlet.http.HttpSession;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+
 @RestController
 @RequestMapping("/api/mail")
 public class MailController {
 
 	@Autowired
 	private MailService mailService;
+	
+	@Autowired
+	private MailAttachmentRepository mailAttachmentRepository;
 
 	// Save Draft
 	@PostMapping(value = "/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -104,52 +115,33 @@ public class MailController {
 					.body("Failed to update draft: " + e.getMessage());
 		}
 	}
-	
-	@PostMapping(
-	        value = "/draft/{mailId}/send",
-	        consumes = MediaType.MULTIPART_FORM_DATA_VALUE
-	)
-	public ResponseEntity<?> sendDraft(
-	        @PathVariable Long mailId,
-	        @RequestPart("mailData") String mailDataJson,
-	        @RequestPart(value = "files", required = false) List<MultipartFile> files,
-	        HttpSession session) {
 
-	    try {
-	        String userId = (String) session.getAttribute("userId");
+	@PostMapping(value = "/draft/{mailId}/send", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	public ResponseEntity<?> sendDraft(@PathVariable Long mailId, @RequestPart("mailData") String mailDataJson,
+			@RequestPart(value = "files", required = false) List<MultipartFile> files, HttpSession session) {
 
-	        if (userId == null || userId.trim().isEmpty()) {
-	            return ResponseEntity
-	                    .status(HttpStatus.UNAUTHORIZED)
-	                    .body("User session expired. Please login again.");
-	        }
+		try {
+			String userId = (String) session.getAttribute("userId");
 
-	        ObjectMapper objectMapper = new ObjectMapper();
-	        objectMapper.registerModule(new JavaTimeModule());
+			if (userId == null || userId.trim().isEmpty()) {
+				return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User session expired. Please login again.");
+			}
 
-	        CreateMailRequest request =
-	                objectMapper.readValue(
-	                        mailDataJson,
-	                        CreateMailRequest.class
-	                );
+			ObjectMapper objectMapper = new ObjectMapper();
+			objectMapper.registerModule(new JavaTimeModule());
 
-	        Mail sentMail =
-	                mailService.sendDraft(
-	                        mailId,
-	                        request,
-	                        files,
-	                        userId
-	                );
+			CreateMailRequest request = objectMapper.readValue(mailDataJson, CreateMailRequest.class);
 
-	        return ResponseEntity.ok(sentMail);
+			Mail sentMail = mailService.sendDraft(mailId, request, files, userId);
 
-	    } catch (Exception e) {
-	        e.printStackTrace();
+			return ResponseEntity.ok(sentMail);
 
-	        return ResponseEntity
-	                .status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                .body("Failed to send draft: " + e.getMessage());
-	    }
+		} catch (Exception e) {
+			e.printStackTrace();
+
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body("Failed to send draft: " + e.getMessage());
+		}
 	}
 
 	// Get Drafts
@@ -496,260 +488,274 @@ public class MailController {
 					.body("Failed to get sent mails: " + e.getMessage());
 		}
 	}
-	
+
 	// =========================================================
 	// STAR / UNSTAR MAIL
 	// =========================================================
 
 	@PutMapping("/{mailId}/star")
-	public ResponseEntity<?> toggleStar(
-	        @PathVariable Long mailId,
-	        HttpSession session) {
+	public ResponseEntity<?> toggleStar(@PathVariable Long mailId, HttpSession session) {
 
-	    try {
-	        String userId = (String) session.getAttribute("userId");
+		try {
+			String userId = (String) session.getAttribute("userId");
 
-	        if (userId == null || userId.trim().isEmpty()) {
-	            return ResponseEntity
-	                    .status(HttpStatus.UNAUTHORIZED)
-	                    .body("User session expired. Please login again.");
-	        }
+			if (userId == null || userId.trim().isEmpty()) {
+				return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User session expired. Please login again.");
+			}
 
-	        boolean starred = mailService.toggleStar(mailId, userId);
+			boolean starred = mailService.toggleStar(mailId, userId);
 
-	        Map<String, Object> response = new HashMap<>();
-	        response.put("mailId", mailId);
-	        response.put("starred", starred);
+			Map<String, Object> response = new HashMap<>();
+			response.put("mailId", mailId);
+			response.put("starred", starred);
 
-	        return ResponseEntity.ok(response);
+			return ResponseEntity.ok(response);
 
-	    } catch (Exception e) {
+		} catch (Exception e) {
 
-	        e.printStackTrace();
+			e.printStackTrace();
 
-	        return ResponseEntity
-	                .status(HttpStatus.BAD_REQUEST)
-	                .body(e.getMessage());
-	    }
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+		}
 	}
-	
+
 	// =========================================================
 	// STARRED MAILS - CURRENT LOGGED-IN USER
 	// =========================================================
 	@GetMapping("/starred")
 	public ResponseEntity<?> getStarredMails(HttpSession session) {
 
-	    try {
+		try {
 
-	        String userId =
-	                (String) session.getAttribute("userId");
+			String userId = (String) session.getAttribute("userId");
 
-	        System.out.println("=================================");
-	        System.out.println("GET STARRED MAILS");
-	        System.out.println("USER ID: " + userId);
-	        System.out.println("=================================");
+			System.out.println("=================================");
+			System.out.println("GET STARRED MAILS");
+			System.out.println("USER ID: " + userId);
+			System.out.println("=================================");
 
-	        if (userId == null || userId.trim().isEmpty()) {
+			if (userId == null || userId.trim().isEmpty()) {
 
-	            return ResponseEntity
-	                    .status(HttpStatus.UNAUTHORIZED)
-	                    .body("User session expired. Please login again.");
-	        }
+				return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User session expired. Please login again.");
+			}
 
-	        List<StarredMailDTO> starredMails =
-	                mailService.getStarredMails(userId);
+			List<StarredMailDTO> starredMails = mailService.getStarredMails(userId);
 
-	        return ResponseEntity.ok(starredMails);
+			return ResponseEntity.ok(starredMails);
 
-	    } catch (Exception e) {
+		} catch (Exception e) {
 
-	        e.printStackTrace();
+			e.printStackTrace();
 
-	        return ResponseEntity
-	                .status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                .body(
-	                    "Failed to get starred mails: "
-	                    + e.getMessage()
-	                );
-	    }
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body("Failed to get starred mails: " + e.getMessage());
+		}
 	}
-	
-	
+
 	@PutMapping("/{mailId}/trash")
-	public ResponseEntity<?> moveToTrash(
-	        @PathVariable Long mailId,
-	        HttpSession session) {
+	public ResponseEntity<?> moveToTrash(@PathVariable Long mailId, HttpSession session) {
 
-	    try {
+		try {
 
-	        String userId =
-	                (String) session.getAttribute("userId");
+			String userId = (String) session.getAttribute("userId");
 
-	        if (userId == null
-	                || userId.trim().isEmpty()) {
+			if (userId == null || userId.trim().isEmpty()) {
 
-	            return ResponseEntity
-	                    .status(HttpStatus.UNAUTHORIZED)
-	                    .body(
-	                        "User session expired. Please login again."
-	                    );
-	        }
+				return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User session expired. Please login again.");
+			}
 
-	        mailService.moveToTrash(
-	                mailId,
-	                userId
-	        );
+			mailService.moveToTrash(mailId, userId);
 
-	        return ResponseEntity.ok(
-	                "Mail moved to trash successfully"
-	        );
+			return ResponseEntity.ok("Mail moved to trash successfully");
 
-	    } catch (Exception e) {
+		} catch (Exception e) {
 
-	        e.printStackTrace();
+			e.printStackTrace();
 
-	        return ResponseEntity
-	                .status(HttpStatus.BAD_REQUEST)
-	                .body(e.getMessage());
-	    }
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+		}
 	}
-	
+
 	@GetMapping("/trash")
-	public ResponseEntity<?> getTrashMails(
-	        HttpSession session) {
+	public ResponseEntity<?> getTrashMails(HttpSession session) {
 
-	    try {
+		try {
 
-	        String userId =
-	                (String) session.getAttribute("userId");
+			String userId = (String) session.getAttribute("userId");
 
-	        System.out.println(
-	                "================================="
-	        );
+			System.out.println("=================================");
 
-	        System.out.println("GET TRASH MAILS");
-	        System.out.println("USER ID: " + userId);
+			System.out.println("GET TRASH MAILS");
+			System.out.println("USER ID: " + userId);
 
-	        System.out.println(
-	                "================================="
-	        );
+			System.out.println("=================================");
 
-	        if (userId == null
-	                || userId.trim().isEmpty()) {
+			if (userId == null || userId.trim().isEmpty()) {
 
-	            return ResponseEntity
-	                    .status(HttpStatus.UNAUTHORIZED)
-	                    .body(
-	                        "User session expired. Please login again."
-	                    );
-	        }
+				return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User session expired. Please login again.");
+			}
 
-	        List<TrashMailDTO> trashMails =
-	                mailService.getTrashMails(userId);
+			List<TrashMailDTO> trashMails = mailService.getTrashMails(userId);
 
-	        return ResponseEntity.ok(trashMails);
+			return ResponseEntity.ok(trashMails);
 
-	    } catch (Exception e) {
+		} catch (Exception e) {
 
-	        e.printStackTrace();
+			e.printStackTrace();
 
-	        return ResponseEntity
-	                .status(
-	                    HttpStatus.INTERNAL_SERVER_ERROR
-	                )
-	                .body(
-	                    "Failed to get trash mails: "
-	                    + e.getMessage()
-	                );
-	    }
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body("Failed to get trash mails: " + e.getMessage());
+		}
 	}
-	
+
 	@PutMapping("/{mailId}/restore")
-	public ResponseEntity<?> restoreFromTrash(
-	        @PathVariable Long mailId,
-	        HttpSession session) {
+	public ResponseEntity<?> restoreFromTrash(@PathVariable Long mailId, HttpSession session) {
 
-	    try {
+		try {
 
-	        String userId =
-	                (String) session.getAttribute("userId");
+			String userId = (String) session.getAttribute("userId");
 
-	        if (userId == null
-	                || userId.trim().isEmpty()) {
+			if (userId == null || userId.trim().isEmpty()) {
 
-	            return ResponseEntity
-	                    .status(HttpStatus.UNAUTHORIZED)
-	                    .body(
-	                        "User session expired. Please login again."
-	                    );
-	        }
+				return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User session expired. Please login again.");
+			}
 
-	        mailService.restoreFromTrash(
-	                mailId,
-	                userId
-	        );
+			mailService.restoreFromTrash(mailId, userId);
 
-	        return ResponseEntity.ok(
-	                "Mail restored successfully"
-	        );
+			return ResponseEntity.ok("Mail restored successfully");
 
-	    } catch (Exception e) {
+		} catch (Exception e) {
 
-	        e.printStackTrace();
+			e.printStackTrace();
 
-	        return ResponseEntity
-	                .status(HttpStatus.BAD_REQUEST)
-	                .body(e.getMessage());
-	    }
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+		}
 	}
-	
-	
+
 	// =========================================================
 	// PERMANENTLY DELETE MAIL FROM TRASH
 	// =========================================================
 	@DeleteMapping("/{mailId}/permanent")
-	public ResponseEntity<?> permanentlyDeleteMail(
-	        @PathVariable Long mailId,
-	        HttpSession session) {
+	public ResponseEntity<?> permanentlyDeleteMail(@PathVariable Long mailId, HttpSession session) {
+
+		try {
+
+			String userId = (String) session.getAttribute("userId");
+
+			if (userId == null || userId.trim().isEmpty()) {
+
+				return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User session expired. Please login again.");
+			}
+
+			mailService.permanentlyDeleteMail(mailId, userId);
+
+			return ResponseEntity.ok("Mail permanently deleted successfully");
+
+		} catch (Exception e) {
+
+			e.printStackTrace();
+
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+		}
+	}
+
+	@GetMapping("/label/{labelName}")
+	public ResponseEntity<?> getMailsByLabel(@PathVariable String labelName, HttpSession session) {
+
+		try {
+
+			String userId = (String) session.getAttribute("userId");
+
+			if (userId == null || userId.trim().isEmpty()) {
+
+				return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User session expired. Please login again.");
+			}
+
+			List<InboxMailDTO> mails = mailService.getMailsByLabel(labelName, userId);
+
+			return ResponseEntity.ok(mails);
+
+		} catch (Exception e) {
+
+			e.printStackTrace();
+
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body("Failed to get mails for label: " + e.getMessage());
+		}
+	}
+	
+	// =========================================================
+	// OPEN / DOWNLOAD MAIL ATTACHMENT
+	// =========================================================
+
+	@GetMapping("/attachment/{attachmentId}")
+	public ResponseEntity<?> getAttachment(
+	        @PathVariable Long attachmentId) {
 
 	    try {
 
-	        String userId =
-	                (String) session.getAttribute("userId");
+	        MailAttachment attachment =
+	                mailAttachmentRepository
+	                        .findById(attachmentId)
+	                        .orElseThrow(() ->
+	                                new RuntimeException(
+	                                        "Attachment not found: "
+	                                                + attachmentId
+	                                )
+	                        );
 
-	        if (userId == null || userId.trim().isEmpty()) {
+	        Resource resource =
+	                mailService.getAttachment(attachmentId);
 
-	            return ResponseEntity
-	                    .status(HttpStatus.UNAUTHORIZED)
-	                    .body("User session expired. Please login again.");
+	        String fileName =
+	                attachment.getFileName();
+
+	        if (fileName == null
+	                || fileName.trim().isEmpty()) {
+
+	            fileName = "attachment";
 	        }
 
-	        mailService.permanentlyDeleteMail(
-	                mailId,
-	                userId
-	        );
+	        String contentType =
+	                attachment.getFileType();
 
-	        return ResponseEntity.ok(
-	                "Mail permanently deleted successfully"
-	        );
+	        if (contentType == null
+	                || contentType.trim().isEmpty()) {
+
+	            contentType =
+	                    MediaType.APPLICATION_OCTET_STREAM_VALUE;
+	        }
+
+	        String encodedFileName =
+	                URLEncoder.encode(
+	                        fileName,
+	                        StandardCharsets.UTF_8
+	                ).replace("+", "%20");
+
+	        return ResponseEntity.ok()
+	                .contentType(
+	                        MediaType.parseMediaType(
+	                                contentType
+	                        )
+	                )
+	                .header(
+	                        HttpHeaders.CONTENT_DISPOSITION,
+	                        "inline; filename*=UTF-8''"
+	                                + encodedFileName
+	                )
+	                .body(resource);
 
 	    } catch (Exception e) {
 
 	        e.printStackTrace();
 
 	        return ResponseEntity
-	                .status(HttpStatus.BAD_REQUEST)
-	                .body(e.getMessage());
+	                .status(HttpStatus.NOT_FOUND)
+	                .body(
+	                        "Attachment not found: "
+	                                + e.getMessage()
+	                );
 	    }
 	}
-//	@GetMapping("/{mailId}/attachments")
-//	public ResponseEntity<?> getAttachments(
-//	        @PathVariable Long mailId) {
-//
-//	    return ResponseEntity.ok(
-//	        mailAttachmentService
-//	            .getAttachments(mailId)
-//	    );
-//	}
 
 }
