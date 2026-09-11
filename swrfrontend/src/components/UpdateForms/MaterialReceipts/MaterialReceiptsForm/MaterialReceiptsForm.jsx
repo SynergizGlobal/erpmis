@@ -7,7 +7,11 @@ import React, {
 } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient
+} from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import { format, isValid, parse } from "date-fns";
 import {
@@ -29,6 +33,17 @@ import {
   getMaterialReceiptDetailsErrorStatus,
   getMaterialReceiptDetailsQueryKey
 } from "../materialReceiptDetails.query";
+
+
+const ENGINEER_REVIEW_ACTION = {
+  FINALIZE: "FINALIZE"
+};
+
+const ENGINEER_ITEM_DECISION_API_VALUE = {
+  Accepted: "ACCEPTED",
+  "Partially Accepted": "PARTIALLY_ACCEPTED",
+  Rejected: "REJECTED"
+};
 
 const createEmptyMaterialRow = () => ({
   itemId: null,
@@ -71,6 +86,51 @@ const ENGINEER_DECISIONS = [
   "Partially Accepted",
   "Rejected"
 ];
+
+const buildEngineerDecisionRequest = ({
+  receipt,
+  formData
+}) => {
+  const receiptId = toNullableString(receipt?.receiptId);
+
+  if (!receiptId) {
+    throw new Error(
+      "Receipt details are unavailable. Reopen the receipt."
+    );
+  }
+
+  const items = formData.materialRows.map((row) => {
+    const itemDecision =
+      ENGINEER_ITEM_DECISION_API_VALUE[
+        row.engineerDecision
+      ];
+
+    if (row.itemId == null) {
+      throw new Error(
+        "A receipt item is missing its item ID. Reopen the receipt."
+      );
+    }
+
+
+    return {
+      itemId: row.itemId,
+      verifiedQuantity :  Number(row.verifiedQuantity),
+      engineerItemRemarks: toNullableString(
+        row.engineerRemarks
+      ),
+      itemDecision
+    };
+  });
+
+  return {
+    receiptId,
+    action: ENGINEER_REVIEW_ACTION.FINALIZE,
+    remarks: toNullableString(
+      formData.engineerOverallRemarks
+    ),
+    items
+  };
+};
 
 const normalizeReceiptStatus = (status) => {
   const normalizedStatus = String(status ?? "")
@@ -554,6 +614,26 @@ export default function MaterialReceiptsForm() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const isExistingReceipt = Boolean(id);
+  /********************** Engineer Review Mutation ********************/
+  const engineerDecisionMutation = useMutation({
+  mutationFn: async (payload) => {
+    const response = await api.post(
+      `${API_BASE_URL}/material-receipt/decision`,
+      payload
+    );
+
+    if (!response.data?.success) {
+      throw new Error(
+        response.data?.message ||
+          "Failed to submit the material receipt decision."
+      );
+    }
+
+    return response.data;
+  }
+  });
+  const isSubmittingEngineerDecision =
+  engineerDecisionMutation.isPending;
   const receiptDetailsQuery = useQuery({
     queryKey: getMaterialReceiptDetailsQueryKey(id),
     queryFn: ({ signal }) => fetchMaterialReceiptDetails(id, signal),
@@ -1246,9 +1326,8 @@ export default function MaterialReceiptsForm() {
   const onSubmit = async (formData) => {
     if (isImporting || isSaving) return;
 
-    if (isEngineerReviewMode) {
-      toast.success("Material receipt decision submitted successfully.");
-      navigate("..", { replace: true, relative: "route" });
+   if (isEngineerReviewMode) {
+      await submitEngineerDecision(formData);
       return;
     }
 
@@ -1318,6 +1397,52 @@ export default function MaterialReceiptsForm() {
 
     return handleSubmit(onSubmit)(event);
   };
+
+  const submitEngineerDecision = async (formData) => {
+  if (
+    !isEngineerReviewMode ||
+    isSubmittingEngineerDecision
+  ) {
+    return;
+  }
+
+  let payload;
+
+  try {
+    payload = buildEngineerDecisionRequest({
+      receipt,
+      formData
+    });
+  } catch (error) {
+    toast.error(error.message);
+    return;
+  }
+
+  try {
+    await engineerDecisionMutation.mutateAsync(payload);
+
+    toast.success(
+      "Material receipt decision submitted successfully."
+    );
+
+    queryClient.removeQueries({
+      queryKey:
+        getMaterialReceiptDetailsQueryKey(id),
+      exact: true
+    });
+
+    navigate("..", {
+      replace: true,
+      relative: "route"
+    });
+  } catch (error) {
+    toast.error(
+      error.response?.data?.message ||
+        error.message ||
+        "Failed to submit the material receipt decision."
+    );
+  }
+};
 
   const receiptDetailsErrorStatus = getMaterialReceiptDetailsErrorStatus(
     receiptDetailsQuery.error
@@ -1865,7 +1990,7 @@ export default function MaterialReceiptsForm() {
                                     verifiedQuantityError ? "is-invalid" : ""
                                   }`}
                                   placeholder="Enter quantity"
-                                  disabled={!isEngineerReviewMode}
+                                 disabled={!isEngineerReviewMode ||isSubmittingEngineerDecision}
                                   aria-required="true"
                                   aria-invalid={Boolean(verifiedQuantityError)}
                                   aria-describedby={
@@ -1892,7 +2017,7 @@ export default function MaterialReceiptsForm() {
                                   className={`form-control ${styles.materialControl} ${
                                     decisionError ? "is-invalid" : ""
                                   }`}
-                                  disabled={!isEngineerReviewMode}
+                                  disabled={!isEngineerReviewMode || isSubmittingEngineerDecision}
                                   aria-required="true"
                                   aria-invalid={Boolean(decisionError)}
                                   aria-describedby={
@@ -1925,7 +2050,7 @@ export default function MaterialReceiptsForm() {
                                   )}
                                   className={`form-control ${styles.materialControl}`}
                                   placeholder="Enter remarks (optional)"
-                                  disabled={!isEngineerReviewMode}
+                                  disabled={!isEngineerReviewMode || isSubmittingEngineerDecision}
                                   aria-label={`Item ${index + 1} engineer remarks`}
                                 />
                               </td>
@@ -2478,7 +2603,7 @@ export default function MaterialReceiptsForm() {
                       }`}
                       placeholder="Enter overall engineer remarks"
                       rows="5"
-                      disabled={!isEngineerReviewMode}
+                      disabled={!isEngineerReviewMode || isSubmittingEngineerDecision}
                       aria-required={finalReceiptDecision === "Rejected"}
                       aria-invalid={Boolean(
                         errors.engineerOverallRemarks || isOverallRemarksMissing
@@ -2563,10 +2688,10 @@ export default function MaterialReceiptsForm() {
                   type="submit"
                   className="btn btn-primary"
                   disabled={
-                    !isEngineerReviewComplete || isOverallRemarksMissing
+                   isSubmittingEngineerDecision ||  !isEngineerReviewComplete || isOverallRemarksMissing
                   }
                 >
-                  Submit Decision
+                 {isSubmittingEngineerDecision? 'Submitting' :'Submit Decision'}
                 </button>
               )}
 
