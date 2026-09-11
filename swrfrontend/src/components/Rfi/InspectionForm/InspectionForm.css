@@ -478,25 +478,6 @@ label{
 }
 
 
-.supporting-documents-upload {
-  text-align: center;
-}
-
-.supporting-documents-upload ul {
-  display: inline-block;
-  text-align: left;
-  padding-left: 0;
-  list-style: none;
-}
-
-.supporting-documents-upload li {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 10px;
-}
-
-
 .section-divider {
   margin: 30px 0;
   border: none;
@@ -936,4 +917,356 @@ label span {
 .upload-file-label.disabled .folder-icon {
     opacity: 0.5;
     cursor: not-allowed;
+}
+
+
+/* =========================================================
+   SUPPORTING DOCUMENTS
+========================================================= */
+
+.supporting-documents-upload {
+    margin-top: 20px;
+    padding: 18px 20px 20px;
+    border: 1px solid #d9dfe7;
+    border-radius: 8px;
+    background: #fafbfc;
+    box-sizing: border-box;
+}
+
+/* =========================================================
+   TITLE
+========================================================= */
+
+.supporting-documents-title {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    margin-bottom: 12px;
+}
+
+.supporting-documents-upload .upload-label {
+    font-size: 17px;
+    font-weight: 600;
+    color: #333;
+    text-align: center;
+}
+
+/* =========================================================
+   ADD DOCUMENT ROW
+========================================================= */
+
+.supporting-documents-add-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    margin-bottom: 16px;
+}
+
+/* Add Document button */
+
+.supporting-document-add-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+
+    min-width: 135px;
+    height: 36px;
+
+    padding: 6px 16px;
+
+    border: 1px solid #2684ff;
+    border-radius: 5px;
+
+    background: #fff;
+    color: #2684ff;
+
+    font-size: 14px;
+    font-weight: 500;
+
+    cursor: pointer;
+
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.supporting-document-add-btn:hover:not(:disabled) {
+    background: #2684ff;
+    color: #fff;
+    box-shadow: 0 2px 6px rgba(38, 132, 255, 0.18);
+}
+
+.supporting-document-add-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Plus icon */
+
+.supporting-document-add-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 20px;
+    height: 20px;
+
+    font-size: 18px;
+    line-height: 1;
+    font-weight: 500;
+}
+
+/* =========================================================
+   DOCUMENT LIST
+========================================================= */
+
+.supporting-documents-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+/* =========================================================
+   DOCUMENT ROW
+========================================================= */
+
+.supporting-document-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 12px;
+
+    padding: 10px 12px;
+    margin-bottom: 8px;
+
+    box-sizing: border-box;
+
+    background: #fff;
+
+    border: 1px solid #e1e5ea;
+    border-radius: 6px;
+
+    transition:
+        box-shadow 0.2s ease,
+        border-color 0.2s ease;
+}
+
+.supporting-document-item:hover {
+    border-color: #c9d2dc;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+/* =========================================================
+   DOCUMENT NUMBER
+========================================================= */
+
+.supporting-document-number {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    flex: 0 0 28px;
+
+    width: 28px;
+    height: 28px;
+
+    border-radius: 50%;
+
+    background: #f0f3f7;
+    color: #555;
+
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* =========================================================
+   DOCUMENT INFORMATION
+========================================================= */
+
+.supporting-document-info {
+    display: flex;
+    align-items: center;
+
+    flex: 1;
+    min-width: 0;
+
+    gap: 10px;
+}
+
+/* Description */
+
+.supporting-document-description {
+    flex: 1;
+    min-width: 0;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    font-size: 14px;
+    color: #333;
+}
+
+/* =========================================================
+   UPLOADER BADGE
+========================================================= */
+
+.supporting-document-uploader {
+    flex-shrink: 0;
+
+    padding: 3px 9px;
+
+    border-radius: 12px;
+
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.supporting-document-uploader.engineer {
+    background: #e8f0fe;
+    color: #2457a6;
+}
+
+.supporting-document-uploader.contractor {
+    background: #edf7ed;
+    color: #287a35;
+}
+
+/* =========================================================
+   NEW DOCUMENT DESCRIPTION
+========================================================= */
+
+.supporting-document-description-input {
+    width: 100%;
+    max-width: 400px;
+
+    height: 34px;
+
+    padding: 6px 10px;
+
+    box-sizing: border-box;
+
+    border: 1px solid #cfd5dc;
+    border-radius: 5px;
+
+    outline: none;
+
+    font-size: 14px;
+    color: #333;
+
+    background: #fff;
+}
+
+.supporting-document-description-input::placeholder {
+    color: #999;
+}
+
+.supporting-document-description-input:focus {
+    border-color: #2684ff;
+    box-shadow: 0 0 0 2px rgba(38, 132, 255, 0.12);
+}
+
+/* =========================================================
+   ACTIONS
+========================================================= */
+
+.supporting-document-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+
+    gap: 6px;
+
+    flex-shrink: 0;
+}
+
+.supporting-document-actions .hover-blue-btn,
+.supporting-document-actions .hover-red-btn {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+
+    min-height: 32px;
+
+    padding: 5px 12px;
+
+    white-space: nowrap;
+}
+
+/* Disabled Remove */
+
+.supporting-document-actions .hover-red-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* =========================================================
+   MOBILE
+========================================================= */
+
+@media (max-width: 768px) {
+
+    .supporting-documents-upload {
+        padding: 15px;
+    }
+
+    .supporting-documents-item {
+        width: 100%;
+    }
+
+    .supporting-document-item {
+        flex-wrap: wrap;
+        align-items: flex-start;
+    }
+
+    .supporting-document-number {
+        flex: 0 0 28px;
+    }
+
+    .supporting-document-info {
+        flex: 1;
+        min-width: calc(100% - 45px);
+    }
+
+    .supporting-document-description {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .supporting-document-actions {
+        width: 100%;
+        padding-left: 40px;
+        box-sizing: border-box;
+    }
+
+    .supporting-document-actions .hover-blue-btn,
+    .supporting-document-actions .hover-red-btn {
+        flex: 1;
+    }
+
+    .supporting-document-description-input {
+        max-width: none;
+    }
+
+}
+
+/* =========================================================
+   SMALL MOBILE
+========================================================= */
+
+@media (max-width: 480px) {
+
+    .supporting-document-actions {
+        padding-left: 0;
+    }
+
+    .supporting-document-actions .hover-blue-btn,
+    .supporting-document-actions .hover-red-btn {
+        padding: 5px 7px;
+        font-size: 12px;
+    }
+
 }

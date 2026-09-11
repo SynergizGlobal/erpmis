@@ -1,35 +1,95 @@
-// MailSidebar.jsx
-
-import React from "react";
+import React, { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
+
 import {
   Mail,
   Send,
   FileText,
   Trash2,
   Star,
-  Clock3,
   PenSquare,
-  FolderOpen,
-  Tag,
   Plus,
+  ChevronDown,
+  ChevronRight,
+  HardDrive,
 } from "lucide-react";
 
 import styles from "./MailSidebar.module.css";
 
 export default function MailSidebar() {
+
   const navigate = useNavigate();
 
+  const [labelsOpen, setLabelsOpen] = useState(false);
+
+  /*
+   * Temporary frontend labels.
+   * Later these can come from backend.
+   */
+  const labels = [
+    {
+      name: "Projects",
+      color: "#2563eb"
+    },
+    {
+      name: "HR",
+      color: "#8b5cf6"
+    },
+    {
+      name: "Finance",
+      color: "#22c55e"
+    },
+    {
+      name: "Stores",
+      color: "#f59e0b"
+    },
+    {
+      name: "Legal",
+      color: "#ef4444"
+    }
+  ];
+
+  /*
+   * Add label
+   */
+  const handleAddLabel = (event) => {
+
+    event.stopPropagation();
+
+    // For now only frontend.
+    // Later open Add Label popup here.
+    console.log("Add new label");
+
+  };
+
   return (
+
     <aside className={styles.sidebar}>
 
+      {/* =====================================================
+          COMPOSE
+      ===================================================== */}
+
       <button
+        type="button"
         className={styles.composeBtn}
-        onClick={() => navigate("/mail/composemail")}
+        onClick={() =>
+          navigate("/mail/composemail")
+        }
       >
+
         <PenSquare size={18} />
-        <span>Compose Mail</span>
+
+        <span>
+          Compose Mail
+        </span>
+
       </button>
+
+
+      {/* =====================================================
+          MAILBOX
+      ===================================================== */}
 
       <div className={styles.section}>
 
@@ -37,85 +97,182 @@ export default function MailSidebar() {
           MAILBOX
         </div>
 
+
+        {/* INBOX */}
+
         <NavLink
           to="/mail/inbox"
           className={({ isActive }) =>
-            `${styles.menuItem} ${isActive ? styles.active : ""}`
+            `${styles.menuItem} ${
+              isActive ? styles.active : ""
+            }`
           }
         >
+
           <div className={styles.left}>
+
             <Mail size={18} />
-            <span>Inbox</span>
+
+            <span>
+              Inbox
+            </span>
+
           </div>
 
-          <span className={styles.badge}>24</span>
+          <span className={styles.badge}>
+            24
+          </span>
+
         </NavLink>
+
+
+        {/* SENT MAIL */}
 
         <NavLink
           to="/mail/sentmail"
           className={({ isActive }) =>
-            `${styles.menuItem} ${isActive ? styles.active : ""}`
+            `${styles.menuItem} ${
+              isActive ? styles.active : ""
+            }`
           }
         >
+
           <div className={styles.left}>
+
             <Send size={18} />
-            <span>Sent Mail</span>
+
+            <span>
+              Sent Mail
+            </span>
+
           </div>
+
         </NavLink>
+
+
+        {/* DRAFTS */}
 
         <NavLink
           to="/mail/drafts"
           className={({ isActive }) =>
-            `${styles.menuItem} ${isActive ? styles.active : ""}`
+            `${styles.menuItem} ${
+              isActive ? styles.active : ""
+            }`
           }
         >
+
           <div className={styles.left}>
+
             <FileText size={18} />
-            <span>Drafts</span>
+
+            <span>
+              Drafts
+            </span>
+
           </div>
 
-          <span className={styles.badge}>6</span>
+          <span className={styles.badge}>
+            6
+          </span>
+
         </NavLink>
+
+
+        {/* TRASH */}
 
         <NavLink
           to="/mail/trash"
           className={({ isActive }) =>
-            `${styles.menuItem} ${isActive ? styles.active : ""}`
+            `${styles.menuItem} ${
+              isActive ? styles.active : ""
+            }`
           }
         >
+
           <div className={styles.left}>
+
             <Trash2 size={18} />
-            <span>Trash</span>
+
+            <span>
+              Trash
+            </span>
+
           </div>
+
         </NavLink>
+
+
+        {/* IMPORTANT */}
 
         <NavLink
           to="/mail/important"
           className={({ isActive }) =>
-            `${styles.menuItem} ${isActive ? styles.active : ""}`
+            `${styles.menuItem} ${
+              isActive ? styles.active : ""
+            }`
           }
         >
-          <div className={styles.left}>
-            <Star size={18} />
-            <span>Important</span>
-          </div>
-        </NavLink>
 
-        <NavLink
-          to="/mail/snoozed"
-          className={({ isActive }) =>
-            `${styles.menuItem} ${isActive ? styles.active : ""}`
-          }
-        >
           <div className={styles.left}>
-            <Clock3 size={18} />
-            <span>Snoozed</span>
+
+            <Star size={18} />
+
+            <span>
+              Important
+            </span>
+
           </div>
+
         </NavLink>
 
       </div>
 
+       <div className={styles.divider} />
+
+
+      {/* =====================================================
+          REPOSITORY
+      ===================================================== */}
+
+      <div className={styles.section}>
+
+        <div className={styles.sectionTitle}>
+          STORAGE
+        </div>
+
+        <NavLink
+          to="/mail/repository"
+          className={({ isActive }) =>
+            `${styles.menuItem} ${
+              isActive
+                ? styles.active
+                : ""
+            }`
+          }
+        >
+
+          <div className={styles.left}>
+
+            <HardDrive size={18} />
+
+            <span>
+              My Repository
+            </span>
+
+          </div>
+
+        </NavLink>
+
+      </div>
+
+
+
       <div className={styles.divider} />
+
+
+      {/* =====================================================
+          VIEWS
+      ===================================================== */}
 
       <div className={styles.section}>
 
@@ -123,85 +280,127 @@ export default function MailSidebar() {
           VIEWS
         </div>
 
-        <div className={styles.menuItem}>
-          <div className={styles.left}>
-            <FolderOpen size={18} />
-            <span>Unread</span>
-          </div>
 
-          <span className={styles.badge}>24</span>
-        </div>
+        <NavLink
+          to="/mail/flagged"
+          className={({ isActive }) =>
+            `${styles.menuItem} ${
+              isActive ? styles.active : ""
+            }`
+          }
+        >
 
-        <div className={styles.menuItem}>
           <div className={styles.left}>
+
             <Star size={18} />
-            <span>Flagged</span>
-          </div>
-        </div>
 
-        <div className={styles.menuItem}>
-          <div className={styles.left}>
-            <Mail size={18} />
-            <span>All Mail</span>
+            <span>
+              Flagged
+            </span>
+
           </div>
-        </div>
+
+        </NavLink>
 
       </div>
 
+
       <div className={styles.divider} />
+
+
+      {/* =====================================================
+          LABELS
+      ===================================================== */}
 
       <div className={styles.section}>
 
+        {/* LABEL HEADER */}
+
         <div className={styles.labelHeader}>
-          <span>LABELS</span>
 
-          <button className={styles.addBtn}>
-            <Plus size={15} />
+          <button
+            type="button"
+            className={styles.labelHeaderLeft}
+            onClick={() =>
+              setLabelsOpen(prev => !prev)
+            }
+          >
+
+            {labelsOpen ? (
+              <ChevronDown size={16} />
+            ) : (
+              <ChevronRight size={16} />
+            )}
+
+            <span>
+              LABELS
+            </span>
+
           </button>
+
+
+          {/* ADD LABEL */}
+
+          <button
+            type="button"
+            className={styles.addBtn}
+            onClick={handleAddLabel}
+            aria-label="Add label"
+          >
+
+            <Plus size={15} />
+
+          </button>
+
         </div>
 
-        <div className={styles.labelItem}>
-          <span
-            className={styles.dot}
-            style={{ background: "#2563eb" }}
-          />
-          Projects
-        </div>
 
-        <div className={styles.labelItem}>
-          <span
-            className={styles.dot}
-            style={{ background: "#8b5cf6" }}
-          />
-          HR
-        </div>
+        {/* =================================================
+            LABEL LIST
+        ================================================= */}
 
-        <div className={styles.labelItem}>
-          <span
-            className={styles.dot}
-            style={{ background: "#22c55e" }}
-          />
-          Finance
-        </div>
+        {labelsOpen && (
 
-        <div className={styles.labelItem}>
-          <span
-            className={styles.dot}
-            style={{ background: "#f59e0b" }}
-          />
-          Stores
-        </div>
+          <div className={styles.labelsList}>
 
-        <div className={styles.labelItem}>
-          <span
-            className={styles.dot}
-            style={{ background: "#ef4444" }}
-          />
-          Legal
-        </div>
+            {labels.map(label => (
+
+              <NavLink
+                key={label.name}
+                to={`/mail/label/${encodeURIComponent(
+                  label.name
+                )}`}
+                className={({ isActive }) =>
+                  `${styles.labelItem} ${
+                    isActive
+                      ? styles.labelActive
+                      : ""
+                  }`
+                }
+              >
+
+                <span
+                  className={styles.dot}
+                  style={{
+                    backgroundColor: label.color
+                  }}
+                />
+
+                <span>
+                  {label.name}
+                </span>
+
+              </NavLink>
+
+            ))}
+
+          </div>
+
+        )}
 
       </div>
 
     </aside>
+
   );
 }

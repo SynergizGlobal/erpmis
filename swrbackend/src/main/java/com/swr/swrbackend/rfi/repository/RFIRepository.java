@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import com.swr.swrbackend.rfi.constants.ESignStatus;
 import com.swr.swrbackend.rfi.constants.EnumRfiStatus;
 import com.swr.swrbackend.rfi.constants.RfiCategory;
 import com.swr.swrbackend.rfi.dto.ContractFilterDto;
@@ -55,6 +56,7 @@ public interface RFIRepository extends JpaRepository<RFI, Long> {
 		   r.rfi_id AS "rfi_Id",
 		   p.project_name AS project,
 		   c.contract_short_name AS contract,
+		   cr.contractor_name AS contractorName,
 			it.item_name AS item,
 		   material_data.sub_category AS materials,
 		   r.structure_type AS "structureType",
@@ -117,6 +119,9 @@ public interface RFIRepository extends JpaRepository<RFI, Long> {
 		LEFT JOIN contract c
 		   ON r.contract_id = c.contract_id
 		
+		LEFT JOIN contractor AS cr
+		on c.contractor_id_fk = cr.contractor_id
+	
 		LEFT JOIN structure s
 		   ON r.structure_id = s.structure_id
 		   
@@ -7194,12 +7199,16 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 	@Transactional
 	@Query("""
 	    UPDATE RFI r
-	    SET r.txn_id = :txnId
+	    SET r.txn_id = :txnId,
+	        r.eStatus = :eSignStatus,
+	        r.eSignedFilePath = :eSignedFilePath
 	    WHERE r.id = :rfiId
 	""")
-	int updateTxnId(
+	int updateTxnIdAndESignDetails(
 	        @Param("rfiId") Long rfiId,
-	        @Param("txnId") String txnId
+	        @Param("txnId") String txnId,
+	        @Param("eSignStatus") ESignStatus eSignStatus,
+	        @Param("eSignedFilePath") String eSignedFilePath
 	);
 	
 	

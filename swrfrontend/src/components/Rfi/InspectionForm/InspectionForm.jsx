@@ -6,7 +6,14 @@ import DataTable from "react-data-table-component"
 import './InspectionForm.css';
 import { saveOfflineInspection, saveOfflineEnclosure, getAllOfflineEnclosures, getAllOfflineInspections } from '../../../utils/offlineStorage';
 import { useNavigate } from "react-router-dom";
-import { generateInspectionPdf, mergeWithExternalPdfs, toBase64 } from '../../../utils/pdfUtils';
+import {
+    generateInspectionPdf,
+    mergeWithExternalPdfs,
+    toBase64
+} from '../../../utils/pdfUtils';
+
+import {generateInspectionPdfRfiNo, mergeWithExternalPdfs as mergeRfiNoWithExternalPdfs
+} from '../../../utils/pdfUtilsGenerateInspectionPdf';
 import { PDFDocument } from "pdf-lib";
 import { API_BASE_URL } from "../../../config";
 import cameraLogo from "../../../assets/images/rfi/camera-icon.png";
@@ -336,30 +343,52 @@ export default function InspectionForm() {
 	            access
 	        );
 
-	        // ========================================================
-	        // NO ACCESS
-	        // ========================================================
+			// ========================================================
+			// NO ACCESS
+			// ========================================================
 
-	        if (
-	            !access ||
-	            access.hasAccess !== true ||
-	            (
-	                access.accessType !== "ENGINEER" &&
-	                access.accessType !== "CONTRACTOR"
-	            )
-	        ) {
+			if (
+			    !access ||
+			    access.hasAccess !== true ||
+			    (
+			        access.accessType !== "ENGINEER" &&
+			        access.accessType !== "CONTRACTOR"
+			    )
+			) {
+			    const userRole =
+			        localStorage
+			            .getItem("userRoleNameFk")
+			            ?.toLowerCase()
+			            .trim();
 
-	            setInspectionAccessType(null);
+			    const isITAdmin = userRole === "it admin";
+			    const isDataAdmin = userRole === "data admin";
 
-	            alert(
-	                access?.message ||
-	                "You do not have permission to perform this inspection."
-	            );
+			    // ====================================================
+			    // ADMIN WITHOUT ENGINEER / CONTRACTOR ASSIGNMENT
+			    // Stay on the current inspection page
+			    // ====================================================
 
-	            navigate("/rfi/inspection");
+			    if (isITAdmin || isDataAdmin) {
+			        setInspectionAccessType(null);
+			        return;
+			    }
 
-	            return;
-	        }
+			    // ====================================================
+			    // OTHER USERS WITHOUT ACCESS
+			    // Go back to inspection list
+			    // ====================================================
+
+			    setInspectionAccessType(null);
+
+			    alert(
+			        access?.message ||
+			        "You do not have permission to perform this inspection."
+			    );
+
+			    navigate("/rfi/inspection");
+			    return;
+			}
 
 	        // ========================================================
 	        // SET PERMISSION-BASED ROLE
@@ -1951,288 +1980,337 @@ export default function InspectionForm() {
 	}
 	
 
+const handleChecklistSubmit = async (
+    id,
+    uniqueKey,
+    checklistData,
+    grade,
+    rfiDescription
+) => {
+
+    // ========================================================
+    // FIND ENCLOSURE
+    // ========================================================
+
+    const row =
+        enclosuresData.find(
+            (e) => e.id === id
+        );
+
+    const enclosure =
+        row?.enclosure || "";
+
+    const enclosureId =
+        row?.enclosureId;
+
+    const rfiDescriptionId =
+        row?.rfiDescriptionId;
+
+    // Prefer value from row, fallback to function parameter
+    const description =
+        row?.rfiDescription ||
+        rfiDescription ||
+        "";
+
+    // ========================================================
+    // VALIDATE INSPECTION ACCESS
+    // ========================================================
+
+    if (
+        inspectionAccessType !== "CONTRACTOR" &&
+        inspectionAccessType !== "ENGINEER"
+    ) {
+
+        alert(
+            "Unable to determine inspection permission."
+        );
+
+        return;
+    }
+
+    // ========================================================
+    // VALIDATE ENCLOSURE IDs
+    // ========================================================
 
-	const handleChecklistSubmit = async (
-	    id,
-	    uniqueKey,
-	    checklistData,
-	    grade,
-	    rfiDescription
-	) => {
+    if (
+        !enclosureId ||
+        !rfiDescriptionId
+    ) {
 
-	    const row =
-	        enclosuresData.find(
-	            (e) => e.id === id
-	        );
+        alert(
+            "Missing enclosure ID or RFI description ID — cannot save checklist."
+        );
 
-	    const enclosure =
-	        row?.enclosure || "";
+        return;
+    }
 
-	    const enclosureId =
-	        row?.enclosureId;
+    // ========================================================
+    // UPLOADED BY
+    //
+    // CONTRACTOR -> CON
+    // ENGINEER   -> ENGG
+    // ========================================================
 
-	    const rfiDescriptionId =
-	        row?.rfiDescriptionId;
+    const uploadedBy =
+        inspectionAccessType === "ENGINEER"
+            ? "ENGG"
+            : "CON";
 
-	    // Prefer value from row, fallback to function parameter
-	    const description =
-	        row?.rfiDescription ||
-	        rfiDescription ||
-	        "";
+    // ========================================================
+    // VALIDATE CHECKLIST DATA
+    // ========================================================
 
-	    // ========================================================
-	    // VALIDATE ROLE
-	    // ========================================================
+    if (
+        !Array.isArray(checklistData) ||
+        checklistData.length === 0
+    ) {
 
-	    if (
-	        inspectionAccessType !== "CONTRACTOR" &&
-	        inspectionAccessType !== "ENGINEER"
-	    ) {
+        alert(
+            "Checklist data is empty."
+        );
 
-	        alert(
-	            "Unable to determine inspection permission."
-	        );
+        return;
+    }
 
-	        return;
-	    }
+    // ========================================================
+    // CHECKLIST DTO
+    // ========================================================
 
-	    // ========================================================
-	    // VALIDATE ENCLOSURE IDs
-	    // ========================================================
+    const dto = {
 
-	    if (
-	        !enclosureId ||
-	        !rfiDescriptionId
-	    ) {
+        rfiId:
+            rfiData.id,
 
-	        alert(
-	            "Missing enclosure ID or RFI description ID — cannot save checklist"
-	        );
+        // ====================================================
+        // ID-BASED FIELDS
+        // ====================================================
 
-	        return;
-	    }
+        enclosureId:
+            enclosureId,
 
-	    // ========================================================
-	    // UPLOADED BY
-	    //
-	    // CONTRACTOR permission -> CON
-	    // ENGINEER permission   -> ENGG
-	    // ========================================================
+        rfiDescriptionId:
+            rfiDescriptionId,
 
-	    const uploadedBy =
-	        inspectionAccessType === "ENGINEER"
-	            ? "ENGG"
-	            : "CON";
+        // ====================================================
+        // DISPLAY / BACKWARD COMPATIBILITY
+        // ====================================================
 
-	    // ========================================================
-	    // CHECKLIST DTO
-	    // ========================================================
+        enclosureName:
+            enclosure,
 
-	    const dto = {
-
-	        rfiId:
-	            rfiData.id,
-
-	        // ID-based fields
-	        enclosureId:
-	            enclosureId,
+        rfiDescription:
+            description,
 
-	        rfiDescriptionId:
-	            rfiDescriptionId,
+        // ====================================================
+        // GRADE
+        // ====================================================
 
-	        // Display / backward compatibility
-	        enclosureName:
-	            enclosure,
+        gradeOfConcrete:
+            grade || "",
 
-	        rfiDescription:
-	            description,
+        // ====================================================
+        // UPLOADED BY
+        //
+        // CON / ENGG
+        // ====================================================
 
-	        gradeOfConcrete:
-	            grade || "",
+        uploadedBy:
+            uploadedBy,
 
-	        // Permission-based uploader
-	        uploadedBy:
-	            uploadedBy,
+        // ====================================================
+        // CHECKLIST ROWS
+        // ====================================================
 
-	        checklistRows:
-	            checklistData.map(
-	                (row) => ({
+        checklistRows:
+            checklistData.map(
+                (checklistRow) => ({
 
-	                    checklistDescriptionId:
-	                        row.checklistDescId,
-
-	                    description:
-	                        row.description,
+                    checklistDescriptionId:
+                        checklistRow.checklistDescId,
 
-	                    contractorStatus:
-	                        row.contractorStatus,
+                    description:
+                        checklistRow.description || "",
 
-	                    engineerStatus:
-	                        row.engineerStatus,
+                    contractorStatus:
+                        checklistRow.contractorStatus || "",
 
-	                    contractorRemark:
-	                        row.contractorRemark,
+                    engineerStatus:
+                        checklistRow.engineerStatus || "",
 
-	                    aeRemark:
-	                        row.aeRemark
+                    contractorRemark:
+                        checklistRow.contractorRemark || "",
 
-	                })
-	            )
-	    };
+                    aeRemark:
+                        checklistRow.aeRemark || ""
 
-	    console.log(
-	        "========== CHECKLIST SUBMIT =========="
-	    );
+                })
+            )
+    };
 
-	    console.log(
-	        "Inspection Access Type:",
-	        inspectionAccessType
-	    );
+    // ========================================================
+    // DEBUG
+    // ========================================================
 
-	    console.log(
-	        "Uploaded By:",
-	        uploadedBy
-	    );
+    console.log(
+        "========== CHECKLIST SUBMIT =========="
+    );
 
-	    console.log(
-	        "Checklist payload:",
-	        dto
-	    );
+    console.log(
+        "Inspection Access Type:",
+        inspectionAccessType
+    );
 
-	    // ========================================================
-	    // FORM DATA
-	    // ========================================================
+    console.log(
+        "Uploaded By:",
+        uploadedBy
+    );
 
-	    const formData =
-	        new FormData();
+    console.log(
+        "Checklist payload:",
+        dto
+    );
 
-	    formData.append(
-	        "data",
-	        JSON.stringify(dto)
-	    );
+    // ========================================================
+    // FORM DATA
+    // ========================================================
 
-	    // ========================================================
-	    // SAVE CHECKLIST
-	    // ========================================================
+    const formData =
+        new FormData();
 
-	    try {
+    formData.append(
+        "data",
+        JSON.stringify(dto)
+    );
 
-	        const res =
-	            await fetch(
-	                `${API_BASE_URL}/rfi/saveChecklist`,
-	                {
-	                    method: "POST",
-	                    body: formData,
-	                    credentials: "include"
-	                }
-	            );
+    // ========================================================
+    // SAVE CHECKLIST
+    // ========================================================
 
-	        // ========================================================
-	        // ERROR RESPONSE
-	        // ========================================================
+    try {
 
-	        if (!res.ok) {
+        const res =
+            await fetch(
+                `${API_BASE_URL}/rfi/saveChecklist`,
+                {
+                    method: "POST",
+                    body: formData,
+                    credentials: "include"
+                }
+            );
 
-	            const errorText =
-	                await res.text();
+        // ====================================================
+        // ERROR RESPONSE
+        // ====================================================
 
-	            console.error(
-	                "Checklist save failed:",
-	                res.status,
-	                errorText
-	            );
+        if (!res.ok) {
 
-	            alert(
-	                `Checklist save failed: ${res.status} - ${errorText}`
-	            );
+            const errorText =
+                await res.text();
 
-	            return;
-	        }
+            console.error(
+                "Checklist save failed:",
+                res.status,
+                errorText
+            );
 
-	        // ========================================================
-	        // SUCCESS RESPONSE
-	        // ========================================================
+            alert(
+                `Checklist save failed: ${res.status} - ${errorText}`
+            );
 
-	        const responseText =
-	            await res.text();
+            return;
+        }
 
-	        console.log(
-	            "Checklist save response:",
-	            responseText
-	        );
+        // ====================================================
+        // SUCCESS RESPONSE
+        // ====================================================
 
-	        // ========================================================
-	        // UPDATE LOCAL ENCLOSURE STATE
-	        // ========================================================
+        const responseText =
+            await res.text();
 
-	        setEnclosureStates(
-	            (prev) => ({
+        console.log(
+            "Checklist save response:",
+            responseText
+        );
 
-	                ...prev,
+        // ====================================================
+        // UPDATE LOCAL ENCLOSURE STATE
+        // ====================================================
 
-	                [uniqueKey]: {
+        setEnclosureStates(
+            (prev) => ({
 
-	                    ...prev[uniqueKey],
+                ...prev,
 
-	                    checklist:
-	                        checklistData,
+                [uniqueKey]: {
 
-	                    gradeOfConcrete:
-	                        grade,
+                    ...prev[uniqueKey],
 
-	                    contractorChecklistDone:
-	                        inspectionAccessType === "CONTRACTOR"
-	                            ? true
-	                            : prev[uniqueKey]
-	                                ?.contractorChecklistDone,
+                    checklist:
+                        checklistData,
 
-	                    engineerChecklistDone:
-	                        inspectionAccessType === "ENGINEER"
-	                            ? true
-	                            : prev[uniqueKey]
-	                                ?.engineerChecklistDone
+                    gradeOfConcrete:
+                        grade,
 
-	                }
+                    // ========================================
+                    // CONTRACTOR
+                    // ========================================
 
-	            })
-	        );
+                    contractorChecklistDone:
+                        inspectionAccessType ===
+                        "CONTRACTOR"
+                            ? true
+                            : prev[uniqueKey]
+                                ?.contractorChecklistDone,
 
-	        // ========================================================
-	        // CLOSE POPUP
-	        // ========================================================
+                    // ========================================
+                    // ENGINEER
+                    // ========================================
 
-	        setChecklistPopup(
-	            null
-	        );
+                    engineerChecklistDone:
+                        inspectionAccessType ===
+                        "ENGINEER"
+                            ? true
+                            : prev[uniqueKey]
+                                ?.engineerChecklistDone
 
-	        alert(
-	            "Checklist saved successfully"
-	        );
+                }
 
-	        // ========================================================
-	        // REFRESH RFI DATA
-	        // ========================================================
+            })
+        );
 
-//	        await fetchRfiDataUpdateState(
-//	            rfiData.id
-//	        );
+        // ====================================================
+        // CLOSE POPUP
+        // ====================================================
 
-	    } catch (err) {
+        setChecklistPopup(
+            null
+        );
 
-	        console.error(
-	            "Checklist save failed:",
-	            err
-	        );
+        alert(
+            "Checklist saved successfully"
+        );
 
-	        alert(
-	            "Checklist save failed: " +
-	            err.message
-	        );
+        // ====================================================
+        // OPTIONAL REFRESH
+        // ====================================================
 
-	    }
-	};
-	
-	
+        // await fetchRfiDataUpdateState(
+        //     rfiData.id
+        // );
+
+    } catch (err) {
+
+        console.error(
+            "Checklist save failed:",
+            err
+        );
+
+        alert(
+            "Checklist save failed: " +
+            err.message
+        );
+    }
+};
 	
 
 	async function checkPdfEncrypted(file) {
@@ -3919,7 +3997,7 @@ const normalizeAndMergeEnclosures = (
 	// Checks /api/auth/session before starting submission
 	const checkSessionValid = async () => {
 	  try {
-	    const res = await fetchWithTimeoutRaw(`${API_BASE_URL}/api/auth/session-check`, {
+	    const res = await fetchWithTimeoutRaw(`${API_BASE_URL}/session-check`, {
 	      method: "GET",
 	      credentials: "include",
 	    }, 10000);
@@ -3982,672 +4060,6 @@ const parseServerDateTime = (str) => {
     return `${yyyy}-${mm}-${dd}T${hh}:${min}:00`;
 };
 
-//const handleSubmitInspection = async () => {
-//    const isReturningForRectification = inspectionStatus === "Returned_For_Rectification";
-//    const isEngg = deptFK?.toLowerCase() === "engg";
-//    const isCon = !isEngg;
-//    const skipFinalConfirmation = isEngg && isReturningForRectification;
-//
-//    if (isEngg) {
-//        if (!inspectionStatus) {
-//            alert("Please select Inspection Status!");
-//            return;
-//        }
-//        if (inspectionStatus !== "Accepted" && !engineerRemarks.trim()) {
-//            alert(`Remarks are mandatory when Inspection is ${inspectionStatus}!`);
-//            return;
-//        }
-//        if (inspectionStatus === "Returned_For_Rectification") {
-//            const confirmAction = window.confirm(
-//                "Are you sure you want to return this for rectification?"
-//            );
-//            if (!confirmAction) return;
-//        }
-//    }
-//
-//	// =========================
-//	// ONLINE VALIDATION
-//	// =========================
-//
-//	if (inspectionMode !== "OFFLINE") {
-//
-//	    if ((isCon || !isReturningForRectification) && !validateStep()) {
-//	        return;
-//	    }
-//
-//	    if (isCon && !validateConSideTestTypeStep()) {
-//	        setIsSubmitting(false);
-//	        return;
-//	    }
-//
-//	} else {
-//	    if ((isCon || !isReturningForRectification) && !validateMeasurements()) {
-//	        return;
-//	    }
-//
-//	    if (isCon && !validateConSideTestTypeStep()) {
-//	        setIsSubmitting(false);
-//	        return;
-//	    }
-//	}
-//
-//	// Enclosures are required for both ONLINE and OFFLINE
-//	if ((isCon || !isReturningForRectification) && !validateEnclosures()) {
-//	    return;
-//	}
-//    if (isSubmitting) return;
-//
-//    if (!skipFinalConfirmation) {
-//        const confirmed = await showConfirmationModal(
-//            "I hereby confirm that the information submitted in this RFI is accurate and complete..."
-//        );
-//        if (!confirmed) {
-//            setIsSubmitting(false);
-//            return;
-//        }
-//    }
-//
-//    if (isCon) {
-//        const hasNo = Object.values(enclosureStates).some(enc =>
-//            enc.checklist?.some(row => row.contractorStatus === "NO")
-//        );
-//        if (hasNo) {
-//            alert("Submission blocked: Checklist contains 'NO'. Save as draft instead.");
-//            return;
-//        }
-//    }
-//
-//
-//    let effectiveStatus = inspectionStatus;
-//    if (isEngg && !isReturningForRectification) {
-//        const conflict = Object.values(enclosureStates).some(enc =>
-//            enc.checklist?.some(row =>
-//                row.contractorStatus === "YES" && row.engineerStatus === "NO"
-//            )
-//        );
-//        if (conflict) {
-//            effectiveStatus = "Rejected";
-//            setInspectionStatus("Rejected");
-//            alert("Contractor marked YES but Engineer marked NO — Inspection auto-rejected.");
-//        }
-//    }
-//
-//    setIsSubmitting(true);
-//
-//    openSubmitModal(isEngineer, isReturningForRectification);
-//    setStepStatus("session", "active");
-//
-//    // ---- Session check before we begin the real work ----
-//    const sessionOk = await checkSessionValid();
-//    if (!sessionOk) {
-//        setStepStatus("session", "error");
-//        failSubmitModal("Session", "Your login session has expired. Please log in again to continue.");
-//        setIsSubmitting(false);
-//        return;
-//    }
-//    setStepStatus("session", "done");
-//
-//    try {
-//        const formData = new FormData();
-//        const supportingFiles = supportingDocs.map(doc => doc.file);
-//        const supportingDescriptions = supportingDocs.map(doc => doc.description);
-//
-//        if (supportingFiles.length > 0) {
-//            supportingFiles.forEach(file => formData.append("supportingFiles", file));
-//        }
-//
-//        const inspectionPayload = {
-//            inspectionId: inspectionId || null,
-//            rfiId: rfiData.id,
-//            location: locationText || null,
-//            chainage: chainage || null,
-//            nameOfRepresentative: contractorRep || null,
-//            measurementType: measurements[0]?.type || null,
-//            length: parseFloat(measurements[0]?.L) || null,
-//            breadth: parseFloat(measurements[0]?.B) || null,
-//            height: parseFloat(measurements[0]?.H) || null,
-//            weight: parseFloat(measurements[0]?.weight) || null,
-//            units: measurements[0]?.units || null,
-//            noOfItems: parseInt(measurements[0]?.No) || null,
-//            totalQty: measurements.reduce((sum, row) => sum + (parseFloat(row.total) || 0), 0) || null,
-//            testInsiteLab: testInSiteOrLab || null,
-//
-//            inspectionStatus: effectiveStatus || null,
-//            engineerRemarks: engineerRemarks || null,
-//            descriptionEnclosure: isEngg ? (overallComments2 || '') : (overallComments || ''),
-//            supportingDescriptions,
-//			inspectionMode: inspectionMode || ""
-//
-//        };
-//		
-//
-//        formData.append("data", JSON.stringify(inspectionPayload));
-//
-//        if (selfieImage) {
-//            const selfieFile =
-//                selfieImage instanceof File ? selfieImage : dataURLtoFile(selfieImage, "selfie.jpg");
-//            if (selfieFile) formData.append("selfie", selfieFile);
-//        }
-//        if (testReportFile) formData.append("testReport", testReportFile);
-//
-//
-//        if (isEngineer && isReturningForRectification) {
-//            setStepStatus("prep", "active");
-//            setStepStatus("prep", "done");
-//            setStepStatus("final", "active");
-//
-//            let resEngg;
-//            try {
-//                resEngg = await fetchWithTimeout(`${API_BASE_URL}/rfi/finalSubmit`, {
-//                    method: "POST", body: formData, credentials: "include",
-//                });
-//            } catch (err) {
-//                setStepStatus("final", "error");
-//                if (err.isSessionExpired) {
-//                    failSubmitModal("Session", "Your session expired during submission. Please log in again.");
-//                } else if (err.isNetworkError) {
-//                    failSubmitModal("Final submit", "Poor internet connection. Please retry.");
-//                } else {
-//                    failSubmitModal("Final submit", `Final submit error: ${err.message}`);
-//                }
-//                setIsSubmitting(false);
-//                return;
-//            }
-//            if (!resEngg.ok) {
-//                const errText = await resEngg.text().catch(() => "");
-//                setStepStatus("final", "error");
-//                failSubmitModal("Final submit", `Final submit failed: ${errText || resEngg.status}`);
-//                setIsSubmitting(false);
-//                return;
-//            }
-//            setStepStatus("final", "done");
-//            finishSubmitModal();
-//            setIsSubmitting(false);
-//            return;
-//        }
-//
-//        // =========================================================
-//        // FULL FLOW: generate PDF -> upload -> stamp -> final submit
-//        // =========================================================
-//        setStepStatus("pdf", "active");
-//
-//		// =========================================================
-//		// USE ALREADY FORMATTED RFI ENCLOSURES
-//		// This contains the correct encloserName from rfi-details API.
-//		// =========================================================
-//
-//		const backendEnclosures = Array.isArray(enclosuresData)
-//		    ? enclosuresData
-//		    : [];
-//
-//		const safeEnclosureStates =
-//		    JSON.parse(JSON.stringify(enclosureStates));
-//
-//		const merged = normalizeAndMergeEnclosures(
-//		    backendEnclosures,
-//		    safeEnclosureStates
-//		);
-//
-//		const checklistsByEnclosure = merged.map(e => {
-//		    const seen = new Set();
-//
-//		    const allFiles = Array.isArray(e.files)
-//		        ? e.files
-//		        : (e.files ? [e.files] : []);
-//
-//		    const uniqueFiles = allFiles.filter(file => {
-//		        const key =
-//		            typeof file === "string"
-//		                ? file
-//		                : file.name;
-//
-//		        if (seen.has(key)) return false;
-//
-//		        seen.add(key);
-//		        return true;
-//		    });
-//
-//		    const converted = uniqueFiles
-//		        .filter(Boolean)
-//		        .map(file => convertToPreviewUrl(file));
-//
-//		    return {
-//		        rfiDescription: e.rfiDescription || "",
-//		        enclosure: e.enclosureName || e.encloserName || e.enclosure || "",
-//		        enclosureName: e.enclosureName || e.encloserName || e.enclosure || "",
-//		        encloserName: e.encloserName || e.enclosureName || e.enclosure || "",
-//		        description: e.description || "",
-//		        checklist: Array.isArray(e.checklist)
-//		            ? e.checklist
-//		            : [],
-//		        filePath: converted,
-//		        _ids: e._ids || []
-//		    };
-//		});
-//
-//
-//        let existingSupportingDocs = [];
-//
-//        try {
-//            if (rfiData?.conSupDocs) {
-//                existingSupportingDocs =
-//                    typeof rfiData.conSupDocs === "string"
-//                        ? JSON.parse(rfiData.conSupDocs)
-//                        : rfiData.conSupDocs;
-//
-//                if (!Array.isArray(existingSupportingDocs)) {
-//                    existingSupportingDocs = [];
-//                }
-//            }
-//        } catch (err) {
-//            console.error("Failed to parse existing supporting documents:", err);
-//            existingSupportingDocs = [];
-//        }
-//
-//        /* =========================
-//           EXISTING DB FILES
-//        ========================= */
-//
-//        const existingSupportingDocsForPdf =
-//            existingSupportingDocs
-//                .filter(doc => doc?.filePath)
-//                .map(doc => ({
-//                    file: `${API_BASE_URL}/rfi/supporting-docs?fileName=${encodeURIComponent(doc.filePath)}`,
-//                    description: doc.documentsDescription || "",
-//                    fileName: doc.filePath,
-//                    source: "DB"
-//                }));
-//
-//        /* =========================
-//           NEWLY SELECTED FORM FILES
-//        ========================= */
-//
-//        const newSupportingDocsForPdf =
-//            (supportingDocs || [])
-//                .filter(doc => doc?.file)
-//                .map(doc => ({
-//                    file: doc.file,
-//                    description: doc.description || "",
-//                    fileName: doc.file?.name || "",
-//                    source: "FORM"
-//                }));
-//
-//        /* =========================
-//           MERGE DB + FORM FILES
-//        ========================= */
-//
-//        const supportingDocsForPdf = [
-//            ...existingSupportingDocsForPdf,
-//            ...newSupportingDocsForPdf
-//        ].filter((doc, index, self) => {
-//            const currentFileName = doc.fileName || doc.file?.name || doc.file;
-//            return index === self.findIndex(other => {
-//                const otherFileName = other.fileName || other.file?.name || other.file;
-//                return otherFileName === currentFileName;
-//            });
-//        });
-//
-//        const attachmentsForPdf = [
-//            ...(attachmentFile || []).map(d => ({
-//                file: d.file instanceof File
-//                    ? d.file
-//                    : `${API_BASE_URL}/rfi/attachments?fileName=${encodeURIComponent(d.fileName)}`,
-//                description: d.description || ""
-//            }))
-//        ].filter((doc, index, self) =>
-//            index === self.findIndex(d => (d.file?.name || d.file) === (doc.file?.name || doc.file))
-//        );
-//
-//        // ---- FIX: rfiData is already the rfi object — no `.rfi` nesting ----
-//        let images;
-//
-//        try {
-//            const contractorImages =
-//                rfiData?.conSiteImgs
-//                    ? rfiData.conSiteImgs.split(",").map(path => path.trim()).filter(Boolean)
-//                    : [];
-//
-//            const engineerImages =
-//                rfiData?.enggSiteImgs
-//                    ? rfiData.enggSiteImgs.split(",").map(path => path.trim()).filter(Boolean)
-//                    : [];
-//
-//            images = {
-//                contractor: await Promise.all(
-//                    contractorImages.map(async (imgPath) => {
-//                        const encodedPath = encodeURIComponent(imgPath);
-//                        const imageUrl = `${API_BASE_URL}/api/validation/previewFiles?filepath=${encodedPath}`;
-//                        try {
-//                            return await toBase64(imageUrl);
-//                        } catch (error) {
-//                            console.error("Failed to load contractor image:", imgPath, error);
-//                            return null;
-//                        }
-//                    })
-//                ),
-//                engineer: await Promise.all(
-//                    engineerImages.map(async (imgPath) => {
-//                        const encodedPath = encodeURIComponent(imgPath);
-//                        const imageUrl = `${API_BASE_URL}/api/validation/previewFiles?filepath=${encodedPath}`;
-//                        try {
-//                            return await toBase64(imageUrl);
-//                        } catch (error) {
-//                            console.error("Failed to load engineer image:", imgPath, error);
-//                            return null;
-//                        }
-//                    })
-//                ),
-//            };
-//        } catch (err) {
-//            console.error("Error loading site images:", err);
-//            setStepStatus("pdf", "error");
-//            failSubmitModal("Generating PDF", "Could not load site images. Please check your network and retry.");
-//            setIsSubmitting(false);
-//            return;
-//        }
-//
-//        // ---- FIX: same rfiData nesting issue as images ----
-//        let testReportFileData = null;
-//
-//        try {
-//            if (testReportFile instanceof File) {
-//                testReportFileData = testReportFile;
-//            } else if (rfiData?.testReport) {
-//                const encodedPath = encodeURIComponent(rfiData.testReport.trim());
-//                testReportFileData = `${API_BASE_URL}/api/validation/previewFiles?filepath=${encodedPath}`;
-//            }
-//        } catch (err) {
-//            console.error("Error loading test report:", err);
-//            testReportFileData = null;
-//        }
-//
-//        const timestamp = new Date().toLocaleString('en-GB', {
-//            day: '2-digit', month: '2-digit', year: 'numeric',
-//            hour: '2-digit', minute: '2-digit', hour12: false
-//        }).replace(',', '');
-//
-//        let doc, pdfGroups;
-//        try {
-//            ({ doc, pdfGroups } = await generateInspectionPdf({
-//                rfi_Id: rfiData.rfi_Id,
-//				rfiCategory: rfiData?.rfiCategory || "",
-//				inspectionMode: inspectionMode || "",
-//                contract: rfiData.contract,
-//                contractor: rfiData.createdBy,
-//                contractorRep,
-//				location: rfiData?.rfiCategory === "MATERIAL"
-//				                ? (rfiData?.location || "")
-//				                : locationText,
-//                chainage,
-//				conSubmittedOn:
-//				    isEngineer
-//				        ? (
-//				            rfiData?.rfiCategory === "WORK" &&
-//				            String(rfiData?.isRfiRequired ?? "").toLowerCase() === "no"
-//				                ? rfiData?.contractorSubmittedOn
-//				                : null
-//				          )
-//				        : timestamp,
-//				enggSubmittedOn: isEngineer ? timestamp : null,
-//                // ---- FIX: convert "DD-MM-YYYY HH:mm" to ISO so it doesn't render as Invalid Date ----
-//                raisedOn: parseServerDateTime(rfiData.createdAt),
-//                rfiDescriptionSelected: rfiData.rfiDescription,
-//                rfiDescription: rfiData.description,
-//                StructureType: rfiData.structureType,
-//                Structure: rfiData.structure,
-//                Component: rfiData.component,
-//                Element: rfiData.element,
-//                activity: rfiData.activity,
-//                inspectionStatus: (effectiveStatus || "").trim(),
-//                enclosures: checklistsByEnclosure,
-//                supportingDocs: supportingDocsForPdf,
-//                attachementFiles: attachmentsForPdf,
-//                inspDescriptionCon: overallComments || "",
-//                inspDescriptionEngg: overallComments2 || "",
-//                measurements: measurements.map((m) => ({
-//                    type: m.type, l: m.L, b: m.B, h: m.H,
-//                    weight: m.weight || "", units: m.units || "",
-//                    no: m.No, total: m.total,
-//                })),
-//				
-//				materialDetails:
-//				    rfiData?.rfiCategory === "MATERIAL"
-//				        ? materialDetails.map((m) => ({
-//				            material: m.material || "",
-//				            inspectionQuantity: m.inspectionQuantity || "",
-//				        }))
-//				        : [],
-//
-//				workDetails:
-//				    rfiData?.rfiCategory === "WORK"
-//				        ? workDetails.map((w) => ({
-//				            activityName: w.activityName || "",
-//				            unit: w.unit || "",
-//				            scope: w.scope || "",
-//				            completedTillDate: w.completedTillDate || "",
-//				            inspectionQuantity: w.inspectionQuantity || "",
-//				        }))
-//				        : [],
-//						
-//                engineerRemarks: engineerRemarks || "",
-//                testReportFile: testReportFileData,
-//                contractorRemarks: rfiData.contractorRemarks,
-//                images,
-//            }));
-//        } catch (err) {
-//            setStepStatus("pdf", "error");
-//            failSubmitModal("Generating PDF", `PDF generation failed: ${err.message}`);
-//            setIsSubmitting(false);
-//            return;
-//        }
-//
-//        const hasExternalPdfs =
-//            pdfGroups.enclosures.length > 0 ||
-//            pdfGroups.supporting.length > 0 ||
-//            pdfGroups.testReports.length > 0 ||
-//            pdfGroups.attachments.length > 0;
-//
-//        const pdfBlob = hasExternalPdfs
-//            ? await mergeWithExternalPdfs(doc, pdfGroups)
-//            : doc.output("blob");
-//
-//        setStepStatus("pdf", "done");
-//        setStepStatus("upload", "active");
-//
-//        if (!isEngineer) {
-//            // ---------------- Contractor flow ----------------
-//            const pdfFormData = new FormData();
-//            pdfFormData.append("pdf", pdfBlob, `${rfiData?.id}.pdf`);
-//            pdfFormData.append("rfiId", rfiData?.id);
-//
-//            let uploadRes;
-//            try {
-//                uploadRes = await uploadWithRetry(
-//                    `${API_BASE_URL}/rfi/uploadPdfContractor`, pdfFormData, "uploadPdfContractor"
-//                );
-//            } catch (err) {
-//                setStepStatus("upload", "error");
-//                if (err.isSessionExpired) {
-//                    failSubmitModal("Session", "Your session expired during submission. Please log in again.");
-//                } else if (err.isNetworkError) {
-//                    failSubmitModal("Upload Inspection Pdf", "Poor internet connection while uploading Inspection Pdf. Please retry.");
-//                } else {
-//                    failSubmitModal("Upload Inspection Pdf", `Upload Inspection Pdf failed: ${err.message}`);
-//                }
-//                setIsSubmitting(false);
-//                return;
-//            }
-//            if (!uploadRes.ok) {
-//                setStepStatus("upload", "error");
-//                failSubmitModal("Upload Inspection Pdf", "Failed to upload Inspection Pdf. Please retry.");
-//                setIsSubmitting(false);
-//                return;
-//            }
-//            setStepStatus("upload", "done");
-//            setStepStatus("stamp", "active");
-//
-//            const formData1 = new FormData();
-//            formData1.append("rfiId", rfiData?.id);
-//            formData1.append("txnId", generateUniqueTxnId());
-//
-//            let stampRes;
-//            try {
-//                stampRes = await fetchWithTimeout(`${API_BASE_URL}/rfi/stampPdfFromXml`, {
-//                    method: "POST", body: formData1, credentials: "include",
-//                });
-//            } catch (err) {
-//                setStepStatus("stamp", "error");
-//                if (err.isSessionExpired) {
-//                    failSubmitModal("Session", "Your session expired during submission. Please log in again.");
-//                } else if (err.isNetworkError) {
-//                    failSubmitModal("E-Sign / Stamping", "Poor internet connection during e-sign. Please retry.");
-//                } else {
-//                    failSubmitModal("E-Sign / Stamping", `E-sign step failed: ${err.message}`);
-//                }
-//                setIsSubmitting(false);
-//                return;
-//            }
-//            if (!stampRes.ok) {
-//                const errorText = await stampRes.text().catch(() => "");
-//                setStepStatus("stamp", "error");
-//                failSubmitModal("E-Sign / Stamping", `E-sign failed: ${errorText || stampRes.status}`);
-//                setIsSubmitting(false);
-//                return;
-//            }
-//            setStepStatus("stamp", "done");
-//            setStepStatus("final", "active");
-//
-//            let resCon;
-//            try {
-//                resCon = await fetchWithTimeout(`${API_BASE_URL}/rfi/finalSubmit`, {
-//                    method: "POST", body: formData, credentials: "include",
-//                });
-//            } catch (err) {
-//                setStepStatus("final", "error");
-//                if (err.isSessionExpired) {
-//                    failSubmitModal("Session", "Your session expired during submission. Earlier steps (upload/e-sign) completed, but final submit did not. Please log in again and retry.");
-//                } else if (err.isNetworkError) {
-//                    failSubmitModal("Final submit", "Poor internet connection. PDF was uploaded and signed, but final submit did not go through — please retry.");
-//                } else {
-//                    failSubmitModal("Final submit", `Final submit error: ${err.message}`);
-//                }
-//                setIsSubmitting(false);
-//                return;
-//            }
-//            if (!resCon.ok) {
-//                const errText = await resCon.text().catch(() => "");
-//                setStepStatus("final", "error");
-//                failSubmitModal("Final submit", `Final submit failed: ${errText || resCon.status}`);
-//                setIsSubmitting(false);
-//                return;
-//            }
-//            setStepStatus("final", "done");
-//            finishSubmitModal();
-//            setIsSubmitting(false);
-//
-//        } else {
-//            // ---------------- Engineer flow (not rectification) ----------------
-//            const pdfFormData = new FormData();
-//            pdfFormData.append("inspectionStatus", (effectiveStatus || "").trim());
-//            pdfFormData.append("engineerRemarks", engineerRemarks || "");
-//            pdfFormData.append("pdf", pdfBlob, `${rfiData?.id}.pdf`);
-//            pdfFormData.append("rfiId", rfiData?.id);
-//
-//            let uploadRes;
-//            try {
-//                uploadRes = await uploadWithRetry(
-//                    `${API_BASE_URL}/rfi/rfi/uploadPdf/Engg`, pdfFormData, "uploadPdf/Engg"
-//                );
-//            } catch (err) {
-//                setStepStatus("upload", "error");
-//                if (err.isSessionExpired) {
-//                    failSubmitModal("Session", "Your session expired during submission. Please log in again.");
-//                } else if (err.isNetworkError) {
-//                    failSubmitModal("Upload Inspection Pdf", "Poor internet connection while uploading Inspection Pdf. Please retry.");
-//                } else {
-//                    failSubmitModal("Upload Inspection Pdf", `Upload Inspection Pdf failed: ${err.message}`);
-//                }
-//                setIsSubmitting(false);
-//                return;
-//            }
-//            if (!uploadRes.ok) {
-//                setStepStatus("upload", "error");
-//                failSubmitModal("Upload Inspection Pdf", "Failed to upload Inspection Pdf. Please retry.");
-//                setIsSubmitting(false);
-//                return;
-//            }
-//            setStepStatus("upload", "done");
-//            setStepStatus("stamp", "active");
-//
-//            const formData1 = new FormData();
-//            formData1.append("rfiId", rfiData?.id);
-//
-//            let stampRes, stampData;
-//            try {
-//                stampRes = await fetchWithTimeout(`${API_BASE_URL}/rfi/stampEnggPdfFromXml`, {
-//                    method: "POST", body: formData1, credentials: "include",
-//                });
-//                stampData = await stampRes.json();
-//            } catch (err) {
-//                setStepStatus("stamp", "error");
-//                if (err.isSessionExpired) {
-//                    failSubmitModal("Session", "Your session expired during submission. Please log in again.");
-//                } else if (err.isNetworkError) {
-//                    failSubmitModal("E-Sign / Stamping", "Poor internet connection during e-sign. Please retry.");
-//                } else {
-//                    failSubmitModal("E-Sign / Stamping", `E-sign step failed: ${err.message}`);
-//                }
-//                setIsSubmitting(false);
-//                return;
-//            }
-//            if (!stampRes.ok || stampData?.status === "error") {
-//                setStepStatus("stamp", "error");
-//                failSubmitModal("E-Sign / Stamping", `E-sign failed: ${stampData?.message || "Unknown error"}`);
-//                setIsSubmitting(false);
-//                return;
-//            }
-//            setStepStatus("stamp", "done");
-//            setStepStatus("final", "active");
-//
-//            let resEngg;
-//            try {
-//                resEngg = await fetchWithTimeout(`${API_BASE_URL}/rfi/finalSubmit`, {
-//                    method: "POST", body: formData, credentials: "include",
-//                });
-//            } catch (err) {
-//                setStepStatus("final", "error");
-//                if (err.isSessionExpired) {
-//                    failSubmitModal("Session", "Your session expired during submission. Earlier steps (upload/e-sign) completed, but final submit did not. Please log in again and retry.");
-//                } else if (err.isNetworkError) {
-//                    failSubmitModal("Final submit", "Poor internet connection. PDF was uploaded and signed, but final submit did not go through — please retry.");
-//                } else {
-//                    failSubmitModal("Final submit", `Final submit error: ${err.message}`);
-//                }
-//                setIsSubmitting(false);
-//                return;
-//            }
-//            if (!resEngg.ok) {
-//                const errText = await resEngg.text().catch(() => "");
-//                setStepStatus("final", "error");
-//                failSubmitModal("Final submit", `Final submit failed: ${errText || resEngg.status}`);
-//                setIsSubmitting(false);
-//                return;
-//            }
-//
-//            setStepStatus("final", "done");
-//            finishSubmitModal();
-//            setIsSubmitting(false);
-//            navigate("/rfi/inspection");
-//        }
-//
-//    } catch (err) {
-//        failSubmitModal("Submission", err.message?.includes("fetch")
-//            ? "Poor internet connection. Please retry."
-//            : `Submission failed: ${err.message}`);
-//        setIsSubmitting(false);
-//    }
-//};
-
 
 const handleSubmitInspection = async () => {
 
@@ -4660,6 +4072,7 @@ const handleSubmitInspection = async () => {
 
     const isCon =
         inspectionAccessType === "CONTRACTOR";
+
 
     // ========================================================
     // VALIDATE INSPECTION PERMISSION
@@ -4674,9 +4087,9 @@ const handleSubmitInspection = async () => {
         return;
     }
 
+
     // ========================================================
     // UPLOADED BY
-    //
     // Contractor -> CON
     // Engineer   -> ENGG
     // ========================================================
@@ -4685,6 +4098,20 @@ const handleSubmitInspection = async () => {
         isEngg
             ? "ENGG"
             : "CON";
+
+
+    // ========================================================
+    // RFI REQUIRED CHECK
+    // ========================================================
+
+    const rfiRequired =
+        String(isRfiRequired ?? "")
+            .trim()
+            .toLowerCase();
+
+    const isRfiNotRequired =
+        rfiRequired === "no";
+
 
     // ========================================================
     // RECTIFICATION
@@ -4696,6 +4123,7 @@ const handleSubmitInspection = async () => {
     const skipFinalConfirmation =
         isEngg &&
         isReturningForRectification;
+
 
     // ========================================================
     // ENGINEER VALIDATION
@@ -4714,7 +4142,7 @@ const handleSubmitInspection = async () => {
 
         if (
             inspectionStatus !== "Accepted" &&
-            !engineerRemarks.trim()
+            !String(engineerRemarks || "").trim()
         ) {
 
             alert(
@@ -4739,6 +4167,7 @@ const handleSubmitInspection = async () => {
             }
         }
     }
+
 
     // ========================================================
     // ONLINE / OFFLINE VALIDATION
@@ -4766,7 +4195,6 @@ const handleSubmitInspection = async () => {
         ) {
 
             setIsSubmitting(false);
-
             return;
         }
 
@@ -4790,25 +4218,26 @@ const handleSubmitInspection = async () => {
         ) {
 
             setIsSubmitting(false);
-
             return;
         }
     }
 
+
     // ========================================================
     // ENCLOSURES
     //
-    // Required for both Contractor and Engineer,
-    // except Engineer rectification flow.
+    // Only validate when RFI is required.
     // ========================================================
 
     if (
+        !isRfiNotRequired &&
         (isCon || !isReturningForRectification) &&
         !validateEnclosures()
     ) {
 
         return;
     }
+
 
     // ========================================================
     // PREVENT DOUBLE SUBMISSION
@@ -4817,6 +4246,7 @@ const handleSubmitInspection = async () => {
     if (isSubmitting) {
         return;
     }
+
 
     // ========================================================
     // FINAL CONFIRMATION
@@ -4832,25 +4262,37 @@ const handleSubmitInspection = async () => {
         if (!confirmed) {
 
             setIsSubmitting(false);
-
             return;
         }
     }
 
+
     // ========================================================
     // CONTRACTOR CHECKLIST VALIDATION
+    //
+    // Only relevant when RFI is required.
     // ========================================================
 
-    if (isCon) {
+    if (
+        isCon &&
+        !isRfiNotRequired
+    ) {
+
+        const safeEnclosureStates =
+            enclosureStates &&
+            typeof enclosureStates === "object"
+                ? enclosureStates
+                : {};
 
         const hasNo =
             Object.values(
-                enclosureStates
+                safeEnclosureStates
             ).some(
                 (enc) =>
-                    enc.checklist?.some(
+                    Array.isArray(enc?.checklist) &&
+                    enc.checklist.some(
                         (row) =>
-                            row.contractorStatus === "NO"
+                            row?.contractorStatus === "NO"
                     )
             );
 
@@ -4864,6 +4306,7 @@ const handleSubmitInspection = async () => {
         }
     }
 
+
     // ========================================================
     // EFFECTIVE INSPECTION STATUS
     // ========================================================
@@ -4871,24 +4314,35 @@ const handleSubmitInspection = async () => {
     let effectiveStatus =
         inspectionStatus;
 
+
     // ========================================================
     // ENGINEER CHECKLIST CONFLICT
+    //
+    // Only check checklist when RFI is required.
     // ========================================================
 
     if (
         isEngg &&
+        !isRfiNotRequired &&
         !isReturningForRectification
     ) {
 
+        const safeEnclosureStates =
+            enclosureStates &&
+            typeof enclosureStates === "object"
+                ? enclosureStates
+                : {};
+
         const conflict =
             Object.values(
-                enclosureStates
+                safeEnclosureStates
             ).some(
                 (enc) =>
-                    enc.checklist?.some(
+                    Array.isArray(enc?.checklist) &&
+                    enc.checklist.some(
                         (row) =>
-                            row.contractorStatus === "YES" &&
-                            row.engineerStatus === "NO"
+                            row?.contractorStatus === "YES" &&
+                            row?.engineerStatus === "NO"
                     )
             );
 
@@ -4907,6 +4361,7 @@ const handleSubmitInspection = async () => {
         }
     }
 
+
     // ========================================================
     // START SUBMISSION
     // ========================================================
@@ -4922,6 +4377,7 @@ const handleSubmitInspection = async () => {
         "session",
         "active"
     );
+
 
     // ========================================================
     // SESSION CHECK
@@ -4943,7 +4399,6 @@ const handleSubmitInspection = async () => {
         );
 
         setIsSubmitting(false);
-
         return;
     }
 
@@ -4951,6 +4406,7 @@ const handleSubmitInspection = async () => {
         "session",
         "done"
     );
+
 
     try {
 
@@ -4961,36 +4417,78 @@ const handleSubmitInspection = async () => {
         const formData =
             new FormData();
 
+
         // ========================================================
         // SUPPORTING FILES
+        //
+        // IMPORTANT:
+        // Always normalize supportingDocs to an array.
         // ========================================================
 
+        const safeSupportingDocs =
+            Array.isArray(supportingDocs)
+                ? supportingDocs
+                : [];
+
+
         const supportingFiles =
-            supportingDocs.map(
-                (doc) => doc.file
-            );
+            safeSupportingDocs
+                .filter(
+                    (doc) =>
+                        doc?.file
+                )
+                .map(
+                    (doc) =>
+                        doc.file
+                );
+
 
         const supportingDescriptions =
-            supportingDocs.map(
-                (doc) => doc.description
-            );
+            safeSupportingDocs
+                .map(
+                    (doc) =>
+                        doc?.description || ""
+                );
+
 
         if (
             supportingFiles.length > 0
         ) {
 
             supportingFiles.forEach(
-                (file) =>
-                    formData.append(
-                        "supportingFiles",
-                        file
-                    )
+                (file) => {
+
+                    if (file) {
+
+                        formData.append(
+                            "supportingFiles",
+                            file
+                        );
+                    }
+                }
             );
         }
+
 
         // ========================================================
         // INSPECTION PAYLOAD
         // ========================================================
+
+        const safeMeasurements =
+            Array.isArray(measurements)
+                ? measurements
+                : [];
+
+        const safeMaterialDetails =
+            Array.isArray(materialDetails)
+                ? materialDetails
+                : [];
+
+        const safeWorkDetails =
+            Array.isArray(workDetails)
+                ? workDetails
+                : [];
+
 
         const inspectionPayload = {
 
@@ -4998,14 +4496,7 @@ const handleSubmitInspection = async () => {
                 inspectionId || null,
 
             rfiId:
-                rfiData.id,
-
-            // ====================================================
-            // PERMISSION-BASED UPLOADER
-            //
-            // Contractor -> CON
-            // Engineer   -> ENGG
-            // ====================================================
+                rfiData?.id || null,
 
             uploadedBy:
                 uploadedBy,
@@ -5020,43 +4511,43 @@ const handleSubmitInspection = async () => {
                 contractorRep || null,
 
             measurementType:
-                measurements[0]?.type || null,
+                safeMeasurements[0]?.type || null,
 
             length:
                 parseFloat(
-                    measurements[0]?.L
+                    safeMeasurements[0]?.L
                 ) || null,
 
             breadth:
                 parseFloat(
-                    measurements[0]?.B
+                    safeMeasurements[0]?.B
                 ) || null,
 
             height:
                 parseFloat(
-                    measurements[0]?.H
+                    safeMeasurements[0]?.H
                 ) || null,
 
             weight:
                 parseFloat(
-                    measurements[0]?.weight
+                    safeMeasurements[0]?.weight
                 ) || null,
 
             units:
-                measurements[0]?.units || null,
+                safeMeasurements[0]?.units || null,
 
             noOfItems:
                 parseInt(
-                    measurements[0]?.No
+                    safeMeasurements[0]?.No
                 ) || null,
 
             totalQty:
-                measurements.reduce(
+                safeMeasurements.reduce(
                     (sum, row) =>
                         sum +
                         (
                             parseFloat(
-                                row.total
+                                row?.total
                             ) || 0
                         ),
                     0
@@ -5081,13 +4572,12 @@ const handleSubmitInspection = async () => {
                     ),
 
             supportingDescriptions:
-
                 supportingDescriptions,
 
             inspectionMode:
                 inspectionMode || ""
-
         };
+
 
         console.log(
             "========== FINAL INSPECTION SUBMIT =========="
@@ -5104,9 +4594,20 @@ const handleSubmitInspection = async () => {
         );
 
         console.log(
+            "isRfiRequired:",
+            isRfiRequired
+        );
+
+        console.log(
+            "RFI PDF Required:",
+            !isRfiNotRequired
+        );
+
+        console.log(
             "Inspection Payload:",
             inspectionPayload
         );
+
 
         // ========================================================
         // APPEND JSON DATA
@@ -5118,6 +4619,7 @@ const handleSubmitInspection = async () => {
                 inspectionPayload
             )
         );
+
 
         // ========================================================
         // SELFIE
@@ -5142,6 +4644,7 @@ const handleSubmitInspection = async () => {
             }
         }
 
+
         // ========================================================
         // TEST REPORT
         // ========================================================
@@ -5154,8 +4657,11 @@ const handleSubmitInspection = async () => {
             );
         }
 
+
         // ========================================================
         // ENGINEER RECTIFICATION FLOW
+        //
+        // This flow skips PDF/upload/stamp.
         // ========================================================
 
         if (
@@ -5226,9 +4732,9 @@ const handleSubmitInspection = async () => {
                 }
 
                 setIsSubmitting(false);
-
                 return;
             }
+
 
             if (!resEngg.ok) {
 
@@ -5246,13 +4752,16 @@ const handleSubmitInspection = async () => {
 
                 failSubmitModal(
                     "Final submit",
-                    `Final submit failed: ${errText || resEngg.status}`
+                    `Final submit failed: ${
+                        errText ||
+                        resEngg.status
+                    }`
                 );
 
                 setIsSubmitting(false);
-
                 return;
             }
+
 
             setStepStatus(
                 "final",
@@ -5263,15 +4772,28 @@ const handleSubmitInspection = async () => {
 
             setIsSubmitting(false);
 
+            navigate(
+                "/rfi/inspection"
+            );
+
             return;
         }
+
 
         // ========================================================
         // FULL FLOW
         //
+        // RFI REQUIRED = YES
+        // RFI REQUIRED = NO
+        //
+        // BOTH:
         // Generate PDF
         // -> Upload PDF
+        //
+        // ONLY YES:
         // -> Stamp
+        //
+        // BOTH:
         // -> Final Submit
         // ========================================================
 
@@ -5279,6 +4801,7 @@ const handleSubmitInspection = async () => {
             "pdf",
             "active"
         );
+
 
         // ========================================================
         // USE ALREADY FORMATTED RFI ENCLOSURES
@@ -5291,127 +4814,151 @@ const handleSubmitInspection = async () => {
                 ? enclosuresData
                 : [];
 
-        const safeEnclosureStates =
-            JSON.parse(
-                JSON.stringify(
-                    enclosureStates
+
+        const safeEnclosureStatesForPdf =
+            enclosureStates &&
+            typeof enclosureStates === "object"
+                ? JSON.parse(
+                    JSON.stringify(
+                        enclosureStates
+                    )
                 )
-            );
+                : {};
+
 
         const merged =
             normalizeAndMergeEnclosures(
                 backendEnclosures,
-                safeEnclosureStates
+                safeEnclosureStatesForPdf
             );
+
 
         const checklistsByEnclosure =
-            merged.map(
-                (e) => {
+            Array.isArray(merged)
+                ? merged.map(
+                    (e) => {
 
-                    const seen =
-                        new Set();
+                        const seen =
+                            new Set();
 
-                    const allFiles =
-                        Array.isArray(
-                            e.files
-                        )
-                            ? e.files
-                            : (
-                                e.files
-                                    ? [e.files]
-                                    : []
-                            );
-
-                    const uniqueFiles =
-                        allFiles.filter(
-                            (file) => {
-
-                                const key =
-                                    typeof file === "string"
-                                        ? file
-                                        : file.name;
-
-                                if (
-                                    seen.has(
-                                        key
-                                    )
-                                ) {
-
-                                    return false;
-                                }
-
-                                seen.add(
-                                    key
+                        const allFiles =
+                            Array.isArray(
+                                e?.files
+                            )
+                                ? e.files
+                                : (
+                                    e?.files
+                                        ? [e.files]
+                                        : []
                                 );
 
-                                return true;
-                            }
-                        );
 
-                    const converted =
-                        uniqueFiles
-                            .filter(
-                                Boolean
-                            )
-                            .map(
-                                (file) =>
-                                    convertToPreviewUrl(
-                                        file
-                                    )
+                        const uniqueFiles =
+                            allFiles.filter(
+                                (file) => {
+
+                                    const key =
+                                        typeof file === "string"
+                                            ? file
+                                            : file?.name;
+
+                                    if (
+                                        !key
+                                    ) {
+                                        return false;
+                                    }
+
+                                    if (
+                                        seen.has(
+                                            key
+                                        )
+                                    ) {
+
+                                        return false;
+                                    }
+
+                                    seen.add(
+                                        key
+                                    );
+
+                                    return true;
+                                }
                             );
 
-                    return {
 
-                        rfiDescription:
-                            e.rfiDescription ||
-                            "",
+                        const converted =
+                            uniqueFiles
+                                .filter(
+                                    Boolean
+                                )
+                                .map(
+                                    (file) =>
+                                        convertToPreviewUrl(
+                                            file
+                                        )
+                                );
 
-                        enclosure:
-                            e.enclosureName ||
-                            e.encloserName ||
-                            e.enclosure ||
-                            "",
 
-                        enclosureName:
-                            e.enclosureName ||
-                            e.encloserName ||
-                            e.enclosure ||
-                            "",
+                        return {
 
-                        encloserName:
-                            e.encloserName ||
-                            e.enclosureName ||
-                            e.enclosure ||
-                            "",
+                            rfiDescription:
+                                e?.rfiDescription ||
+                                "",
 
-                        description:
-                            e.description ||
-                            "",
+                            enclosure:
+                                e?.enclosureName ||
+                                e?.encloserName ||
+                                e?.enclosure ||
+                                "",
 
-                        checklist:
-                            Array.isArray(
-                                e.checklist
-                            )
-                                ? e.checklist
-                                : [],
+                            enclosureName:
+                                e?.enclosureName ||
+                                e?.encloserName ||
+                                e?.enclosure ||
+                                "",
 
-                        filePath:
-                            converted,
+                            encloserName:
+                                e?.encloserName ||
+                                e?.enclosureName ||
+                                e?.enclosure ||
+                                "",
 
-                        _ids:
-                            e._ids ||
-                            []
+                            description:
+                                e?.description ||
+                                "",
 
-                    };
+                            checklist:
+                                Array.isArray(
+                                    e?.checklist
+                                )
+                                    ? e.checklist
+                                    : [],
 
-                }
-            );
+                            filePath:
+                                converted,
+
+                            _ids:
+                                Array.isArray(e?._ids)
+                                    ? e._ids
+                                    : []
+                        };
+                    }
+                )
+                : [];
+
 
         // ========================================================
         // EXISTING SUPPORTING DOCUMENTS
+        // CONTRACTOR + ENGINEER
         // ========================================================
 
-        let existingSupportingDocs = [];
+        let contractorSupportingDocs = [];
+        let engineerSupportingDocs = [];
+
+
+        // ========================================================
+        // PARSE CONTRACTOR SUPPORTING DOCUMENTS
+        // ========================================================
 
         try {
 
@@ -5419,20 +4966,21 @@ const handleSubmitInspection = async () => {
                 rfiData?.conSupDocs
             ) {
 
-                existingSupportingDocs =
+                contractorSupportingDocs =
                     typeof rfiData.conSupDocs === "string"
                         ? JSON.parse(
                             rfiData.conSupDocs
                         )
                         : rfiData.conSupDocs;
 
+
                 if (
                     !Array.isArray(
-                        existingSupportingDocs
+                        contractorSupportingDocs
                     )
                 ) {
 
-                    existingSupportingDocs =
+                    contractorSupportingDocs =
                         [];
                 }
             }
@@ -5440,20 +4988,62 @@ const handleSubmitInspection = async () => {
         } catch (err) {
 
             console.error(
-                "Failed to parse existing supporting documents:",
+                "Failed to parse contractor supporting documents:",
                 err
             );
 
-            existingSupportingDocs =
+            contractorSupportingDocs =
                 [];
         }
 
+
         // ========================================================
-        // EXISTING DB FILES
+        // PARSE ENGINEER SUPPORTING DOCUMENTS
         // ========================================================
 
-        const existingSupportingDocsForPdf =
-            existingSupportingDocs
+        try {
+
+            if (
+                rfiData?.enggSupDocs
+            ) {
+
+                engineerSupportingDocs =
+                    typeof rfiData.enggSupDocs === "string"
+                        ? JSON.parse(
+                            rfiData.enggSupDocs
+                        )
+                        : rfiData.enggSupDocs;
+
+
+                if (
+                    !Array.isArray(
+                        engineerSupportingDocs
+                    )
+                ) {
+
+                    engineerSupportingDocs =
+                        [];
+                }
+            }
+
+        } catch (err) {
+
+            console.error(
+                "Failed to parse engineer supporting documents:",
+                err
+            );
+
+            engineerSupportingDocs =
+                [];
+        }
+
+
+        // ========================================================
+        // EXISTING DB FILES - CONTRACTOR
+        // ========================================================
+
+        const contractorSupportingDocsForPdf =
+            contractorSupportingDocs
                 .filter(
                     (doc) =>
                         doc?.filePath
@@ -5467,27 +5057,59 @@ const handleSubmitInspection = async () => {
                             )}`,
 
                         description:
-                            doc.documentsDescription ||
-                            "",
+                            doc.documentsDescription || "",
 
                         fileName:
                             doc.filePath,
 
+                        uploadedBy:
+                            "CON",
+
                         source:
                             "DB"
-
                     })
                 );
 
+
         // ========================================================
-        // NEW FORM FILES
+        // EXISTING DB FILES - ENGINEER
+        // ========================================================
+
+        const engineerSupportingDocsForPdf =
+            engineerSupportingDocs
+                .filter(
+                    (doc) =>
+                        doc?.filePath
+                )
+                .map(
+                    (doc) => ({
+
+                        file:
+                            `${API_BASE_URL}/rfi/supporting-docs?fileName=${encodeURIComponent(
+                                doc.filePath
+                            )}`,
+
+                        description:
+                            doc.documentsDescription || "",
+
+                        fileName:
+                            doc.filePath,
+
+                        uploadedBy:
+                            "ENGG",
+
+                        source:
+                            "DB"
+                    })
+                );
+
+
+        // ========================================================
+        // NEWLY SELECTED FORM FILES
         // ========================================================
 
         const newSupportingDocsForPdf =
-            (
-                supportingDocs ||
-                []
-            )
+            safeSupportingDocs
                 .filter(
                     (doc) =>
                         doc?.file
@@ -5499,109 +5121,117 @@ const handleSubmitInspection = async () => {
                             doc.file,
 
                         description:
-                            doc.description ||
-                            "",
+                            doc.description || "",
 
                         fileName:
-                            doc.file?.name ||
-                            "",
+                            doc.file?.name || "",
+
+                        uploadedBy:
+                            uploadedBy,
 
                         source:
                             "FORM"
-
                     })
                 );
 
+
         // ========================================================
-        // MERGE DB + FORM SUPPORTING FILES
+        // MERGE ALL SUPPORTING FILES
         // ========================================================
 
         const supportingDocsForPdf = [
 
-            ...existingSupportingDocsForPdf,
+            ...contractorSupportingDocsForPdf,
+
+            ...engineerSupportingDocsForPdf,
 
             ...newSupportingDocsForPdf
 
         ].filter(
-            (doc, index, self) => {
-
-                const currentFileName =
-                    doc.fileName ||
-                    doc.file?.name ||
-                    doc.file;
-
-                return (
-                    index ===
-                    self.findIndex(
-                        (other) => {
-
-                            const otherFileName =
-                                other.fileName ||
-                                other.file?.name ||
-                                other.file;
-
-                            return (
-                                otherFileName ===
-                                currentFileName
-                            );
-                        }
-                    )
-                );
-
-            }
+            (doc) =>
+                doc?.file
         );
+
 
         // ========================================================
         // ATTACHMENTS
         // ========================================================
 
-        const attachmentsForPdf = [
+        const safeAttachmentFiles =
+            Array.isArray(attachmentFile)
+                ? attachmentFile
+                : (
+                    attachmentFile
+                        ? [attachmentFile]
+                        : []
+                );
 
-            ...(attachmentFile || [])
+
+        const attachmentsForPdf =
+            safeAttachmentFiles
+                .filter(
+                    (d) =>
+                        d?.file ||
+                        d?.fileName
+                )
                 .map(
                     (d) => ({
 
                         file:
                             d.file instanceof File
                                 ? d.file
-                                : `${API_BASE_URL}/rfi/attachments?fileName=${encodeURIComponent(
-                                    d.fileName
-                                )}`,
+                                : (
+                                    d.file
+                                        ? d.file
+                                        : `${API_BASE_URL}/rfi/attachments?fileName=${encodeURIComponent(
+                                            d.fileName
+                                        )}`
+                                ),
 
                         description:
                             d.description ||
-                            ""
+                            "",
 
+                        fileName:
+                            d.fileName ||
+                            d.file?.name ||
+                            ""
                     })
                 )
-
-        ].filter(
-            (doc, index, self) =>
-                index ===
-                self.findIndex(
-                    (d) =>
-                        (
-                            d.file?.name ||
-                            d.file
-                        ) ===
-                        (
-                            doc.file?.name ||
-                            doc.file
+                .filter(
+                    (doc, index, self) =>
+                        index ===
+                        self.findIndex(
+                            (d) =>
+                                (
+                                    d.file?.name ||
+                                    d.file
+                                ) ===
+                                (
+                                    doc.file?.name ||
+                                    doc.file
+                                )
                         )
-                )
-        );
+                );
+
 
         // ========================================================
         // SITE IMAGES
         // ========================================================
 
-        let images;
+        let images = {
+            contractor: [],
+            engineer: []
+        };
+
 
         try {
 
             const contractorImages =
                 rfiData?.conSiteImgs
-                    ? rfiData.conSiteImgs
+                    ? String(
+                        rfiData.conSiteImgs
+                    )
                         .split(",")
                         .map(
                             (path) =>
@@ -5612,9 +5242,12 @@ const handleSubmitInspection = async () => {
                         )
                     : [];
 
+
             const engineerImages =
                 rfiData?.enggSiteImgs
-                    ? rfiData.enggSiteImgs
+                    ? String(
+                        rfiData.enggSiteImgs
+                    )
                         .split(",")
                         .map(
                             (path) =>
@@ -5624,6 +5257,7 @@ const handleSubmitInspection = async () => {
                             Boolean
                         )
                     : [];
+
 
             images = {
 
@@ -5656,7 +5290,6 @@ const handleSubmitInspection = async () => {
 
                                     return null;
                                 }
-
                             }
                         )
                     ),
@@ -5690,12 +5323,22 @@ const handleSubmitInspection = async () => {
 
                                     return null;
                                 }
-
                             }
                         )
                     )
-
             };
+
+
+            // Remove failed images
+            images.contractor =
+                images.contractor.filter(
+                    Boolean
+                );
+
+            images.engineer =
+                images.engineer.filter(
+                    Boolean
+                );
 
         } catch (err) {
 
@@ -5715,9 +5358,9 @@ const handleSubmitInspection = async () => {
             );
 
             setIsSubmitting(false);
-
             return;
         }
+
 
         // ========================================================
         // TEST REPORT
@@ -5741,7 +5384,9 @@ const handleSubmitInspection = async () => {
 
                 const encodedPath =
                     encodeURIComponent(
-                        rfiData.testReport.trim()
+                        String(
+                            rfiData.testReport
+                        ).trim()
                     );
 
                 testReportFileData =
@@ -5758,6 +5403,7 @@ const handleSubmitInspection = async () => {
             testReportFileData =
                 null;
         }
+
 
         // ========================================================
         // TIMESTAMP
@@ -5781,218 +5427,611 @@ const handleSubmitInspection = async () => {
                     ""
                 );
 
+
         // ========================================================
         // GENERATE PDF
+        //
+        // RFI REQUIRED = YES -> generateInspectionPdf
+        // RFI REQUIRED = NO  -> generateInspectionPdfRfiNo
         // ========================================================
 
-        let doc,
-            pdfGroups;
+        let doc;
+        let pdfGroups = {
+            enclosures: [],
+            supporting: [],
+            testReports: [],
+            attachments: []
+        };
+
+        let pdfBlob;
+
 
         try {
 
-            ({
-                doc,
-                pdfGroups
-            } =
-                await generateInspectionPdf({
+            // ----------------------------------------------------
+            // NORMALIZE DATA BEFORE PDF GENERATION
+            // ----------------------------------------------------
 
-                    rfi_Id:
-                        rfiData.rfi_Id,
+            const safeChecklistsByEnclosure =
+                Array.isArray(
+                    checklistsByEnclosure
+                )
+                    ? checklistsByEnclosure
+                    : [];
 
-                    rfiCategory:
-                        rfiData?.rfiCategory ||
-                        "",
+            const safeSupportingDocsForPdf =
+                Array.isArray(
+                    supportingDocsForPdf
+                )
+                    ? supportingDocsForPdf
+                    : [];
 
-                    inspectionMode:
-                        inspectionMode ||
-                        "",
+            const safeAttachmentsForPdf =
+                Array.isArray(
+                    attachmentsForPdf
+                )
+                    ? attachmentsForPdf
+                    : [];
 
-                    contract:
-                        rfiData.contract,
+            const safeMeasurementsForPdf =
+                Array.isArray(
+                    measurements
+                )
+                    ? measurements
+                    : [];
 
-                    contractor:
-                        rfiData.createdBy,
+            const safeMaterialDetailsForPdf =
+                Array.isArray(
+                    materialDetails
+                )
+                    ? materialDetails
+                    : [];
 
-                    contractorRep:
-                        contractorRep,
+            const safeWorkDetailsForPdf =
+                Array.isArray(
+                    workDetails
+                )
+                    ? workDetails
+                    : [];
 
-                    location:
-                        rfiData?.rfiCategory === "MATERIAL"
-                            ? (
-                                rfiData?.location ||
+
+            // ----------------------------------------------------
+            // PDF PAYLOAD
+            // ----------------------------------------------------
+
+            const pdfPayload = {
+
+                rfi_Id:
+                    rfiData?.rfi_Id,
+
+                rfiCategory:
+                    rfiData?.rfiCategory ||
+                    "",
+
+                inspectionMode:
+                    inspectionMode ||
+                    "",
+
+                rfiRequired:
+                    isRfiRequired ||
+                    "",
+
+                contract:
+                    rfiData?.contract,
+
+                contractor:
+                    rfiData?.contractorName,
+
+                contractorRep:
+                    contractorRep,
+
+                location:
+                    rfiData?.rfiCategory === "MATERIAL"
+                        ? (
+                            rfiData?.location ||
+                            ""
+                        )
+                        : (
+                            locationText ||
+                            ""
+                        ),
+
+                chainage:
+                    chainage ||
+                    "",
+
+                conSubmittedOn:
+                    isEngg
+                        ? (
+                            isRfiNotRequired
+                                ? (
+                                    rfiData?.contractorSubmittedOn ||
+                                    ""
+                                )
+                                : null
+                        )
+                        : timestamp,
+
+                enggSubmittedOn:
+                    isEngg
+                        ? timestamp
+                        : null,
+
+                raisedOn:
+                    parseServerDateTime(
+                        rfiData?.createdAt
+                    ),
+
+                rfiDescriptionSelected:
+                    rfiData?.rfiDescription ||
+                    "",
+
+                rfiDescription:
+                    rfiData?.description ||
+                    "",
+
+                structureType:
+                    rfiData?.structureType ||
+                    "",
+
+                chainageFrom:
+                    rfiData?.rfiCategory === "WORK" &&
+                    [
+                        "earthwork",
+                        "blanketing"
+                    ].includes(
+                        String(
+                            rfiData?.structureType ||
+                            ""
+                        )
+                            .replace(
+                                /\s+/g,
                                 ""
                             )
-                            : locationText,
-
-                    chainage:
-                        chainage,
-
-                    conSubmittedOn:
-                        isEngg
-                            ? (
-                                rfiData?.rfiCategory === "WORK" &&
-                                String(
-                                    rfiData?.isRfiRequired ??
-                                    ""
-                                ).toLowerCase() ===
-                                "no"
-                                    ? rfiData?.contractorSubmittedOn
-                                    : null
-                            )
-                            : timestamp,
-
-                    enggSubmittedOn:
-                        isEngg
-                            ? timestamp
-                            : null,
-
-                    raisedOn:
-                        parseServerDateTime(
-                            rfiData.createdAt
-                        ),
-
-                    rfiDescriptionSelected:
-                        rfiData.rfiDescription,
-
-                    rfiDescription:
-                        rfiData.description,
-
-                    StructureType:
-                        rfiData.structureType,
-
-                    Structure:
-                        rfiData.structure,
-
-                    Component:
-                        rfiData.component,
-
-                    Element:
-                        rfiData.element,
-
-                    activity:
-                        rfiData.activity,
-
-                    inspectionStatus:
-                        (
-                            effectiveStatus ||
+                            .toLowerCase()
+                    )
+                        ? (
+                            rfiData?.chainageFrom ||
                             ""
-                        ).trim(),
+                        )
+                        : "",
 
-                    enclosures:
-                        checklistsByEnclosure,
+                chainageTo:
+                    rfiData?.rfiCategory === "WORK" &&
+                    [
+                        "earthwork",
+                        "blanketing"
+                    ].includes(
+                        String(
+                            rfiData?.structureType ||
+                            ""
+                        )
+                            .replace(
+                                /\s+/g,
+                                ""
+                            )
+                            .toLowerCase()
+                    )
+                        ? (
+                            rfiData?.chainageTo ||
+                            ""
+                        )
+                        : "",
 
-                    supportingDocs:
-                        supportingDocsForPdf,
+                layer:
+                    rfiData?.rfiCategory === "WORK" &&
+                    [
+                        "earthwork",
+                        "blanketing"
+                    ].includes(
+                        String(
+                            rfiData?.structureType ||
+                            ""
+                        )
+                            .replace(
+                                /\s+/g,
+                                ""
+                            )
+                            .toLowerCase()
+                    )
+                        ? (
+                            rfiData?.layer ||
+                            ""
+                        )
+                        : "",
 
-                    attachementFiles:
-                        attachmentsForPdf,
+                Structure:
+                    rfiData?.structure,
 
-                    inspDescriptionCon:
-                        overallComments ||
-                        "",
+                Component:
+                    rfiData?.component,
 
-                    inspDescriptionEngg:
-                        overallComments2 ||
-                        "",
+                Element:
+                    rfiData?.element,
 
-                    measurements:
-                        measurements.map(
+                activity:
+                    rfiData?.activity,
+
+                inspectionStatus:
+                    String(
+                        effectiveStatus ||
+                        ""
+                    ).trim(),
+
+                enclosures:
+                    safeChecklistsByEnclosure,
+
+                supportingDocs:
+                    safeSupportingDocsForPdf,
+
+                attachementFiles:
+                    safeAttachmentsForPdf,
+
+                inspDescriptionCon:
+                    overallComments ||
+                    "",
+
+                inspDescriptionEngg:
+                    overallComments2 ||
+                    "",
+
+                measurements:
+                    safeMeasurementsForPdf.map(
+                        (m) => ({
+
+                            type:
+                                m?.type,
+
+                            l:
+                                m?.L,
+
+                            b:
+                                m?.B,
+
+                            h:
+                                m?.H,
+
+                            weight:
+                                m?.weight ||
+                                "",
+
+                            units:
+                                m?.units ||
+                                "",
+
+                            no:
+                                m?.No,
+
+                            total:
+                                m?.total
+                        })
+                    ),
+
+                materialDetails:
+                    rfiData?.rfiCategory ===
+                    "MATERIAL"
+                        ? safeMaterialDetailsForPdf.map(
                             (m) => ({
 
-                                type:
-                                    m.type,
-
-                                l:
-                                    m.L,
-
-                                b:
-                                    m.B,
-
-                                h:
-                                    m.H,
-
-                                weight:
-                                    m.weight ||
+                                material:
+                                    m?.material ||
                                     "",
 
-                                units:
-                                    m.units ||
-                                    "",
-
-                                no:
-                                    m.No,
-
-                                total:
-                                    m.total
-
+                                inspectionQuantity:
+                                    m?.inspectionQuantity ||
+                                    ""
                             })
-                        ),
+                        )
+                        : [],
 
-                    materialDetails:
-                        rfiData?.rfiCategory ===
-                        "MATERIAL"
-                            ? materialDetails.map(
-                                (m) => ({
+                workDetails:
+                    rfiData?.rfiCategory ===
+                    "WORK"
+                        ? safeWorkDetailsForPdf.map(
+                            (w) => ({
 
-                                    material:
-                                        m.material ||
-                                        "",
+                                activityName:
+                                    w?.activityName ||
+                                    "",
 
-                                    inspectionQuantity:
-                                        m.inspectionQuantity ||
-                                        ""
+                                unit:
+                                    w?.unit ||
+                                    "",
 
-                                })
-                            )
+                                scope:
+                                    w?.scope ||
+                                    "",
+
+                                completedTillDate:
+                                    w?.completedTillDate ||
+                                    "",
+
+                                inspectionQuantity:
+                                    w?.inspectionQuantity ||
+                                    ""
+                            })
+                        )
+                        : [],
+
+                engineerRemarks:
+                    engineerRemarks ||
+                    "",
+
+                testReportFile:
+                    testReportFileData,
+
+                contractorRemarks:
+                    rfiData?.contractorRemarks ||
+                    "",
+
+                images:
+                    images
+            };
+
+
+            console.log(
+                "========== PDF GENERATION =========="
+            );
+
+            console.log(
+                "RFI Required:",
+                !isRfiNotRequired
+            );
+
+            console.log(
+                "RFI PDF Payload:",
+                pdfPayload
+            );
+
+
+			if (isRfiNotRequired) {
+
+
+
+			    const rfiNoResult =
+			        await generateInspectionPdfRfiNo(
+			            pdfPayload
+			        );
+
+			    // ----------------------------------------------------
+			    // Validate generator result
+			    // ----------------------------------------------------
+
+			    if (!rfiNoResult) {
+
+			        throw new Error(
+			            "RFI-NO PDF generator returned no result."
+			        );
+			    }
+
+			    doc =
+			        rfiNoResult.doc;
+
+			    if (!doc) {
+
+			        throw new Error(
+			            "RFI-NO PDF generator returned an undefined PDF document."
+			        );
+			    }
+
+			    // ----------------------------------------------------
+			    // Extract supporting documents
+			    // ----------------------------------------------------
+
+			    const rfiNoSupporting =
+			        Array.isArray(
+			            rfiNoResult?.pdfGroups?.supporting
+			        )
+			            ? rfiNoResult.pdfGroups.supporting
+			            : [];
+
+			    // ----------------------------------------------------
+			    // Extract attachments
+			    // ----------------------------------------------------
+
+			    const rfiNoAttachments =
+			        Array.isArray(
+			            rfiNoResult?.pdfGroups?.attachments
+			        )
+			            ? rfiNoResult.pdfGroups.attachments
+			            : [];
+
+			    // ----------------------------------------------------
+			    // Store normalized groups
+			    // ----------------------------------------------------
+
+			    pdfGroups = {
+
+			        // RFI-NO does not use these
+			        enclosures: [],
+
+			        testReports: [],
+
+			        // Actual external PDFs
+			        supporting:
+			            rfiNoSupporting,
+
+			        attachments:
+			            rfiNoAttachments
+			    };
+
+
+
+			    const hasRfiNoExternalPdfs =
+			        rfiNoSupporting.length > 0 ||
+			        rfiNoAttachments.length > 0;
+
+			    if (
+			        hasRfiNoExternalPdfs
+			    ) {
+
+			        console.log(
+			            "RFI-NO external PDFs found."
+			        );
+
+			        console.log(
+			            "Starting RFI-NO external PDF merge..."
+			        );
+
+			        pdfBlob =
+			            await mergeRfiNoWithExternalPdfs(
+			                doc,
+			                {
+			                    supporting:
+			                        rfiNoSupporting,
+
+			                    attachments:
+			                        rfiNoAttachments
+			                }
+			            );
+
+			    } else {
+
+			        console.log(
+			            "RFI-NO has no supporting PDFs or attachments."
+			        );
+
+			        pdfBlob =
+			            doc.output(
+			                "blob"
+			            );
+			    }
+
+			    // ----------------------------------------------------
+			    // Validate merged PDF
+			    // ----------------------------------------------------
+
+			    if (
+			        !pdfBlob ||
+			        pdfBlob.size === 0
+			    ) {
+
+			        throw new Error(
+			            "RFI-NO PDF generation returned an empty PDF."
+			        );
+			    }
+
+
+
+			} else {
+
+                // =================================================
+                // RFI-YES
+                //
+                // Existing generator + common merge.
+                // =================================================
+
+                const rfiYesResult =
+                    await generateInspectionPdf(
+                        pdfPayload
+                    );
+
+
+                if (!rfiYesResult) {
+
+                    throw new Error(
+                        "RFI PDF generator returned no result."
+                    );
+                }
+
+
+                doc =
+                    rfiYesResult.doc;
+
+
+                pdfGroups = {
+
+                    enclosures:
+                        Array.isArray(
+                            rfiYesResult?.pdfGroups?.enclosures
+                        )
+                            ? rfiYesResult.pdfGroups.enclosures
                             : [],
 
-                    workDetails:
-                        rfiData?.rfiCategory ===
-                        "WORK"
-                            ? workDetails.map(
-                                (w) => ({
-
-                                    activityName:
-                                        w.activityName ||
-                                        "",
-
-                                    unit:
-                                        w.unit ||
-                                        "",
-
-                                    scope:
-                                        w.scope ||
-                                        "",
-
-                                    completedTillDate:
-                                        w.completedTillDate ||
-                                        "",
-
-                                    inspectionQuantity:
-                                        w.inspectionQuantity ||
-                                        ""
-
-                                })
-                            )
+                    supporting:
+                        Array.isArray(
+                            rfiYesResult?.pdfGroups?.supporting
+                        )
+                            ? rfiYesResult.pdfGroups.supporting
                             : [],
 
-                    engineerRemarks:
-                        engineerRemarks ||
-                        "",
+                    testReports:
+                        Array.isArray(
+                            rfiYesResult?.pdfGroups?.testReports
+                        )
+                            ? rfiYesResult.pdfGroups.testReports
+                            : [],
 
-                    testReportFile:
-                        testReportFileData,
+                    attachments:
+                        Array.isArray(
+                            rfiYesResult?.pdfGroups?.attachments
+                        )
+                            ? rfiYesResult.pdfGroups.attachments
+                            : []
+                };
 
-                    contractorRemarks:
-                        rfiData.contractorRemarks,
 
-                    images:
-                        images
+                if (!doc) {
 
-                })
+                    throw new Error(
+                        "RFI PDF generator returned an undefined PDF document."
+                    );
+                }
+
+
+                // ------------------------------------------------
+                // SAFE CHECK BEFORE MERGING
+                // ------------------------------------------------
+
+                const hasExternalPdfs =
+                    pdfGroups.enclosures.length > 0 ||
+                    pdfGroups.supporting.length > 0 ||
+                    pdfGroups.testReports.length > 0 ||
+                    pdfGroups.attachments.length > 0;
+
+
+                if (
+                    hasExternalPdfs
+                ) {
+
+                    pdfBlob =
+                        await mergeWithExternalPdfs(
+                            doc,
+                            pdfGroups
+                        );
+
+                } else {
+
+                    pdfBlob =
+                        doc.output(
+                            "blob"
+                        );
+                }
+            }
+
+
+            // ====================================================
+            // FINAL PDF VALIDATION
+            // ====================================================
+
+            if (!pdfBlob) {
+
+                throw new Error(
+                    "PDF generation returned an empty PDF blob."
+                );
+            }
+
+
+            console.log(
+                "PDF generated successfully."
             );
 
         } catch (err) {
+
+            console.error(
+                "PDF GENERATION ERROR:",
+                err
+            );
 
             setStepStatus(
                 "pdf",
@@ -6001,43 +6040,28 @@ const handleSubmitInspection = async () => {
 
             failSubmitModal(
                 "Generating PDF",
-                `PDF generation failed: ${err.message}`
+                `PDF generation failed: ${
+                    err?.message ||
+                    "Unknown PDF generation error"
+                }`
             );
 
             setIsSubmitting(false);
-
             return;
         }
 
-        // ========================================================
-        // MERGE EXTERNAL PDFS
-        // ========================================================
-
-        const hasExternalPdfs =
-            pdfGroups.enclosures.length > 0 ||
-            pdfGroups.supporting.length > 0 ||
-            pdfGroups.testReports.length > 0 ||
-            pdfGroups.attachments.length > 0;
-
-        const pdfBlob =
-            hasExternalPdfs
-                ? await mergeWithExternalPdfs(
-                    doc,
-                    pdfGroups
-                )
-                : doc.output(
-                    "blob"
-                );
 
         setStepStatus(
             "pdf",
             "done"
         );
 
+
         setStepStatus(
             "upload",
             "active"
         );
+
 
         // ========================================================
         // CONTRACTOR FLOW
@@ -6048,22 +6072,25 @@ const handleSubmitInspection = async () => {
             const pdfFormData =
                 new FormData();
 
+
             pdfFormData.append(
                 "pdf",
                 pdfBlob,
                 `${rfiData?.id}.pdf`
             );
 
+
             pdfFormData.append(
                 "rfiId",
                 rfiData?.id
             );
 
-            // Explicitly send uploader role
+
             pdfFormData.append(
                 "uploadedBy",
                 "CON"
             );
+
 
             let uploadRes;
 
@@ -6110,9 +6137,9 @@ const handleSubmitInspection = async () => {
                 }
 
                 setIsSubmitting(false);
-
                 return;
             }
+
 
             if (!uploadRes.ok) {
 
@@ -6127,118 +6154,146 @@ const handleSubmitInspection = async () => {
                 );
 
                 setIsSubmitting(false);
-
                 return;
             }
+
 
             setStepStatus(
                 "upload",
                 "done"
             );
 
-            setStepStatus(
-                "stamp",
-                "active"
-            );
 
-            const formData1 =
-                new FormData();
+            // ====================================================
+            // E-SIGN / STAMPING
+            //
+            // ONLY WHEN RFI IS REQUIRED.
+            //
+            // RFI NO -> SKIP STAMPING
+            // ====================================================
 
-            formData1.append(
-                "rfiId",
-                rfiData?.id
-            );
-
-            formData1.append(
-                "txnId",
-                generateUniqueTxnId()
-            );
-
-            let stampRes;
-
-            try {
-
-                stampRes =
-                    await fetchWithTimeout(
-                        `${API_BASE_URL}/rfi/stampPdfFromXml`,
-                        {
-                            method: "POST",
-                            body: formData1,
-                            credentials: "include"
-                        }
-                    );
-
-            } catch (err) {
+            if (!isRfiNotRequired) {
 
                 setStepStatus(
                     "stamp",
-                    "error"
+                    "active"
                 );
 
-                if (
-                    err.isSessionExpired
-                ) {
 
-                    failSubmitModal(
-                        "Session",
-                        "Your session expired during submission. Please log in again."
-                    );
+                const formData1 =
+                    new FormData();
 
-                } else if (
-                    err.isNetworkError
-                ) {
 
-                    failSubmitModal(
-                        "E-Sign / Stamping",
-                        "Poor internet connection during e-sign. Please retry."
-                    );
+                formData1.append(
+                    "rfiId",
+                    rfiData?.id
+                );
 
-                } else {
 
-                    failSubmitModal(
-                        "E-Sign / Stamping",
-                        `E-sign step failed: ${err.message}`
-                    );
-                }
+                formData1.append(
+                    "txnId",
+                    generateUniqueTxnId()
+                );
 
-                setIsSubmitting(false);
 
-                return;
-            }
+                let stampRes;
 
-            if (!stampRes.ok) {
+                try {
 
-                const errorText =
-                    await stampRes
-                        .text()
-                        .catch(
-                            () => ""
+                    stampRes =
+                        await fetchWithTimeout(
+                            `${API_BASE_URL}/rfi/stampPdfFromXml`,
+                            {
+                                method: "POST",
+                                body: formData1,
+                                credentials: "include"
+                            }
                         );
 
+                } catch (err) {
+
+                    setStepStatus(
+                        "stamp",
+                        "error"
+                    );
+
+                    if (
+                        err.isSessionExpired
+                    ) {
+
+                        failSubmitModal(
+                            "Session",
+                            "Your session expired during submission. Please log in again."
+                        );
+
+                    } else if (
+                        err.isNetworkError
+                    ) {
+
+                        failSubmitModal(
+                            "E-Sign / Stamping",
+                            "Poor internet connection during e-sign. Please retry."
+                        );
+
+                    } else {
+
+                        failSubmitModal(
+                            "E-Sign / Stamping",
+                            `E-sign step failed: ${err.message}`
+                        );
+                    }
+
+                    setIsSubmitting(false);
+                    return;
+                }
+
+
+                if (!stampRes.ok) {
+
+                    const errorText =
+                        await stampRes
+                            .text()
+                            .catch(
+                                () => ""
+                            );
+
+
+                    setStepStatus(
+                        "stamp",
+                        "error"
+                    );
+
+
+                    failSubmitModal(
+                        "E-Sign / Stamping",
+                        `E-sign failed: ${
+                            errorText ||
+                            stampRes.status
+                        }`
+                    );
+
+
+                    setIsSubmitting(false);
+                    return;
+                }
+
+
                 setStepStatus(
                     "stamp",
-                    "error"
+                    "done"
                 );
-
-                failSubmitModal(
-                    "E-Sign / Stamping",
-                    `E-sign failed: ${errorText || stampRes.status}`
-                );
-
-                setIsSubmitting(false);
-
-                return;
             }
 
-            setStepStatus(
-                "stamp",
-                "done"
-            );
+
+            // ====================================================
+            // FINAL SUBMIT - CONTRACTOR
+            // ====================================================
 
             setStepStatus(
                 "final",
                 "active"
             );
+
 
             let resCon;
 
@@ -6267,7 +6322,7 @@ const handleSubmitInspection = async () => {
 
                     failSubmitModal(
                         "Session",
-                        "Your session expired during submission. Earlier steps (upload/e-sign) completed, but final submit did not. Please log in again and retry."
+                        "Your session expired during submission. Earlier steps completed, but final submit did not. Please log in again."
                     );
 
                 } else if (
@@ -6276,7 +6331,9 @@ const handleSubmitInspection = async () => {
 
                     failSubmitModal(
                         "Final submit",
-                        "Poor internet connection. PDF was uploaded and signed, but final submit did not go through — please retry."
+                        isRfiNotRequired
+                            ? "Poor internet connection. PDF was uploaded, but final submit did not go through. Please retry."
+                            : "Poor internet connection. PDF was uploaded and signed, but final submit did not go through. Please retry."
                     );
 
                 } else {
@@ -6288,9 +6345,9 @@ const handleSubmitInspection = async () => {
                 }
 
                 setIsSubmitting(false);
-
                 return;
             }
+
 
             if (!resCon.ok) {
 
@@ -6301,29 +6358,42 @@ const handleSubmitInspection = async () => {
                             () => ""
                         );
 
+
                 setStepStatus(
                     "final",
                     "error"
                 );
 
+
                 failSubmitModal(
                     "Final submit",
-                    `Final submit failed: ${errText || resCon.status}`
+                    `Final submit failed: ${
+                        errText ||
+                        resCon.status
+                    }`
                 );
 
-                setIsSubmitting(false);
 
+                setIsSubmitting(false);
                 return;
             }
+
 
             setStepStatus(
                 "final",
                 "done"
             );
 
+
             finishSubmitModal();
 
             setIsSubmitting(false);
+
+
+            navigate(
+                "/rfi/inspection"
+            );
+
 
         } else {
 
@@ -6334,13 +6404,15 @@ const handleSubmitInspection = async () => {
             const pdfFormData =
                 new FormData();
 
+
             pdfFormData.append(
                 "inspectionStatus",
-                (
+                String(
                     effectiveStatus ||
                     ""
                 ).trim()
             );
+
 
             pdfFormData.append(
                 "engineerRemarks",
@@ -6348,22 +6420,31 @@ const handleSubmitInspection = async () => {
                 ""
             );
 
+
             pdfFormData.append(
                 "pdf",
                 pdfBlob,
                 `${rfiData?.id}.pdf`
             );
 
+
             pdfFormData.append(
                 "rfiId",
                 rfiData?.id
             );
 
-            // Explicitly send uploader role
+
             pdfFormData.append(
                 "uploadedBy",
                 "ENGG"
             );
+
+
+            // ====================================================
+            // UPLOAD ENGINEER PDF
+            //
+            // REQUIRED FOR BOTH RFI YES AND RFI NO
+            // ====================================================
 
             let uploadRes;
 
@@ -6410,9 +6491,9 @@ const handleSubmitInspection = async () => {
                 }
 
                 setIsSubmitting(false);
-
                 return;
             }
+
 
             if (!uploadRes.ok) {
 
@@ -6427,116 +6508,141 @@ const handleSubmitInspection = async () => {
                 );
 
                 setIsSubmitting(false);
-
                 return;
             }
+
 
             setStepStatus(
                 "upload",
                 "done"
             );
 
-            setStepStatus(
-                "stamp",
-                "active"
-            );
 
-            const formData1 =
-                new FormData();
+            // ====================================================
+            // E-SIGN / STAMPING
+            //
+            // ONLY WHEN RFI IS REQUIRED.
+            //
+            // RFI NO -> SKIP ENTIRE STAMPING BLOCK
+            // ====================================================
 
-            formData1.append(
-                "rfiId",
-                rfiData?.id
-            );
-
-            let stampRes,
-                stampData;
-
-            try {
-
-                stampRes =
-                    await fetchWithTimeout(
-                        `${API_BASE_URL}/rfi/stampEnggPdfFromXml`,
-                        {
-                            method: "POST",
-                            body: formData1,
-                            credentials: "include"
-                        }
-                    );
-
-                stampData =
-                    await stampRes.json();
-
-            } catch (err) {
+            if (!isRfiNotRequired) {
 
                 setStepStatus(
                     "stamp",
-                    "error"
+                    "active"
                 );
 
-                if (
-                    err.isSessionExpired
-                ) {
 
-                    failSubmitModal(
-                        "Session",
-                        "Your session expired during submission. Please log in again."
+                const formData1 =
+                    new FormData();
+
+
+                formData1.append(
+                    "rfiId",
+                    rfiData?.id
+                );
+
+
+                let stampRes;
+                let stampData;
+
+
+                try {
+
+                    stampRes =
+                        await fetchWithTimeout(
+                            `${API_BASE_URL}/rfi/stampEnggPdfFromXml`,
+                            {
+                                method: "POST",
+                                body: formData1,
+                                credentials: "include"
+                            }
+                        );
+
+
+                    stampData =
+                        await stampRes.json();
+
+                } catch (err) {
+
+                    setStepStatus(
+                        "stamp",
+                        "error"
                     );
 
-                } else if (
-                    err.isNetworkError
-                ) {
+                    if (
+                        err.isSessionExpired
+                    ) {
 
-                    failSubmitModal(
-                        "E-Sign / Stamping",
-                        "Poor internet connection during e-sign. Please retry."
-                    );
+                        failSubmitModal(
+                            "Session",
+                            "Your session expired during submission. Please log in again."
+                        );
 
-                } else {
+                    } else if (
+                        err.isNetworkError
+                    ) {
 
-                    failSubmitModal(
-                        "E-Sign / Stamping",
-                        `E-sign step failed: ${err.message}`
-                    );
+                        failSubmitModal(
+                            "E-Sign / Stamping",
+                            "Poor internet connection during e-sign. Please retry."
+                        );
+
+                    } else {
+
+                        failSubmitModal(
+                            "E-Sign / Stamping",
+                            `E-sign step failed: ${err.message}`
+                        );
+                    }
+
+                    setIsSubmitting(false);
+                    return;
                 }
 
-                setIsSubmitting(false);
 
-                return;
-            }
+                if (
+                    !stampRes.ok ||
+                    stampData?.status === "error"
+                ) {
 
-            if (
-                !stampRes.ok ||
-                stampData?.status === "error"
-            ) {
+                    setStepStatus(
+                        "stamp",
+                        "error"
+                    );
+
+
+                    failSubmitModal(
+                        "E-Sign / Stamping",
+                        `E-sign failed: ${
+                            stampData?.message ||
+                            "Unknown error"
+                        }`
+                    );
+
+
+                    setIsSubmitting(false);
+                    return;
+                }
+
 
                 setStepStatus(
                     "stamp",
-                    "error"
+                    "done"
                 );
-
-                failSubmitModal(
-                    "E-Sign / Stamping",
-                    `E-sign failed: ${
-                        stampData?.message ||
-                        "Unknown error"
-                    }`
-                );
-
-                setIsSubmitting(false);
-
-                return;
             }
 
-            setStepStatus(
-                "stamp",
-                "done"
-            );
+
+            // ====================================================
+            // FINAL SUBMIT - ENGINEER
+            // ====================================================
 
             setStepStatus(
                 "final",
                 "active"
             );
+
 
             let resEngg;
 
@@ -6565,7 +6671,7 @@ const handleSubmitInspection = async () => {
 
                     failSubmitModal(
                         "Session",
-                        "Your session expired during submission. Earlier steps (upload/e-sign) completed, but final submit did not. Please log in again and retry."
+                        "Your session session expired during submission. Please log in again."
                     );
 
                 } else if (
@@ -6574,7 +6680,9 @@ const handleSubmitInspection = async () => {
 
                     failSubmitModal(
                         "Final submit",
-                        "Poor internet connection. PDF was uploaded and signed, but final submit did not go through — please retry."
+                        isRfiNotRequired
+                            ? "Poor internet connection. PDF was uploaded, but final submit did not go through. Please retry."
+                            : "Poor internet connection. PDF was uploaded and signed, but final submit did not go through. Please retry."
                     );
 
                 } else {
@@ -6586,9 +6694,9 @@ const handleSubmitInspection = async () => {
                 }
 
                 setIsSubmitting(false);
-
                 return;
             }
+
 
             if (!resEngg.ok) {
 
@@ -6599,49 +6707,69 @@ const handleSubmitInspection = async () => {
                             () => ""
                         );
 
+
                 setStepStatus(
                     "final",
                     "error"
                 );
 
+
                 failSubmitModal(
                     "Final submit",
-                    `Final submit failed: ${errText || resEngg.status}`
+                    `Final submit failed: ${
+                        errText ||
+                        resEngg.status
+                    }`
                 );
 
-                setIsSubmitting(false);
 
+                setIsSubmitting(false);
                 return;
             }
+
 
             setStepStatus(
                 "final",
                 "done"
             );
 
+
             finishSubmitModal();
 
             setIsSubmitting(false);
+
 
             navigate(
                 "/rfi/inspection"
             );
         }
 
+
     } catch (err) {
+
+        console.error(
+            "FINAL SUBMISSION ERROR:",
+            err
+        );
+
 
         failSubmitModal(
             "Submission",
-            err.message?.includes(
+            err?.message?.includes(
                 "fetch"
             )
                 ? "Poor internet connection. Please retry."
-                : `Submission failed: ${err.message}`
+                : `Submission failed: ${
+                    err?.message ||
+                    "Unknown submission error"
+                }`
         );
+
 
         setIsSubmitting(false);
     }
 };
+
 
 	function showConfirmationModal(message) {
 		return new Promise((resolve) => {
@@ -8245,751 +8373,920 @@ const handleSubmitInspection = async () => {
 								        </table>
 								    </div>
 								</div>
+								
+								
+								{String(isRfiRequired).trim().toLowerCase() !== "no" && (
+								    <>
+								        <div className="measurements-section">
+
+								            <h3 className="section-title">
+								                Enclosures <span className="red">*</span>
+								            </h3>
+
+								            <table className="measurements-table">
+
+								                <thead>
+								                    <tr>
+								                        <th>RFI Description</th>
+								                        <th>Enclosure</th>
+								                        <th>Action</th>
+								                        <th>Uploaded</th>
+								                        <th>Test Report</th>
+								                    </tr>
+								                </thead>
+
+								                <tbody>
+
+								                    {enclosuresData.map((e, index) => {
+
+								                        // Each row now already carries its own uploaded file inline (or null)
+								                        const hasFile = !!e.filePath;
+
+								                        const rfiReportFilepath =
+								                            rfiData?.testReport || '';
+
+								                        const stateKey = e.uniqueKey;
+
+								                        const state =
+								                            enclosureStates[stateKey];
+
+								                        return (
+								                            <tr key={stateKey}>
+
+								                                <td>
+								                                    {e.rfiDescription}
+								                                </td>
+
+								                                <td>
+								                                    {e.enclosure}
+								                                </td>
+
+								                                <td>
+
+								                                    {e.serverAction === "OPEN" &&
+								                                    inspectionMode !== "OFFLINE" ? (
+								                                        <>
+								                                            <button
+								                                                className="hover-blue-btn"
+								                                                onClick={() => {
+								                                                    console.log(
+								                                                        "OPENING",
+								                                                        e.uniqueKey
+								                                                    );
+
+								                                                    setChecklistPopup({
+								                                                        ...e,
+								                                                        displayDescription:
+								                                                            e.rfiDescription
+								                                                    });
+								                                                }}
+								                                            >
+								                                                {getDisabled()
+								                                                    ? "View"
+								                                                    : "Open"}
+								                                            </button>
+
+								                                            <button
+								                                                className="hover-blue-btn"
+								                                                onClick={() =>
+								                                                    setUploadPopup(e)
+								                                                }
+								                                                disabled={getDisabled()}
+								                                            >
+								                                                Upload
+								                                            </button>
+								                                        </>
+								                                    ) : (
+								                                        <button
+								                                            className="hover-blue-btn"
+								                                            onClick={() =>
+								                                                setUploadPopup(e)
+								                                            }
+								                                            disabled={getDisabled()}
+								                                        >
+								                                            Upload
+								                                        </button>
+								                                    )}
+
+								                                </td>
+
+								                                {/* Download and Remove buttons */}
+								                                <td>
+
+								                                    {hasFile ? (
+
+								                                        <div
+								                                            style={{
+								                                                display: "flex",
+								                                                gap: "5px",
+								                                                justifyContent: "center"
+								                                            }}
+								                                        >
+
+								                                            {/* VIEW */}
+								                                            <button
+								                                                className="hover-blue-btn"
+								                                                onClick={() => {
+
+								                                                    const url =
+								                                                        `${API_BASE_URL}/api/validation/previewFiles?filepath=${encodeURIComponent(
+								                                                            e.filePath
+								                                                        )}`;
+
+								                                                    window.open(
+								                                                        url,
+								                                                        "_blank"
+								                                                    );
+								                                                }}
+								                                            >
+								                                                View
+								                                            </button>
+
+								                                            {/* DOWNLOAD */}
+								                                            <button
+								                                                className="hover-blue-btn"
+								                                                onClick={() => {
+
+								                                                    const url =
+								                                                        `${API_BASE_URL}/rfi/DownloadPrev?filepath=${encodeURIComponent(
+								                                                            e.filePath
+								                                                        )}`;
+
+								                                                    fetch(url, {
+								                                                        method: "GET",
+								                                                        credentials:
+								                                                            "include"
+								                                                    })
+								                                                        .then((res) => {
+
+								                                                            if (!res.ok) {
+								                                                                throw new Error(
+								                                                                    "Download failed"
+								                                                                );
+								                                                            }
+
+								                                                            return res.blob();
+								                                                        })
+								                                                        .then((blob) => {
+
+								                                                            const blobUrl =
+								                                                                window.URL.createObjectURL(
+								                                                                    blob
+								                                                                );
+
+								                                                            const link =
+								                                                                document.createElement(
+								                                                                    "a"
+								                                                                );
+
+								                                                            const safeName =
+								                                                                e.enclosure?.replace(
+								                                                                    /[^a-zA-Z0-9_-]/g,
+								                                                                    "_"
+								                                                                );
+
+								                                                            link.href =
+								                                                                blobUrl;
+
+								                                                            link.download =
+								                                                                `${safeName}_${e.fileId}.pdf`;
+
+								                                                            document.body.appendChild(
+								                                                                link
+								                                                            );
+
+								                                                            link.click();
+
+								                                                            link.remove();
+
+								                                                            window.URL.revokeObjectURL(
+								                                                                blobUrl
+								                                                            );
+								                                                        })
+								                                                        .catch((err) => {
+
+								                                                            console.error(
+								                                                                err
+								                                                            );
+
+								                                                            alert(
+								                                                                "Download failed"
+								                                                            );
+								                                                        });
+								                                                }}
+								                                            >
+								                                                Download
+								                                            </button>
+
+								                                            {/* REMOVE */}
+								                                            <button
+								                                                className="hover-red-btn"
+								                                                disabled={
+								                                                    getDisabled() ||
+								                                                    !e.fileId
+								                                                }
+								                                                onClick={() =>
+								                                                    handleRemoveEnclosureFile(
+								                                                        e
+								                                                    )
+								                                                }
+								                                            >
+								                                                Remove
+								                                            </button>
+
+								                                        </div>
+
+								                                    ) : (
+								                                        "---"
+								                                    )}
+
+								                                </td>
+
+								                                {/* Test Report */}
+								                                {index === 0 && (
+
+								                                    <td
+								                                        rowSpan={
+								                                            enclosuresData.length
+								                                        }
+								                                    >
+
+								                                        {rfiReportFilepath ? (
+
+								                                            <button
+								                                                type="button"
+								                                                className="hover-blue-btn"
+								                                                onClick={() => {
+
+								                                                    const downloadUrl =
+								                                                        `${API_BASE_URL}/rfi/DownloadPrev?filepath=${encodeURIComponent(
+								                                                            rfiReportFilepath
+								                                                        )}`;
+
+								                                                    const link =
+								                                                        document.createElement(
+								                                                            "a"
+								                                                        );
+
+								                                                    link.href =
+								                                                        downloadUrl;
+
+								                                                    document.body.appendChild(
+								                                                        link
+								                                                    );
+
+								                                                    link.click();
+
+								                                                    document.body.removeChild(
+								                                                        link
+								                                                    );
+								                                                }}
+								                                            >
+								                                                Download
+								                                            </button>
+
+								                                        ) : (
+								                                            "---"
+								                                        )}
+
+								                                    </td>
+
+								                                )}
+
+								                            </tr>
+								                        );
+								                    })}
+
+								                </tbody>
+
+								            </table>
+
+								        </div>
+								    </>
+								)}
 
 
-								<div className="measurements-section">
-								    <h3 className="section-title">Enclosures <span class="red">*</span></h3>
+								
 
-								    <table className="measurements-table">
-								        <thead>
-								            <tr>
-								                <th>RFI Description</th>
-								                <th>Enclosure</th>
-								                <th>Action</th>
-								                <th>Uploaded</th>
-								                <th>Test Report</th>
-								            </tr>
-								        </thead>
-								        <tbody>
-								            {enclosuresData.map((e, index) => {
-								                // Each row now already carries its own uploaded file inline (or null)
-								                const hasFile = !!e.filePath;
 
-								                const rfiReportFilepath = rfiData?.testReport || '';
 
-								                const stateKey = e.uniqueKey;
-								                const state = enclosureStates[stateKey];
+								{/* =========================================================
+								    SUPPORTING DOCUMENTS SECTION
+								========================================================= */}
 
+								<div className="supporting-documents-upload">
+
+								    {/* =====================================================
+								        TITLE
+								    ===================================================== */}
+
+								    <div className="supporting-documents-title">
+								        <label className="upload-label">
+								            Supporting Documents
+								        </label>
+								    </div>
+
+								    {/* =====================================================
+								        ADD / UPLOAD DOCUMENT
+								    ===================================================== */}
+
+								    <div className="supporting-documents-add-row">
+
+									<button
+									    type="button"
+									    className="supporting-document-add-btn"
+									    onClick={() => document.getElementById("supporting-pdf-input")?.click()}
+									    disabled={getDisabled()}
+									>
+									    <span className="supporting-document-add-icon">
+									        +
+									    </span>
+									    <span>
+									        Add Document
+									    </span>
+									</button>
+
+									<input
+									    id="supporting-pdf-input"
+									    type="file"
+									    accept="application/pdf,.pdf"
+									    style={{ display: "none" }}
+									    onChange={(e) => {
+									        const file = e.target.files?.[0];
+
+									        if (!file) return;
+
+									        // PDF validation
+									        const isPdf =
+									            file.type === "application/pdf" ||
+									            file.name.toLowerCase().endsWith(".pdf");
+
+									        if (!isPdf) {
+									            alert("Only PDF files are allowed.");
+									            e.target.value = "";
+									            return;
+									        }
+
+									        setSupportingDocs((prev) => [
+									            ...prev,
+									            {
+									                file,
+									                description: ""
+									            }
+									        ]);
+
+									        // Allow selecting the same file again later
+									        e.target.value = "";
+									    }}
+									/>
+
+								    </div>
+
+								    {/* =====================================================
+								        DOCUMENT LIST
+								    ===================================================== */}
+
+								    {(supportingFiles.length > 0 ||
+								        supportingDocs.length > 0) && (
+
+								        <ul className="supporting-documents-list">
+
+								            {/* =================================================
+								                BACKEND FILES
+								            ================================================= */}
+
+								            {supportingFiles.map((fileUrl, idx) => {
+
+								                /*
+								                 * Extract actual filename.
+								                 */
+
+								                const getActualFileName = (value) => {
+
+								                    if (!value) return "";
+
+								                    let decodedValue = value;
+
+								                    try {
+
+								                        decodedValue =
+								                            decodeURIComponent(value);
+
+								                    } catch (e) {
+
+								                        console.warn(
+								                            "Could not decode file URL:",
+								                            value
+								                        );
+
+								                    }
+
+								                    /*
+								                     * If value contains ?fileName=...
+								                     */
+
+								                    if (
+								                        decodedValue.includes(
+								                            "?fileName="
+								                        )
+								                    ) {
+
+								                        const queryPart =
+								                            decodedValue.split(
+								                                "?fileName="
+								                            )[1];
+
+								                        return queryPart.split("&")[0];
+
+								                    }
+
+								                    /*
+								                     * Normal URL/path
+								                     */
+
+								                    return decodedValue
+								                        .split("/")
+								                        .pop()
+								                        .split("?")[0];
+
+								                };
+
+								                const fileName =
+								                    getActualFileName(fileUrl);
+
+								                /*
+								                 * Uploaded role.
+								                 */
+
+								                const fileUploader =
+								                    supportingUploadedBy[idx];
+
+								                /*
+								                 * Current logged-in role.
+								                 */
+
+								                const currentUserRole =
+								                    inspectionAccessType === "ENGINEER"
+								                        ? "ENGG"
+								                        : "CON";
+
+								                /*
+								                 * Delete permission.
+								                 */
+
+								                const canDelete =
+								                    fileUploader === currentUserRole &&
+								                    !getDisabled();
+
+								                const encodedFileName =
+								                    encodeURIComponent(fileName);
+
+								                /*
+								                 * Download URL.
+								                 */
+
+								                const downloadUrl =
+								                    `${API_BASE_URL}/rfi/supporting-doc/download` +
+								                    `?rfiId=${rfiData.id}` +
+								                    `&fileName=${encodedFileName}`;
+
+								                /*
+								                 * View URL.
+								                 */
+
+								                const viewUrl =
+								                    `${API_BASE_URL}/rfi/supporting-docs` +
+								                    `?fileName=${encodedFileName}`;
+
+								                /*
+								                 * Delete URL.
+								                 */
+
+								                const deleteUrl =
+								                    `${API_BASE_URL}/rfi/inspection/${rfiData.id}/supporting-doc` +
+								                    `?fileName=${encodedFileName}` +
+								                    `&uploadedBy=${encodeURIComponent(
+								                        fileUploader || ""
+								                    )}`;
 
 								                return (
-								                    <tr key={stateKey}>
-								                        <td>{e.rfiDescription}</td>
-								                        <td>{e.enclosure}</td>
 
-														<td>
-														    {e.serverAction === "OPEN" && inspectionMode !== "OFFLINE" ? (
-														        <>
-														            <button
-														                className="hover-blue-btn"
-														                onClick={() => {
-														                    console.log("OPENING", e.uniqueKey);
-														                    setChecklistPopup({
-														                        ...e,
-														                        displayDescription: e.rfiDescription
-														                    });
-														                }}
-														            >
-														                {getDisabled() ? "View" : "Open"}
-														            </button>
+								                    <li
+								                        key={`backend-${idx}`}
+								                        className="supporting-document-item"
+								                    >
 
-														            <button
-														                className="hover-blue-btn"
-														                onClick={() => setUploadPopup(e)}
-														                disabled={getDisabled()}
-														            >
-														                Upload
-														            </button>
-														        </>
-														    ) : (
-														        <button
-														            className="hover-blue-btn"
-														            onClick={() => setUploadPopup(e)}
-														            disabled={getDisabled()}
-														        >
-														            Upload
-														        </button>
-														    )}
-														</td>
+								                        {/* =================================================
+								                            DOCUMENT NUMBER
+								                        ================================================= */}
 
-								                        {/* Download and Remove buttons */}
-								                        <td>
-														{hasFile ? (
-														    <div
-														        style={{
-														            display: "flex",
-														            gap: "5px",
-														            justifyContent: "center"
-														        }}
-														    >
+								                        <div className="supporting-document-number">
+								                            {idx + 1}
+								                        </div>
 
-														        {/* VIEW */}
-														        <button
-														            className="hover-blue-btn"
-														            onClick={() => {
-														                const url =
-														                    `${API_BASE_URL}/api/validation/previewFiles?filepath=${encodeURIComponent(
-														                        e.filePath
-														                    )}`;
+								                        {/* =================================================
+								                            DOCUMENT INFORMATION
+								                        ================================================= */}
 
-														                window.open(url, "_blank");
-														            }}
-														        >
-														            View
-														        </button>
+								                        <div className="supporting-document-info">
 
+								                            <span className="supporting-document-description">
 
-														        {/* DOWNLOAD */}
-														        <button
-														            className="hover-blue-btn"
-														            onClick={() => {
+								                                {supportingDescriptions[idx] ||
+								                                    fileName ||
+								                                    `File ${idx + 1}`}
 
-														                const url =
-														                    `${API_BASE_URL}/rfi/DownloadPrev?filepath=${encodeURIComponent(
-														                        e.filePath
-														                    )}`;
+								                            </span>
 
-														                fetch(url, {
-														                    method: "GET",
-														                    credentials: "include"
-														                })
-														                    .then((res) => {
-														                        if (!res.ok) {
-														                            throw new Error("Download failed");
-														                        }
+								                            <span
+								                                className={`supporting-document-uploader ${
+								                                    fileUploader === "ENGG"
+								                                        ? "engineer"
+								                                        : "contractor"
+								                                }`}
+								                            >
 
-														                        return res.blob();
-														                    })
-														                    .then((blob) => {
+								                                {fileUploader === "ENGG"
+								                                    ? "Engineer"
+								                                    : "Contractor"}
 
-														                        const blobUrl =
-														                            window.URL.createObjectURL(blob);
+								                            </span>
 
-														                        const link =
-														                            document.createElement("a");
+								                        </div>
 
-														                        const safeName =
-														                            e.enclosure?.replace(
-														                                /[^a-zA-Z0-9_-]/g,
-														                                "_"
-														                            );
+								                        {/* =================================================
+								                            ACTIONS
+								                        ================================================= */}
 
-														                        link.href = blobUrl;
+								                        <div className="supporting-document-actions">
 
-														                        link.download =
-														                            `${safeName}_${e.fileId}.pdf`;
+								                            {/* VIEW */}
 
-														                        document.body.appendChild(link);
+								                            <button
+								                                type="button"
+								                                className="hover-blue-btn"
+								                                onClick={() => {
 
-														                        link.click();
+								                                    window.open(
+								                                        viewUrl,
+								                                        "_blank"
+								                                    );
 
-														                        link.remove();
+								                                }}
+								                            >
+								                                View
+								                            </button>
 
-														                        window.URL.revokeObjectURL(blobUrl);
-														                    })
-														                    .catch((err) => {
-														                        console.error(err);
-														                        alert("Download failed");
-														                    });
-														            }}
-														        >
-														            Download
-														        </button>
+								                            {/* DOWNLOAD */}
 
+								                            <button
+								                                type="button"
+								                                className="hover-blue-btn"
+								                                onClick={async () => {
 
-														        {/* REMOVE */}
-																<button
-																    className="hover-red-btn"
-																    disabled={getDisabled() || !e.fileId}
-																    onClick={() => handleRemoveEnclosureFile(e)}
-																>
-																    Remove
-																</button>
+								                                    try {
 
-														    </div>
-														) : (
-														    "---"
-														)}
-								                        </td>
+								                                        const res =
+								                                            await fetch(
+								                                                downloadUrl,
+								                                                {
+								                                                    credentials:
+								                                                        "include"
+								                                                }
+								                                            );
 
-								                        {/* Test Report */}
-								                        {index === 0 && (
-								                            <td rowSpan={enclosuresData.length}>
-								                                {rfiReportFilepath ? (
-								                                    <button
-								                                        type="button"
-								                                        className="hover-blue-btn"
-								                                        onClick={() => {
-								                                            const downloadUrl = `${API_BASE_URL}/rfi/DownloadPrev?filepath=${encodeURIComponent(rfiReportFilepath)}`;
-								                                            const link = document.createElement("a");
-								                                            link.href = downloadUrl;
-								                                            document.body.appendChild(link);
-								                                            link.click();
-								                                            document.body.removeChild(link);
-								                                        }}
-								                                    >
-								                                        Download
-								                                    </button>
-								                                ) : (
-								                                    "---"
-								                                )}
-								                            </td>
-								                        )}
-								                    </tr>
+								                                        if (!res.ok) {
+
+								                                            throw new Error(
+								                                                `Download failed: ${res.status}`
+								                                            );
+
+								                                        }
+
+								                                        const blob =
+								                                            await res.blob();
+
+								                                        const blobUrl =
+								                                            window.URL.createObjectURL(
+								                                                blob
+								                                            );
+
+								                                        const link =
+								                                            document.createElement(
+								                                                "a"
+								                                            );
+
+								                                        link.href =
+								                                            blobUrl;
+
+								                                        link.download =
+								                                            fileName ||
+								                                            "supporting_document";
+
+								                                        document.body.appendChild(
+								                                            link
+								                                        );
+
+								                                        link.click();
+
+								                                        document.body.removeChild(
+								                                            link
+								                                        );
+
+								                                        window.URL.revokeObjectURL(
+								                                            blobUrl
+								                                        );
+
+								                                    } catch (err) {
+
+								                                        console.error(
+								                                            "Download failed:",
+								                                            err
+								                                        );
+
+								                                        alert(
+								                                            "Download failed"
+								                                        );
+
+								                                    }
+
+								                                }}
+								                            >
+								                                Download
+								                            </button>
+
+								                            {/* REMOVE */}
+
+								                            <button
+								                                type="button"
+								                                className="hover-red-btn"
+								                                disabled={!canDelete}
+								                                title={
+								                                    canDelete
+								                                        ? "Remove supporting document"
+								                                        : fileUploader !==
+								                                          currentUserRole
+								                                            ? `Only the ${
+								                                                  fileUploader ===
+								                                                  "ENGG"
+								                                                      ? "Engineer"
+								                                                      : "Contractor"
+								                                              } who uploaded this document can remove it`
+								                                            : "Document cannot be removed"
+								                                }
+								                                onClick={async () => {
+
+								                                    if (!canDelete) {
+								                                        return;
+								                                    }
+
+								                                    try {
+
+								                                        const res =
+								                                            await fetch(
+								                                                deleteUrl,
+								                                                {
+								                                                    method:
+								                                                        "DELETE",
+								                                                    credentials:
+								                                                        "include"
+								                                                }
+								                                            );
+
+								                                        if (!res.ok) {
+
+								                                            const errorText =
+								                                                await res.text();
+
+								                                            throw new Error(
+								                                                errorText ||
+								                                                    `Delete failed: ${res.status}`
+								                                            );
+
+								                                        }
+
+								                                        /*
+								                                         * Remove file.
+								                                         */
+
+								                                        setSupportingFiles(
+								                                            (prev) =>
+								                                                prev.filter(
+								                                                    (_, i) =>
+								                                                        i !== idx
+								                                                )
+								                                        );
+
+								                                        /*
+								                                         * Remove description.
+								                                         */
+
+								                                        setSupportingDescriptions(
+								                                            (prev) =>
+								                                                prev.filter(
+								                                                    (_, i) =>
+								                                                        i !== idx
+								                                                )
+								                                        );
+
+								                                        /*
+								                                         * Remove uploader.
+								                                         */
+
+								                                        setSupportingUploadedBy(
+								                                            (prev) =>
+								                                                prev.filter(
+								                                                    (_, i) =>
+								                                                        i !== idx
+								                                                )
+								                                        );
+
+								                                        alert(
+								                                            "File removed successfully!"
+								                                        );
+
+								                                    } catch (err) {
+
+								                                        console.error(
+								                                            "Failed to remove file:",
+								                                            err
+								                                        );
+
+								                                        alert(
+								                                            "Failed to remove file"
+								                                        );
+
+								                                    }
+
+								                                }}
+								                            >
+								                                Remove
+								                            </button>
+
+								                        </div>
+
+								                    </li>
+
 								                );
+
 								            })}
-								        </tbody>
-								    </table>
+
+								            {/* =================================================
+								                NEWLY UPLOADED FILES
+								            ================================================= */}
+
+								            {supportingDocs.map(
+								                (docObj, idx) => (
+
+								                    <li
+								                        key={`new-${idx}`}
+								                        className="supporting-document-item new-supporting-document"
+								                    >
+
+								                        {/* DOCUMENT NUMBER */}
+
+								                        <div className="supporting-document-number">
+								                            {supportingFiles.length + idx + 1}
+								                        </div>
+
+								                        {/* =================================================
+								                            DESCRIPTION
+								                        ================================================= */}
+
+								                        <div className="supporting-document-info">
+
+								                            <input
+								                                type="text"
+								                                className="supporting-document-description-input"
+								                                placeholder="Enter document description"
+								                                value={
+								                                    docObj.description
+								                                }
+								                                onChange={(e) => {
+
+								                                    const newDocs =
+								                                        [...supportingDocs];
+
+								                                    newDocs[idx] = {
+
+								                                        ...newDocs[idx],
+
+								                                        description:
+								                                            e.target.value
+
+								                                    };
+
+								                                    setSupportingDocs(
+								                                        newDocs
+								                                    );
+
+								                                }}
+								                            />
+
+								                        </div>
+
+								                        {/* =================================================
+								                            ACTIONS
+								                        ================================================= */}
+
+								                        <div className="supporting-document-actions">
+
+								                            {/* VIEW */}
+
+								                            <button
+								                                type="button"
+								                                className="hover-blue-btn"
+								                                onClick={() => {
+
+								                                    const blobUrl =
+								                                        URL.createObjectURL(
+								                                            docObj.file
+								                                        );
+
+								                                    window.open(
+								                                        blobUrl,
+								                                        "_blank"
+								                                    );
+
+								                                }}
+								                            >
+								                                View
+								                            </button>
+
+								                            {/* DOWNLOAD */}
+
+								                            <button
+								                                type="button"
+								                                className="hover-blue-btn"
+								                                onClick={() => {
+
+								                                    const blobUrl =
+								                                        URL.createObjectURL(
+								                                            docObj.file
+								                                        );
+
+								                                    const link =
+								                                        document.createElement(
+								                                            "a"
+								                                        );
+
+								                                    link.href =
+								                                        blobUrl;
+
+								                                    link.download =
+								                                        docObj.file.name ||
+								                                        "supporting_document";
+
+								                                    document.body.appendChild(
+								                                        link
+								                                    );
+
+								                                    link.click();
+
+								                                    document.body.removeChild(
+								                                        link
+								                                    );
+
+								                                    URL.revokeObjectURL(
+								                                        blobUrl
+								                                    );
+
+								                                }}
+								                            >
+								                                Download
+								                            </button>
+
+								                            {/* REMOVE */}
+
+								                            <button
+								                                type="button"
+								                                className="hover-red-btn"
+								                                disabled={getDisabled()}
+								                                onClick={() =>
+								                                    setSupportingDocs(
+								                                        (prev) =>
+								                                            prev.filter(
+								                                                (_, i) =>
+								                                                    i !== idx
+								                                            )
+								                                    )
+								                                }
+								                            >
+								                                Remove
+								                            </button>
+
+								                        </div>
+
+								                    </li>
+
+								                )
+								            )}
+
+								        </ul>
+
+								    )}
 								</div>
 
-
-
-									{/* Supporting Documents Section */}
-									<div
-									    className="supporting-documents-upload"
-									    style={{ marginTop: "20px" }}
-									>
-									    <label
-									        className="upload-label"
-									        style={{ fontWeight: "600" }}
-									    >
-									        Supporting Documents
-									    </label>
-
-									    {/* Upload button */}
-									    <button
-									        className="hover-blue-btn"
-									        style={{ marginLeft: "10px" }}
-									        onClick={() => setSupportingUploadPopup(true)}
-									        disabled={getDisabled()}
-									    >
-									        Upload
-									    </button>
-
-									    {/* Display files */}
-									    {(supportingFiles.length > 0 || supportingDocs.length > 0) && (
-									        <ul style={{ marginTop: "10px" }}>
-
-									            {/* =====================================================
-									                BACKEND FILES
-									                ===================================================== */}
-									            {supportingFiles.map((fileUrl, idx) => {
-
-									                /*
-									                 * Extract the actual filename.
-									                 *
-									                 * Handles:
-									                 *   RFI_33_supporting_docs_123.pdf
-									                 *
-									                 *   supporting-docs?fileName=RFI_33_supporting_docs_123.pdf
-									                 *
-									                 *   Full URLs containing fileName.
-									                 */
-									                const getActualFileName = (value) => {
-									                    if (!value) return "";
-
-									                    let decodedValue = value;
-
-									                    try {
-									                        decodedValue = decodeURIComponent(value);
-									                    } catch (e) {
-									                        console.warn(
-									                            "Could not decode file URL:",
-									                            value
-									                        );
-									                    }
-
-									                    // If value contains ?fileName=..., extract fileName
-									                    if (decodedValue.includes("?fileName=")) {
-									                        const queryPart =
-									                            decodedValue.split("?fileName=")[1];
-
-									                        // Remove any additional query parameters
-									                        return queryPart.split("&")[0];
-									                    }
-
-									                    // If it is a normal URL/path
-									                    return decodedValue
-									                        .split("/")
-									                        .pop()
-									                        .split("?")[0];
-									                };
-
-									                const fileName = getActualFileName(fileUrl);
-
-									                /*
-									                 * uploadedBy comes from the backend data:
-									                 *
-									                 * conSupDocs  -> CON
-									                 * enggSupDocs -> ENGG
-									                 */
-									                const fileUploader =
-									                    supportingUploadedBy[idx];
-
-									                /*
-									                 * Current logged-in inspection role.
-									                 */
-									                const currentUserRole =
-									                    inspectionAccessType === "ENGINEER"
-									                        ? "ENGG"
-									                        : "CON";
-
-									                /*
-									                 * A backend file can be deleted only when:
-									                 *
-									                 * 1. It belongs to the current user's role
-									                 * 2. Inspection is not disabled
-									                 */
-									                const canDelete =
-									                    fileUploader === currentUserRole &&
-									                    !getDisabled();
-
-									                console.log(
-									                    "Supporting document:",
-									                    {
-									                        idx,
-									                        fileName,
-									                        fileUploader,
-									                        currentUserRole,
-									                        canDelete
-									                    }
-									                );
-
-									                const encodedFileName =
-									                    encodeURIComponent(fileName);
-
-									                const downloadUrl =
-									                    `${API_BASE_URL}/rfi/supporting-doc/download` +
-									                    `?rfiId=${rfiData.id}` +
-									                    `&fileName=${encodedFileName}`;
-
-									                const viewUrl =
-									                    `${API_BASE_URL}/rfi/supporting-docs` +
-									                    `?fileName=${encodedFileName}`;
-
-									                /*
-									                 * IMPORTANT:
-									                 * Send uploadedBy while deleting so the backend
-									                 * can select the correct CON / ENGG inspection.
-									                 */
-									                const deleteUrl =
-									                    `${API_BASE_URL}/rfi/inspection/${rfiData.id}/supporting-doc` +
-									                    `?fileName=${encodedFileName}` +
-									                    `&uploadedBy=${encodeURIComponent(fileUploader || "")}`;
-
-									                return (
-									                    <li
-									                        key={`backend-${idx}`}
-									                        style={{
-									                            marginBottom: "10px"
-									                        }}
-									                    >
-
-									                        {/* =================================================
-									                            Description + Uploader
-									                            ================================================= */}
-									                        <span>
-									                            {supportingDescriptions[idx] ||
-									                                `File ${idx + 1}`}
-									                        </span>
-
-									                        <span
-									                            style={{
-									                                marginLeft: "8px",
-									                                fontSize: "12px",
-									                                color: "#666",
-									                                fontStyle: "italic"
-									                            }}
-									                        >
-									                            (
-									                            {fileUploader === "ENGG"
-									                                ? "Engineer"
-									                                : "Contractor"}
-									                            )
-									                        </span>
-
-									                        {/* =================================================
-									                            VIEW
-									                            ================================================= */}
-									                        <button
-									                            className="hover-blue-btn"
-									                            style={{
-									                                marginLeft: "10px"
-									                            }}
-									                            onClick={() => {
-									                                console.log(
-									                                    "Opening file:",
-									                                    fileName
-									                                );
-
-									                                console.log(
-									                                    "View URL:",
-									                                    viewUrl
-									                                );
-
-									                                window.open(
-									                                    viewUrl,
-									                                    "_blank"
-									                                );
-									                            }}
-									                        >
-									                            View
-									                        </button>
-
-									                        {/* =================================================
-									                            DOWNLOAD
-									                            ================================================= */}
-									                        <button
-									                            className="hover-blue-btn"
-									                            style={{
-									                                marginLeft: "8px"
-									                            }}
-									                            onClick={async () => {
-									                                try {
-									                                    console.log(
-									                                        "Downloading file:",
-									                                        fileName
-									                                    );
-
-									                                    console.log(
-									                                        "Download URL:",
-									                                        downloadUrl
-									                                    );
-
-									                                    const res = await fetch(
-									                                        downloadUrl,
-									                                        {
-									                                            credentials: "include"
-									                                        }
-									                                    );
-
-									                                    if (!res.ok) {
-									                                        throw new Error(
-									                                            `Download failed: ${res.status}`
-									                                        );
-									                                    }
-
-									                                    const blob =
-									                                        await res.blob();
-
-									                                    const blobUrl =
-									                                        window.URL.createObjectURL(
-									                                            blob
-									                                        );
-
-									                                    const link =
-									                                        document.createElement(
-									                                            "a"
-									                                        );
-
-									                                    link.href = blobUrl;
-
-									                                    link.download =
-									                                        fileName ||
-									                                        "supporting_document";
-
-									                                    document.body.appendChild(
-									                                        link
-									                                    );
-
-									                                    link.click();
-
-									                                    document.body.removeChild(
-									                                        link
-									                                    );
-
-									                                    window.URL.revokeObjectURL(
-									                                        blobUrl
-									                                    );
-
-									                                } catch (err) {
-									                                    console.error(
-									                                        "Download failed:",
-									                                        err
-									                                    );
-
-									                                    alert(
-									                                        "Download failed"
-									                                    );
-									                                }
-									                            }}
-									                        >
-									                            Download
-									                        </button>
-
-									                        {/* =================================================
-									                            REMOVE
-									                            ================================================= */}
-									                        <button
-									                            className="hover-red-btn"
-									                            disabled={!canDelete}
-									                            style={{
-									                                marginLeft: "8px"
-									                            }}
-									                            title={
-									                                canDelete
-									                                    ? "Remove supporting document"
-									                                    : fileUploader !==
-									                                      currentUserRole
-									                                    ? `Only the ${
-									                                          fileUploader === "ENGG"
-									                                              ? "Engineer"
-									                                              : "Contractor"
-									                                      } who uploaded this document can remove it`
-									                                    : "Document cannot be removed"
-									                            }
-									                            onClick={async () => {
-
-									                                /*
-									                                 * Extra frontend protection.
-									                                 */
-									                                if (!canDelete) {
-									                                    return;
-									                                }
-
-									                                try {
-									                                    console.log(
-									                                        "Removing file:",
-									                                        fileName
-									                                    );
-
-									                                    console.log(
-									                                        "Uploaded By:",
-									                                        fileUploader
-									                                    );
-
-									                                    console.log(
-									                                        "Delete URL:",
-									                                        deleteUrl
-									                                    );
-
-									                                    const res = await fetch(
-									                                        deleteUrl,
-									                                        {
-									                                            method: "DELETE",
-									                                            credentials: "include"
-									                                        }
-									                                    );
-
-									                                    if (!res.ok) {
-									                                        const errorText =
-									                                            await res.text();
-
-									                                        console.error(
-									                                            "Delete failed:",
-									                                            res.status,
-									                                            errorText
-									                                        );
-
-									                                        throw new Error(
-									                                            errorText ||
-									                                                `Delete failed: ${res.status}`
-									                                        );
-									                                    }
-
-									                                    /*
-									                                     * Remove file from UI.
-									                                     */
-									                                    setSupportingFiles(
-									                                        prev =>
-									                                            prev.filter(
-									                                                (_, i) =>
-									                                                    i !== idx
-									                                            )
-									                                    );
-
-									                                    /*
-									                                     * Remove matching description.
-									                                     */
-									                                    setSupportingDescriptions(
-									                                        prev =>
-									                                            prev.filter(
-									                                                (_, i) =>
-									                                                    i !== idx
-									                                            )
-									                                    );
-
-									                                    /*
-									                                     * Remove matching uploader.
-									                                     */
-									                                    setSupportingUploadedBy(
-									                                        prev =>
-									                                            prev.filter(
-									                                                (_, i) =>
-									                                                    i !== idx
-									                                            )
-									                                    );
-
-									                                    alert(
-									                                        "File removed successfully!"
-									                                    );
-
-									                                } catch (err) {
-									                                    console.error(
-									                                        "Failed to remove file:",
-									                                        err
-									                                    );
-
-									                                    alert(
-									                                        "Failed to remove file"
-									                                    );
-									                                }
-									                            }}
-									                        >
-									                            Remove
-									                        </button>
-									                    </li>
-									                );
-									            })}
-
-									            {/* =====================================================
-									                NEWLY UPLOADED FILES
-									                ===================================================== */}
-									            {supportingDocs.map((docObj, idx) => (
-									                <li
-									                    key={`new-${idx}`}
-									                    style={{
-									                        marginBottom: "10px"
-									                    }}
-									                >
-
-									                    {/* Description */}
-									                    <input
-									                        type="text"
-									                        placeholder="Enter description"
-									                        value={docObj.description}
-									                        onChange={(e) => {
-									                            const newDocs =
-									                                [...supportingDocs];
-
-									                            newDocs[idx] = {
-									                                ...newDocs[idx],
-									                                description:
-									                                    e.target.value
-									                            };
-
-									                            setSupportingDocs(
-									                                newDocs
-									                            );
-									                        }}
-									                        style={{
-									                            marginRight: "10px",
-									                            width: "250px"
-									                        }}
-									                    />
-
-									                    {/* =================================================
-									                        VIEW
-									                        ================================================= */}
-									                    <button
-									                        className="hover-blue-btn"
-									                        style={{
-									                            marginRight: "8px"
-									                        }}
-									                        onClick={() => {
-									                            const blobUrl =
-									                                URL.createObjectURL(
-									                                    docObj.file
-									                                );
-
-									                            window.open(
-									                                blobUrl,
-									                                "_blank"
-									                            );
-									                        }}
-									                    >
-									                        View
-									                    </button>
-
-									                    {/* =================================================
-									                        DOWNLOAD
-									                        ================================================= */}
-									                    <button
-									                        className="hover-blue-btn"
-									                        style={{
-									                            marginRight: "8px"
-									                        }}
-									                        onClick={() => {
-									                            const blobUrl =
-									                                URL.createObjectURL(
-									                                    docObj.file
-									                                );
-
-									                            const link =
-									                                document.createElement(
-									                                    "a"
-									                                );
-
-									                            link.href = blobUrl;
-
-									                            link.download =
-									                                docObj.file.name ||
-									                                "supporting_document";
-
-									                            document.body.appendChild(
-									                                link
-									                            );
-
-									                            link.click();
-
-									                            document.body.removeChild(
-									                                link
-									                            );
-
-									                            URL.revokeObjectURL(
-									                                blobUrl
-									                            );
-									                        }}
-									                    >
-									                        Download
-									                    </button>
-
-									                    {/* =================================================
-									                        REMOVE NEW FILE
-									                        ================================================= */}
-									                    <button
-									                        className="hover-red-btn"
-									                        disabled={getDisabled()}
-									                        onClick={() =>
-									                            setSupportingDocs(
-									                                prev =>
-									                                    prev.filter(
-									                                        (_, i) =>
-									                                            i !== idx
-									                                    )
-									                            )
-									                        }
-									                    >
-									                        Remove
-									                    </button>
-									                </li>
-									            ))}
-									        </ul>
-									    )}
-
-									    {/* =========================================================
-									        UPLOAD POPUP
-									        ========================================================= */}
-									    {supportingUploadPopup && (
-									        <UploadPopup
-									            onClose={() =>
-									                setSupportingUploadPopup(false)
-									            }
-									            onSubmit={(file) => {
-									                setSupportingDocs(
-									                    prev => [
-									                        ...prev,
-									                        {
-									                            file,
-									                            description: ""
-									                        }
-									                    ]
-									                );
-
-									                setSupportingUploadPopup(false);
-									            }}
-									        />
-									    )}
-									</div>
 
 									{String(isRfiRequired ?? "").toUpperCase() !== "NO" && (
 									    <div className="enclosure-comments">
@@ -9663,7 +9960,10 @@ const handleSubmitInspection = async () => {
 									onCancel={() => setShowCamera(false)}
 								/>
 							</div>
-						)}{submitModal.open && (
+						)}
+						
+						
+						{submitModal.open && (
 							<div style={{
 								position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)",
 								display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000
@@ -9679,50 +9979,38 @@ const handleSubmitInspection = async () => {
 												Please do not close or refresh this window until submission completes.
 											</p>
 											<div className="submission-steps">
-
-											    {submitModal.steps.map((s, index) => (
-
+											    {(
+											        String(isRfiRequired ?? "").trim().toLowerCase() === "no"
+											            ? submitModal.steps.filter((s) => s.key !== "stamp")
+											            : submitModal.steps
+											    ).map((s, index, steps) => (
 											        <div
 											            key={s.key}
 											            className={`step-item ${s.status}`}
 											        >
-
-											            {index !== submitModal.steps.length - 1 && (
+											            {index !== steps.length - 1 && (
 											                <div className="step-line"></div>
 											            )}
 
 											            <div className="step-icon">
-
 											                {s.status === "done" && "✓"}
-
 											                {s.status === "error" && "✕"}
-
 											            </div>
 
 											            <div className="step-text">
-
 											                <div className="step-title">
 											                    {s.label}
 											                </div>
 
 											                <div className="step-status">
-
 											                    {s.status === "done" && "Completed"}
-
 											                    {s.status === "active" && "Processing..."}
-
 											                    {s.status === "pending" && "Waiting"}
-
 											                    {s.status === "error" && "Failed"}
-
 											                </div>
-
 											            </div>
-
 											        </div>
-
 											    ))}
-
 											</div>
 										</>
 									)}

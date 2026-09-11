@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.swr.swrbackend.rfi.constants.ESignStatus;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.repository.RFIRepository;
 
@@ -287,38 +288,65 @@ public class PdfUploadController {
     public ResponseEntity<String> uploadPdfEngineer(
 
             @RequestParam("inspectionStatus") String inspectionStatus,
+
             @RequestParam("engineerRemarks") String engRemarks,
+
             @RequestParam("pdf") MultipartFile pdfFile,
+
             @RequestParam("rfiId") String rfiId
 
     ) throws IOException {
 
+        // =========================================================
+        // VALIDATE PDF
+        // =========================================================
+
         if (pdfFile == null || pdfFile.isEmpty()) {
+
             return ResponseEntity
                     .badRequest()
                     .body("Generated PDF is empty.");
         }
 
+
+        // =========================================================
+        // PARSE RFI ID
+        // =========================================================
+
         Long longRfiId;
 
         try {
+
             longRfiId = Long.parseLong(rfiId);
+
         } catch (NumberFormatException e) {
+
             return ResponseEntity
                     .badRequest()
                     .body("Invalid RFI ID: " + rfiId);
         }
 
+
+        // =========================================================
+        // FIND RFI
+        // =========================================================
+
         Optional<RFI> rfiOpt =
                 rfiRepository.findById(longRfiId);
 
         if (rfiOpt.isEmpty()) {
+
             return ResponseEntity
                     .badRequest()
                     .body("RFI Not Found!");
         }
 
         RFI rfi = rfiOpt.get();
+
+
+        // =========================================================
+        // CHECK RFI REQUIRED
+        // =========================================================
 
         String rfiRequired = rfi.getRfiRequired();
 
@@ -329,19 +357,34 @@ public class PdfUploadController {
                                 : ""
                 );
 
+
+        // =========================================================
+        // CREATE PDF DIRECTORY
+        // =========================================================
+
         File pdfDir = new File(pdfStoragePath);
 
         if (!pdfDir.exists() && !pdfDir.mkdirs()) {
+
             return ResponseEntity
                     .status(500)
-                    .body("Unable to create PDF storage directory.");
+                    .body(
+                            "Unable to create PDF storage directory."
+                    );
         }
 
-        /*
-         * Only explicit NO is direct Engineer submission.
-         * YES / NULL / EMPTY / OTHER use Contractor flow.
-         */
+
+        // =========================================================
+        // DIRECT ENGINEER SUBMISSION
+        //
+        // RFI REQUIRED = NO
+        // =========================================================
+
         if (directEngineerSubmission) {
+
+            // -----------------------------------------------------
+            // GENERATE TRANSACTION ID
+            // -----------------------------------------------------
 
             long timestamp =
                     System.currentTimeMillis();
@@ -357,33 +400,40 @@ public class PdfUploadController {
                                     randomSuffix
                             );
 
-            int updatedRows =
-                    rfiRepository.updateTxnId(
-                            longRfiId,
-                            txnId
-                    );
 
-            if (updatedRows == 0) {
-                return ResponseEntity
-                        .status(500)
-                        .body(
-                                "Unable to save Transaction ID for RFI."
-                        );
-            }
+            // -----------------------------------------------------
+            // CREATE FINAL ENGINEER PDF
+            //
+            // REQUIRED NAME:
+            //
+            // signed_engineer_<txnId>.pdf
+            //
+            // Example:
+            // signed_engineer_1789112682400160.pdf
+            // -----------------------------------------------------
 
-            rfi.setTxn_id(txnId);
+            String engineerFileName =
+                    "signed_engineer_" +
+                            txnId +
+                            ".pdf";
 
             File finalPdf =
                     new File(
                             pdfDir,
-                            "signed_" +
-                                    txnId +
-                                    "_temp.pdf"
+                            engineerFileName
                     );
 
+
+            // -----------------------------------------------------
+            // SAVE PDF FILE
+            // -----------------------------------------------------
+
             try {
+
                 pdfFile.transferTo(finalPdf);
+
             } catch (Exception e) {
+
                 return ResponseEntity
                         .status(500)
                         .body(
@@ -392,19 +442,100 @@ public class PdfUploadController {
                         );
             }
 
+
+            // -----------------------------------------------------
+            // SAVE TRANSACTION + E-SIGN DETAILS
+            //
+            // IMPORTANT:
+            // Store ONLY the file name in DB.
+            //
+            // NOT:
+            // finalPdf.getAbsolutePath()
+            //
+            // YES:
+            // engineerFileName
+            // -----------------------------------------------------
+
+            int updatedRows =
+                    rfiRepository.updateTxnIdAndESignDetails(
+                            longRfiId,
+                            txnId,
+                            ESignStatus.ENGG_SUCCESS,
+                            engineerFileName
+                    );
+
+
+            // -----------------------------------------------------
+            // CHECK DATABASE UPDATE
+            // -----------------------------------------------------
+
+            if (updatedRows == 0) {
+
+                // Cleanup PDF because DB update failed
+                if (finalPdf.exists()) {
+
+                    finalPdf.delete();
+                }
+
+                return ResponseEntity
+                        .status(500)
+                        .body(
+                                "Unable to save Transaction ID and Engineer PDF details for RFI."
+                        );
+            }
+
+
+            // -----------------------------------------------------
+            // UPDATE ENTITY OBJECT
+            //
+            // IMPORTANT:
+            // Store ONLY file name.
+            // -----------------------------------------------------
+
+            rfi.setTxn_id(txnId);
+
+            rfi.setEStatus(
+                    ESignStatus.ENGG_SUCCESS
+            );
+
+            rfi.setESignedFilePath(
+                    engineerFileName
+            );
+
+
+            // -----------------------------------------------------
+            // DIRECT ENGINEER SUBMISSION SUCCESS
+            // -----------------------------------------------------
+
             return ResponseEntity.ok(
+
                     "Engineer PDF uploaded successfully: "
-                            + finalPdf.getAbsolutePath()
+                            + engineerFileName
             );
         }
+
+
+        // =========================================================
+        // RFI REQUIRED = YES
+        // =========================================================
 
         String txnId = rfi.getTxn_id();
 
         if (txnId == null || txnId.isBlank()) {
+
             return ResponseEntity
                     .badRequest()
-                    .body("Transaction ID not found for RFI.");
+                    .body(
+                            "Transaction ID not found for RFI."
+                    );
         }
+
+
+        // =========================================================
+        // TEMP ENGINEER PDF
+        //
+        // ONLY FOR RFI REQUIRED = YES
+        // =========================================================
 
         File finalPdf =
                 new File(
@@ -413,6 +544,11 @@ public class PdfUploadController {
                                 txnId +
                                 "_temp.pdf"
                 );
+
+
+        // =========================================================
+        // CONTRACTOR SIGNED PDF
+        // =========================================================
 
         File contractorPdf =
                 new File(
@@ -423,10 +559,18 @@ public class PdfUploadController {
                 );
 
         if (!contractorPdf.exists()) {
+
             return ResponseEntity
                     .badRequest()
-                    .body("Contractor signed PDF not found!");
+                    .body(
+                            "Contractor signed PDF not found!"
+                    );
         }
+
+
+        // =========================================================
+        // ENGINEER SUBMISSION DATE/TIME
+        // =========================================================
 
         String engineerSubmittedOn =
                 LocalDateTime.now()
@@ -436,7 +580,13 @@ public class PdfUploadController {
                                 )
                         );
 
+
+        // =========================================================
+        // LOAD CONTRACTOR + ENGINEER PDFs
+        // =========================================================
+
         try (
+
                 PDDocument contractorDoc =
                         PDDocument.load(contractorPdf);
 
@@ -447,7 +597,12 @@ public class PdfUploadController {
 
                 PDDocument newDoc =
                         new PDDocument()
+
         ) {
+
+            // =====================================================
+            // IMPORT FIRST PAGE FROM CONTRACTOR PDF
+            // =====================================================
 
             PDPage firstPage =
                     contractorDoc.getPage(0);
@@ -455,13 +610,24 @@ public class PdfUploadController {
             PDPage importedPage =
                     newDoc.importPage(firstPage);
 
+
+            // =====================================================
+            // PAGE DIMENSIONS
+            // =====================================================
+
             float pageHeight =
                     importedPage
                             .getMediaBox()
                             .getHeight();
 
             float x = 465;
+
             float y = pageHeight - 225;
+
+
+            // =====================================================
+            // FONTS
+            // =====================================================
 
             PDFont tickFont =
                     PDType1Font.HELVETICA_BOLD;
@@ -469,7 +635,13 @@ public class PdfUploadController {
             PDFont remarkFont =
                     PDType1Font.HELVETICA;
 
+
+            // =====================================================
+            // ADD ENGINEER DETAILS TO FIRST PAGE
+            // =====================================================
+
             try (
+
                     PDPageContentStream content =
                             new PDPageContentStream(
                                     newDoc,
@@ -478,7 +650,12 @@ public class PdfUploadController {
                                     true,
                                     true
                             )
+
             ) {
+
+                // -------------------------------------------------
+                // COORDINATES
+                // -------------------------------------------------
 
                 Map<String, float[]> coords =
                         new HashMap<>();
@@ -498,10 +675,16 @@ public class PdfUploadController {
                         new float[]{53, 299}
                 );
 
+
+                // -------------------------------------------------
+                // DRAW ACCEPTED / REJECTED
+                // -------------------------------------------------
+
                 content.setFont(
                         tickFont,
                         12
                 );
+
 
                 if (
                         "Accepted".equalsIgnoreCase(
@@ -534,6 +717,11 @@ public class PdfUploadController {
                     );
                 }
 
+
+                // -------------------------------------------------
+                // ENGINEER SUBMITTED DATE
+                // -------------------------------------------------
+
                 content.setFont(
                         remarkFont,
                         10
@@ -551,6 +739,11 @@ public class PdfUploadController {
                 );
 
                 content.endText();
+
+
+                // -------------------------------------------------
+                // ENGINEER REMARKS
+                // -------------------------------------------------
 
                 if (
                         engRemarks != null
@@ -572,6 +765,7 @@ public class PdfUploadController {
                             remarkPos[1];
 
                     float maxWidth = 480;
+
                     float lineHeight = 12;
 
                     List<String> lines =
@@ -581,6 +775,7 @@ public class PdfUploadController {
                                     remarkFont,
                                     10
                             );
+
 
                     for (String line : lines) {
 
@@ -600,6 +795,11 @@ public class PdfUploadController {
                 }
             }
 
+
+            // =====================================================
+            // IMPORT REMAINING ENGINEER PDF PAGES
+            // =====================================================
+
             for (
                     int i = 1;
                     i < engineerDoc.getNumberOfPages();
@@ -611,6 +811,13 @@ public class PdfUploadController {
 
                 newDoc.importPage(page);
             }
+
+
+            // =====================================================
+            // SAVE TEMP PDF
+            //
+            // ONLY RFI REQUIRED = YES
+            // =====================================================
 
             newDoc.save(finalPdf);
 
@@ -624,12 +831,17 @@ public class PdfUploadController {
                     );
         }
 
+
+        // =========================================================
+        // SUCCESS
+        // =========================================================
+
         return ResponseEntity.ok(
-                "Engineer signed PDF saved successfully: "
-                        + finalPdf.getAbsolutePath()
+
+                "Engineer PDF saved successfully: "
+                        + finalPdf.getName()
         );
     }
-
 
   
 }

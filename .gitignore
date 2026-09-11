@@ -1,3 +1,4 @@
+
 *.class
 .cache
 .bin
@@ -5,3 +6,6 @@
 /bin/
 .history
 /.claude
+
+local-rdso-storage/
+*.tmp

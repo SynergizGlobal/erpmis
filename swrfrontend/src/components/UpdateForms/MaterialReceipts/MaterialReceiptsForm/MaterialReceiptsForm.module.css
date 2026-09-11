@@ -484,7 +484,7 @@
 
 .documentRow {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) 76px;
+  grid-template-columns: 40px minmax(0, 1fr) 112px;
   align-items: center;
   gap: 14px;
   min-height: 68px;
@@ -540,7 +540,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 9px;
-  width: 76px;
+  width: 112px;
   flex-shrink: 0;
 }
 
@@ -578,6 +578,12 @@
 
 .uploadDocumentButton:hover {
   color: var(--accent-blue);
+}
+
+.documentActionDisabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  pointer-events: none;
 }
 
 .removeDocumentButton {
@@ -682,7 +688,7 @@
   }
 
   .documentRow {
-    grid-template-columns: 30px minmax(0, 1fr) 68px;
+    grid-template-columns: 30px minmax(0, 1fr) 100px;
     gap: 10px;
     min-height: 64px;
     padding: 9px 12px;
@@ -693,7 +699,7 @@
   }
 
   .documentActions {
-    width: 68px;
+    width: 100px;
   }
 }
 

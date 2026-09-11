@@ -1,7 +1,17 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient
+} from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import { format, isValid, parse } from "date-fns";
 import {
@@ -23,6 +33,17 @@ import {
   getMaterialReceiptDetailsErrorStatus,
   getMaterialReceiptDetailsQueryKey
 } from "../materialReceiptDetails.query";
+
+
+const ENGINEER_REVIEW_ACTION = {
+  FINALIZE: "FINALIZE"
+};
+
+const ENGINEER_ITEM_DECISION_API_VALUE = {
+  Accepted: "ACCEPTED",
+  "Partially Accepted": "PARTIALLY_ACCEPTED",
+  Rejected: "REJECTED"
+};
 
 const createEmptyMaterialRow = () => ({
   itemId: null,
@@ -48,6 +69,11 @@ const FORM_MODE = {
   UNAVAILABLE: "UNAVAILABLE"
 };
 
+const RECEIPT_STATUS = {
+  DRAFT: "DRAFT",
+  PENDING_REVIEW: "PENDING_REVIEW"
+};
+
 const CONTRACTOR_EDITABLE_STATUSES = new Set([
   "Pending",
   "Rejected",
@@ -61,16 +87,58 @@ const ENGINEER_DECISIONS = [
   "Rejected"
 ];
 
+const buildEngineerDecisionRequest = ({
+  receipt,
+  formData
+}) => {
+  const receiptId = toNullableString(receipt?.receiptId);
+
+  if (!receiptId) {
+    throw new Error(
+      "Receipt details are unavailable. Reopen the receipt."
+    );
+  }
+
+  const items = formData.materialRows.map((row) => {
+    const itemDecision =
+      ENGINEER_ITEM_DECISION_API_VALUE[
+        row.engineerDecision
+      ];
+
+    if (row.itemId == null) {
+      throw new Error(
+        "A receipt item is missing its item ID. Reopen the receipt."
+      );
+    }
+
+
+    return {
+      itemId: row.itemId,
+      verifiedQuantity :  Number(row.verifiedQuantity),
+      engineerItemRemarks: toNullableString(
+        row.engineerRemarks
+      ),
+      itemDecision
+    };
+  });
+
+  return {
+    receiptId,
+    action: ENGINEER_REVIEW_ACTION.FINALIZE,
+    remarks: toNullableString(
+      formData.engineerOverallRemarks
+    ),
+    items
+  };
+};
+
 const normalizeReceiptStatus = (status) => {
   const normalizedStatus = String(status ?? "")
     .trim()
     .toUpperCase()
     .replaceAll("_", " ");
 
-  if (
-    normalizedStatus === "SUBMITTED" ||
-    normalizedStatus === "PENDING REVIEW"
-  ) {
+  if (normalizedStatus === "PENDING REVIEW") {
     return "Pending";
   }
 
@@ -78,6 +146,44 @@ const normalizeReceiptStatus = (status) => {
     .toLowerCase()
     .replace(/\b\w/g, (character) => character.toUpperCase());
 };
+
+const normalizeDocumentType = (value) =>
+  String(value ?? "").trim().toLowerCase();
+
+const createPersistedDocument = (document) => {
+  const documentName =
+    document.docType ?? document.fileName ?? "Document";
+
+  return {
+    id: `existing:${document.docId}`,
+    documentId: `existing:${document.docId}`,
+    checklistDocumentId: null,
+    docId: document.docId,
+    name: documentName,
+    persistedDocType: documentName,
+    fileName: document.fileName ?? "",
+    downloadUrl: document.downloadUrl ?? "",
+    mandatory: false,
+    checklist: false,
+    file: null,
+    existing: true
+  };
+};
+
+const createChecklistDocument = (item, previousDocument = null) => ({
+  id: `checklist:${item.documentId}`,
+  documentId: item.documentId,
+  checklistDocumentId: item.documentId,
+  docId: null,
+  name: String(item.documentName ?? "").trim(),
+  persistedDocType: "",
+  fileName: "",
+  downloadUrl: "",
+  mandatory: Boolean(item.mandatory),
+  checklist: true,
+  file: previousDocument?.file ?? null,
+  existing: false
+});
 
 const normalizeEngineerDecision = (decision) => {
   const normalizedDecision = normalizeReceiptStatus(decision);
@@ -169,22 +275,7 @@ const buildFormDefaults = (receipt = null) => {
             engineerRemarks: item.engineerItemRemarks ?? ""
           }))
         : [createEmptyMaterialRow()],
-    documents: documents.map((document, index) => {
-      const documentId = document.docId ?? `receipt-document-${index}`;
-
-      return {
-        id: documentId,
-        documentId,
-        docId: document.docId ?? null,
-        name: document.docType ?? document.fileName ?? "Document",
-        fileName: document.fileName ?? "",
-        downloadUrl: document.downloadUrl ?? "",
-        mandatory: false,
-        checklist: true,
-        file: null,
-        existing: true
-      };
-    }),
+    documents: documents.map(createPersistedDocument),
     engineerOverallRemarks: receipt?.engineerRemarks ?? ""
   };
 };
@@ -319,18 +410,25 @@ const toNullableString = (value) => {
   return normalizedValue || null;
 };
 
-const buildMaterialReceiptRequest = (formData, status) => {
-  const uploadedDocuments = (formData.documents ?? []).filter(
-    (document) => document.file
-  );
+const parseSectionId = (value) => {
+  const sectionId = Number.parseInt(String(value), 10);
+  return Number.isFinite(sectionId) ? sectionId : null;
+};
 
-  const items = (formData.materialRows ?? [])
+const hasSelectedFile = (document) =>
+  typeof File === "undefined"
+    ? Boolean(document.file)
+    : document.file instanceof File;
+
+const buildCompleteItemRequest = (materialRows = []) =>
+  materialRows
     .filter((row) => toNullableString(row.materialCode))
     .map((row) => {
       const quantityText = String(row.quantity ?? "").trim();
       const quantity = Number(quantityText);
 
       return {
+        itemId: row.itemId ?? null,
         materialCode: toNullableString(row.materialCode),
         gradeSpec: toNullableString(row.specification),
         sizeType: toNullableString(row.size),
@@ -340,37 +438,124 @@ const buildMaterialReceiptRequest = (formData, status) => {
         remarks: toNullableString(row.remarks)
       };
     });
+
+const buildDocumentRequest = (documents = []) => {
+  const payloadDocuments = [];
+  const files = [];
+
+  documents.forEach((document) => {
+    const isPersisted = document.docId != null;
+    const hasNewFile = hasSelectedFile(document);
+
+    if (!isPersisted && !hasNewFile) {
+      return;
+    }
+
+    payloadDocuments.push({
+      docId: isPersisted ? document.docId : null,
+      itemId: null,
+      docType: toNullableString(
+        isPersisted
+          ? document.persistedDocType || document.name
+          : document.name
+      ),
+      filePath: null,
+      mandatory: Boolean(document.mandatory),
+      hasNewFile
+    });
+
+    if (hasNewFile) {
+      files.push(document.file);
+    }
+  });
+
+  const expectedFileCount = payloadDocuments.filter(
+    (document) => document.docId == null || document.hasNewFile
+  ).length;
+
+  if (expectedFileCount !== files.length) {
+    throw new Error("Document files could not be mapped correctly.");
+  }
+
+  return { documents: payloadDocuments, files };
+};
+
+const buildMaterialReceiptRequest = (
+  formData,
+  status,
+  { isEdit = false, receipt = null } = {}
+) => {
+  const sectionId = parseSectionId(
+    isEdit ? receipt?.sectionId : formData.section
+  );
+
+  if (sectionId == null) {
+    throw new Error("Select a valid section.");
+  }
+
+  const receiptId = isEdit ? toNullableString(receipt?.receiptId) : null;
+  const projectId = toNullableString(
+    isEdit ? receipt?.projectId : formData.project
+  );
+  const contractId = toNullableString(
+    isEdit ? receipt?.contractId : formData.contract
+  );
+
+  if (isEdit && !receiptId) {
+    throw new Error("Receipt details are unavailable. Reopen the receipt.");
+  }
+
+  if (!projectId || !contractId) {
+    throw new Error("Project and contract are required.");
+  }
+
+  const documentRequest = buildDocumentRequest(formData.documents ?? []);
+
   return {
     payload: {
-      receiptId: null,
-      projectId: toNullableString(formData.project),
-      sectionId: formData.section ? parseInt(formData.section) : null,
-      contractId: toNullableString(formData.contract),
+      receiptId,
+      projectId,
+      sectionId,
+      contractId,
       vehicleChallanNo: toNullableString(formData.vehicleChallanNo),
       sourceSupplier: toNullableString(formData.supplier),
       batchLotNo: toNullableString(formData.batchLotNo),
       invoiceNo: toNullableString(formData.invoiceNo),
-      placeChainage: null,
+      placeChainage: isEdit
+        ? toNullableString(receipt?.placeChainage)
+        : null,
       remarks: toNullableString(formData.remarks),
       deliveryDate: toNullableString(formData.dateOfDelivery),
       status,
-      items,
-      documents: uploadedDocuments.map((document) => ({
-        itemId: null,
-        docType: toNullableString(document.name),
-        filePath: null,
-        mandatory: Boolean(document.mandatory)
-      }))
+      items: buildCompleteItemRequest(formData.materialRows ?? []),
+      documents: documentRequest.documents
     },
-    files: uploadedDocuments.map((document) => document.file)
+    files: documentRequest.files
   };
 };
 
-const normalizeDocuments = (data, previousDocuments) => {
-  const previousDocumentsById = new Map(
-    previousDocuments.map((document) => [String(document.documentId), document])
+const mergeChecklistDocuments = (data, previousDocuments = []) => {
+  const persistedDocuments = previousDocuments
+    .filter((document) => document.docId != null)
+    .map((document) => ({
+      ...document,
+      id: `existing:${document.docId}`,
+      documentId: `existing:${document.docId}`,
+      checklistDocumentId: null,
+      persistedDocType: document.persistedDocType || document.name,
+      mandatory: false,
+      checklist: false,
+      existing: true
+    }));
+  const pendingDocumentsByChecklistId = new Map(
+    previousDocuments
+      .filter(
+        (document) =>
+          document.docId == null && document.checklistDocumentId != null
+      )
+      .map((document) => [String(document.checklistDocumentId), document])
   );
-  const documentsById = new Map();
+  const checklistRequirements = new Map();
 
   (Array.isArray(data) ? data : []).forEach((item) => {
     if (item?.checklist !== true || item.documentId == null) {
@@ -378,43 +563,77 @@ const normalizeDocuments = (data, previousDocuments) => {
     }
 
     const documentKey = String(item.documentId);
-    const existingDocument = documentsById.get(documentKey);
+    const existingRequirement = checklistRequirements.get(documentKey);
 
-    if (existingDocument) {
-      existingDocument.mandatory =
-        existingDocument.mandatory || Boolean(item.mandatory);
+    if (existingRequirement) {
+      existingRequirement.mandatory =
+        existingRequirement.mandatory || Boolean(item.mandatory);
       return;
     }
 
-    const previousDocument =
-      previousDocumentsById.get(documentKey) ??
-      previousDocuments.find(
-        (document) =>
-          String(document.name ?? "").trim().toLowerCase() ===
-          String(item.documentName ?? "").trim().toLowerCase()
-      );
-
-    documentsById.set(documentKey, {
-      id: item.documentId,
-      documentId: item.documentId,
-      name: String(item.documentName ?? "").trim(),
-      mandatory: Boolean(item.mandatory),
-      checklist: true,
-      file: previousDocument?.file ?? null,
-      docId: previousDocument?.docId ?? null,
-      fileName: previousDocument?.fileName ?? "",
-      downloadUrl: previousDocument?.downloadUrl ?? "",
-      existing: Boolean(previousDocument?.existing)
-    });
+    checklistRequirements.set(documentKey, { ...item });
   });
 
-  return Array.from(documentsById.values());
+  const usedPersistedIndexes = new Set();
+  const pendingChecklistDocuments = [];
+
+  checklistRequirements.forEach((item, documentKey) => {
+    const requirementName = normalizeDocumentType(item.documentName);
+    const persistedIndex = persistedDocuments.findIndex(
+      (document, index) =>
+        !usedPersistedIndexes.has(index) &&
+        normalizeDocumentType(
+          document.persistedDocType || document.name
+        ) === requirementName
+    );
+
+    if (persistedIndex >= 0) {
+      usedPersistedIndexes.add(persistedIndex);
+      persistedDocuments[persistedIndex] = {
+        ...persistedDocuments[persistedIndex],
+        checklistDocumentId: item.documentId,
+        mandatory: Boolean(item.mandatory),
+        checklist: true
+      };
+      return;
+    }
+
+    pendingChecklistDocuments.push(
+      createChecklistDocument(
+        item,
+        pendingDocumentsByChecklistId.get(documentKey)
+      )
+    );
+  });
+
+  return [...persistedDocuments, ...pendingChecklistDocuments];
 };
 
 export default function MaterialReceiptsForm() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const isExistingReceipt = Boolean(id);
+  /********************** Engineer Review Mutation ********************/
+  const engineerDecisionMutation = useMutation({
+  mutationFn: async (payload) => {
+    const response = await api.post(
+      `${API_BASE_URL}/material-receipt/decision`,
+      payload
+    );
+
+    if (!response.data?.success) {
+      throw new Error(
+        response.data?.message ||
+          "Failed to submit the material receipt decision."
+      );
+    }
+
+    return response.data;
+  }
+  });
+  const isSubmittingEngineerDecision =
+  engineerDecisionMutation.isPending;
   const receiptDetailsQuery = useQuery({
     queryKey: getMaterialReceiptDetailsQueryKey(id),
     queryFn: ({ signal }) => fetchMaterialReceiptDetails(id, signal),
@@ -455,6 +674,8 @@ export default function MaterialReceiptsForm() {
     formMode === FORM_MODE.CONTRACTOR_CREATE;
   const isContractorEditMode =
     formMode === FORM_MODE.CONTRACTOR_EDIT;
+  const isContractorFormMode =
+    isContractorCreateMode || isContractorEditMode;
   const isEngineerView =
     formMode === FORM_MODE.ENGINEER_REVIEW ||
     formMode === FORM_MODE.ENGINEER_READ_ONLY;
@@ -480,6 +701,7 @@ export default function MaterialReceiptsForm() {
   const materialTableContainerRef = useRef(null);
   const shouldScrollToNewRowRef = useRef(false);
   const documentRequestIdRef = useRef(0);
+  const initializedChecklistReceiptIdRef = useRef(null);
   const validationSchema = useMemo(
     () => createMaterialReceiptSchema(formMode),
     [formMode]
@@ -554,6 +776,7 @@ export default function MaterialReceiptsForm() {
   const [documentChecklistError, setDocumentChecklistError] = useState("");
   const isLoadingDocuments =
     documentChecklistStatus === DOCUMENT_STATUS.LOADING;
+  const isFormMutating = isImporting || isSaving || isLoadingDocuments;
 
   const derivedReceiptDecision = deriveReceiptDecision(materialRows);
   const finalReceiptDecision =
@@ -629,14 +852,14 @@ export default function MaterialReceiptsForm() {
   }, [materialFields.length]);
 
   useEffect(() => {
-    if (isContractorCreateMode && isSubmitted) {
+    if (isContractorFormMode && isSubmitted) {
       void trigger("materialRows");
     }
-  }, [isContractorCreateMode, isSubmitted, materialRows, trigger]);
+  }, [isContractorFormMode, isSubmitted, materialRows, trigger]);
 
   useEffect(() => {
     if (
-      isContractorCreateMode &&
+      isContractorFormMode &&
       isSubmitted &&
       documentChecklistStatus === DOCUMENT_STATUS.READY
     ) {
@@ -645,7 +868,7 @@ export default function MaterialReceiptsForm() {
   }, [
     documents,
     documentChecklistStatus,
-    isContractorCreateMode,
+    isContractorFormMode,
     isSubmitted,
     trigger
   ]);
@@ -713,12 +936,16 @@ export default function MaterialReceiptsForm() {
     }
   }, [selectedProject]);
 
-  const refreshDocumentsForRows = async (rows) => {
+  const refreshDocumentsForRows = useCallback(async (rows) => {
     const uniqueMaterialNames = getUniqueMaterialNames(rows);
     const requestId = ++documentRequestIdRef.current;
 
     if (uniqueMaterialNames.length === 0) {
-      setValue("documents", [], {
+      const persistedDocuments = (getValues("documents") ?? []).filter(
+        (document) => document.docId != null
+      );
+
+      setValue("documents", persistedDocuments, {
         shouldDirty: false,
         shouldValidate: false
       });
@@ -750,7 +977,7 @@ export default function MaterialReceiptsForm() {
       }
 
       const previousDocuments = getValues("documents") ?? [];
-      const nextDocuments = normalizeDocuments(
+      const nextDocuments = mergeChecklistDocuments(
         response.data.data,
         previousDocuments
       );
@@ -775,13 +1002,38 @@ export default function MaterialReceiptsForm() {
       );
       setDocumentChecklistStatus(DOCUMENT_STATUS.ERROR);
     }
-  };
+  }, [clearErrors, getValues, setValue]);
+
+  useEffect(() => {
+    if (
+      !isContractorEditMode ||
+      !receipt ||
+      initializedReceiptId !== id ||
+      initializedChecklistReceiptIdRef.current === id
+    ) {
+      return;
+    }
+
+    initializedChecklistReceiptIdRef.current = id;
+    void refreshDocumentsForRows(initialFormValues.materialRows);
+  }, [
+    id,
+    initialFormValues.materialRows,
+    initializedReceiptId,
+    isContractorEditMode,
+    receipt,
+    refreshDocumentsForRows
+  ]);
 
   /* =====================================================
      MATERIAL ROWS
   ===================================================== */
 
   const handleAddMaterialRow = () => {
+    if (isFormMutating || isReadOnlyMode) {
+      return;
+    }
+
     shouldScrollToNewRowRef.current = true;
 
     append(createEmptyMaterialRow(), {
@@ -790,6 +1042,10 @@ export default function MaterialReceiptsForm() {
   };
 
   const handleMaterialSelectionChange = (rowIndex, newMaterialCode) => {
+    if (isFormMutating || isReadOnlyMode) {
+      return;
+    }
+
     const currentRows = getValues("materialRows") ?? [];
     const currentRow = currentRows[rowIndex];
     const selectedMaterial = materialOptions.find(
@@ -816,13 +1072,17 @@ export default function MaterialReceiptsForm() {
     setValue(`materialRows.${rowIndex}`, updatedRow, {
       shouldDirty: true,
       shouldTouch: true,
-      shouldValidate: isContractorCreateMode && isSubmitted
+      shouldValidate: isContractorFormMode && isSubmitted
     });
 
     void refreshDocumentsForRows(updatedRows);
   };
 
   const handleDeleteMaterialRow = (rowIndex) => {
+    if (isFormMutating || isReadOnlyMode) {
+      return;
+    }
+
     const currentRows = getValues("materialRows") ?? [];
 
     if (!currentRows[rowIndex]) {
@@ -845,6 +1105,12 @@ export default function MaterialReceiptsForm() {
 
   const handleImportFileChange = async (event) => {
     const input = event.target;
+
+    if (!isContractorCreateMode || isImporting || isSaving) {
+      input.value = "";
+      return;
+    }
+
     const file = input.files?.[0];
 
     if (!file) return;
@@ -885,6 +1151,7 @@ export default function MaterialReceiptsForm() {
       }
 
       const importedRows = items.map((item) => ({
+        ...createEmptyMaterialRow(),
         materialCode: item.materialCode ?? "",
         materialName: item.material ?? "",
         specification: item.specification ?? "",
@@ -912,6 +1179,10 @@ export default function MaterialReceiptsForm() {
   };
 
   const handleDownloadTemplate = async () => {
+    if (isFormMutating) {
+      return;
+    }
+
     try {
       const response = await api.get(
         `${API_BASE_URL}/material-receipt/download-template`,
@@ -936,16 +1207,25 @@ export default function MaterialReceiptsForm() {
      DOCUMENT UPLOAD
   ===================================================== */
 
-  const handleDeleteDocument = (index) => {
-    setValue(`documents.${index}.file`, null, {
+  const handleDocumentFileChange = (index, file, shouldValidate = true) => {
+    if (isSaving || isLoadingDocuments || isReadOnlyMode) {
+      return;
+    }
+
+    setValue(`documents.${index}.file`, file, {
       shouldDirty: true,
       shouldTouch: true,
-      shouldValidate: false
+      shouldValidate
     });
   };
 
   const handleDownloadDocument = async (receiptDocument) => {
-    if (!receiptDocument?.downloadUrl || downloadingDocumentId !== null) {
+    if (
+      !receiptDocument?.downloadUrl ||
+      downloadingDocumentId !== null ||
+      isSaving ||
+      isLoadingDocuments
+    ) {
       return;
     }
 
@@ -991,14 +1271,16 @@ export default function MaterialReceiptsForm() {
   ===================================================== */
 
   const saveMaterialReceipt = async (formData, status) => {
-    if (isImporting || isSaving || !isContractorCreateMode) return;
-
-    setSavingAction(status);
+    if (isImporting || isSaving || !isContractorFormMode) return;
 
     try {
-      const { payload, files } = buildMaterialReceiptRequest(formData, status);
+      const { payload, files } = buildMaterialReceiptRequest(formData, status, {
+        isEdit: isContractorEditMode,
+        receipt
+      });
       const requestData = new FormData();
 
+      setSavingAction(status);
       requestData.append("payload", JSON.stringify(payload));
       files.forEach((file) => {
         requestData.append("receiptDocumentFiles[]", file);
@@ -1010,22 +1292,28 @@ export default function MaterialReceiptsForm() {
       );
 
       if (!response.data?.success) {
-        alert(
-          response.data?.message ||
-            "Failed to save material receipt. Please try again."
+        throw new Error(
+          response.data?.message || "Failed to save material receipt."
         );
-        return;
       }
 
-      alert(
-        status === "DRAFT"
+      toast.success(
+        status === RECEIPT_STATUS.DRAFT
           ? "Material Receipt saved as draft."
           : "Material Receipt submitted successfully."
       );
+
+      if (isContractorEditMode) {
+        queryClient.removeQueries({
+          queryKey: getMaterialReceiptDetailsQueryKey(id),
+          exact: true
+        });
+      }
+
       navigate("..", { replace: true, relative: "route" });
     } catch (error) {
       console.error("Error saving material receipt:", error);
-      alert(
+      toast.error(
         error.response?.data?.message ||
           error.message ||
           "Failed to save material receipt. Please try again."
@@ -1038,21 +1326,14 @@ export default function MaterialReceiptsForm() {
   const onSubmit = async (formData) => {
     if (isImporting || isSaving) return;
 
-    if (isEngineerReviewMode) {
-      toast.success("Material receipt decision submitted successfully.");
-      navigate("..", { replace: true, relative: "route" });
+   if (isEngineerReviewMode) {
+      await submitEngineerDecision(formData);
       return;
     }
 
-    if (isContractorEditMode) {
-      toast.success("Material receipt updated successfully.");
-      navigate("..", { replace: true, relative: "route" });
-      return;
-    }
+    if (!isContractorFormMode) return;
 
-    if (!isContractorCreateMode) return;
-
-    await saveMaterialReceipt(formData, "SUBMITTED");
+    await saveMaterialReceipt(formData, RECEIPT_STATUS.PENDING_REVIEW);
   };
 
   /* =====================================================
@@ -1062,27 +1343,35 @@ export default function MaterialReceiptsForm() {
   const handleSaveDraft = async () => {
     if (isImporting || isSaving) return;
 
-    if (isContractorEditMode) {
-      toast.success("Material receipt saved as draft.");
-      navigate("..", { replace: true, relative: "route" });
-      return;
-    }
-
-    if (!isContractorCreateMode) return;
+    if (!isContractorFormMode) return;
 
     const formData = getValues();
+    const effectiveProjectId = isContractorEditMode
+      ? receipt?.projectId
+      : formData.project;
+    const effectiveSectionId = parseSectionId(
+      isContractorEditMode ? receipt?.sectionId : formData.section
+    );
+    const effectiveContractId = isContractorEditMode
+      ? receipt?.contractId
+      : formData.contract;
     const hasDraftMaterial = (formData.materialRows ?? []).some((row) =>
       toNullableString(row.materialCode)
     );
 
-    if (!formData.project || !formData.contract || !hasDraftMaterial) {
-      alert(
-        "Select a project, contract, and at least one material before saving as draft."
+    if (
+      !effectiveProjectId ||
+      effectiveSectionId == null ||
+      !effectiveContractId ||
+      !hasDraftMaterial
+    ) {
+      toast.error(
+        "Select a project, section, contract, and at least one material before saving as draft."
       );
       return;
     }
 
-    await saveMaterialReceipt(formData, "DRAFT");
+    await saveMaterialReceipt(formData, RECEIPT_STATUS.DRAFT);
   };
 
   /* =====================================================
@@ -1093,21 +1382,67 @@ export default function MaterialReceiptsForm() {
     navigate("..", { replace: true, relative: "route" });
   };
 
-  const isCreateChecklistUnavailable =
-    isContractorCreateMode &&
+  const isContractorChecklistUnavailable =
+    isContractorFormMode &&
     hasSelectedMaterials &&
     documentChecklistStatus !== DOCUMENT_STATUS.READY;
   const checklistMessage =
     documentChecklistError || errors.documents?.root?.message;
 
   const handleFormSubmit = (event) => {
-    if (isCreateChecklistUnavailable) {
+    if (isContractorChecklistUnavailable) {
       event.preventDefault();
       return;
     }
 
     return handleSubmit(onSubmit)(event);
   };
+
+  const submitEngineerDecision = async (formData) => {
+  if (
+    !isEngineerReviewMode ||
+    isSubmittingEngineerDecision
+  ) {
+    return;
+  }
+
+  let payload;
+
+  try {
+    payload = buildEngineerDecisionRequest({
+      receipt,
+      formData
+    });
+  } catch (error) {
+    toast.error(error.message);
+    return;
+  }
+
+  try {
+    await engineerDecisionMutation.mutateAsync(payload);
+
+    toast.success(
+      "Material receipt decision submitted successfully."
+    );
+
+    queryClient.removeQueries({
+      queryKey:
+        getMaterialReceiptDetailsQueryKey(id),
+      exact: true
+    });
+
+    navigate("..", {
+      replace: true,
+      relative: "route"
+    });
+  } catch (error) {
+    toast.error(
+      error.response?.data?.message ||
+        error.message ||
+        "Failed to submit the material receipt decision."
+    );
+  }
+};
 
   const receiptDetailsErrorStatus = getMaterialReceiptDetailsErrorStatus(
     receiptDetailsQuery.error
@@ -1259,7 +1594,9 @@ export default function MaterialReceiptsForm() {
                         }}
                         className="form-control"
                         disabled={
-                          !isContractorCreateMode || !projectOptions.length
+                          !isContractorCreateMode ||
+                          !projectOptions.length ||
+                          isFormMutating
                         }
                       >
                         <option value="">Select Project</option>
@@ -1300,7 +1637,12 @@ export default function MaterialReceiptsForm() {
                         {...field}
                         value={field.value ?? ""}
                         className="form-control"
-                        disabled={receiptFieldsReadOnly || !selectedProject}
+                        disabled={
+                          isExistingReceipt ||
+                          receiptFieldsReadOnly ||
+                          !selectedProject ||
+                          isFormMutating
+                        }
                       >
                         <option value="">Select Section</option>
                         {receipt?.sectionId != null &&
@@ -1338,7 +1680,12 @@ export default function MaterialReceiptsForm() {
                         {...field}
                         value={field.value ?? ""}
                         className="form-control"
-                        disabled={receiptFieldsReadOnly || !selectedProject}
+                        disabled={
+                          isExistingReceipt ||
+                          receiptFieldsReadOnly ||
+                          !selectedProject ||
+                          isFormMutating
+                        }
                       >
                         <option value="">Select Contract</option>
                         {receipt?.contractId &&
@@ -1375,7 +1722,7 @@ export default function MaterialReceiptsForm() {
                     {...register("supplier")}
                     className="form-control"
                     placeholder="Enter Source / Supplier"
-                    disabled={receiptFieldsReadOnly}
+                    disabled={receiptFieldsReadOnly || isFormMutating}
                   />
                   {errors.supplier && (
                     <span className="red">{errors.supplier.message}</span>
@@ -1395,7 +1742,7 @@ export default function MaterialReceiptsForm() {
                     {...register("batchLotNo")}
                     className="form-control"
                     placeholder="Enter Batch / Lot No."
-                    disabled={receiptFieldsReadOnly}
+                    disabled={receiptFieldsReadOnly || isFormMutating}
                   />
                   {errors.batchLotNo && (
                     <span className="red">{errors.batchLotNo.message}</span>
@@ -1414,7 +1761,7 @@ export default function MaterialReceiptsForm() {
                     {...register("invoiceNo")}
                     className="form-control"
                     placeholder="Enter Invoice No."
-                    disabled={receiptFieldsReadOnly}
+                    disabled={receiptFieldsReadOnly || isFormMutating}
                   />
                   {errors.invoiceNo && (
                     <span className="red">{errors.invoiceNo.message}</span>
@@ -1431,7 +1778,7 @@ export default function MaterialReceiptsForm() {
                     {...register("vehicleChallanNo")}
                     className="form-control"
                     placeholder="Enter Vehicle / Challan No."
-                    disabled={receiptFieldsReadOnly}
+                    disabled={receiptFieldsReadOnly || isFormMutating}
                   />
                 </div>
 
@@ -1447,7 +1794,8 @@ export default function MaterialReceiptsForm() {
                     type="date"
                     {...register("dateOfDelivery")}
                     className="form-control"
-                    disabled={receiptFieldsReadOnly}
+                    max={format(new Date(), "yyyy-MM-dd")}
+                    disabled={receiptFieldsReadOnly || isFormMutating}
                   />
                   {errors.dateOfDelivery && (
                     <span className="red">{errors.dateOfDelivery.message}</span>
@@ -1464,7 +1812,7 @@ export default function MaterialReceiptsForm() {
                     className="form-control"
                     placeholder="Enter Remarks (Optional)"
                     rows="2"
-                    disabled={receiptFieldsReadOnly}
+                    disabled={receiptFieldsReadOnly || isFormMutating}
                   />
                 </div>
               </div>
@@ -1488,44 +1836,48 @@ export default function MaterialReceiptsForm() {
                   type="button"
                   className="btn btn-primary"
                   onClick={handleAddMaterialRow}
-                  disabled={isImporting}
+                  disabled={isFormMutating}
                 >
                   <FaPlus size={10} />
                   <span>Add Item</span>
                 </button>
 
-                <button
-                  type="button"
-                  className="btn btn-white"
-                  onClick={() => importFileInputRef.current?.click()}
-                  disabled={isImporting}
-                >
-                  <FaFileExcel size={11} />
-                  <span>
-                    {isImporting ? "Processing..." : "Import from Excel"}
-                  </span>
-                </button>
+                {isContractorCreateMode && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-white"
+                      onClick={() => importFileInputRef.current?.click()}
+                      disabled={isFormMutating}
+                    >
+                      <FaFileExcel size={11} />
+                      <span>
+                        {isImporting ? "Processing..." : "Import from Excel"}
+                      </span>
+                    </button>
 
-                <input
-                  ref={importFileInputRef}
-                  type="file"
-                  accept=".xls,.xlsx"
-                  onChange={handleImportFileChange}
-                  disabled={isImporting}
-                  hidden
-                />
+                    <input
+                      ref={importFileInputRef}
+                      type="file"
+                      accept=".xls,.xlsx"
+                      onChange={handleImportFileChange}
+                      disabled={isFormMutating}
+                      hidden
+                    />
+                  </>
+                )}
 
                 <button
                   type="button"
                   className="btn btn-white"
                   onClick={handleDownloadTemplate}
-                  disabled={isImporting}
+                  disabled={isFormMutating}
                 >
                   <FaDownload size={11} />
                   <span>Download Template</span>
                 </button>
 
-                {selectedImportFile && (
+                {isContractorCreateMode && selectedImportFile && (
                   <small className="text-muted" title={selectedImportFile.name}>
                     Selected: {selectedImportFile.name}
                   </small>
@@ -1589,6 +1941,8 @@ export default function MaterialReceiptsForm() {
                           field ??
                           createEmptyMaterialRow();
                         const rowErrors = errors.materialRows?.[index] ?? {};
+                        const isExistingMaterialRow =
+                          isContractorEditMode && row.itemId != null;
                         const hasMaterialOption = materialOptions.some(
                           (material) =>
                             material.materialCode === row.materialCode
@@ -1636,7 +1990,7 @@ export default function MaterialReceiptsForm() {
                                     verifiedQuantityError ? "is-invalid" : ""
                                   }`}
                                   placeholder="Enter quantity"
-                                  disabled={!isEngineerReviewMode}
+                                 disabled={!isEngineerReviewMode ||isSubmittingEngineerDecision}
                                   aria-required="true"
                                   aria-invalid={Boolean(verifiedQuantityError)}
                                   aria-describedby={
@@ -1663,7 +2017,7 @@ export default function MaterialReceiptsForm() {
                                   className={`form-control ${styles.materialControl} ${
                                     decisionError ? "is-invalid" : ""
                                   }`}
-                                  disabled={!isEngineerReviewMode}
+                                  disabled={!isEngineerReviewMode || isSubmittingEngineerDecision}
                                   aria-required="true"
                                   aria-invalid={Boolean(decisionError)}
                                   aria-describedby={
@@ -1696,7 +2050,7 @@ export default function MaterialReceiptsForm() {
                                   )}
                                   className={`form-control ${styles.materialControl}`}
                                   placeholder="Enter remarks (optional)"
-                                  disabled={!isEngineerReviewMode}
+                                  disabled={!isEngineerReviewMode || isSubmittingEngineerDecision}
                                   aria-label={`Item ${index + 1} engineer remarks`}
                                 />
                               </td>
@@ -1725,8 +2079,12 @@ export default function MaterialReceiptsForm() {
                                     className={`form-control ${styles.materialControl} ${
                                       rowErrors.materialCode ? "is-invalid" : ""
                                     }`}
-                                    disabled={isImporting || isReadOnlyMode}
-                                    aria-required={isContractorCreateMode}
+                                    disabled={
+                                      isFormMutating ||
+                                      isReadOnlyMode ||
+                                      isExistingMaterialRow
+                                    }
+                                    aria-required={isContractorFormMode}
                                     aria-invalid={Boolean(
                                       rowErrors.materialCode
                                     )}
@@ -1777,7 +2135,7 @@ export default function MaterialReceiptsForm() {
                                 className={`form-control ${styles.materialControl}`}
                                 placeholder="Enter Specification / Grade"
                                 disabled={
-                                  isImporting || isReadOnlyMode || !row.materialCode
+                                  isFormMutating || isReadOnlyMode || !row.materialCode
                                 }
                               />
                             </td>
@@ -1788,7 +2146,7 @@ export default function MaterialReceiptsForm() {
                                 className={`form-control ${styles.materialControl}`}
                                 placeholder="Enter Size / Type"
                                 disabled={
-                                  isImporting || isReadOnlyMode || !row.materialCode
+                                  isFormMutating || isReadOnlyMode || !row.materialCode
                                 }
                               />
                             </td>
@@ -1800,9 +2158,9 @@ export default function MaterialReceiptsForm() {
                                   rowErrors.unit ? "is-invalid" : ""
                                 }`}
                                 disabled={
-                                  isImporting || isReadOnlyMode || !row.materialCode
+                                  isFormMutating || isReadOnlyMode || !row.materialCode
                                 }
-                                aria-required={isContractorCreateMode}
+                                aria-required={isContractorFormMode}
                                 aria-invalid={Boolean(rowErrors.unit)}
                                 aria-describedby={
                                   rowErrors.unit
@@ -1837,9 +2195,9 @@ export default function MaterialReceiptsForm() {
                                 }`}
                                 placeholder="Enter Quantity"
                                 disabled={
-                                  isImporting || isReadOnlyMode || !row.materialCode
+                                  isFormMutating || isReadOnlyMode || !row.materialCode
                                 }
-                                aria-required={isContractorCreateMode}
+                                aria-required={isContractorFormMode}
                                 aria-invalid={Boolean(rowErrors.quantity)}
                                 aria-describedby={
                                   rowErrors.quantity
@@ -1863,7 +2221,7 @@ export default function MaterialReceiptsForm() {
                                 className={`form-control ${styles.materialControl}`}
                                 placeholder="Enter Remarks"
                                 disabled={
-                                  isImporting || isReadOnlyMode || !row.materialCode
+                                  isFormMutating || isReadOnlyMode || !row.materialCode
                                 }
                               />
                             </td>
@@ -1872,7 +2230,7 @@ export default function MaterialReceiptsForm() {
                                 type="button"
                                 className="btn btn-outline-danger"
                                 onClick={() => handleDeleteMaterialRow(index)}
-                                disabled={isImporting || isReadOnlyMode}
+                                disabled={isFormMutating || isReadOnlyMode}
                                 title="Delete material"
                               >
                                 <FaTrash size={11} />
@@ -1993,6 +2351,7 @@ export default function MaterialReceiptsForm() {
                     onClick={() =>
                       refreshDocumentsForRows(getValues("materialRows") ?? [])
                     }
+                    disabled={isFormMutating}
                   >
                     Retry
                   </button>
@@ -2079,28 +2438,72 @@ export default function MaterialReceiptsForm() {
                                           handleDownloadDocument(doc)
                                         }
                                         disabled={
-                                          downloadingDocumentId !== null
+                                          downloadingDocumentId !== null ||
+                                          isFormMutating
                                         }
-                                        aria-label={`Download ${displayedFileName || displayName}`}
+                                        aria-label={`Download ${doc.fileName || displayName}`}
                                         title={
                                           isDownloading
                                             ? "Downloading document"
-                                            : `Download ${displayedFileName || displayName}`
+                                            : `Download ${doc.fileName || displayName}`
                                         }
                                       >
                                         <FaDownload aria-hidden="true" />
                                       </button>
                                     )}
 
-                                    {doc.file && (
+                                    {!receiptFieldsReadOnly &&
+                                      doc.docId != null && (
+                                        <label
+                                          className={`${styles.uploadDocumentButton} ${
+                                            isFormMutating
+                                              ? styles.documentActionDisabled
+                                              : ""
+                                          }`}
+                                          title="Replace document"
+                                          aria-disabled={isFormMutating}
+                                        >
+                                          <FaPaperclip aria-hidden="true" />
+                                          <span className={styles.visuallyHidden}>
+                                            Replace {displayName}
+                                          </span>
+                                          <Controller
+                                            control={control}
+                                            name={`documents.${index}.file`}
+                                            render={({ field: documentFileField }) => (
+                                              <input
+                                                type="file"
+                                                name={documentFileField.name}
+                                                ref={documentFileField.ref}
+                                                onBlur={documentFileField.onBlur}
+                                                className={styles.visuallyHidden}
+                                                disabled={isFormMutating}
+                                                onChange={(event) =>
+                                                  handleDocumentFileChange(
+                                                    index,
+                                                    event.target.files?.[0] ?? null
+                                                  )
+                                                }
+                                              />
+                                            )}
+                                          />
+                                        </label>
+                                      )}
+
+                                    {doc.file && !receiptFieldsReadOnly && (
                                       <button
                                         type="button"
                                         className={styles.removeDocumentButton}
                                         onClick={() =>
-                                          handleDeleteDocument(index)
+                                          handleDocumentFileChange(index, null)
                                         }
-                                        aria-label={`Remove ${displayName}`}
-                                        title="Remove uploaded document"
+                                        disabled={isFormMutating}
+                                        aria-label={`${doc.docId != null ? "Undo replacement for" : "Remove"} ${displayName}`}
+                                        title={
+                                          doc.docId != null
+                                            ? "Undo replacement"
+                                            : "Remove uploaded document"
+                                        }
                                       >
                                         <FaTrash aria-hidden="true" />
                                       </button>
@@ -2118,7 +2521,12 @@ export default function MaterialReceiptsForm() {
                                   </span>
                                 ) : (
                                   <label
-                                    className={styles.uploadDocumentButton}
+                                    className={`${styles.uploadDocumentButton} ${
+                                      isFormMutating
+                                        ? styles.documentActionDisabled
+                                        : ""
+                                    }`}
+                                    aria-disabled={isFormMutating}
                                   >
                                     <FaPaperclip aria-hidden="true" />
 
@@ -2139,8 +2547,10 @@ export default function MaterialReceiptsForm() {
                                           onBlur={documentFileField.onBlur}
                                           className={styles.visuallyHidden}
                                           aria-required={doc.mandatory}
+                                          disabled={isFormMutating}
                                           onChange={(event) =>
-                                            documentFileField.onChange(
+                                            handleDocumentFileChange(
+                                              index,
                                               event.target.files?.[0] ?? null
                                             )
                                           }
@@ -2193,7 +2603,7 @@ export default function MaterialReceiptsForm() {
                       }`}
                       placeholder="Enter overall engineer remarks"
                       rows="5"
-                      disabled={!isEngineerReviewMode}
+                      disabled={!isEngineerReviewMode || isSubmittingEngineerDecision}
                       aria-required={finalReceiptDecision === "Rejected"}
                       aria-invalid={Boolean(
                         errors.engineerOverallRemarks || isOverallRemarksMissing
@@ -2278,10 +2688,10 @@ export default function MaterialReceiptsForm() {
                   type="submit"
                   className="btn btn-primary"
                   disabled={
-                    !isEngineerReviewComplete || isOverallRemarksMissing
+                   isSubmittingEngineerDecision ||  !isEngineerReviewComplete || isOverallRemarksMissing
                   }
                 >
-                  Submit Decision
+                 {isSubmittingEngineerDecision? 'Submitting' :'Submit Decision'}
                 </button>
               )}
 
@@ -2291,22 +2701,23 @@ export default function MaterialReceiptsForm() {
                     type="button"
                     className="btn btn-primary"
                     onClick={handleSaveDraft}
-                    disabled={isImporting || isSaving}
+                    disabled={isFormMutating}
                   >
-                    {savingAction === "DRAFT" ? "SAVING..." : "SAVE AS DRAFT"}
+                    {savingAction === RECEIPT_STATUS.DRAFT
+                      ? "SAVING..."
+                      : "SAVE AS DRAFT"}
                   </button>
 
                   <button
                     type="submit"
                     className="btn btn-primary"
                     disabled={
-                      isImporting ||
-                      (isContractorCreateMode &&
-                        isCreateChecklistUnavailable) ||
-                      isSaving
+                      isFormMutating || isContractorChecklistUnavailable
                     }
                   >
-                    {savingAction === "SUBMITTED" ? "SUBMITTING..." : "SUBMIT"}
+                    {savingAction === RECEIPT_STATUS.PENDING_REVIEW
+                      ? "SUBMITTING..."
+                      : "SUBMIT"}
                   </button>
                 </>
               )}
@@ -2315,7 +2726,7 @@ export default function MaterialReceiptsForm() {
                 type="button"
                 className="btn btn-white"
                 onClick={handleCancel}
-                disabled={isImporting || isSaving}
+                disabled={isFormMutating}
               >
                 CANCEL
               </button>

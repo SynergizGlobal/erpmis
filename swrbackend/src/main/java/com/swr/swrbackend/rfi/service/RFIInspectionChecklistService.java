@@ -15,5 +15,5 @@ public interface RFIInspectionChecklistService{
 	    
 	  //  public void saveChecklistWithFiles(RFIInspectionChecklistDTO dto,String deptFk) ;
 
-		public void saveChecklistWithFiles(RFIInspectionChecklistDTO dto,String deptFk);
+		public void saveChecklistWithFiles(RFIInspectionChecklistDTO dto);
 }

@@ -32,6 +32,7 @@ import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptDto;
 import com.swr.swrbackend.DTO.MaterialReceiptListRequestDTO;
 import com.swr.swrbackend.DTO.MaterialReceiptRequestDTO;
+import com.swr.swrbackend.DTO.MaterialReceiptStatus;
 import com.swr.swrbackend.DTO.MaterialReceiptViewDTO;
 import com.swr.swrbackend.DTO.PagedResponse;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
@@ -329,11 +330,18 @@ public class MaterialReceiptServiceIMPL implements IMaterialReceiptService {
         String currentStatus = null;
         if (dto.getReceiptId() != null) {
             currentStatus = repository.getStatus(dto.getReceiptId());
-            if (!"DRAFT".equals(currentStatus) && !"RETURNED".equals(currentStatus))
+
+            boolean isEditable =
+                    MaterialReceiptStatus.DRAFT.equals(currentStatus) ||
+                    MaterialReceiptStatus.REJECTED.equals(currentStatus) ||
+                    MaterialReceiptStatus.PENDING_REVIEW.equals(currentStatus) ||
+                    MaterialReceiptStatus.PARTIALLY_ACCEPTED.equals(currentStatus);
+
+            if (!isEditable)
                 throw new ValidationException("Receipt can no longer be edited in its current status.");
         }
 
-        if ("SUBMITTED".equals(dto.getStatus())) {
+        if (MaterialReceiptStatus.PENDING_REVIEW.equals(dto.getStatus())) {
             if (dto.getBatchLotNo() == null || dto.getBatchLotNo().isBlank())
                 throw new ValidationException("Batch/Lot No. is mandatory.");
             if (dto.getDeliveryDate() != null && dto.getDeliveryDate().isAfter(LocalDate.now()))
@@ -342,41 +350,40 @@ public class MaterialReceiptServiceIMPL implements IMaterialReceiptService {
                 if (item.getQuantity() == null || item.getQuantity().compareTo(BigDecimal.ZERO) <= 0)
                     throw new ValidationException("Quantity must be greater than zero.");
             }
-            checkMandatoryDocuments(dto);
+            // checkMandatoryDocuments(dto);  // still disabled per earlier decision
         }
 
+        // Resubmission = editing something that was already reviewed (in any way)
+        // and pushing it back into the review queue. Any non-DRAFT status editing,
+        // when saved as PENDING_REVIEW, counts as a fresh review cycle.
         boolean isResubmission = dto.getReceiptId() != null
-                && "SUBMITTED".equals(dto.getStatus())
-                && "RETURNED".equals(currentStatus);
+                && MaterialReceiptStatus.PENDING_REVIEW.equals(dto.getStatus())
+                && !MaterialReceiptStatus.DRAFT.equals(currentStatus);
 
         if (dto.getReceiptDocumentFiles() != null) {
             attachUploadedFilePaths(dto);
         }
 
-        return repository.save(dto, requestDTO.getUserId(), requestDTO.getUserName(), requestDTO.getUserRoleCode(), isResubmission);
+        return repository.save(dto, userId, requestDTO.getUserName(), requestDTO.getUserRoleCode(), isResubmission);
     }
-
+    
     private void attachUploadedFilePaths(MaterialReceiptDto dto) {
         MultipartFile[] files = dto.getReceiptDocumentFiles();
-        List<ReceiptDocumentDto> docs = dto.getDocuments();
-        for (int i = 0; i < files.length && i < docs.size(); i++) {
+        if (files == null || files.length == 0) return;
+
+        // both brand-new documents AND existing documents being replaced need a file matched
+        List<ReceiptDocumentDto> docsNeedingFiles = dto.getDocuments().stream()
+                .filter(d -> d.getDocId() == null || d.isHasNewFile())
+                .toList();
+
+        for (int i = 0; i < files.length && i < docsNeedingFiles.size(); i++) {
             String savedPath = repository.store(files[i]);
-            docs.get(i).setFilePath(savedPath);
+            docsNeedingFiles.get(i).setFilePath(savedPath);
         }
     }
 
-    private void checkMandatoryDocuments(MaterialReceiptDto dto) throws ValidationException {
-//        List<String> mandatoryDocTypes = repository.getMandatoryDocTypes(dto.getItems());
-//        Set<String> uploadedTypes = dto.getDocuments() == null
-//                ? Set.of()
-//                : dto.getDocuments().stream().map(ReceiptDocumentDto::getDocType).collect(Collectors.toSet());
-//        List<String> missing = mandatoryDocTypes.stream().filter(t -> !uploadedTypes.contains(t)).toList();
-//        if (!missing.isEmpty())
-//            throw new ValidationException("Missing mandatory documents: " + String.join(", ", missing));
-              
-    }
-
-
+ 
+    
     @Override
     public void decideMaterialReceipt(ReceiptDecisionRequestDTO requestDTO) throws ValidationException {
         ReceiptDecisionDto dto = requestDTO.getDecision();
@@ -385,44 +392,60 @@ public class MaterialReceiptServiceIMPL implements IMaterialReceiptService {
         if (dto.getReceiptId() == null || dto.getReceiptId().isBlank())
             throw new ValidationException("Receipt ID is required.");
 
-        if (dto.getDecision() == null ||
-            !List.of("ACCEPT", "RETURN", "REJECT").contains(dto.getDecision()))
-            throw new ValidationException("Decision must be ACCEPT, RETURN, or REJECT.");
-
         String currentStatus = repository.getStatus(dto.getReceiptId());
-        if (!"SUBMITTED".equals(currentStatus) && !"PENDING".equals(currentStatus))
-            throw new ValidationException("Only submitted receipts pending review can be decided.");
+        if (!"PENDING_REVIEW".equals(currentStatus))
+            throw new ValidationException("Only receipts pending review can be decided.");
 
-        if ("RETURN".equals(dto.getDecision()) && (dto.getRemarks() == null || dto.getRemarks().isBlank()))
-            throw new ValidationException("Remarks are mandatory when returning a receipt.");
+        if ("RETURN".equals(dto.getAction())) {
+            if (dto.getRemarks() == null || dto.getRemarks().isBlank())
+                throw new ValidationException("Remarks are mandatory when returning for correction.");
 
-        String newStatus = switch (dto.getDecision()) {
-            case "ACCEPT" -> "ACCEPTED";
-            case "RETURN" -> "RETURNED";
-            case "REJECT" -> "REJECTED";
-            default -> throw new ValidationException("Invalid decision.");
-        };
+            repository.recordDecision(dto.getReceiptId(), "REJECTED", "RETURN_FOR_CORRECTION",
+                    dto.getRemarks(), engineerId, requestDTO.getUserName());
 
-        // apply engineer's per-item verification first
-        if (dto.getItems() != null) {
-            for (ItemDecisionDto item : dto.getItems()) {
-            	repository.updateItemVerification(item.getItemId(), item.getVerifiedQuantity(), item.getEngineerItemRemarks(), item.getItemDecision());
-            }
+        //    notificationService.notifyDecision(dto.getReceiptId(), "REJECTED");
+            return;
         }
 
-        int roundNo = repository.getRevisionNo(dto.getReceiptId());
+        if ("FINALIZE".equals(dto.getAction())) {
+            if (dto.getItems() == null || dto.getItems().isEmpty())
+                throw new ValidationException("Item decisions are required to finalize review.");
 
-        repository.recordDecision(dto.getReceiptId(), newStatus, dto.getDecision(),
-                dto.getRemarks(), engineerId, requestDTO.getUserName(), roundNo);
+            for (ItemDecisionDto item : dto.getItems()) {
+                if (item.getItemDecision() == null ||
+                    !List.of("ACCEPTED", "PARTIALLY_ACCEPTED", "REJECTED").contains(item.getItemDecision()))
+                    throw new ValidationException("Each item must have a valid decision (Accepted, Partially Accepted, or Rejected).");
 
-//        if ("ACCEPT".equals(dto.getDecision())) {
-//            testGenerationService.generateTestObligations(dto.getReceiptId());
-//        }
+                repository.updateItemVerification(item.getItemId(), item.getVerifiedQuantity(),
+                        item.getEngineerItemRemarks(), item.getItemDecision());
+            }
 
-      //  notificationService.notifyDecision(dto.getReceiptId(), newStatus);
+            String headerStatus = deriveHeaderStatus(dto.getItems());
+
+            repository.recordDecision(dto.getReceiptId(), headerStatus, "FINALIZE_REVIEW",
+                    dto.getRemarks(), engineerId, requestDTO.getUserName());
+
+//            if ("ACCEPTED".equals(headerStatus)) {
+//                testGenerationService.generateTestObligations(dto.getReceiptId());
+//            }
+
+          //  notificationService.notifyDecision(dto.getReceiptId(), headerStatus);
+            return;
+        }
+
+        throw new ValidationException("Invalid action. Must be RETURN or FINALIZE.");
     }
 
+    private String deriveHeaderStatus(List<ItemDecisionDto> items) {
+        boolean anyRejected = items.stream().anyMatch(i -> "REJECTED".equals(i.getItemDecision()));
+        if (anyRejected) return "REJECTED";
 
+        boolean allAccepted = items.stream().allMatch(i -> "ACCEPTED".equals(i.getItemDecision()));
+        if (allAccepted) return "ACCEPTED";
+
+        return "PARTIALLY_ACCEPTED";
+    }
+    
     @Override
     public PagedResponse<MaterialReceipt> materialReceiptList(MaterialReceipt obj) throws Exception {
         return repository.getmaterialReceiptList(obj);

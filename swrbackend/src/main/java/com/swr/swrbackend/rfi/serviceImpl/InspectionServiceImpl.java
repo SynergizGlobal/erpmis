@@ -366,13 +366,18 @@ public class InspectionServiceImpl implements InspectionService {
 		        conInspection.setRectifyMessage(dto.getEngineerRemarks());
 		        conInspection.setWorkStatus(InspectionWorkFlowStatus.draft);
 		        inspection.setWorkStatus(InspectionWorkFlowStatus.draft);
-		        inspectionRepository.save(conInspection);
-		    } else
-		    {
-		        rfi.setStatus(EnumRfiStatus.INSPECTED_BY_AE);
-			    rfi.setEngineerSubmittedOn(LocalDateTime.now());
+				inspectionRepository.save(conInspection);
+			} else {
+				if (rfi.getRfiRequired().equalsIgnoreCase("No")) {
+					rfi.setStatus(EnumRfiStatus.INSPECTION_DONE);
 
-		    }
+				} else {
+					rfi.setStatus(EnumRfiStatus.INSPECTED_BY_AE);
+
+				}
+				rfi.setEngineerSubmittedOn(LocalDateTime.now());
+
+			}
 		} else {
 			rfi.setContractorSubmittedOn(LocalDateTime.now());
 		    rfi.setStatus(EnumRfiStatus.INSPECTED_BY_CON);

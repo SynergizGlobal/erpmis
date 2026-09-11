@@ -119,23 +119,20 @@ public class EncloserMasterController {
         return checklistDescriptionService.getChecklistDesciptionDetails(enclosername);
     }
 
-    @GetMapping("/checklist-items")
-    public ChecklistResponseDTO getAllChecklistsDescriptionByEnclosureAndRfi(
-            @RequestParam("enclosureName") String enclosername,
-            @RequestParam("rfiDescription") String rfiDescription,
-            @RequestParam Long rfiId,
-            HttpSession session) {
+@GetMapping("/checklist-items")
+public ChecklistResponseDTO getAllChecklistsDescriptionByEnclosureAndRfi(
 
-        String deptFk =
-                (String) session.getAttribute("departmentFk");
+        @RequestParam("enclosureName") String enclosername,
 
-        return checklistDescriptionService.getChecklistDesciptionDetails(
-                enclosername,
-                rfiDescription,
-                rfiId,
-                deptFk);
-    }
+        @RequestParam("rfiDescription") String rfiDescription,
 
+        @RequestParam Long rfiId) {
+
+    return checklistDescriptionService.getChecklistDesciptionDetails(
+            enclosername,
+            rfiDescription,
+            rfiId);
+}
     
     @GetMapping("/names")
     public ResponseEntity<List<EnclosureNameDto>> getEnclosureNames(
