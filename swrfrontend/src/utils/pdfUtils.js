@@ -456,21 +456,264 @@ export async function generateInspectionPdf(rfiData) {
 	doc.text("(Ministry of Railways, Government of India)", 320, 70, { align: "center" });
 
 	// Project Info
-	doc.setFillColor(255, 255, 0);
-	doc.rect(31, 90, 538, 30, "F");
-	doc.setFont("helvetica", "bold").setFontSize(11);
-	doc.text(`Contract :- ${contract}`, 40, 105, { maxWidth: 500 });
+	// ==========================================
+	// Header Information Boxes
+	// ==========================================
 
-	// Engineer
-	doc.rect(30, 120, 540, 20);
-	doc.setFont("helvetica", "normal").setFontSize(11);
-	doc.text("Engineer :- South Western Railway", 40, 135);
+	// Fixed box dimensions
+	const boxX = 31;
+	const boxWidth = 538;
 
-	// Contractor
-	doc.setFillColor(255, 255, 0);
-	doc.rect(31, 141, 538, 29, "F");
-	doc.setFont("helvetica", "bold").setFontSize(11);
-	doc.text(`Contractor :- ${contractor}`, 40, 160);
+
+	// ==========================================
+	// Helper: Fit Text Inside Fixed Box
+	// ==========================================
+
+	const fitTextInFixedBox = (
+	    text,
+	    maxWidth,
+	    maxHeight,
+	    startFontSize = 11,
+	    minFontSize = 7
+	) => {
+
+	    let fontSize = startFontSize;
+	    let lines = [];
+
+	    doc.setFont("helvetica", "bold");
+
+	    while (fontSize >= minFontSize) {
+
+	        doc.setFontSize(fontSize);
+
+	        lines = doc.splitTextToSize(
+	            text,
+	            maxWidth
+	        );
+
+	        const lineHeight =
+	            fontSize * 1.15;
+
+	        const textHeight =
+	            lines.length * lineHeight;
+
+	        if (textHeight <= maxHeight) {
+	            return {
+	                fontSize,
+	                lines,
+	                lineHeight
+	            };
+	        }
+
+	        fontSize--;
+	    }
+
+	    // Minimum font size
+	    doc.setFontSize(minFontSize);
+
+	    lines = doc.splitTextToSize(
+	        text,
+	        maxWidth
+	    );
+
+	    return {
+	        fontSize: minFontSize,
+	        lines,
+	        lineHeight: minFontSize * 1.15
+	    };
+	};
+
+
+	// ==========================================
+	// CONTRACT
+	// ==========================================
+
+	const contractText =
+	    `Contract :- ${contract || ""}`;
+
+	const contractFit =
+	    fitTextInFixedBox(
+	        contractText,
+	        500,       // Original text width
+	        22,        // Available height inside 30px box
+	        11,       // Start font size
+	        7         // Minimum font size
+	    );
+
+
+	// ==========================================
+	// CONTRACT YELLOW BOX
+	// ==========================================
+
+	doc.setFillColor(
+	    255,
+	    255,
+	    0
+	);
+
+	doc.rect(
+	    31,
+	    90,
+	    538,
+	    30,
+	    "F"
+	);
+
+
+	// ==========================================
+	// CONTRACT TEXT
+	// ==========================================
+
+	doc.setFont(
+	    "helvetica",
+	    "bold"
+	);
+
+	doc.setFontSize(
+	    contractFit.fontSize
+	);
+
+	doc.setTextColor(
+	    0,
+	    0,
+	    0
+	);
+
+	const contractTextHeight =
+	    contractFit.lines.length *
+	    contractFit.lineHeight;
+
+	const contractStartY =
+	    90 +
+	    (30 - contractTextHeight) / 2 +
+	    contractFit.fontSize;
+
+	doc.text(
+	    contractFit.lines,
+	    40,
+	    contractStartY,
+	    {
+	        lineHeightFactor: 1.15
+	    }
+	);
+
+
+	// ==========================================
+	// ENGINEER
+	// ==========================================
+
+	doc.setFillColor(
+	    255,
+	    255,
+	    255
+	);
+
+	doc.rect(
+	    30,
+	    120,
+	    540,
+	    20
+	);
+
+	doc.setFont(
+	    "helvetica",
+	    "normal"
+	);
+
+	doc.setFontSize(
+	    11
+	);
+
+	doc.text(
+	    "Engineer :- South Western Railway",
+	    40,
+	    135
+	);
+
+
+	// ==========================================
+	// CONTRACTOR
+	// ==========================================
+
+	const contractorText =
+	    `Contractor :- ${contractor || ""}`;
+
+	const contractorFit =
+	    fitTextInFixedBox(
+	        contractorText,
+	        500,       // Original text width
+	        21,        // Available height inside 29px box
+	        11,       // Start font size
+	        7         // Minimum font size
+	    );
+
+
+	// ==========================================
+	// CONTRACTOR YELLOW BOX
+	// ==========================================
+
+	doc.setFillColor(
+	    255,
+	    255,
+	    0
+	);
+
+	doc.rect(
+	    31,
+	    141,
+	    538,
+	    29,
+	    "F"
+	);
+
+
+	// ==========================================
+	// CONTRACTOR TEXT
+	// ==========================================
+
+	doc.setFont(
+	    "helvetica",
+	    "bold"
+	);
+
+	doc.setFontSize(
+	    contractorFit.fontSize
+	);
+
+	doc.setTextColor(
+	    0,
+	    0,
+	    0
+	);
+
+	const contractorTextHeight =
+	    contractorFit.lines.length *
+	    contractorFit.lineHeight;
+
+	const contractorStartY =
+	    141 +
+	    (29 - contractorTextHeight) / 2 +
+	    contractorFit.fontSize;
+
+	doc.text(
+	    contractorFit.lines,
+	    40,
+	    contractorStartY,
+	    {
+	        lineHeightFactor: 1.15
+	    }
+	);
+
+
+	// ==========================================
+	// RESET
+	// ==========================================
+
+	doc.setFillColor(
+	    255,
+	    255,
+	    255
+	);
 
 	// =============================
 	// Part I: RFI Details

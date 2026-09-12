@@ -194,13 +194,21 @@ export default function InspectionForm() {
 		Number: []
 	});
 
-	const baseUnits = {
-		Length: ["mm", "cm", "m", "km", "in", "ft"],
-		Area: ["cm", "m", "km", "ft"],
-		Volume: ["cm", "m", "L", "mL"],
-		Weight: ["kg", "g", "ton"],
-		Number: ["Nos"],
-	};
+//	const baseUnits = {
+//		Length: ["mm", "cm", "m", "km", "in", "ft"],
+//		Area: ["cm", "m", "km", "ft"],
+//		Volume: ["cm", "m", "L", "mL"],
+//		Weight: ["kg", "g", "ton"],
+//		Number: ["Nos"],
+//	};
+
+const baseUnits = {
+    Length: ["mm", "cm", "m", "km", "in", "ft"],
+    Area: ["cm\u00B2", "m\u00B2", "km\u00B2", "ft\u00B2"],
+    Volume: ["cm\u00B3", "m\u00B3", "km\u00B3", "ft\u00B3"],
+    Weight: ["kg", "g", "ton"],
+    Number: ["Nos"],
+};
 	
 	
 	

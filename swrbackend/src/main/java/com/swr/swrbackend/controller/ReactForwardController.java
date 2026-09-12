@@ -244,7 +244,23 @@ public class ReactForwardController {
         "/quicklinks",
         
        /* =====================RDSO Digital Library ===================== */
-        "/rdso-digital-library"
+        "/rdso-digital-library",
+        
+        
+        /* ===================== RFI ===================== */
+
+        "/rfi",
+        "/rfi/material",
+        "/rfi/creatematerialrfi",
+        "/rfi/workrfilist",
+        "/rfi/work",
+        "/rfi/quality-safety",
+        "/rfi/create-quality",
+        "/rfi/inspection",
+        "/rfi/rfi-validation",
+        "/rfi-log-List",
+        "/rfi-assign-executive",
+        "/rfi-inspection-reference-form"
     })
     public String forwardReact() {
         return "forward:/index.html";

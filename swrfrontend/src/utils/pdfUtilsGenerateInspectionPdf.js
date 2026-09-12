@@ -821,7 +821,7 @@ export async function generateInspectionPdfRfiNo(
 	const borderRight =
 	    pageWidth - borderMargin;
 
-	// Move header boxes slightly INSIDE the outer border
+	// Keep boxes inside the page border
 	const boxX =
 	    borderLeft + 2;
 
@@ -830,7 +830,116 @@ export async function generateInspectionPdfRfiNo(
 
 
 	// ==========================================
+	// FIXED HEADER BOX POSITIONS
+	// ==========================================
+
+	const contractY = 90;
+
+	// IMPORTANT:
+	// These heights NEVER change
+	const contractHeight = 30;
+	const engineerHeight = 20;
+	const contractorHeight = 29;
+
+	const engineerY =
+	    contractY + contractHeight;
+
+	const contractorY =
+	    engineerY + engineerHeight;
+
+
+	// ==========================================
+	// FUNCTION TO FIT TEXT INSIDE FIXED BOX
+	// ==========================================
+
+	const fitTextInBox = (
+	    text,
+	    maxWidth,
+	    maxHeight,
+	    startFontSize = 11,
+	    minFontSize = 7
+	) => {
+
+	    let fontSize = startFontSize;
+	    let lines = [];
+
+	    doc.setFont(
+	        "helvetica",
+	        "bold"
+	    );
+
+	    while (fontSize >= minFontSize) {
+
+	        doc.setFontSize(
+	            fontSize
+	        );
+
+	        lines =
+	            doc.splitTextToSize(
+	                text,
+	                maxWidth
+	            );
+
+	        const lineHeight =
+	            fontSize * 1.15;
+
+	        const textHeight =
+	            lines.length *
+	            lineHeight;
+
+	        if (
+	            textHeight <=
+	            maxHeight
+	        ) {
+	            return {
+	                fontSize,
+	                lines,
+	                lineHeight
+	            };
+	        }
+
+	        fontSize--;
+	    }
+
+	    // If still too long, return minimum font size
+	    doc.setFontSize(
+	        minFontSize
+	    );
+
+	    lines =
+	        doc.splitTextToSize(
+	            text,
+	            maxWidth
+	        );
+
+	    return {
+	        fontSize: minFontSize,
+	        lines,
+	        lineHeight:
+	            minFontSize * 1.15
+	    };
+	};
+
+
+	// ==========================================
 	// CONTRACT
+	// ==========================================
+
+	const contractText =
+	    `Contract :- ${contract || ""}`;
+
+	const contractFit =
+	    fitTextInBox(
+	        contractText,
+	        boxWidth - 20,
+	        contractHeight - 8,
+	        11,
+	        7
+	    );
+
+
+	// ==========================================
+	// YELLOW CONTRACT BOX
 	// ==========================================
 
 	doc.setFillColor(
@@ -841,11 +950,16 @@ export async function generateInspectionPdfRfiNo(
 
 	doc.rect(
 	    boxX,
-	    90,
+	    contractY,
 	    boxWidth,
-	    30,
+	    contractHeight,
 	    "F"
 	);
+
+
+	// ==========================================
+	// CONTRACT TEXT
+	// ==========================================
 
 	doc.setFont(
 	    "helvetica",
@@ -853,7 +967,7 @@ export async function generateInspectionPdfRfiNo(
 	);
 
 	doc.setFontSize(
-	    11
+	    contractFit.fontSize
 	);
 
 	doc.setTextColor(
@@ -862,13 +976,21 @@ export async function generateInspectionPdfRfiNo(
 	    0
 	);
 
+	const contractTextHeight =
+	    contractFit.lines.length *
+	    contractFit.lineHeight;
+
+	const contractStartY =
+	    contractY +
+	    (contractHeight - contractTextHeight) / 2 +
+	    contractFit.fontSize;
+
 	doc.text(
-	    `Contract :- ${contract || ""}`,
+	    contractFit.lines,
 	    boxX + 10,
-	    109,
+	    contractStartY,
 	    {
-	        maxWidth:
-	            boxWidth - 20
+	        lineHeightFactor: 1.15
 	    }
 	);
 
@@ -885,9 +1007,9 @@ export async function generateInspectionPdfRfiNo(
 
 	doc.rect(
 	    boxX,
-	    120,
+	    engineerY,
 	    boxWidth,
-	    20,
+	    engineerHeight,
 	    "F"
 	);
 
@@ -903,7 +1025,7 @@ export async function generateInspectionPdfRfiNo(
 	doc.text(
 	    "Engineer :- South Western Railway",
 	    boxX + 10,
-	    135,
+	    engineerY + 14,
 	    {
 	        maxWidth:
 	            boxWidth - 20
@@ -915,6 +1037,23 @@ export async function generateInspectionPdfRfiNo(
 	// CONTRACTOR
 	// ==========================================
 
+	const contractorText =
+	    `Contractor :- ${contractor || ""}`;
+
+	const contractorFit =
+	    fitTextInBox(
+	        contractorText,
+	        boxWidth - 20,
+	        contractorHeight - 8,
+	        11,
+	        7
+	    );
+
+
+	// ==========================================
+	// YELLOW CONTRACTOR BOX
+	// ==========================================
+
 	doc.setFillColor(
 	    255,
 	    255,
@@ -923,11 +1062,16 @@ export async function generateInspectionPdfRfiNo(
 
 	doc.rect(
 	    boxX,
-	    141,
+	    contractorY,
 	    boxWidth,
-	    29,
+	    contractorHeight,
 	    "F"
 	);
+
+
+	// ==========================================
+	// CONTRACTOR TEXT
+	// ==========================================
 
 	doc.setFont(
 	    "helvetica",
@@ -935,22 +1079,36 @@ export async function generateInspectionPdfRfiNo(
 	);
 
 	doc.setFontSize(
-	    11
+	    contractorFit.fontSize
 	);
 
+	doc.setTextColor(
+	    0,
+	    0,
+	    0
+	);
+
+	const contractorTextHeight =
+	    contractorFit.lines.length *
+	    contractorFit.lineHeight;
+
+	const contractorStartY =
+	    contractorY +
+	    (contractorHeight - contractorTextHeight) / 2 +
+	    contractorFit.fontSize;
+
 	doc.text(
-	    `Contractor :- ${contractor || ""}`,
+	    contractorFit.lines,
 	    boxX + 10,
-	    160,
+	    contractorStartY,
 	    {
-	        maxWidth:
-	            boxWidth - 20
+	        lineHeightFactor: 1.15
 	    }
 	);
 
 
 	// ==========================================
-	// Reset fill colour
+	// RESET FILL COLOUR
 	// ==========================================
 
 	doc.setFillColor(
@@ -958,8 +1116,6 @@ export async function generateInspectionPdfRfiNo(
 	    255,
 	    255
 	);
-
-
 	// ==============================
 	// Part I
 	// ==============================
