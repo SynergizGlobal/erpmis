@@ -6,6 +6,9 @@ import React, {
 } from "react";
 
 import {
+	Search,
+	Filter,
+	MoreVertical,
 	Star,
 	Paperclip,
 	RefreshCw,
@@ -15,6 +18,9 @@ import {
 	Forward,
 	Send,
 	Trash2,
+	CheckCircle2,
+	ChevronLeft,
+	ChevronRight,
 } from "lucide-react";
 
 import styles from "./SentMail.module.css";
@@ -51,6 +57,11 @@ export default function SentMail() {
 	const [quotedDate, setQuotedDate] = useState("");
 
 	const [actionSending, setActionSending] = useState(false);
+
+	const [showFilter, setShowFilter] = useState(false);
+	const [page, setPage] = useState(1);
+
+	const [entriesPerPage, setEntriesPerPage] = useState(10);
 
 	// =====================================================
 	// GET LOGGED-IN USER
@@ -2274,794 +2285,903 @@ export default function SentMail() {
 		);
 	}
 
+	const totalPages = Math.max(
+		1,
+		Math.ceil(filteredMails.length / entriesPerPage)
+	);
+
+	const currentPage = Math.min(page, totalPages);
+
+	const startIndex =
+		(currentPage - 1) * entriesPerPage;
+
+	const displayedMails = filteredMails.slice(
+		startIndex,
+		startIndex + entriesPerPage
+	);
+
+	const handleSearch = (value) => {
+		setSearch(value);
+		setPage(1);
+	};
+
 	// =====================================================
 	// MAIN UI
 	// =====================================================
 
 	return (
-		<div
-			className={
-				styles.container
-			}
-		>
+		<div className={styles.pageContainer}>
 
-			{/* =========================================
-                HEADER
-            ========================================= */}
+		{/* ================= HEADER ================= */}
 
-			<div
-				className={
-					styles.header
-				}
-			>
+		<div className={styles.pageHeader}>
 
-				<h2>
-					Sent Mail
-				</h2>
+			<div>
+				<h2>Sent Mail</h2>
 
-				<div
-					className={
-						styles.headerActions
-					}
-				>
+				<span>
+					{filteredMails.length} messages
+				</span>
+			</div>
+
+			<div className={styles.headerActions}>
+
+				<div className={styles.searchBox}>
+
+					<Search size={16} />
 
 					<input
 						type="text"
-						placeholder="Search sent mail..."
+						placeholder="Search sent mails..."
 						value={search}
-						onChange={(e) =>
-							setSearch(
-								e.target.value
-							)
-						}
-						className={
-							styles.searchInput
-						}
+						onChange={(e) => {
+							setSearch(e.target.value);
+							setPage(1);
+						}}
 					/>
 
-					<button
-						onClick={
-							fetchSentMails
-						}
-						title="Refresh"
-					>
-						<RefreshCw
-							size={18}
-						/>
-					</button>
-
 				</div>
+
+				<button
+					type="button"
+					className={styles.filterButton}
+					onClick={() =>
+						setShowFilter((previous) => !previous)
+					}
+				>
+					<Filter size={15} />
+					Filter
+				</button>
+
+				<button
+					type="button"
+					onClick={fetchSentMails}
+					title="Refresh"
+					className="btn-2 btn-white"
+				>
+					<RefreshCw size={18} />
+				</button>
+
 			</div>
 
-			{/* =========================================
-                MAIL LIST
-            ========================================= */}
+		</div>
 
-			<div
-				className={
-					styles.mailList
-				}
-			>
 
-				{filteredMails.length === 0 ? (
+		{/* ================= FILTER ================= */}
 
-					<div
-						className={
-							styles.empty
-						}
-					>
-						No sent mails found.
-					</div>
+		{showFilter && (
 
-				) : (
+			<div className={styles.filterPanel}>
 
-					filteredMails.map(
-						(thread) => {
+				<button
+					type="button"
+					className={styles.filterOption}
+					onClick={() => {
+						setSearch("");
+						setPage(1);
+						setShowFilter(false);
+					}}
+				>
+					All Sent Mail
+				</button>
 
-							const date =
-								formatDate(
-									thread.sentAt ||
-									thread.createdAt
-								);
+				<button
+					type="button"
+					className={styles.filterOption}
+					onClick={() => {
+						setSearch("Sent");
+						setPage(1);
+						setShowFilter(false);
+					}}
+				>
+					Sent
+				</button>
+
+			</div>
+
+		)}
+
+
+		{/* ================= TABLE ================= */}
+
+		<div className={styles.tableCard}>
+
+			<table className={styles.mailTable}>
+
+				<thead>
+
+					<tr>
+
+						<th>To</th>
+
+						<th>Subject</th>
+
+						<th>Date</th>
+
+						<th>Status</th>
+
+					</tr>
+
+				</thead>
+
+				<tbody>
+
+					{displayedMails.length > 0 ? (
+
+						displayedMails.map((thread) => {
+
+							const date = formatDate(
+								thread.sentAt ||
+								thread.createdAt
+							);
+
+							const hasAttachment =
+								Array.isArray(thread.attachments) &&
+								thread.attachments.length > 0;
 
 							return (
-								<div
+
+								<tr
 									key={
 										thread.threadId ||
 										thread.id
 									}
-									className={
-										styles.mailRow
-									}
 									onClick={() =>
-										openMail(
-											thread
-										)
+										openMail(thread)
 									}
+									style={{
+										cursor: "pointer"
+									}}
 								>
 
-									{/* STAR */}
+									{/* TO */}
 
-									<Star
-										size={18}
-										fill={
-											thread.starred ||
-												thread.important
-												? "#fbbf24"
-												: "none"
-										}
-										strokeWidth={2}
-										className={
-											thread.starred ||
-												thread.important
-												? styles.starActive
-												: styles.star
-										}
-										title={
-											thread.starred ||
-												thread.important
-												? "Unstar"
-												: "Star"
-										}
-										onClick={(event) =>
-											handleToggleStar(
-												thread,
-												event
-											)
-										}
-									/>
+									<td className={styles.recipient}>
 
-									{/* DELETE */}
+										{formatEmailList(
+											thread.to
+										)}
 
-									<button
-										type="button"
-										className={
-											styles.deleteButton
-										}
-										title="Move to Trash"
-										onClick={(event) =>
-											handleDeleteMail(
-												thread,
-												event
-											)
-										}
-									>
-										<Trash2
-											size={17}
-										/>
-									</button>
+									</td>
 
-									{/* CONTENT */}
 
-									<div
-										className={
-											styles.mailContent
-										}
-									>
+									{/* SUBJECT */}
+
+									<td>
 
 										<div
 											className={
-												styles.mailTop
+												styles.subjectCell
 											}
 										>
 
 											<span>
-												To:{" "}
-												{formatEmailList(
-													thread.to
-												)}
+												{thread.subject ||
+													"(No Subject)"}
 											</span>
+
+											{thread.messageCount >
+												1 && (
+
+												<span
+													style={{
+														fontSize:
+															"11px",
+														opacity: 0.65
+													}}
+												>
+													(
+													{
+														thread.messageCount
+													}{" "}
+													messages)
+												</span>
+
+											)}
+
+											{hasAttachment && (
+												<Paperclip
+													size={13}
+												/>
+											)}
+
+										</div>
+
+									</td>
+
+
+									{/* DATE */}
+
+									<td>
+
+										<div
+											className={
+												styles.dateCell
+											}
+										>
 
 											<span>
 												{date.date}
 											</span>
 
+											<small>
+												{date.time}
+											</small>
+
 										</div>
 
-										<div
+									</td>
+
+
+									{/* STATUS */}
+
+									<td>
+
+										<span
 											className={
-												styles.subject
+												styles.sentBadge
 											}
 										>
-											{thread.subject}
 
-											{thread.messageCount >
-												1 && (
-													<span
-														style={{
-															marginLeft:
-																"8px",
-															fontSize:
-																"12px",
-															opacity:
-																0.65,
-														}}
-													>
-														(
-														{
-															thread.messageCount
-														}{" "}
-														messages)
-													</span>
-												)}
-										</div>
+											<CheckCircle2
+												size={12}
+											/>
 
-										<div
-											className={
-												styles.preview
-											}
-										>
-											{thread.preview}
-										</div>
+											Sent
 
-									</div>
+										</span>
 
-								</div>
+									</td>
+
+								</tr>
+
 							);
-						}
-					)
+
+						})
+
+					) : (
+
+						<tr>
+
+							<td
+								colSpan="4"
+								className={
+									styles.noRecords
+								}
+							>
+								No sent mails found
+							</td>
+
+						</tr>
+
+					)}
+
+				</tbody>
+
+			</table>
+
+		</div>
+
+
+		{/* ================= FOOTER ================= */}
+
+		<div className={styles.tableFooter}>
+
+			<div className={styles.entriesInfo}>
+
+				Showing{" "}
+
+				{filteredMails.length === 0
+					? 0
+					: startIndex + 1}
+
+				-
+
+				{Math.min(
+					startIndex + entriesPerPage,
+					filteredMails.length
 				)}
+
+				{" "}of{" "}
+
+				{filteredMails.length}
+
+				{" "}entries
 
 			</div>
 
-			{/* =========================================
-                THREAD PREVIEW
-            ========================================= */}
 
-			{showPreview &&
-				selectedMail && (
+			<div className={styles.pagination}>
 
-					<div
+				<button
+					type="button"
+					disabled={currentPage === 1}
+					onClick={() =>
+						setPage((previous) =>
+							previous - 1
+						)
+					}
+				>
+					<ChevronLeft size={15} />
+				</button>
+
+
+				{Array.from(
+					{
+						length: totalPages
+					},
+					(_, index) => index + 1
+				).map((number) => (
+
+					<button
+						type="button"
+						key={number}
 						className={
-							styles.previewOverlay
+							currentPage === number
+								? styles.activePage
+								: ""
+						}
+						onClick={() =>
+							setPage(number)
 						}
 					>
+						{number}
+					</button>
 
-						<div
-							className={
-								styles.previewPanel
-							}
+				))}
+
+
+				<button
+					type="button"
+					disabled={
+						currentPage === totalPages
+					}
+					onClick={() =>
+						setPage((previous) =>
+							previous + 1
+						)
+					}
+				>
+					<ChevronRight size={15} />
+				</button>
+
+			</div>
+
+		</div>
+
+
+		{/* =====================================================
+			THREAD PREVIEW
+		===================================================== */}
+
+		{showPreview && selectedMail && (
+
+			<div className={styles.previewOverlay}>
+
+				<div className={styles.previewPanel}>
+
+					{/* ================= HEADER ================= */}
+
+					<div className={styles.previewHeader}>
+
+						<button
+							type="button"
+							onClick={closePreview}
 						>
+							<X size={20} />
+						</button>
 
-							{/* =================================
-                                HEADER
-                            ================================= */}
+						<strong>
+							{selectedMail.subject ||
+								"(No Subject)"}
+						</strong>
 
-							<div
-								className={
-									styles.previewHeader
-								}
-							>
+					</div>
 
-								<button
-									onClick={
-										closePreview
-									}
-								>
-									<X
-										size={20}
-									/>
-								</button>
 
-								<strong>
-									{
-										selectedMail.subject
-									}
-								</strong>
+					{/* ================= THREAD ================= */}
 
-							</div>
+					<div className={styles.mailBody}>
 
-							{/* =================================
-                                THREAD
-                            ================================= */}
+						{(
+							selectedMail.messages ||
+							[selectedMail]
+						).map((message, index) => {
 
-							<div
-								className={
-									styles.mailBody
-								}
-							>
+							const messageDate =
+								formatDate(
+									message.sentAt ||
+									message.createdAt
+								);
 
-								{(
-									selectedMail.messages ||
-									[
-										selectedMail,
-									]
-								).map(
-									(
-										message,
+							return (
+
+								<div
+									key={
+										message.id ||
+										message.mailId ||
 										index
-									) => {
+									}
+									style={{
+										padding: "20px 0",
+										borderBottom:
+											"1px solid #ddd"
+									}}
+								>
 
-										const messageDate =
-											formatDate(
-												message.sentAt ||
-												message.createdAt
-											);
+									{/* MESSAGE DETAILS */}
 
-										return (
-											<div
-												key={
-													message.id ||
-													message.mailId ||
-													index
-												}
-												style={{
-													padding:
-														"20px 0",
-													borderBottom:
-														"1px solid #ddd",
-												}}
-											>
+									<div
+										className={
+											styles.mailDetails
+										}
+									>
 
-												{/* MESSAGE HEADER */}
+										<div>
+											<strong>
+												From:
+											</strong>{" "}
+											{getSenderEmail(
+												message
+											) ||
+												getLoggedInUser()}
+										</div>
 
-												<div
-													className={
-														styles.mailDetails
-													}
-												>
+										<div>
+											<strong>
+												To:
+											</strong>{" "}
+											{formatEmailList(
+												message.to
+											)}
+										</div>
 
-													<div>
-														<strong>
-															From:
-														</strong>{" "}
-														{getSenderEmail(
-															message
-														) ||
-															getLoggedInUser()}
-													</div>
+										{formatEmailList(
+											message.cc
+										) && (
 
-													<div>
-														<strong>
-															To:
-														</strong>{" "}
-														{formatEmailList(
-															message.to
-														)}
-													</div>
-
-													{formatEmailList(
-														message.cc
-													) && (
-															<div>
-																<strong>
-																	Cc:
-																</strong>{" "}
-																{formatEmailList(
-																	message.cc
-																)}
-															</div>
-														)}
-
-													{formatEmailList(
-														message.bcc
-													) && (
-															<div>
-																<strong>
-																	Bcc:
-																</strong>{" "}
-																{formatEmailList(
-																	message.bcc
-																)}
-															</div>
-														)}
-
-													<div>
-														<strong>
-															Date:
-														</strong>{" "}
-														{
-															messageDate.date
-														}{" "}
-														{
-															messageDate.time
-														}
-													</div>
-
-													<div>
-														<strong>
-															Mail ID:
-														</strong>{" "}
-														{
-															getActualMailId(
-																message
-															)
-														}
-													</div>
-
-													<div>
-														<strong>
-															Thread ID:
-														</strong>{" "}
-														{
-															message.threadId ||
-															selectedMail.threadId
-														}
-													</div>
-
-													{message.parentMailId && (
-														<div>
-															<strong>
-																Parent Mail ID:
-															</strong>{" "}
-															{
-																message.parentMailId
-															}
-														</div>
-													)}
-
-													{message.mailAction && (
-														<div>
-															<strong>
-																Action:
-															</strong>{" "}
-															{
-																message.mailAction
-															}
-														</div>
-													)}
-
-												</div>
-
-												{/* SUBJECT */}
-
-												<div
-													className={
-														styles.subject
-													}
-													style={{
-														margin:
-															"12px 0",
-													}}
-												>
-													{
-														message.subject
-													}
-												</div>
-
-												{/* BODY */}
-
-												<div
-													dangerouslySetInnerHTML={{
-														__html:
-															message.body ||
-															"",
-													}}
-												/>
-
-												{/* ATTACHMENTS */}
-
-												{message.attachments?.length >
-													0 && (
-
-														<div
-															className={
-																styles.attachments
-															}
-														>
-
-															<strong>
-																Attachments
-															</strong>
-
-															{message.attachments.map(
-																(
-																	attachment,
-																	attachmentIndex
-																) => (
-
-																	<div
-																		key={
-																			attachment.id ||
-																			attachmentIndex
-																		}
-																	>
-
-																		<Paperclip
-																			size={
-																				16
-																			}
-																		/>
-
-																		{attachment.fileName ||
-																			attachment.file_name ||
-																			attachment.name}
-
-																	</div>
-																)
-															)}
-
-														</div>
-													)}
-
+											<div>
+												<strong>
+													Cc:
+												</strong>{" "}
+												{formatEmailList(
+													message.cc
+												)}
 											</div>
-										);
-									}
-								)}
 
-							</div>
+										)}
 
-							{/* =================================
-                                ACTION BUTTONS
-                            ================================= */}
+										{formatEmailList(
+											message.bcc
+										) && (
 
-							{!actionMode && (
+											<div>
+												<strong>
+													Bcc:
+												</strong>{" "}
+												{formatEmailList(
+													message.bcc
+												)}
+											</div>
 
-								<div
-									className={
-										styles.actionButtons
-									}
-								>
+										)}
 
-									<button
-										onClick={
-											handleReply
-										}
-									>
-										<Reply
-											size={17}
-										/>
-										Reply
-									</button>
+										<div>
+											<strong>
+												Date:
+											</strong>{" "}
+											{messageDate.date}{" "}
+											{messageDate.time}
+										</div>
 
-									<button
-										onClick={
-											handleReplyAll
-										}
-									>
-										<ReplyAll
-											size={17}
-										/>
-										Reply All
-									</button>
+										<div>
+											<strong>
+												Mail ID:
+											</strong>{" "}
+											{getActualMailId(
+												message
+											)}
+										</div>
 
-									<button
-										onClick={
-											handleForward
-										}
-									>
-										<Forward
-											size={17}
-										/>
-										Forward
-									</button>
+										<div>
+											<strong>
+												Thread ID:
+											</strong>{" "}
+											{message.threadId ||
+												selectedMail.threadId}
+										</div>
 
-								</div>
-							)}
+										{message.parentMailId && (
 
-							{/* =================================
-                                ACTION COMPOSER
-                            ================================= */}
+											<div>
+												<strong>
+													Parent Mail ID:
+												</strong>{" "}
+												{
+													message.parentMailId
+												}
+											</div>
 
-							{actionMode && (
+										)}
 
-								<div
-									className={
-										styles.actionComposer
-									}
-								>
+										{message.mailAction && (
 
-									<div
-										className={
-											styles.composerTitle
-										}
-									>
+											<div>
+												<strong>
+													Action:
+												</strong>{" "}
+												{
+													message.mailAction
+												}
+											</div>
 
-										{actionMode ===
-											"REPLY"
-											? "Reply"
-											: actionMode ===
-												"REPLY_ALL"
-												? "Reply All"
-												: "Forward"}
-
-										<button
-											onClick={
-												closeActionComposer
-											}
-										>
-											<X
-												size={17}
-											/>
-										</button>
+										)}
 
 									</div>
 
-									{/* TO */}
-
-									<div
-										className={
-											styles.field
-										}
-									>
-
-										<label>
-											To
-										</label>
-
-										<input
-											value={
-												actionTo
-											}
-											onChange={(e) =>
-												setActionTo(
-													e.target.value
-												)
-											}
-											placeholder="Recipient email"
-										/>
-
-									</div>
-
-									{/* CC */}
-
-									<div
-										className={
-											styles.field
-										}
-									>
-
-										<label>
-											Cc
-										</label>
-
-										<input
-											value={
-												actionCc
-											}
-											onChange={(e) =>
-												setActionCc(
-													e.target.value
-												)
-											}
-											placeholder="Cc"
-										/>
-
-									</div>
-
-									{/* BCC */}
-
-									<div
-										className={
-											styles.field
-										}
-									>
-
-										<label>
-											Bcc
-										</label>
-
-										<input
-											value={
-												actionBcc
-											}
-											onChange={(e) =>
-												setActionBcc(
-													e.target.value
-												)
-											}
-											placeholder="Bcc"
-										/>
-
-									</div>
 
 									{/* SUBJECT */}
 
 									<div
 										className={
-											styles.field
+											styles.subject
 										}
+										style={{
+											margin:
+												"12px 0"
+										}}
 									>
-
-										<label>
-											Subject
-										</label>
-
-										<input
-											value={
-												actionSubject
-											}
-											onChange={(e) =>
-												setActionSubject(
-													e.target.value
-												)
-											}
-										/>
-
+										{message.subject ||
+											"(No Subject)"}
 									</div>
+
 
 									{/* BODY */}
 
-									<textarea
-										className={
-											styles.actionBody
-										}
-										value={
-											actionBody
-										}
-										onChange={(e) =>
-											setActionBody(
-												e.target.value
-											)
-										}
-										placeholder="Write your message..."
+									<div
+										dangerouslySetInnerHTML={{
+											__html:
+												message.body ||
+												""
+										}}
 									/>
 
-									{/* QUOTED MAIL */}
 
-									{quotedBody && (
+									{/* ATTACHMENTS */}
+
+									{message.attachments?.length >
+										0 && (
 
 										<div
 											className={
-												styles.quotedMail
+												styles.attachments
 											}
 										>
 
-											<div>
-												On{" "}
-												{
-													quotedDate
-												}{" "}
-												{
-													quotedSender
-												}{" "}
-												wrote:
-											</div>
+											<strong>
+												Attachments
+											</strong>
 
-											<div
-												dangerouslySetInnerHTML={{
-													__html:
-														quotedBody,
-												}}
-											/>
+											{message.attachments.map(
+												(
+													attachment,
+													attachmentIndex
+												) => (
+
+													<div
+														key={
+															attachment.id ||
+															attachmentIndex
+														}
+													>
+
+														<Paperclip
+															size={16}
+														/>
+
+														{attachment.fileName ||
+															attachment.file_name ||
+															attachment.name}
+
+													</div>
+
+												)
+											)}
 
 										</div>
+
 									)}
 
-									{/* SEND */}
-
-									<div
-										className={
-											styles.composerFooter
-										}
-									>
-
-										<button
-											onClick={
-												handleActionSend
-											}
-											disabled={
-												actionSending
-											}
-										>
-
-											<Send
-												size={17}
-											/>
-
-											{actionSending
-												? "Sending..."
-												: "Send"}
-
-										</button>
-
-										<button
-											onClick={
-												closeActionComposer
-											}
-										>
-											Cancel
-										</button>
-
-									</div>
-
 								</div>
-							)}
+
+							);
+
+						})}
+
+					</div>
+
+
+					{/* ================= ACTION BUTTONS ================= */}
+
+					{!actionMode && (
+
+						<div
+							className={
+								styles.actionButtons
+							}
+						>
+
+							<button
+								type="button"
+								onClick={handleReply}
+							>
+								<Reply size={17} />
+								Reply
+							</button>
+
+							<button
+								type="button"
+								onClick={handleReplyAll}
+							>
+								<ReplyAll size={17} />
+								Reply All
+							</button>
+
+							<button
+								type="button"
+								onClick={handleForward}
+							>
+								<Forward size={17} />
+								Forward
+							</button>
 
 						</div>
-					</div>
-				)}
 
-		</div>
-	);
+					)}
+
+
+					{/* ================= ACTION COMPOSER ================= */}
+
+					{actionMode && (
+
+						<div
+							className={
+								styles.actionComposer
+							}
+						>
+
+							<div
+								className={
+									styles.composerTitle
+								}
+							>
+
+								{actionMode === "REPLY"
+									? "Reply"
+									: actionMode ===
+										"REPLY_ALL"
+										? "Reply All"
+										: "Forward"}
+
+								<button
+									type="button"
+									onClick={
+										closeActionComposer
+									}
+								>
+									<X size={17} />
+								</button>
+
+							</div>
+
+
+							{/* TO */}
+
+							<div
+								className={
+									styles.field
+								}
+							>
+
+								<label>To</label>
+
+								<input
+									value={actionTo}
+									onChange={(e) =>
+										setActionTo(
+											e.target.value
+										)
+									}
+									placeholder="Recipient email"
+								/>
+
+							</div>
+
+
+							{/* CC */}
+
+							<div
+								className={
+									styles.field
+								}
+							>
+
+								<label>Cc</label>
+
+								<input
+									value={actionCc}
+									onChange={(e) =>
+										setActionCc(
+											e.target.value
+										)
+									}
+									placeholder="Cc"
+								/>
+
+							</div>
+
+
+							{/* BCC */}
+
+							<div
+								className={
+									styles.field
+								}
+							>
+
+								<label>Bcc</label>
+
+								<input
+									value={actionBcc}
+									onChange={(e) =>
+										setActionBcc(
+											e.target.value
+										)
+									}
+									placeholder="Bcc"
+								/>
+
+							</div>
+
+
+							{/* SUBJECT */}
+
+							<div
+								className={
+									styles.field
+								}
+							>
+
+								<label>
+									Subject
+								</label>
+
+								<input
+									value={
+										actionSubject
+									}
+									onChange={(e) =>
+										setActionSubject(
+											e.target.value
+										)
+									}
+								/>
+
+							</div>
+
+
+							{/* BODY */}
+
+							<textarea
+								className={
+									styles.actionBody
+								}
+								value={actionBody}
+								onChange={(e) =>
+									setActionBody(
+										e.target.value
+									)
+								}
+								placeholder="Write your message..."
+							/>
+
+
+							{/* QUOTED MAIL */}
+
+							{quotedBody && (
+
+								<div
+									className={
+										styles.quotedMail
+									}
+								>
+
+									<div>
+										On{" "}
+										{quotedDate}{" "}
+										{quotedSender}{" "}
+										wrote:
+									</div>
+
+									<div
+										dangerouslySetInnerHTML={{
+											__html:
+												quotedBody
+										}}
+									/>
+
+								</div>
+
+							)}
+
+
+							{/* SEND */}
+
+							<div
+								className={
+									styles.composerFooter
+								}
+							>
+
+								<button
+									type="button"
+									onClick={
+										handleActionSend
+									}
+									disabled={
+										actionSending
+									}
+								>
+
+									<Send size={17} />
+
+									{actionSending
+										? "Sending..."
+										: "Send"}
+
+								</button>
+
+								<button
+									type="button"
+									onClick={
+										closeActionComposer
+									}
+								>
+									Cancel
+								</button>
+
+							</div>
+
+						</div>
+
+					)}
+
+				</div>
+
+			</div>
+
+		)}
+
+	</div>
+);
 }
