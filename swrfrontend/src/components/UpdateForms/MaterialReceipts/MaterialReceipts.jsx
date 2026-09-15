@@ -68,9 +68,8 @@ function MaterialReceiptStatusBadge({ status }) {
 
   return (
     <span
-      className={`${styles.statusBadge} ${
-        presentation?.className ?? styles.statusUnknown
-      }`}
+      className={`${styles.statusBadge} ${presentation?.className ?? styles.statusUnknown
+        }`}
     >
       {presentation?.label ?? (rawStatus || "Unknown")}
     </span>
@@ -426,26 +425,21 @@ export default function MaterialReceipts() {
   return (
     <div className={styles.container}>
 
-      { !isMaterialReceiptForm &&(
-        <div className="pageHeading">
-
-          <h2>
-            Material Receipts
-          </h2>
-
-          <div style={{ display: "flex", gap: 10 }}>
-
-            <button className="btn btn-primary" onClick={handleAdd}>
-              <CirclePlus size={16} /> Add
-            </button>
-
-          </div>
-
+      {!isMaterialReceiptForm && (
+        <div className={`pageHeading ${styles.materialReceiptsHeading}`}>
+          <h2>Material Receipts</h2>
+          {localStorage.getItem("userRoleNameFk") === "Contractor" && (
+            <div style={{ display: "flex", gap: 10 }}>
+              <button className="btn btn-primary" onClick={handleAdd}>
+                <CirclePlus size={16} /> Add
+              </button>
+            </div>
+          )}
         </div>
 
       )}
 
-      { !isMaterialReceiptForm &&(
+      {!isMaterialReceiptForm && (
 
         <div className="innerPage">
 
@@ -853,109 +847,108 @@ export default function MaterialReceipts() {
             </div>
             {/* PAGINATION */}
             <div className="pagination">
-                <>
-                  {/* PREVIOUS */}
-                  <button
-                    type="button"
-                    disabled={currentPage === 1}
-                    onClick={() => {
-                      goToPage(currentPage - 1);
-                      window.scrollTo({ top: 0, behavior: "smooth" });
-                    }}
-                    className="pageBtn"
-                  >
-                    ‹
-                  </button>
-                  {/* PAGE NUMBERS */}
-                  {Array.from(
-                    { length: totalPages },
-                    (_, i) => i + 1
+              <>
+                {/* PREVIOUS */}
+                <button
+                  type="button"
+                  disabled={currentPage === 1}
+                  onClick={() => {
+                    goToPage(currentPage - 1);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="pageBtn"
+                >
+                  ‹
+                </button>
+                {/* PAGE NUMBERS */}
+                {Array.from(
+                  { length: totalPages },
+                  (_, i) => i + 1
+                )
+                  .filter((pageNumber) => {
+
+                    if (
+                      pageNumber <= 2 ||
+                      pageNumber > totalPages - 2
+                    ) {
+                      return true;
+                    }
+
+                    if (
+                      pageNumber >= currentPage - 1 &&
+                      pageNumber <= currentPage + 1
+                    ) {
+                      return true;
+                    }
+
+                    return false;
+
+                  })
+
+                  .reduce(
+                    (acc, pageNumber, index, arr) => {
+
+                      if (
+                        index > 0 &&
+                        pageNumber - arr[index - 1] > 1
+                      ) {
+                        acc.push("...");
+                      }
+
+                      acc.push(pageNumber);
+
+                      return acc;
+
+                    },
+                    []
                   )
-                    .filter((pageNumber) => {
 
-                      if (
-                        pageNumber <= 2 ||
-                        pageNumber > totalPages - 2
-                      ) {
-                        return true;
-                      }
+                  .map((item, index) => (
 
-                      if (
-                        pageNumber >= currentPage - 1 &&
-                        pageNumber <= currentPage + 1
-                      ) {
-                        return true;
-                      }
+                    item === "..." ? (
 
-                      return false;
+                      <span
+                        key={`ellipsis-${index}`}
+                        className={styles.ellipsis}
+                      >
+                        ...
+                      </span>
 
-                    })
+                    ) : (
 
-                    .reduce(
-                      (acc, pageNumber, index, arr) => {
+                      <button
+                        type="button"
+                        key={item}
+                        onClick={() => {
+                          goToPage(item);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        className={`pageBtn ${item === currentPage ? styles.activePage : ""
+                          }`}
+                      >
+                        {item}
+                      </button>
 
-                        if (
-                          index > 0 &&
-                          pageNumber - arr[index - 1] > 1
-                        ) {
-                          acc.push("...");
-                        }
-
-                        acc.push(pageNumber);
-
-                        return acc;
-
-                      },
-                      []
                     )
 
-                    .map((item, index) => (
-
-                      item === "..." ? (
-
-                        <span
-                          key={`ellipsis-${index}`}
-                          className={styles.ellipsis}
-                        >
-                          ...
-                        </span>
-
-                      ) : (
-
-                        <button
-                          type="button"
-                          key={item}
-                          onClick={() => {
-                            goToPage(item);
-                            window.scrollTo({ top: 0, behavior: "smooth" });
-                          }}
-                          className={`pageBtn ${
-                            item === currentPage ? styles.activePage : ""
-                          }`}
-                        >
-                          {item}
-                        </button>
-
-                      )
-
-                    ))}
+                  ))}
 
 
-                  {/* NEXT */}
+                {/* NEXT */}
 
-                  <button
-                    type="button"
-                    disabled={currentPage === totalPages || totalPages === 0}
-                    onClick={() => {
-                      goToPage(currentPage + 1);
-                      window.scrollTo({ top: 0, behavior: "smooth" });
-                    }}
-                    className="pageBtn"
-                  >
-                    ›
-                  </button>
+                <button
+                  type="button"
+                  disabled={currentPage === totalPages || totalPages === 0}
+                  onClick={() => {
+                    goToPage(currentPage + 1);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="pageBtn"
+                >
+                  ›
+                </button>
 
-                </>
+              </>
 
             </div>
 

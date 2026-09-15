@@ -1522,28 +1522,28 @@ export default function MaterialReceiptsForm() {
     );
   }
 
-  if (formMode === FORM_MODE.UNAVAILABLE) {
-    return (
-      <div className={`${styles.container} container-padding`}>
-        <div className={`card ${styles.unavailableState}`}>
-          <h2>Receipt details unavailable</h2>
-          <p>
-            Return to the Material Receipts list and reopen the receipt to
-            continue.
-          </p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() =>
-              navigate("..", { replace: true, relative: "route" })
-            }
-          >
-            Back to Material Receipts
-          </button>
-        </div>
-      </div>
-    );
-  }
+  // if (formMode === FORM_MODE.UNAVAILABLE) {
+  //   return (
+  //     <div className={`${styles.container} container-padding`}>
+  //       <div className={`card ${styles.unavailableState}`}>
+  //         <h2>Please</h2>
+  //         <p>
+  //           Return to the Material Receipts list and reopen the receipt to
+  //           continue.
+  //         </p>
+  //         <button
+  //           type="button"
+  //           className="btn btn-primary"
+  //           onClick={() =>
+  //             navigate("..", { replace: true, relative: "route" })
+  //           }
+  //         >
+  //           Back to Material Receipts
+  //         </button>
+  //       </div>
+  //     </div>
+  //   );
+  // }
 
   return (
     <div className={`${styles.container} container-padding`}>
