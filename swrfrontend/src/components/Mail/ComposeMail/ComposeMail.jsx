@@ -20,7 +20,7 @@ import {
 	Search,
 	FileText,
 	HardDrive,
-	File,
+	File as FileIcon,
 } from "lucide-react";
 
 import { API_BASE_URL } from "../../../config.js";
@@ -2119,7 +2119,7 @@ export default function ComposeMail() {
 									>
 
 										<div className={styles.attachmentFileIcon}>
-											<File size={17} />
+											<FileIcon size={17} />
 										</div>
 
 										<div className={styles.attachmentInfo}>

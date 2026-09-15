@@ -1137,20 +1137,7 @@ export default function Inbox() {
 			// TO
 			// -------------------------------------------------------
 
-			const to =
-				getValue(mail, [
-					"to",
-					"toEmails",
-					"toEmail",
-					"recipients",
-				]) ||
-				getValue(recipient, [
-					"to",
-					"toEmails",
-					"toEmail",
-					"recipients",
-				]) ||
-				[];
+			const to = recipient?.emailId || "";
 
 			// -------------------------------------------------------
 			// CC
@@ -2451,7 +2438,7 @@ const handleForward = (mail) => {
 											/>
 											<button
 												type="button"
-												className={styles.iconButton}
+												className="transparent-btn"
 												title="Move to Trash"
 												onClick={(event) =>
 													handleDeleteMail(mail, event)
@@ -2474,94 +2461,35 @@ const handleForward = (mail) => {
 			====================================================== */}
 
 			{showPreview && selectedMail && (
-				<div
-					className={
-						styles.mailPreviewPanel
-					}
-				>
-					{/* HEADER */}
-
-					<div
-						className={
-							styles.previewHeader
-						}
-					>
+				<div className={styles.mailPreviewPanel}>
+					<div className={styles.previewHeader}>
 						<div>
-							<h2
-								className={
-									styles.previewSubject
-								}
-							>
-								{
-									selectedMail.subject
-								}
+							<h2 className={styles.previewSubject}>
+								{selectedMail.subject}
 							</h2>
-
-							<div
-								className={
-									styles.mailInfo
-								}
-							>
-								<span
-									className={
-										styles.mailId
-									}
-								>
-									{selectedMail.referenceId ||
-										`MAIL-${selectedMail.id}`}
+							<div className={styles.mailInfo}>
+								<span className={styles.mailId}>
+									{selectedMail.referenceId || `MAIL-${selectedMail.id}`}
 								</span>
-
-								<span
-									className={
-										styles.mailDate
-									}
-								>
+								<span className={styles.mailDate}>
 									{
-										formatDate(
-											selectedMail.sentAt ||
-											selectedMail.createdAt
-										).date
+										formatDate(selectedMail.sentAt || selectedMail.createdAt).date
 									}
-
 									{" • "}
-
 									{
-										formatDate(
-											selectedMail.sentAt ||
-											selectedMail.createdAt
-										).time
+										formatDate( selectedMail.sentAt || selectedMail.createdAt).time
 									}
 								</span>
 							</div>
 						</div>
 
-						<div
-							className={
-								styles.previewButtons
-							}
-						>
-							<button
-								className={
-									styles.moreBtn
-								}
-							>
-								<MoreVertical
-									size={18}
-								/>
+						<div className={styles.previewButtons}>
+							<button className={styles.moreBtn}>
+								<MoreVertical size={18} />
 							</button>
-
-							<button
-								className={
-									styles.closePreview
-								}
-								onClick={() => {
-									setShowPreview(
-										false
-									);
-
-									setSelectedMail(
-										null
-									);
+							<button className={styles.closePreview}
+								onClick={() => { setShowPreview(false);
+									setSelectedMail(null);
 								}}
 							>
 								<X size={18} />
@@ -2569,149 +2497,56 @@ const handleForward = (mail) => {
 						</div>
 					</div>
 
-					{/* SENDER */}
+				{/* SENDER */}
+				<div className={styles.previewContent}>
 
-					<div
-						className={
-							styles.senderCard
-						}
-					>
-						<div
-							className={
-								styles.avatar
-							}
-						>
-							{selectedMail.from
-								? selectedMail.from
-									.charAt(
-										0
-									)
-									.toUpperCase()
-								: "U"}
+					<div className={styles.senderCard}>
+						<div className={styles.avatar}>
+							{selectedMail.from ? selectedMail.from.charAt(0).toUpperCase() : "U"}
 						</div>
-
-						<div
-							className={
-								styles.senderDetails
-							}
-						>
-							<h4>
-								{
-									selectedMail.from
-								}
-							</h4>
-
-							<span>
-								{selectedMail.emailId ||
-									"Email not available"}
-							</span>
-
-							<small>
-								To : You
-							</small>
+						<div className={styles.senderDetails}>
+							<h4>{selectedMail.from}</h4>
+							<span>{selectedMail.emailId || "Email not available"}</span>
+							<small>To : You</small>
 						</div>
 					</div>
 
-					{/* =================================================
-						MAIL DETAILS
-					================================================= */}
+					{/* MAIL DETAILS */}
 
-					<div
-						style={{
-							padding: "14px 18px",
-							borderBottom:
-								"1px solid #e5e7eb",
-							background: "#fafafa",
-						}}
-					>
-						<div
-							style={{
-								display: "grid",
-								gridTemplateColumns:
-									"repeat(2, minmax(0, 1fr))",
-								gap: "10px 20px",
-								fontSize: "13px",
-							}}
-						>
+					<div style={{padding: "14px 18px",borderBottom: "1px solid #e5e7eb",background: "#fafafa",}}>
+						<div style={{display: "grid",gridTemplateColumns: "repeat(2, minmax(0, 1fr))",gap: "10px 20px",fontSize: "13px",}}>
 							{/* REFERENCE */}
-
 							<div>
-								<strong>
-									Reference ID:
-								</strong>
-
-								<div
-									style={{
-										marginTop:
-											"3px",
-										color:
-											"#4b5563",
-									}}
-								>
-									{selectedMail.referenceId ||
-										"-"}
+								<strong>Reference ID:</strong>
+								<div style={{marginTop: "3px",color: "#4b5563",}}>
+									{selectedMail.referenceId || "-"}
 								</div>
 							</div>
 
 							{/* CATEGORY */}
 
 							<div>
-								<strong>
-									Category:
-								</strong>
-
-								<div
-									style={{
-										marginTop:
-											"3px",
-										color:
-											"#4b5563",
-									}}
-								>
-									{selectedMail.category ||
-										"-"}
+								<strong>Category:</strong>
+								<div style={{marginTop: "3px",color: "#4b5563",}}>
+									{selectedMail.category || "-"}
 								</div>
 							</div>
 
 							{/* PRIORITY */}
 
 							<div>
-								<strong>
-									Priority:
-								</strong>
-
-								<div
-									style={{
-										marginTop:
-											"3px",
-										color:
-											"#4b5563",
-										fontWeight: 600,
-									}}
-								>
-									{selectedMail.priority ||
-										"NORMAL"}
+								<strong>Priority:</strong>
+								<div style={{marginTop: "3px",color: "#4b5563",fontWeight: 600,}}>
+									{selectedMail.priority || "NORMAL"}
 								</div>
 							</div>
 
 							{/* RESPONSE REQUIRED */}
 
 							<div>
-								<strong>
-									Response Required:
-								</strong>
-
-								<div
-									style={{
-										marginTop:
-											"3px",
-										color:
-											"#4b5563",
-									}}
-								>
-									{selectedMail.requiredResponse
-										? "Yes"
-										: "No"}
+								<strong>Response Required:</strong>
+								<div style={{marginTop: "3px",color: "#4b5563",}}>
+									{selectedMail.requiredResponse ? "Yes" : "No"}
 								</div>
 							</div>
 
@@ -2719,22 +2554,9 @@ const handleForward = (mail) => {
 
 							{selectedMail.requiredResponse && (
 								<div>
-									<strong>
-										Target Response Date:
-									</strong>
-
-									<div
-										style={{
-											marginTop:
-												"3px",
-											color:
-												"#4b5563",
-										}}
-									>
-										{formatResponseDate(
-											selectedMail.responseDate
-										) ||
-											"-"}
+									<strong>Target Response Date:</strong>
+									<div style={{marginTop: "3px",color: "#4b5563",}}>
+										{formatResponseDate(selectedMail.responseDate) || "-"}
 									</div>
 								</div>
 							)}
@@ -2742,81 +2564,32 @@ const handleForward = (mail) => {
 							{/* RECIPIENT TYPE */}
 
 							<div>
-								<strong>
-									Recipient Type:
-								</strong>
-
-								<div
-									style={{
-										marginTop:
-											"3px",
-										color:
-											"#4b5563",
-									}}
-								>
-									{selectedMail.recipientType ||
-										"-"}
+								<strong>Recipient Type:</strong>
+								<div style={{marginTop: "3px",color: "#4b5563",}}>
+									{selectedMail.recipientType || "-"}
 								</div>
 							</div>
 						</div>
 
 						{/* TO */}
 
-						<div
-							style={{
-								marginTop: "12px",
-								fontSize: "13px",
-							}}
-						>
+						<div style={{marginTop: "12px",fontSize: "13px",}}>
 							<strong>To:</strong>
-
-							<div
-								style={{
-									marginTop:
-										"3px",
-									color:
-										"#4b5563",
-								}}
-							>
-								{formatEmailList(
-									selectedMail.to
-								) || "-"}
+							<div style={{marginTop: "3px",color: "#4b5563",}}>
+								{formatEmailList(selectedMail.to) || "-"}
 							</div>
 						</div>
 
 						{/* CC */}
 
 						{selectedMail.cc &&
-							(Array.isArray(
-								selectedMail.cc
-							)
-								? selectedMail.cc
-									.length >
+							(Array.isArray(selectedMail.cc) ? selectedMail.cc.length >
 								0
 								: true) && (
-								<div
-									style={{
-										marginTop:
-											"8px",
-										fontSize:
-											"13px",
-									}}
-								>
-									<strong>
-										CC:
-									</strong>
-
-									<div
-										style={{
-											marginTop:
-												"3px",
-											color:
-												"#4b5563",
-										}}
-									>
-										{formatEmailList(
-											selectedMail.cc
-										)}
+								<div style={{marginTop: "8px",fontSize: "13px",}}>
+									<strong>CC:</strong>
+									<div style={{marginTop: "3px",color: "#4b5563",}}>
+										{formatEmailList(selectedMail.cc)}
 									</div>
 								</div>
 							)}
@@ -2824,36 +2597,14 @@ const handleForward = (mail) => {
 						{/* BCC */}
 
 						{selectedMail.bcc &&
-							(Array.isArray(
-								selectedMail.bcc
-							)
+							(Array.isArray(selectedMail.bcc)
 								? selectedMail.bcc
-									.length >
-								0
+								.length > 0
 								: true) && (
-								<div
-									style={{
-										marginTop:
-											"8px",
-										fontSize:
-											"13px",
-									}}
-								>
-									<strong>
-										BCC:
-									</strong>
-
-									<div
-										style={{
-											marginTop:
-												"3px",
-											color:
-												"#4b5563",
-										}}
-									>
-										{formatEmailList(
-											selectedMail.bcc
-										)}
+								<div style={{marginTop: "8px",fontSize: "13px",}}>
+									<strong>BCC:</strong>
+									<div style={{marginTop: "3px", color: "#4b5563",}}>
+										{formatEmailList(selectedMail.bcc)}
 									</div>
 								</div>
 							)}
@@ -2861,33 +2612,17 @@ const handleForward = (mail) => {
 
 					{/* TAGS */}
 
-					<div
-						className={
-							styles.tagSection
-						}
-					>
-						{selectedMail.tags?.map(
-							(tag) => (
-								<span
-									key={tag}
-									className={
-										styles.previewTag
-									}
-								>
+					<div className={styles.tagSection}>
+						{selectedMail.tags?.map((tag) => (
+								<span key={tag} className={styles.previewTag}>
 									#{tag}
 								</span>
 							)
 						)}
 
 						{selectedMail.status && (
-							<span
-								className={
-									styles.statusTag
-								}
-							>
-								{
-									selectedMail.status
-								}
+							<span className={styles.statusTag}>
+								{selectedMail.status}
 							</span>
 						)}
 					</div>
@@ -3042,7 +2777,7 @@ const handleForward = (mail) => {
 
 					{/* ATTACHMENTS */}
 
-					{(selectedMail.attachment ||
+					{/* {(selectedMail.attachment ||
 						selectedMail.attachments
 							?.length > 0) && (
 							<div
@@ -3126,21 +2861,14 @@ const handleForward = (mail) => {
 									)}
 								</div>
 							</div>
-						)}
+						)} */}
 
 					{/* REPOSITORY DOCUMENTS */}
 
 					{selectedMail
 						.repositoryDocumentIds
 						?.length > 0 && (
-							<div
-								style={{
-									padding:
-										"12px 18px",
-									borderTop:
-										"1px solid #e5e7eb",
-								}}
-							>
+							<div className={styles.documentInfoSection}>
 								<strong
 									style={{
 										fontSize:
@@ -3172,14 +2900,7 @@ const handleForward = (mail) => {
 					{selectedMail
 						.linkedDocumentIds
 						?.length > 0 && (
-							<div
-								style={{
-									padding:
-										"12px 18px",
-									borderTop:
-										"1px solid #e5e7eb",
-								}}
-							>
+							<div className={styles.documentInfoSection}>
 								<strong
 									style={{
 										fontSize:
@@ -3212,6 +2933,7 @@ const handleForward = (mail) => {
 
 						<button
 							type="button"
+							className={styles.primaryBtn}
 							onClick={() => handleReply(selectedMail)}
 						>
 							Reply
@@ -3219,6 +2941,7 @@ const handleForward = (mail) => {
 
 						<button
 							type="button"
+							className={styles.secondaryBtn}
 							onClick={() => handleReplyAll(selectedMail)}
 						>
 							Reply All
@@ -3226,6 +2949,7 @@ const handleForward = (mail) => {
 
 						<button
 							type="button"
+							className={styles.secondaryBtn}
 							onClick={() => handleForward(selectedMail)}
 						>
 							Forward
@@ -3436,6 +3160,7 @@ const handleForward = (mail) => {
 						</button>
 					</div>
 				</div>
+			</div>
 			)}
 		</div>
 	);

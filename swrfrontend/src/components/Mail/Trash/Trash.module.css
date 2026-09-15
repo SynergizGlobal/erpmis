@@ -445,6 +445,633 @@
   cursor: not-allowed;
 }
 
+/* =====================================================
+   TRASH MAIL PREVIEW
+===================================================== */
+
+.previewOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+
+    display: flex;
+    justify-content: flex-end;
+    align-items: stretch;
+
+    background: rgba(15, 23, 42, 0.32);
+}
+
+
+/* =====================================================
+   PREVIEW PANEL
+===================================================== */
+
+.previewPanel {
+    width: min(720px, 48vw);
+    min-width: 520px;
+    height: 100%;
+
+    background: #ffffff;
+
+    display: flex;
+    flex-direction: column;
+
+    box-sizing: border-box;
+
+    overflow-y: auto;
+
+    box-shadow: -8px 0 30px rgba(15, 23, 42, 0.14);
+}
+
+
+/* =====================================================
+   PREVIEW HEADER
+===================================================== */
+
+.previewHeader {
+    min-height: 64px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding: 0 20px;
+
+    border-bottom: 1px solid #e6ebf1;
+
+    background: #ffffff;
+
+    box-sizing: border-box;
+}
+
+
+.previewHeader > div {
+    min-width: 0;
+}
+
+
+.previewHeader h2 {
+    margin: 0;
+
+    font-size: 16px;
+    font-weight: 700;
+
+    color: #172033;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+
+.previewHeader small {
+    display: block;
+
+    margin-top: 5px;
+
+    font-size: 11px;
+
+    color: #7b8798;
+}
+
+
+/* =====================================================
+   PREVIEW CLOSE BUTTON
+===================================================== */
+
+.previewHeader .iconButton {
+    width: 34px;
+    height: 34px;
+
+    flex-shrink: 0;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    border: 1px solid #e1e6ed;
+    border-radius: 7px;
+
+    background: #ffffff;
+
+    color: #667085;
+
+    cursor: pointer;
+}
+
+
+.previewHeader .iconButton:hover {
+    background: #f5f7fa;
+    color: #26364b;
+}
+
+
+/* =====================================================
+   THREAD MESSAGES
+===================================================== */
+
+.threadMessages {
+    flex: 1;
+
+    padding: 20px;
+
+    background: #f8fafc;
+
+    box-sizing: border-box;
+}
+
+
+/* =====================================================
+   INDIVIDUAL MESSAGE
+===================================================== */
+
+.threadMessage {
+    width: 100%;
+
+    margin-bottom: 14px;
+
+    padding: 16px;
+
+    box-sizing: border-box;
+
+    background: #ffffff;
+
+    border: 1px solid #e3e8ef;
+    border-radius: 9px;
+
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+
+.threadMessage:last-child {
+    margin-bottom: 0;
+}
+
+
+/* =====================================================
+   MESSAGE HEADER
+===================================================== */
+
+.messageHeader {
+    display: flex;
+
+    align-items: flex-start;
+    justify-content: space-between;
+
+    gap: 15px;
+
+    padding-bottom: 12px;
+
+    border-bottom: 1px solid #edf0f4;
+}
+
+
+.messageHeader > div {
+    min-width: 0;
+}
+
+
+.messageHeader strong {
+    display: block;
+
+    font-size: 13px;
+    font-weight: 700;
+
+    color: #25344a;
+
+    word-break: break-word;
+}
+
+
+.messageHeader small {
+    flex-shrink: 0;
+
+    font-size: 10px;
+
+    color: #929cab;
+
+    white-space: nowrap;
+}
+
+
+/* =====================================================
+   RECIPIENT DETAILS
+===================================================== */
+
+.messageRecipients {
+    display: flex;
+    align-items: flex-start;
+
+    gap: 5px;
+
+    margin-top: 10px;
+
+    font-size: 11px;
+
+    line-height: 1.5;
+
+    color: #536175;
+
+    word-break: break-word;
+}
+
+
+.messageRecipients strong {
+    flex-shrink: 0;
+
+    color: #34445c;
+
+    font-weight: 600;
+}
+
+
+/* =====================================================
+   MESSAGE BODY
+===================================================== */
+
+.messageBody {
+    margin-top: 16px;
+
+    font-size: 13px;
+
+    line-height: 1.65;
+
+    color: #26364b;
+
+    word-break: break-word;
+}
+
+
+/* Handle normal HTML mail content */
+
+.messageBody p {
+    margin: 0 0 12px;
+}
+
+
+.messageBody p:last-child {
+    margin-bottom: 0;
+}
+
+
+.messageBody h1,
+.messageBody h2,
+.messageBody h3,
+.messageBody h4 {
+    margin-top: 0;
+    color: #172033;
+}
+
+
+.messageBody ul,
+.messageBody ol {
+    padding-left: 22px;
+}
+
+
+.messageBody a {
+    color: #2563a6;
+}
+
+
+/* =====================================================
+   PREVIEW ACTIONS
+===================================================== */
+
+.previewActions {
+    display: flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    padding: 14px 20px;
+
+    border-top: 1px solid #e6ebf1;
+
+    background: #ffffff;
+}
+
+
+.previewActions button {
+    height: 36px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 7px;
+
+    padding: 0 13px;
+
+    border: 1px solid #dce3eb;
+    border-radius: 6px;
+
+    background: #ffffff;
+
+    color: #42526b;
+
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease;
+}
+
+
+.previewActions button:hover {
+    background: #f5f7fa;
+
+    border-color: #2563a6;
+
+    color: #2563a6;
+}
+
+
+.previewActions button svg {
+    color: #2563a6;
+}
+
+
+/* =====================================================
+   ACTION COMPOSER
+===================================================== */
+
+.actionComposer {
+    width: min(720px, 48vw);
+    min-width: 520px;
+
+    max-height: 92vh;
+
+    display: flex;
+    flex-direction: column;
+
+    background: #ffffff;
+
+    border-radius: 10px;
+
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+
+    overflow: hidden;
+}
+
+
+/* =====================================================
+   ACTION FIELDS
+===================================================== */
+
+.actionFields {
+    display: flex;
+    flex-direction: column;
+
+    gap: 10px;
+
+    padding: 18px 20px;
+
+    overflow-y: auto;
+}
+
+
+.actionFields input,
+.actionFields textarea {
+    width: 100%;
+
+    box-sizing: border-box;
+
+    border: 1px solid #dfe5ec;
+    border-radius: 6px;
+
+    background: #ffffff;
+
+    color: #26364b;
+
+    font-family: inherit;
+    font-size: 12px;
+
+    outline: none;
+}
+
+
+.actionFields input {
+    height: 38px;
+
+    padding: 0 11px;
+}
+
+
+.actionFields textarea {
+    min-height: 180px;
+
+    padding: 10px 11px;
+
+    resize: vertical;
+
+    line-height: 1.5;
+}
+
+
+.actionFields input:focus,
+.actionFields textarea:focus {
+    border-color: #2563a6;
+
+    box-shadow: 0 0 0 2px rgba(37, 99, 166, 0.08);
+}
+
+
+.actionFields input::placeholder,
+.actionFields textarea::placeholder {
+    color: #9ca6b5;
+}
+
+
+/* =====================================================
+   QUOTED MAIL
+===================================================== */
+
+.quotedMail {
+    margin: 0 20px 15px;
+
+    padding: 12px 14px;
+
+    border-left: 3px solid #d9e1eb;
+
+    background: #f8fafc;
+
+    color: #6b7789;
+
+    font-size: 11px;
+
+    line-height: 1.5;
+
+    max-height: 180px;
+
+    overflow-y: auto;
+}
+
+
+.quotedMail > div:first-child {
+    margin-bottom: 8px;
+
+    color: #7b8798;
+}
+
+
+.quotedMail > div:last-child {
+    color: #536175;
+}
+
+
+/* =====================================================
+   COMPOSER FOOTER
+===================================================== */
+
+.composerFooter {
+    display: flex;
+
+    align-items: center;
+    justify-content: flex-end;
+
+    padding: 13px 20px;
+
+    border-top: 1px solid #e6ebf1;
+
+    background: #ffffff;
+}
+
+
+.composerFooter button {
+    height: 36px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 7px;
+
+    padding: 0 16px;
+
+    border: 1px solid #2563a6;
+    border-radius: 6px;
+
+    background: #2563a6;
+
+    color: #ffffff;
+
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+
+.composerFooter button:hover:not(:disabled) {
+    background: #1d558d;
+    border-color: #1d558d;
+}
+
+
+.composerFooter button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+
+/* =====================================================
+   PREVIEW SCROLLBAR
+===================================================== */
+
+.previewPanel::-webkit-scrollbar,
+.threadMessages::-webkit-scrollbar,
+.actionFields::-webkit-scrollbar,
+.quotedMail::-webkit-scrollbar {
+    width: 6px;
+}
+
+
+.previewPanel::-webkit-scrollbar-track,
+.threadMessages::-webkit-scrollbar-track,
+.actionFields::-webkit-scrollbar-track,
+.quotedMail::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+
+.previewPanel::-webkit-scrollbar-thumb,
+.threadMessages::-webkit-scrollbar-thumb,
+.actionFields::-webkit-scrollbar-thumb,
+.quotedMail::-webkit-scrollbar-thumb {
+    background: #cbd3dd;
+
+    border-radius: 10px;
+}
+
+
+/* =====================================================
+   MOBILE PREVIEW
+===================================================== */
+
+@media (max-width: 900px) {
+
+    .previewPanel {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .actionComposer {
+        width: calc(100% - 24px);
+        min-width: 0;
+        max-height: calc(100vh - 24px);
+    }
+
+}
+
+
+@media (max-width: 600px) {
+
+    .previewHeader {
+        min-height: 58px;
+        padding: 0 14px;
+    }
+
+    .previewHeader h2 {
+        font-size: 15px;
+    }
+
+    .threadMessages {
+        padding: 12px;
+    }
+
+    .threadMessage {
+        padding: 13px;
+    }
+
+    .messageHeader {
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    .messageHeader small {
+        white-space: normal;
+    }
+
+    .previewActions {
+        padding: 12px;
+
+        flex-wrap: wrap;
+    }
+
+    .previewActions button {
+        flex: 1;
+        min-width: 90px;
+    }
+
+}
 
 /* =====================================================
    RESPONSIVE

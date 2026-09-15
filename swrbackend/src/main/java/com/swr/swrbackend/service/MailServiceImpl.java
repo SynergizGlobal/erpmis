@@ -1822,6 +1822,23 @@ public class MailServiceImpl implements MailService {
 			dto.setParentMailId(mail.getParentMailId());
 			dto.setMailAction(mail.getMailAction());
 
+			 // =========================================================
+				// SENDER EMAIL
+				// =========================================================
+
+				String senderEmail = "";
+
+				if (mail.getSenderId() != null &&
+						!mail.getSenderId().trim().isEmpty()) {
+
+					senderEmail = loginRepository
+							.findByUserId(mail.getSenderId())
+							.map(User::getEmailId)
+							.orElse("");
+				}
+
+				dto.setSenderEmail(senderEmail);
+
 			// =========================================
 			// DATE
 			// =========================================

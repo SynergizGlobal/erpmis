@@ -901,6 +901,875 @@
   margin-top: 12px;
 }
 
+/* =========================================================
+   MODERN MAIL PREVIEW
+   ========================================================= */
+
+.previewOverlay {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 999999 !important;
+
+    display: flex !important;
+    justify-content: flex-end !important;
+    align-items: stretch !important;
+
+    background: rgba(15, 23, 42, 0.38);
+
+    box-sizing: border-box;
+}
+
+
+/* =========================================================
+   PREVIEW PANEL
+   ========================================================= */
+
+.previewPanel {
+    width: min(760px, 92vw) !important;
+    max-width: 760px !important;
+    height: 100vh !important;
+
+    display: flex;
+    flex-direction: column;
+
+    padding: 0 !important;
+
+    background: #ffffff !important;
+
+    color: #172033;
+
+    box-sizing: border-box;
+
+    overflow: hidden !important;
+
+    box-shadow:
+        -8px 0 30px rgba(15, 23, 42, 0.16);
+
+    animation: sentMailPreviewIn 0.22s ease-out;
+}
+
+@keyframes sentMailPreviewIn {
+    from {
+        transform: translateX(100%);
+    }
+
+    to {
+        transform: translateX(0);
+    }
+}
+
+
+/* =========================================================
+   PREVIEW HEADER
+   ========================================================= */
+
+.previewHeader {
+    min-height: 68px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 16px;
+
+    padding: 0 22px;
+
+    background: #ffffff;
+
+    border-bottom: 1px solid #e7ebf0;
+
+    box-sizing: border-box;
+
+    flex-shrink: 0;
+}
+
+.previewHeaderLeft {
+    min-width: 0;
+
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.previewTitle {
+    min-width: 0;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    font-size: 17px;
+    font-weight: 700;
+
+    color: #172033;
+}
+
+.previewMessageCount {
+    flex-shrink: 0;
+
+    padding: 4px 8px;
+
+    border-radius: 12px;
+
+    background: #eef4fb;
+
+    color: #2563a6;
+
+    font-size: 10px;
+    font-weight: 700;
+}
+
+
+/* =========================================================
+   CLOSE BUTTON
+   ========================================================= */
+
+.closePreview {
+    width: 34px !important;
+    height: 34px !important;
+
+    min-width: 34px;
+
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+
+    padding: 0 !important;
+
+    border: 1px solid #e0e6ee !important;
+    border-radius: 7px !important;
+
+    background: #ffffff !important;
+
+    color: #667085 !important;
+
+    cursor: pointer;
+
+    flex-shrink: 0;
+}
+
+.closePreview:hover {
+    background: #f5f7fa !important;
+    border-color: #cfd7e2 !important;
+    color: #172033 !important;
+}
+
+
+/* =========================================================
+   THREAD SCROLL AREA
+   ========================================================= */
+
+.threadContainer {
+    flex: 1;
+
+    min-height: 0;
+
+    width: 100%;
+
+    padding: 18px 22px 30px;
+
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    box-sizing: border-box;
+
+    background: #f8fafc;
+}
+
+
+/* =========================================================
+   THREAD MESSAGE CARD
+   ========================================================= */
+
+.threadMessage {
+    width: 100%;
+
+    padding: 18px;
+
+    background: #ffffff;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+
+    box-sizing: border-box;
+
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+
+/* =========================================================
+   MESSAGE HEADER
+   ========================================================= */
+
+.threadMessageHeader {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+
+    gap: 15px;
+
+    margin-bottom: 14px;
+}
+
+.senderBlock {
+    min-width: 0;
+
+    display: flex;
+    align-items: center;
+
+    gap: 10px;
+}
+
+.senderAvatar {
+    width: 38px;
+    height: 38px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    flex-shrink: 0;
+
+    border-radius: 50%;
+
+    background: #2563a6;
+
+    color: #ffffff;
+
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.threadSender {
+    max-width: 430px;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    font-size: 13px;
+    font-weight: 700;
+
+    color: #25344a;
+}
+
+.recipientSummary {
+    margin-top: 3px;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    font-size: 11px;
+
+    color: #7b8798;
+}
+
+.threadDate {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+
+    gap: 2px;
+
+    flex-shrink: 0;
+
+    font-size: 10px;
+
+    color: #929cab;
+}
+
+
+/* =========================================================
+   RECIPIENT DETAILS
+   ========================================================= */
+
+.threadRecipients {
+    display: flex;
+    flex-direction: column;
+
+    gap: 6px;
+
+    margin-bottom: 15px;
+    padding: 11px 13px;
+
+    background: #f8fafc;
+
+    border: 1px solid #edf1f5;
+    border-radius: 7px;
+
+    font-size: 11px;
+
+    color: #667085;
+}
+
+.threadRecipients div {
+    display: flex;
+    gap: 8px;
+
+    line-height: 1.45;
+}
+
+.threadRecipients strong {
+    width: 42px;
+
+    flex-shrink: 0;
+
+    color: #344054;
+}
+
+.threadRecipients span {
+    min-width: 0;
+
+    word-break: break-word;
+}
+
+
+/* =========================================================
+   SUBJECT
+   ========================================================= */
+
+.threadSubject {
+    margin: 0 0 14px !important;
+
+    font-size: 15px !important;
+    font-weight: 700 !important;
+
+    line-height: 1.4;
+
+    color: #172033 !important;
+
+    word-break: break-word;
+}
+
+
+/* =========================================================
+   BODY
+   ========================================================= */
+
+.threadBody {
+    width: 100%;
+
+    font-size: 13px;
+
+    line-height: 1.65;
+
+    color: #344054;
+
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.threadBody p {
+    margin: 0 0 10px;
+}
+
+.threadBody p:last-child {
+    margin-bottom: 0;
+}
+
+.threadBody img {
+    max-width: 100%;
+    height: auto;
+}
+
+.threadBody table {
+    max-width: 100%;
+
+    border-collapse: collapse;
+}
+
+.threadBody a {
+    color: #2563a6;
+
+    text-decoration: underline;
+}
+
+
+/* =========================================================
+   ATTACHMENTS
+   ========================================================= */
+
+.previewAttachments {
+    margin-top: 18px;
+
+    padding-top: 15px;
+
+    border-top: 1px solid #edf0f4;
+}
+
+.attachmentsTitle {
+    display: flex;
+    align-items: center;
+
+    gap: 7px;
+
+    margin-bottom: 10px;
+
+    color: #344054;
+
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.attachmentsTitle svg {
+    color: #2563a6;
+}
+
+.attachmentsGrid {
+    display: flex;
+    flex-wrap: wrap;
+
+    gap: 8px;
+}
+
+.attachmentCard {
+    min-width: 210px;
+    max-width: 300px;
+
+    display: flex;
+    align-items: center;
+
+    gap: 9px;
+
+    padding: 9px 11px;
+
+    background: #ffffff;
+
+    border: 1px solid #dfe5ec;
+    border-radius: 8px;
+
+    box-sizing: border-box;
+}
+
+.attachmentIcon {
+    width: 32px;
+    height: 32px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    flex-shrink: 0;
+
+    border-radius: 6px;
+
+    background: #eef4fb;
+
+    color: #2563a6;
+}
+
+.attachmentName {
+    min-width: 0;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    font-size: 11px;
+    font-weight: 600;
+
+    color: #344054;
+}
+
+
+/* =========================================================
+   REPLY / FORWARD ACTIONS
+   ========================================================= */
+
+.threadActions {
+    display: flex;
+
+    align-items: center;
+
+    gap: 8px;
+
+    margin-top: 18px;
+    padding-top: 14px;
+
+    border-top: 1px solid #edf0f4;
+}
+
+.threadActionButton {
+    height: 36px;
+
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    gap: 7px;
+
+    padding: 0 13px;
+
+    border: 1px solid #d9e1ea;
+    border-radius: 7px;
+
+    background: #ffffff;
+
+    color: #344054;
+
+    font-family: inherit;
+
+    font-size: 11px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        color 0.15s ease;
+}
+
+.threadActionButton svg {
+    color: #2563a6;
+}
+
+.threadActionButton:hover {
+    background: #f5f8fc;
+
+    border-color: #bfcddd;
+
+    color: #2563a6;
+}
+
+
+/* =========================================================
+   ACTION COMPOSER
+   ========================================================= */
+
+.actionComposer {
+    width: 100%;
+
+    padding: 18px;
+
+    background: #ffffff;
+
+    border: 1px solid #dfe5ec;
+    border-radius: 10px;
+
+    box-sizing: border-box;
+
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.actionComposerHeader {
+    display: flex;
+
+    align-items: center;
+    justify-content: space-between;
+
+    margin-bottom: 15px;
+}
+
+.actionComposerHeader h3 {
+    margin: 0;
+
+    font-size: 14px;
+    font-weight: 700;
+
+    color: #172033;
+}
+
+.actionComposerHeader .closePreview {
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px;
+}
+
+
+/* =========================================================
+   COMPOSER FIELDS
+   ========================================================= */
+
+.composerFields {
+    display: flex;
+    flex-direction: column;
+
+    gap: 9px;
+}
+
+.field {
+    display: flex;
+    align-items: center;
+
+    min-height: 36px;
+
+    border: 1px solid #dfe5ec;
+    border-radius: 7px;
+
+    background: #ffffff;
+
+    overflow: hidden;
+}
+
+.field label {
+    width: 65px;
+
+    flex-shrink: 0;
+
+    padding-left: 11px;
+
+    font-size: 11px;
+    font-weight: 600;
+
+    color: #667085;
+}
+
+.field input {
+    flex: 1;
+
+    min-width: 0;
+
+    height: 34px;
+
+    padding: 0 10px;
+
+    border: none;
+    outline: none;
+
+    background: transparent;
+
+    color: #344054;
+
+    font-family: inherit;
+    font-size: 11px;
+}
+
+.field:focus-within {
+    border-color: #2563a6;
+}
+
+
+/* =========================================================
+   MESSAGE TEXTAREA
+   ========================================================= */
+
+.actionBody {
+    width: 100%;
+
+    min-height: 140px;
+
+    margin-top: 12px;
+
+    padding: 12px;
+
+    resize: vertical;
+
+    border: 1px solid #dfe5ec;
+    border-radius: 7px;
+
+    outline: none;
+
+    box-sizing: border-box;
+
+    background: #ffffff;
+
+    color: #344054;
+
+    font-family: inherit;
+
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.actionBody:focus {
+    border-color: #2563a6;
+}
+
+
+/* =========================================================
+   QUOTED MAIL
+   ========================================================= */
+
+.quotedMail {
+    margin-top: 12px;
+
+    padding: 11px 13px;
+
+    background: #f8fafc;
+
+    border-left: 3px solid #cbd5e1;
+
+    border-radius: 5px;
+
+    color: #667085;
+
+    font-size: 11px;
+}
+
+.quotedHeader {
+    margin-bottom: 8px;
+
+    font-weight: 600;
+
+    color: #667085;
+}
+
+.quotedContent {
+    color: #475467;
+
+    line-height: 1.5;
+
+    word-break: break-word;
+}
+
+
+/* =========================================================
+   COMPOSER FOOTER
+   ========================================================= */
+
+.composerFooter {
+    display: flex;
+
+    align-items: center;
+    justify-content: flex-end;
+
+    gap: 8px;
+
+    margin-top: 13px;
+}
+
+.sendButton,
+.cancelButton {
+    height: 36px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 7px;
+
+    padding: 0 14px;
+
+    border-radius: 7px;
+
+    font-family: inherit;
+
+    font-size: 11px;
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+.sendButton {
+    border: 1px solid #2563a6;
+
+    background: #2563a6;
+
+    color: #ffffff;
+}
+
+.sendButton:hover:not(:disabled) {
+    background: #1d4f85;
+
+    border-color: #1d4f85;
+}
+
+.sendButton:disabled {
+    opacity: 0.55;
+
+    cursor: not-allowed;
+}
+
+.cancelButton {
+    border: 1px solid #d9e1ea;
+
+    background: #ffffff;
+
+    color: #536175;
+}
+
+.cancelButton:hover {
+    background: #f5f7fa;
+}
+
+
+/* =========================================================
+   PREVIEW SCROLLBAR
+   ========================================================= */
+
+.threadContainer::-webkit-scrollbar {
+    width: 7px;
+}
+
+.threadContainer::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.threadContainer::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+
+    border-radius: 10px;
+}
+
+.threadContainer::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+
+
+/* =========================================================
+   MOBILE
+   ========================================================= */
+
+@media (max-width: 600px) {
+
+    .previewPanel {
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+
+    .previewHeader {
+        min-height: 60px;
+
+        padding: 0 15px;
+    }
+
+    .previewTitle {
+        font-size: 15px;
+    }
+
+    .threadContainer {
+        padding: 12px 10px 20px;
+    }
+
+    .threadMessage {
+        padding: 13px;
+    }
+
+    .threadMessageHeader {
+        gap: 10px;
+    }
+
+    .threadSender {
+        max-width: 230px;
+    }
+
+    .threadDate {
+        font-size: 9px;
+    }
+
+    .threadActions {
+        flex-wrap: wrap;
+    }
+
+    .threadActionButton {
+        flex: 1;
+        min-width: 90px;
+    }
+
+    .attachmentCard {
+        width: 100%;
+        max-width: none;
+    }
+
+}
+
 
 /* =====================================================
    RESPONSIVE - 900PX

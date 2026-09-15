@@ -49,5 +49,5 @@ public class SentMailDTO {
 
     private MailAction mailAction;
 
-	
+    private String senderEmail;
 }

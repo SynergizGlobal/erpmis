@@ -49,27 +49,31 @@
 
 .mailPreviewPanel{
     flex:1;
+    min-width:0;
+    height:100%;
+    min-height:0;
     background:var(--white);
     border:1px solid var(--borders-cards);
     border-radius:12px;
     box-shadow:var(--shadows-cards);
     display:flex;
     flex-direction:column;
-    overflow:auto;
+    overflow:hidden;
+
 }
 
 /* =========================================================
    MAIL BODY
 ========================================================= */
 
-.mailBody {
+/* .mailBody {
     flex: none;
     overflow: visible;
     padding: 24px;
     color: var(--table-text);
     line-height: 1.8;
     font-size: 15px;
-}
+} */
 
 /* =========================================================
    ATTACHMENTS
@@ -424,39 +428,47 @@
     display:flex;
     justify-content:space-between;
     align-items:flex-start;
-    padding:22px 24px 18px;
+    gap:16px;
+    padding:17px 20px 14px;
     border-bottom:1px solid var(--table-borders);
     background:var(--white);
+}
+
+.previewHeader > div:first-child{
+    min-width:0;
 }
 
 .previewSubject{
     margin:0;
     color:var(--primary-text);
-    font-size:24px;
+    font-size:20px;
     font-weight:700;
-    line-height:1.3;
+    line-height:1.35;
+    word-break:break-word;
 }
 
 .mailInfo{
     display:flex;
     align-items:center;
-    gap:14px;
-    margin-top:10px;
+    gap:9px;
+    margin-top:7px;
     flex-wrap:wrap;
 }
 
 .mailId{
-    padding:5px 12px;
-    border-radius:18px;
-    background:var(--accent-blue);
-    color:var(--white);
-    font-size:12px;
-    font-weight:600;
+    display:inline-flex;
+    align-items:center;
+    padding:4px 10px;
+    border-radius:999px;
+    background:#EEF5FF;
+    color:var(--accent-blue);
+    font-size:11px;
+    font-weight:700;
 }
 
 .mailDate{
     color:var(--secondary-text);
-    font-size:13px;
+    font-size:12px;
 }
 
 .moreBtn{
@@ -478,6 +490,31 @@
     color:var(--white);
 }
 
+/* =========================================================
+   PREVIEW CONTENT SCROLL AREA
+========================================================= */
+
+.previewContent{
+    flex:1;
+    min-height:0;
+    overflow-y:auto;
+    overflow-x:hidden;
+    background:var(--white);
+}
+
+.previewContent::-webkit-scrollbar{
+    width:8px;
+}
+
+.previewContent::-webkit-scrollbar-thumb{
+    background:#CBD5E1;
+    border-radius:20px;
+}
+
+.previewContent::-webkit-scrollbar-track{
+    background:transparent;
+}
+
 /* ===========================
    SENDER
 =========================== */
@@ -485,23 +522,54 @@
 .senderCard{
     display:flex;
     align-items:center;
-    gap:16px;
-    padding:20px 24px;
+    gap:12px;
+    padding:14px 20px;
     border-bottom:1px solid var(--table-borders);
+    background:var(--white);
 }
 
 .avatar{
-    width:56px;
-    height:56px;
+    width:44px;
+    height:44px;
     border-radius:50%;
     background:var(--accent-blue);
     color:var(--white);
-    font-size:22px;
+    font-size:17px;
     font-weight:700;
     display:flex;
     align-items:center;
     justify-content:center;
     flex-shrink:0;
+}
+
+.senderDetails{
+    min-width:0;
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+}
+
+.senderDetails h4{
+    margin:0;
+    color:var(--primary-text);
+    font-size:14px;
+    font-weight:700;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+}
+
+.senderDetails span{
+    color:var(--secondary-text);
+    font-size:12px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+}
+
+.senderDetails small{
+    color:var(--secondary-text);
+    font-size:11px;
 }
 
 .senderDetails{
@@ -555,21 +623,108 @@
     font-weight:700;
 }
 
+/* =========================================================
+   CONVERSATION / THREAD
+========================================================= */
+
+.conversationContainer{
+    width:100%;
+    box-sizing:border-box;
+    padding:16px 20px 20px;
+    background:var(--white);
+}
+
+.conversationMessage{
+    padding:0 0 18px;
+    margin-bottom:18px;
+    border-bottom:1px solid var(--table-borders);
+}
+
+.conversationMessage:last-child{
+    margin-bottom:0;
+    border-bottom:none;
+}
+
+.conversationHeader{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    margin-bottom:9px;
+}
+
+.conversationSender{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    min-width:0;
+}
+
+.conversationSender .avatar{
+    width:38px;
+    height:38px;
+    font-size:14px;
+}
+
+.conversationSender strong{
+    display:block;
+    color:var(--primary-text);
+    font-size:13px;
+    font-weight:700;
+}
+
+.conversationEmail{
+    margin-top:2px;
+    color:var(--secondary-text);
+    font-size:11px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+}
+
+.conversationDate{
+    flex-shrink:0;
+    color:var(--secondary-text);
+    font-size:11px;
+}
+
+.conversationRecipients{
+    margin:0 0 12px;
+    padding:7px 10px;
+    border-radius:6px;
+    background:#F8FAFC;
+    color:var(--secondary-text);
+    font-size:11px;
+    line-height:1.5;
+}
+
+.conversationRecipients strong{
+    color:var(--primary-text);
+}
+
 /* ===========================
    BODY
 =========================== */
 
 .mailBody{
-    flex:1;
-    overflow-y:auto;
-    padding:0 24px 20px;
+    padding:2px 0;
     color:var(--table-text);
-    line-height:1.8;
-    font-size:15px;
+    line-height:1.7;
+    font-size:14px;
+    word-break:break-word;
 }
 
 .mailBody p{
-    margin-bottom:18px;
+    margin:0 0 12px;
+}
+
+.mailBody p:last-child{
+    margin-bottom:0;
+}
+
+.mailBody img{
+    max-width:100%;
+    height:auto;
 }
 
 /* ===========================
@@ -577,33 +732,37 @@
 =========================== */
 
 .attachmentSection{
-    padding:22px 24px;
+    padding:14px 0 0;
     border-top:1px solid var(--table-borders);
+    margin-top:14px;
 }
 
 .attachmentSection h4{
-    margin:0 0 16px;
+    margin:0 0 9px;
     color:var(--primary-text);
-    font-size:16px;
+    font-size:12px;
+    font-weight:700;
 }
 
 .attachments{
     display:flex;
-    gap:14px;
+    gap:9px;
     flex-wrap:wrap;
 }
 
 .attachmentCard{
     display:flex;
     align-items:center;
-    gap:14px;
-    min-width:250px;
-    padding:14px 18px;
+    gap:9px;
+    width:240px;
+    min-width:0;
+    padding:8px 10px;
     border:1px solid var(--borders-cards);
-    border-radius:10px;
-    background:var(--background);
-    transition:.25s;
+    border-radius:8px;
+    background:var(--white);
+    transition:.2s;
     cursor:pointer;
+    box-sizing:border-box;
 }
 
 .attachmentCard:hover{
@@ -612,26 +771,31 @@
 }
 
 .fileIcon{
-    width:48px;
-    height:48px;
-    border-radius:10px;
-    background:var(--accent-blue);
-    color:var(--white);
+    width:34px;
+    height:34px;
+    border-radius:7px;
+    background:#EEF5FF;
+    color:var(--accent-blue);
     display:flex;
     align-items:center;
     justify-content:center;
-    font-size:22px;
+    font-size:16px;
+    flex-shrink:0;
 }
 
 .fileName{
+    min-width:0;
     color:var(--primary-text);
+    font-size:12px;
     font-weight:600;
-    margin-bottom:4px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
 }
 
 .fileSize{
     color:var(--secondary-text);
-    font-size:12px;
+    font-size:10px;
 }
 
 /* ===========================
@@ -640,40 +804,53 @@
 
 .bottomActions{
     display:flex;
-    gap:12px;
-    padding:20px 24px;
+    align-items:center;
+    gap:8px;
+    padding:11px 20px;
     border-top:1px solid var(--table-borders);
     background:var(--white);
 }
 
 .primaryBtn,
 .secondaryBtn{
-    padding:11px 24px;
-    border-radius:8px;
-    font-size:14px;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+
+    min-height:35px;
+    padding:7px 15px;
+
+    border-radius:7px;
+
+    font-family:inherit;
+    font-size:12px;
     font-weight:600;
+
     cursor:pointer;
-    transition:.25s;
+    transition:.2s;
 }
 
 .primaryBtn{
-    border:none;
+    border:1px solid var(--accent-blue);
     background:var(--accent-blue);
     color:var(--white);
 }
 
 .primaryBtn:hover{
     background:var(--secondary-blue);
+    border-color:var(--secondary-blue);
 }
 
 .secondaryBtn{
     border:1px solid var(--borders-inputs);
     background:var(--white);
-    color:var(--secondary-text);
+    color:var(--primary-text);
 }
 
 .secondaryBtn:hover{
     background:var(--background);
+    border-color:var(--accent-blue);
+    color:var(--accent-blue);
 }
 
 /* ===========================
@@ -714,7 +891,7 @@
    PREVIEW SCROLLBAR
 =========================== */
 
-.mailBody::-webkit-scrollbar{
+/* .mailBody::-webkit-scrollbar{
     width:8px;
 }
 
@@ -725,16 +902,11 @@
 
 .mailBody::-webkit-scrollbar-track{
     background:transparent;
-}
+} */
 
 .mailListPanel{
     flex:0 0 42%;
     transition:.3s;
-}
-
-.mailPreviewPanel{
-    flex:1;
-    min-width:0;
 }
 
 .fullWidth{
@@ -783,6 +955,25 @@
     color:var(--secondary-text);
 }
 
+.documentInfoSection{
+    padding:11px 20px;
+    border-top:1px solid var(--table-borders);
+    background:var(--white);
+}
+
+.documentInfoSection strong{
+    display:block;
+    color:var(--primary-text);
+    font-size:12px;
+}
+
+.documentInfoSection > div{
+    margin-top:5px;
+    color:var(--secondary-text);
+    font-size:11px;
+    word-break:break-word;
+}
+
 /* ===========================
    RESPONSIVE
 =========================== */
@@ -790,8 +981,10 @@
 @media (max-width:1200px){
 
     .container{
-        flex-direction:column;
-        height:auto;
+         display:flex;
+        gap:20px;
+        height:calc(100vh - 165px);
+        min-height:0;
     }
 
     .mailListPanel{
