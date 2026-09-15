@@ -1429,7 +1429,7 @@ export default function WorkRFI() {
                                         { length: Math.max(0, layerMax - layerMin + 1) },
                                         (_, i) => layerMin + i
                                     ).map(n => (
-                                        <option key={n} value={n}>{`Layer ${n}`}</option>
+                                        <option key={n} value={`Layer ${n}`}>{`Layer ${n}`}</option>
                                     ))}
                                 </select>
                             </div>

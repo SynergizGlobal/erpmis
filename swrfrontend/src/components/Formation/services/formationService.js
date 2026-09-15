@@ -13,7 +13,7 @@ import { API_BASE_URL } from "../../../config";
 const client = axios.create({
   baseURL: API_BASE_URL,
   headers: { "Cache-Control": "no-cache" },
-  timeout: 15000, // was unset -> a hung request (backend down, bad route, silent CORS
+  timeout: 85000, // was unset -> a hung request (backend down, bad route, silent CORS
                   // failure) spun forever with no error surfaced, ever. Now it fails
                   // loud after 15s instead of leaving the UI stuck on "Loading...".
 });

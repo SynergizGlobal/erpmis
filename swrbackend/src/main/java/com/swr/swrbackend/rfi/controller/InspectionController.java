@@ -178,6 +178,7 @@ public class InspectionController {
 	        @RequestPart(value = "supportingFiles", required = false) List<MultipartFile> supportingFiles) {
 
 	    String userName = (String) session.getAttribute("userName");
+	    String userId = (String) session.getAttribute("userId");
 
 	    try {
 
@@ -212,7 +213,8 @@ public class InspectionController {
 	                        testDocument,
 	                        supportingFiles,
 	                        uploadedBy,
-	                        userName
+	                        userName,
+	                        userId
 	                );
 
 	        switch (result) {

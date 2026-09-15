@@ -243,7 +243,7 @@ public class InspectionServiceImpl implements InspectionService {
 
 	@Transactional
 	public InspectionSubmitResult finalizeInspection(RFIInspectionRequestDTO dto, MultipartFile selfie,
-			MultipartFile testDocument, List<MultipartFile> supportingFiles, String deptFk, String userName) throws Exception {
+			MultipartFile testDocument, List<MultipartFile> supportingFiles, String deptFk, String userName,String userId) throws Exception {
 
 		RFI rfi = rfiRepository.findById(dto.getRfiId())
 				.orElseThrow(() -> new RuntimeException("RFI not found with ID: " + dto.getRfiId()));
@@ -376,6 +376,9 @@ public class InspectionServiceImpl implements InspectionService {
 
 				}
 				rfi.setEngineerSubmittedOn(LocalDateTime.now());
+				
+				
+				inspectionRepository.addP6ActivityProgress(rfi.getCreatedAt(),measurements.getTotalQty(),LocalDateTime.now(),userId,userId,rfi.getId());
 
 			}
 		} else {
