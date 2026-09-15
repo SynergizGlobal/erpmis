@@ -105,8 +105,127 @@ const Inspection = () => {
 	];
 	
 	
+	const [bulkSubmitting, setBulkSubmitting] = useState(false);
 	
 	
+const handleNoRfiBulkSubmission = async () => {
+    if (bulkSubmitting) return;
+
+    const confirmed = window.confirm(
+        "Generate and submit the next 15 RFI Required = NO RFIs that are pending from Engineer side?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+        setBulkSubmitting(true);
+
+        const response = await axios.post(
+            `${API_BASE_URL}/rfi/bulkSubmitNoRfiRequired`,
+            {},
+            {
+                withCredentials: true
+            }
+        );
+
+        const result = response.data;
+
+        console.log(
+            "No RFI bulk submission result:",
+            result
+        );
+
+        // =====================================================
+        // SESSION EXPIRED / NOT LOGGED IN
+        // =====================================================
+
+        if (
+            result?.success === false &&
+            result?.message
+        ) {
+            alert(result.message);
+            return;
+        }
+
+        // =====================================================
+        // NORMAL SUCCESS RESPONSE
+        // =====================================================
+
+        const submittedRfiNumbers =
+            result.submittedRfiNumbers || [];
+
+        const failedRfiNumbers =
+            result.failedRfiNumbers || [];
+
+        let message =
+            `Bulk submission completed.\n\n` +
+            `Total Found: ${result.totalFound || 0}\n` +
+            `Successfully Submitted: ${result.success || 0}\n` +
+            `Skipped - No Measurement: ${result.skippedNoMeasurement || 0}\n` +
+            `Failed: ${result.failed || 0}\n\n`;
+
+        if (submittedRfiNumbers.length > 0) {
+            message +=
+                `Submitted RFI No:\n` +
+                submittedRfiNumbers.join("\n") +
+                `\n\n`;
+        }
+
+        if (failedRfiNumbers.length > 0) {
+            message +=
+                `Failed RFI No:\n` +
+                failedRfiNumbers.join("\n");
+        }
+
+        alert(message);
+
+        await fetchRfiDetails();
+
+    } catch (error) {
+
+        console.error(
+            "No RFI bulk submission failed:",
+            error
+        );
+
+        // =====================================================
+        // HTTP 401 - SESSION EXPIRED
+        // =====================================================
+
+        if (error?.response?.status === 401) {
+
+            const loginMessage =
+                error?.response?.data?.message ||
+                "Session expired. Please login again.";
+
+            alert(loginMessage);
+
+            return;
+        }
+
+        // =====================================================
+        // OTHER ERROR
+        // =====================================================
+
+        const errorMessage =
+            error?.response?.data?.message ||
+            (
+                typeof error?.response?.data === "string"
+                    ? error.response.data
+                    : null
+            ) ||
+            error?.message ||
+            "Bulk submission failed.";
+
+        alert(
+            `Bulk submission failed.\n\n${errorMessage}`
+        );
+
+    } finally {
+
+        setBulkSubmitting(false);
+    }
+};
 	
 
 	async function validatePdf(file) {
@@ -2898,6 +3017,19 @@ const handleSelectPerson = (e) => {
 						    >
 						        Clear Filters
 						    </button>
+							
+							{(isITAdmin || isDataAdmin) && (
+							    <button
+							        type="button"
+							        className="btn btn-2 btn-primary"
+							        onClick={handleNoRfiBulkSubmission}
+							        disabled={bulkSubmitting}
+							    >
+								{bulkSubmitting
+								    ? "Submitting 15 RFIs..."
+								    : "Submit Next 15 Ready RFIs"}
+							    </button>
+							)}
 
 						</div>
 

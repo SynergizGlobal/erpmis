@@ -55,6 +55,7 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.xml.security.Init;
 import org.bouncycastle.asn1.ASN1Sequence;
 import org.bouncycastle.asn1.pkcs.RSAPrivateKey;
@@ -921,7 +922,10 @@ public class EsignService {
 
 	        PDPageContentStream content = new PDPageContentStream(document, page);
 	        content.beginText();
-	        content.setFont(PDType1Font.HELVETICA_BOLD, 14);
+	        content.setFont(
+	                new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD),
+	                14
+	            );
 	        content.newLineAtOffset(50, 750);
 	        content.showText("Signature Document for: " + signerName);
 	        content.endText();

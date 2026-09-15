@@ -31,6 +31,7 @@ import com.swr.swrbackend.entity.User;
 import com.swr.swrbackend.rfi.constants.EnumRfiStatus;
 import com.swr.swrbackend.rfi.dto.AllowedContractDTO;
 import com.swr.swrbackend.rfi.dto.AssignPersonDTO;
+import com.swr.swrbackend.rfi.dto.BulkSubmissionResult;
 import com.swr.swrbackend.rfi.dto.ContractDesignationEngineersDTO;
 import com.swr.swrbackend.rfi.dto.ContractDropdownDTO;
 import com.swr.swrbackend.rfi.dto.ContractFilterDto;
@@ -1086,6 +1087,30 @@ String folderPath =
 	    }
 	}
 	
-	
+	@PostMapping("/bulkSubmitNoRfiRequired")
+	public ResponseEntity<?> bulkSubmitNoRfiRequired(HttpSession session) {
+
+	    String submitter =
+	            (String) session.getAttribute("userId");
+
+	    if (submitter == null || submitter.trim().isEmpty()) {
+
+	        Map<String, Object> response =
+	                new HashMap<>();
+
+	        response.put("success", false);
+	        response.put("message",
+	                "Please login to perform bulk RFI submission.");
+
+	        return ResponseEntity
+	                .status(HttpStatus.UNAUTHORIZED)
+	                .body(response);
+	    }
+
+	    BulkSubmissionResult result =
+	            rfiService.processBulkSubmission(submitter);
+
+	    return ResponseEntity.ok(result);
+	}
 
 }

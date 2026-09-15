@@ -7230,5 +7230,75 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
                 @Param("userId") String userId,
                 @Param("permissionType") String permissionType
         );
+    
+    
+    
+    
+ // Bulk RFI Submit for rfi no,   
+    
+    @Query(value = """
+    	    SELECT r.id
+    	    FROM rfi_data r
+    	    WHERE UPPER(TRIM(r.rfi_required)) = 'NO'
+    	      AND r.status IN ('AE_INSP_PENDING', 'AE_INSP_ONGOING')
+    	      AND EXISTS (
+    	          SELECT 1
+    	          FROM rfi_inspection_details i
+    	          WHERE i.rfi_id_fk = r.id
+    	            AND UPPER(TRIM(i.uploaded_by)) = 'ENGG'
+    	            AND i.supporting_documents IS NOT NULL
+    	      )
+    	      AND EXISTS (
+    	          SELECT 1
+    	          FROM measurements m
+    	          WHERE m.rfi_id_fk = r.id
+    	            AND m.total_qty IS NOT NULL
+    	      )
+    	    ORDER BY r.id
+    	    LIMIT 15
+    	    """, nativeQuery = true)
+    	List<Long> findNoRfiRequiredPendingIds();
+    
+    @Modifying
+    @Query(value = """
+        UPDATE rfi_data
+        SET
+            status = 'INSPECTION_DONE',
+            e_signed_file_path = :fileName,
+            e_sign_status = 'ENGG_SUCCESS',
+            txn_id = :txnId
+        WHERE id = :rfiId
+          AND UPPER(TRIM(rfi_required)) = 'NO'
+          AND status = 'AE_INSP_PENDING'
+        """, nativeQuery = true)
+    int markNoRfiInspectionDone(
+            @Param("rfiId") Long rfiId,
+            @Param("fileName") String fileName,
+            @Param("txnId") String txnId
+    );
+    
+    
+    @Modifying
+    @Query(value = """
+        UPDATE rfi_inspection_details
+        SET work_status = 1
+        WHERE id = (
+            SELECT id
+            FROM rfi_inspection_details
+            WHERE rfi_id_fk = :rfiId
+              AND UPPER(TRIM(uploaded_by)) = 'ENGG'
+            ORDER BY id DESC
+            LIMIT 1
+        )
+        """, nativeQuery = true)
+    int updateEngineerWorkStatus(
+            @Param("rfiId") Long rfiId
+    );
+    
+    
+    
+    
+    
+    
  
 }

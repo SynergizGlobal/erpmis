@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import com.swr.swrbackend.rfi.constants.RfiCategory;
 import com.swr.swrbackend.rfi.dto.AssignPersonDTO;
+import com.swr.swrbackend.rfi.dto.BulkSubmissionResult;
 import com.swr.swrbackend.rfi.dto.ContractDropdownDTO;
 import com.swr.swrbackend.rfi.dto.ContractFilterDto;
 import com.swr.swrbackend.rfi.dto.ContractInfoProjection;
@@ -164,5 +165,7 @@ public interface RFIService {
 	Map<String, Object> getScopeForChainageActivity(String structureType, String chainageFrom, String chainageTo, Integer layer);
     
 	List<EngineerUserDTO> getEngineersForRfiCategory(String rfiCategory);
+
+	BulkSubmissionResult processBulkSubmission(String Submitter);
 
 }

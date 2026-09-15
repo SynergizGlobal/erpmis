@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import org.apache.commons.lang3.StringUtils;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -55,9 +54,14 @@ import com.swr.swrbackend.rfi.repository.RFIRepository;
 import com.swr.swrbackend.rfi.repository.RfiContractRepository;
 import com.swr.swrbackend.rfi.repository.RfiValidationRepository;
 import com.swr.swrbackend.rfi.service.RfiValidationService;
-
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+
+
 
 @Service
 @RequiredArgsConstructor
@@ -374,148 +378,556 @@ public class RfiValidationServiceImpl implements RfiValidationService {
         content.lineTo(x + 10, y + 10);
         content.stroke();
     }
+    
+    private String sanitizePdfText(String text) {
+
+        if (text == null) {
+            return "";
+        }
+
+        return text
+                .replace("\r", " ")
+                .replace("\n", " ")
+                .trim();
+    }
 
 
 
 	
-	@Override
-	public boolean validateRfi(RfiValidateDTO dto) {
+    @Override
+    @Transactional
+    public boolean validateRfi(RfiValidateDTO dto) {
 
-		Optional<RFI> rfiOpt = rfiRepository.findById(dto.getLong_rfi_id());
-		Optional<RfiValidation> valOpt = rfiValidationRepository.findById(dto.getLong_rfi_validate_id());
-		Optional<RFIInspectionDetails> inspOpt = inspRepo.findByRfiIdAndUploadedBy(dto.getLong_rfi_id(),"Engg");
-		
-		RFI rfi = rfiOpt.get();
-		RFIInspectionDetails inspection = inspOpt.orElse(new RFIInspectionDetails());
-		RfiValidation validation = valOpt.get();
+        // =========================================================
+        // VALIDATE IDs FIRST
+        // =========================================================
 
+        Optional<RFI> rfiOpt =
+                rfiRepository.findById(dto.getLong_rfi_id());
 
+        Optional<RfiValidation> valOpt =
+                rfiValidationRepository.findById(
+                        dto.getLong_rfi_validate_id()
+                );
 
-		if (rfiOpt.isEmpty() || valOpt.isEmpty()) {
-			throw new RuntimeException("Invalid RFI or Validation ID.");
-		}
-		EnumValidation status = dto.getAction();
+        Optional<RFIInspectionDetails> inspOpt =
+                inspRepo.findByRfiIdAndUploadedBy(
+                        dto.getLong_rfi_id(),
+                        "Engg"
+                );
 
+        if (rfiOpt.isEmpty() || valOpt.isEmpty()) {
 
-		if (status.equals(EnumValidation.Returned_For_Clarification)) {
-
-			rfi.setStatus(EnumRfiStatus.UNDER_ENGG_RECTIFICATION);
-			rfi.setEStatus(ESignStatus.CON_SUCCESS);
-			inspection.setWorkStatus(InspectionWorkFlowStatus.draft);
-			inspection.setRectifyMessage(dto.getComment());
-			inspRepo.save(inspection);
-
-		} else {
-			rfi.setStatus(EnumRfiStatus.INSPECTION_DONE);
-		}
+            throw new RuntimeException(
+                    "Invalid RFI or Validation ID."
+            );
+        }
 
 
-		validation.setRemarks(dto.getRemarks());
-		validation.setEnumValidation(dto.getAction());
-		validation.setComment(dto.getComment());
-		validation.setValidatedByUserId(dto.getValidatedByUserId());
-		validation.setValidatedByUserName(dto.getValidatedByUserName());
-		validation.setValidatedOn(LocalDateTime.now());
-		
-		rfiRepository.save(rfi);
-		rfiValidationRepository.save(validation);
+        // =========================================================
+        // GET ENTITIES
+        // =========================================================
+
+        RFI rfi = rfiOpt.get();
+
+        RFIInspectionDetails inspection =
+                inspOpt.orElse(new RFIInspectionDetails());
+
+        RfiValidation validation =
+                valOpt.get();
 
 
-		if(!status.equals(EnumValidation.Returned_For_Clarification)) {
-			
-	// adding the validation details to the esigned-pdf.		
-			try {
-				String txnId = rfi.getTxn_id();
-				String eSignedilePath =  rfi.getESignedFilePath();
-				File pdfFile = new File(pdfStoragePath, eSignedilePath);
+        // =========================================================
+        // VALIDATE STATUS
+        // =========================================================
 
-				if (!pdfFile.exists()) {
-					throw new RuntimeException("Final PDF not found for stamping.");
-				}
+        EnumValidation status =
+                dto.getAction();
 
-				try (PDDocument document = PDDocument.load(pdfFile)) {
+        if (status == null) {
 
-					PDPage page = document.getPage(1);
+            throw new RuntimeException(
+                    "Validation action cannot be null."
+            );
+        }
 
-					Map<String, float[]> coords = new HashMap<>();
 
-					coords.put("Approved", new float[] { 53, 758 });
-					coords.put("Rejected", new float[] { 403, 758 });
-					coords.put("Remarks", new float[] { 100, 736 });
-					coords.put("Comment", new float[] { 55, 690 });
-					coords.put("ValidatedBy", new float[] { 115, 587 });
-					coords.put("ValidatedOn", new float[] { 470, 587 });
+        // =========================================================
+        // RETURNED FOR CLARIFICATION
+        // =========================================================
 
-					try (PDPageContentStream content = new PDPageContentStream(document, page,
-							PDPageContentStream.AppendMode.APPEND, true)) {
+        if (status.equals(
+                EnumValidation.Returned_For_Clarification
+        )) {
 
-						PDFont normalFont = PDType1Font.HELVETICA;
-						PDFont boldFont = PDType1Font.HELVETICA_BOLD;
+            rfi.setStatus(
+                    EnumRfiStatus.UNDER_ENGG_RECTIFICATION
+            );
 
-						if (dto.getAction() == EnumValidation.APPROVED) {
-							float[] pos = coords.get("Approved");
-							drawTickMark(content, pos[0], pos[1]);
-						} else if (dto.getAction() == EnumValidation.REJECTED) {
-							float[] pos = coords.get("Rejected");
-							drawTickMark(content, pos[0], pos[1]);
-						}
+            rfi.setEStatus(
+                    ESignStatus.CON_SUCCESS
+            );
 
-						if (dto.getRemarks() != null && !dto.getRemarks().isBlank()) {
-							float[] pos = coords.get("Remarks");
-							content.beginText();
-							content.setFont(boldFont, 10);
-							content.newLineAtOffset(pos[0], pos[1]);
-							content.showText(dto.getRemarks());
-							content.endText();
-						}
+            inspection.setWorkStatus(
+                    InspectionWorkFlowStatus.draft
+            );
 
-						if (dto.getComment() != null && !dto.getComment().isBlank()) {
-							float[] pos = coords.get("Comment");
-							float startX = pos[0];
-							float startY = pos[1];
-							float lineHeight = 12;
-							float maxWidth = 460;
+            inspection.setRectifyMessage(
+                    dto.getComment()
+            );
 
-							List<String> lines = wrapText(dto.getComment(), maxWidth, normalFont, 10);
+            inspRepo.save(inspection);
 
-							content.setFont(normalFont, 10);
-							for (String line : lines) {
-								content.beginText();
-								content.newLineAtOffset(startX, startY);
-								content.showText(line);
-								content.endText();
-								startY -= lineHeight;
-							}
-						}
+        } else {
 
-						float[] vb = coords.get("ValidatedBy");
-						content.beginText();
-						content.setFont(normalFont, 10);
-						content.newLineAtOffset(vb[0], vb[1]);
-						content.showText(dto.getValidatedByUserName());
-						content.endText();
+            // =====================================================
+            // APPROVED / REJECTED
+            // =====================================================
 
-						float[] vo = coords.get("ValidatedOn");
-						content.beginText();
-						content.newLineAtOffset(vo[0], vo[1]);
-						content.showText(LocalDate.now().toString());
-						content.endText();
-					}
+            rfi.setStatus(
+                    EnumRfiStatus.INSPECTION_DONE
+            );
+        }
 
-					document.save(pdfFile);
-				}
 
-			} catch (Exception e) {
-				e.printStackTrace();
-				return false;
-			}
-			
-	// Sending email to the creator of the RFI.		
-//	        emailService.sendValidationMail(rfi, validation);
-		}
+        // =========================================================
+        // SAVE VALIDATION DETAILS
+        // =========================================================
 
-		return true;
-	}
+        validation.setRemarks(
+                dto.getRemarks()
+        );
+
+        validation.setEnumValidation(
+                dto.getAction()
+        );
+
+        validation.setComment(
+                dto.getComment()
+        );
+
+        validation.setValidatedByUserId(
+                dto.getValidatedByUserId()
+        );
+
+        validation.setValidatedByUserName(
+                dto.getValidatedByUserName()
+        );
+
+        validation.setValidatedOn(
+                LocalDateTime.now()
+        );
+
+        rfiRepository.save(rfi);
+
+        rfiValidationRepository.save(validation);
+
+
+        // =========================================================
+        // DO NOT STAMP PDF FOR CLARIFICATION
+        // =========================================================
+
+        if (status.equals(
+                EnumValidation.Returned_For_Clarification
+        )) {
+
+            return true;
+        }
+
+
+        // =========================================================
+        // STAMP VALIDATION DETAILS INTO PDF
+        // =========================================================
+
+        try {
+
+            String txnId =
+                    rfi.getTxn_id();
+
+            String eSignedFilePath =
+                    rfi.getESignedFilePath();
+
+
+            if (eSignedFilePath == null ||
+                eSignedFilePath.isBlank()) {
+
+                throw new RuntimeException(
+                        "E-signed PDF path is empty."
+                );
+            }
+
+
+            File pdfFile =
+                    new File(
+                            pdfStoragePath,
+                            eSignedFilePath
+                    );
+
+
+            if (!pdfFile.exists()) {
+
+                throw new RuntimeException(
+                        "Final PDF not found for stamping: "
+                        + pdfFile.getAbsolutePath()
+                );
+            }
+
+
+            // =====================================================
+            // TEMP FILE
+            // =====================================================
+
+            File tempPdfFile =
+                    new File(
+                            pdfFile.getParentFile(),
+                            pdfFile.getName()
+                                    .replace(
+                                            ".pdf",
+                                            "_validation_temp.pdf"
+                                    )
+                    );
+
+
+            // =====================================================
+            // LOAD PDF - PDFBOX 3.0.5
+            // =====================================================
+
+            try (PDDocument document =
+                         Loader.loadPDF(pdfFile)) {
+
+
+                System.out.println(
+                        "PDF pages before stamping: "
+                        + document.getNumberOfPages()
+                );
+
+
+                // =================================================
+                // PAGE INDEX
+                // =================================================
+                // getPage(0) = first page
+                // getPage(1) = second page
+                //
+                // Your existing code uses getPage(1),
+                // so validation is intentionally being printed
+                // on the SECOND page.
+                // =================================================
+
+                if (document.getNumberOfPages() < 2) {
+
+                    throw new RuntimeException(
+                            "PDF does not contain a second page."
+                    );
+                }
+
+
+                PDPage page =
+                        document.getPage(1);
+
+
+                // =================================================
+                // COORDINATES
+                // =================================================
+
+                Map<String, float[]> coords =
+                        new HashMap<>();
+
+                coords.put(
+                        "Approved",
+                        new float[]{53, 758}
+                );
+
+                coords.put(
+                        "Rejected",
+                        new float[]{403, 758}
+                );
+
+                coords.put(
+                        "Remarks",
+                        new float[]{100, 736}
+                );
+
+                coords.put(
+                        "Comment",
+                        new float[]{55, 690}
+                );
+
+                coords.put(
+                        "ValidatedBy",
+                        new float[]{115, 587}
+                );
+
+                coords.put(
+                        "ValidatedOn",
+                        new float[]{470, 587}
+                );
+
+
+                // =================================================
+                // PDFBOX 3.0.5 FONTS
+                // =================================================
+
+                PDFont normalFont =
+                        new PDType1Font(
+                                Standard14Fonts.FontName.HELVETICA
+                        );
+
+                PDFont boldFont =
+                        new PDType1Font(
+                                Standard14Fonts.FontName.HELVETICA_BOLD
+                        );
+
+
+                // =================================================
+                // APPEND TO EXISTING CONTENT
+                // =================================================
+                //
+                // resetContext = true is important when the
+                // existing PDF has graphics transformations.
+                // =================================================
+
+                try (PDPageContentStream content =
+                             new PDPageContentStream(
+                                     document,
+                                     page,
+                                     PDPageContentStream.AppendMode.APPEND,
+                                     true,
+                                     true
+                             )) {
+
+
+                    // =================================================
+                    // APPROVED / REJECTED TICK
+                    // =================================================
+
+                    if (status.equals(
+                            EnumValidation.APPROVED
+                    )) {
+
+                        float[] pos =
+                                coords.get("Approved");
+
+                        drawTickMark(
+                                content,
+                                pos[0],
+                                pos[1]
+                        );
+
+                    } else if (status.equals(
+                            EnumValidation.REJECTED
+                    )) {
+
+                        float[] pos =
+                                coords.get("Rejected");
+
+                        drawTickMark(
+                                content,
+                                pos[0],
+                                pos[1]
+                        );
+                    }
+
+
+                    // =================================================
+                    // REMARKS
+                    // =================================================
+
+                    if (dto.getRemarks() != null &&
+                        !dto.getRemarks().isBlank()) {
+
+                        float[] pos =
+                                coords.get("Remarks");
+
+                        content.beginText();
+
+                        content.setFont(
+                                boldFont,
+                                10
+                        );
+
+                        content.newLineAtOffset(
+                                pos[0],
+                                pos[1]
+                        );
+
+                        content.showText(
+                                sanitizePdfText(
+                                        dto.getRemarks()
+                                )
+                        );
+
+                        content.endText();
+                    }
+
+
+                    // =================================================
+                    // COMMENT
+                    // =================================================
+
+                    if (dto.getComment() != null &&
+                        !dto.getComment().isBlank()) {
+
+                        float[] pos =
+                                coords.get("Comment");
+
+                        float startX =
+                                pos[0];
+
+                        float startY =
+                                pos[1];
+
+                        float lineHeight =
+                                12;
+
+                        float maxWidth =
+                                460;
+
+
+                        List<String> lines =
+                                wrapText(
+                                        dto.getComment(),
+                                        maxWidth,
+                                        normalFont,
+                                        10
+                                );
+
+
+                        content.setFont(
+                                normalFont,
+                                10
+                        );
+
+
+                        for (String line : lines) {
+
+                            content.beginText();
+
+                            content.newLineAtOffset(
+                                    startX,
+                                    startY
+                            );
+
+                            content.showText(
+                                    sanitizePdfText(line)
+                            );
+
+                            content.endText();
+
+                            startY -= lineHeight;
+                        }
+                    }
+
+
+                    // =================================================
+                    // VALIDATED BY
+                    // =================================================
+
+                    float[] vb =
+                            coords.get("ValidatedBy");
+
+                    content.beginText();
+
+                    content.setFont(
+                            normalFont,
+                            10
+                    );
+
+                    content.newLineAtOffset(
+                            vb[0],
+                            vb[1]
+                    );
+
+                    content.showText(
+                            sanitizePdfText(
+                                    dto.getValidatedByUserName()
+                            )
+                    );
+
+                    content.endText();
+
+
+                    // =================================================
+                    // VALIDATED ON
+                    // =================================================
+
+                    float[] vo =
+                            coords.get("ValidatedOn");
+
+                    content.beginText();
+
+                    content.setFont(
+                            normalFont,
+                            10
+                    );
+
+                    content.newLineAtOffset(
+                            vo[0],
+                            vo[1]
+                    );
+
+                    content.showText(
+                            LocalDate.now().toString()
+                    );
+
+                    content.endText();
+                }
+
+
+                // =====================================================
+                // SAVE TO TEMP FILE
+                // =====================================================
+
+                document.save(tempPdfFile);
+            }
+
+
+            // =========================================================
+            // VERIFY TEMP PDF
+            // =========================================================
+
+            if (!tempPdfFile.exists() ||
+                tempPdfFile.length() == 0) {
+
+                throw new RuntimeException(
+                        "Temporary validation PDF was not created."
+                );
+            }
+
+
+            // =========================================================
+            // REPLACE ORIGINAL PDF
+            // =========================================================
+
+            Files.move(
+                    tempPdfFile.toPath(),
+                    pdfFile.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING
+            );
+
+
+            System.out.println(
+                    "Validation successfully stamped into PDF: "
+                    + pdfFile.getAbsolutePath()
+            );
+
+
+        } catch (Exception e) {
+
+            e.printStackTrace();
+
+            return false;
+        }
+
+
+        // =========================================================
+        // EMAIL
+        // =========================================================
+
+        // emailService.sendValidationMail(rfi, validation);
+
+
+        return true;
+    }
 
 	
 	

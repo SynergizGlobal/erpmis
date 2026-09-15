@@ -15,6 +15,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ import com.swr.swrbackend.entity.User;
 import com.swr.swrbackend.rfi.constants.EnumRfiStatus;
 import com.swr.swrbackend.rfi.constants.RfiCategory;
 import com.swr.swrbackend.rfi.dto.AssignPersonDTO;
+import com.swr.swrbackend.rfi.dto.BulkSubmissionResult;
 import com.swr.swrbackend.rfi.dto.ContractDropdownDTO;
 import com.swr.swrbackend.rfi.dto.ContractFilterDto;
 import com.swr.swrbackend.rfi.dto.ContractInfoProjection;
@@ -60,6 +62,7 @@ import com.swr.swrbackend.rfi.entity.RfiDescription;
 import com.swr.swrbackend.rfi.entity.WorksRfiActivity;
 import com.swr.swrbackend.rfi.repository.AssignExecutiveLogRepository;
 import com.swr.swrbackend.rfi.repository.MeasurementsRepository;
+import com.swr.swrbackend.rfi.repository.RFIInspectionDetailsRepository;
 import com.swr.swrbackend.rfi.repository.RFIRepository;
 import com.swr.swrbackend.rfi.repository.RfiAttachmentRepository;
 import com.swr.swrbackend.rfi.repository.RfiContractRepository;
@@ -69,9 +72,20 @@ import com.swr.swrbackend.rfi.repository.RfiLoginRepository;
 import com.swr.swrbackend.rfi.repository.RfiP6ActivityRepository;
 import com.swr.swrbackend.rfi.repository.RfiProjectRepository;
 import com.swr.swrbackend.rfi.repository.RfiStructureRepository;
+import com.swr.swrbackend.rfi.service.NoRfiInspectionPdfService;
 import com.swr.swrbackend.rfi.service.RFIService;
 
 import lombok.RequiredArgsConstructor;
+
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
+
+
 
 @Service
 @RequiredArgsConstructor
@@ -99,10 +113,14 @@ public class RFIServiceImpl implements RFIService {
 	
 	private final RfiContractorRepository contractorRepo;
 	
+	private final RFIInspectionDetailsRepository inspectionRepository;
+	
     private static final Pattern LAYER_PATTERN = Pattern.compile("^Layer\\s+(\\d+)$", Pattern.CASE_INSENSITIVE);
 
+    private final NoRfiInspectionPdfService pdfService;
 	
-
+    @Value("${rfi.pdf.storage-path}")
+    private String pdfStoragePath;
 
 	@Override
 	@Transactional
@@ -2186,4 +2204,364 @@ public class RFIServiceImpl implements RFIService {
                 ))
                 .toList();
     }
+    
+    
+    
+    
+ // ========================================================
+ // Bulk RFI Submit For RFI Required NO
+ // and pending RFI from Engineer side
+ // ========================================================
+
+private void processOneRfi(
+        Long rfiId,
+        BulkSubmissionResult result,
+        String userId
+) {
+
+    Path generatedFile = null;
+
+    String rfiNumber =
+            String.valueOf(rfiId);
+
+    try {
+
+        // ====================================================
+        // GET COMPLETE RFI DETAILS
+        // ====================================================
+
+        RfiInspectionDetailsDTO details =
+                getRfiInspectionDetails(rfiId);
+
+        if (details == null) {
+
+            result.getFailedRfiNumbers()
+                    .add(rfiNumber);
+
+            result.setFailed(
+                    result.getFailed() + 1
+            );
+
+            return;
+        }
+
+        // ====================================================
+        // GET ACTUAL RFI NUMBER
+        // ====================================================
+
+        if (
+                details.getRfi() != null
+                        &&
+                details.getRfi().getRfi_Id() != null
+                        &&
+                !details.getRfi()
+                                .getRfi_Id()
+                                .trim()
+                                .isEmpty()
+        ) {
+
+            rfiNumber =
+                    details.getRfi()
+                            .getRfi_Id();
+        }
+
+        // ====================================================
+        // MANDATORY MEASUREMENT CHECK
+        // ====================================================
+
+        MeasurementDTO measurements =
+                details.getMeasurements();
+
+        if (
+                measurements == null
+                        ||
+                measurements.getMeasurementType() == null
+                        ||
+                measurements.getMeasurementType()
+                        .trim()
+                        .isEmpty()
+        ) {
+
+            result.setSkippedNoMeasurement(
+                    result.getSkippedNoMeasurement() + 1
+            );
+
+            System.out.println(
+                    "Bulk RFI skipped - measurement missing"
+                            + " | RFI ID: " + rfiId
+                            + " | RFI No: " + rfiNumber
+            );
+
+            return;
+        }
+
+        // ====================================================
+        // TOTAL QTY CHECK
+        // ====================================================
+
+        if (measurements.getTotalQty() == null) {
+
+            result.setSkippedNoMeasurement(
+                    result.getSkippedNoMeasurement() + 1
+            );
+
+            System.out.println(
+                    "Bulk RFI skipped - total quantity missing"
+                            + " | RFI ID: " + rfiId
+                            + " | RFI No: " + rfiNumber
+            );
+
+            return;
+        }
+
+        // ====================================================
+        // GET RFI ENTITY
+        // ====================================================
+
+        RFI rfi =
+                rfiRepository.findById(rfiId)
+                        .orElseThrow(() ->
+                                new RuntimeException(
+                                        "RFI not found with ID: "
+                                                + rfiId
+                                )
+                        );
+
+        // ====================================================
+        // GENERATE PDF
+        // ====================================================
+
+        byte[] pdfBytes =
+                pdfService.generatePdf(details);
+
+        if (
+                pdfBytes == null
+                        ||
+                pdfBytes.length == 0
+        ) {
+
+            throw new IOException(
+                    "Generated PDF is empty"
+            );
+        }
+
+        // ====================================================
+        // CREATE PDF DIRECTORY
+        // ====================================================
+
+        File pdfDir =
+                new File(pdfStoragePath);
+
+        if (
+                !pdfDir.exists()
+                        &&
+                !pdfDir.mkdirs()
+        ) {
+
+            throw new IOException(
+                    "Unable to create PDF storage directory"
+            );
+        }
+
+        // ====================================================
+        // GENERATE TXN ID
+        // ====================================================
+
+        long timestamp =
+                System.currentTimeMillis();
+
+        int randomSuffix =
+                ThreadLocalRandom.current()
+                        .nextInt(0, 1000);
+
+        String txnId =
+                String.valueOf(timestamp)
+                        +
+                String.format(
+                        "%03d",
+                        randomSuffix
+                );
+
+        // ====================================================
+        // FILE NAME
+        // ====================================================
+
+        String fileName =
+                "signed_engineer_"
+                        +
+                txnId
+                        +
+                ".pdf";
+
+        generatedFile =
+                new File(
+                        pdfDir,
+                        fileName
+                ).toPath();
+
+        // ====================================================
+        // SAVE PDF
+        // ====================================================
+
+        Files.write(
+                generatedFile,
+                pdfBytes
+        );
+
+        // ====================================================
+        // UPDATE RFI_DATA
+        // ====================================================
+
+        int updated =
+                rfiRepository
+                        .markNoRfiInspectionDone(
+                                rfiId,
+                                fileName,
+                                txnId
+                        );
+
+        if (updated != 1) {
+
+            throw new IOException(
+                    "RFI database update failed"
+                            + " | RFI ID: " + rfiId
+                            + " | RFI No: " + rfiNumber
+            );
+        }
+
+        // ====================================================
+        // UPDATE LATEST ENGINEER INSPECTION
+        // ====================================================
+
+        int inspectionUpdated =
+                rfiRepository
+                        .updateEngineerWorkStatus(
+                                rfiId
+                        );
+
+        if (inspectionUpdated != 1) {
+
+            throw new IOException(
+                    "Engineer inspection work_status "
+                            + "update failed"
+                            + " | RFI ID: " + rfiId
+                            + " | RFI No: " + rfiNumber
+            );
+        }
+
+        // ====================================================
+        // ADD P6 ACTIVITY PROGRESS
+        // ====================================================
+
+        inspectionRepository.addP6ActivityProgress(
+                rfi.getDateOfSubmission(),
+                measurements.getTotalQty(),
+                LocalDateTime.now(),
+                userId,
+                rfiId
+        );
+
+        // ====================================================
+        // SUCCESS
+        // ====================================================
+
+        result.getSubmittedRfiNumbers()
+                .add(rfiNumber);
+
+        result.setSuccess(
+                result.getSuccess() + 1
+        );
+
+    } catch (Exception e) {
+
+        // ====================================================
+        // DELETE PDF IF SOMETHING FAILED
+        // ====================================================
+
+        if (generatedFile != null) {
+
+            try {
+
+                Files.deleteIfExists(
+                        generatedFile
+                );
+
+            } catch (Exception deleteException) {
+
+                System.err.println(
+                        "Unable to delete generated PDF: "
+                                + generatedFile
+                );
+
+                deleteException.printStackTrace();
+            }
+        }
+
+        // ====================================================
+        // FAILED
+        // ====================================================
+
+        result.getFailedRfiNumbers()
+                .add(rfiNumber);
+
+        result.setFailed(
+                result.getFailed() + 1
+        );
+
+        System.err.println(
+                "Bulk RFI processing failed"
+                        + " | RFI ID: " + rfiId
+                        + " | RFI No: " + rfiNumber
+        );
+
+        e.printStackTrace();
+    }
+} 
+ 
+ @Override
+ @Transactional
+ public BulkSubmissionResult processBulkSubmission(String Submitter) {
+
+     BulkSubmissionResult result =
+             new BulkSubmissionResult();
+
+     result.setTask(
+             "No Rfi Required Existed Data Rfi Bulk Submission"
+     );
+
+     // ==========================================
+     // FIND ELIGIBLE RFIs
+     // ==========================================
+
+     List<Long> rfiIds =
+             rfiRepository
+                     .findNoRfiRequiredPendingIds();
+
+     if (rfiIds == null) {
+         rfiIds = Collections.emptyList();
+     }
+
+     result.setTotalFound(
+             rfiIds.size()
+     );
+
+     // ==========================================
+     // PROCESS EACH RFI
+     // ==========================================
+
+     for (Long rfiId : rfiIds) {
+
+         processOneRfi(
+                 rfiId,
+                 result,
+                 Submitter
+         );
+     }
+
+     return result;
+ }
+ 
+ 
+    
+    
 }

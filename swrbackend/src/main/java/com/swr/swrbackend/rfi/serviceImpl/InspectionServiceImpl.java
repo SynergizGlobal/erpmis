@@ -22,7 +22,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import org.apache.pdfbox.io.MemoryUsageSetting;
+import org.apache.pdfbox.io.IOUtils;
+import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -378,7 +379,7 @@ public class InspectionServiceImpl implements InspectionService {
 				rfi.setEngineerSubmittedOn(LocalDateTime.now());
 				
 				
-				inspectionRepository.addP6ActivityProgress(rfi.getCreatedAt(),measurements.getTotalQty(),LocalDateTime.now(),userId,userId,rfi.getId());
+				inspectionRepository.addP6ActivityProgress(rfi.getDateOfSubmission(),measurements.getTotalQty(),LocalDateTime.now(),userId,rfi.getId());
 
 			}
 		} else {
@@ -1037,56 +1038,82 @@ public class InspectionServiceImpl implements InspectionService {
 	
 	@Override
 	@Transactional
-	public String uploadAttachment(Long rfiId, String description, MultipartFile file, String userId) {
+	public String uploadAttachment(
+	        Long rfiId,
+	        String description,
+	        MultipartFile file,
+	        String userId) {
 
 	    try {
-	    	String EsignedFileName = "";
+
+	        String EsignedFileName = "";
+
 	        if (file == null || file.isEmpty()) {
 	            return "File is required!";
 	        }
 
 	        Optional<RFI> optRfi = rfiRepository.findById(rfiId);
+
 	        if (optRfi.isEmpty()) {
 	            return "Invalid RFI ID: " + rfiId;
 	        }
 
 	        RFI rfi = optRfi.get();
+
 	        String txnId = rfi.getTxn_id();
 
 	        if (txnId == null || txnId.trim().isEmpty()) {
 	            return "Txn Id not found! to Fetch Signed PDF!";
 	        }
-	        if(rfi.getESignedFilePath() != null){
-		       EsignedFileName = rfi.getESignedFilePath();
-	        }
-	        else
-	        {
-	        	return "Signed Pdf Not Found!";
+
+	        if (rfi.getESignedFilePath() != null) {
+	            EsignedFileName = rfi.getESignedFilePath();
+	        } else {
+	            return "Signed Pdf Not Found!";
 	        }
 
-	        String serverPdfPath = Paths.get(pdfStoragePath, EsignedFileName).toString();
+	        String serverPdfPath =
+	                Paths.get(pdfStoragePath, EsignedFileName).toString();
+
 	        File finalPdf = new File(serverPdfPath);
 
 	        if (!finalPdf.exists()) {
-	            return "Server PDF not found at: " + finalPdf.getAbsolutePath();
+	            return "Server PDF not found at: "
+	                    + finalPdf.getAbsolutePath();
 	        }
 
-	        String attachmentFilePath = fileStorageService.saveFileAttachment(rfiId,file);
+	        String attachmentFilePath =
+	                fileStorageService.saveFileAttachment(rfiId, file);
+
 	        File uploadedFile = new File(attachmentFilePath);
+
 	        String finalFileName = uploadedFile.getName();
+
 	        if (!uploadedFile.exists()) {
-	            return "Uploaded file not found after saving: " + uploadedFile.getAbsolutePath();
+	            return "Uploaded file not found after saving: "
+	                    + uploadedFile.getAbsolutePath();
 	        }
 
-	        Path tempMerged = Files.createTempFile("merged_attachment_", ".pdf");
+	        Path tempMerged =
+	                Files.createTempFile("merged_attachment_", ".pdf");
 
 	        PDFMergerUtility merger = new PDFMergerUtility();
+
 	        merger.addSource(finalPdf);
 	        merger.addSource(uploadedFile);
-	        merger.setDestinationFileName(tempMerged.toString());
-	        merger.mergeDocuments(MemoryUsageSetting.setupMainMemoryOnly());
 
-	        Files.move(tempMerged, finalPdf.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+	        merger.setDestinationFileName(tempMerged.toString());
+
+	        // PDFBox 3.0.5
+	        merger.mergeDocuments(
+	                IOUtils.createMemoryOnlyStreamCache()
+	        );
+
+	        Files.move(
+	                tempMerged,
+	                finalPdf.toPath(),
+	                StandardCopyOption.REPLACE_EXISTING
+	        );
 
 	        RfiAttachments attachment = RfiAttachments.builder()
 	                .rfi(rfi)
@@ -1101,10 +1128,14 @@ public class InspectionServiceImpl implements InspectionService {
 	        return "Attachment uploaded successfully.";
 
 	    } catch (Exception e) {
+
 	        e.printStackTrace();
-	        return "Something went wrong, please try after some time! " + e.getMessage();
+
+	        return "Something went wrong, please try after some time! "
+	                + e.getMessage();
 	    }
 	}
+
 
 
     @Override

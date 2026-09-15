@@ -29,6 +29,8 @@ import com.swr.swrbackend.rfi.repository.RFIEnclosureRepository;
 import com.swr.swrbackend.rfi.repository.RFIInspectionDetailsRepository;
 import com.swr.swrbackend.rfi.repository.RFIRepository;
 import com.swr.swrbackend.rfi.service.RFIEnclosureService;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
 
 import lombok.RequiredArgsConstructor;
 
@@ -109,15 +111,11 @@ public class RFIEnclosureServiceImpl implements RFIEnclosureService {
 
 
 	private boolean isEncryptedPdf(MultipartFile file) {
-		try (InputStream is = file.getInputStream()) {
-			PDDocument document = PDDocument.load(is);
-			boolean encrypted = document.isEncrypted();
-			document.close();
-			return encrypted;
-		} catch (Exception e) {
-			// If PDFBox fails to read, assume encrypted or corrupted
-			return true;
-		}
+	    try (PDDocument document = Loader.loadPDF(file.getBytes())) {
+	        return document.isEncrypted();
+	    } catch (Exception e) {
+	        return true;
+	    }
 	}
 
 	public List<EnclosureFileDto> getEnclosures(Long rfiId) {

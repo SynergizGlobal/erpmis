@@ -1,7 +1,7 @@
 package com.swr.swrbackend.rfi.repository;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
@@ -90,14 +90,19 @@ public interface RFIInspectionDetailsRepository extends JpaRepository<RFIInspect
 	@Transactional
 	@Query(value = """
 	    INSERT INTO p6_activity_progress
-	        (progress_date, p6_activity_id_fk, progress_qty, created_at, created_by, updated_by)
+	        (
+	            progress_date,
+	            p6_activity_id_fk,
+	            completed_scope,
+	            created_date,
+	            created_by_user_id_fk
+	        )
 	    SELECT
 	        :createdAt,
 	        p.p6_activity_id,
 	        :totalQty,
 	        :now,
-	        :userId,
-	        :userId2
+	        :userId
 	    FROM p6_activities p
 	    INNER JOIN structure s
 	        ON s.structure_id = p.structure_id_fk
@@ -106,7 +111,7 @@ public interface RFIInspectionDetailsRepository extends JpaRepository<RFIInspect
 	        FROM rfi_data
 	        WHERE id = :Id
 	    )
-	    AND p.structure_type_fk = (
+	    AND s.structure_type_fk = (
 	        SELECT structure_type
 	        FROM rfi_data
 	        WHERE id = :Id
@@ -123,13 +128,10 @@ public interface RFIInspectionDetailsRepository extends JpaRepository<RFIInspect
 	    )
 	    """, nativeQuery = true)
 	void addP6ActivityProgress(
-	    Date createdAt,
-	    Double totalQty,
-	    LocalDateTime now,
-	    String userId,
-	    String userId2,long Id
+	    @Param("createdAt") LocalDate createdAt,
+	    @Param("totalQty") Double totalQty,
+	    @Param("now") LocalDateTime now,
+	    @Param("userId") String userId,
+	    @Param("Id") long Id
 	);
-
-
-
 }

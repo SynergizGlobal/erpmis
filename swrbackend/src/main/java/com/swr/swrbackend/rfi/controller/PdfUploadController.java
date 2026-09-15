@@ -38,7 +38,9 @@ import com.swr.swrbackend.rfi.repository.RFIRepository;
 import lombok.RequiredArgsConstructor;
 
 
+import org.apache.pdfbox.Loader;
 
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 
 
 @RestController
@@ -152,7 +154,6 @@ public class PdfUploadController {
         return lines;
     }
     
-    
     private void drawTickMark(PDPageContentStream content, float x, float y) throws IOException {
         content.setStrokingColor(Color.BLACK);
         content.setLineWidth(1.5f);
@@ -160,141 +161,17 @@ public class PdfUploadController {
         content.lineTo(x + 3, y - 1);
         content.lineTo(x + 10, y + 10);
         content.stroke();
-    }    
-
-
-//    @PostMapping("rfi/uploadPdf/Engg")
-//    public ResponseEntity<String> uploadPdfEngineer(
-//            @RequestParam("inspectionStatus") String inspectionStatus,
-//            @RequestParam("engineerRemarks") String engRemarks,
-//            @RequestParam("pdf") MultipartFile pdfFile,
-//            @RequestParam("rfiId") String rfiId
-//    ) throws IOException {
-//
-//        if (pdfFile.isEmpty()) {
-//            return ResponseEntity.badRequest().body("Generated PDF is empty.");
-//        }
-//
-//        Long longRfiId = Long.parseLong(rfiId);
-//        Optional<RFI> rfiOpt = rfiRepository.findById(longRfiId);
-//        if (rfiOpt.isEmpty()) {
-//            return ResponseEntity.badRequest().body("RFI Not Found!");
-//        }
-//
-//        RFI rfi = rfiOpt.get();
-//
-//
-//        String txnId = rfi.getTxn_id();
-//        File pdfDir = new File(pdfStoragePath);
-//        if (!pdfDir.exists()) pdfDir.mkdirs();
-//
-//        File contractorPdf = new File(pdfDir, "signed_" + txnId + ".pdf");
-//        if (!contractorPdf.exists()) {
-//            return ResponseEntity.badRequest().body("Contractor signed PDF not found!");
-//        }
-//        
-//        String engineerSubmittedOn = LocalDateTime.now()
-//                .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
-//        
-//        
-//
-//        File finalPdf = new File(pdfDir, "signed_" + txnId + "_temp.pdf");
-//
-//        try (PDDocument contractorDoc = PDDocument.load(contractorPdf);
-//             PDDocument engineerDoc = PDDocument.load(pdfFile.getInputStream());
-//             PDDocument newDoc = new PDDocument()) {
-//
-//            PDPage firstPage = contractorDoc.getPage(0);
-//            PDPage importedPage = newDoc.importPage(firstPage);
-//            
-//
-//            float pageHeight = importedPage.getMediaBox().getHeight();
-//            
-//            float x = 465;
-//            float y = pageHeight - 225;
-//
-//            
-//            PDFont tickFont = PDType1Font.HELVETICA_BOLD;
-//            PDFont remarkFont = PDType1Font.HELVETICA;
-//
-//            try (PDPageContentStream content = new PDPageContentStream(
-//                    newDoc, importedPage, PDPageContentStream.AppendMode.APPEND, true, true)) {
-//
-//
-//                content.setFont(tickFont, 12);
-//
-//             //  Coordinate Map (easy to maintain)
-//                Map<String, float[]> coords = new HashMap<>();
-//                coords.put("Accepted", new float[]{53, 343});
-//                coords.put("Rejected", new float[]{353, 343});
-//                coords.put("Remarks", new float[]{53, 299}); 
-//
-//
-//                //  Draw tick/cross using lines (no font needed)
-//                if ("Accepted".equalsIgnoreCase(inspectionStatus)) {
-//                    float[] pos = coords.get("Accepted");
-//                    drawTickMark(content, pos[0], pos[1]);
-//                } else if ("Rejected".equalsIgnoreCase(inspectionStatus)) {
-//                    float[] pos = coords.get("Rejected");
-//                    drawTickMark(content, pos[0], pos[1]);
-//                }
-//
-//                content.setFont(remarkFont, 10);
-//                content.beginText();
-//                content.newLineAtOffset(x, y);
-//                content.showText(engineerSubmittedOn);
-//                content.endText();
-//
-//
-//
-//
-//                //  Engineer Remarks
-//                if (engRemarks != null && !engRemarks.isBlank()) {
-//                    content.setFont(remarkFont, 10);
-//                    float[] remarkPos = coords.get("Remarks");
-//                    float startX = remarkPos[0];
-//                    float startY = remarkPos[1];
-//                    float maxWidth = 480;
-//                    float lineHeight = 12;
-//                    List<String> lines = wrapText(engRemarks, maxWidth, remarkFont, 10);
-//                    for (String line : lines) {
-//                        content.beginText();
-//                        content.newLineAtOffset(startX, startY);
-//                        content.showText(line);
-//                        content.endText();
-//                        startY -= lineHeight;
-//                    }
-//                }
-//            }
-//
-//            // 2️ Add remaining pages from engineer PDF
-//            for (int i = 1; i < engineerDoc.getNumberOfPages(); i++) {
-//                PDPage page = engineerDoc.getPage(i);
-//                newDoc.importPage(page);
-//            }
-//
-//            newDoc.save(finalPdf);
-//
-//        } catch (Exception e) {
-//            e.printStackTrace();
-//            return ResponseEntity.status(500).body("Error updating PDF: " + e.getMessage());
-//        }
-//
-//        return ResponseEntity.ok("Engineer signed PDF saved successfully: " + finalPdf.getAbsolutePath());
-//    }
+    }   
     
     
-    @PostMapping("rfi/uploadPdf/Engg")
+    
+    
+    @PostMapping("/rfi/uploadPdf/Engg")
     public ResponseEntity<String> uploadPdfEngineer(
-
             @RequestParam("inspectionStatus") String inspectionStatus,
-
             @RequestParam("engineerRemarks") String engRemarks,
-
             @RequestParam("pdf") MultipartFile pdfFile,
-
             @RequestParam("rfiId") String rfiId
-
     ) throws IOException {
 
         // =========================================================
@@ -348,7 +225,8 @@ public class PdfUploadController {
         // CHECK RFI REQUIRED
         // =========================================================
 
-        String rfiRequired = rfi.getRfiRequired();
+        String rfiRequired =
+                rfi.getRfiRequired();
 
         boolean directEngineerSubmission =
                 "NO".equalsIgnoreCase(
@@ -362,7 +240,8 @@ public class PdfUploadController {
         // CREATE PDF DIRECTORY
         // =========================================================
 
-        File pdfDir = new File(pdfStoragePath);
+        File pdfDir =
+                new File(pdfStoragePath);
 
         if (!pdfDir.exists() && !pdfDir.mkdirs()) {
 
@@ -390,7 +269,8 @@ public class PdfUploadController {
                     System.currentTimeMillis();
 
             int randomSuffix =
-                    ThreadLocalRandom.current()
+                    ThreadLocalRandom
+                            .current()
                             .nextInt(0, 1000);
 
             String txnId =
@@ -407,15 +287,12 @@ public class PdfUploadController {
             // REQUIRED NAME:
             //
             // signed_engineer_<txnId>.pdf
-            //
-            // Example:
-            // signed_engineer_1789112682400160.pdf
             // -----------------------------------------------------
 
             String engineerFileName =
-                    "signed_engineer_" +
-                            txnId +
-                            ".pdf";
+                    "signed_engineer_"
+                            + txnId
+                            + ".pdf";
 
             File finalPdf =
                     new File(
@@ -446,14 +323,7 @@ public class PdfUploadController {
             // -----------------------------------------------------
             // SAVE TRANSACTION + E-SIGN DETAILS
             //
-            // IMPORTANT:
             // Store ONLY the file name in DB.
-            //
-            // NOT:
-            // finalPdf.getAbsolutePath()
-            //
-            // YES:
-            // engineerFileName
             // -----------------------------------------------------
 
             int updatedRows =
@@ -473,14 +343,14 @@ public class PdfUploadController {
 
                 // Cleanup PDF because DB update failed
                 if (finalPdf.exists()) {
-
                     finalPdf.delete();
                 }
 
                 return ResponseEntity
                         .status(500)
                         .body(
-                                "Unable to save Transaction ID and Engineer PDF details for RFI."
+                                "Unable to save Transaction ID "
+                                        + "and Engineer PDF details for RFI."
                         );
             }
 
@@ -488,7 +358,6 @@ public class PdfUploadController {
             // -----------------------------------------------------
             // UPDATE ENTITY OBJECT
             //
-            // IMPORTANT:
             // Store ONLY file name.
             // -----------------------------------------------------
 
@@ -508,7 +377,6 @@ public class PdfUploadController {
             // -----------------------------------------------------
 
             return ResponseEntity.ok(
-
                     "Engineer PDF uploaded successfully: "
                             + engineerFileName
             );
@@ -519,7 +387,8 @@ public class PdfUploadController {
         // RFI REQUIRED = YES
         // =========================================================
 
-        String txnId = rfi.getTxn_id();
+        String txnId =
+                rfi.getTxn_id();
 
         if (txnId == null || txnId.isBlank()) {
 
@@ -540,9 +409,9 @@ public class PdfUploadController {
         File finalPdf =
                 new File(
                         pdfDir,
-                        "signed_" +
-                                txnId +
-                                "_temp.pdf"
+                        "signed_"
+                                + txnId
+                                + "_temp.pdf"
                 );
 
 
@@ -553,9 +422,9 @@ public class PdfUploadController {
         File contractorPdf =
                 new File(
                         pdfDir,
-                        "signed_" +
-                                txnId +
-                                ".pdf"
+                        "signed_"
+                                + txnId
+                                + ".pdf"
                 );
 
         if (!contractorPdf.exists()) {
@@ -573,7 +442,8 @@ public class PdfUploadController {
         // =========================================================
 
         String engineerSubmittedOn =
-                LocalDateTime.now()
+                LocalDateTime
+                        .now()
                         .format(
                                 DateTimeFormatter.ofPattern(
                                         "dd/MM/yyyy HH:mm"
@@ -583,22 +453,25 @@ public class PdfUploadController {
 
         // =========================================================
         // LOAD CONTRACTOR + ENGINEER PDFs
+        //
+        // PDFBox 3.0.5:
+        //
+        // PDDocument.load(...)
+        // is replaced by
+        // Loader.loadPDF(...)
         // =========================================================
 
         try (
-
                 PDDocument contractorDoc =
-                        PDDocument.load(contractorPdf);
+                        Loader.loadPDF(contractorPdf);
 
                 PDDocument engineerDoc =
-                        PDDocument.load(
-                                pdfFile.getInputStream()
-                        );
+                        Loader.loadPDF(pdfFile.getBytes());
 
                 PDDocument newDoc =
                         new PDDocument()
-
         ) {
+
 
             // =====================================================
             // IMPORT FIRST PAGE FROM CONTRACTOR PDF
@@ -622,18 +495,25 @@ public class PdfUploadController {
 
             float x = 465;
 
-            float y = pageHeight - 225;
+            float y =
+                    pageHeight - 225;
 
 
             // =====================================================
             // FONTS
+            //
+            // PDFBox 3.0.5
             // =====================================================
 
             PDFont tickFont =
-                    PDType1Font.HELVETICA_BOLD;
+                    new PDType1Font(
+                            Standard14Fonts.FontName.HELVETICA_BOLD
+                    );
 
             PDFont remarkFont =
-                    PDType1Font.HELVETICA;
+                    new PDType1Font(
+                            Standard14Fonts.FontName.HELVETICA
+                    );
 
 
             // =====================================================
@@ -641,7 +521,6 @@ public class PdfUploadController {
             // =====================================================
 
             try (
-
                     PDPageContentStream content =
                             new PDPageContentStream(
                                     newDoc,
@@ -650,8 +529,8 @@ public class PdfUploadController {
                                     true,
                                     true
                             )
-
             ) {
+
 
                 // -------------------------------------------------
                 // COORDINATES
@@ -686,11 +565,9 @@ public class PdfUploadController {
                 );
 
 
-                if (
-                        "Accepted".equalsIgnoreCase(
-                                inspectionStatus
-                        )
-                ) {
+                if ("Accepted".equalsIgnoreCase(
+                        inspectionStatus
+                )) {
 
                     float[] pos =
                             coords.get("Accepted");
@@ -701,11 +578,9 @@ public class PdfUploadController {
                             pos[1]
                     );
 
-                } else if (
-                        "Rejected".equalsIgnoreCase(
-                                inspectionStatus
-                        )
-                ) {
+                } else if ("Rejected".equalsIgnoreCase(
+                        inspectionStatus
+                )) {
 
                     float[] pos =
                             coords.get("Rejected");
@@ -745,10 +620,8 @@ public class PdfUploadController {
                 // ENGINEER REMARKS
                 // -------------------------------------------------
 
-                if (
-                        engRemarks != null
-                                && !engRemarks.isBlank()
-                ) {
+                if (engRemarks != null
+                        && !engRemarks.isBlank()) {
 
                     content.setFont(
                             remarkFont,
@@ -837,11 +710,11 @@ public class PdfUploadController {
         // =========================================================
 
         return ResponseEntity.ok(
-
                 "Engineer PDF saved successfully: "
                         + finalPdf.getName()
         );
     }
+
 
   
 }

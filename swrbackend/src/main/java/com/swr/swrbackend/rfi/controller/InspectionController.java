@@ -21,7 +21,6 @@ import java.util.Optional;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 
-import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -43,7 +42,6 @@ import org.w3c.dom.Document;
 import org.w3c.dom.NodeList;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.itextpdf.text.DocumentException;
 import com.swr.swrbackend.rfi.constants.ESignStatus;
 import com.swr.swrbackend.rfi.constants.EnumRfiStatus;
 import com.swr.swrbackend.rfi.constants.InspectionSubmitResult;
@@ -68,6 +66,8 @@ import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpSession;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import java.nio.file.StandardCopyOption;
+import org.apache.pdfbox.io.IOUtils;
 
 @RestController
 @RequiredArgsConstructor
@@ -684,96 +684,316 @@ public class InspectionController {
 
 	@Transactional
 	@PostMapping("/rfi/uploadPostTestReport")
-	public ResponseEntity<String> uploadPostTestReport(@RequestParam("rfiId") Long rfiId,
-			@RequestParam("testType") String testType, @RequestParam("file") MultipartFile file, HttpSession session) {
+	public ResponseEntity<String> uploadPostTestReport(
+	        @RequestParam("rfiId") Long rfiId,
+	        @RequestParam("testType") String testType,
+	        @RequestParam("file") MultipartFile file,
+	        HttpSession session) {
 
-		try {
-			Optional<RFI> rfiOpt = rfiRepository.findById(rfiId);
-			if (rfiOpt.isEmpty()) {
-				return ResponseEntity.badRequest().body("RFI NOT FOUND!");
-			}
+	    try {
 
-			RFI rfi = rfiOpt.get();
-			String txnId = rfi.getTxn_id();
-			if (txnId == null) {
-				return ResponseEntity.badRequest().body("Txn Id not found! to Fetch Signed PDF!");
-			}
+	        // =========================================================
+	        // FIND RFI
+	        // =========================================================
 
-			String department = (String) session.getAttribute("departmentFk");
-			String fileName = "";
-			
-			if(rfi.getESignedFilePath()!= null) {
-				fileName = rfi.getESignedFilePath();
-			}else{
-				return ResponseEntity.badRequest().body("Esigned Pdf not found, please check!");
-			}
+	        Optional<RFI> rfiOpt =
+	                rfiRepository.findById(rfiId);
 
-			String serverPdfPath = Paths.get(pdfStoragePath, fileName).toString();
-			File conEngSignedPdf = new File(serverPdfPath);
-			if (!conEngSignedPdf.exists()) {
-				return ResponseEntity.badRequest()
-						.body("Server PDF not found at: " + conEngSignedPdf.getAbsolutePath());
-			}
+	        if (rfiOpt.isEmpty()) {
 
-			Optional<RFIInspectionDetails> latest = inspectionRepository.findTopByRfi_IdOrderByIdDesc(rfiId);
-			if (latest.isEmpty()) {
-				return ResponseEntity.status(HttpStatus.NOT_FOUND).body("RFI Inspection not found.");
-			}
+	            return ResponseEntity
+	                    .badRequest()
+	                    .body("RFI NOT FOUND!");
+	        }
 
-			RFIInspectionDetails inspection = latest.get();
+	        RFI rfi = rfiOpt.get();
 
-			Optional<RFIInspectionDetails> inspectionDetails = (department != null
-					&& department.equalsIgnoreCase("engg"))
-							? inspectionRepository.findByRfiIdAndUploadedBy(rfiId, "Engg")
-							: inspectionRepository.findByRfiIdAndUploadedBy(rfiId, "Con");
 
-			if (inspectionDetails.isEmpty()) {
-				return ResponseEntity.status(HttpStatus.NOT_FOUND)
-						.body("No inspection details found for department: " + department);
-			}
+	        // =========================================================
+	        // CHECK TRANSACTION ID
+	        // =========================================================
 
-			RFIInspectionDetails inspDet = inspectionDetails.get();
+	        String txnId =
+	                rfi.getTxn_id();
 
-			if (inspection.getRfi().getStatus() != EnumRfiStatus.INSPECTION_DONE) {
-				return ResponseEntity.badRequest().body("RFI not closed yet. Upload only allowed after closure.");
-			}
+	        if (txnId == null || txnId.isBlank()) {
 
-			LocalDate closedDate = inspection.getRfi().getClosedDate();
-			if (closedDate != null && closedDate.plusDays(15).isBefore(LocalDate.now())) {
-				return ResponseEntity.status(HttpStatus.FORBIDDEN)
-						.body("Upload time expired. Allowed only within 15 days of closure.");
-			}
+	            return ResponseEntity
+	                    .badRequest()
+	                    .body(
+	                            "Txn Id not found! to Fetch Signed PDF!"
+	                    );
+	        }
 
-			String testResultFilePath = saveFilePostTestResult(rfiId, testType, file);
 
-			File uploadedFile = new File(testResultFilePath);
+	        // =========================================================
+	        // GET DEPARTMENT
+	        // =========================================================
 
-			if (!uploadedFile.exists()) {
-				return ResponseEntity.badRequest()
-						.body("Uploaded file not found after saving: " + uploadedFile.getAbsolutePath());
-			}
+	        String department =
+	                (String) session.getAttribute("departmentFk");
 
-			Path tempMerged = Files.createTempFile("merged_", ".pdf");
-			PDFMergerUtility merger = new PDFMergerUtility();
-			merger.addSource(conEngSignedPdf);
-			merger.addSource(uploadedFile);
-			merger.setDestinationFileName(tempMerged.toString());
-			merger.mergeDocuments(MemoryUsageSetting.setupMainMemoryOnly());
 
-			inspDet.setPostTestType(testType);
-			inspDet.setPostTestReportPath(testResultFilePath);
-			inspectionRepository.save(inspDet);
+	        // =========================================================
+	        // GET E-SIGNED PDF
+	        // =========================================================
 
-			Files.move(tempMerged, conEngSignedPdf.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+	        String fileName = "";
 
-			return ResponseEntity.ok("Test Result Uploaded Successfully.");
+	        if (rfi.getESignedFilePath() != null
+	                && !rfi.getESignedFilePath().isBlank()) {
 
-		} catch (Exception e) {
-			e.printStackTrace();
-			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-					.body("? Error merging PDFs: " + e.getMessage());
-		}
+	            fileName =
+	                    rfi.getESignedFilePath();
+
+	        } else {
+
+	            return ResponseEntity
+	                    .badRequest()
+	                    .body(
+	                            "Esigned Pdf not found, please check!"
+	                    );
+	        }
+
+
+	        // =========================================================
+	        // GET SERVER PDF
+	        // =========================================================
+
+	        String serverPdfPath =
+	                Paths.get(
+	                        pdfStoragePath,
+	                        fileName
+	                ).toString();
+
+	        File conEngSignedPdf =
+	                new File(serverPdfPath);
+
+	        if (!conEngSignedPdf.exists()) {
+
+	            return ResponseEntity
+	                    .badRequest()
+	                    .body(
+	                            "Server PDF not found at: "
+	                                    + conEngSignedPdf.getAbsolutePath()
+	                    );
+	        }
+
+
+	        // =========================================================
+	        // GET LATEST INSPECTION
+	        // =========================================================
+
+	        Optional<RFIInspectionDetails> latest =
+	                inspectionRepository
+	                        .findTopByRfi_IdOrderByIdDesc(rfiId);
+
+	        if (latest.isEmpty()) {
+
+	            return ResponseEntity
+	                    .status(HttpStatus.NOT_FOUND)
+	                    .body(
+	                            "RFI Inspection not found."
+	                    );
+	        }
+
+	        RFIInspectionDetails inspection =
+	                latest.get();
+
+
+	        // =========================================================
+	        // GET INSPECTION DETAILS BASED ON DEPARTMENT
+	        // =========================================================
+
+	        Optional<RFIInspectionDetails> inspectionDetails =
+	                (department != null
+	                        && department.equalsIgnoreCase("engg"))
+
+	                        ? inspectionRepository
+	                                .findByRfiIdAndUploadedBy(
+	                                        rfiId,
+	                                        "Engg"
+	                                )
+
+	                        : inspectionRepository
+	                                .findByRfiIdAndUploadedBy(
+	                                        rfiId,
+	                                        "Con"
+	                                );
+
+	        if (inspectionDetails.isEmpty()) {
+
+	            return ResponseEntity
+	                    .status(HttpStatus.NOT_FOUND)
+	                    .body(
+	                            "No inspection details found for department: "
+	                                    + department
+	                    );
+	        }
+
+	        RFIInspectionDetails inspDet =
+	                inspectionDetails.get();
+
+
+	        // =========================================================
+	        // CHECK RFI STATUS
+	        // =========================================================
+
+	        if (inspection.getRfi().getStatus()
+	                != EnumRfiStatus.INSPECTION_DONE) {
+
+	            return ResponseEntity
+	                    .badRequest()
+	                    .body(
+	                            "RFI not closed yet. "
+	                                    + "Upload only allowed after closure."
+	                    );
+	        }
+
+
+	        // =========================================================
+	        // CHECK 15-DAY UPLOAD LIMIT
+	        // =========================================================
+
+	        LocalDate closedDate =
+	                inspection.getRfi().getClosedDate();
+
+	        if (closedDate != null
+	                && closedDate
+	                        .plusDays(15)
+	                        .isBefore(LocalDate.now())) {
+
+	            return ResponseEntity
+	                    .status(HttpStatus.FORBIDDEN)
+	                    .body(
+	                            "Upload time expired. "
+	                                    + "Allowed only within 15 days of closure."
+	                    );
+	        }
+
+
+	        // =========================================================
+	        // SAVE POST TEST RESULT
+	        // =========================================================
+
+	        if (file == null || file.isEmpty()) {
+
+	            return ResponseEntity
+	                    .badRequest()
+	                    .body(
+	                            "Post test report file is required."
+	                    );
+	        }
+
+	        String testResultFilePath =
+	                saveFilePostTestResult(
+	                        rfiId,
+	                        testType,
+	                        file
+	                );
+
+	        File uploadedFile =
+	                new File(testResultFilePath);
+
+	        if (!uploadedFile.exists()) {
+
+	            return ResponseEntity
+	                    .badRequest()
+	                    .body(
+	                            "Uploaded file not found after saving: "
+	                                    + uploadedFile.getAbsolutePath()
+	                    );
+	        }
+
+
+	        // =========================================================
+	        // CREATE TEMP MERGED PDF
+	        // =========================================================
+
+	        Path tempMerged =
+	                Files.createTempFile(
+	                        "merged_",
+	                        ".pdf"
+	                );
+
+
+	        // =========================================================
+	        // MERGE PDFs
+	        //
+	        // PDFBox 3.0.5
+	        // =========================================================
+
+	        PDFMergerUtility merger =
+	                new PDFMergerUtility();
+
+	        merger.addSource(
+	                conEngSignedPdf
+	        );
+
+	        merger.addSource(
+	                uploadedFile
+	        );
+
+	        merger.setDestinationFileName(
+	                tempMerged.toString()
+	        );
+
+	        merger.mergeDocuments(
+	                IOUtils.createMemoryOnlyStreamCache()
+	        );
+
+
+	        // =========================================================
+	        // UPDATE INSPECTION DETAILS
+	        // =========================================================
+
+	        inspDet.setPostTestType(
+	                testType
+	        );
+
+	        inspDet.setPostTestReportPath(
+	                testResultFilePath
+	        );
+
+	        inspectionRepository.save(
+	                inspDet
+	        );
+
+
+	        // =========================================================
+	        // REPLACE ORIGINAL PDF
+	        // =========================================================
+
+	        Files.move(
+	                tempMerged,
+	                conEngSignedPdf.toPath(),
+	                StandardCopyOption.REPLACE_EXISTING
+	        );
+
+
+	        // =========================================================
+	        // SUCCESS
+	        // =========================================================
+
+	        return ResponseEntity.ok(
+	                "Test Result Uploaded Successfully."
+	        );
+
+	    } catch (Exception e) {
+
+	        e.printStackTrace();
+
+	        return ResponseEntity
+	                .status(
+	                        HttpStatus.INTERNAL_SERVER_ERROR
+	                )
+	                .body(
+	                        "Error merging PDFs: "
+	                                + e.getMessage()
+	                );
+	    }
 	}
+
 
 	@PostMapping(value = "/rfi/getSignedXmlRequest", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	@CrossOrigin(origins = "https://pmis-wcrindianrailways.org")
