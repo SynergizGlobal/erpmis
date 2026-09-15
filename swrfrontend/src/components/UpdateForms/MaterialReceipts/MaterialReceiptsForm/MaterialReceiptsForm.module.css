@@ -447,13 +447,6 @@
   font-size: 13px;
 }
 
-.documentLegend {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 24px;
-}
-
 .legendItem {
   display: inline-flex;
   align-items: center;
@@ -681,10 +674,6 @@
   .documentChecklistHeader {
     flex-direction: column;
     gap: 12px;
-  }
-
-  .documentLegend {
-    gap: 14px;
   }
 
   .documentRow {
