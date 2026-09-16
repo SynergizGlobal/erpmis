@@ -20,4 +20,10 @@ public interface MailRepositoryDocumentRepository
 
 	void deleteByMailId(Long mailId);
 
+    boolean existsByMail_IdAndDocument_Id(
+            Long mailId,
+            Long documentId
+    );
+
+
 }

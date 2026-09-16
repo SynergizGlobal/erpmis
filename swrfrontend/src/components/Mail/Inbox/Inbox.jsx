@@ -10,6 +10,8 @@ import {
 	ChevronRight,
 	MailOpen,
 	Trash2,
+	Download,
+
 } from "lucide-react";
 
 import { X } from "lucide-react";
@@ -22,6 +24,10 @@ export default function Inbox() {
 	const [search, setSearch] = useState("");
 	const [selectedMail, setSelectedMail] = useState(null);
 	const [showPreview, setShowPreview] = useState(false);
+	const [previewAttachment, setPreviewAttachment] = useState(null);
+	const [previewUrl, setPreviewUrl] = useState(null);
+	const [previewLoading, setPreviewLoading] = useState(false);
+	const [previewError, setPreviewError] = useState("");
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState("");
 	const [actionMode, setActionMode] = useState(null);
@@ -71,6 +77,99 @@ export default function Inbox() {
 			""
 		);
 	};
+
+	const openAttachment = async (file) => {
+		const attachmentId =
+			file?.id ??
+			file?.attachmentId ??
+			file?.fileId;
+
+		if (!attachmentId) {
+			alert("Attachment ID is missing.");
+			return;
+		}
+
+		try {
+			// Remove previous preview URL
+			if (previewUrl) {
+				URL.revokeObjectURL(previewUrl);
+			}
+
+			setPreviewLoading(true);
+			setPreviewError("");
+			setPreviewAttachment(file);
+			setPreviewUrl(null);
+
+			const response = await fetch(
+				`${API_BASE_URL}/api/mail/attachment/${attachmentId}`,
+				{
+					method: "GET",
+					credentials: "include",
+				}
+			);
+
+			if (!response.ok) {
+				const errorText = await response.text();
+				throw new Error(
+					errorText || "Unable to load attachment"
+				);
+			}
+
+			const blob = await response.blob();
+
+			const url = URL.createObjectURL(blob);
+
+			setPreviewUrl(url);
+		} catch (error) {
+
+			setPreviewError(
+				error?.message || "Unable to preview attachment."
+			);
+		} finally {
+			setPreviewLoading(false);
+		}
+	};
+
+	const downloadAttachment = (file) => {
+		const attachmentId =
+			file?.id ??
+			file?.attachmentId ??
+			file?.fileId;
+
+		if (!attachmentId) {
+			alert("Attachment ID is missing.");
+			return;
+		}
+
+		const fileName =
+			file?.fileName ||
+			file?.filename ||
+			file?.name ||
+			"Attachment";
+
+		const downloadUrl =
+			`${API_BASE_URL}/api/mail/attachment/${attachmentId}/download`;
+
+		const link = document.createElement("a");
+
+		link.href = downloadUrl;
+		link.download = fileName;
+
+		document.body.appendChild(link);
+		link.click();
+		document.body.removeChild(link);
+	};
+
+	const closeAttachmentPreview = () => {
+		if (previewUrl) {
+			URL.revokeObjectURL(previewUrl);
+		}
+
+		setPreviewUrl(null);
+		setPreviewAttachment(null);
+		setPreviewLoading(false);
+		setPreviewError("");
+	};
 	const prepareQuotedMail = (mail) => {
 		if (!mail) {
 			setQuotedBody("");
@@ -100,6 +199,8 @@ export default function Inbox() {
 		setQuotedBody(mail.body || "");
 	};
 
+
+
 	const handleDeleteMail = async (mail, event) => {
 		if (event) {
 			event.stopPropagation();
@@ -108,7 +209,6 @@ export default function Inbox() {
 		const mailId = mail?.id;
 
 		if (!mailId) {
-			console.error("Mail ID missing:", mail);
 			alert("Unable to delete mail. Mail ID is missing.");
 			return;
 		}
@@ -134,13 +234,6 @@ export default function Inbox() {
 			);
 
 			const responseText = await response.text();
-
-			console.log("=================================");
-			console.log("MOVE TO TRASH");
-			console.log("MAIL ID:", mailId);
-			console.log("STATUS:", response.status);
-			console.log("RESPONSE:", responseText);
-			console.log("=================================");
 
 			if (!response.ok) {
 				throw new Error(
@@ -185,8 +278,6 @@ export default function Inbox() {
 			alert("Mail moved to Trash successfully.");
 
 		} catch (error) {
-			console.error("Move to trash error:", error);
-
 			alert(
 				error.message ||
 				"Failed to move mail to Trash."
@@ -203,10 +294,6 @@ export default function Inbox() {
 		event.stopPropagation();
 
 		if (!mail?.id) {
-			console.error(
-				"Mail ID missing:",
-				mail
-			);
 			return;
 		}
 
@@ -225,30 +312,6 @@ export default function Inbox() {
 
 			const responseText =
 				await response.text();
-
-			console.log(
-				"================================="
-			);
-
-			console.log(
-				"STAR MAIL ID:",
-				mail.id
-			);
-
-			console.log(
-				"STAR STATUS:",
-				response.status
-			);
-
-			console.log(
-				"STAR RESPONSE:",
-				responseText
-			);
-
-			console.log(
-				"================================="
-			);
-
 			if (!response.ok) {
 
 				throw new Error(
@@ -284,11 +347,6 @@ export default function Inbox() {
 			}
 
 			starred = Boolean(starred);
-
-			console.log(
-				"FINAL STARRED VALUE:",
-				starred
-			);
 
 			// =====================================================
 			// UPDATE MAIL LIST
@@ -374,12 +432,6 @@ export default function Inbox() {
 			});
 
 		} catch (error) {
-
-			console.error(
-				"Toggle star error:",
-				error
-			);
-
 			alert(
 				error.message ||
 				"Failed to update star status."
@@ -430,15 +482,6 @@ export default function Inbox() {
 				selectedMail?.mailID ||
 				selectedMail?.mail_id ||
 				selectedMail?.id;
-
-			console.log("========== ACTION SEND ==========");
-			console.log("Action:", actionMode);
-			console.log("actionMailId:", actionMailId);
-			console.log("selectedMail.id:", selectedMail?.id);
-			console.log("selectedMail.mailId:", selectedMail?.mailId);
-			console.log("FINAL MAIL ID:", mailId);
-			console.log("=================================");
-
 			if (!mailId) {
 				throw new Error("Mail ID is missing");
 			}
@@ -489,9 +532,6 @@ export default function Inbox() {
 				subject: actionSubject || "",
 				body: actionBody,
 			};
-
-			console.log("ACTION REQUEST:", request);
-
 			// --------------------------------------------------
 			// 7. Select endpoint
 			// --------------------------------------------------
@@ -512,8 +552,6 @@ export default function Inbox() {
 				);
 			}
 
-			console.log("ACTION ENDPOINT:", endpoint);
-
 			// --------------------------------------------------
 			// 8. Call backend
 			// --------------------------------------------------
@@ -531,23 +569,13 @@ export default function Inbox() {
 			// 9. Read response
 			// --------------------------------------------------
 			const responseText = await response.text();
-
-			console.log(
-				"ACTION RESPONSE:",
-				response.status,
-				responseText
-			);
-
 			let result = {};
 
 			if (responseText) {
 				try {
 					result = JSON.parse(responseText);
 				} catch (parseError) {
-					console.error(
-						"Response JSON parse error:",
-						parseError
-					);
+
 				}
 			}
 
@@ -593,11 +621,6 @@ export default function Inbox() {
 
 			setMessage(successMessage);
 
-			console.log(
-				"SUCCESS MESSAGE:",
-				successMessage
-			);
-
 			// --------------------------------------------------
 			// 13. Close action compose
 			// --------------------------------------------------
@@ -628,10 +651,6 @@ export default function Inbox() {
 			}, 3000);
 
 		} catch (err) {
-			console.error(
-				"ACTION SEND ERROR:",
-				err
-			);
 
 			setError(
 				err?.message ||
@@ -667,12 +686,6 @@ export default function Inbox() {
 
 			const responseText = await response.text();
 
-			console.log("=================================");
-			console.log("INBOX STATUS:", response.status);
-			console.log("INBOX RAW RESPONSE:");
-			console.log(responseText);
-			console.log("=================================");
-
 			if (!response.ok) {
 				throw new Error(
 					responseText ||
@@ -689,28 +702,13 @@ export default function Inbox() {
 					"Backend did not return valid JSON"
 				);
 			}
-
-			console.log("=================================");
-			console.log("INBOX PARSED DATA:");
-			console.log(data);
-
 			if (Array.isArray(data) && data.length > 0) {
-				console.log("FIRST INBOX RECORD:");
-				console.log(data[0]);
 
-				console.log("FIRST INBOX RECORD KEYS:");
-				console.log(Object.keys(data[0]));
 
 				if (data[0].mail) {
-					console.log("NESTED MAIL:");
-					console.log(data[0].mail);
 
-					console.log("NESTED MAIL KEYS:");
-					console.log(Object.keys(data[0].mail));
 				}
 			}
-
-			console.log("=================================");
 
 			if (Array.isArray(data)) {
 				setMails(data);
@@ -721,7 +719,6 @@ export default function Inbox() {
 				);
 			}
 		} catch (err) {
-			console.error("Inbox error:", err);
 
 			setError(
 				err.message || "Failed to load inbox"
@@ -827,10 +824,6 @@ export default function Inbox() {
 
 	const formattedMails = useMemo(() => {
 		return mails.map((recipient, index) => {
-			console.log(
-				`Processing inbox record ${index}:`,
-				recipient
-			);
 
 			// -------------------------------------------------------
 			// MAIL OBJECT
@@ -841,9 +834,6 @@ export default function Inbox() {
 				recipient?.mailEntity ||
 				recipient?.mailData ||
 				recipient;
-
-			console.log("MAIL OBJECT:", mail);
-
 			// -------------------------------------------------------
 			// MAIL ID
 			// -------------------------------------------------------
@@ -1598,13 +1588,6 @@ export default function Inbox() {
 			return;
 		}
 
-		console.log("=================================");
-		console.log("OPEN THREAD");
-		console.log("Thread ID:", mail.threadId);
-		console.log("Latest Mail ID:", mail.id);
-		console.log("Message Count:", mail.messageCount);
-		console.log("Messages:", mail.messages);
-		console.log("=================================");
 
 		setSelectedMail(mail);
 		setShowPreview(true);
@@ -1629,13 +1612,7 @@ export default function Inbox() {
 			const userId = getLoggedInUser();
 
 			if (!userId || !mail.id) {
-				console.warn(
-					"Cannot mark mail as read. User ID or Mail ID missing.",
-					{
-						userId,
-						mailId: mail.id,
-					}
-				);
+
 
 				return;
 			}
@@ -1651,10 +1628,6 @@ export default function Inbox() {
 			);
 
 			if (!response.ok) {
-				console.error(
-					"Failed to mark mail as read:",
-					response.status
-				);
 
 				return;
 			}
@@ -1698,34 +1671,27 @@ export default function Inbox() {
 				};
 			});
 		} catch (err) {
-			console.error(
-				"Mark as read error:",
-				err
-			);
+
 		}
 	};
 
 	const handleReply = (mail) => {
 		if (!mail) {
-			console.error("Reply: mail is missing");
 			return;
 		}
 
 		const latestMessage = getLatestMessage(mail);
 
 		if (!latestMessage) {
-			console.error("Reply: latest message is missing");
 			return;
 		}
 
-		console.log("REPLY MAIL:", latestMessage);
 
 		setActionMailId(latestMessage.id);
 
 		const senderEmail = getSenderEmail(latestMessage);
 
 		if (!senderEmail) {
-			console.error("Reply: sender email not found");
 			return;
 		}
 
@@ -1743,41 +1709,20 @@ export default function Inbox() {
 	};
 
 	const handleReplyAll = (mail) => {
-		console.log("========== REPLY ALL CLICK ==========");
-		console.log("FULL MAIL:", mail);
-		console.log("mail.id:", mail?.id);
-		console.log("mail.mailId:", mail?.mailId);
-		console.log("mail.parentMailId:", mail?.parentMailId);
-		console.log("mail.threadId:", mail?.threadId);
-		console.log("mail.messages:", mail?.messages);
-		console.log("======================================");
 
 		if (!mail) {
-			console.error("Reply All: mail is missing");
 			return;
 		}
 
 		const latestMessage = getLatestMessage(mail);
 
-		console.log("========== LATEST MESSAGE ==========");
-		console.log("latestMessage:", latestMessage);
-		console.log("latestMessage.id:", latestMessage?.id);
-		console.log("latestMessage.mailId:", latestMessage?.mailId);
-		console.log("latestMessage.parentMailId:", latestMessage?.parentMailId);
-		console.log("latestMessage.threadId:", latestMessage?.threadId);
-		console.log("====================================");
-
 		if (!latestMessage) {
-			console.error("Reply All: latest message is missing");
 			return;
 		}
 
 		const actualMailId =
 			latestMessage.mailId ||
 			latestMessage.id;
-
-		console.log("ACTUAL REPLY ALL MAIL ID:", actualMailId);
-
 		setActionMailId(actualMailId);
 
 		const senderEmail = getSenderEmail(latestMessage);
@@ -1842,90 +1787,52 @@ export default function Inbox() {
 		prepareQuotedMail(latestMessage);
 	};
 	// =========================================================
-// FORWARD
-// =========================================================
-const handleForward = (mail) => {
-    console.log("========== FORWARD CLICK ==========");
-    console.log("FULL MAIL:", mail);
-    console.log("mail.id:", mail?.id);
-    console.log("mail.mailId:", mail?.mailId);
-    console.log("mail.parentMailId:", mail?.parentMailId);
-    console.log("mail.threadId:", mail?.threadId);
-    console.log("mail.messages:", mail?.messages);
-    console.log("===================================");
+	// FORWARD
+	// =========================================================
+	const handleForward = (mail) => {
 
-    if (!mail) {
-        console.error("Forward: mail is missing");
-        return;
-    }
+		if (!mail) {
+			return;
+		}
 
-    const latestMessage = getLatestMessage(mail);
+		const latestMessage = getLatestMessage(mail);
+		if (!latestMessage) {
+			return;
+		}
 
-    console.log("========== LATEST FORWARD MESSAGE ==========");
-    console.log("latestMessage:", latestMessage);
-    console.log("latestMessage.id:", latestMessage?.id);
-    console.log("latestMessage.mailId:", latestMessage?.mailId);
-    console.log(
-        "latestMessage.parentMailId:",
-        latestMessage?.parentMailId
-    );
-    console.log(
-        "latestMessage.threadId:",
-        latestMessage?.threadId
-    );
-    console.log("============================================");
+		// IMPORTANT:
+		// mailId = actual Mail table ID
+		// Do NOT use MailRecipient.id
+		const actualMailId =
+			latestMessage.mailId ||
+			latestMessage.mailID ||
+			latestMessage.mail_id ||
+			latestMessage.id;
 
-    if (!latestMessage) {
-        console.error("Forward: latest message is missing");
-        return;
-    }
 
-    // IMPORTANT:
-    // mailId = actual Mail table ID
-    // Do NOT use MailRecipient.id
-    const actualMailId =
-        latestMessage.mailId ||
-        latestMessage.mailID ||
-        latestMessage.mail_id ||
-        latestMessage.id;
 
-    console.log(
-        "ACTUAL FORWARD SOURCE MAIL ID:",
-        actualMailId
-    );
+		if (!actualMailId) {
+			return;
+		}
 
-    if (!actualMailId) {
-        console.error(
-            "Forward: actual Mail ID is missing"
-        );
-        return;
-    }
+		setActionMailId(actualMailId);
 
-    setActionMailId(actualMailId);
+		setActionMode("FORWARD");
 
-    setActionMode("FORWARD");
+		setActionTo("");
+		setActionCc("");
+		setActionBcc("");
 
-    setActionTo("");
-    setActionCc("");
-    setActionBcc("");
+		setActionSubject(
+			latestMessage.subject?.startsWith("Fwd:")
+				? latestMessage.subject
+				: `Fwd: ${latestMessage.subject || ""}`
+		);
 
-    setActionSubject(
-        latestMessage.subject?.startsWith("Fwd:")
-            ? latestMessage.subject
-            : `Fwd: ${latestMessage.subject || ""}`
-    );
+		setActionBody("");
 
-    setActionBody("");
-
-    prepareQuotedMail(latestMessage);
-
-    console.log(
-        "========== FORWARD ACTION SET =========="
-    );
-    console.log("actionMailId:", actualMailId);
-    console.log("actionMode: FORWARD");
-    console.log("========================================");
-};
+		prepareQuotedMail(latestMessage);
+	};
 	// =========================================================
 	// FORMAT DATE
 	// =========================================================
@@ -2477,7 +2384,7 @@ const handleForward = (mail) => {
 									}
 									{" • "}
 									{
-										formatDate( selectedMail.sentAt || selectedMail.createdAt).time
+										formatDate(selectedMail.sentAt || selectedMail.createdAt).time
 									}
 								</span>
 							</div>
@@ -2488,7 +2395,8 @@ const handleForward = (mail) => {
 								<MoreVertical size={18} />
 							</button>
 							<button className={styles.closePreview}
-								onClick={() => { setShowPreview(false);
+								onClick={() => {
+									setShowPreview(false);
 									setSelectedMail(null);
 								}}
 							>
@@ -2497,670 +2405,625 @@ const handleForward = (mail) => {
 						</div>
 					</div>
 
-				{/* SENDER */}
-				<div className={styles.previewContent}>
+					{/* SENDER */}
+					<div className={styles.previewContent}>
 
-					<div className={styles.senderCard}>
-						<div className={styles.avatar}>
-							{selectedMail.from ? selectedMail.from.charAt(0).toUpperCase() : "U"}
+						<div className={styles.senderCard}>
+							<div className={styles.avatar}>
+								{selectedMail.from ? selectedMail.from.charAt(0).toUpperCase() : "U"}
+							</div>
+							<div className={styles.senderDetails}>
+								<h4>{selectedMail.from}</h4>
+								<span>{selectedMail.emailId || "Email not available"}</span>
+								<small>To : You</small>
+							</div>
 						</div>
-						<div className={styles.senderDetails}>
-							<h4>{selectedMail.from}</h4>
-							<span>{selectedMail.emailId || "Email not available"}</span>
-							<small>To : You</small>
-						</div>
-					</div>
 
-					{/* MAIL DETAILS */}
+						{/* MAIL DETAILS */}
 
-					<div style={{padding: "14px 18px",borderBottom: "1px solid #e5e7eb",background: "#fafafa",}}>
-						<div style={{display: "grid",gridTemplateColumns: "repeat(2, minmax(0, 1fr))",gap: "10px 20px",fontSize: "13px",}}>
-							{/* REFERENCE */}
-							<div>
-								<strong>Reference ID:</strong>
-								<div style={{marginTop: "3px",color: "#4b5563",}}>
-									{selectedMail.referenceId || "-"}
-								</div>
-							</div>
-
-							{/* CATEGORY */}
-
-							<div>
-								<strong>Category:</strong>
-								<div style={{marginTop: "3px",color: "#4b5563",}}>
-									{selectedMail.category || "-"}
-								</div>
-							</div>
-
-							{/* PRIORITY */}
-
-							<div>
-								<strong>Priority:</strong>
-								<div style={{marginTop: "3px",color: "#4b5563",fontWeight: 600,}}>
-									{selectedMail.priority || "NORMAL"}
-								</div>
-							</div>
-
-							{/* RESPONSE REQUIRED */}
-
-							<div>
-								<strong>Response Required:</strong>
-								<div style={{marginTop: "3px",color: "#4b5563",}}>
-									{selectedMail.requiredResponse ? "Yes" : "No"}
-								</div>
-							</div>
-
-							{/* RESPONSE DATE */}
-
-							{selectedMail.requiredResponse && (
+						<div style={{ padding: "14px 18px", borderBottom: "1px solid #e5e7eb", background: "#fafafa", }}>
+							<div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "10px 20px", fontSize: "13px", }}>
+								{/* REFERENCE */}
 								<div>
-									<strong>Target Response Date:</strong>
-									<div style={{marginTop: "3px",color: "#4b5563",}}>
-										{formatResponseDate(selectedMail.responseDate) || "-"}
+									<strong>Reference ID:</strong>
+									<div style={{ marginTop: "3px", color: "#4b5563", }}>
+										{selectedMail.referenceId || "-"}
 									</div>
 								</div>
-							)}
 
-							{/* RECIPIENT TYPE */}
+								{/* CATEGORY */}
 
-							<div>
-								<strong>Recipient Type:</strong>
-								<div style={{marginTop: "3px",color: "#4b5563",}}>
-									{selectedMail.recipientType || "-"}
+								<div>
+									<strong>Category:</strong>
+									<div style={{ marginTop: "3px", color: "#4b5563", }}>
+										{selectedMail.category || "-"}
+									</div>
+								</div>
+
+								{/* PRIORITY */}
+
+								<div>
+									<strong>Priority:</strong>
+									<div style={{ marginTop: "3px", color: "#4b5563", fontWeight: 600, }}>
+										{selectedMail.priority || "NORMAL"}
+									</div>
+								</div>
+
+								{/* RESPONSE REQUIRED */}
+
+								<div>
+									<strong>Response Required:</strong>
+									<div style={{ marginTop: "3px", color: "#4b5563", }}>
+										{selectedMail.requiredResponse ? "Yes" : "No"}
+									</div>
+								</div>
+
+								{/* RESPONSE DATE */}
+
+								{selectedMail.requiredResponse && (
+									<div>
+										<strong>Target Response Date:</strong>
+										<div style={{ marginTop: "3px", color: "#4b5563", }}>
+											{formatResponseDate(selectedMail.responseDate) || "-"}
+										</div>
+									</div>
+								)}
+
+								{/* RECIPIENT TYPE */}
+
+								<div>
+									<strong>Recipient Type:</strong>
+									<div style={{ marginTop: "3px", color: "#4b5563", }}>
+										{selectedMail.recipientType || "-"}
+									</div>
 								</div>
 							</div>
-						</div>
 
-						{/* TO */}
+							{/* TO */}
 
-						<div style={{marginTop: "12px",fontSize: "13px",}}>
-							<strong>To:</strong>
-							<div style={{marginTop: "3px",color: "#4b5563",}}>
-								{formatEmailList(selectedMail.to) || "-"}
+							<div style={{ marginTop: "12px", fontSize: "13px", }}>
+								<strong>To:</strong>
+								<div style={{ marginTop: "3px", color: "#4b5563", }}>
+									{formatEmailList(selectedMail.to) || "-"}
+								</div>
 							</div>
+
+							{/* CC */}
+
+							{selectedMail.cc &&
+								(Array.isArray(selectedMail.cc) ? selectedMail.cc.length >
+									0
+									: true) && (
+									<div style={{ marginTop: "8px", fontSize: "13px", }}>
+										<strong>CC:</strong>
+										<div style={{ marginTop: "3px", color: "#4b5563", }}>
+											{formatEmailList(selectedMail.cc)}
+										</div>
+									</div>
+								)}
+
+							{/* BCC */}
+
+							{selectedMail.bcc &&
+								(Array.isArray(selectedMail.bcc)
+									? selectedMail.bcc
+										.length > 0
+									: true) && (
+									<div style={{ marginTop: "8px", fontSize: "13px", }}>
+										<strong>BCC:</strong>
+										<div style={{ marginTop: "3px", color: "#4b5563", }}>
+											{formatEmailList(selectedMail.bcc)}
+										</div>
+									</div>
+								)}
 						</div>
 
-						{/* CC */}
+						{/* TAGS */}
 
-						{selectedMail.cc &&
-							(Array.isArray(selectedMail.cc) ? selectedMail.cc.length >
-								0
-								: true) && (
-								<div style={{marginTop: "8px",fontSize: "13px",}}>
-									<strong>CC:</strong>
-									<div style={{marginTop: "3px",color: "#4b5563",}}>
-										{formatEmailList(selectedMail.cc)}
-									</div>
-								</div>
-							)}
-
-						{/* BCC */}
-
-						{selectedMail.bcc &&
-							(Array.isArray(selectedMail.bcc)
-								? selectedMail.bcc
-								.length > 0
-								: true) && (
-								<div style={{marginTop: "8px",fontSize: "13px",}}>
-									<strong>BCC:</strong>
-									<div style={{marginTop: "3px", color: "#4b5563",}}>
-										{formatEmailList(selectedMail.bcc)}
-									</div>
-								</div>
-							)}
-					</div>
-
-					{/* TAGS */}
-
-					<div className={styles.tagSection}>
-						{selectedMail.tags?.map((tag) => (
+						<div className={styles.tagSection}>
+							{selectedMail.tags?.map((tag) => (
 								<span key={tag} className={styles.previewTag}>
 									#{tag}
 								</span>
 							)
-						)}
+							)}
 
-						{selectedMail.status && (
-							<span className={styles.statusTag}>
-								{selectedMail.status}
-							</span>
-						)}
-					</div>
+							{selectedMail.status && (
+								<span className={styles.statusTag}>
+									{selectedMail.status}
+								</span>
+							)}
+						</div>
 
-					{/* BODY */}
+						{/* BODY */}
 
-					{/* =================================================
+						{/* =================================================
     CONVERSATION / THREAD
 ================================================= */}
 
-					<div className={styles.conversationContainer}>
+						<div className={styles.conversationContainer}>
 
-						{(selectedMail.messages?.length > 0
-							? selectedMail.messages
-							: [selectedMail]
-						).map((message, index) => {
+							{(selectedMail.messages?.length > 0
+								? selectedMail.messages
+								: [selectedMail]
+							).map((message, index) => {
 
-							const messageDate = formatDate(
-								message.sentAt || message.createdAt
-							);
+								const messageDate = formatDate(
+									message.sentAt || message.createdAt
+								);
 
-							return (
-								<div
-									key={message.id || index}
-									className={styles.conversationMessage}
-								>
+								return (
+									<div
+										key={message.id || index}
+										className={styles.conversationMessage}
+									>
 
-									{/* MESSAGE HEADER */}
-									<div className={styles.conversationHeader}>
+										{/* MESSAGE HEADER */}
+										<div className={styles.conversationHeader}>
 
-										<div className={styles.conversationSender}>
+											<div className={styles.conversationSender}>
 
-											<div className={styles.avatar}>
-												{message.from
-													? message.from
-														.charAt(0)
-														.toUpperCase()
-													: "U"}
-											</div>
-
-											<div>
-												<strong>
-													{message.from || "Unknown sender"}
-												</strong>
-
-												<div className={styles.conversationEmail}>
-													{getSenderEmail(message) ||
-														message.emailId ||
-														"Email not available"}
+												<div className={styles.avatar}>
+													{message.from
+														? message.from
+															.charAt(0)
+															.toUpperCase()
+														: "U"}
 												</div>
+
+												<div>
+													<strong>
+														{message.from || "Unknown sender"}
+													</strong>
+
+													<div className={styles.conversationEmail}>
+														{getSenderEmail(message) ||
+															message.emailId ||
+															"Email not available"}
+													</div>
+												</div>
+
+											</div>
+
+											<div className={styles.conversationDate}>
+												{messageDate.date} • {messageDate.time}
 											</div>
 
 										</div>
 
-										<div className={styles.conversationDate}>
-											{messageDate.date} • {messageDate.time}
+										{/* TO */}
+										<div className={styles.conversationRecipients}>
+
+											<strong>To:</strong>{" "}
+
+											{formatEmailList(message.to) || "-"}
+
+											{message.cc &&
+												convertEmailsToArray(message.cc).length > 0 && (
+													<>
+														{"  "}
+														<strong>CC:</strong>{" "}
+														{formatEmailList(message.cc)}
+													</>
+												)}
+
 										</div>
 
-									</div>
+										{/* MESSAGE BODY */}
+										<div className={styles.mailBody}>
 
-									{/* TO */}
-									<div className={styles.conversationRecipients}>
-
-										<strong>To:</strong>{" "}
-
-										{formatEmailList(message.to) || "-"}
-
-										{message.cc &&
-											convertEmailsToArray(message.cc).length > 0 && (
-												<>
-													{"  "}
-													<strong>CC:</strong>{" "}
-													{formatEmailList(message.cc)}
-												</>
+											{message.body ? (
+												<div
+													dangerouslySetInnerHTML={{
+														__html: message.body,
+													}}
+												/>
+											) : (
+												<p>No message content.</p>
 											)}
 
-									</div>
+										</div>
 
-									{/* MESSAGE BODY */}
-									<div className={styles.mailBody}>
+										{/* ATTACHMENTS */}
+										{message.attachments?.length > 0 && (
+											<div className={styles.attachmentSection}>
+												<h4>Attachments</h4>
 
-										{message.body ? (
-											<div
-												dangerouslySetInnerHTML={{
-													__html: message.body,
-												}}
-											/>
-										) : (
-											<p>No message content.</p>
-										)}
-
-									</div>
-
-									{/* ATTACHMENTS */}
-									{message.attachments?.length > 0 && (
-										<div className={styles.attachmentSection}>
-
-											<h4>Attachments</h4>
-
-											<div className={styles.attachments}>
-
-												{message.attachments.map(
-													(file, fileIndex) => (
+												<div className={styles.attachments}>
+													{message.attachments.map((file, fileIndex) => (
 														<div
-															key={
-																file.id ||
-																fileIndex
-															}
-															className={
-																styles.attachmentCard
-															}
+															key={file.id || fileIndex}
+															className={styles.attachmentCard}
+															onClick={() => openAttachment(file)}
+															title="Click to view"
 														>
-
-															<div
-																className={
-																	styles.fileIcon
-																}
-															>
+															<div className={styles.fileIcon}>
 																📄
 															</div>
 
-															<div
-																className={
-																	styles.fileName
-																}
-															>
-																{file.fileName ||
-																	file.name ||
-																	"Attachment"}
+															<div className={styles.fileNameWrapper}>
+																<div className={styles.fileName}>
+																	{file.fileName ||
+																		file.name ||
+																		"Attachment"}
+																</div>
+
+																{/* DOWNLOAD ICON */}
+																<button
+																	type="button"
+																	className={styles.downloadButton}
+																	title="Download"
+																	onClick={(event) => {
+																		event.stopPropagation();
+																		downloadAttachment(file);
+																	}}
+																>
+																	<Download size={16} />
+																</button>
 															</div>
-
 														</div>
-													)
-												)}
-
-											</div>
-
-										</div>
-									)}
-
-									{/* MESSAGE ACTIONS */}
-									<div className={styles.messageActions}>
-
-
-									</div>
-
-								</div>
-							);
-						})}
-
-					</div>
-
-					{/* ATTACHMENTS */}
-
-					{/* {(selectedMail.attachment ||
-						selectedMail.attachments
-							?.length > 0) && (
-							<div
-								className={
-									styles.attachmentSection
-								}
-							>
-								<h4>
-									Attachments
-								</h4>
-
-								<div
-									className={
-										styles.attachments
-									}
-								>
-									{selectedMail
-										.attachments
-										?.length >
-										0 ? (
-										selectedMail.attachments.map(
-											(
-												file,
-												index
-											) => (
-												<div
-													className={
-														styles.attachmentCard
-													}
-													key={
-														file.id ||
-														index
-													}
-												>
-													<div
-														className={
-															styles.fileIcon
-														}
-													>
-														📄
-													</div>
-
-													<div>
-														<div
-															className={
-																styles.fileName
-															}
-														>
-															{file.fileName ||
-																file.name ||
-																"Attachment"}
-														</div>
-													</div>
-												</div>
-											)
-										)
-									) : (
-										<div
-											className={
-												styles.attachmentCard
-											}
-										>
-											<div
-												className={
-													styles.fileIcon
-												}
-											>
-												📄
-											</div>
-
-											<div>
-												<div
-													className={
-														styles.fileName
-													}
-												>
-													Attachment
+													))}
 												</div>
 											</div>
+										)}
+
+										{/* MESSAGE ACTIONS */}
+										<div className={styles.messageActions}>
+
+
 										</div>
-									)}
-								</div>
-							</div>
-						)} */}
 
-					{/* REPOSITORY DOCUMENTS */}
-
-					{selectedMail
-						.repositoryDocumentIds
-						?.length > 0 && (
-							<div className={styles.documentInfoSection}>
-								<strong
-									style={{
-										fontSize:
-											"13px",
-									}}
-								>
-									Repository Documents
-								</strong>
-
-								<div
-									style={{
-										marginTop:
-											"6px",
-										fontSize:
-											"13px",
-										color:
-											"#4b5563",
-									}}
-								>
-									{selectedMail.repositoryDocumentIds.join(
-										", "
-									)}
-								</div>
-							</div>
-						)}
-
-					{/* LINKED DOCUMENTS */}
-
-					{selectedMail
-						.linkedDocumentIds
-						?.length > 0 && (
-							<div className={styles.documentInfoSection}>
-								<strong
-									style={{
-										fontSize:
-											"13px",
-									}}
-								>
-									Linked Documents
-								</strong>
-
-								<div
-									style={{
-										marginTop:
-											"6px",
-										fontSize:
-											"13px",
-										color:
-											"#4b5563",
-									}}
-								>
-									{selectedMail.linkedDocumentIds.join(
-										", "
-									)}
-								</div>
-							</div>
-						)}
-
-					{/* ACTIONS */}
-
-					<div className={styles.bottomActions}>
-
-						<button
-							type="button"
-							className={styles.primaryBtn}
-							onClick={() => handleReply(selectedMail)}
-						>
-							Reply
-						</button>
-
-						<button
-							type="button"
-							className={styles.secondaryBtn}
-							onClick={() => handleReplyAll(selectedMail)}
-						>
-							Reply All
-						</button>
-
-						<button
-							type="button"
-							className={styles.secondaryBtn}
-							onClick={() => handleForward(selectedMail)}
-						>
-							Forward
-						</button>
-
-					</div>
-
-					{	/*<div className={styles.bottomActions}>
-
-    <button
-        type="button"
-        onClick={() => openReply(selectedMail)}
-    >
-        Reply
-    </button>
-
-    <button
-        type="button"
-        onClick={() => openReplyAll(selectedMail)}
-    >
-        Reply All
-    </button>
-
-    <button
-        type="button"
-        onClick={() => openForward(selectedMail)}
-    >
-        Forward
-    </button>
-
-</div>
-*/}
-					{/* =========================================================
-    ACTION COMPOSER
-========================================================= */}
-
-					{actionMode && (
-						<div className={styles.actionComposer}>
-							{/* HEADER */}
-							<div className={styles.actionComposerHeader}>
-								<div>
-									<h3>
-										{actionMode === "REPLY"
-											? "Reply"
-											: actionMode === "REPLY_ALL"
-												? "Reply All"
-												: "Forward"}
-									</h3>
-								</div>
-
-								<button
-									type="button"
-									className={styles.closeActionButton}
-									onClick={closeActionComposer}
-								>
-									<X size={18} />
-								</button>
-							</div>
-
-							{/* TO */}
-							<div className={styles.actionField}>
-								<label htmlFor="action-to">To</label>
-
-								<input
-									id="action-to"
-									type="text"
-									value={actionTo || ""}
-									onChange={(e) => setActionTo(e.target.value)}
-									placeholder="Enter recipient email"
-								/>
-							</div>
-
-							{/* CC */}
-							<div className={styles.actionField}>
-								<label htmlFor="action-cc">CC</label>
-
-								<input
-									id="action-cc"
-									type="text"
-									value={actionCc || ""}
-									onChange={(e) => setActionCc(e.target.value)}
-									placeholder="Enter CC email addresses"
-								/>
-							</div>
-
-							{/* BCC */}
-							<div className={styles.actionField}>
-								<label htmlFor="action-bcc">BCC</label>
-
-								<input
-									id="action-bcc"
-									type="text"
-									value={actionBcc || ""}
-									onChange={(e) => setActionBcc(e.target.value)}
-									placeholder="Enter BCC email addresses"
-								/>
-							</div>
-
-							{/* SUBJECT */}
-							<div className={styles.actionField}>
-								<label htmlFor="action-subject">Subject</label>
-
-								<input
-									id="action-subject"
-									type="text"
-									value={actionSubject || ""}
-									onChange={(e) =>
-										setActionSubject(e.target.value)
-									}
-									placeholder="Subject"
-								/>
-							</div>
-
-							{/* BODY */}
-							<div className={styles.actionField}>
-								<label htmlFor="action-body">Message</label>
-
-								<textarea
-									id="action-body"
-									value={actionBody || ""}
-									onChange={(e) =>
-										setActionBody(e.target.value)
-									}
-									placeholder="Write your reply..."
-									rows={10}
-								/>
-							</div>
-
-							{/* QUOTED ORIGINAL */}
-							{quotedBody && (
-								<div className={styles.quotedMail}>
-									<div className={styles.quotedHeader}>
-										On {quotedDate}, {quotedSender} wrote:
 									</div>
+								);
+							})}
+
+						</div>
+
+						{/* REPOSITORY DOCUMENTS */}
+
+						{selectedMail
+							.repositoryDocumentIds
+							?.length > 0 && (
+								<div className={styles.documentInfoSection}>
+									<strong
+										style={{
+											fontSize:
+												"13px",
+										}}
+									>
+										Repository Documents
+									</strong>
 
 									<div
-										className={styles.quotedBody}
-										dangerouslySetInnerHTML={{
-											__html: quotedBody,
+										style={{
+											marginTop:
+												"6px",
+											fontSize:
+												"13px",
+											color:
+												"#4b5563",
 										}}
-									/>
+									>
+										{selectedMail.repositoryDocumentIds.join(
+											", "
+										)}
+									</div>
 								</div>
 							)}
 
-							{/* FOOTER */}
-							<div className={styles.actionComposerFooter}>
+						{/* ACTIONS */}
+
+						<div className={styles.bottomActions}>
+
+							<button
+								type="button"
+								className={styles.primaryBtn}
+								onClick={() => handleReply(selectedMail)}
+							>
+								Reply
+							</button>
+
+							<button
+								type="button"
+								className={styles.secondaryBtn}
+								onClick={() => handleReplyAll(selectedMail)}
+							>
+								Reply All
+							</button>
+
+							<button
+								type="button"
+								className={styles.secondaryBtn}
+								onClick={() => handleForward(selectedMail)}
+							>
+								Forward
+							</button>
+
+						</div>
+
+						{/* =========================================================
+    ACTION COMPOSER
+========================================================= */}
+
+						{actionMode && (
+							<div className={styles.actionComposer}>
+								{/* HEADER */}
+								<div className={styles.actionComposerHeader}>
+									<div>
+										<h3>
+											{actionMode === "REPLY"
+												? "Reply"
+												: actionMode === "REPLY_ALL"
+													? "Reply All"
+													: "Forward"}
+										</h3>
+									</div>
+
+									<button
+										type="button"
+										className={styles.closeActionButton}
+										onClick={closeActionComposer}
+									>
+										<X size={18} />
+									</button>
+								</div>
+
+								{/* TO */}
+								<div className={styles.actionField}>
+									<label htmlFor="action-to">To</label>
+
+									<input
+										id="action-to"
+										type="text"
+										value={actionTo || ""}
+										onChange={(e) => setActionTo(e.target.value)}
+										placeholder="Enter recipient email"
+									/>
+								</div>
+
+								{/* CC */}
+								<div className={styles.actionField}>
+									<label htmlFor="action-cc">CC</label>
+
+									<input
+										id="action-cc"
+										type="text"
+										value={actionCc || ""}
+										onChange={(e) => setActionCc(e.target.value)}
+										placeholder="Enter CC email addresses"
+									/>
+								</div>
+
+								{/* BCC */}
+								<div className={styles.actionField}>
+									<label htmlFor="action-bcc">BCC</label>
+
+									<input
+										id="action-bcc"
+										type="text"
+										value={actionBcc || ""}
+										onChange={(e) => setActionBcc(e.target.value)}
+										placeholder="Enter BCC email addresses"
+									/>
+								</div>
+
+								{/* SUBJECT */}
+								<div className={styles.actionField}>
+									<label htmlFor="action-subject">Subject</label>
+
+									<input
+										id="action-subject"
+										type="text"
+										value={actionSubject || ""}
+										onChange={(e) =>
+											setActionSubject(e.target.value)
+										}
+										placeholder="Subject"
+									/>
+								</div>
+
+								{/* BODY */}
+								<div className={styles.actionField}>
+									<label htmlFor="action-body">Message</label>
+
+									<textarea
+										id="action-body"
+										value={actionBody || ""}
+										onChange={(e) =>
+											setActionBody(e.target.value)
+										}
+										placeholder="Write your reply..."
+										rows={10}
+									/>
+								</div>
+
+								{/* QUOTED ORIGINAL */}
+								{quotedBody && (
+									<div className={styles.quotedMail}>
+										<div className={styles.quotedHeader}>
+											On {quotedDate}, {quotedSender} wrote:
+										</div>
+
+										<div
+											className={styles.quotedBody}
+											dangerouslySetInnerHTML={{
+												__html: quotedBody,
+											}}
+										/>
+									</div>
+								)}
+
+								{/* FOOTER */}
+								<div className={styles.actionComposerFooter}>
+									<button
+										type="button"
+										className={styles.cancelActionButton}
+										onClick={closeActionComposer}
+										disabled={actionSending}
+									>
+										Cancel
+									</button>
+
+									<button
+										type="button"
+										className={styles.sendActionButton}
+										onClick={handleActionSend}
+										disabled={actionSending}
+									>
+										{actionSending
+											? "Sending..."
+											: actionMode === "REPLY_ALL"
+												? "Send Reply All"
+												: actionMode === "FORWARD"
+													? "Send Forward"
+													: "Send Reply"}
+									</button>
+
+								</div>
+							</div>
+						)}
+
+						{/* PAGINATION */}
+
+						<div
+							className={
+								styles.pagination
+							}
+						>
+							<button
+								className={
+									styles.pageBtn
+								}
+							>
+								<ChevronLeft
+									size={18}
+								/>
+							</button>
+
+							<span>
+								{filteredMails.length ===
+									0
+									? "0"
+									: `1 - ${filteredMails.length}`}{" "}
+								of {totalMails}
+							</span>
+
+							<button
+								className={
+									styles.pageBtn
+								}
+							>
+								<ChevronRight
+									size={18}
+								/>
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
+
+			{/* =====================================================
+    ATTACHMENT PREVIEW
+===================================================== */}
+
+			{previewAttachment && (
+				<div className={styles.attachmentPreviewOverlay}>
+
+					<div className={styles.attachmentPreviewContainer}>
+
+						{/* HEADER */}
+						<div className={styles.attachmentPreviewHeader}>
+
+							<div className={styles.attachmentPreviewTitle}>
+								<Paperclip size={17} />
+
+								<span>
+									{previewAttachment.fileName ||
+										previewAttachment.filename ||
+										previewAttachment.name ||
+										"Attachment"}
+								</span>
+							</div>
+
+							<div className={styles.attachmentPreviewActions}>
+
+								{/* DOWNLOAD */}
 								<button
 									type="button"
-									className={styles.cancelActionButton}
-									onClick={closeActionComposer}
-									disabled={actionSending}
+									className={styles.previewActionButton}
+									title="Download"
+									onClick={() =>
+										downloadAttachment(previewAttachment)
+									}
 								>
-									Cancel
+									<Download size={18} />
 								</button>
 
+								{/* CLOSE */}
 								<button
 									type="button"
-									className={styles.sendActionButton}
-									onClick={handleActionSend}
-									disabled={actionSending}
+									className={styles.previewActionButton}
+									title="Close"
+									onClick={closeAttachmentPreview}
 								>
-									{actionSending
-										? "Sending..."
-										: actionMode === "REPLY_ALL"
-											? "Send Reply All"
-											: actionMode === "FORWARD"
-												? "Send Forward"
-												: "Send Reply"}
+									<X size={19} />
 								</button>
 
 							</div>
 						</div>
-					)}
 
-					{/* PAGINATION */}
+						{/* BODY */}
+						<div className={styles.attachmentPreviewBody}>
 
-					<div
-						className={
-							styles.pagination
-						}
-					>
-						<button
-							className={
-								styles.pageBtn
-							}
-						>
-							<ChevronLeft
-								size={18}
-							/>
-						</button>
+							{previewLoading && (
+								<div className={styles.attachmentPreviewLoading}>
+									Loading attachment...
+								</div>
+							)}
 
-						<span>
-							{filteredMails.length ===
-								0
-								? "0"
-								: `1 - ${filteredMails.length}`}{" "}
-							of {totalMails}
-						</span>
+							{previewError && !previewLoading && (
+								<div className={styles.attachmentPreviewError}>
+									{previewError}
+								</div>
+							)}
 
-						<button
-							className={
-								styles.pageBtn
-							}
-						>
-							<ChevronRight
-								size={18}
-							/>
-						</button>
+							{!previewLoading &&
+								!previewError &&
+								previewUrl && (
+									<>
+										{(
+											previewAttachment?.fileType ||
+											previewAttachment?.mimeType ||
+											""
+										).toLowerCase().startsWith("image/") ? (
+
+											<img
+												src={previewUrl}
+												alt={
+													previewAttachment.fileName ||
+													"Attachment"
+												}
+												className={styles.attachmentPreviewImage}
+											/>
+
+										) : (
+
+											<iframe
+												src={previewUrl}
+												title={
+													previewAttachment.fileName ||
+													"Attachment"
+												}
+												className={styles.attachmentPreviewFrame}
+											/>
+
+										)}
+									</>
+								)}
+
+						</div>
 					</div>
 				</div>
-			</div>
 			)}
 		</div>
 	);

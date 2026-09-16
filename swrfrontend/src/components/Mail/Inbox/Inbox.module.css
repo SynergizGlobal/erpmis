@@ -1156,3 +1156,280 @@
     opacity: 0.6;
     cursor: not-allowed;
 }
+
+/* =====================================================
+   ATTACHMENT CARD
+===================================================== */
+
+.attachmentCard {
+  display: flex;
+  align-items: center;
+
+  width: 270px;
+  min-height: 54px;
+
+  padding: 8px 10px;
+
+  border: 1px solid #dfe3e8;
+  border-radius: 8px;
+
+  background: #ffffff;
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.attachmentCard:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.fileIcon {
+  width: 36px;
+  height: 36px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  margin-right: 9px;
+
+  font-size: 20px;
+
+  flex-shrink: 0;
+}
+
+.fileNameWrapper {
+  min-width: 0;
+  flex: 1;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 8px;
+}
+
+.fileName {
+  min-width: 0;
+  flex: 1;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  font-size: 13px;
+  color: #1f2937;
+}
+
+/* =====================================================
+   DOWNLOAD BUTTON
+===================================================== */
+
+.downloadButton {
+  width: 30px;
+  height: 30px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0;
+
+  border: none;
+  border-radius: 5px;
+
+  background: transparent;
+  color: #64748b;
+
+  cursor: pointer;
+
+  opacity: 0;
+  visibility: hidden;
+
+  flex-shrink: 0;
+
+  transition:
+    opacity 0.15s ease,
+    visibility 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+/* Show only when mouse is over attachment */
+.attachmentCard:hover .downloadButton {
+  opacity: 1;
+  visibility: visible;
+}
+
+.downloadButton:hover {
+  background: #e5e7eb;
+  color: #111827;
+}
+
+/* =====================================================
+   GMAIL STYLE ATTACHMENT PREVIEW
+===================================================== */
+
+.attachmentPreviewOverlay {
+  position: fixed;
+
+  inset: 0;
+
+  z-index: 99999;
+
+  background: rgba(0, 0, 0, 0.55);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 30px;
+}
+
+.attachmentPreviewContainer {
+  width: 92vw;
+  height: 92vh;
+
+  max-width: 1400px;
+
+  background: #ffffff;
+
+  border-radius: 8px;
+
+  overflow: hidden;
+
+  display: flex;
+  flex-direction: column;
+
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.3);
+}
+
+/* =====================================================
+   PREVIEW HEADER
+===================================================== */
+
+.attachmentPreviewHeader {
+  height: 54px;
+
+  padding: 0 12px 0 18px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  border-bottom: 1px solid #e5e7eb;
+
+  background: #ffffff;
+
+  flex-shrink: 0;
+}
+
+.attachmentPreviewTitle {
+  display: flex;
+  align-items: center;
+
+  gap: 9px;
+
+  min-width: 0;
+
+  font-size: 14px;
+  font-weight: 500;
+
+  color: #202124;
+}
+
+.attachmentPreviewTitle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachmentPreviewActions {
+  display: flex;
+  align-items: center;
+
+  gap: 4px;
+}
+
+.previewActionButton {
+  width: 36px;
+  height: 36px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: none;
+  border-radius: 50%;
+
+  background: transparent;
+
+  color: #5f6368;
+
+  cursor: pointer;
+}
+
+.previewActionButton:hover {
+  background: #f1f3f4;
+  color: #202124;
+}
+
+/* =====================================================
+   PREVIEW BODY
+===================================================== */
+
+.attachmentPreviewBody {
+  flex: 1;
+
+  min-height: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: #f8f9fa;
+
+  overflow: auto;
+}
+
+.attachmentPreviewLoading {
+  font-size: 14px;
+
+  color: #5f6368;
+}
+
+.attachmentPreviewError {
+  padding: 30px;
+
+  text-align: center;
+
+  color: #dc2626;
+
+  font-size: 14px;
+}
+
+.attachmentPreviewImage {
+  max-width: 95%;
+  max-height: 95%;
+
+  object-fit: contain;
+
+  display: block;
+}
+
+.attachmentPreviewFrame {
+  width: 100%;
+  height: 100%;
+
+  border: none;
+
+  background: #ffffff;
+}

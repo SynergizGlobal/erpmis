@@ -149,36 +149,77 @@ export default function ComposeMail() {
 		}
 	}, [mailId]);
 
-	const handleRepositorySelect = (
-    selectedFiles
-  ) => {
+	const handleRepositorySelect = (selectedFiles) => {
+		console.log("==============================================");
+		console.log("REPOSITORY PICKER SELECTED FILES");
+		console.log("==============================================");
+		console.log("Selected files:", selectedFiles);
 
-    if (!Array.isArray(selectedFiles)) {
-      return;
-    }
+		if (!Array.isArray(selectedFiles)) {
+			console.log("Selected files is not an array");
+			return;
+		}
 
-    setAttachments(prev => {
+		const selectedIds = selectedFiles
+			.map(file => getDocumentId(file))
+			.filter(id => id !== null && id !== undefined);
 
-      const existingIds =
-        new Set(
-          prev.map(file => file.id)
-        );
+		console.log("Repository document IDs:", selectedIds);
 
-      const newFiles =
-        selectedFiles.filter(
-          file =>
-            !existingIds.has(file.id)
-        );
+		// Store repository document IDs
+		setRepositoryDocumentIds(prev => {
+			const merged = [
+				...prev,
+				...selectedIds
+			];
 
-      return [
-        ...prev,
-        ...newFiles,
-      ];
+			const uniqueIds = [
+				...new Set(
+					merged.map(id => Number(id))
+				)
+			];
 
-    });
+			console.log(
+				"UPDATED repositoryDocumentIds:",
+				uniqueIds
+			);
 
-  };
+			return uniqueIds;
+		});
 
+		// Keep the selected repository documents
+		// available for displaying in the attachment area
+		setAttachments(prev => {
+			const existingIds = new Set(
+				prev
+					.map(file => getDocumentId(file))
+					.filter(id => id !== null && id !== undefined)
+					.map(id => Number(id))
+			);
+
+			const newFiles = selectedFiles.filter(file => {
+				const id = getDocumentId(file);
+
+				return (
+					id !== null &&
+					id !== undefined &&
+					!existingIds.has(Number(id))
+				);
+			});
+
+			console.log(
+				"NEW REPOSITORY FILES:",
+				newFiles
+			);
+
+			return [
+				...prev,
+				...newFiles
+			];
+		});
+
+		console.log("==============================================");
+	};
 
 	const formatLocalDate = (dateValue) => {
 		if (!dateValue) return "";
@@ -334,14 +375,32 @@ export default function ComposeMail() {
 			// REPOSITORY DOCUMENTS
 			// =================================================
 
-			setRepositoryDocumentIds(
-				Array.isArray(
-					draft.repositoryDocumentIds
-				)
+			const loadedRepositoryDocumentIds =
+				Array.isArray(draft.repositoryDocumentIds)
 					? draft.repositoryDocumentIds
-					: []
+					: Array.isArray(draft.repositoryDocuments)
+						? draft.repositoryDocuments
+							.map(document =>
+								document.documentId ??
+								document.id
+							)
+							.filter(
+								id =>
+									id !== null &&
+									id !== undefined
+							)
+						: [];
+
+			console.log(
+				"LOADED REPOSITORY DOCUMENT IDS:",
+				loadedRepositoryDocumentIds
 			);
 
+			setRepositoryDocumentIds(
+				loadedRepositoryDocumentIds.map(id =>
+					Number(id)
+				)
+			);
 			// =================================================
 			// LINKED DOCUMENTS
 			// =================================================
@@ -625,12 +684,12 @@ export default function ComposeMail() {
 	};
 
 	const removeAttachment = (index) => {
-    setAttachments(prev =>
-        prev.filter(
-            (_, i) => i !== index
-        )
-    );
-};
+		setAttachments(prev =>
+			prev.filter(
+				(_, i) => i !== index
+			)
+		);
+	};
 
 	// =====================================================
 	// LOAD REPOSITORY DOCUMENTS
@@ -1006,9 +1065,13 @@ export default function ComposeMail() {
 
 			tags: selectedTags,
 
-			repositoryDocumentIds: repositoryDocumentIds,
+			repositoryDocumentIds: repositoryDocumentIds
+				.map(id => Number(id))
+				.filter(id => Number.isFinite(id)),
 
 			linkedDocumentIds: linkedDocumentIds
+				.map(id => Number(id))
+				.filter(id => Number.isFinite(id))
 		};
 
 		console.log("MAIL REQUEST:", mailRequest);
@@ -1205,11 +1268,8 @@ export default function ComposeMail() {
 				setDraftId(newDraftId);
 				draftIdRef.current = newDraftId;
 
-				// IMPORTANT:
-				// This draft was created by auto-save,
-				// not by clicking Save Draft.
-/*				autoCreatedDraftRef.current = true;
-*/			}
+				
+	}
 			// =================================================
 			// EXISTING DRAFT
 			// =================================================
@@ -1237,7 +1297,7 @@ export default function ComposeMail() {
 		}
 	};
 
-	useEffect(() => {
+/*	useEffect(() => {
 
 		const timer = setTimeout(() => {
 
@@ -1251,7 +1311,8 @@ export default function ComposeMail() {
 
 		};
 
-	}, [
+	},
+	 [
 		mailData.to,
 		mailData.cc,
 		mailData.bcc,
@@ -1266,7 +1327,7 @@ export default function ComposeMail() {
 		repositoryDocumentIds,
 		linkedDocumentIds,
 		selectedTags
-	]);
+	]);*/
 	// =====================================================
 	// SEND MAIL
 	// =====================================================
@@ -2053,110 +2114,110 @@ export default function ComposeMail() {
 
 			</div>
 
-			 {/* ==================================================
+			{/* ==================================================
 					ATTACHMENT AREA
 				================================================== */}
 
-				<div className={styles.attachmentSection}>
+			<div className={styles.attachmentSection}>
 
-					<div className={styles.attachmentActions}>
+				<div className={styles.attachmentActions}>
 
-						{/* LOCAL SYSTEM FILE */}
-						<button
-							type="button"
-							className={styles.attachButton}
-							onClick={() => {
-								localFileInputRef.current?.click();
-							}}
-						>
-							<Paperclip size={16} />
-							<span>Attach File</span>
-						</button>
+					{/* LOCAL SYSTEM FILE */}
+					<button
+						type="button"
+						className={styles.attachButton}
+						onClick={() => {
+							localFileInputRef.current?.click();
+						}}
+					>
+						<Paperclip size={16} />
+						<span>Attach File</span>
+					</button>
 
-						<input
-							ref={localFileInputRef}
-							type="file"
-							multiple
-							hidden
-							onChange={handleFileSelect}
-						/>
+					<input
+						ref={localFileInputRef}
+						type="file"
+						multiple
+						hidden
+						onChange={handleFileSelect}
+					/>
 
-						{/* REPOSITORY */}
-						<button
-							type="button"
-							className={styles.repositoryButton}
-							onClick={() => setShowRepository(true)}
-						>
-							<HardDrive size={16} />
-							<span>From Repository</span>
-						</button>
-
-					</div>
-
-					{/* SELECTED LOCAL FILES */}
-					{attachments.length > 0 && (
-						<div className={styles.attachmentsList}>
-
-							{attachments.map((file, index) => {
-
-								const fileName =
-									file.documentName ||
-									file.name ||
-									file.fileName ||
-									"Attachment";
-
-								const fileSize =
-									file.fileSize ??
-									file.size;
-
-								return (
-									<div
-										key={
-											file.id ??
-											`${fileName}-${index}`
-										}
-										className={styles.attachmentItem}
-									>
-
-										<div className={styles.attachmentFileIcon}>
-											<FileIcon size={17} />
-										</div>
-
-										<div className={styles.attachmentInfo}>
-
-											<span
-												title={fileName}
-											>
-												{fileName}
-											</span>
-
-											{fileSize != null && (
-												<small>
-													{formatFileSize(fileSize)}
-												</small>
-											)}
-
-										</div>
-
-										<button
-											type="button"
-											className={styles.removeAttachment}
-											onClick={() =>
-												removeAttachment(index)
-											}
-											aria-label="Remove attachment"
-										>
-											<X size={15} />
-										</button>
-
-									</div>
-								);
-							})}
-
-						</div>
-					)}
+					{/* REPOSITORY */}
+					<button
+						type="button"
+						className={styles.repositoryButton}
+						onClick={() => setShowRepository(true)}
+					>
+						<HardDrive size={16} />
+						<span>From Repository</span>
+					</button>
 
 				</div>
+
+				{/* SELECTED LOCAL FILES */}
+				{attachments.length > 0 && (
+					<div className={styles.attachmentsList}>
+
+						{attachments.map((file, index) => {
+
+							const fileName =
+								file.documentName ||
+								file.name ||
+								file.fileName ||
+								"Attachment";
+
+							const fileSize =
+								file.fileSize ??
+								file.size;
+
+							return (
+								<div
+									key={
+										file.id ??
+										`${fileName}-${index}`
+									}
+									className={styles.attachmentItem}
+								>
+
+									<div className={styles.attachmentFileIcon}>
+										<FileIcon size={17} />
+									</div>
+
+									<div className={styles.attachmentInfo}>
+
+										<span
+											title={fileName}
+										>
+											{fileName}
+										</span>
+
+										{fileSize != null && (
+											<small>
+												{formatFileSize(fileSize)}
+											</small>
+										)}
+
+									</div>
+
+									<button
+										type="button"
+										className={styles.removeAttachment}
+										onClick={() =>
+											removeAttachment(index)
+										}
+										aria-label="Remove attachment"
+									>
+										<X size={15} />
+									</button>
+
+								</div>
+							);
+						})}
+
+					</div>
+				)}
+
+			</div>
 
 
 
@@ -2167,82 +2228,82 @@ export default function ComposeMail() {
 			<MailRepositoryPicker
 				open={showRepository}
 				onClose={() =>
-				setShowRepository(false)
+					setShowRepository(false)
 				}
 				onSelect={
-				handleRepositorySelect
+					handleRepositorySelect
 				}
 			/>
 
 
-		
 
-				{/* LINKED DOCUMENTS */}
 
-				{linkedDocumentIds.length >
-					0 && (
+			{/* LINKED DOCUMENTS */}
 
-						<div
-							className={
-								styles.selectedAttachments
-							}
-						>
+			{linkedDocumentIds.length >
+				0 && (
 
-							<strong>
-								Linked Documents
-							</strong>
+					<div
+						className={
+							styles.selectedAttachments
+						}
+					>
 
-							{linkedDocumentIds.map(
-								id => {
+						<strong>
+							Linked Documents
+						</strong>
 
-									const document =
-										findRepositoryDocument(
-											id
-										);
+						{linkedDocumentIds.map(
+							id => {
 
-									return (
+								const document =
+									findRepositoryDocument(
+										id
+									);
 
-										<div
-											key={
-												`link-${id}`
-											}
-											className={
-												styles.attachmentItem
+								return (
+
+									<div
+										key={
+											`link-${id}`
+										}
+										className={
+											styles.attachmentItem
+										}
+									>
+
+										<Link2
+											size={16}
+										/>
+
+										<span>
+											{document
+												? getDocumentName(
+													document
+												)
+												: `Document ID: ${id}`}
+										</span>
+
+										<button
+											type="button"
+											onClick={() =>
+												removeLinkedDocument(
+													id
+												)
 											}
 										>
+											×
+										</button>
 
-											<Link2
-												size={16}
-											/>
+									</div>
 
-											<span>
-												{document
-													? getDocumentName(
-														document
-													)
-													: `Document ID: ${id}`}
-											</span>
+								);
+							}
+						)}
 
-											<button
-												type="button"
-												onClick={() =>
-													removeLinkedDocument(
-														id
-													)
-												}
-											>
-												×
-											</button>
+					</div>
 
-										</div>
-
-									);
-								}
-							)}
-
-						</div>
-
-					)}
+				)}
 
 			{/* =================================================
                 MESSAGE
@@ -2603,47 +2664,47 @@ export default function ComposeMail() {
 }
 
 // ============================================================
-		// FILE SIZE HELPER
-		// ============================================================
+// FILE SIZE HELPER
+// ============================================================
 
-		function formatFileSize(bytes) {
+function formatFileSize(bytes) {
 
-		if (
-			bytes === null ||
-			bytes === undefined
-		) {
-			return "";
-		}
+	if (
+		bytes === null ||
+		bytes === undefined
+	) {
+		return "";
+	}
 
-		if (bytes === 0) {
-			return "0 Bytes";
-		}
+	if (bytes === 0) {
+		return "0 Bytes";
+	}
 
-		const units = [
-			"Bytes",
-			"KB",
-			"MB",
-			"GB",
-			"TB",
-		];
+	const units = [
+		"Bytes",
+		"KB",
+		"MB",
+		"GB",
+		"TB",
+	];
 
-		const index =
-			Math.floor(
+	const index =
+		Math.floor(
 			Math.log(bytes) /
 			Math.log(1024)
-			);
+		);
 
-		return `${parseFloat(
-			(
+	return `${parseFloat(
+		(
 			bytes /
 			Math.pow(
 				1024,
 				index
 			)
-			).toFixed(2)
-		)} ${units[index]}`;
+		).toFixed(2)
+	)} ${units[index]}`;
 
-		}
+}
 
 
 // =====================================================
