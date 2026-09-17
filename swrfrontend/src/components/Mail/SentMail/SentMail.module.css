@@ -1714,6 +1714,53 @@
     background: #94a3b8;
 }
 
+.actionHeader {
+    text-align: center !important;
+}
+
+.rowActions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+}
+
+.iconButton {
+    width: 28px;
+    height: 28px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    border: none;
+    background: transparent;
+
+    color: #748094;
+
+    cursor: pointer;
+    border-radius: 5px;
+
+    transition:
+        background 0.15s ease,
+        color 0.15s ease;
+}
+
+.iconButton:hover {
+    background: #f1f4f8;
+    color: #1d3557;
+}
+
+.deleteIcon:hover {
+    color: #dc3545;
+    background: #fff1f2;
+}
+
+.iconButton:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 
 /* =========================================================
    MOBILE

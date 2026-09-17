@@ -2598,94 +2598,43 @@ export default function SentMail() {
 			{/* ================= TABLE ================= */}
 
 			<div className={styles.tableCard}>
-
 				<table className={styles.mailTable}>
-
 					<thead>
-
 						<tr>
-
 							<th>To</th>
-
 							<th>Subject</th>
-
 							<th>Date</th>
-
 							<th>Status</th>
-
+							<th className={styles.actionHeader}>Action</th>
 						</tr>
-
 					</thead>
-
 					<tbody>
-
 						{displayedMails.length > 0 ? (
-
 							displayedMails.map((thread) => {
-
 								const date = formatDate(
 									thread.sentAt ||
 									thread.createdAt
 								);
-
 								const hasAttachment =
 									Array.isArray(thread.attachments) &&
 									thread.attachments.length > 0;
-
 								return (
-
-									<tr
-										key={
-											thread.threadId ||
-											thread.id
-										}
-										onClick={() =>
-											openMail(thread)
-										}
-										style={{
-											cursor: "pointer"
-										}}
+									<tr key={thread.threadId || thread.id}
+										onClick={() => openMail(thread)}
+										style={{cursor: "pointer"}}
 									>
 
 										{/* TO */}
-
 										<td className={styles.recipient}>
-
-											{formatEmailList(
-												thread.to
-											)}
-
+											{formatEmailList(thread.to)}
 										</td>
-
-
 										{/* SUBJECT */}
-
 										<td>
-
-											<div
-												className={
-													styles.subjectCell
-												}
-											>
-
-												<span>
-													{thread.subject ||
-														"(No Subject)"}
-												</span>
-
-												{thread.messageCount >
-													1 && (
-
-														<span
-															style={{
-																fontSize:
-																	"11px",
-																opacity: 0.65
-															}}
-														>
-															(
-															{
-																thread.messageCount
+											<div className={styles.subjectCell}>
+												<span>{thread.subject || "(No Subject)"}</span>
+												{thread.messageCount > 1 && (
+														<span style={{fontSize: "11px",opacity: 0.65}}>
+															({thread.messageCount
 															}{" "}
 															messages)
 														</span>
@@ -2745,6 +2694,23 @@ export default function SentMail() {
 											</span>
 
 										</td>
+										{/* ACTION */}
+										<td>
+											<div className={styles.rowActions}>
+
+												<button
+													type="button"
+													className={`${styles.iconButton} ${styles.deleteIcon}`}
+													title="Move to Trash"
+													onClick={(event) =>
+														handleDeleteMail(thread, event)
+													}
+												>
+													<Trash2 size={15} />
+												</button>
+
+											</div>
+										</td>
 
 									</tr>
 
@@ -2757,7 +2723,7 @@ export default function SentMail() {
 							<tr>
 
 								<td
-									colSpan="4"
+									colSpan="5"
 									className={
 										styles.noRecords
 									}
