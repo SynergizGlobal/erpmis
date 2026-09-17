@@ -1,3 +1,4 @@
+import QualityTestMaster from "./components/Admin/ReferenceForms/ReferenceFormsList/QualityTestMaster/QualityTestMaster";
 import MailRepository from "./components/Mail/MailRepository/MailRepository";
 import MailRepositoryPicker from "./components/Mail/MailRepositoryPicker/MailRepositoryPicker";
 import Repository from "./components/Mail/Repository/Repository";
@@ -701,56 +702,58 @@ function App() {
 								path="inspectionmaterialmaster"
 								element={<InspectionMaterialMaster />}
 							/>
-
+							<Route
+								path="qualityTestMaster"
+								element={<QualityTestMaster />}
+							/>
 							<Route path="safetycategory" element={<SafetyCategory />} />
 							<Route path="safetyimpact" element={<SafetyImpact />} />
 							<Route path="safetyrootcause" element={<SafetyRootCause />} />
 							<Route path="safetystatus" element={<SafetyStatus />} />
 
+							<Route path="modules" element={<Modules />} />
 
+							<Route path="reports" element={<Reports />} />
 
-						<Route path="modules" element={<Modules />} />
-						
-						<Route path="reports" element={<Reports />} />
-			<Route path="/reports/contracts/:reportNo" element={<ContractReport />} />
-						<Route path="activitiesexportreport" element={<ActivitiesExportReport />} />
-						<Route path="issues" element={<Issues />} />
-						<Route path="pendingissuesreport" element={<PendingIssuesReport />} />
-						<Route path="issuesdetailsreport" element={<IssuesDetailsReport />} />
-						<Route path="landacquisitionreport" element={<LandAcquisitionReport />} />
-												
-						<Route path="/reports/insurance-contractual-letters" element={<InsuranceContractualLetters />} />
-						<Route path="/reports/BG-Contractual-Letters" element={<BGContractualLetters />} />						
-						<Route path="/reports/doc-contractual-letters" element={<DateofCompletionLetters />} />
-						<Route path="department" element={<Department />} />
-						<Route path="projectType" element={<ProjectType />} />
-		            	  <Route path="railway" element={<Railway />} />
-						<Route path="documentType" element={<DocumentType />} />
-						<Route path="buildingType" element={<BuildingType />} />
-						<Route path="stationComponents" element={<Components />} />
-						<Route path="formationActivity" element={<FormationActivity />} />
-                      <Route path="utility-report" element={<UtilityReport />} />
-					  <Route path="rdso-digital-library" element={<RdsoDigitalLibrary />} />
-					  <Route path="rdso-revision-monitor" element={<RdsoRevisionMonitor />} />
+							<Route path="/reports/contracts/:reportNo" element={<ContractReport />} />
+							<Route path="activitiesexportreport" element={<ActivitiesExportReport />} />
+							<Route path="issues" element={<Issues />} />
+							<Route path="pendingissuesreport" element={<PendingIssuesReport />} />
+							<Route path="issuesdetailsreport" element={<IssuesDetailsReport />} />
+							<Route path="landacquisitionreport" element={<LandAcquisitionReport />} />
 
-              <Route
-                path="utilityExecutionagency"
-                element={<UtilityExecutionAgency />}
-              />
-              <Route
-                path="utilityRequirementstage"
-                element={<UtilityRequirementStage />}
-              />
-              <Route path="utilityStatus" element={<UtilityStatus />} />
-              <Route path="utilityTypes" element={<UtilityTypes />} />
-              <Route
-                path="utilityShiftingfiletyp"
-                element={<UtilityShiftingFileTyp />}
-              />
-              <Route
-                path="utilityShiftingexecutives"
-                element={<UtilityShiftingExecutives />}
-              />
+							<Route path="/reports/insurance-contractual-letters" element={<InsuranceContractualLetters />} />
+							<Route path="/reports/BG-Contractual-Letters" element={<BGContractualLetters />} />
+							<Route path="/reports/doc-contractual-letters" element={<DateofCompletionLetters />} />
+							<Route path="department" element={<Department />} />
+							<Route path="projectType" element={<ProjectType />} />
+							<Route path="railway" element={<Railway />} />
+							<Route path="documentType" element={<DocumentType />} />
+							<Route path="buildingType" element={<BuildingType />} />
+							<Route path="stationComponents" element={<Components />} />
+							<Route path="formationActivity" element={<FormationActivity />} />
+							<Route path="utility-report" element={<UtilityReport />} />
+							<Route path="rdso-digital-library" element={<RdsoDigitalLibrary />} />
+							<Route path="rdso-revision-monitor" element={<RdsoRevisionMonitor />} />
+
+							<Route
+								path="utilityExecutionagency"
+								element={<UtilityExecutionAgency />}
+							/>
+							<Route
+								path="utilityRequirementstage"
+								element={<UtilityRequirementStage />}
+							/>
+							<Route path="utilityStatus" element={<UtilityStatus />} />
+							<Route path="utilityTypes" element={<UtilityTypes />} />
+							<Route
+								path="utilityShiftingfiletyp"
+								element={<UtilityShiftingFileTyp />}
+							/>
+							<Route
+								path="utilityShiftingexecutives"
+								element={<UtilityShiftingExecutives />}
+							/>
 
 							<Route
 								path="utilityExecutionagency"
@@ -847,26 +850,26 @@ function App() {
 							/>
 
 
-              <Route
-                path="/reports/insurance-contractual-letters"
-                element={<InsuranceContractualLetters />}
-              />
-              <Route
-                path="/reports/BG-Contractual-Letters"
-                element={<BGContractualLetters />}
-              />
-              <Route
-                path="/reports/doc-contractual-letters"
-                element={<DateofCompletionLetters />}
-              />
-              <Route path="department" element={<Department />} />
-              <Route path="projectType" element={<ProjectType />} />
-              <Route path="railway" element={<Railway />} />
-              <Route path="documentType" element={<DocumentType />} />
-              <Route path="buildingType" element={<BuildingType />} />
-              <Route path="stationComponents" element={<Components />} />
-              <Route path="formationActivity" element={<FormationActivity />} />
-              <Route path="utility-report" element={<UtilityReport />} />
+							<Route
+								path="/reports/insurance-contractual-letters"
+								element={<InsuranceContractualLetters />}
+							/>
+							<Route
+								path="/reports/BG-Contractual-Letters"
+								element={<BGContractualLetters />}
+							/>
+							<Route
+								path="/reports/doc-contractual-letters"
+								element={<DateofCompletionLetters />}
+							/>
+							<Route path="department" element={<Department />} />
+							<Route path="projectType" element={<ProjectType />} />
+							<Route path="railway" element={<Railway />} />
+							<Route path="documentType" element={<DocumentType />} />
+							<Route path="buildingType" element={<BuildingType />} />
+							<Route path="stationComponents" element={<Components />} />
+							<Route path="formationActivity" element={<FormationActivity />} />
+							<Route path="utility-report" element={<UtilityReport />} />
 
 							<Route
 								path="/reports/insurance-contractual-letters"
@@ -888,7 +891,6 @@ function App() {
 							<Route path="stationComponents" element={<Components />} />
 							<Route path="formationActivity" element={<FormationActivity />} />
 							<Route path="utility-report" element={<UtilityReport />} />
-					
 
 							<Route path="/rfi-item-form" element={<RfiItem />} />
 							<Route path="/rfi-material-form" element={<RfiMaterial />} />

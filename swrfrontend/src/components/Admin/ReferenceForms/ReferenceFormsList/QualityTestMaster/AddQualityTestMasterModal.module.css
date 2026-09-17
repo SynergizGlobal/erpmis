@@ -1,0 +1,214 @@
+.modalOverlay {
+	position: fixed;
+	inset: 0;
+	z-index: 9999;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 20px;
+	background: rgba(15, 23, 42, 0.58);
+}
+.addModal {
+	width: 900px;
+	max-width: 96vw;
+	max-height: 90vh;
+	display: flex;
+	flex-direction: column;
+	background: var(--white);
+	border: 2px solid var(--primary-blue);
+	box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+	animation: modalOpen 0.18s ease-out;
+}
+.modalHeader {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-shrink: 0;
+	gap: 12px;
+	padding: 11px 16px;
+	background: var(--primary-blue);
+	color: var(--white);
+}
+.modalHeader h3 {
+	margin: 0;
+	color: var(--white);
+	font-size: 16px;
+	font-weight: 700;
+}
+.closeBtn {
+	width: 28px;
+	height: 28px;
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border: none;
+	background: transparent;
+	color: var(--white);
+	font-size: 16px;
+	cursor: pointer;
+}
+.closeBtn:hover {
+	color: var(--railway-red);
+}
+.modalForm {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+.modalBody {
+	min-height: 0;
+	overflow-y: auto;
+}
+.testFields {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 16px;
+	padding: 18px 20px 24px;
+}
+.fieldGroup {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	gap: 6px;
+}
+.materialField {
+	grid-column: 1 / -1;
+	position: relative;
+	z-index: 3;
+}
+.fieldGroup label {
+	color: var(--primary-text);
+	font-size: 12px;
+	font-weight: 700;
+}
+.fieldGroup input:not([type='checkbox']),
+.fieldGroup select {
+	width: 100%;
+	height: 36px;
+	box-sizing: border-box;
+	padding: 0 9px;
+	border: 1px solid var(--borders-inputs);
+	border-radius: 2px;
+	background: var(--white);
+	color: var(--primary-text);
+	font-size: 12px;
+	outline: none;
+}
+.fieldGroup input:not([type='checkbox']):focus,
+.fieldGroup select:focus {
+	border-color: var(--accent-blue);
+	box-shadow: var(--shadows-inputs);
+}
+.materialSelect {
+	font-size: 12px;
+}
+.materialSelect :global(.quality-material__control) {
+	min-height: 36px;
+	border-color: var(--borders-inputs);
+	border-radius: 2px;
+	background: var(--white);
+}
+.materialSelect :global(.quality-material__control--is-focused) {
+	border-color: var(--accent-blue);
+	box-shadow: var(--shadows-inputs);
+}
+.materialSelect :global(.quality-material__input-container) input {
+	height: auto;
+	box-shadow: none;
+}
+.materialSelect :global(.quality-material__multi-value) {
+	background: var(--background);
+}
+.materialSelect :global(.quality-material__multi-value__label),
+.materialSelect :global(.quality-material__input-container) {
+	color: var(--primary-text);
+}
+.materialSelect :global(.quality-material__menu) {
+	z-index: 4;
+	background: var(--white);
+	color: var(--primary-text);
+}
+.materialSelect :global(.quality-material__option--is-focused) {
+	background: var(--table-hover);
+}
+.checkboxWrapper {
+	min-height: 36px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--secondary-text);
+	font-size: 12px;
+}
+.checkboxWrapper input {
+	width: 14px;
+	height: 14px;
+	accent-color: var(--accent-blue);
+	cursor: pointer;
+}
+.modalActions {
+	display: flex;
+	flex-shrink: 0;
+	justify-content: flex-end;
+	gap: 10px;
+	padding: 15px 20px;
+	border-top: 1px solid var(--borders-inputs);
+}
+.modalCancelBtn,
+.modalSaveBtn {
+	min-width: 75px;
+	padding: 7px 15px;
+	border-radius: 3px;
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+}
+.modalCancelBtn {
+	border: 1px solid var(--borders-inputs);
+	background: var(--white);
+	color: var(--secondary-text);
+}
+.modalCancelBtn:hover {
+	background: var(--background);
+}
+.modalSaveBtn {
+	border: 1px solid var(--primary-blue);
+	background: var(--primary-blue);
+	color: var(--white);
+}
+.modalSaveBtn:hover {
+	background: var(--secondary-blue);
+}
+.closeBtn:focus-visible,
+.modalActions button:focus-visible,
+.checkboxWrapper input:focus-visible {
+	outline: 2px solid var(--accent-blue);
+	outline-offset: 2px;
+}
+@keyframes modalOpen {
+	from {
+		opacity: 0;
+		transform: scale(0.97);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+@media (max-width: 800px) {
+	.modalOverlay {
+		padding: 12px;
+	}
+	.addModal {
+		max-height: 94vh;
+	}
+	.testFields {
+		grid-template-columns: 1fr;
+		padding: 16px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.addModal {
+		animation: none;
+	}
+}

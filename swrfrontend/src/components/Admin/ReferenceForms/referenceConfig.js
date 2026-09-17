@@ -9,7 +9,7 @@ export const referenceModules = [
 	"Works",
 	"Quality Inspection",
 	"Safety",
-	"Rfi",
+	"Rfi"
 ];
 
 export const referencePages = {
@@ -31,21 +31,21 @@ export const referencePages = {
 			url: "/swrpmis/contractType",
 		},
 		{
-	   name: "Insurance Type",
-	    url: "/swrpmis/insuranceType",
-			  },
-	{
-	  name: "Revision Status",
-      url: "/swrpmis/revisionStatus",
-			  		  },		  
-   {
-	 name: "Bank Name",
-	url: "/swrpmis/bankName",
-	  },	
+			name: "Insurance Type",
+			url: "/swrpmis/insuranceType",
+		},
+		{
+			name: "Revision Status",
+			url: "/swrpmis/revisionStatus",
+		},
+		{
+			name: "Bank Name",
+			url: "/swrpmis/bankName",
+		},
 		{
 			name: "Contract Executives",
 			url: "/swrpmis/contractExecutives",
-		},	
+		},
 	],
 
 
@@ -94,11 +94,11 @@ export const referencePages = {
 
 	"Execution & Monitoring": [
 		{
-	      name: "StructureType",
-	      url: "/swrpmis/structureType",
-	    },
-	  
-	  ],
+			name: "StructureType",
+			url: "/swrpmis/structureType",
+		},
+
+	],
 
 	"Issues": [
 		{
@@ -163,33 +163,33 @@ export const referencePages = {
 	],
 
 	"Others": [
-	        {
-	        name: "DashBoard Type",
-	        url: "/swrpmis/dashboard-type",
-	      }, 
-		  {
+		{
+			name: "DashBoard Type",
+			url: "/swrpmis/dashboard-type",
+		},
+		{
 			name: "UserType",
-			url: "/swrpmis/user-type",		    
-		  },
-		  {
-		     name: "General Status",
-		  	 url: "/swrpmis/general-status",		    
-		  },
-		  {
-	  	     name: "Execution Status",
-	  	  	 url: "/swrpmis/executionStatus",		    
-	  	  },
-		  /*{
-  		     name: "Module",
-  		     url: "/swrpmis/module",
-  		  },*/ 
-  		  {
-	  	     name: "Yes OR NO",
-	  	  	 url: "/swrpmis/yesOrNoStatus",		    
-	  	  },
-		  
-	    ],
-		
+			url: "/swrpmis/user-type",
+		},
+		{
+			name: "General Status",
+			url: "/swrpmis/general-status",
+		},
+		{
+			name: "Execution Status",
+			url: "/swrpmis/executionStatus",
+		},
+		/*{
+				 name: "Module",
+				 url: "/swrpmis/module",
+			},*/
+		{
+			name: "Yes OR NO",
+			url: "/swrpmis/yesOrNoStatus",
+		},
+
+	],
+
 	"Utility Shifting": [
 		{
 			name: "Utility Category",
@@ -220,8 +220,8 @@ export const referencePages = {
 			url: "/swrpmis/utilityShiftingexecutives"
 		}
 	],
-		"Works": [
-		
+	"Works": [
+
 		{
 			name: "Department",
 			url: "/swrpmis/department",
@@ -256,20 +256,20 @@ export const referencePages = {
 	],
 
 	"Quality Inspection": [
-		
+
 		{
-		  name: "Inspection Items",
-	    	url: "/swrpmis/inspectionitems",
-				},
+			name: "Inspection Items",
+			url: "/swrpmis/inspectionitems",
+		},
 		{
-		  name: "Test Category",
-		  url: "/swrpmis/testCategory",
-						},
-					{
+			name: "Test Category",
+			url: "/swrpmis/testCategory",
+		},
+		{
 			name: "Test Sub-Category",
 			url: "/swrpmis/testSubCategory",
 		},
-	
+
 		{
 			name: "Inspection Type",
 			url: "/swrpmis/inspectionType",
@@ -288,20 +288,24 @@ export const referencePages = {
 			name: "Inspection Material Master",
 			url: "/swrpmis/inspectionmaterialmaster",
 		},
+		{
+			name: "Quality Test Master",
+			url: "/swrpmis/qualityTestMaster",
+		},
 	],
 
-	
+
 	"Safety": [
-		
+
 		{
-		  name: "Safety Category",
-	    	url: "/swrpmis/safetycategory",
-				},
-		{
-		  name: "Safety Impact",
-		  url: "/swrpmis/safetyimpact",
+			name: "Safety Category",
+			url: "/swrpmis/safetycategory",
 		},
-	
+		{
+			name: "Safety Impact",
+			url: "/swrpmis/safetyimpact",
+		},
+
 		{
 			name: "Safety Root Cause",
 			url: "/swrpmis/safetyrootcause",
@@ -312,15 +316,16 @@ export const referencePages = {
 		},
 	],
 	"Rfi": [
-		
+
 		{
-		  name: "Item",
-	    	url: "/swrpmis/rfi-item-form",
-				},
+			name: "Item",
+			url: "/swrpmis/rfi-item-form",
+		},
 		{
-		  name: "Material",
-		  url: "/swrpmis/rfi-material-form",
+			name: "Material",
+			url: "/swrpmis/rfi-material-form",
 		},
 
 	],
+
 };

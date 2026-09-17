@@ -1,0 +1,10 @@
+.container {
+	background: var(--white);
+	border-radius: 8px;
+}
+
+.topActions {
+	display: flex;
+	justify-content: center;
+	margin-bottom: 15px;
+}
