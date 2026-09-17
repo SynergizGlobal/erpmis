@@ -275,6 +275,397 @@
     border: 0;
     cursor: pointer;
 }
+
+/* =========================================================
+   ADD LABEL MODAL
+========================================================= */
+
+.labelModalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: rgba(15, 23, 42, 0.35);
+
+  padding: 20px;
+
+  box-sizing: border-box;
+}
+
+
+/* =========================================================
+   MODAL
+========================================================= */
+
+.labelModal {
+  width: 100%;
+  max-width: 420px;
+
+  background: #ffffff;
+
+  border: 1px solid #e4e9f0;
+
+  border-radius: 12px;
+
+  box-shadow:
+    0 18px 50px rgba(15, 23, 42, 0.18);
+
+  overflow: hidden;
+}
+
+
+/* =========================================================
+   HEADER
+========================================================= */
+
+.labelModalHeader {
+  display: flex;
+
+  align-items: flex-start;
+
+  justify-content: space-between;
+
+  gap: 15px;
+
+  padding: 18px 20px;
+
+  border-bottom: 1px solid #edf1f5;
+}
+
+.labelModalHeader h3 {
+  margin: 0;
+
+  font-size: 16px;
+
+  font-weight: 700;
+
+  color: #172033;
+}
+
+.labelModalHeader p {
+  margin: 5px 0 0;
+
+  font-size: 11px;
+
+  line-height: 1.5;
+
+  color: #7a8798;
+}
+
+
+/* =========================================================
+   CLOSE
+========================================================= */
+
+.labelModalClose {
+  width: 30px;
+  height: 30px;
+
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  border: none;
+
+  border-radius: 6px;
+
+  background: transparent;
+
+  color: #748094;
+
+  cursor: pointer;
+
+  flex-shrink: 0;
+}
+
+.labelModalClose:hover {
+  background: #f2f5f8;
+
+  color: #26364b;
+}
+
+
+/* =========================================================
+   BODY
+========================================================= */
+
+.labelModalBody {
+  padding: 20px;
+}
+
+
+/* =========================================================
+   FIELD
+========================================================= */
+
+.labelField {
+  margin-bottom: 18px;
+}
+
+.labelField:last-child {
+  margin-bottom: 0;
+}
+
+.labelField label {
+  display: block;
+
+  margin-bottom: 7px;
+
+  font-size: 11px;
+
+  font-weight: 700;
+
+  color: #526174;
+}
+
+.labelField input {
+  width: 100%;
+
+  height: 40px;
+
+  padding: 0 11px;
+
+  box-sizing: border-box;
+
+  border: 1px solid #dce3eb;
+
+  border-radius: 6px;
+
+  outline: none;
+
+  background: #ffffff;
+
+  color: #26364b;
+
+  font-size: 12px;
+
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.labelField input::placeholder {
+  color: #a0a9b6;
+}
+
+.labelField input:focus {
+  border-color: #2563a6;
+
+  box-shadow:
+    0 0 0 3px rgba(37, 99, 166, 0.1);
+}
+
+
+/* =========================================================
+   COLOR OPTIONS
+========================================================= */
+
+.colorOptions {
+  display: flex;
+
+  align-items: center;
+
+  flex-wrap: wrap;
+
+  gap: 10px;
+}
+
+.colorOption {
+  width: 28px;
+  height: 28px;
+
+  padding: 0;
+
+  border: 2px solid transparent;
+
+  border-radius: 50%;
+
+  cursor: pointer;
+
+  box-sizing: border-box;
+
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.colorOption:hover {
+  transform: scale(1.08);
+}
+
+.colorOption.selectedColor {
+  border-color: #172033;
+
+  box-shadow:
+    0 0 0 3px #ffffff,
+    0 0 0 5px #172033;
+}
+
+
+/* =========================================================
+   ERROR
+========================================================= */
+
+.labelError {
+  margin-top: 14px;
+
+  padding: 9px 11px;
+
+  border: 1px solid #fecaca;
+
+  border-radius: 6px;
+
+  background: #fff1f2;
+
+  color: #b42318;
+
+  font-size: 11px;
+
+  line-height: 1.4;
+}
+
+
+/* =========================================================
+   FOOTER
+========================================================= */
+
+.labelModalFooter {
+  display: flex;
+
+  justify-content: flex-end;
+
+  align-items: center;
+
+  gap: 8px;
+
+  padding: 14px 20px;
+
+  border-top: 1px solid #edf1f5;
+
+  background: #fafbfd;
+}
+
+
+/* =========================================================
+   CANCEL
+========================================================= */
+
+.labelCancelBtn {
+  height: 34px;
+
+  padding: 0 14px;
+
+  border: 1px solid #dce3eb;
+
+  border-radius: 6px;
+
+  background: #ffffff;
+
+  color: #536175;
+
+  font-size: 11px;
+
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.labelCancelBtn:hover:not(:disabled) {
+  background: #f5f7fa;
+}
+
+
+/* =========================================================
+   ADD
+========================================================= */
+
+.labelAddBtn {
+  height: 34px;
+
+  min-width: 90px;
+
+  padding: 0 15px;
+
+  border: 1px solid #2563a6;
+
+  border-radius: 6px;
+
+  background: #2563a6;
+
+  color: #ffffff;
+
+  font-size: 11px;
+
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.labelAddBtn:hover:not(:disabled) {
+  background: #1d4f83;
+
+  border-color: #1d4f83;
+}
+
+.labelAddBtn:disabled,
+.labelCancelBtn:disabled,
+.labelModalClose:disabled,
+.colorOption:disabled {
+  opacity: 0.5;
+
+  cursor: not-allowed;
+}
+
+
+/* =========================================================
+   NO LABELS
+========================================================= */
+
+.noLabels {
+  padding: 8px 10px;
+
+  color: #98a2b3;
+
+  font-size: 11px;
+
+  font-style: italic;
+}
+
+
+/* =========================================================
+   MOBILE
+========================================================= */
+
+@media (max-width: 600px) {
+
+  .labelModalOverlay {
+    padding: 14px;
+  }
+
+  .labelModal {
+    max-width: 100%;
+  }
+
+  .labelModalHeader {
+    padding: 16px;
+  }
+
+  .labelModalBody {
+    padding: 16px;
+  }
+
+  .labelModalFooter {
+    padding: 12px 16px;
+  }
+
+}
+
 @media(max-width:992px){
 
 .sidebar{

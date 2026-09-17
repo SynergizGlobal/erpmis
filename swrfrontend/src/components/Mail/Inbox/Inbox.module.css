@@ -214,6 +214,7 @@
 .toolbarRight{
     display:flex;
     gap:8px;
+    align-items: center;
 }
 
 .toolButton{
@@ -972,6 +973,370 @@
     color:var(--secondary-text);
     font-size:11px;
     word-break:break-word;
+}
+
+/* =====================================================
+   MAIL SELECTION
+===================================================== */
+
+.mailCheckboxWrapper {
+    position: absolute;
+
+    left: 12px;
+    top: 18px;
+
+    width: 18px;
+    height: 18px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    cursor: pointer;
+
+    z-index: 5;
+}
+
+
+.mailCheckboxWrapper input,
+.selectAllWrapper input {
+    position: absolute;
+
+    opacity: 0;
+
+    width: 1px;
+    height: 1px;
+}
+
+
+.customCheckbox {
+    width: 16px;
+    height: 16px;
+
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    box-sizing: border-box;
+
+    border: 1.5px solid #9ca8b7;
+
+    border-radius: 4px;
+
+    background: #ffffff;
+
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease;
+}
+
+
+.mailCheckboxWrapper input:checked
++ .customCheckbox,
+.selectAllWrapper input:checked
++ .customCheckbox {
+    background: #2563a6;
+
+    border-color: #2563a6;
+}
+
+
+.mailCheckboxWrapper input:checked
++ .customCheckbox::after,
+.selectAllWrapper input:checked
++ .customCheckbox::after {
+    content: "";
+
+    width: 8px;
+    height: 4px;
+
+    border-left: 2px solid #ffffff;
+    border-bottom: 2px solid #ffffff;
+
+    transform: rotate(-45deg);
+
+    margin-top: -2px;
+}
+
+.mailRow {
+    position: relative;
+
+    padding-left: 46px !important;
+}
+
+
+.mailRow.selectedRow {
+    background: #eef5ff;
+}
+
+
+.mailRow.selectedRow:hover {
+    background: #e6f0ff;
+}
+
+.bulkActionWrapper {
+    position: relative;
+
+    display: inline-flex;
+    align-items: center;
+}
+
+
+.bulkMoreButton {
+    position: relative;
+}
+
+
+.bulkActionMenu {
+    position: absolute;
+
+    top: calc(100% + 8px);
+    left: 0;
+
+    width: 210px;
+
+    padding: 6px;
+
+    background: #ffffff;
+
+    border: 1px solid #e1e6ed;
+
+    border-radius: 8px;
+
+    box-shadow:
+        0 8px 24px rgba(15, 23, 42, 0.14);
+
+    z-index: 5000;
+}
+
+
+.bulkActionMenu > button,
+.labelMenuButton {
+    width: 100%;
+
+    min-height: 38px;
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 10px;
+
+    padding: 0 10px;
+
+    border: none;
+
+    border-radius: 6px;
+
+    background: transparent;
+
+    color: #344054;
+
+    font-family: inherit;
+
+    font-size: 12px;
+
+    text-align: left;
+
+    cursor: pointer;
+}
+
+
+.bulkActionMenu > button:hover,
+.labelMenuButton:hover {
+    background: #f3f6fa;
+
+    color: #1d3557;
+}
+
+
+.bulkActionMenu svg {
+    flex-shrink: 0;
+
+    color: #667085;
+}
+
+
+.bulkActionMenu button:hover svg {
+    color: #2563a6;
+}
+
+
+.deleteBulkAction:hover {
+    color: #dc3545 !important;
+
+    background: #fff1f2 !important;
+}
+
+
+.deleteBulkAction:hover svg {
+    color: #dc3545 !important;
+}
+
+.labelMenuWrapper {
+    position: relative;
+}
+
+
+.labelMenuButton {
+    position: relative;
+}
+
+
+.labelArrow {
+    margin-left: auto;
+
+    font-size: 18px;
+
+    line-height: 1;
+
+    color: #8994a5;
+}
+
+
+.labelSubMenu {
+    position: absolute;
+
+    left: calc(100% + 5px);
+    top: -6px;
+
+    width: 180px;
+
+    padding: 6px;
+
+    background: #ffffff;
+
+    border: 1px solid #e1e6ed;
+
+    border-radius: 8px;
+
+    box-shadow:
+        0 8px 24px rgba(15, 23, 42, 0.14);
+
+    z-index: 6000;
+}
+
+
+.labelSubMenuTitle {
+    padding: 8px 10px;
+
+    font-size: 10px;
+
+    font-weight: 700;
+
+    text-transform: uppercase;
+
+    letter-spacing: 0.04em;
+
+    color: #8a96a7;
+
+    border-bottom: 1px solid #edf0f4;
+
+    margin-bottom: 4px;
+}
+
+
+.labelSubMenu button {
+    width: 100%;
+
+    min-height: 34px;
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 9px;
+
+    padding: 0 10px;
+
+    border: none;
+
+    border-radius: 6px;
+
+    background: transparent;
+
+    color: #344054;
+
+    font-family: inherit;
+
+    font-size: 11px;
+
+    text-align: left;
+
+    cursor: pointer;
+}
+
+
+.labelSubMenu button:hover {
+    background: #f3f6fa;
+
+    color: #2563a6;
+}
+
+
+.labelDot {
+    width: 7px;
+    height: 7px;
+
+    flex-shrink: 0;
+
+    border-radius: 50%;
+
+    background: #2563a6;
+}
+
+.selectAllWrapper {
+    position: relative;
+
+    width: 18px;
+    height: 18px;
+
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    cursor: pointer;
+}
+
+
+.selectAllWrapper
+.customCheckbox {
+    width: 16px;
+    height: 16px;
+}
+
+
+.selectAllWrapper input:indeterminate
++ .customCheckbox {
+    background: #2563a6;
+
+    border-color: #2563a6;
+}
+
+
+.selectAllWrapper input:indeterminate
++ .customCheckbox::after {
+    content: "";
+
+    width: 7px;
+    height: 2px;
+
+    background: #ffffff;
+
+    border: none;
+
+    transform: none;
+
+    margin: 0;
+}
+
+.selectedCount {
+    font-size: 11px;
+    color: #667085;
+    margin-left: 4px;
+    white-space: nowrap;
 }
 
 /* ===========================

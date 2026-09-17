@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 
 import {
@@ -12,54 +12,335 @@ import {
   ChevronDown,
   ChevronRight,
   HardDrive,
+  X,
 } from "lucide-react";
 
 import styles from "./MailSidebar.module.css";
+import { API_BASE_URL } from "../../../config.js";
 
 export default function MailSidebar() {
 
   const navigate = useNavigate();
 
-  const [labelsOpen, setLabelsOpen] = useState(false);
+  // =========================================================
+  // LABEL STATE
+  // =========================================================
 
-  /*
-   * Temporary frontend labels.
-   * Later these can come from backend.
-   */
-  const labels = [
-    {
-      name: "Project",
-      color: "#2563eb"
-    },
-    {
-      name: "HR",
-      color: "#8b5cf6"
-    },
-    {
-      name: "Finance",
-      color: "#22c55e"
-    },
-    {
-      name: "Stores",
-      color: "#f59e0b"
-    },
-    {
-      name: "Legal",
-      color: "#ef4444"
-    }
+  const [labelsOpen, setLabelsOpen] = useState(true);
+
+  const [labels, setLabels] = useState([]);
+
+  const [showAddLabel, setShowAddLabel] = useState(false);
+
+  const [labelName, setLabelName] = useState("");
+
+  const [selectedColor, setSelectedColor] =
+    useState("#2563EB");
+
+  const [labelSaving, setLabelSaving] =
+    useState(false);
+
+  const [labelError, setLabelError] =
+    useState("");
+
+  // =========================================================
+  // FRONTEND COLOR OPTIONS
+  // =========================================================
+
+  const colorOptions = [
+    "#2563EB",
+    "#8B5CF6",
+    "#22C55E",
+    "#F59E0B",
+    "#EF4444",
+    "#06B6D4",
+    "#EC4899",
+    "#64748B",
   ];
 
-  /*
-   * Add label
-   */
+  // =========================================================
+  // FETCH LABELS
+  // =========================================================
+
+  const fetchLabels = async () => {
+
+    try {
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/labels`,
+        {
+          method: "GET",
+          credentials: "include",
+          headers: {
+            Accept: "application/json",
+          },
+        }
+      );
+
+      const responseText =
+        await response.text();
+
+      console.log(
+        "LABELS STATUS:",
+        response.status
+      );
+
+      console.log(
+        "LABELS RESPONSE:",
+        responseText
+      );
+
+      if (!response.ok) {
+
+        throw new Error(
+          responseText ||
+          "Failed to load labels"
+        );
+      }
+
+      let data = [];
+
+      if (responseText) {
+
+        try {
+
+          data = JSON.parse(responseText);
+
+        } catch (error) {
+
+          console.error(
+            "Labels JSON parse error:",
+            error
+          );
+
+          throw new Error(
+            "Invalid labels response from backend"
+          );
+        }
+      }
+
+      setLabels(
+        Array.isArray(data)
+          ? data
+          : []
+      );
+
+    } catch (error) {
+
+      console.error(
+        "Failed to fetch labels:",
+        error
+      );
+
+      setLabels([]);
+    }
+  };
+
+  // =========================================================
+  // INITIAL LOAD
+  // =========================================================
+
+  useEffect(() => {
+
+    fetchLabels();
+
+  }, []);
+
+  // =========================================================
+  // OPEN ADD LABEL POPUP
+  // =========================================================
+
   const handleAddLabel = (event) => {
 
-    event.stopPropagation();
+    if (event) {
+      event.stopPropagation();
+    }
 
-    // For now only frontend.
-    // Later open Add Label popup here.
-    console.log("Add new label");
+    setLabelName("");
 
+    setSelectedColor(
+      colorOptions[0]
+    );
+
+    setLabelError("");
+
+    setShowAddLabel(true);
+  };
+
+  // =========================================================
+  // CLOSE ADD LABEL POPUP
+  // =========================================================
+
+  const closeAddLabel = () => {
+
+    if (labelSaving) {
+      return;
+    }
+
+    setShowAddLabel(false);
+
+    setLabelName("");
+
+    setSelectedColor(
+      colorOptions[0]
+    );
+
+    setLabelError("");
+  };
+
+  // =========================================================
+  // SAVE LABEL
+  // =========================================================
+
+  const handleSaveLabel = async () => {
+
+    const name =
+      labelName.trim();
+
+    if (!name) {
+
+      setLabelError(
+        "Please enter a label name."
+      );
+
+      return;
+    }
+
+    // Prevent duplicate labels in frontend
+    const duplicate =
+      labels.some(
+        (label) =>
+          String(label.name || "")
+            .trim()
+            .toLowerCase() ===
+          name.toLowerCase()
+      );
+
+    if (duplicate) {
+
+      setLabelError(
+        "A label with this name already exists."
+      );
+
+      return;
+    }
+
+    try {
+
+      setLabelSaving(true);
+
+      setLabelError("");
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/labels`,
+        {
+          method: "POST",
+
+          credentials: "include",
+
+          headers: {
+            "Content-Type":
+              "application/json",
+
+            Accept:
+              "application/json",
+          },
+
+          body: JSON.stringify({
+            name: name,
+            color: selectedColor,
+          }),
+        }
+      );
+
+      const responseText =
+        await response.text();
+
+      console.log(
+        "CREATE LABEL STATUS:",
+        response.status
+      );
+
+      console.log(
+        "CREATE LABEL RESPONSE:",
+        responseText
+      );
+
+      if (!response.ok) {
+
+        let errorMessage =
+          "Failed to create label.";
+
+        if (responseText) {
+
+          try {
+
+            const result =
+              JSON.parse(responseText);
+
+            errorMessage =
+              result?.message ||
+              result?.error ||
+              errorMessage;
+
+          } catch {
+            errorMessage =
+              responseText;
+          }
+        }
+
+        throw new Error(
+          errorMessage
+        );
+      }
+
+      // Close popup
+      setShowAddLabel(false);
+
+      setLabelName("");
+
+      setSelectedColor(
+        colorOptions[0]
+      );
+
+      // Reload labels from database
+      await fetchLabels();
+
+    } catch (error) {
+
+      console.error(
+        "Create label error:",
+        error
+      );
+
+      setLabelError(
+        error?.message ||
+        "Failed to create label."
+      );
+
+    } finally {
+
+      setLabelSaving(false);
+    }
+  };
+
+  // =========================================================
+  // ENTER KEY
+  // =========================================================
+
+  const handleLabelKeyDown = (event) => {
+
+    if (event.key === "Enter") {
+
+      event.preventDefault();
+
+      handleSaveLabel();
+    }
+
+    if (event.key === "Escape") {
+
+      closeAddLabel();
+    }
   };
 
   return (
@@ -104,7 +385,9 @@ export default function MailSidebar() {
           to="/mail/inbox"
           className={({ isActive }) =>
             `${styles.menuItem} ${
-              isActive ? styles.active : ""
+              isActive
+                ? styles.active
+                : ""
             }`
           }
         >
@@ -132,7 +415,9 @@ export default function MailSidebar() {
           to="/mail/sentmail"
           className={({ isActive }) =>
             `${styles.menuItem} ${
-              isActive ? styles.active : ""
+              isActive
+                ? styles.active
+                : ""
             }`
           }
         >
@@ -156,7 +441,9 @@ export default function MailSidebar() {
           to="/mail/drafts"
           className={({ isActive }) =>
             `${styles.menuItem} ${
-              isActive ? styles.active : ""
+              isActive
+                ? styles.active
+                : ""
             }`
           }
         >
@@ -184,7 +471,9 @@ export default function MailSidebar() {
           to="/mail/trash"
           className={({ isActive }) =>
             `${styles.menuItem} ${
-              isActive ? styles.active : ""
+              isActive
+                ? styles.active
+                : ""
             }`
           }
         >
@@ -208,7 +497,9 @@ export default function MailSidebar() {
           to="/mail/important"
           className={({ isActive }) =>
             `${styles.menuItem} ${
-              isActive ? styles.active : ""
+              isActive
+                ? styles.active
+                : ""
             }`
           }
         >
@@ -227,7 +518,8 @@ export default function MailSidebar() {
 
       </div>
 
-       <div className={styles.divider} />
+
+      <div className={styles.divider} />
 
 
       {/* =====================================================
@@ -266,7 +558,6 @@ export default function MailSidebar() {
       </div>
 
 
-
       <div className={styles.divider} />
 
 
@@ -280,12 +571,13 @@ export default function MailSidebar() {
           VIEWS
         </div>
 
-
         <NavLink
           to="/mail/flagged"
           className={({ isActive }) =>
             `${styles.menuItem} ${
-              isActive ? styles.active : ""
+              isActive
+                ? styles.active
+                : ""
             }`
           }
         >
@@ -322,7 +614,9 @@ export default function MailSidebar() {
             type="button"
             className={styles.labelHeaderLeft}
             onClick={() =>
-              setLabelsOpen(prev => !prev)
+              setLabelsOpen(
+                previous => !previous
+              )
             }
           >
 
@@ -346,6 +640,7 @@ export default function MailSidebar() {
             className={styles.addBtn}
             onClick={handleAddLabel}
             aria-label="Add label"
+            title="Add label"
           >
 
             <Plus size={15} />
@@ -356,49 +651,282 @@ export default function MailSidebar() {
 
 
         {/* =================================================
-            LABEL LIST
+            DYNAMIC LABEL LIST
         ================================================= */}
 
         {labelsOpen && (
 
           <div className={styles.labelsList}>
 
-            {labels.map(label => (
+            {labels.length === 0 ? (
 
-              <NavLink
-                key={label.name}
-                to={`/mail/label/${encodeURIComponent(
-                  label.name
-                )}`}
-                className={({ isActive }) =>
-                  `${styles.labelItem} ${
-                    isActive
-                      ? styles.labelActive
-                      : ""
-                  }`
-                }
-              >
+              <div className={styles.noLabels}>
+                No labels yet
+              </div>
 
-                <span
-                  className={styles.dot}
-                  style={{
-                    backgroundColor: label.color
-                  }}
-                />
+            ) : (
 
-                <span>
-                  {label.name}
-                </span>
+              labels.map((label) => (
 
-              </NavLink>
+                <NavLink
+                  key={label.id}
+                  to={`/mail/label/${encodeURIComponent(
+                    label.name
+                  )}`}
+                  className={({ isActive }) =>
+                    `${styles.labelItem} ${
+                      isActive
+                        ? styles.labelActive
+                        : ""
+                    }`
+                  }
+                >
 
-            ))}
+                  <span
+                    className={styles.dot}
+                    style={{
+                      backgroundColor:
+                        label.color ||
+                        "#2563EB",
+                    }}
+                  />
+
+                  <span>
+                    {label.name}
+                  </span>
+
+                </NavLink>
+
+              ))
+
+            )}
 
           </div>
 
         )}
 
       </div>
+
+
+      {/* =====================================================
+          ADD LABEL MODAL
+      ===================================================== */}
+
+      {showAddLabel && (
+
+        <div
+          className={styles.labelModalOverlay}
+          onMouseDown={(event) => {
+
+            if (
+              event.target ===
+              event.currentTarget
+            ) {
+              closeAddLabel();
+            }
+
+          }}
+        >
+
+          <div
+            className={styles.labelModal}
+            onMouseDown={(event) =>
+              event.stopPropagation()
+            }
+          >
+
+            {/* HEADER */}
+
+            <div
+              className={
+                styles.labelModalHeader
+              }
+            >
+
+              <div>
+
+                <h3>
+                  Add Label
+                </h3>
+
+                <p>
+                  Create a label for organizing mails.
+                </p>
+
+              </div>
+
+              <button
+                type="button"
+                className={
+                  styles.labelModalClose
+                }
+                onClick={closeAddLabel}
+                disabled={labelSaving}
+              >
+
+                <X size={18} />
+
+              </button>
+
+            </div>
+
+
+            {/* BODY */}
+
+            <div
+              className={
+                styles.labelModalBody
+              }
+            >
+
+              {/* LABEL NAME */}
+
+              <div
+                className={
+                  styles.labelField
+                }
+              >
+
+                <label>
+                  Label Name
+                </label>
+
+                <input
+                  type="text"
+                  value={labelName}
+                  onChange={(event) =>
+                    setLabelName(
+                      event.target.value
+                    )
+                  }
+                  onKeyDown={
+                    handleLabelKeyDown
+                  }
+                  placeholder="Enter label name"
+                  maxLength={100}
+                  autoFocus
+                  disabled={labelSaving}
+                />
+
+              </div>
+
+
+              {/* COLOR */}
+
+              <div
+                className={
+                  styles.labelField
+                }
+              >
+
+                <label>
+                  Label Color
+                </label>
+
+                <div
+                  className={
+                    styles.colorOptions
+                  }
+                >
+
+                  {colorOptions.map(
+                    (color) => (
+
+                      <button
+                        key={color}
+                        type="button"
+                        className={`
+                          ${styles.colorOption}
+                          ${
+                            selectedColor ===
+                            color
+                              ? styles.selectedColor
+                              : ""
+                          }
+                        `}
+                        style={{
+                          backgroundColor:
+                            color,
+                        }}
+                        onClick={() =>
+                          setSelectedColor(
+                            color
+                          )
+                        }
+                        aria-label={`Select ${color}`}
+                        title={color}
+                        disabled={labelSaving}
+                      />
+
+                    )
+                  )}
+
+                </div>
+
+              </div>
+
+
+              {/* ERROR */}
+
+              {labelError && (
+
+                <div
+                  className={
+                    styles.labelError
+                  }
+                >
+                  {labelError}
+                </div>
+
+              )}
+
+            </div>
+
+
+            {/* FOOTER */}
+
+            <div
+              className={
+                styles.labelModalFooter
+              }
+            >
+
+              <button
+                type="button"
+                className={
+                  styles.labelCancelBtn
+                }
+                onClick={closeAddLabel}
+                disabled={labelSaving}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                className={
+                  styles.labelAddBtn
+                }
+                onClick={handleSaveLabel}
+                disabled={
+                  labelSaving ||
+                  !labelName.trim()
+                }
+              >
+
+                {labelSaving
+                  ? "Adding..."
+                  : "Add Label"}
+
+              </button>
+
+            </div>
+
+          </div>
+
+        </div>
+
+      )}
 
     </aside>
 

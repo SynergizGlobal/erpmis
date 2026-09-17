@@ -465,20 +465,22 @@ export default function MailLabel() {
 			return [];
 		}
 
-		if (Array.isArray(mail.attachments)) {
-			return mail.attachments;
-		}
+		const possibleAttachments = [
+			mail.attachments,
+			mail.mailAttachments,
+			mail.mailAttachment,
+			mail.mail?.attachments,
+			mail.mail?.mailAttachments,
+			mail.mailEntity?.attachments,
+			mail.mailEntity?.mailAttachments,
+			mail.mailData?.attachments,
+			mail.mailData?.mailAttachments,
+		];
 
-		if (Array.isArray(mail.mail?.attachments)) {
-			return mail.mail.attachments;
-		}
-
-		if (Array.isArray(mail.mailEntity?.attachments)) {
-			return mail.mailEntity.attachments;
-		}
-
-		if (Array.isArray(mail.mailData?.attachments)) {
-			return mail.mailData.attachments;
+		for (const value of possibleAttachments) {
+			if (Array.isArray(value) && value.length > 0) {
+				return value;
+			}
 		}
 
 		return [];
@@ -831,7 +833,7 @@ export default function MailLabel() {
 			setError("");
 
 			const labelUrl =
-				`${API_BASE_URL}/api/mail/label/` +
+				`${API_BASE_URL}/api/labels/label/` +
 				encodeURIComponent(label);
 
 			console.log("=================================");
@@ -1192,27 +1194,69 @@ export default function MailLabel() {
 				);
 
 				if (details) {
+
 					const normalizedDetails =
 						normalizeMail(details);
 
-					setSelectedMail(
-						(previous) => {
-							if (!previous) {
-								return normalizedDetails;
-							}
-
-							return {
-								...previous,
-								...normalizedDetails,
-
-								// IMPORTANT:
-								// Do not lose thread messages
-								messages:
-									previous.messages ||
-									[normalizedDetails],
-							};
+					setSelectedMail((previous) => {
+						if (!previous) {
+							return normalizedDetails;
 						}
-					);
+
+						const previousMessages =
+							Array.isArray(previous.messages)
+								? previous.messages
+								: [previous];
+
+						const detailId = String(
+							getMailId(normalizedDetails)
+						);
+
+						const updatedMessages =
+							previousMessages.map((message) => {
+								const messageId = String(
+									getMailId(message)
+								);
+
+								if (messageId === detailId) {
+									return {
+										...message,
+										...normalizedDetails,
+
+										// Make sure detailed attachments
+										// are used for this message.
+										attachments:
+											normalizedDetails.attachments?.length
+												? normalizedDetails.attachments
+												: message.attachments,
+									};
+								}
+
+								return message;
+							});
+
+						// If the detailed message was not already
+						// inside the thread, add it.
+						const exists = updatedMessages.some(
+							(message) =>
+								String(getMailId(message)) === detailId
+						);
+
+						if (!exists) {
+							updatedMessages.push(
+								normalizedDetails
+							);
+						}
+
+						return {
+							...previous,
+							...normalizedDetails,
+
+							// Keep the full conversation, but replace
+							// the detailed message with its complete data.
+							messages: updatedMessages,
+						};
+					});
 				}
 			}
 		} catch (err) {
@@ -2476,8 +2520,7 @@ export default function MailLabel() {
 
 						<div
 							className={
-								styles.conversationContainer ||
-								styles.mailBody
+								styles.conversationContainer
 							}
 						>
 							{(Array.isArray(
@@ -2536,8 +2579,7 @@ export default function MailLabel() {
 										<div
 											key={`${messageId}-${index}`}
 											className={
-												styles.conversationMessage ||
-												styles.mailBody
+												styles.conversationMessage
 											}
 										>
 											{/* MESSAGE HEADER */}

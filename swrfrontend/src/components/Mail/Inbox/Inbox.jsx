@@ -49,6 +49,35 @@ export default function Inbox() {
 
 	const [actionMailId, setActionMailId] = useState(null);
 
+	const [selectedMailIds, setSelectedMailIds] = useState([]);
+		const [showBulkMenu, setShowBulkMenu] = useState(false);
+		const [showLabelMenu, setShowLabelMenu] = useState(false);
+		const [selectedLabel, setSelectedLabel] = useState(null);
+		const [labels, setLabels] = useState([]);
+	
+		const fetchLabels = async () => {
+			try {
+				const response = await fetch(
+					`${API_BASE_URL}/api/labels`
+				);
+	
+				if (!response.ok) {
+					throw new Error("Failed to load labels");
+				}
+	
+				const data = await response.json();
+	
+				setLabels(Array.isArray(data) ? data : []);
+			} catch (error) {
+				console.error("Failed to fetch labels:", error);
+				setLabels([]);
+			}
+		};
+	
+		useEffect(() => {
+			fetchLabels();
+		}, []);
+
 	// =========================================================
 	// GET LOGGED-IN USER
 	// =========================================================
@@ -284,6 +313,83 @@ export default function Inbox() {
 			);
 		}
 	};
+
+	const handleBulkDelete = async () => {
+		if (selectedMailIds.length === 0) return;
+
+		const confirmed = window.confirm(
+			`Move ${selectedMailIds.length} selected mail${
+				selectedMailIds.length > 1 ? "s" : ""
+			} to Trash?`
+		);
+
+		if (!confirmed) return;
+
+		const selectedMails = filteredMails.filter((mail) =>
+			selectedMailIds.some(
+				(id) => String(id) === String(mail.id)
+			)
+		);
+
+		for (const mail of selectedMails) {
+			await handleDeleteMail(mail);
+		}
+
+		clearSelection();
+	};
+
+	// =========================================================
+	// MAIL SELECTION
+	// =========================================================
+
+	const toggleMailSelection = (mailId, event) => {
+		event.stopPropagation();
+
+		setSelectedMailIds((previous) => {
+			const id = String(mailId);
+
+			if (previous.some((item) => String(item) === id)) {
+				return previous.filter(
+					(item) => String(item) !== id
+				);
+			}
+
+			return [...previous, mailId];
+		});
+	};
+
+
+	const isMailSelected = (mailId) => {
+		return selectedMailIds.some(
+			(id) => String(id) === String(mailId)
+		);
+	};
+
+
+	const toggleSelectAll = (event) => {
+		event.stopPropagation();
+
+		if (
+			selectedMailIds.length === filteredMails.length &&
+			filteredMails.length > 0
+		) {
+			setSelectedMailIds([]);
+			setShowBulkMenu(false);
+			setShowLabelMenu(false);
+			return;
+		}
+
+		setSelectedMailIds(
+			filteredMails.map((mail) => mail.id)
+		);
+	};
+
+
+	const clearSelection = () => {
+		setSelectedMailIds([]);
+		setShowBulkMenu(false);
+		setShowLabelMenu(false);
+	};
 	// =========================================================
 	// TOGGLE STAR
 	// =========================================================
@@ -438,6 +544,137 @@ export default function Inbox() {
 			);
 		}
 	};
+
+	const handleBulkMarkImportant = async () => {
+			if (selectedMailIds.length === 0) return;
+	
+			const selectedMails = filteredMails.filter((mail) =>
+				selectedMailIds.some(
+					(id) => String(id) === String(mail.id)
+				)
+			);
+	
+			for (const mail of selectedMails) {
+				if (!mail.starred) {
+					await handleToggleImportant(mail, {
+						stopPropagation: () => {},
+					});
+				}
+			}
+	
+			clearSelection();
+	
+			await fetchInbox();
+		};
+	
+		const handleBulkMarkAsUnread = async () => {
+			if (selectedMailIds.length === 0) return;
+	
+			alert(
+				"Mark as unread requires the backend unread API."
+			);
+		};
+	
+		const handleAddLabel = async (label) => {
+	
+			if (!label?.id) {
+				console.error(
+					"Label ID missing:",
+					label
+				);
+	
+				return;
+			}
+	
+			if (
+				!selectedMailIds ||
+				selectedMailIds.length === 0
+			) {
+				return;
+			}
+	
+			try {
+	
+				setSelectedLabel(label);
+	
+	
+				// =====================================================
+				// ADD LABEL TO EACH SELECTED MAIL
+				// =====================================================
+	
+				for (const mailId of selectedMailIds) {
+	
+					const response = await fetch(
+						`${API_BASE_URL}/api/labels/mail`,
+						{
+							method: "POST",
+	
+							credentials: "include",
+	
+							headers: {
+								"Content-Type":
+									"application/json",
+	
+								Accept:
+									"application/json",
+							},
+	
+							body: JSON.stringify({
+								mailId:
+									Number(mailId),
+	
+								labelId:
+									Number(label.id),
+							}),
+						}
+					);
+	
+	
+					const responseText =
+						await response.text();
+	
+	
+					if (!response.ok) {
+	
+						throw new Error(
+							responseText ||
+							`Failed to add label to mail ${mailId}`
+						);
+					}
+				}
+	
+	
+				// =====================================================
+				// SUCCESS
+				// =====================================================
+	
+				setShowLabelMenu(false);
+	
+				setShowBulkMenu(false);
+	
+	
+				// Clear selection
+				setSelectedMailIds([]);
+	
+	
+				// Refresh labels
+				await fetchLabels();
+	
+	
+				alert(
+					`"${label.name}" label added successfully.`
+				);
+	
+	
+			} catch (error) {
+	
+				alert(
+					error?.message ||
+					"Failed to add label."
+				);
+			}
+		};
+
 	const closeActionComposer = () => {
 		setActionMode(null);
 
@@ -1786,6 +2023,32 @@ export default function Inbox() {
 
 		prepareQuotedMail(latestMessage);
 	};
+
+	const handleBulkMarkAsRead = async () => {
+		if (selectedMailIds.length === 0) return;
+
+		const selectedMails = filteredMails.filter((mail) =>
+			selectedMailIds.some(
+				(id) => String(id) === String(mail.id)
+			)
+		);
+
+		for (const mail of selectedMails) {
+			if (mail.messages?.length > 0) {
+				for (const threadMail of mail.messages) {
+					if (threadMail.unread) {
+						await markAsRead(threadMail);
+					}
+				}
+			} else if (mail.unread) {
+				await markAsRead(mail);
+			}
+		}
+
+		clearSelection();
+
+		await fetchInbox();
+	};
 	// =========================================================
 	// FORWARD
 	// =========================================================
@@ -2012,9 +2275,41 @@ export default function Inbox() {
 
 				<div className={styles.toolbar}>
 					<div className={styles.toolbarLeft}>
+						
+						{/* SELECT ALL */}
+
+						<label
+							className={styles.selectAllWrapper}
+							onClick={(event) => event.stopPropagation()}
+						>
+							<input
+								type="checkbox"
+								checked={
+									filteredMails.length > 0 &&
+									selectedMailIds.length === filteredMails.length
+								}
+								ref={(element) => {
+									if (element) {
+										element.indeterminate =
+											selectedMailIds.length > 0 &&
+											selectedMailIds.length <
+												filteredMails.length;
+									}
+								}}
+								onChange={toggleSelectAll}
+							/>
+
+							<span className={styles.customCheckbox}></span>
+						</label>
+
+
+						{/* REFRESH */}
 						<button
 							className={styles.toolButton}
-							onClick={fetchInbox}
+							onClick={() => {
+								clearSelection();
+								fetchInbox();
+							}}
 							title="Refresh"
 						>
 							<RefreshCw size={17} />
@@ -2040,16 +2335,227 @@ export default function Inbox() {
 						>
 							<Trash2 size={17} />
 						</button>
-					</div>
+					{/* =================================================
+						THREE DOTS - ONLY WHEN MAIL IS SELECTED
+					================================================== */}
 
-					<div className={styles.toolbarRight}>
+					{selectedMailIds.length > 0 && (
+					<>
+
+						<div className={styles.bulkActionWrapper}>
+
+							<button
+								type="button"
+								className={`${styles.toolButton} ${styles.bulkMoreButton}`}
+								title="More"
+								onClick={async () => {
+
+									const nextState = !showBulkMenu;
+
+									setShowBulkMenu(nextState);
+
+									setShowLabelMenu(false);
+
+									if (nextState) {
+										await fetchLabels();
+									}
+
+								}}
+							>
+								<MoreVertical size={18} />
+							</button>
+
+
+							{/* =================================================
+								BULK ACTION MENU
+							================================================= */}
+
+							{showBulkMenu && (
+
+								<div
+									className={styles.bulkActionMenu}
+									onClick={(event) =>
+										event.stopPropagation()
+									}
+								>
+
+									{/* MARK AS READ */}
+
+									<button
+										type="button"
+										onClick={handleBulkMarkAsRead}
+									>
+										<MailOpen size={16} />
+
+										<span>
+											Mark as read
+										</span>
+									</button>
+
+
+									{/* MARK AS UNREAD */}
+
+									<button
+										type="button"
+										onClick={
+											handleBulkMarkAsUnread
+										}
+									>
+										<MailOpen size={16} />
+
+										<span>
+											Mark as unread
+										</span>
+									</button>
+
+
+									{/* =================================================
+										ADD TO LABEL
+									================================================== */}
+
+									<div
+										className={styles.labelMenuWrapper}
+										onMouseEnter={async () => {
+											await fetchLabels();
+											setShowLabelMenu(true);
+										}}
+										onMouseLeave={() => {
+											setShowLabelMenu(false);
+										}}
+									>
+
+										<button
+											type="button"
+											className={
+												styles.labelMenuButton
+											}
+										>
+											<span
+												className={
+													styles.labelIcon
+												}
+											>
+												#
+											</span>
+
+											<span>
+												Add to label
+											</span>
+
+											<span
+												className={
+													styles.labelArrow
+												}
+											>
+												›
+											</span>
+										</button>
+
+
+										{/* LABEL SUBMENU */}
+
+										{showLabelMenu && (
+
+											<div
+												className={
+													styles.labelSubMenu
+												}
+											>
+
+												<div
+													className={
+														styles.labelSubMenuTitle
+													}
+												>
+													Labels
+												</div>
+
+												{labels.map(
+													(label) => (
+
+														<button
+															key={label.id}
+															type="button"
+															onClick={() => handleAddLabel(label)}
+														>
+															<span 
+															className={styles.labelDot} 
+															style={{
+																backgroundColor: label.color || "#2563EB"
+															}}
+															/>
+															{label.name}
+														</button>
+
+													)
+												)}
+
+											</div>
+
+										)}
+
+									</div>
+
+
+									{/* DELETE */}
+
+									<button
+										type="button"
+										className={
+											styles.deleteBulkAction
+										}
+										onClick={handleBulkDelete}
+									>
+										<Trash2 size={16} />
+
+										<span>
+											Delete
+										</span>
+									</button>
+
+
+									{/* MARK IMPORTANT */}
+
+									<button
+										type="button"
+										onClick={
+											handleBulkMarkImportant
+										}
+									>
+										<Star size={16} />
+
+										<span>
+											Mark as important
+										</span>
+									</button>
+
+								</div>
+
+							)}
+
+						</div>
+						<span className={styles.selectedCount}>
+							{selectedMailIds.length} selected
+						</span>
+					</>
+					)}
+
+				</div>
+
+
+				{/* RIGHT TOOLBAR */}
+
+				<div className={styles.toolbarRight}>
+				
 						<button
 							className={styles.toolButton}
 							title="Filter"
 						>
 							<Filter size={17} />
 						</button>
+
 					</div>
+
 				</div>
 
 				{/* HEADER */}
@@ -2176,6 +2682,23 @@ export default function Inbox() {
 										)
 									}
 								>
+
+									{/* CHECKBOX */}
+									
+									<label className={styles.mailCheckboxWrapper} onClick={(event) => event.stopPropagation()}>
+										<input
+											type="checkbox"
+											checked={isMailSelected(mail.id)}
+											onChange={(event) =>
+												toggleMailSelection(
+													mail.id,
+													event
+												)
+											}
+										/>
+
+										<span className={styles.customCheckbox}></span>
+									</label>
 									{/* TOP */}
 
 									<div

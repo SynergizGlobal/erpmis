@@ -1,53 +1,203 @@
-.container {
-  background-color: #f9f9f9;
-  border-radius: 8px;
-}
-.container {
-  width: 100%;
-  min-height: 100%;
+/* =========================================================
+   LABEL MAIL PAGE
+========================================================= */
 
-  padding: 28px 32px;
-
-  box-sizing: border-box;
+.container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    background: var(--white);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
 
 
 /* =========================================================
-   HEADER
+   LABEL HEADER
 ========================================================= */
 
 .header {
-  margin-bottom: 24px;
+    width: 100%;
+    padding: 24px 28px 18px;
+    box-sizing: border-box;
+
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+
+    background: var(--white);
+    border-bottom: 1px solid var(--table-borders);
 }
 
 .eyebrow {
-  display: block;
+    display: block;
+    margin-bottom: 5px;
 
-  font-size: 11px;
+    color: var(--secondary-text);
+    font-size: 10px;
+    font-weight: 700;
 
-  font-weight: 700;
-
-  color: #64748b;
-
-  letter-spacing: 1px;
-
-  margin-bottom: 5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
 }
 
 .header h1 {
-  margin: 0;
+    margin: 0;
 
-  font-size: 25px;
-
-  color: #0f172a;
+    color: var(--primary-text);
+    font-size: 24px;
+    line-height: 1.2;
+    font-weight: 700;
 }
 
 .header p {
-  margin: 5px 0 0;
+    margin: 6px 0 0;
 
-  color: #64748b;
+    color: var(--secondary-text);
+    font-size: 12px;
+}
 
-  font-size: 13px;
+.count {
+    flex-shrink: 0;
+
+    padding: 7px 12px;
+
+    border: 1px solid var(--borders-inputs);
+    border-radius: 7px;
+
+    background: var(--background);
+    color: var(--secondary-text);
+
+    font-size: 11px;
+    font-weight: 600;
+}
+
+
+/* =========================================================
+   TOOLBAR
+========================================================= */
+
+.toolbar {
+    width: 100%;
+    min-height: 68px;
+
+    padding: 12px 28px;
+
+    box-sizing: border-box;
+
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    background: var(--background);
+    border-bottom: 1px solid var(--table-borders);
+}
+
+.searchBox {
+    position: relative;
+
+    flex: 1;
+    max-width: 520px;
+
+    height: 40px;
+
+    display: flex;
+    align-items: center;
+
+    box-sizing: border-box;
+
+    border: 1px solid var(--borders-inputs);
+    border-radius: 8px;
+
+    background: var(--white);
+
+    transition: .2s ease;
+}
+
+.searchBox:focus-within {
+    border-color: var(--accent-blue);
+    box-shadow: var(--shadows-inputs);
+}
+
+.searchBox svg {
+    margin-left: 13px;
+    flex-shrink: 0;
+    color: var(--secondary-text);
+}
+
+.searchBox input {
+    width: 100%;
+    height: 100%;
+
+    padding: 0 14px 0 9px;
+
+    border: none;
+    outline: none;
+
+    background: transparent;
+
+    color: var(--primary-text);
+
+    font-family: inherit;
+    font-size: 12px;
+}
+
+.searchBox input::placeholder {
+    color: #98a2b3;
+}
+
+.refreshButton {
+    width: 40px;
+    height: 40px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0;
+
+    border: 1px solid var(--borders-inputs);
+    border-radius: 8px;
+
+    background: var(--white);
+    color: var(--secondary-text);
+
+    cursor: pointer;
+
+    transition: .2s ease;
+}
+
+.refreshButton:hover {
+    color: var(--accent-blue);
+    border-color: var(--accent-blue);
+    background: #f5f9ff;
+}
+
+.refreshButton:active {
+    transform: translateY(1px);
+}
+
+
+/* =========================================================
+   ERROR
+========================================================= */
+
+.error {
+    margin: 12px 28px;
+
+    padding: 10px 14px;
+
+    border: 1px solid #fecaca;
+    border-radius: 7px;
+
+    background: #fff1f2;
+    color: #b42318;
+
+    font-size: 12px;
 }
 
 
@@ -56,15 +206,28 @@
 ========================================================= */
 
 .mailList {
-  width: 100%;
+    flex: 1;
+    min-height: 0;
 
-  border: 1px solid #e2e8f0;
+    width: 100%;
 
-  border-radius: 10px;
+    overflow-y: auto;
+    overflow-x: hidden;
 
-  overflow: hidden;
+    background: var(--white);
+}
 
-  background: white;
+.mailList::-webkit-scrollbar {
+    width: 7px;
+}
+
+.mailList::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.mailList::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 10px;
 }
 
 
@@ -73,83 +236,138 @@
 ========================================================= */
 
 .mailRow {
-  min-height: 58px;
+    width: 100%;
+    min-height: 76px;
 
-  display: grid;
+    box-sizing: border-box;
 
-  grid-template-columns:
-    250px
-    1fr
-    190px
-    40px;
+    padding: 13px 28px;
 
-  align-items: center;
+    display: grid;
+    grid-template-columns: 28px minmax(250px, 1fr) 170px 90px 42px;
+    align-items: center;
+    gap: 14px;
 
-  gap: 18px;
+    border-bottom: 1px solid var(--table-borders);
 
-  padding: 0 18px;
+    background: var(--white);
 
-  border-bottom: 1px solid #e5e7eb;
+    cursor: pointer;
 
-  font-size: 13px;
-
-  color: #334155;
-
-  transition:
-    background 0.15s ease;
+    transition:
+        background .15s ease,
+        box-shadow .15s ease;
 }
 
-.mailRow:last-child {
-  border-bottom: none;
+.mailRow:nth-child(even) {
+    background: #fbfcfe;
 }
 
 .mailRow:hover {
-  background: #f8fafc;
+    background: #f5f9ff;
 }
 
 
 /* =========================================================
-   UNREAD
+   MAIL ICON
 ========================================================= */
 
-.unread {
-  font-weight: 600;
+.mailIcon {
+    width: 30px;
+    height: 30px;
 
-  background: #fbfdff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 7px;
+
+    background: #eef5ff;
+    color: var(--accent-blue);
 }
 
 
 /* =========================================================
-   FROM
+   MAIL INFORMATION
 ========================================================= */
 
-.from {
-  display: flex;
+.mailInfo {
+    min-width: 0;
 
-  align-items: center;
-
-  gap: 9px;
-
-  color: #334155;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
 }
 
-.from svg {
-  color: #64748b;
+.mailInfo strong {
+    overflow: hidden;
 
-  flex-shrink: 0;
+    color: var(--primary-text);
+
+    font-size: 12px;
+    font-weight: 700;
+
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.mailInfo small {
+    overflow: hidden;
+
+    color: var(--secondary-text);
+
+    font-size: 10px;
+
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.mailInfo > span {
+    overflow: hidden;
+
+    color: var(--primary-text);
+
+    font-size: 12px;
+    font-weight: 600;
+
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 
 /* =========================================================
-   SUBJECT
+   TAGS
 ========================================================= */
 
-.subject {
-  overflow: hidden;
+.tags {
+    display: flex;
+    align-items: center;
+    gap: 5px;
 
-  white-space: nowrap;
+    margin-top: 3px;
 
-  text-overflow: ellipsis;
+    overflow: hidden;
+}
+
+.tag {
+    display: inline-flex;
+    align-items: center;
+
+    max-width: 110px;
+
+    padding: 3px 8px;
+
+    border-radius: 999px;
+
+    background: #eef5ff;
+    color: var(--accent-blue);
+
+    font-size: 9px;
+    font-weight: 600;
+
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 
@@ -157,97 +375,1219 @@
    DATE
 ========================================================= */
 
-.date {
-  color: #64748b;
+.mailDate {
+    color: var(--secondary-text);
 
-  font-size: 12px;
+    font-size: 11px;
+    line-height: 1.4;
+
+    text-align: left;
 }
 
 
 /* =========================================================
-   ATTACHMENT
+   STATUS
 ========================================================= */
 
-/*.attachment {
-  display: flex;
+.status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 
-  justify-content: center;
+    min-width: 60px;
 
-  color: #94a3b8;
-  
-  
-}*/
+    padding: 5px 8px;
+
+    border-radius: 5px;
+
+    background: #eef7f1;
+    color: #258a4a;
+
+    font-size: 9px;
+    font-weight: 600;
+}
 
 
-.attachment {
+/* =========================================================
+   STAR
+========================================================= */
+
+.starButton {
+    width: 30px;
+    height: 30px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0;
+
+    border: none;
+    border-radius: 6px;
+
+    background: transparent;
+
+    color: #8994a5;
+
+    cursor: pointer;
+}
+
+.starButton:hover {
+    background: #f1f4f8;
+    color: #e4a11b;
+}
+
+
+/* =========================================================
+   EMPTY STATE
+========================================================= */
+
+.empty {
+    min-height: 360px;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    padding: 40px 20px;
+
+    text-align: center;
+}
+
+.emptyIcon {
+    width: 64px;
+    height: 64px;
+
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
-    border: 1px solid #ddd;
+    justify-content: center;
+
+    margin-bottom: 15px;
+
+    border-radius: 50%;
+
+    background: #f2f6fb;
+    color: #94a7bd;
+}
+
+.empty h2 {
+    margin: 0;
+
+    color: var(--primary-text);
+
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.empty p {
+    max-width: 420px;
+
+    margin: 7px 0 0;
+
+    color: #91a0b4;
+
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+
+/* =========================================================
+   LOADING
+========================================================= */
+
+.loading {
+    width: 100%;
+    height: 100%;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 10px;
+
+    color: var(--secondary-text);
+
+    font-size: 12px;
+}
+
+.spin {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+
+
+/* =========================================================
+   MOBILE
+========================================================= */
+
+@media (max-width: 900px) {
+
+    .header {
+        padding: 20px;
+        align-items: flex-start;
+    }
+
+    .toolbar {
+        padding: 12px 20px;
+    }
+
+    .mailRow {
+        padding: 12px 20px;
+
+        grid-template-columns:
+            28px
+            minmax(180px, 1fr)
+            130px
+            80px
+            36px;
+    }
+
+    .error {
+        margin-left: 20px;
+        margin-right: 20px;
+    }
+}
+
+
+@media (max-width: 650px) {
+
+    .header {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .toolbar {
+        padding: 10px 15px;
+    }
+
+    .searchBox {
+        max-width: none;
+    }
+
+    .mailRow {
+        grid-template-columns:
+            28px
+            minmax(0, 1fr)
+            36px;
+
+        gap: 8px;
+    }
+
+    .mailDate,
+    .status {
+        display: none;
+    }
+
+    .mailRow {
+        padding: 12px 15px;
+    }
+}
+/* =========================================================
+   MAIL PREVIEW
+========================================================= */
+
+.preview {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    background: var(--white);
+    overflow: hidden;
+    z-index: 20;
+}
+
+
+/* =========================================================
+   PREVIEW TOP BAR
+========================================================= */
+
+.previewTopbar {
+    width: 100%;
+    min-height: 58px;
+
+    padding: 0 24px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    box-sizing: border-box;
+
+    background: var(--white);
+    border-bottom: 1px solid var(--table-borders);
+
+    flex-shrink: 0;
+}
+
+
+/* =========================================================
+   BACK BUTTON
+========================================================= */
+
+.backButton {
+    height: 36px;
+
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+
+    padding: 0 12px;
+
+    border: 1px solid var(--borders-inputs);
+    border-radius: 7px;
+
+    background: var(--white);
+    color: var(--primary-text);
+
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background .18s ease,
+        border-color .18s ease,
+        color .18s ease;
+}
+
+.backButton:hover {
+    background: var(--background);
+    border-color: var(--accent-blue);
+    color: var(--accent-blue);
+}
+
+.backButton svg {
+    flex-shrink: 0;
+}
+
+
+/* =========================================================
+   PREVIEW ACTIONS
+========================================================= */
+
+.previewActions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.previewActions > button {
+    width: 34px;
+    height: 34px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0;
+
+    border: 1px solid transparent;
+    border-radius: 7px;
+
+    background: transparent;
+    color: var(--secondary-text);
+
+    cursor: pointer;
+
+    transition:
+        background .18s ease,
+        color .18s ease,
+        border-color .18s ease;
+}
+
+.previewActions > button:hover {
+    background: var(--background);
+    border-color: var(--borders-inputs);
+    color: var(--accent-blue);
+}
+
+
+/* =========================================================
+   SUBJECT SECTION
+========================================================= */
+
+.subjectSection {
+    width: 100%;
+
+    padding: 22px 32px 18px;
+
+    box-sizing: border-box;
+
+    background: var(--white);
+
+    border-bottom: 1px solid var(--table-borders);
+
+    flex-shrink: 0;
+}
+
+.subjectSection h1 {
+    margin: 0;
+
+    color: var(--primary-text);
+
+    font-size: 22px;
+    line-height: 1.35;
+    font-weight: 700;
+
+    word-break: break-word;
+}
+
+.mailMeta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 7px;
+
+    margin-top: 10px;
+}
+
+.mailMeta > span {
+    display: inline-flex;
+    align-items: center;
+
+    min-height: 25px;
+
+    padding: 4px 9px;
+
+    box-sizing: border-box;
+
+    border: 1px solid var(--borders-inputs);
     border-radius: 6px;
-    margin-bottom: 8px;
+
+    background: var(--background);
+    color: var(--secondary-text);
+
+    font-size: 10px;
+    font-weight: 600;
+}
+
+
+/* =========================================================
+   CONVERSATION CONTAINER
+========================================================= */
+
+.conversationContainer {
+    flex: 1;
+
+    min-height: 0;
+
+    width: 100%;
+
+    padding: 0 32px 30px;
+
+    box-sizing: border-box;
+
+    overflow-y: auto;
+    overflow-x: hidden;
+
+    background: var(--white);
+}
+
+.conversationContainer::-webkit-scrollbar {
+    width: 7px;
+}
+
+.conversationContainer::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.conversationContainer::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 10px;
+}
+
+
+/* =========================================================
+   INDIVIDUAL MESSAGE
+========================================================= */
+
+.conversationMessage {
+    width: 100%;
+
+    margin-top: 18px;
+
+    padding: 20px 22px;
+
+    box-sizing: border-box;
+
+    background: var(--white);
+
+    border: 1px solid var(--table-borders);
+    border-radius: 10px;
+
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .03);
+}
+
+
+/* =========================================================
+   SENDER SECTION
+========================================================= */
+
+.senderSection {
+    width: 100%;
+
+    display: flex;
+    align-items: flex-start;
+
+    gap: 12px;
+
+    box-sizing: border-box;
+}
+
+.senderAvatar {
+    width: 40px;
+    height: 40px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    flex-shrink: 0;
+
+    border-radius: 50%;
+
+    background: #eef5ff;
+    color: var(--accent-blue);
+}
+
+.senderDetails {
+    min-width: 0;
+    flex: 1;
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 5px;
+}
+
+.senderDetails > strong {
+    display: block;
+
+    color: var(--primary-text);
+
+    font-size: 13px;
+    font-weight: 700;
+
+    line-height: 1.4;
+
+    word-break: break-word;
+}
+
+.recipientDetails {
+    display: flex;
+    flex-direction: column;
+
+    gap: 3px;
+}
+
+.recipientDetails span {
+    color: var(--secondary-text);
+
+    font-size: 10px;
+    line-height: 1.5;
+
+    word-break: break-word;
+}
+
+
+/* =========================================================
+   MESSAGE TIME
+========================================================= */
+
+.mailTime {
+    display: flex;
+    align-items: center;
+
+    gap: 5px;
+
+    margin-left: auto;
+
+    flex-shrink: 0;
+
+    color: var(--secondary-text);
+
+    font-size: 10px;
+    line-height: 1.4;
+
+    white-space: nowrap;
+}
+
+.mailTime svg {
+    flex-shrink: 0;
+}
+
+
+/* =========================================================
+   STAR INSIDE MESSAGE
+========================================================= */
+
+.mailTime button {
+    width: 28px;
+    height: 28px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    margin-left: 3px !important;
+
+    padding: 0 !important;
+
+    border: 1px solid transparent !important;
+    border-radius: 6px;
+
+    background: transparent !important;
+
+    color: #8994a5;
+
+    cursor: pointer;
+
+    transition:
+        background .18s ease,
+        color .18s ease,
+        border-color .18s ease;
+}
+
+.mailTime button:hover {
+    background: #fff8e7 !important;
+    border-color: #f3dfaa !important;
+    color: #e4a11b;
+}
+
+
+/* =========================================================
+   MESSAGE SUBJECT
+========================================================= */
+
+.conversationMessage > div[style] {
+    margin-top: 16px !important;
+    margin-bottom: 12px !important;
+
+    padding: 8px 10px;
+
+    border-left: 3px solid var(--accent-blue);
+
+    border-radius: 4px;
+
+    background: #f7f9fc;
+
+    color: var(--primary-text);
+
+    font-size: 12px !important;
+}
+
+
+/* =========================================================
+   TAGS
+========================================================= */
+
+.previewTags {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 6px;
+
+    margin-top: 13px;
+    margin-bottom: 15px;
+
+    color: var(--secondary-text);
+}
+
+.previewTags > svg {
+    flex-shrink: 0;
+}
+
+.previewTags .tag {
+    display: inline-flex;
+    align-items: center;
+
+    padding: 4px 9px;
+
+    border: 1px solid #dce8f7;
+    border-radius: 999px;
+
+    background: #eef5ff;
+    color: var(--accent-blue);
+
+    font-size: 10px;
+    font-weight: 600;
+}
+
+
+/* =========================================================
+   MESSAGE BODY
+========================================================= */
+
+.conversationMessage > .mailBody {
+    width: 100%;
+
+    margin-top: 16px;
+
+    color: #344054;
+
+    font-size: 13px;
+    line-height: 1.75;
+
+    white-space: pre-wrap;
+    word-break: break-word;
+
+    overflow-wrap: anywhere;
+}
+
+
+/* =========================================================
+   ATTACHMENTS
+========================================================= */
+
+.attachments {
+    width: 100%;
+
+    margin-top: 20px;
+    padding-top: 16px;
+
+    border-top: 1px solid var(--table-borders);
+}
+
+.attachments h3 {
+    margin: 0 0 10px;
+
+    display: flex;
+    align-items: center;
+
+    gap: 7px;
+
+    color: var(--primary-text);
+
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.attachments h3 svg {
+    color: var(--accent-blue);
+}
+
+.attachmentList {
+    display: flex;
+    flex-direction: column;
+
+    gap: 7px;
+}
+
+.attachment {
+    width: 100%;
+    min-height: 42px;
+
+    display: flex;
+    align-items: center;
+
+    gap: 9px;
+
+    padding: 7px 9px;
+
+    box-sizing: border-box;
+
+    border: 1px solid var(--borders-inputs);
+    border-radius: 7px;
+
+    background: #fafbfd;
+
+    transition:
+        background .18s ease,
+        border-color .18s ease;
+}
+
+.attachment:hover {
+    background: #f5f9ff;
+    border-color: #c8d9ef;
+}
+
+.attachment > svg {
+    flex-shrink: 0;
+
+    color: var(--accent-blue);
 }
 
 .attachmentName {
     flex: 1;
+
+    min-width: 0;
+
+    overflow: hidden;
+
+    color: var(--primary-text);
+
+    font-size: 11px;
+    font-weight: 600;
+
+    white-space: nowrap;
+    text-overflow: ellipsis;
+
     cursor: pointer;
-    color: #2563eb;
 }
 
 .attachmentName:hover {
+    color: var(--accent-blue);
     text-decoration: underline;
 }
 
 .downloadButton {
-    border: none;
-    background: transparent;
+    width: 28px;
+    height: 28px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    flex-shrink: 0;
+
+    padding: 0;
+
+    border: 1px solid var(--borders-inputs);
+    border-radius: 6px;
+
+    background: var(--white);
+    color: var(--secondary-text);
+
+    font-size: 14px;
+
     cursor: pointer;
-    padding: 5px 8px;
-    font-size: 18px;
+
+    transition:
+        background .18s ease,
+        border-color .18s ease,
+        color .18s ease;
 }
 
 .downloadButton:hover {
-    background: #f1f1f1;
-    border-radius: 5px;
+    background: #eef5ff;
+    border-color: #bfd4ee;
+    color: var(--accent-blue);
 }
-
 
 
 /* =========================================================
-   EMPTY
+   REPLY / FORWARD BUTTONS
 ========================================================= */
 
-.empty {
-  min-height: 300px;
+.actionButtons {
+    width: 100%;
 
-  display: flex;
+    padding: 16px 32px;
 
-  flex-direction: column;
+    display: flex;
+    align-items: center;
 
-  align-items: center;
+    gap: 8px;
 
-  justify-content: center;
+    box-sizing: border-box;
 
-  text-align: center;
+    background: var(--white);
 
-  color: #94a3b8;
+    border-top: 1px solid var(--table-borders);
+
+    flex-shrink: 0;
 }
 
-.empty h2 {
-  margin: 15px 0 5px;
+.actionButtons button {
+    min-height: 36px;
 
-  color: #475569;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 
-  font-size: 18px;
+    gap: 7px;
+
+    padding: 0 13px;
+
+    border: 1px solid var(--borders-inputs);
+    border-radius: 7px;
+
+    background: var(--white);
+    color: var(--primary-text);
+
+    font-family: inherit;
+
+    font-size: 11px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    transition:
+        background .18s ease,
+        border-color .18s ease,
+        color .18s ease;
 }
 
-.empty p {
-  margin: 0;
-
-  font-size: 13px;
+.actionButtons button:hover {
+    background: #f5f9ff;
+    border-color: #bfd4ee;
+    color: var(--accent-blue);
 }
 
-.empty strong {
-  color: #334155;
+.actionButtons button svg {
+    flex-shrink: 0;
+}
+
+
+/* =========================================================
+   ACTION COMPOSER
+========================================================= */
+
+.actionComposer {
+    width: calc(100% - 64px);
+
+    margin: 0 32px 24px;
+
+    box-sizing: border-box;
+
+    border: 1px solid var(--borders-inputs);
+    border-radius: 10px;
+
+    background: var(--white);
+
+    box-shadow: 0 4px 16px rgba(15, 23, 42, .06);
+
+    overflow: hidden;
+}
+
+.actionHeader {
+    min-height: 48px;
+
+    padding: 0 14px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    box-sizing: border-box;
+
+    background: #f8fafc;
+
+    border-bottom: 1px solid var(--table-borders);
+}
+
+.actionHeader strong {
+    color: var(--primary-text);
+
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.actionHeader button {
+    width: 30px;
+    height: 30px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0;
+
+    border: none;
+    border-radius: 6px;
+
+    background: transparent;
+    color: var(--secondary-text);
+
+    cursor: pointer;
+}
+
+.actionHeader button:hover {
+    background: #eef2f7;
+    color: #dc3545;
+}
+
+
+/* =========================================================
+   ACTION FIELDS
+========================================================= */
+
+.actionField {
+    display: flex;
+    align-items: center;
+
+    min-height: 42px;
+
+    padding: 0 14px;
+
+    border-bottom: 1px solid #edf0f4;
+
+    box-sizing: border-box;
+}
+
+.actionField label {
+    width: 65px;
+
+    flex-shrink: 0;
+
+    color: var(--secondary-text);
+
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.actionField input {
+    width: 100%;
+    height: 34px;
+
+    padding: 0;
+
+    border: none;
+    outline: none;
+
+    background: transparent;
+
+    color: var(--primary-text);
+
+    font-family: inherit;
+    font-size: 11px;
+}
+
+.actionField input::placeholder {
+    color: #a0aaba;
+}
+
+
+/* =========================================================
+   ACTION BODY
+========================================================= */
+
+.actionBody {
+    width: 100%;
+    min-height: 150px;
+
+    padding: 14px;
+
+    box-sizing: border-box;
+
+    border: none;
+    outline: none;
+
+    resize: vertical;
+
+    background: var(--white);
+    color: var(--primary-text);
+
+    font-family: inherit;
+    font-size: 12px;
+    line-height: 1.65;
+}
+
+.actionBody::placeholder {
+    color: #9aa5b5;
+}
+
+
+/* =========================================================
+   ACTION FOOTER
+========================================================= */
+
+.actionFooter {
+    min-height: 55px;
+
+    padding: 9px 14px;
+
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+
+    gap: 8px;
+
+    box-sizing: border-box;
+
+    background: #f8fafc;
+
+    border-top: 1px solid var(--table-borders);
+}
+
+.cancelButton {
+    height: 34px;
+
+    padding: 0 13px;
+
+    border: 1px solid var(--borders-inputs);
+    border-radius: 6px;
+
+    background: var(--white);
+    color: var(--secondary-text);
+
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+.cancelButton:hover {
+    background: var(--background);
+    color: var(--primary-text);
+}
+
+.sendButton {
+    height: 34px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 6px;
+
+    padding: 0 15px;
+
+    border: 1px solid var(--accent-blue);
+    border-radius: 6px;
+
+    background: var(--accent-blue);
+    color: var(--white);
+
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+.sendButton:hover:not(:disabled) {
+    background: var(--primary-blue);
+    border-color: var(--primary-blue);
+}
+
+.sendButton:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+
+/* =========================================================
+   PREVIEW RESPONSIVE
+========================================================= */
+
+@media (max-width: 900px) {
+
+    .previewTopbar {
+        padding: 0 20px;
+    }
+
+    .subjectSection {
+        padding: 20px;
+    }
+
+    .conversationContainer {
+        padding: 0 20px 25px;
+    }
+
+    .actionButtons {
+        padding: 14px 20px;
+    }
+
+    .actionComposer {
+        width: calc(100% - 40px);
+        margin-left: 20px;
+        margin-right: 20px;
+    }
+
+    .conversationMessage {
+        padding: 17px;
+    }
+
+    .mailTime {
+        font-size: 9px;
+    }
+}
+
+
+@media (max-width: 650px) {
+
+    .previewTopbar {
+        min-height: 54px;
+        padding: 0 14px;
+    }
+
+    .backButton {
+        height: 34px;
+        padding: 0 9px;
+    }
+
+    .backButton span {
+        display: none;
+    }
+
+    .previewActions {
+        gap: 3px;
+    }
+
+    .previewActions > button {
+        width: 32px;
+        height: 32px;
+    }
+
+    .subjectSection {
+        padding: 17px 15px;
+    }
+
+    .subjectSection h1 {
+        font-size: 18px;
+    }
+
+    .conversationContainer {
+        padding: 0 15px 20px;
+    }
+
+    .conversationMessage {
+        margin-top: 12px;
+        padding: 14px;
+        border-radius: 8px;
+    }
+
+    .senderSection {
+        flex-wrap: wrap;
+    }
+
+    .senderAvatar {
+        width: 36px;
+        height: 36px;
+    }
+
+    .mailTime {
+        width: 100%;
+        margin-left: 48px;
+        margin-top: 3px;
+    }
+
+    .actionButtons {
+        padding: 12px 15px;
+
+        flex-wrap: wrap;
+    }
+
+    .actionButtons button {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .actionComposer {
+        width: calc(100% - 30px);
+        margin-left: 15px;
+        margin-right: 15px;
+    }
 }
