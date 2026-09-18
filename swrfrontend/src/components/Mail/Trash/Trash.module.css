@@ -1136,3 +1136,349 @@
   }
 
 }
+/* =====================================================
+   ATTACHMENTS
+   ===================================================== */
+
+.attachmentSection {
+    margin-top: 24px;
+    padding-top: 18px;
+    border-top: 1px solid #e5e7eb;
+}
+
+.attachmentSection h4 {
+    margin: 0 0 12px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #374151;
+}
+
+.attachments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.attachmentCard {
+    width: 240px;
+    min-height: 64px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    background: #ffffff;
+    border: 1px solid #dfe3e8;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.attachmentCard:hover {
+    border-color: #9ca3af;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    transform: translateY(-1px);
+}
+
+.fileIcon {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f3f4f6;
+    border-radius: 6px;
+    font-size: 20px;
+}
+
+.fileNameWrapper {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.fileName {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 500;
+    color: #374151;
+}
+
+.downloadButton {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #6b7280;
+    cursor: pointer;
+}
+
+.downloadButton:hover {
+    background: #f3f4f6;
+    color: #111827;
+}
+
+
+/* =====================================================
+   ATTACHMENT PREVIEW
+   ===================================================== */
+
+.attachmentPreviewOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(0, 0, 0, 0.65);
+}
+
+.attachmentPreviewContainer {
+    width: min(1000px, 95vw);
+    height: min(750px, 90vh);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #ffffff;
+    border-radius: 10px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+}
+
+.attachmentPreviewHeader {
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    border-bottom: 1px solid #e5e7eb;
+    background: #ffffff;
+}
+
+.attachmentPreviewTitle {
+    min-width: 0;
+    flex: 1;
+    margin-right: 16px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 15px;
+    font-weight: 600;
+    color: #111827;
+}
+
+.attachmentPreviewActions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.attachmentPreviewButton {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #4b5563;
+    cursor: pointer;
+}
+
+.attachmentPreviewButton:hover {
+    background: #f3f4f6;
+    color: #111827;
+}
+
+.attachmentPreviewBody {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: auto;
+    background: #f8f9fa;
+}
+
+.attachmentPreviewBody img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.attachmentPreviewBody iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    background: #ffffff;
+}
+
+.previewLoading {
+    padding: 30px;
+    text-align: center;
+    color: #6b7280;
+    font-size: 14px;
+}
+
+.previewError {
+    padding: 30px;
+    text-align: center;
+    color: #dc2626;
+    font-size: 14px;
+}
+
+
+/* =====================================================
+   MOBILE
+   ===================================================== */
+
+@media (max-width: 600px) {
+    .attachments {
+        flex-direction: column;
+    }
+
+    .attachmentCard {
+        width: 100%;
+    }
+
+    .attachmentPreviewOverlay {
+        padding: 10px;
+    }
+
+    .attachmentPreviewContainer {
+        width: 100%;
+        height: 95vh;
+    }
+}
+
+/* =========================================================
+   ATTACHMENT PREVIEW
+   ========================================================= */
+
+.attachmentPreviewOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  box-sizing: border-box;
+  background: rgba(15, 23, 42, 0.65);
+}
+
+.attachmentPreviewContainer {
+  width: min(1000px, 95vw);
+  height: min(750px, 90vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+}
+
+.attachmentPreviewHeader {
+  min-height: 52px;
+  padding: 8px 12px 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  box-sizing: border-box;
+  border-bottom: 1px solid #e5e7eb;
+  background: #fff;
+}
+
+.attachmentPreviewTitle {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.attachmentPreviewTitle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachmentPreviewActions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.previewActionButton {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.previewActionButton:hover {
+  background: #f1f5f9;
+  color: #1e293b;
+}
+
+.attachmentPreviewBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+  background: #f8fafc;
+}
+
+.attachmentPreviewLoading {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.attachmentPreviewError {
+  padding: 20px;
+  text-align: center;
+  color: #dc2626;
+  font-size: 13px;
+}
+
+.attachmentPreviewImage {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.attachmentPreviewFrame {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: #fff;
+}
+
+

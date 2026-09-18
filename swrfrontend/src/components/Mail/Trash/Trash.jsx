@@ -15,7 +15,9 @@ import {
 	ReplyAll,
 	Forward,
 	X,
-	Send
+	Paperclip,
+	Send,
+	Download
 } from "lucide-react";
 
 import { API_BASE_URL } from "../../../config.js";
@@ -98,6 +100,11 @@ export default function Trash() {
 
 	const [actionSending, setActionSending] =
 		useState(false);
+	const [previewAttachment, setPreviewAttachment] = useState(null);
+	const [previewUrl, setPreviewUrl] = useState(null);
+	const [previewLoading, setPreviewLoading] = useState(false);
+	const [previewError, setPreviewError] = useState("");
+	const [detailsLoading, setDetailsLoading] = useState(false);
 
 
 	// =========================================================
@@ -219,6 +226,70 @@ export default function Trash() {
 	};
 
 
+
+	const normalizeDateValue = (value) => {
+		if (!value) {
+			return "";
+		}
+
+		// Spring Boot LocalDateTime:
+		// [2026, 9, 2, 21, 32, 18, 592396000]
+		if (Array.isArray(value)) {
+			const [
+				year,
+				month,
+				day,
+				hour = 0,
+				minute = 0,
+				second = 0,
+				nano = 0,
+			] = value;
+
+			const date = new Date(
+				year,
+				month - 1,
+				day,
+				hour,
+				minute,
+				second,
+				Math.floor(nano / 1000000)
+			);
+
+			if (Number.isNaN(date.getTime())) {
+				return "";
+			}
+
+			return date;
+		}
+
+		const date = new Date(value);
+
+		if (Number.isNaN(date.getTime())) {
+			return "";
+		}
+
+		return date;
+	};
+
+
+	const formatMailDate = (value) => {
+		const date = normalizeDateValue(value);
+
+		if (!date) {
+			return "";
+		}
+
+		return date.toLocaleString("en-IN", {
+			day: "2-digit",
+			month: "short",
+			year: "numeric",
+			hour: "2-digit",
+			minute: "2-digit",
+		});
+	};
+
+
+
 	// =========================================================
 	// NORMALIZE MAIL
 	// =========================================================
@@ -230,14 +301,6 @@ export default function Trash() {
 		if (!mail) {
 			return null;
 		}
-
-		/*
-		 * IMPORTANT:
-		 *
-		 * mail.id must be the actual Mail table ID.
-		 *
-		 * Do NOT use MailRecipient.id here.
-		 */
 
 		const mailId =
 			getValue(
@@ -283,6 +346,18 @@ export default function Trash() {
 					"action"
 				]
 			);
+		const body =
+			getValue(
+				mail,
+				[
+					"body",
+					"content",
+					"message",
+					"mailBody",
+					"mail_body",
+				]
+			) ||
+			"";
 
 		return {
 
@@ -306,8 +381,9 @@ export default function Trash() {
 				"",
 
 			body:
-				mail.body ||
-				"",
+				String(body),
+			preview: getPreview(body),
+
 
 			senderEmail:
 				getSenderEmail(mail),
@@ -334,11 +410,12 @@ export default function Trash() {
 				[],
 
 			// Date
-			deletedAt:
+			deletedAt: normalizeDateValue(
 				mail.deletedAt ||
 				mail.deletedOn ||
 				mail.createdAt ||
 				""
+			),
 		};
 	};
 
@@ -792,27 +869,349 @@ export default function Trash() {
 			entriesPerPage
 		);
 
+	// =========================================================
+	// OPEN ATTACHMENT
+	// =========================================================
+
+	const openAttachment = async (file) => {
+		if (!file) {
+			return;
+		}
+
+		const attachmentId =
+			file?.id ??
+			file?.attachmentId ??
+			file?.fileId;
+
+		if (!attachmentId) {
+			alert("Attachment ID is missing.");
+			return;
+		}
+
+		try {
+			if (previewUrl) {
+				URL.revokeObjectURL(previewUrl);
+			}
+
+			setPreviewLoading(true);
+			setPreviewError("");
+			setPreviewAttachment(file);
+			setPreviewUrl(null);
+
+			const response = await fetch(
+				`${API_BASE_URL}/api/mail/attachment/${attachmentId}`,
+				{
+					method: "GET",
+					credentials: "include",
+				}
+			);
+
+			if (!response.ok) {
+				const errorText =
+					await response.text();
+
+				throw new Error(
+					errorText ||
+					"Unable to load attachment."
+				);
+			}
+
+			const blob =
+				await response.blob();
+
+			const url =
+				URL.createObjectURL(blob);
+
+			setPreviewUrl(url);
+		} catch (error) {
+			console.error(
+				"Attachment preview error:",
+				error
+			);
+
+			setPreviewError(
+				error?.message ||
+				"Unable to preview attachment."
+			);
+		} finally {
+			setPreviewLoading(false);
+		}
+	};
+
+
+	// =========================================================
+	// DOWNLOAD ATTACHMENT
+	// =========================================================
+
+
+	const downloadAttachment = (file) => {
+		const attachmentId =
+			file?.id ??
+			file?.attachmentId ??
+			file?.fileId;
+
+		if (!attachmentId) {
+			alert("Attachment ID is missing.");
+			return;
+		}
+
+		const fileName =
+			file?.fileName ||
+			file?.filename ||
+			file?.name ||
+			"Attachment";
+
+		const downloadUrl =
+			`${API_BASE_URL}/api/mail/attachment/${attachmentId}/download`;
+
+		const link = document.createElement("a");
+
+		link.href = downloadUrl;
+		link.download = fileName;
+
+		document.body.appendChild(link);
+		link.click();
+		document.body.removeChild(link);
+	};
+
+	// =========================================================
+	// CLOSE ATTACHMENT PREVIEW
+	// =========================================================
+
+	const closeAttachmentPreview = () => {
+		if (previewUrl) {
+			URL.revokeObjectURL(previewUrl);
+		}
+
+		setPreviewUrl(null);
+		setPreviewAttachment(null);
+		setPreviewLoading(false);
+		setPreviewError("");
+	};
+
 
 	// =========================================================
 	// OPEN THREAD
 	// =========================================================
 
-	const openMail = (
-		mail
-	) => {
+	// =========================================================
+	// OPEN TRASH MAIL / LOAD FULL DETAILS
+	// =========================================================
 
+	const openMail = async (mail) => {
 		if (!mail) {
 			return;
 		}
-		setSelectedMail(
-			mail
-		);
 
-		setShowPreview(
-			true
-		);
+		const mailId =
+			mail?.mailId ??
+			mail?.mailID ??
+			mail?.mail_id ??
+			mail?.id;
+
+		if (!mailId) {
+			alert("Mail ID is missing.");
+			return;
+		}
+
+		try {
+			setDetailsLoading(true);
+			setError("");
+
+			const response = await fetch(
+				`${API_BASE_URL}/api/mail/${mailId}`,
+				{
+					method: "GET",
+					credentials: "include",
+					headers: {
+						Accept: "application/json",
+					},
+				}
+			);
+
+			const responseText =
+				await response.text();
+
+			if (!response.ok) {
+				throw new Error(
+					responseText ||
+					`Failed to load mail details (${response.status})`
+				);
+			}
+
+			const fullMail =
+				JSON.parse(responseText);
+
+			console.log(
+				"TRASH MAIL FULL DETAILS:",
+				fullMail
+			);
+
+			const completeMail = {
+				...mail,
+				...fullMail,
+
+				id:
+					fullMail.id ||
+					mailId,
+
+				mailId:
+					fullMail.id ||
+					mailId,
+
+				subject:
+					fullMail.subject ||
+					mail.subject ||
+					"",
+
+				body:
+					fullMail.body ||
+					mail.body ||
+					"",
+
+				senderEmail:
+					fullMail.senderEmail ||
+					fullMail.emailId ||
+					fullMail.sender ||
+					mail.senderEmail ||
+					"",
+
+				from:
+					fullMail.senderEmail ||
+					fullMail.emailId ||
+					fullMail.sender ||
+					mail.from ||
+					"",
+
+				to:
+					Array.isArray(fullMail.to)
+						? fullMail.to
+						: convertEmailsToArray(
+							fullMail.to
+						),
+
+				cc:
+					Array.isArray(fullMail.cc)
+						? fullMail.cc
+						: convertEmailsToArray(
+							fullMail.cc
+						),
+
+				bcc:
+					Array.isArray(fullMail.bcc)
+						? fullMail.bcc
+						: convertEmailsToArray(
+							fullMail.bcc
+						),
+
+				referenceId:
+					fullMail.referenceId ||
+					mail.referenceId ||
+					"",
+
+				category:
+					fullMail.category ||
+					mail.category ||
+					"",
+
+				priority:
+					fullMail.priority ||
+					mail.priority ||
+					"NORMAL",
+
+				requiredResponse:
+					fullMail.requiredResponse ??
+					mail.requiredResponse ??
+					false,
+
+				targetResponseDate:
+					fullMail.targetResponseDate ||
+					fullMail.responseDate ||
+					mail.targetResponseDate ||
+					mail.responseDate ||
+					null,
+
+				responseDate:
+					fullMail.targetResponseDate ||
+					fullMail.responseDate ||
+					mail.targetResponseDate ||
+					mail.responseDate ||
+					null,
+
+				tags:
+					Array.isArray(fullMail.tags)
+						? fullMail.tags.map(
+							(tag) =>
+								String(tag)
+									.replace(
+										/^#/,
+										""
+									)
+						)
+						: Array.isArray(
+							mail.tags
+						)
+							? mail.tags.map(
+								(tag) =>
+									String(tag)
+										.replace(
+											/^#/,
+											""
+										)
+							)
+							: [],
+
+				attachments:
+					Array.isArray(
+						fullMail.attachments
+					)
+						? fullMail.attachments
+						: [],
+
+				repositoryDocuments:
+					Array.isArray(
+						fullMail.repositoryDocuments
+					)
+						? fullMail.repositoryDocuments
+						: [],
+
+				linkedDocuments:
+					Array.isArray(
+						fullMail.linkedDocuments
+					)
+						? fullMail.linkedDocuments
+						: [],
+
+				messages:
+					Array.isArray(
+						fullMail.messages
+					) &&
+						fullMail.messages.length > 0
+						? fullMail.messages
+						: [
+							fullMail
+						],
+			};
+
+			setSelectedMail(
+				completeMail
+			);
+
+			setShowPreview(true);
+		} catch (error) {
+			console.error(
+				"Failed to open trash mail:",
+				error
+			);
+
+			setError(
+				error?.message ||
+				"Failed to load mail details."
+			);
+		} finally {
+			setDetailsLoading(false);
+		}
 	};
-
 
 	// =========================================================
 	// CLOSE PREVIEW
@@ -1585,6 +1984,61 @@ export default function Trash() {
 				null
 			);
 		}
+	};
+
+	const formatResponseDate = (value) => {
+		if (!value) {
+			return "";
+		}
+
+		if (Array.isArray(value)) {
+			const [
+				year,
+				month,
+				day
+			] = value;
+
+			const date = new Date(
+				year,
+				month - 1,
+				day
+			);
+
+			if (
+				!isNaN(
+					date.getTime()
+				)
+			) {
+				return date.toLocaleDateString(
+					"en-IN",
+					{
+						day: "2-digit",
+						month: "short",
+						year: "numeric"
+					}
+				);
+			}
+		}
+
+		const date =
+			new Date(value);
+
+		if (
+			isNaN(
+				date.getTime()
+			)
+		) {
+			return String(value);
+		}
+
+		return date.toLocaleDateString(
+			"en-IN",
+			{
+				day: "2-digit",
+				month: "short",
+				year: "numeric"
+			}
+		);
 	};
 
 
@@ -2456,6 +2910,196 @@ export default function Trash() {
 
 							</div>
 
+							{/* =================================================
+    MAIL DETAILS
+================================================= */}
+
+							<div className={styles.mailDetails}>
+
+								<div className={styles.detailsGrid}>
+
+									{/* REFERENCE ID */}
+									<div className={styles.detailItem}>
+										<span className={styles.detailLabel}>
+											Reference ID
+										</span>
+
+										<span className={styles.detailValue}>
+											{selectedMail.referenceId || "-"}
+										</span>
+									</div>
+
+
+									{/* CATEGORY */}
+									<div className={styles.detailItem}>
+										<span className={styles.detailLabel}>
+											Category
+										</span>
+
+										<span className={styles.detailValue}>
+											{selectedMail.category || "-"}
+										</span>
+									</div>
+
+
+									{/* PRIORITY */}
+									<div className={styles.detailItem}>
+										<span className={styles.detailLabel}>
+											Priority
+										</span>
+
+										<span className={styles.detailValue}>
+											{selectedMail.priority || "NORMAL"}
+										</span>
+									</div>
+
+
+									{/* RESPONSE REQUIRED */}
+									<div className={styles.detailItem}>
+										<span className={styles.detailLabel}>
+											Response Required
+										</span>
+
+										<span className={styles.detailValue}>
+											{selectedMail.requiredResponse
+												? "Yes"
+												: "No"}
+										</span>
+									</div>
+
+
+									{/* TARGET RESPONSE DATE */}
+									{selectedMail.requiredResponse &&
+										selectedMail.targetResponseDate && (
+											<div
+												className={
+													styles.detailItem
+												}
+											>
+												<span
+													className={
+														styles.detailLabel
+													}
+												>
+													Target Response Date
+												</span>
+
+												<span
+													className={
+														styles.detailValue
+													}
+												>
+													{formatResponseDate(
+														selectedMail.targetResponseDate
+													)}
+												</span>
+											</div>
+										)}
+								</div>
+
+
+								{/* TO */}
+								{convertEmailsToArray(
+									selectedMail.to
+								).length > 0 && (
+										<div
+											className={
+												styles.recipientRow
+											}
+										>
+											<strong>To:</strong>
+
+											<span>
+												{convertEmailsToArray(
+													selectedMail.to
+												).join(", ")}
+											</span>
+										</div>
+									)}
+
+
+								{/* CC */}
+								{convertEmailsToArray(
+									selectedMail.cc
+								).length > 0 && (
+										<div
+											className={
+												styles.recipientRow
+											}
+										>
+											<strong>Cc:</strong>
+
+											<span>
+												{convertEmailsToArray(
+													selectedMail.cc
+												).join(", ")}
+											</span>
+										</div>
+									)}
+
+
+								{/* BCC */}
+								{convertEmailsToArray(
+									selectedMail.bcc
+								).length > 0 && (
+										<div
+											className={
+												styles.recipientRow
+											}
+										>
+											<strong>Bcc:</strong>
+
+											<span>
+												{convertEmailsToArray(
+													selectedMail.bcc
+												).join(", ")}
+											</span>
+										</div>
+									)}
+
+
+								{/* TAGS */}
+								{Array.isArray(
+									selectedMail.tags
+								) &&
+									selectedMail.tags.length > 0 && (
+										<div
+											className={
+												styles.tagsSection
+											}
+										>
+											<strong>Tags:</strong>
+
+											<div
+												className={
+													styles.tagsList
+												}
+											>
+												{selectedMail.tags.map(
+													(tag, index) => (
+														<span
+															key={
+																`${tag}-${index}`
+															}
+															className={
+																styles.tag
+															}
+														>
+															#
+															{String(
+																tag
+															).replace(
+																/^#/,
+																""
+															)}
+														</span>
+													)
+												)}
+											</div>
+										</div>
+									)}
+							</div>
+
 
 							{/* THREAD */}
 
@@ -2614,7 +3258,55 @@ export default function Trash() {
 														}}
 													/>
 
+													{/* ATTACHMENTS */}
+													{message.attachments?.length > 0 && (
+														<div className={styles.attachmentSection}>
+															<h4>Attachments</h4>
+
+															<div className={styles.attachments}>
+																{message.attachments.map((file, fileIndex) => (
+																	<div
+																		key={file.id || fileIndex}
+																		className={styles.attachmentCard}
+																		onClick={() => openAttachment(file)}
+																		title="Click to view"
+																	>
+																		<div className={styles.fileIcon}>
+																			📄
+																		</div>
+
+																		<div className={styles.fileNameWrapper}>
+																			<div className={styles.fileName}>
+																				{file.fileName ||
+																					file.name ||
+																					"Attachment"}
+																			</div>
+
+																			{/* DOWNLOAD ICON */}
+																			<button
+																				type="button"
+																				className={styles.downloadButton}
+																				title="Download"
+																				onClick={(event) => {
+																					event.stopPropagation();
+																					downloadAttachment(file);
+																				}}
+																			>
+																				<Download size={16} />
+																			</button>
+																		</div>
+																	</div>
+																))}
+															</div>
+														</div>
+													)}
+
+
 												</div>
+
+
+
+
 
 											);
 										}
@@ -2913,6 +3605,138 @@ export default function Trash() {
 
 			)}
 
+			{/* =====================================================
+    ATTACHMENT PREVIEW
+===================================================== */}
+
+			{previewAttachment && (
+				<div className={styles.attachmentPreviewOverlay}>
+
+					<div className={styles.attachmentPreviewContainer}>
+
+						{/* HEADER */}
+						<div className={styles.attachmentPreviewHeader}>
+
+							<div className={styles.attachmentPreviewTitle}>
+								<Paperclip size={17} />
+
+								<span>
+									{previewAttachment.fileName ||
+										previewAttachment.filename ||
+										previewAttachment.name ||
+										"Attachment"}
+								</span>
+							</div>
+
+							<div className={styles.attachmentPreviewActions}>
+
+								{/* DOWNLOAD */}
+								<button
+									type="button"
+									className={styles.previewActionButton}
+									title="Download"
+									onClick={() =>
+										downloadAttachment(previewAttachment)
+									}
+								>
+									<Download size={18} />
+								</button>
+
+								{/* CLOSE */}
+								<button
+									type="button"
+									className={styles.previewActionButton}
+									title="Close"
+									onClick={closeAttachmentPreview}
+								>
+									<X size={19} />
+								</button>
+
+							</div>
+						</div>
+
+						{/* BODY */}
+						<div className={styles.attachmentPreviewBody}>
+
+							{previewLoading && (
+								<div className={styles.attachmentPreviewLoading}>
+									Loading attachment...
+								</div>
+							)}
+
+							{previewError && !previewLoading && (
+								<div className={styles.attachmentPreviewError}>
+									{previewError}
+								</div>
+							)}
+
+							{!previewLoading &&
+								!previewError &&
+								previewUrl && (
+									<>
+										{(
+											previewAttachment?.fileType ||
+											previewAttachment?.mimeType ||
+											""
+										).toLowerCase().startsWith("image/") ? (
+
+											<img
+												src={previewUrl}
+												alt={
+													previewAttachment.fileName ||
+													"Attachment"
+												}
+												className={styles.attachmentPreviewImage}
+											/>
+
+										) : (
+
+											<iframe
+												src={previewUrl}
+												title={
+													previewAttachment.fileName ||
+													"Attachment"
+												}
+												className={styles.attachmentPreviewFrame}
+											/>
+
+										)}
+									</>
+								)}
+
+						</div>
+					</div>
+				</div>
+			)}
+
 		</div>
 	);
+}
+
+
+function getPreview(body) {
+	if (!body) {
+		return "";
+	}
+
+	if (typeof body !== "string") {
+		return String(body);
+	}
+
+	const temp = document.createElement("div");
+
+	temp.innerHTML = body;
+
+	const text =
+		temp.textContent ||
+		temp.innerText ||
+		"";
+
+	const cleanText = text
+		.replace(/\s+/g, " ")
+		.trim();
+
+	return cleanText.length > 120
+		? `${cleanText.substring(0, 120)}...`
+		: cleanText;
 }

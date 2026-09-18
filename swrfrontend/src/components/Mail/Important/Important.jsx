@@ -15,6 +15,7 @@ import {
 	Forward,
 	X,
 	Send,
+	Download
 } from "lucide-react";
 
 import styles from "./Important.module.css";
@@ -29,6 +30,12 @@ export default function Starred() {
 	const [search, setSearch] = useState("");
 	const [selectedMail, setSelectedMail] = useState(null);
 	const [showPreview, setShowPreview] = useState(false);
+	const [previewAttachment, setPreviewAttachment] = useState(null);
+	const [previewUrl, setPreviewUrl] = useState(null);
+	const [previewLoading, setPreviewLoading] = useState(false);
+	const [previewError, setPreviewError] = useState("");
+	const [detailsLoading, setDetailsLoading] = useState(false);
+
 
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState("");
@@ -287,7 +294,7 @@ export default function Starred() {
 	// PREVIEW
 	// =========================================================
 
-	const getPreview = (body) => {
+	/*const getPreview = (body) => {
 		if (!body) {
 			return "";
 		}
@@ -301,7 +308,7 @@ export default function Starred() {
 			? `${text.substring(0, 100)}...`
 			: text;
 	};
-
+*/
 	// =========================================================
 	// SENDER EMAIL
 	// =========================================================
@@ -339,6 +346,62 @@ export default function Starred() {
 		return "";
 	};
 
+
+	const normalizeDateValue = (value) => {
+		if (!value) {
+			return null;
+		}
+
+		// Spring Boot LocalDateTime:
+		// [2026, 9, 2, 21, 32, 18, 592396000]
+		if (Array.isArray(value)) {
+			const [
+				year,
+				month,
+				day,
+				hour = 0,
+				minute = 0,
+				second = 0,
+				nano = 0,
+			] = value;
+
+			const date = new Date(
+				year,
+				month - 1,
+				day,
+				hour,
+				minute,
+				second,
+				Math.floor(nano / 1000000)
+			);
+
+			return Number.isNaN(date.getTime())
+				? null
+				: date;
+		}
+
+		const date = new Date(value);
+
+		return Number.isNaN(date.getTime())
+			? null
+			: date;
+	};
+
+	const formatMailDate = (value) => {
+		const date = normalizeDateValue(value);
+
+		if (!date) {
+			return "";
+		}
+
+		return date.toLocaleString("en-IN", {
+			day: "2-digit",
+			month: "short",
+			year: "numeric",
+			hour: "2-digit",
+			minute: "2-digit",
+		});
+	};
 	// =========================================================
 	// NORMALIZE MAIL
 	// =========================================================
@@ -637,7 +700,7 @@ export default function Starred() {
 		// DATES
 		// -----------------------------------------------------
 
-		const createdAt =
+		const rawCreatedAt =
 			getValue(mail, [
 				"createdAt",
 				"createdDate",
@@ -649,7 +712,7 @@ export default function Starred() {
 				"created_at",
 			]);
 
-		const sentAt =
+		const rawSentAt =
 			getValue(mail, [
 				"sentAt",
 				"sentDate",
@@ -661,7 +724,8 @@ export default function Starred() {
 				"sent_at",
 			]);
 
-
+		const createdAt = normalizeDateValue(rawCreatedAt);
+		const sentAt = normalizeDateValue(rawSentAt);
 
 		// -----------------------------------------------------
 		// RESPONSE DATE
@@ -1218,24 +1282,6 @@ export default function Starred() {
 		} else {
 			setQuotedDate("");
 		}
-	};
-
-	// =========================================================
-	// OPEN MAIL
-	// =========================================================
-
-	const openMail = (mail) => {
-		console.log(
-			"OPEN STARRED MAIL:",
-			{
-				id: mail.id,
-				starred: mail.starred,
-				subject: mail.subject,
-			}
-		);
-
-		setSelectedMail(mail);
-		setShowPreview(true);
 	};
 
 	// =========================================================
@@ -2001,6 +2047,353 @@ export default function Starred() {
 	}
 
 	// =========================================================
+	// OPEN ATTACHMENT
+	// =========================================================
+
+	const openAttachment = async (file) => {
+		if (!file) {
+			return;
+		}
+
+		const attachmentId =
+			file?.id ??
+			file?.attachmentId ??
+			file?.fileId;
+
+		if (!attachmentId) {
+			alert("Attachment ID is missing.");
+			return;
+		}
+
+		try {
+			if (previewUrl) {
+				URL.revokeObjectURL(previewUrl);
+			}
+
+			setPreviewLoading(true);
+			setPreviewError("");
+			setPreviewAttachment(file);
+			setPreviewUrl(null);
+
+			const response = await fetch(
+				`${API_BASE_URL}/api/mail/attachment/${attachmentId}`,
+				{
+					method: "GET",
+					credentials: "include",
+				}
+			);
+
+			if (!response.ok) {
+				const errorText =
+					await response.text();
+
+				throw new Error(
+					errorText ||
+					"Unable to load attachment."
+				);
+			}
+
+			const blob =
+				await response.blob();
+
+			const url =
+				URL.createObjectURL(blob);
+
+			setPreviewUrl(url);
+		} catch (error) {
+			console.error(
+				"Attachment preview error:",
+				error
+			);
+
+			setPreviewError(
+				error?.message ||
+				"Unable to preview attachment."
+			);
+		} finally {
+			setPreviewLoading(false);
+		}
+	};
+
+
+	// =========================================================
+	// DOWNLOAD ATTACHMENT
+	// =========================================================
+
+
+	const downloadAttachment = (file) => {
+		const attachmentId =
+			file?.id ??
+			file?.attachmentId ??
+			file?.fileId;
+
+		if (!attachmentId) {
+			alert("Attachment ID is missing.");
+			return;
+		}
+
+		const fileName =
+			file?.fileName ||
+			file?.filename ||
+			file?.name ||
+			"Attachment";
+
+		const downloadUrl =
+			`${API_BASE_URL}/api/mail/attachment/${attachmentId}/download`;
+
+		const link = document.createElement("a");
+
+		link.href = downloadUrl;
+		link.download = fileName;
+
+		document.body.appendChild(link);
+		link.click();
+		document.body.removeChild(link);
+	};
+
+	// =========================================================
+	// CLOSE ATTACHMENT PREVIEW
+	// =========================================================
+
+	const closeAttachmentPreview = () => {
+		if (previewUrl) {
+			URL.revokeObjectURL(previewUrl);
+		}
+
+		setPreviewUrl(null);
+		setPreviewAttachment(null);
+		setPreviewLoading(false);
+		setPreviewError("");
+	};
+
+
+	// =========================================================
+	// OPEN THREAD
+	// =========================================================
+
+	// =========================================================
+	// OPEN TRASH MAIL / LOAD FULL DETAILS
+	// =========================================================
+
+	const openMail = async (mail) => {
+		if (!mail) {
+			return;
+		}
+
+		const mailId =
+			mail?.mailId ??
+			mail?.mailID ??
+			mail?.mail_id ??
+			mail?.id;
+
+		if (!mailId) {
+			alert("Mail ID is missing.");
+			return;
+		}
+
+		try {
+			setDetailsLoading(true);
+			setError("");
+
+			const response = await fetch(
+				`${API_BASE_URL}/api/mail/${mailId}`,
+				{
+					method: "GET",
+					credentials: "include",
+					headers: {
+						Accept: "application/json",
+					},
+				}
+			);
+
+			const responseText =
+				await response.text();
+
+			if (!response.ok) {
+				throw new Error(
+					responseText ||
+					`Failed to load mail details (${response.status})`
+				);
+			}
+
+			const fullMail =
+				JSON.parse(responseText);
+
+			console.log(
+				"TRASH MAIL FULL DETAILS:",
+				fullMail
+			);
+
+			const completeMail = {
+				...mail,
+				...fullMail,
+
+				id:
+					fullMail.id ||
+					mailId,
+
+				mailId:
+					fullMail.id ||
+					mailId,
+
+				subject:
+					fullMail.subject ||
+					mail.subject ||
+					"",
+
+				body:
+					fullMail.body ||
+					mail.body ||
+					"",
+
+				senderEmail:
+					fullMail.senderEmail ||
+					fullMail.emailId ||
+					fullMail.sender ||
+					mail.senderEmail ||
+					"",
+
+				from:
+					fullMail.senderEmail ||
+					fullMail.emailId ||
+					fullMail.sender ||
+					mail.from ||
+					"",
+
+				to:
+					Array.isArray(fullMail.to)
+						? fullMail.to
+						: convertEmailsToArray(
+							fullMail.to
+						),
+
+				cc:
+					Array.isArray(fullMail.cc)
+						? fullMail.cc
+						: convertEmailsToArray(
+							fullMail.cc
+						),
+
+				bcc:
+					Array.isArray(fullMail.bcc)
+						? fullMail.bcc
+						: convertEmailsToArray(
+							fullMail.bcc
+						),
+
+				referenceId:
+					fullMail.referenceId ||
+					mail.referenceId ||
+					"",
+
+				category:
+					fullMail.category ||
+					mail.category ||
+					"",
+
+				priority:
+					fullMail.priority ||
+					mail.priority ||
+					"NORMAL",
+
+				requiredResponse:
+					fullMail.requiredResponse ??
+					mail.requiredResponse ??
+					false,
+
+				targetResponseDate:
+					fullMail.targetResponseDate ||
+					fullMail.responseDate ||
+					mail.targetResponseDate ||
+					mail.responseDate ||
+					null,
+
+				responseDate:
+					fullMail.targetResponseDate ||
+					fullMail.responseDate ||
+					mail.targetResponseDate ||
+					mail.responseDate ||
+					null,
+
+				tags:
+					Array.isArray(fullMail.tags)
+						? fullMail.tags.map(
+							(tag) =>
+								String(tag)
+									.replace(
+										/^#/,
+										""
+									)
+						)
+						: Array.isArray(
+							mail.tags
+						)
+							? mail.tags.map(
+								(tag) =>
+									String(tag)
+										.replace(
+											/^#/,
+											""
+										)
+							)
+							: [],
+
+				attachments:
+					Array.isArray(
+						fullMail.attachments
+					)
+						? fullMail.attachments
+						: [],
+
+				repositoryDocuments:
+					Array.isArray(
+						fullMail.repositoryDocuments
+					)
+						? fullMail.repositoryDocuments
+						: [],
+
+				linkedDocuments:
+					Array.isArray(
+						fullMail.linkedDocuments
+					)
+						? fullMail.linkedDocuments
+						: [],
+
+				messages:
+					Array.isArray(
+						fullMail.messages
+					) &&
+						fullMail.messages.length > 0
+						? fullMail.messages
+						: [
+							fullMail
+						],
+			};
+
+			setSelectedMail(
+				completeMail
+			);
+
+			setShowPreview(true);
+		} catch (error) {
+			console.error(
+				"Failed to open trash mail:",
+				error
+			);
+
+			setError(
+				error?.message ||
+				"Failed to load mail details."
+			);
+		} finally {
+			setDetailsLoading(false);
+		}
+	};
+
+
+
+
+	// =========================================================
 	// PREVIEW
 	// =========================================================
 
@@ -2146,6 +2539,208 @@ export default function Starred() {
 
 					</div>
 
+					{/* =====================================================
+    MAIL DETAILS
+===================================================== */}
+
+					<div
+						className={styles.mailDetailsSection}
+						style={{
+							padding: "14px 18px",
+							borderBottom: "1px solid #e5e7eb",
+							background: "#fafafa",
+						}}
+					>
+						<div
+							style={{
+								display: "grid",
+								gridTemplateColumns:
+									"repeat(2, minmax(0, 1fr))",
+								gap: "10px 20px",
+								fontSize: "13px",
+							}}
+						>
+
+							{/* REFERENCE ID */}
+							<div>
+								<strong>Reference ID:</strong>
+
+								<div
+									style={{
+										marginTop: "3px",
+										color: "#4b5563",
+									}}
+								>
+									{selectedMail.referenceId || "-"}
+								</div>
+							</div>
+
+							{/* CATEGORY */}
+							<div>
+								<strong>Category:</strong>
+
+								<div
+									style={{
+										marginTop: "3px",
+										color: "#4b5563",
+									}}
+								>
+									{selectedMail.category || "-"}
+								</div>
+							</div>
+
+							{/* PRIORITY */}
+							<div>
+								<strong>Priority:</strong>
+
+								<div
+									style={{
+										marginTop: "3px",
+										color: "#4b5563",
+										fontWeight: 600,
+									}}
+								>
+									{selectedMail.priority || "NORMAL"}
+								</div>
+							</div>
+
+							{/* RESPONSE REQUIRED */}
+							<div>
+								<strong>Response Required:</strong>
+
+								<div
+									style={{
+										marginTop: "3px",
+										color: "#4b5563",
+									}}
+								>
+									{selectedMail.requiredResponse
+										? "Yes"
+										: "No"}
+								</div>
+							</div>
+
+							{/* RESPONSE DATE */}
+							{selectedMail.requiredResponse && (
+								<div>
+									<strong>
+										Target Response Date:
+									</strong>
+
+									<div
+										style={{
+											marginTop: "3px",
+											color: "#4b5563",
+										}}
+									>
+										{formatResponseDate(
+											selectedMail.responseDate
+										) || "-"}
+									</div>
+								</div>
+							)}
+
+						</div>
+
+						{/* TO */}
+						<div
+							style={{
+								marginTop: "12px",
+								fontSize: "13px",
+							}}
+						>
+							<strong>To:</strong>
+
+							<div
+								style={{
+									marginTop: "3px",
+									color: "#4b5563",
+								}}
+							>
+								{formatEmailList(
+									selectedMail.to
+								) || "-"}
+							</div>
+						</div>
+
+						{/* CC */}
+						{selectedMail.cc &&
+							(Array.isArray(selectedMail.cc)
+								? selectedMail.cc.length > 0
+								: true) && (
+								<div
+									style={{
+										marginTop: "8px",
+										fontSize: "13px",
+									}}
+								>
+									<strong>CC:</strong>
+
+									<div
+										style={{
+											marginTop: "3px",
+											color: "#4b5563",
+										}}
+									>
+										{formatEmailList(
+											selectedMail.cc
+										)}
+									</div>
+								</div>
+							)}
+
+						{/* BCC */}
+						{selectedMail.bcc &&
+							(Array.isArray(selectedMail.bcc)
+								? selectedMail.bcc.length > 0
+								: true) && (
+								<div
+									style={{
+										marginTop: "8px",
+										fontSize: "13px",
+									}}
+								>
+									<strong>BCC:</strong>
+
+									<div
+										style={{
+											marginTop: "3px",
+											color: "#4b5563",
+										}}
+									>
+										{formatEmailList(
+											selectedMail.bcc
+										)}
+									</div>
+								</div>
+							)}
+					</div>
+
+					{/* =====================================================
+											    TAGS
+											===================================================== */}
+
+					{selectedMail.tags &&
+						selectedMail.tags.length > 0 && (
+							<div
+								className={styles.tagSection}
+							>
+								{selectedMail.tags.map(
+									(tag, index) => (
+										<span
+											key={`${tag}-${index}`}
+											className={
+												styles.previewTag
+											}
+										>
+											#{tag}
+										</span>
+									)
+								)}
+							</div>
+						)}
+
+
 					{/* =================================================
                     THREAD
                 ================================================= */}
@@ -2187,8 +2782,8 @@ export default function Starred() {
 								<div
 									key={messageId}
 									className={`${styles.threadMessage} ${isExpanded
-											? styles.latestMessage
-											: styles.collapsedMessage
+										? styles.latestMessage
+										: styles.collapsedMessage
 										}`}
 								>
 									{/* =========================================
@@ -2314,8 +2909,8 @@ export default function Starred() {
 									</div>
 
 									{/* =========================================
-                MESSAGE BODY
-            ========================================= */}
+							                MESSAGE BODY
+							            ========================================= */}
 									{isExpanded && (
 										<div className={styles.threadBody}>
 											<div
@@ -2325,151 +2920,50 @@ export default function Starred() {
 														"<p></p>",
 												}}
 											/>
-
-											{/* =================================
-                        ATTACHMENTS
-                    ================================= */}
+											{/* ATTACHMENTS */}
 											{message.attachments?.length > 0 && (
-												<div
-													className={
-														styles.threadAttachments
-													}
-												>
-													<div
-														className={
-															styles.sectionTitle
-														}
-													>
-														Attachments
-													</div>
+												<div className={styles.attachmentSection}>
+													<h4>Attachments</h4>
 
-													<div
-														className={
-															styles.attachments
-														}
-													>
-														{message.attachments.map(
-															(
-																attachment,
-																attachmentIndex
-															) => (
-																<div
-																	key={
-																		attachment.id ||
-																		attachmentIndex
-																	}
-																	className={
-																		styles.attachmentItem
-																	}
-																>
-																	<Paperclip
-																		size={17}
-																	/>
-
-																	<span>
-																		{attachment.fileName ||
-																			attachment.filename ||
-																			attachment.name ||
-																			`Attachment ${attachmentIndex +
-																			1
-																			}`}
-																	</span>
+													<div className={styles.attachments}>
+														{message.attachments.map((file, fileIndex) => (
+															<div
+																key={file.id || fileIndex}
+																className={styles.attachmentCard}
+																onClick={() => openAttachment(file)}
+																title="Click to view"
+															>
+																<div className={styles.fileIcon}>
+																	📄
 																</div>
-															)
-														)}
+
+																<div className={styles.fileNameWrapper}>
+																	<div className={styles.fileName}>
+																		{file.fileName ||
+																			file.name ||
+																			"Attachment"}
+																	</div>
+
+																	{/* DOWNLOAD ICON */}
+																	<button
+																		type="button"
+																		className={styles.downloadButton}
+																		title="Download"
+																		onClick={(event) => {
+																			event.stopPropagation();
+																			downloadAttachment(file);
+																		}}
+																	>
+																		<Download size={16} />
+																	</button>
+																</div>
+															</div>
+														))}
 													</div>
 												</div>
 											)}
 
-											{/* =================================
-                        REPOSITORY DOCUMENTS
-                    ================================= */}
-											{message.repositoryDocumentIds
-												?.length > 0 && (
-													<div
-														className={
-															styles.detailSection
-														}
-													>
-														<div
-															className={
-																styles.sectionTitle
-															}
-														>
-															Repository Documents
-														</div>
 
-														<div
-															className={
-																styles.documentList
-															}
-														>
-															{message.repositoryDocumentIds.map(
-																(
-																	id,
-																	documentIndex
-																) => (
-																	<div
-																		key={
-																			documentIndex
-																		}
-																		className={
-																			styles.documentItem
-																		}
-																	>
-																		Document ID:{" "}
-																		{id}
-																	</div>
-																)
-															)}
-														</div>
-													</div>
-												)}
-
-											{/* =================================
-                        LINKED DOCUMENTS
-                    ================================= */}
-											{message.linkedDocumentIds
-												?.length > 0 && (
-													<div
-														className={
-															styles.detailSection
-														}
-													>
-														<div
-															className={
-																styles.sectionTitle
-															}
-														>
-															Linked Documents
-														</div>
-
-														<div
-															className={
-																styles.documentList
-															}
-														>
-															{message.linkedDocumentIds.map(
-																(
-																	id,
-																	documentIndex
-																) => (
-																	<div
-																		key={
-																			documentIndex
-																		}
-																		className={
-																			styles.documentItem
-																		}
-																	>
-																		Document ID:{" "}
-																		{id}
-																	</div>
-																)
-															)}
-														</div>
-													</div>
-												)}
 										</div>
 									)}
 								</div>
@@ -2482,7 +2976,7 @@ export default function Starred() {
                     THREAD INFORMATION
                 ================================================= */}
 
-					<div className={styles.infoGrid}>
+					{	/*	<div className={styles.infoGrid}>
 
 						{latestMail?.category && (
 							<div
@@ -2550,53 +3044,8 @@ export default function Starred() {
 							</div>
 						)}
 
-					</div>
+					</div>*/}
 
-					{/* =================================================
-                    TAGS
-                ================================================= */}
-
-					{latestMail?.tags?.length > 0 && (
-						<div
-							className={
-								styles.detailSection
-							}
-						>
-
-							<div
-								className={
-									styles.sectionTitle
-								}
-							>
-								Tags
-							</div>
-
-							<div
-								className={
-									styles.tags
-								}
-							>
-
-								{latestMail.tags.map(
-									(
-										tag,
-										index
-									) => (
-										<span
-											key={index}
-											className={
-												styles.tag
-											}
-										>
-											#{tag}
-										</span>
-									)
-								)}
-
-							</div>
-
-						</div>
-					)}
 
 					{/* =================================================
                     ACTION COMPOSER
@@ -3099,9 +3548,143 @@ export default function Starred() {
 
 				</div>
 			)}
+			{/* =====================================================
+    ATTACHMENT PREVIEW
+===================================================== */}
+
+			{previewAttachment && (
+				<div className={styles.attachmentPreviewOverlay}>
+
+					<div className={styles.attachmentPreviewContainer}>
+
+						{/* HEADER */}
+						<div className={styles.attachmentPreviewHeader}>
+
+							<div className={styles.attachmentPreviewTitle}>
+								<Paperclip size={17} />
+
+								<span>
+									{previewAttachment.fileName ||
+										previewAttachment.filename ||
+										previewAttachment.name ||
+										"Attachment"}
+								</span>
+							</div>
+
+							<div className={styles.attachmentPreviewActions}>
+
+								{/* DOWNLOAD */}
+								<button
+									type="button"
+									className={styles.previewActionButton}
+									title="Download"
+									onClick={() =>
+										downloadAttachment(previewAttachment)
+									}
+								>
+									<Download size={18} />
+								</button>
+
+								{/* CLOSE */}
+								<button
+									type="button"
+									className={styles.previewActionButton}
+									title="Close"
+									onClick={closeAttachmentPreview}
+								>
+									<X size={19} />
+								</button>
+
+							</div>
+						</div>
+
+						{/* BODY */}
+						<div className={styles.attachmentPreviewBody}>
+
+							{previewLoading && (
+								<div className={styles.attachmentPreviewLoading}>
+									Loading attachment...
+								</div>
+							)}
+
+							{previewError && !previewLoading && (
+								<div className={styles.attachmentPreviewError}>
+									{previewError}
+								</div>
+							)}
+
+							{!previewLoading &&
+								!previewError &&
+								previewUrl && (
+									<>
+										{(
+											previewAttachment?.fileType ||
+											previewAttachment?.mimeType ||
+											""
+										).toLowerCase().startsWith("image/") ? (
+
+											<img
+												src={previewUrl}
+												alt={
+													previewAttachment.fileName ||
+													"Attachment"
+												}
+												className={styles.attachmentPreviewImage}
+											/>
+
+										) : (
+
+											<iframe
+												src={previewUrl}
+												title={
+													previewAttachment.fileName ||
+													"Attachment"
+												}
+												className={styles.attachmentPreviewFrame}
+											/>
+
+										)}
+									</>
+								)}
+
+						</div>
+					</div>
+				</div>
+			)}
 
 		</div>
 	);
 
 
+}
+
+// =========================================================
+// GET BODY PREVIEW
+// =========================================================
+
+function getPreview(body) {
+	if (!body) {
+		return "";
+	}
+
+	if (typeof body !== "string") {
+		return String(body);
+	}
+
+	const temp = document.createElement("div");
+
+	temp.innerHTML = body;
+
+	const text =
+		temp.textContent ||
+		temp.innerText ||
+		"";
+
+	const cleanText = text
+		.replace(/\s+/g, " ")
+		.trim();
+
+	return cleanText.length > 120
+		? `${cleanText.substring(0, 120)}...`
+		: cleanText;
 }

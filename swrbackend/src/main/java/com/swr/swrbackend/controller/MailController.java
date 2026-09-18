@@ -51,7 +51,7 @@ public class MailController {
 
 	@Autowired
 	private MailService mailService;
-	
+
 	@Autowired
 	private MailAttachmentRepository mailAttachmentRepository;
 
@@ -683,79 +683,47 @@ public class MailController {
 					.body("Failed to get mails for label: " + e.getMessage());
 		}
 	}
-	
+
 	// =========================================================
 	// OPEN / DOWNLOAD MAIL ATTACHMENT
 	// =========================================================
 
-	@GetMapping("/attachment/{attachmentId}")
-	public ResponseEntity<?> getAttachment(
-	        @PathVariable Long attachmentId) {
+	@GetMapping("/attachment/{attachmentId}/download")
+	public ResponseEntity<?> getAttachment(@PathVariable Long attachmentId) {
 
-	    try {
+		try {
 
-	        MailAttachment attachment =
-	                mailAttachmentRepository
-	                        .findById(attachmentId)
-	                        .orElseThrow(() ->
-	                                new RuntimeException(
-	                                        "Attachment not found: "
-	                                                + attachmentId
-	                                )
-	                        );
+			MailAttachment attachment = mailAttachmentRepository.findById(attachmentId)
+					.orElseThrow(() -> new RuntimeException("Attachment not found: " + attachmentId));
 
-	        Resource resource =
-	                mailService.getAttachment(attachmentId);
+			Resource resource = mailService.getAttachment(attachmentId);
 
-	        String fileName =
-	                attachment.getFileName();
+			String fileName = attachment.getFileName();
 
-	        if (fileName == null
-	                || fileName.trim().isEmpty()) {
+			if (fileName == null || fileName.trim().isEmpty()) {
 
-	            fileName = "attachment";
-	        }
+				fileName = "attachment";
+			}
 
-	        String contentType =
-	                attachment.getFileType();
+			String contentType = attachment.getFileType();
 
-	        if (contentType == null
-	                || contentType.trim().isEmpty()) {
+			if (contentType == null || contentType.trim().isEmpty()) {
 
-	            contentType =
-	                    MediaType.APPLICATION_OCTET_STREAM_VALUE;
-	        }
+				contentType = MediaType.APPLICATION_OCTET_STREAM_VALUE;
+			}
 
-	        String encodedFileName =
-	                URLEncoder.encode(
-	                        fileName,
-	                        StandardCharsets.UTF_8
-	                ).replace("+", "%20");
+			String encodedFileName = URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("+", "%20");
 
-	        return ResponseEntity.ok()
-	                .contentType(
-	                        MediaType.parseMediaType(
-	                                contentType
-	                        )
-	                )
-	                .header(
-	                        HttpHeaders.CONTENT_DISPOSITION,
-	                        "inline; filename*=UTF-8''"
-	                                + encodedFileName
-	                )
-	                .body(resource);
+			return ResponseEntity.ok().contentType(MediaType.parseMediaType(contentType))
+					.header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename*=UTF-8''" + encodedFileName)
+					.body(resource);
 
-	    } catch (Exception e) {
+		} catch (Exception e) {
 
-	        e.printStackTrace();
+			e.printStackTrace();
 
-	        return ResponseEntity
-	                .status(HttpStatus.NOT_FOUND)
-	                .body(
-	                        "Attachment not found: "
-	                                + e.getMessage()
-	                );
-	    }
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Attachment not found: " + e.getMessage());
+		}
 	}
 
 }
