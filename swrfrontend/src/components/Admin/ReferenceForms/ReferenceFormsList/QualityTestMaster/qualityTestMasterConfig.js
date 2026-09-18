@@ -1,9 +1,3 @@
-// Sample material options for UI review; API integration is deferred.
-export const MATERIAL_OPTIONS = [
-  { value: 'cement', label: 'Cement' },
-  { value: 'aggregate', label: 'Aggregate' },
-  { value: 'steel', label: 'Steel' }
-];
 export const FREQUENCY_BASES = [
   'QUANTITY_BASED',
   'PER_BATCH_LOT',
@@ -14,7 +8,12 @@ export const FREQUENCY_BASES = [
   'PER_STRUCTURE',
   'AS_REQUIRED'
 ];
-export const FREQUENCY_UNITS = ['Cum', 'm', 'Sqm'];
+export const FREQUENCY_UNITS = ['Cum', 'm', 'Sqm', 'MT', 'Bag'];
+export const TEXT_LIMITS = {
+  materialCode: 40, materialGroup: 100, testName: 150,
+  testMethodStandard: 150, acceptanceCriteria: 300,
+  frequencyBasis: 30, frequencyUnit: 20, mandatoryAttachments: 300
+};
 export const PERIOD_DAY_OPTIONS = [7, 28, 84, 365];
 export const TEXT_FIELDS = [
   ['testName', 'Test Name', 'Enter test name'],
@@ -30,7 +29,8 @@ export const TEXT_FIELDS = [
   ]
 ];
 export const createEmptyTest = () => ({
-  materials: [],
+  material: null,
+  materialGroup: '',
   testName: '',
   testMethodStandard: '',
   acceptanceCriteria: '',

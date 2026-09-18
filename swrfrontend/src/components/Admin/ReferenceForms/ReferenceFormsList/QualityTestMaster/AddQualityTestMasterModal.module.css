@@ -73,16 +73,21 @@
 	gap: 6px;
 }
 .materialField {
-	grid-column: 1 / -1;
+	grid-column: span 2;
 	position: relative;
 	z-index: 3;
 }
-.fieldGroup label {
+.fieldGroup label,
+.fieldLabel {
+	margin: 0;
+	opacity: 1;
 	color: var(--primary-text);
+	font-family: var(--body-font);
 	font-size: 12px;
 	font-weight: 700;
+	line-height: 1.4;
 }
-.fieldGroup input:not([type='checkbox']),
+.fieldGroup input:not([type='checkbox']):not([type='radio']),
 .fieldGroup select {
 	width: 100%;
 	height: 36px;
@@ -95,7 +100,7 @@
 	font-size: 12px;
 	outline: none;
 }
-.fieldGroup input:not([type='checkbox']):focus,
+.fieldGroup input:not([type='checkbox']):not([type='radio']):focus,
 .fieldGroup select:focus {
 	border-color: var(--accent-blue);
 	box-shadow: var(--shadows-inputs);
@@ -132,17 +137,30 @@
 .materialSelect :global(.quality-material__option--is-focused) {
 	background: var(--table-hover);
 }
-.checkboxWrapper {
+.radioGroup {
 	min-height: 36px;
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 20px;
 	color: var(--secondary-text);
 	font-size: 12px;
 }
-.checkboxWrapper input {
+.radioGroup .radioOption {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	color: var(--secondary-text);
+	font-size: 12px;
+	font-weight: 400;
+	cursor: pointer;
+}
+.radioOption input[type='radio'] {
 	width: 14px;
 	height: 14px;
+	margin: 0;
+	padding: 0;
+	flex-shrink: 0;
 	accent-color: var(--accent-blue);
 	cursor: pointer;
 }
@@ -181,7 +199,7 @@
 }
 .closeBtn:focus-visible,
 .modalActions button:focus-visible,
-.checkboxWrapper input:focus-visible {
+.radioOption input:focus-visible {
 	outline: 2px solid var(--accent-blue);
 	outline-offset: 2px;
 }
@@ -196,6 +214,7 @@
 	}
 }
 @media (max-width: 800px) {
+	.materialField { grid-column: auto; }
 	.modalOverlay {
 		padding: 12px;
 	}
@@ -207,6 +226,11 @@
 		padding: 16px;
 	}
 }
+.fieldError { color: #b42318; font-size: 12px; }
+.errorSummary { margin: 16px 20px 0; padding: 12px; color: #b42318; background: #fff1f0; border: 1px solid #b42318; }
+.materialStatus { padding: 0 20px; font-size: 12px; }
+.fieldGroup [aria-invalid='true'] { border-color: #b42318; }
+.modalActions button:disabled, .closeBtn:disabled { cursor: default; opacity: 0.6; }
 @media (prefers-reduced-motion: reduce) {
 	.addModal {
 		animation: none;

@@ -1,7 +1,6 @@
 import React from 'react';
 import Select from 'react-select';
 import {
-  MATERIAL_OPTIONS,
   FREQUENCY_BASES,
   FREQUENCY_UNITS,
   PERIOD_DAY_OPTIONS,
@@ -11,112 +10,134 @@ import styles from './AddQualityTestMasterModal.module.css';
 
 export default function QualityTestMasterFields({
   newTest,
-  setNewTest,
+  onValueChange,
   handleFieldChange,
   materialSelectRef,
   materialMenuOpen,
-  setMaterialMenuOpen
+  setMaterialMenuOpen,
+  materials,
+  materialLoading,
+  disabled,
+  errors
 }) {
-  const showPeriodDays = newTest.frequencyBasis === 'WEEKLY_TIME';
-
+  const weekly = newTest.frequencyBasis === 'WEEKLY_TIME';
+  const attributes = (name) => ({
+    id: `quality-test-${name}`,
+    name,
+    value: newTest[name],
+    onChange: handleFieldChange,
+    disabled,
+    'aria-invalid': !!errors[name],
+    'aria-describedby': errors[name]
+      ? `quality-test-${name}-error`
+      : undefined
+  });
+  const error = (name) =>
+    errors[name] ? (
+      <span
+        id={`quality-test-${name}-error`}
+        className={styles.fieldError}
+      >
+        {errors[name]}
+      </span>
+    ) : null;
+  const textField = ([name, label, placeholder]) => (
+    <div className={styles.fieldGroup} key={name}>
+      <label htmlFor={`quality-test-${name}`}>{label}</label>
+      <input
+        {...attributes(name)}
+        type="text"
+        placeholder={placeholder}
+      />
+      {error(name)}
+    </div>
+  );
   return (
     <div className={styles.testFields}>
       <div className={`${styles.fieldGroup} ${styles.materialField}`}>
-        <label htmlFor="quality-test-material">Material</label>
+        <label htmlFor="quality-test-materialCode">Material</label>
         <Select
           ref={materialSelectRef}
-          inputId="quality-test-material"
+          inputId="quality-test-materialCode"
           className={styles.materialSelect}
           classNamePrefix="quality-material"
-          isMulti
-          closeMenuOnSelect={false}
-          options={MATERIAL_OPTIONS}
-          value={newTest.materials}
-          onChange={(materials) =>
-            setNewTest((previous) => ({
-              ...previous,
-              materials: materials || []
-            }))
+          options={materials}
+          value={newTest.material}
+          isLoading={materialLoading}
+          isDisabled={
+            disabled || materialLoading || !materials.length
           }
-          placeholder="Select materials"
+          isClearable
+          onChange={(value) => onValueChange('material', value)}
+          placeholder="Select material"
+          aria-invalid={!!errors.materialCode}
+          aria-describedby={
+            errors.materialCode
+              ? 'quality-test-materialCode-error'
+              : undefined
+          }
           menuIsOpen={materialMenuOpen}
           onMenuOpen={() => setMaterialMenuOpen(true)}
           onMenuClose={() => setMaterialMenuOpen(false)}
           menuPlacement="auto"
           maxMenuHeight={160}
-          menuShouldScrollIntoView
         />
+        {error('materialCode')}
       </div>
-      {TEXT_FIELDS.map(([name, label, placeholder]) => (
-        <div className={styles.fieldGroup} key={name}>
-          <label htmlFor={`quality-test-${name}`}>{label}</label>
-          <input
-            id={`quality-test-${name}`}
-            type="text"
-            name={name}
-            value={newTest[name]}
-            onChange={handleFieldChange}
-            placeholder={placeholder}
-          />
-        </div>
-      ))}
+      {textField([
+        'materialGroup',
+        'Material Group',
+        'Enter material group'
+      ])}
+      {TEXT_FIELDS.map(textField)}
       <div className={styles.fieldGroup}>
-        <label htmlFor="quality-test-frequency-basis">Frequency Basis</label>
-        <select
-          id="quality-test-frequency-basis"
-          name="frequencyBasis"
-          value={newTest.frequencyBasis}
-          onChange={handleFieldChange}
-        >
+        <label htmlFor="quality-test-frequencyBasis">
+          Frequency Basis
+        </label>
+        <select {...attributes('frequencyBasis')}>
           <option value="">Select frequency basis</option>
           {FREQUENCY_BASES.map((basis) => (
-            <option key={basis} value={basis}>
-              {basis}
-            </option>
+            <option key={basis}>{basis}</option>
           ))}
         </select>
+        {error('frequencyBasis')}
       </div>
       <div className={styles.fieldGroup}>
-        <label htmlFor="quality-test-frequency-quantity">
+        <label htmlFor="quality-test-frequencyQuantity">
           Frequency Quantity
         </label>
         <input
-          id="quality-test-frequency-quantity"
+          {...attributes('frequencyQuantity')}
+          disabled={disabled || weekly}
           type="number"
           step="any"
-          name="frequencyQuantity"
-          value={newTest.frequencyQuantity}
-          onChange={handleFieldChange}
           placeholder="Enter quantity"
         />
+        {error('frequencyQuantity')}
       </div>
       <div className={styles.fieldGroup}>
-        <label htmlFor="quality-test-frequency-unit">Frequency Unit</label>
+        <label htmlFor="quality-test-frequencyUnit">
+          Frequency Unit
+        </label>
         <select
-          id="quality-test-frequency-unit"
-          name="frequencyUnit"
-          value={newTest.frequencyUnit}
-          onChange={handleFieldChange}
+          {...attributes('frequencyUnit')}
+          disabled={disabled || weekly}
         >
           <option value="">Select frequency unit</option>
           {FREQUENCY_UNITS.map((unit) => (
-            <option key={unit} value={unit}>
-              {unit}
-            </option>
+            <option key={unit}>{unit}</option>
           ))}
         </select>
+        {error('frequencyUnit')}
       </div>
-      {showPeriodDays ? (
+      {weekly ? (
         <div className={styles.fieldGroup}>
-          <label htmlFor="quality-test-period-days">Period Days</label>
+          <label htmlFor="quality-test-periodDays">Period Days</label>
           <input
-            id="quality-test-period-days"
+            {...attributes('periodDays')}
             type="number"
-            step="any"
+            step="1"
             list="quality-test-period-options"
-            name="periodDays"
-            value={newTest.periodDays}
-            onChange={handleFieldChange}
             placeholder="Enter period in days"
           />
           <datalist id="quality-test-period-options">
@@ -124,31 +145,48 @@ export default function QualityTestMasterFields({
               <option key={days} value={days} />
             ))}
           </datalist>
+          {error('periodDays')}
         </div>
       ) : null}
+      {textField([
+        'mandatoryAttachments',
+        'Mandatory Attachments',
+        'Enter required attachments'
+      ])}
       <div className={styles.fieldGroup}>
-        <label htmlFor="quality-test-attachments">Mandatory Attachments</label>
-        <input
-          id="quality-test-attachments"
-          type="text"
-          name="mandatoryAttachments"
-          value={newTest.mandatoryAttachments}
-          onChange={handleFieldChange}
-          placeholder="Enter required attachments"
-        />
-      </div>
-      <div className={styles.fieldGroup}>
-        <label htmlFor="quality-test-active">Active</label>
-        <div className={styles.checkboxWrapper}>
-          <input
-            id="quality-test-active"
-            type="checkbox"
-            name="active"
-            checked={newTest.active}
-            onChange={handleFieldChange}
-          />
-          <span aria-hidden="true">{newTest.active ? 'Yes' : 'No'}</span>
+        <span
+          id="quality-test-active-label"
+          className={styles.fieldLabel}
+        >
+          Active
+        </span>
+        <div
+          className={styles.radioGroup}
+          role="radiogroup"
+          aria-labelledby="quality-test-active-label"
+          aria-invalid={!!errors.active}
+          aria-describedby={
+            errors.active ? 'quality-test-active-error' : undefined
+          }
+        >
+          {[true, false].map((value) => (
+            <label
+              className={styles.radioOption}
+              key={String(value)}
+            >
+              <input
+                id={`quality-test-active-${value ? 'yes' : 'no'}`}
+                type="radio"
+                name="active"
+                disabled={disabled}
+                checked={newTest.active === value}
+                onChange={() => onValueChange('active', value)}
+              />
+              <span>{value ? 'Yes' : 'No'}</span>
+            </label>
+          ))}
         </div>
+        {error('active')}
       </div>
     </div>
   );

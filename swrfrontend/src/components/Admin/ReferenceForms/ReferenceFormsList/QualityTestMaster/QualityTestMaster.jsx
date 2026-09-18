@@ -1,4 +1,5 @@
-import React, { lazy, Suspense, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import Swal from 'sweetalert2';
 import { Outlet } from 'react-router-dom';
 import { FaPlusCircle } from 'react-icons/fa';
 import styles from './QualityTestMaster.module.css';
@@ -10,6 +11,17 @@ const AddQualityTestMasterModal = lazy(
 export default function QualityTestMaster() {
   const [showAddPopup, setShowAddPopup] = useState(false);
   const addButtonRef = useRef(null);
+  const [success, setSuccess] = useState(null);
+  useEffect(() => {
+    if (!success) return;
+    Swal.fire({
+      icon: 'success', title: 'Quality Test Master', text: success.message,
+      returnFocus: false
+    }).then(() => {
+      setSuccess(null);
+      addButtonRef.current?.focus();
+    });
+  }, [success]);
 
   return (
     <div className={styles.container}>
@@ -30,10 +42,11 @@ export default function QualityTestMaster() {
         </div>
         {showAddPopup ? (
           <Suspense
-            fallback={<p role="status">Loading Add Quality Test Master?</p>}
+            fallback={<p role="status">Loading Add Quality Test Master...</p>}
           >
             <AddQualityTestMasterModal
               onClose={() => setShowAddPopup(false)}
+              onSuccess={(result) => { setShowAddPopup(false); setSuccess(result); }}
               returnFocusRef={addButtonRef}
             />
           </Suspense>
