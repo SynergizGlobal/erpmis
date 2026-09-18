@@ -731,7 +731,7 @@ export default function Starred() {
 		// RESPONSE DATE
 		// -----------------------------------------------------
 
-		const responseDate =
+		const rawResponseDate =
 			getValue(mail, [
 				"responseDate",
 				"response_date",
@@ -746,6 +746,7 @@ export default function Starred() {
 			]) ||
 			"";
 
+		const responseDate = normalizeDateValue(rawResponseDate);
 		// -----------------------------------------------------
 		// DEBUG STAR VALUE
 		// -----------------------------------------------------
