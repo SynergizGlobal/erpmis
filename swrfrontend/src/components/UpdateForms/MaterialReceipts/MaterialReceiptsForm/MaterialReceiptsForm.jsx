@@ -1928,6 +1928,14 @@ export default function MaterialReceiptsForm() {
                             Quantity <span className="red">*</span>
                           </th>
                           <th>Remarks</th>
+                          {isContractorEditMode &&
+                            <>
+                              <th className={styles.decisionColumn}>
+                                Engr's Decision <span className="red"></span>
+                              </th>
+                              <th>Engr's Remarks (Item Wise)</th>
+                            </>
+                          }
                           <th className={styles.actionColumn}>Action</th>
                         </tr>
                       )}
@@ -2131,7 +2139,7 @@ export default function MaterialReceiptsForm() {
                                 className={`form-control ${styles.materialControl}`}
                                 placeholder="Enter Specification / Grade"
                                 disabled={
-                                  isFormMutating || isReadOnlyMode || !row.materialCode
+                                  isFormMutating || isReadOnlyMode || !row.materialCode || row.engineerDecision === "Accepted"
                                 }
                               />
                             </td>
@@ -2142,7 +2150,7 @@ export default function MaterialReceiptsForm() {
                                 className={`form-control ${styles.materialControl}`}
                                 placeholder="Enter Size / Type"
                                 disabled={
-                                  isFormMutating || isReadOnlyMode || !row.materialCode
+                                  isFormMutating || isReadOnlyMode || !row.materialCode || row.engineerDecision === "Accepted"
                                 }
                               />
                             </td>
@@ -2153,7 +2161,7 @@ export default function MaterialReceiptsForm() {
                                 className={`form-control ${styles.materialControl} ${rowErrors.unit ? "is-invalid" : ""
                                   }`}
                                 disabled={
-                                  isFormMutating || isReadOnlyMode || !row.materialCode
+                                  isFormMutating || isReadOnlyMode || !row.materialCode || row.engineerDecision === "Accepted"
                                 }
                                 aria-required={isContractorFormMode}
                                 aria-invalid={Boolean(rowErrors.unit)}
@@ -2189,7 +2197,7 @@ export default function MaterialReceiptsForm() {
                                   }`}
                                 placeholder="Enter Quantity"
                                 disabled={
-                                  isFormMutating || isReadOnlyMode || !row.materialCode
+                                  isFormMutating || isReadOnlyMode || !row.materialCode || row.engineerDecision === "Accepted"
                                 }
                                 aria-required={isContractorFormMode}
                                 aria-invalid={Boolean(rowErrors.quantity)}
@@ -2215,10 +2223,40 @@ export default function MaterialReceiptsForm() {
                                 className={`form-control ${styles.materialControl}`}
                                 placeholder="Enter Remarks"
                                 disabled={
-                                  isFormMutating || isReadOnlyMode || !row.materialCode
+                                  isFormMutating || isReadOnlyMode || !row.materialCode || row.engineerDecision === "Accepted"
                                 }
                               />
                             </td>
+                            {isContractorEditMode &&
+                              <>
+                                <td>
+                                  <select
+                                    id={`engineer-decision-${field.id}`}
+                                    className={`form-control ${styles.materialControl}`}
+                                    value={row.engineerDecision}
+                                    disabled
+                                  >
+                                    <option value="">Engr's Decision</option>
+                                    {ENGINEER_DECISIONS.map((decision) => (
+                                      <option key={decision} value={decision}>
+                                        {decision}
+                                      </option>
+                                    ))}
+                                  </select>
+
+                                </td>
+                                <td>
+                                  <input
+                                    type="text"
+                                    className={`form-control ${styles.materialControl}`}
+                                    placeholder="Engr's remarks"
+                                    value={row.engineerRemarks}
+                                    disabled
+                                    aria-label={`Item ${index + 1} engineer remarks`}
+                                  />
+                                </td>
+                              </>
+                            }
                             <td className="text-center">
                               <button
                                 type="button"
