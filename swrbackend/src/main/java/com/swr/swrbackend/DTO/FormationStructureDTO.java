@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ArrayList;
+
 public class FormationStructureDTO {
     public String structure;
     public String cls;
@@ -23,4 +24,9 @@ public class FormationStructureDTO {
     public Double cellW;
     public Double cellH;
     public String details;
+    // schedule dates rolled up per structure from dbo.activities_view (expected exist; actual null until work starts)
+    public String expStart;
+    public String expFinish;
+    public String actStart;
+    public String actFinish;
 }

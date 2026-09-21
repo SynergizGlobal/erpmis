@@ -43,3 +43,10 @@ export async function getBridgeDetail(structureName) {
   });
   return data;
 }
+
+// right-click INSPECT popup: per-layer detail for one earthwork chainage segment
+//   -> [{ layer, component, unit, qty, pct, rfi, inspected }]
+export async function getSegmentDetail(from, to, kind) {
+  const { data } = await client.get("/api/segment", { params: { from, to, kind } });
+  return Array.isArray(data) ? data : [];
+}

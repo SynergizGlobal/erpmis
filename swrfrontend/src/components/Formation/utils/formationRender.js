@@ -21,6 +21,9 @@ const scaleX = (f) => PX0 + f * (PX1 - PX0);
 const EW_FILL_BOT = VBH - 22; // fill layers reach down to here (km ruler sits below)
 const EW_BLK_H = 5; // each blanket band (a touch taller than a fill layer)
 const EW_CUT_H = 16; // cut = a single band above FL
+const EW_LAYER_PX = 4; // FIXED max thickness per fill layer: a 1-layer/shallow segment stays thin
+//   (only DEEP rows compress below this). Prevents a single layer being stretched to full row height.
+const ewLayerPx = (rowMax) => Math.min(EW_LAYER_PX, (EW_FILL_BOT - yFL) / Math.max(1, rowMax));
 
 const TYPE_MAP = {
   "RCC BOX": "RCC Box",
@@ -107,7 +110,9 @@ export function miniFor(b, placed) {
     const t = typeFor(cfg.meta.type);
     const hasProg = b.parts && b.parts.length;
     const el = elevationSVG(cfg, t, { height: 120, stroke: 0.7, progress: hasProg ? b.elements : null });
-    const idx = placed.push({ sel, cfg, elements: b.elements || {}, rows: b.parts || [], structure: b.structure }) - 1;
+    const idx = placed.push({ sel, cfg, elements: b.elements || {}, rows: b.parts || [], structure: b.structure,
+      info: { name: b.structure, cls: b.cls, type: b.type, section: b.section, length: b.length,
+              expStart: b.expStart, expFinish: b.expFinish, actStart: b.actStart, actFinish: b.actFinish } }) - 1;
     return { el, idx, aspect: el.aspect };
   } catch (e) {
     return null;
@@ -121,7 +126,7 @@ export function miniFor(b, placed) {
 // used to scale the Y axis so it fills the strip below FL.
 function earthworkStrip(rw, s, eRow, fx, rowMax) {
   if (!rw || !rw.length) return "";
-  const layerPx = (EW_FILL_BOT - yFL) / Math.max(1, rowMax);
+  const layerPx = ewLayerPx(rowMax);
   const clamp = (m) => fx(Math.min(Math.max(m, s), eRow));
   let fillG = "",
     cutG = "",
@@ -136,22 +141,24 @@ function earthworkStrip(rw, s, eRow, fx, rowMax) {
     const X = x0.toFixed(1),
       X1 = (x1 + 0.5).toFixed(1),
       W = (w + 0.5).toFixed(1);
+    const D = (k) => `data-ew="1" data-from="${sg.fromM}" data-to="${sg.toM}" data-kind="${k}"`;
     if (sg.kind === "fill") {
       // BELOW FL - embankment, one dotted line per layer
       const N = Math.max(1, sg.layers | 0),
         h = N * layerPx;
-      fillG += `<rect x="${X}" y="${yFL}" width="${W}" height="${h.toFixed(1)}" fill="#ffffff" stroke="#c9a86a" stroke-width="0.4"/>`;
+      fillG += `<rect x="${X}" y="${yFL}" width="${W}" height="${h.toFixed(1)}" fill="#ffffff" stroke="#c9a86a" stroke-width="0.4" ${D("fill")}/>`;
       for (let i = 1; i < N; i++) {
         const y = (yFL + i * layerPx).toFixed(1);
         fillG += `<line x1="${X}" y1="${y}" x2="${X1}" y2="${y}" stroke="#c9a86a" stroke-width="0.4" stroke-dasharray="2 2"/>`;
       }
-      if (sg.pct > 0.01) fillG += `<rect x="${X}" y="${(yFL + h * (1 - sg.pct)).toFixed(1)}" width="${W}" height="${(h * sg.pct).toFixed(1)}" fill="#8faf79" opacity="0.6"/>`;
+      if (sg.pct > 0.01) fillG += `<rect x="${X}" y="${(yFL + h * (1 - sg.pct)).toFixed(1)}" width="${W}" height="${(h * sg.pct).toFixed(1)}" fill="#3f8f3a" opacity="0.78"/>`;
       glG += `<line x1="${X}" y1="${(yFL + h).toFixed(1)}" x2="${X1}" y2="${(yFL + h).toFixed(1)}" stroke="#7c3f16" stroke-width="1"/>`;
+      fillG += `<rect x="${X}" y="${yFL}" width="${W}" height="${(EW_FILL_BOT - yFL).toFixed(1)}" fill="transparent" ${D("fill")}/>`;   // whole-column right-click target
     } else if (sg.kind === "cut") {
       // ABOVE FL - single hatched cut band
       const yTop = yFL - 3 * EW_BLK_H - EW_CUT_H;
-      cutG += `<rect x="${X}" y="${yTop.toFixed(1)}" width="${W}" height="${EW_CUT_H}" fill="url(#cutHatch)" stroke="#7c3f16" stroke-width="0.4"/>`;
-      if (sg.pct > 0.01) cutG += `<rect x="${X}" y="${yTop.toFixed(1)}" width="${(+W * sg.pct).toFixed(1)}" height="${EW_CUT_H}" fill="#8faf79" opacity="0.6"/>`;
+      cutG += `<rect x="${X}" y="${yTop.toFixed(1)}" width="${W}" height="${EW_CUT_H}" fill="url(#cutHatch)" stroke="#7c3f16" stroke-width="0.4" ${D("cut")}/>`;
+      if (sg.pct > 0.01) cutG += `<rect x="${X}" y="${yTop.toFixed(1)}" width="${(+W * sg.pct).toFixed(1)}" height="${EW_CUT_H}" fill="#3f8f3a" opacity="0.78"/>`;
       glG += `<line x1="${X}" y1="${yTop.toFixed(1)}" x2="${X1}" y2="${yTop.toFixed(1)}" stroke="#7c3f16" stroke-width="1"/>`;
     }
   });
@@ -165,10 +172,12 @@ function earthworkStrip(rw, s, eRow, fx, rowMax) {
     const X = x0.toFixed(1),
       W = (w + 0.5).toFixed(1),
       n = Math.max(1, sg.layers | 0);
+    const Db = `data-ew="1" data-from="${sg.fromM}" data-to="${sg.toM}" data-kind="blanket"`;
     for (let i = 0; i < n; i++) {
       const done = i < Math.round(n * (sg.pct || 0));
-      blkG += `<rect x="${X}" y="${(yFL - (i + 1) * EW_BLK_H).toFixed(1)}" width="${W}" height="${EW_BLK_H}" fill="${done ? "#8faf79" : "#ffffff"}" stroke="#8d99ae" stroke-width="0.4"/>`;
+      blkG += `<rect x="${X}" y="${(yFL - (i + 1) * EW_BLK_H).toFixed(1)}" width="${W}" height="${EW_BLK_H}" fill="${done ? "#3f8f3a" : "#ffffff"}" stroke="#8d99ae" stroke-width="0.4" ${Db}/>`;
     }
+    blkG += `<rect x="${X}" y="${(yFL - n * EW_BLK_H).toFixed(1)}" width="${W}" height="${(n * EW_BLK_H).toFixed(1)}" fill="transparent" ${Db}/>`;
   });
   return fillG + cutG + blkG + glG;
 }
@@ -184,7 +193,7 @@ export function renderRow(row, bridgesMini, mPerRow = M_PER_ROW) {
   (rw || []).forEach((sg) => {
     if (sg.kind === "fill" && sg.toM > s && sg.fromM < e) rowMax = Math.max(rowMax, sg.layers | 0);
   });
-  const layerPx = (EW_FILL_BOT - yFL) / rowMax,
+  const layerPx = ewLayerPx(rowMax),
     stepY = rowMax <= 6 ? 1 : rowMax <= 15 ? 3 : rowMax <= 30 ? 5 : 10;
   for (let k = 0; k <= rowMax; k += stepY) {
     const y = yFL + k * layerPx; // Y-axis: layer number, 0 at FL -> rowMax at the deepest fill

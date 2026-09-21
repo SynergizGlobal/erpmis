@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   FaCloudUploadAlt,
@@ -7,10 +7,7 @@ import {
   FaFilePdf
 } from "react-icons/fa";
 import NcrStatusBadge from "./NcrStatusBadge";
-import {
-  formatDisplayDate,
-  getNcrObservationById
-} from "./ncrObservations.data";
+import { getNcr, getTestObligationDetail, submitCorrectiveAction, verifyCorrectiveAction } from "../../../api/qualityTestApi";
 import styles from "./NcrObservationDetails.module.css";
 
 const resolveViewRole = (roleName) => {
@@ -21,6 +18,69 @@ const resolveViewRole = (roleName) => {
 
   return null;
 };
+
+/**
+ * Best-effort lookup for the logged-in user's id. Tries a flat "userId" key
+ * first (matching the "userRoleNameFk" pattern used elsewhere in this app);
+ * if that's not how this app actually stores it, falls back to scanning all
+ * localStorage entries for a JSON blob with a "userId" property (matching
+ * the {userId, userName, userRoleNameFk, ...} object shape confirmed in
+ * DevTools for a contractor session). Same helper as ContractorTestResultModal.jsx.
+ * TODO: replace with a direct localStorage.getItem("<real key>") once
+ * confirmed, and delete the scan fallback.
+ */
+function getCurrentUserId() {
+  const direct = localStorage.getItem("userId");
+  if (direct) return direct;
+
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    const raw = localStorage.getItem(key);
+    if (!raw) continue;
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && parsed.userId) {
+        return parsed.userId;
+      }
+    } catch {
+      // not JSON, skip
+    }
+  }
+  return null;
+}
+
+// Same [yyyy, m, d] array-from-Jackson issue handled elsewhere in this app.
+function formatDisplayDate(value) {
+  if (!value) return "—";
+  if (Array.isArray(value)) {
+    const [y, m, d] = value;
+    return `${String(d).padStart(2, "0")}-${String(m).padStart(2, "0")}-${y}`;
+  }
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) {
+    const [y, m, d] = value.slice(0, 10).split("-");
+    return `${d}-${m}-${y}`;
+  }
+  return value;
+}
+
+// NcrObservation.ncrType is an enum like "NCR" / "OBSERVATION" — normalize
+// for display and for the branching logic below that used to key off
+// the fake data's "NCR" / "Observation" strings.
+function displayType(ncrType) {
+  return ncrType === "OBSERVATION" ? "Observation" : "NCR";
+}
+
+// NcrObservation.status is an enum like "OPEN" / "ACTION_SUBMITTED" /
+// "RETURNED" / "CLOSED" — map to the badge's expected label strings.
+function displayStatus(status) {
+  const map = {
+    OPEN: "Open",
+    ACTION_SUBMITTED: "Action Submitted",
+    RETURNED: "Returned",
+    CLOSED: "Closed",
+  };
+  return map[status] || status;
+}
 
 function DetailsPageShell({ title, children }) {
   return (
@@ -54,22 +114,23 @@ function Section({ id, title, children }) {
   );
 }
 
-function DocumentCard({ document }) {
-  const FileIcon = document.type === "image" ? FaFileImage : FaFilePdf;
+function DocumentCard({ document, onDownload }) {
+  const isImage = /\.(png|jpe?g|gif|webp)$/i.test(document.name || "");
+  const FileIcon = isImage ? FaFileImage : FaFilePdf;
 
   return (
     <div className={styles.documentCard}>
       <FileIcon className={styles.documentTypeIcon} aria-hidden="true" />
       <div className={styles.documentMeta}>
         <strong title={document.name}>{document.name}</strong>
-        <span>{document.size}</span>
       </div>
       <button
         type="button"
         className={styles.documentAction}
-        disabled
-        title="Downloads are not available yet"
-        aria-label={`Download ${document.name} — not available yet`}
+        onClick={() => onDownload(document)}
+        disabled={!document.filePath}
+        title={document.filePath ? "Download" : "No file available"}
+        aria-label={`Download ${document.name}`}
       >
         <FaDownload aria-hidden="true" />
       </button>
@@ -77,11 +138,11 @@ function DocumentCard({ document }) {
   );
 }
 
-function DocumentList({ documents, emptyText }) {
+function DocumentList({ documents, emptyText, onDownload }) {
   return documents.length > 0 ? (
     <div className={styles.documentList}>
       {documents.map((document) => (
-        <DocumentCard key={document.id} document={document} />
+        <DocumentCard key={document.id ?? document.name} document={document} onDownload={onDownload} />
       ))}
     </div>
   ) : (
@@ -89,34 +150,40 @@ function DocumentList({ documents, emptyText }) {
   );
 }
 
-function UploadPlaceholder() {
+function UploadPlaceholder({ onFileSelected, disabled }) {
   return (
-    <div className={styles.uploadPlaceholder} aria-disabled="true">
+    <label className={styles.uploadPlaceholder} aria-disabled={disabled}>
       <FaCloudUploadAlt aria-hidden="true" />
       <strong>Click to upload or drag and drop</strong>
       <span>PDF, JPG, PNG (Max. 10 MB)</span>
-      <span className={styles.placeholderNote}>Upload unavailable in this UI phase</span>
-    </div>
+      <input
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png"
+        hidden
+        disabled={disabled}
+        onChange={(e) => onFileSelected(e.target.files?.[0] || null)}
+      />
+    </label>
   );
 }
 
-function ReferenceDetailsSection({ record }) {
-  const dateRaised = `${formatDisplayDate(record.dateRaised)}, ${record.timeRaised}`;
+function ReferenceDetailsSection({ record, testDetail }) {
+  const dateRaised = formatDisplayDate(record.raisedDate);
 
   return (
     <Section id="reference-details-heading" title="1. Reference Details">
       <dl className={styles.referenceGrid}>
-        <ReferenceField label="Source" value={record.source} />
-        <ReferenceField label="Test Name" value={record.testName} />
-        <ReferenceField label="Material / Work" value={record.materialName} />
+        <ReferenceField label="Source" value={record.sourceType?.replace(/_/g, " ")} />
+        <ReferenceField label="Test Name" value={testDetail?.testName} />
+        <ReferenceField label="Material / Work" value={testDetail?.materialName} />
         <ReferenceField label="Material Receipt ID" value={record.materialReceiptId} />
-        <ReferenceField label="Batch / Lot No." value={record.batchLotNumber} />
-        <ReferenceField label="Project" value={record.project} />
-        <ReferenceField label="Section" value={record.section} />
-        <ReferenceField label="Contract" value={record.contract} />
+        <ReferenceField label="Batch / Lot No." value={testDetail?.batchLotNo} />
+        <ReferenceField label="Project" value={record.projectId} />
+        <ReferenceField label="Section" value={record.sectionId} />
+        <ReferenceField label="Contract" value={record.contractId} />
         <ReferenceField label="Date Raised" value={dateRaised} />
         <ReferenceField label="Status">
-          <NcrStatusBadge status={record.status} />
+          <NcrStatusBadge status={displayStatus(record.status)} />
         </ReferenceField>
       </dl>
     </Section>
@@ -124,46 +191,73 @@ function ReferenceDetailsSection({ record }) {
 }
 
 function IssueDetailsSection({ record }) {
+  const type = displayType(record.ncrType);
   const descriptionLabel =
-    record.type === "NCR"
+    type === "NCR"
       ? "Description of Non-Conformance"
       : "Description of Observation";
 
   return (
     <Section
       id="issue-details-heading"
-      title={`2. ${record.type} Details`}
+      title={`2. ${type} Details`}
     >
       <div className={styles.fieldsGrid}>
         <div className={`${styles.formGroup} ${styles.fullWidth}`}>
           <label htmlFor="issue-description">{descriptionLabel}</label>
-          <textarea id="issue-description" value={record.description} disabled />
+          <textarea id="issue-description" value={record.description || ""} disabled />
         </div>
 
         <div className={styles.formGroup}>
           <label htmlFor="issue-severity">Severity</label>
-          <input id="issue-severity" type="text" value={record.severity} disabled />
+          <input id="issue-severity" type="text" value={record.severity ? record.severity.charAt(0) + record.severity.slice(1).toLowerCase() : ""} disabled />
         </div>
 
+        {/* NOTE: no supporting-documents endpoint confirmed for NCR raise —
+            evidencePath / attachments here need the real backend field name
+            once confirmed. Left empty rather than showing fake data. */}
         <div className={`${styles.formGroup} ${styles.fullWidth}`}>
           <span className={styles.fieldLabel}>Supporting Documents</span>
-          <DocumentList
-            documents={record.supportingDocuments}
-            emptyText="No supporting documents"
-          />
+          <DocumentList documents={[]} emptyText="No supporting documents" onDownload={() => {}} />
         </div>
       </div>
     </Section>
   );
 }
 
-function CorrectiveActionSection({ record }) {
-  const [actionTaken, setActionTaken] = useState(
-    record.contractorAction.actionTaken
-  );
-  const [completionDate, setCompletionDate] = useState(
-    record.contractorAction.completionDate
-  );
+function CorrectiveActionSection({ record, onSubmitted }) {
+  const [actionTaken, setActionTaken] = useState(record.correctiveActionTaken || "");
+  const [file, setFile] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(null);
+
+  const isEditable = record.status === "OPEN" || record.status === "RETURNED";
+
+  const handleSubmit = async () => {
+    setError(null);
+    if (!actionTaken.trim()) {
+      setError("Action Taken is required.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      // NOTE: matches CorrectiveActionModal.jsx's payload shape — this
+      // module doesn't separately upload the file first, so evidencePath
+      // is left null here. Confirm with backend whether submitCorrectiveAction
+      // should accept a file directly, or needs a prior upload step like
+      // the Test Result attachments flow does.
+      await submitCorrectiveAction(record.id, {
+        correctiveAction: actionTaken,
+        evidencePath: null,
+        submittedBy: getCurrentUserId(),
+      });
+      onSubmitted && onSubmitted();
+    } catch (err) {
+      setError(err?.response?.data?.message || "Failed to submit corrective action.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <Section
@@ -171,6 +265,12 @@ function CorrectiveActionSection({ record }) {
       title="3. Corrective Action (Contractor)"
     >
       <div className={styles.fieldsGrid}>
+        {error && (
+          <div className={`${styles.formGroup} ${styles.fullWidth}`}>
+            <span className={styles.requiredMark}>{error}</span>
+          </div>
+        )}
+
         <div className={`${styles.formGroup} ${styles.fullWidth}`}>
           <label htmlFor="corrective-action-taken">
             Action Taken <span className={styles.requiredMark}>*</span>
@@ -180,55 +280,67 @@ function CorrectiveActionSection({ record }) {
             value={actionTaken}
             onChange={(event) => setActionTaken(event.target.value)}
             placeholder="Describe the corrective action taken"
+            disabled={!isEditable}
           />
         </div>
-
-        <div className={styles.formGroup}>
-          <label htmlFor="corrective-completion-date">
-            Completion Date <span className={styles.requiredMark}>*</span>
-          </label>
-          <input
-            id="corrective-completion-date"
-            type="date"
-            value={completionDate}
-            onChange={(event) => setCompletionDate(event.target.value)}
-          />
-        </div>
-
-        {record.contractorAction.attachments.length > 0 ? (
-          <div className={`${styles.formGroup} ${styles.fullWidth}`}>
-            <span className={styles.fieldLabel}>Existing Attachments</span>
-            <DocumentList
-              documents={record.contractorAction.attachments}
-              emptyText="No corrective-action attachments"
-            />
-          </div>
-        ) : null}
 
         <div className={`${styles.formGroup} ${styles.fullWidth}`}>
           <span className={styles.fieldLabel}>Attachments</span>
-          <UploadPlaceholder />
+          {isEditable ? (
+            <UploadPlaceholder onFileSelected={setFile} disabled={submitting} />
+          ) : (
+            <p className={styles.emptyDocuments}>No corrective-action attachments</p>
+          )}
+          {file && <span className={styles.fieldLabel}>{file.name}</span>}
         </div>
 
-        <div className={`${styles.actionRow} ${styles.fullWidth}`}>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled
-            title="Submission will be enabled during workflow integration"
-          >
-            Submit for Review
-          </button>
-        </div>
+        {isEditable && (
+          <div className={`${styles.actionRow} ${styles.fullWidth}`}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleSubmit}
+              disabled={submitting}
+            >
+              {submitting ? "Submitting…" : "Submit for Review"}
+            </button>
+          </div>
+        )}
       </div>
     </Section>
   );
 }
 
-function VerificationSection({ record }) {
-  const [remarks, setRemarks] = useState(record.verification.remarks);
-  const [decision, setDecision] = useState(record.verification.decision);
-  const closeLabel = `Close ${record.type}`;
+function VerificationSection({ record, onVerified }) {
+  const [remarks, setRemarks] = useState("");
+  const [decision, setDecision] = useState("close");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(null);
+  const type = displayType(record.ncrType);
+  const closeLabel = `Close ${type}`;
+
+  const isEditable = record.status === "ACTION_SUBMITTED";
+
+  const handleSubmit = async () => {
+    setError(null);
+    if (decision === "return" && !remarks.trim()) {
+      setError("Verification remarks are mandatory when returning for further action.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await verifyCorrectiveAction(record.id, {
+        approved: decision === "close",
+        verificationRemarks: remarks,
+        verifiedBy: getCurrentUserId(),
+      });
+      onVerified && onVerified();
+    } catch (err) {
+      setError(err?.response?.data?.message || "Failed to submit verification.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <Section
@@ -236,15 +348,32 @@ function VerificationSection({ record }) {
       title="4. Verification (Engineer)"
     >
       <div className={styles.fieldsGrid}>
+        {!isEditable && (
+          <div className={`${styles.formGroup} ${styles.fullWidth}`}>
+            <span className={styles.fieldLabel}>
+              {record.status === "OPEN" || record.status === "RETURNED"
+                ? "Waiting on the contractor to submit corrective action before this can be verified."
+                : "This item has already been verified and closed."}
+            </span>
+          </div>
+        )}
+
+        {error && (
+          <div className={`${styles.formGroup} ${styles.fullWidth}`}>
+            <span className={styles.requiredMark}>{error}</span>
+          </div>
+        )}
+
         <div className={`${styles.formGroup} ${styles.fullWidth}`}>
           <label htmlFor="verification-remarks">
-            Verification Remarks <span className={styles.requiredMark}>*</span>
+            Verification Remarks {decision === "return" && <span className={styles.requiredMark}>*</span>}
           </label>
           <textarea
             id="verification-remarks"
             value={remarks}
             onChange={(event) => setRemarks(event.target.value)}
             placeholder="Enter verification remarks"
+            disabled={!isEditable}
           />
         </div>
 
@@ -260,6 +389,7 @@ function VerificationSection({ record }) {
                 value="close"
                 checked={decision === "close"}
                 onChange={(event) => setDecision(event.target.value)}
+                disabled={!isEditable}
               />
               <span>{closeLabel}</span>
             </label>
@@ -270,27 +400,45 @@ function VerificationSection({ record }) {
                 value="return"
                 checked={decision === "return"}
                 onChange={(event) => setDecision(event.target.value)}
+                disabled={!isEditable}
               />
               <span>Return for Further Action</span>
             </label>
           </div>
         </fieldset>
 
-        <div className={`${styles.formGroup} ${styles.fullWidth}`}>
-          <span className={styles.fieldLabel}>Attachments (Optional)</span>
-          <UploadPlaceholder />
-        </div>
+        {isEditable && (
+          <div className={`${styles.actionRow} ${styles.fullWidth}`}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleSubmit}
+              disabled={submitting}
+            >
+              {submitting ? "Submitting…" : "Submit"}
+            </button>
+          </div>
+        )}
+      </div>
+    </Section>
+  );
+}
 
-        <div className={`${styles.actionRow} ${styles.fullWidth}`}>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled
-            title="Submission will be enabled during workflow integration"
-          >
-            Submit
-          </button>
+function CorrectiveActionReadOnlySection({ record }) {
+  if (!record.correctiveActionTaken) {
+    return null;
+  }
+
+  return (
+    <Section id="corrective-action-heading" title="3. Corrective Action (Contractor)">
+      <div className={styles.fieldsGrid}>
+        <div className={`${styles.formGroup} ${styles.fullWidth}`}>
+          <label htmlFor="corrective-action-readonly">Action Taken</label>
+          <textarea id="corrective-action-readonly" value={record.correctiveActionTaken} disabled />
         </div>
+        {/* NOTE: corrective-action attachment upload isn't wired to a real
+            endpoint yet (the drop zone in the contractor's editable form is
+            currently decorative) — nothing to show here until that exists. */}
       </div>
     </Section>
   );
@@ -320,25 +468,61 @@ function NcrObservationNotFound() {
 
 export default function NcrObservationDetails() {
   const { id = "" } = useParams();
-  const record = getNcrObservationById(id);
+  const [record, setRecord] = useState(null);
+  const [testDetail, setTestDetail] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [viewRole] = useState(() =>
     resolveViewRole(localStorage.getItem("userRoleNameFk"))
   );
 
-  if (!record) return <NcrObservationNotFound />;
+  const loadRecord = () => {
+    setLoading(true);
+    setLoadError(null);
+    getNcr(id)
+      .then((data) => {
+        setRecord(data);
+        setLoading(false);
+        if (data?.testObligationId) {
+          getTestObligationDetail(data.testObligationId)
+            .then(setTestDetail)
+            .catch(() => setTestDetail(null));
+        }
+      })
+      .catch((err) => {
+        setLoadError(err?.response?.data?.message || "Failed to load this record.");
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    loadRecord();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  if (loading) {
+    return <DetailsPageShell title="Loading…">Loading…</DetailsPageShell>;
+  }
+
+  if (loadError || !record) return <NcrObservationNotFound />;
 
   return (
-    <DetailsPageShell title={`${record.type} Details – ${record.id}`}>
-      <ReferenceDetailsSection record={record} />
+    <DetailsPageShell title={`${displayType(record.ncrType)} Details – ${record.ncrCode}`}>
+      <ReferenceDetailsSection record={record} testDetail={testDetail} />
       <IssueDetailsSection record={record} />
 
-      {viewRole === "contractor" ? (
-        <CorrectiveActionSection key={record.id} record={record} />
-      ) : viewRole === "engineer" ? (
-        <VerificationSection key={record.id} record={record} />
-      ) : (
-        <UnavailableActionNotice />
+      {viewRole === "contractor" && (
+        <CorrectiveActionSection key={record.id} record={record} onSubmitted={loadRecord} />
       )}
+
+      {viewRole === "engineer" && (
+        <>
+          <CorrectiveActionReadOnlySection record={record} />
+          <VerificationSection key={record.id} record={record} onVerified={loadRecord} />
+        </>
+      )}
+
+      {viewRole !== "contractor" && viewRole !== "engineer" && <UnavailableActionNotice />}
     </DetailsPageShell>
   );
 }

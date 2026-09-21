@@ -125,42 +125,158 @@ public class FormationService {
     }
 
     /**
-     * Earthwork + blanketing from the view - the single source build_p02() uses.
-     * One row per 25 m segment x kind (cut / fill / blanket), carrying the real
-     * layer count, quantity, and % done (scope-weighted). pct is 0 until a
-     * progress column exists on the view.
+     * Earthwork from the view, RECONCILED into one clean per-cell profile.
+     * The view mixes TWO sets of rows for the SAME fill: EXECUTED lifts (have an rfi_id - the layers actually
+     * built, e.g. 1..16) and PLANNED layers (no rfi_id - the rest of the design depth, e.g. 17..39).
+     * `completed` can't be trusted on the planned rows (broken constant there), so DONE = has an rfi_id. Per cell:
+     *   depth = COUNT(distinct layer numbers, planned union executed); done = distinct EXECUTED layer numbers;
+     *   pct = done / depth   (e.g. 16 of 39 = 41%). Java port of serve_swr._earthwork_from_view().
      */
     List<EarthworkStretch> earthworkFromView(Object project) {
         Object proj = project != null ? project : pickProjectFromStructureTable();
-        String pcol = viewProgCol();
-        String pexpr = pcol != null
-                ? String.format(", CASE WHEN SUM(scope) > 0 THEN SUM(scope * COALESCE(\"%s\", 0)) / SUM(scope) ELSE 0 END AS pct", pcol)
-                : ", 0 AS pct";
-        String sql = "SELECT CASE WHEN structure_type = 'Blanketing' THEN 'blanket' " +
-                "            WHEN component ILIKE '%cut%'       THEN 'cut' " +
-                "            ELSE 'fill' END                       AS kind, " +
-                "       from_chainage AS a, to_chainage AS b, " +
-                "       COUNT(DISTINCT activity_name)              AS layers, " +
-                "       SUM(scope)                                 AS qty" + pexpr + " " +
+        String sql = "SELECT CASE WHEN structure_type='Blanketing' THEN 'blanket' " +
+                "            WHEN component ILIKE '%cut%' THEN 'cut' ELSE 'fill' END AS kind, " +
+                "       from_chainage AS a, to_chainage AS b, activity_name AS act, " +
+                "       COALESCE(scope,0) AS scope, rfi_id AS rfi " +
                 "FROM " + VIEW + " " +
                 "WHERE structure_type IN ('Earthwork','Blanketing') " +
-                "  AND from_chainage IS NOT NULL AND project_id = ? " +
-                "GROUP BY 1, from_chainage, to_chainage " +
-                "ORDER BY from_chainage";
-        List<EarthworkStretch> out = new ArrayList<>();
-        try {
-            List<Map<String, Object>> rows = jdbc.queryForList(sql, proj);
-            for (Map<String, Object> r : rows) {
-                Double a = toDouble(r.get("a")), b = toDouble(r.get("b"));
-                if (a == null || b == null) continue;
-                int layers = r.get("layers") == null ? 0 : ((Number) r.get("layers")).intValue();
-                double qty = Math.round(toDoubleOr0(r.get("qty")) * 10) / 10.0;
-                out.add(new EarthworkStretch((String) r.get("kind"), a, b, layers, qty, normPct(r.get("pct"))));
+                "  AND from_chainage IS NOT NULL AND to_chainage IS NOT NULL " +
+                "  AND (to_chainage - from_chainage) < 2000 " +               // drop whole-line data anomalies
+                "  AND project_id = ?";
+        List<Map<String, Object>> rows;
+        try { rows = jdbc.queryForList(sql, proj); } catch (Exception e) { return new ArrayList<>(); }
+
+        Map<String, Map<String, PlannedCell>> planned = new HashMap<>();   // kind -> "a|b" -> cell (no rfi_id)
+        Map<String, List<Object[]>> execLifts = new HashMap<>();           // kind -> [a,b,layerNo]  (has rfi_id)
+        for (Map<String, Object> r : rows) {
+            String kind = (String) r.get("kind");
+            Double a = toDouble(r.get("a")), b = toDouble(r.get("b"));
+            if (kind == null || a == null || b == null) continue;
+            double aa = a, bb = (b <= a ? a + 0.001 : b);
+            double scope = toDoubleOr0(r.get("scope"));
+            Object ln = ewLayerNo(r.get("act") == null ? "" : String.valueOf(r.get("act")));
+            boolean done = r.get("rfi") != null && !String.valueOf(r.get("rfi")).isEmpty();
+            if (done) {
+                execLifts.computeIfAbsent(kind, k -> new ArrayList<>()).add(new Object[]{aa, bb, ln});
+            } else {
+                PlannedCell c = planned.computeIfAbsent(kind, k -> new HashMap<>())
+                        .computeIfAbsent(aa + "|" + bb, k -> new PlannedCell(aa, bb));
+                c.nums.add(ln); c.qty += scope;
             }
+        }
+        List<EarthworkStretch> out = new ArrayList<>();
+        Set<String> kinds = new HashSet<>(); kinds.addAll(planned.keySet()); kinds.addAll(execLifts.keySet());
+        for (String kind : kinds) {
+            List<PlannedCell> pcells = new ArrayList<>(planned.getOrDefault(kind, new HashMap<>()).values());
+            pcells.sort(Comparator.comparingDouble(c -> c.a));
+            List<Object[]> exs = execLifts.getOrDefault(kind, new ArrayList<>());
+            TreeSet<Double> bset = new TreeSet<>();
+            for (PlannedCell c : pcells) { bset.add(c.a); bset.add(c.b); }
+            for (Object[] e : exs) { bset.add((Double) e[0]); bset.add((Double) e[1]); }
+            if (bset.size() < 2) continue;
+            Double[] bs = bset.toArray(new Double[0]);
+            List<Object[]> ev = new ArrayList<>();                          // executed sweep events {pos, type(+1/-1), layerNo}
+            for (Object[] e : exs) {
+                ev.add(new Object[]{(Double) e[0], 1, e[2]});
+                ev.add(new Object[]{(Double) e[1], -1, e[2]});
+            }
+            ev.sort((x, y) -> {
+                int c = Double.compare((Double) x[0], (Double) y[0]);
+                return c != 0 ? c : Integer.compare((Integer) x[1], (Integer) y[1]);
+            });
+            int ei = 0, pi = 0;
+            Map<Object, Integer> active = new HashMap<>();
+            for (int i = 0; i < bs.length - 1; i++) {
+                double x0 = bs[i], x1 = bs[i + 1];
+                if (x1 - x0 < 1e-6) continue;
+                while (ei < ev.size() && (Double) ev.get(ei)[0] <= x0 + 1e-9) {
+                    Object[] e = ev.get(ei); Object ln = e[2]; int typ = (Integer) e[1];
+                    if (typ == 1) active.merge(ln, 1, Integer::sum);
+                    else { Integer v = active.get(ln); if (v != null) { if (v <= 1) active.remove(ln); else active.put(ln, v - 1); } }
+                    ei++;
+                }
+                double mid = (x0 + x1) / 2.0;
+                while (pi < pcells.size() && pcells.get(pi).b <= mid) pi++;
+                double pq = 0; Set<Object> plannedNums = new HashSet<>();
+                if (pi < pcells.size()) {
+                    PlannedCell c = pcells.get(pi);
+                    if (c.a <= mid && mid < c.b) { plannedNums = c.nums; pq = c.qty * ((x1 - x0) / (c.b - c.a)); }
+                }
+                Set<Object> all = new HashSet<>(active.keySet()); all.addAll(plannedNums);   // total layers built ∪ planned
+                int depth = all.size();
+                if (depth <= 0) continue;
+                double pct = Math.min(1.0, (double) active.size() / depth);
+                double qty = Math.round(pq * 10) / 10.0;
+                out.add(new EarthworkStretch(kind, x0, x1, depth, qty, pct));
+            }
+        }
+        out.sort(Comparator.comparingDouble((EarthworkStretch s) -> s.fromM).thenComparing(s -> s.kind));
+        return out;
+    }
+
+    /** Layer NUMBER from an activity name ("layer 8"/"Layer 17" -> 8/17); falls back to the raw name. */
+    private static Object ewLayerNo(String act) {
+        if (act != null) {
+            Matcher m = Pattern.compile("(\\d+)").matcher(act);
+            if (m.find()) return Integer.parseInt(m.group(1));
+        }
+        return "~" + (act == null ? "" : act);
+    }
+
+    /** One planned (no rfi_id) terrain cell: its layer-number set and quantity, keyed by exact (a,b). */
+    private static final class PlannedCell {
+        final double a, b; double qty = 0; final Set<Object> nums = new HashSet<>();
+        PlannedCell(double a, double b) { this.a = a; this.b = b; }
+    }
+
+    /**
+     * Per-activity (layer) detail for ONE earthwork segment + kind - drives the strip's right-click INSPECT popup.
+     * Straight from the view: activity/layer, unit, quantity (scope), % (completed), RFI id, inspection date.
+     */
+    public List<SegmentRow> segmentDetail(double from, double to, String kind) {
+        Object proj = pickProjectFromStructureTable();
+        String kfilter;
+        if ("blanket".equals(kind))  kfilter = "structure_type = 'Blanketing'";
+        else if ("cut".equals(kind)) kfilter = "structure_type = 'Earthwork' AND component ILIKE '%cut%'";
+        else                         kfilter = "structure_type = 'Earthwork' AND (component IS NULL OR component NOT ILIKE '%cut%')";
+        // range OVERLAP (strip cells are rasterised); drop whole-line anomalies. DONE = has an rfi_id (completed is
+        // a broken constant on planned rows). One row per LAYER NUMBER, ordered 1,2,3…, preferring the built copy.
+        String sql = "SELECT activity_name, component, unit, scope, completed, rfi_id, inspection_date " +
+                     "FROM " + VIEW + " " +
+                     "WHERE project_id = ? AND from_chainage < ? AND to_chainage > ? " +
+                     "  AND (to_chainage - from_chainage) < 2000 " +
+                     "  AND " + kfilter;
+        try {
+            List<Map<String, Object>> rows = jdbc.queryForList(sql, proj, to, from);
+            Map<Object, SegmentRow> byLayer = new HashMap<>();
+            Map<Object, Boolean> layerDone = new HashMap<>();
+            for (Map<String, Object> r : rows) {
+                Object ln = ewLayerNo(str(r.get("activity_name")));
+                boolean done = r.get("rfi_id") != null && !String.valueOf(r.get("rfi_id")).isEmpty();
+                Double qty = r.get("scope") == null ? null : ((Number) r.get("scope")).doubleValue();
+                double sc = r.get("scope") == null ? 0 : ((Number) r.get("scope")).doubleValue();
+                double cp = r.get("completed") == null ? 0 : ((Number) r.get("completed")).doubleValue();
+                double pct = done ? (sc > 0 ? Math.max(0, Math.min(1, cp / sc)) : 1.0) : 0.0;   // built → its %, planned → 0
+                String insp = r.get("inspection_date") == null ? "" : String.valueOf(r.get("inspection_date"));
+                SegmentRow row = new SegmentRow(str(r.get("activity_name")), str(r.get("component")), str(r.get("unit")),
+                        qty, pct, str(r.get("rfi_id")), insp);
+                if (!byLayer.containsKey(ln) || (done && !layerDone.getOrDefault(ln, false))) {
+                    byLayer.put(ln, row); layerDone.put(ln, done);
+                }
+            }
+            List<Object> keys = new ArrayList<>(byLayer.keySet());
+            keys.sort((x, y) -> {
+                boolean xi = x instanceof Integer, yi = y instanceof Integer;
+                if (xi && yi) return Integer.compare((Integer) x, (Integer) y);
+                if (xi != yi) return xi ? -1 : 1;
+                return String.valueOf(x).compareTo(String.valueOf(y));
+            });
+            List<SegmentRow> out = new ArrayList<>();
+            for (Object k : keys) out.add(byLayer.get(k));
+            return out;
         } catch (Exception e) {
             return new ArrayList<>();
         }
-        return out;
     }
 
     // ── STEP: build the full /api/p02 payload (view-only) ───────────────
@@ -230,6 +346,23 @@ public class FormationService {
             // viewer's omit-guard). Repopulate with real progress once the view has it.
             bridges.add(o);
         }
+
+        // schedule dates (expected/actual start+finish) rolled up per structure from dbo.activities_view
+        try {
+            List<Map<String, Object>> drows = jdbc.queryForList(
+                    "SELECT structure, MIN(expected_start) es, MAX(expected_finish) ef, " +
+                    "       MIN(actual_start) ast, MAX(actual_finish) aft " +
+                    "FROM dbo.activities_view GROUP BY structure");
+            Map<String, String[]> dmap = new HashMap<>();
+            for (Map<String, Object> r : drows) {
+                dmap.put(str(r.get("structure")), new String[]{
+                        dstr(r.get("es")), dstr(r.get("ef")), dstr(r.get("ast")), dstr(r.get("aft")) });
+            }
+            for (FormationStructureDTO o : bridges) {
+                String[] d = dmap.get(o.structure);
+                if (d != null) { o.expStart = d[0]; o.expFinish = d[1]; o.actStart = d[2]; o.actFinish = d[3]; }
+            }
+        } catch (Exception ignore) { /* activities_view absent / no dates yet */ }
 
         P02Response resp = new P02Response();
         resp.project = project;
@@ -311,4 +444,7 @@ public class FormationService {
     }
 
     private static String str(Object o) { return o == null ? "" : String.valueOf(o); }
+
+    /** Date -> ISO "yyyy-MM-dd" string (what the React viewer's fmtD expects), or null. */
+    private static String dstr(Object o) { return o == null ? null : String.valueOf(o); }
 }

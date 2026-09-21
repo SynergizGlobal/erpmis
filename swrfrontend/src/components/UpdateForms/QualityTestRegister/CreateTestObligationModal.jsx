@@ -1,102 +1,81 @@
-import React, { useEffect, useState } from "react";
-import { UploadCloud, X } from "lucide-react";
-import styles from "./QualityTestRegister.module.css";
-
-const STEPS = [
-  "Test Scope & Location",
-  "Test Details",
-  "Remarks & Attachments",
-  "Review & Submit"
-];
-
-const INITIAL_FORM_DATA = {
-  project: "",
-  section: "",
-  contract: "",
-  testScope: "Material",
-  material: "",
-  batchLotNo: "",
-  locationChainage: "",
-  testName: "",
-  frequencyBasis: "Manual",
-  reasonInstruction: "",
-  instructionReference: "",
-  remarks: ""
-};
-
-const PROJECT_OPTIONS = {
-  "Doubling Hospet–Hubballi": {
-    sections: ["Hospet–Hubballi"],
-    contracts: ["SWR/HPL/HL/CI/01", "SWR/HPL/HL/CI/02"]
-  },
-  "Ballari–Chikjajur": {
-    sections: ["Ballari–Chikjajur"],
-    contracts: ["SWR/BLR/CKJ/01", "SWR/BLR/CKJ/02"]
-  },
-  "Devangere–Harhar": {
-    sections: ["Dvg–Harhar"],
-    contracts: ["SWR/DVG/HRG/01"]
-  }
-};
-
-const MATERIAL_OPTIONS = [
-  "Borrow Soil",
-  "M-Sand",
-  "Cement",
-  "Steel",
-  "ACC",
-  "Sand",
-  "Bitumen",
-  "GSB",
-  "Concrete",
-  "Fly Ash"
-];
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
+import styles from './QualityTestRegister.module.css';
+import {
+  getTestMastersByMaterial,
+  getTestMastersByGroup,
+  createManualTestObligation,
+} from '../../../api/qualityTestApi';
+import api from '../../../api/axiosInstance';
+import { API_BASE_URL } from '../../../config';
 
 const TEST_SCOPE_OPTIONS = [
-  "Material",
-  "Work Activity",
-  "Structure",
-  "Location",
-  "Other"
+  { value: 'MATERIAL', label: 'Material' },
+  { value: 'WORK_ACTIVITY', label: 'Work Activity' },
+  { value: 'STRUCTURE', label: 'Structure' },
+  { value: 'LOCATION', label: 'Location' },
+  { value: 'OTHER', label: 'Other' },
 ];
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const ALLOWED_FILE_EXTENSIONS = ["pdf", "jpg", "jpeg", "png"];
-const ALLOWED_FILE_TYPES = ["application/pdf", "image/jpeg", "image/png"];
+// Label shown for the free-text "scope reference" field, per scope chosen.
+// Only used for non-Material scopes — Material gets its own real dropdown.
+const SCOPE_REFERENCE_LABEL = {
+  WORK_ACTIVITY: 'Work Activity',
+  STRUCTURE: 'Structure Reference',
+  LOCATION: 'Location',
+  OTHER: 'Description',
+};
 
-function RequiredMark() {
-  return <span className={styles.requiredMark}>*</span>;
-}
+// No master data/table exists for this yet — placeholder list, easy to
+// replace with a real dropdown source once one exists.
+const REASON_OPTIONS = [
+  'Engineer Instruction',
+  'Additional Verification',
+  'Site Observation',
+  'Re-test Required',
+  'Other',
+];
 
-function FieldError({ id, message }) {
-  return message ? (
-    <span id={id} className={styles.fieldError} role="alert">
-      {message}
-    </span>
-  ) : null;
-}
+const STEP_LABELS = ['Test Scope & Location', 'Test Details', 'Remarks & Attachments', 'Review & Submit'];
 
-function Stepper({ currentStep }) {
+function StepIndicator({ step }) {
   return (
-    <div className={styles.stepper} aria-label={`Step ${currentStep} of 4`}>
-      {STEPS.map((step, index) => {
-        const stepNumber = index + 1;
-        const status =
-          stepNumber === currentStep
-            ? styles.stepActive
-            : stepNumber < currentStep
-              ? styles.stepCompleted
-              : styles.stepUpcoming;
-
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4, flexWrap: 'wrap' }}>
+      {STEP_LABELS.map((label, i) => {
+        const n = i + 1;
+        const active = n === step;
+        const done = n < step;
         return (
-          <React.Fragment key={step}>
-            <div className={`${styles.stepItem} ${status}`}>
-              <span className={styles.stepIndicator}>{stepNumber}</span>
-              <span className={styles.stepLabel}>{step}</span>
-            </div>
-            {stepNumber < STEPS.length && (
-              <span className={styles.stepConnector} aria-hidden="true" />
-            )}
+          <React.Fragment key={label}>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 12,
+                fontWeight: active ? 700 : 500,
+                color: active ? '#1c3f6e' : done ? '#0f7a3d' : '#6b7789',
+              }}
+            >
+              <span
+                style={{
+                  display: 'inline-flex',
+                  width: 20,
+                  height: 20,
+                  borderRadius: '50%',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  background: active ? '#1c3f6e' : done ? '#0f7a3d' : '#e7ecf5',
+                  color: active || done ? '#fff' : '#6b7789',
+                  fontSize: 11,
+                }}
+              >
+                {n}
+              </span>
+              {label}
+            </span>
+            {n < STEP_LABELS.length && <span style={{ color: '#c7d1e0' }}>—</span>}
           </React.Fragment>
         );
       })}
@@ -104,518 +83,526 @@ function Stepper({ currentStep }) {
   );
 }
 
-export default function CreateTestObligationModal({ onClose }) {
-  const [currentStep, setCurrentStep] = useState(1);
-  const [formData, setFormData] = useState(INITIAL_FORM_DATA);
-  const [errors, setErrors] = useState({});
-  const [attachments, setAttachments] = useState([]);
-  const [fileErrors, setFileErrors] = useState([]);
-  const [isDragging, setIsDragging] = useState(false);
+export default function CreateTestObligationModal({ createdBy, onClose, onCreated }) {
+  const [step, setStep] = useState(1);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(null);
 
-  const selectedProject = PROJECT_OPTIONS[formData.project];
+  // ---- Dropdown data ----
+  const [projectOptions, setProjectOptions] = useState([]);
+  const [sectionOptions, setSectionOptions] = useState([]);
+  const [contractOptions, setContractOptions] = useState([]);
+  const [materials, setMaterials] = useState([]);
+  const [testMasters, setTestMasters] = useState([]);
+
+  // ---- Step 1 ----
+  const [projectId, setProjectId] = useState('');
+  const [sectionId, setSectionId] = useState('');
+  const [contractId, setContractId] = useState('');
+  const [testScope, setTestScope] = useState('MATERIAL');
+  const [materialCode, setMaterialCode] = useState('');
+  const [materialName, setMaterialName] = useState('');
+  const [batchLotNo, setBatchLotNo] = useState('');
+  const [scopeReference, setScopeReference] = useState('');
+  const [locationChainage, setLocationChainage] = useState('');
+
+  // ---- Step 2 ----
+  const [qualityTestMasterId, setQualityTestMasterId] = useState('');
+  const [reason, setReason] = useState('');
+  const [instructionReference, setInstructionReference] = useState('');
+
+  // ---- Step 3 ----
+  const [remarks, setRemarks] = useState('');
+  const [pendingFiles, setPendingFiles] = useState([]);
+
+  // ---- Step 4 ----
+  const [requiredByDate, setRequiredByDate] = useState('');
 
   useEffect(() => {
     const handleEscape = (event) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
+      if (event.key === 'Escape') onClose();
     };
-
-    document.addEventListener("keydown", handleEscape);
-    return () => document.removeEventListener("keydown", handleEscape);
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
   }, [onClose]);
 
-  const clearFieldError = (name) => {
-    setErrors((previous) => {
-      if (!previous[name]) return previous;
-      const nextErrors = { ...previous };
-      delete nextErrors[name];
-      return nextErrors;
-    });
-  };
-
-  const handleFieldChange = (event) => {
-    const { name, value } = event.target;
-
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-      ...(name === "project" ? { section: "", contract: "" } : {})
-    }));
-
-    clearFieldError(name);
-    if (name === "project") {
-      clearFieldError("section");
-      clearFieldError("contract");
-    }
-  };
-
-  const validateCurrentStep = () => {
-    const nextErrors = {};
-    const isBlank = (value) => !value || !value.trim();
-
-    if (currentStep === 1) {
-      if (isBlank(formData.project)) nextErrors.project = "Project is required.";
-      if (isBlank(formData.section)) nextErrors.section = "Section is required.";
-      if (isBlank(formData.contract)) nextErrors.contract = "Contract is required.";
-      if (isBlank(formData.testScope)) nextErrors.testScope = "Test Scope is required.";
-      if (isBlank(formData.material)) nextErrors.material = "Material is required.";
-      if (isBlank(formData.batchLotNo)) {
-        nextErrors.batchLotNo = "Batch/Lot No. is required.";
-      }
-    }
-
-    if (currentStep === 2) {
-      if (isBlank(formData.testName)) nextErrors.testName = "Test Name is required.";
-      if (isBlank(formData.reasonInstruction)) {
-        nextErrors.reasonInstruction = "Reason / Engineer Instruction is required.";
-      }
-      if (formData.instructionReference.length > 250) {
-        nextErrors.instructionReference = "Maximum 250 characters allowed.";
-      }
-    }
-
-    if (currentStep === 3) {
-      if (isBlank(formData.remarks)) nextErrors.remarks = "Remarks are required.";
-      if (formData.remarks.length > 500) {
-        nextErrors.remarks = "Maximum 500 characters allowed.";
-      }
-    }
-
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
-  };
-
-  const handleNext = () => {
-    if (validateCurrentStep()) {
-      setCurrentStep((step) => Math.min(step + 1, STEPS.length));
-    }
-  };
-
-  const handleBack = () => {
-    setErrors({});
-    setCurrentStep((step) => Math.max(step - 1, 1));
-  };
-
   const handleBackdropClick = (event) => {
-    if (event.target === event.currentTarget) {
-      onClose();
+    if (event.target === event.currentTarget) onClose();
+  };
+
+  useEffect(() => {
+    api
+      .get(`${API_BASE_URL}/material-receipt/dropdown-projects`)
+      .then((res) => {
+        if (res.data.success) setProjectOptions(res.data.data ?? []);
+      })
+      .catch((err) => console.error('Error loading projects:', err));
+
+    api
+      .get(`${API_BASE_URL}/material-receipt/dropdown-materials`)
+      .then((res) => {
+        if (res.data.success) setMaterials(res.data.data ?? []);
+      })
+      .catch((err) => console.error('Error loading materials:', err));
+  }, []);
+
+  useEffect(() => {
+    if (!projectId) {
+      setSectionOptions([]);
+      setContractOptions([]);
+      return;
+    }
+    api
+      .get(`${API_BASE_URL}/material-receipt/dropdown-sections`, { params: { projectIdFk: projectId } })
+      .then((res) => {
+        if (res.data.success) setSectionOptions(res.data.data ?? []);
+      })
+      .catch((err) => console.error('Error loading sections:', err));
+
+    api
+      .get(`${API_BASE_URL}/material-receipt/dropdown-contracts`, { params: { projectIdFk: projectId } })
+      .then((res) => {
+        if (res.data.success) setContractOptions(res.data.data ?? []);
+      })
+      .catch((err) => console.error('Error loading contracts:', err));
+  }, [projectId]);
+
+  // Test dropdown source depends on scope: Material uses the real Material
+  // Master lookup; other scopes fall back to Quality Test Master's
+  // materialGroup field, reused here as a general grouping key since no
+  // dedicated Work Activity / Structure master exists yet.
+  useEffect(() => {
+    setQualityTestMasterId('');
+    if (testScope === 'MATERIAL') {
+      if (!materialCode) {
+        setTestMasters([]);
+        return;
+      }
+      getTestMastersByMaterial(materialCode).then(setTestMasters);
+    } else {
+      getTestMastersByGroup(testScope).then(setTestMasters);
+    }
+  }, [testScope, materialCode]);
+
+  const handleProjectChange = (e) => {
+    setProjectId(e.target.value);
+    setSectionId('');
+    setContractId('');
+  };
+
+  const handleMaterialChange = (e) => {
+    const code = e.target.value;
+    setMaterialCode(code);
+    const picked = materials.find((m) => m.materialCode === code);
+    setMaterialName(picked ? picked.materialName : '');
+  };
+
+  const handleFilePick = (files) => {
+    setPendingFiles((prev) => [...prev, ...Array.from(files)]);
+  };
+
+  const removePendingFile = (index) => {
+    setPendingFiles((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const validateStep = (n) => {
+    setError(null);
+    if (n === 1) {
+      if (!projectId || !contractId) {
+        setError('Project and Contract are required.');
+        return false;
+      }
+      if (testScope === 'MATERIAL' && !materialCode) {
+        setError('Select a material.');
+        return false;
+      }
+      if (testScope !== 'MATERIAL' && !scopeReference.trim()) {
+        setError(`${SCOPE_REFERENCE_LABEL[testScope]} is required.`);
+        return false;
+      }
+    }
+    if (n === 2) {
+      if (!qualityTestMasterId) {
+        setError('Select a test.');
+        return false;
+      }
+      if (!reason) {
+        setError('Select a Reason / Engineer Instruction.');
+        return false;
+      }
+    }
+    if (n === 3) {
+      if (!remarks.trim()) {
+        setError('Remarks are required.');
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const goNext = () => {
+    if (!validateStep(step)) return;
+    setStep((s) => Math.min(4, s + 1));
+  };
+
+  const goBack = () => {
+    setError(null);
+    setStep((s) => Math.max(1, s - 1));
+  };
+
+  const handleSubmit = async () => {
+    if (!validateStep(3)) {
+      setStep(3);
+      return;
+    }
+    setError(null);
+    setSubmitting(true);
+    try {
+      const created = await createManualTestObligation(
+        {
+          projectId,
+          sectionId: sectionId || null,
+          contractId,
+          testScope,
+          materialCode: testScope === 'MATERIAL' ? materialCode : null,
+          materialName: testScope === 'MATERIAL' ? materialName : null,
+          scopeReference: testScope !== 'MATERIAL' ? scopeReference : null,
+          locationChainage: locationChainage || null,
+          qualityTestMasterId: Number(qualityTestMasterId),
+          reason,
+          instructionReference: instructionReference || null,
+          batchLotNo: batchLotNo || null,
+          remarks,
+          requiredByDate: requiredByDate || null,
+          createdBy,
+        },
+        pendingFiles
+      );
+      onCreated && onCreated(created);
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Failed to create test obligation.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const validateFile = (file) => {
-    const extension = file.name.split(".").pop()?.toLowerCase();
-    const isAllowedType =
-      ALLOWED_FILE_TYPES.includes(file.type) ||
-      ALLOWED_FILE_EXTENSIONS.includes(extension);
+  const selectedTestMaster = testMasters.find((m) => String(m.id) === String(qualityTestMasterId));
+  const selectedProjectName = projectOptions.find((p) => (p.projectIdFk ?? p.id) === projectId)?.projectName;
+  const selectedSectionName = sectionOptions.find((s) => (s.section_id ?? s.id) === sectionId)?.section_name;
+  const selectedContractName = contractOptions.find((c) => c.id === contractId)?.name;
 
-    if (!isAllowedType) {
-      return `${file.name}: only PDF, JPG, JPEG, and PNG files are supported.`;
-    }
-    if (file.size > MAX_FILE_SIZE) {
-      return `${file.name}: file size must not exceed 10 MB.`;
-    }
-    return null;
-  };
-
-  const addFiles = (fileList) => {
-    const incomingFiles = Array.from(fileList || []);
-    const nextFileErrors = [];
-    const validFiles = [];
-
-    incomingFiles.forEach((file) => {
-      const error = validateFile(file);
-      if (error) nextFileErrors.push(error);
-      else validFiles.push(file);
-    });
-
-    setFileErrors(nextFileErrors);
-    if (validFiles.length) {
-      setAttachments((previous) => [...previous, ...validFiles]);
-    }
-  };
-
-  const handleFileInput = (event) => {
-    addFiles(event.target.files);
-    event.target.value = "";
-  };
-
-  const handleDrop = (event) => {
-    event.preventDefault();
-    setIsDragging(false);
-    addFiles(event.dataTransfer.files);
-  };
-
-  const handleRemoveFile = (fileIndex) => {
-    setAttachments((previous) =>
-      previous.filter((_, index) => index !== fileIndex)
-    );
-  };
-
-  const handleFormSubmit = (event) => {
-    event.preventDefault();
-    if (currentStep < STEPS.length) handleNext();
-    else onClose();
-  };
-
-  const renderStepOne = () => (
-    <>
-      <h3 className={styles.stepTitle}>1. Test Scope &amp; Location</h3>
-      <div className={styles.formGridThree}>
-        <div className={styles.formGroup}>
-          <label htmlFor="test-project">Project <RequiredMark /></label>
-          <select
-            id="test-project"
-            name="project"
-            value={formData.project}
-            onChange={handleFieldChange}
-            aria-describedby={errors.project ? "test-project-error" : undefined}
-          >
-            <option value="">Select Project</option>
-            {Object.keys(PROJECT_OPTIONS).map((project) => (
-              <option key={project} value={project}>{project}</option>
-            ))}
-          </select>
-          <FieldError id="test-project-error" message={errors.project} />
-        </div>
-
-        <div className={styles.formGroup}>
-          <label htmlFor="test-section">Section <RequiredMark /></label>
-          <select
-            id="test-section"
-            name="section"
-            value={formData.section}
-            onChange={handleFieldChange}
-            disabled={!selectedProject}
-            aria-describedby={errors.section ? "test-section-error" : undefined}
-          >
-            <option value="">Select Section</option>
-            {(selectedProject?.sections || []).map((section) => (
-              <option key={section} value={section}>{section}</option>
-            ))}
-          </select>
-          <FieldError id="test-section-error" message={errors.section} />
-        </div>
-
-        <div className={styles.formGroup}>
-          <label htmlFor="test-contract">Contract <RequiredMark /></label>
-          <select
-            id="test-contract"
-            name="contract"
-            value={formData.contract}
-            onChange={handleFieldChange}
-            disabled={!selectedProject}
-            aria-describedby={errors.contract ? "test-contract-error" : undefined}
-          >
-            <option value="">Select Contract</option>
-            {(selectedProject?.contracts || []).map((contract) => (
-              <option key={contract} value={contract}>{contract}</option>
-            ))}
-          </select>
-          <FieldError id="test-contract-error" message={errors.contract} />
-        </div>
-      </div>
-
-      <fieldset className={styles.scopeFieldset}>
-        <legend>Test Scope <RequiredMark /></legend>
-        <div className={styles.radioGroup}>
-          {TEST_SCOPE_OPTIONS.map((scope) => (
-            <label key={scope} className={styles.radioOption}>
-              <input
-                type="radio"
-                name="testScope"
-                value={scope}
-                checked={formData.testScope === scope}
-                onChange={handleFieldChange}
-              />
-              <span>{scope}</span>
-            </label>
-          ))}
-        </div>
-        <FieldError id="test-scope-error" message={errors.testScope} />
-      </fieldset>
-
-      <div className={styles.formGridThree}>
-        <div className={styles.formGroup}>
-          <label htmlFor="test-material">Material <RequiredMark /></label>
-          <select
-            id="test-material"
-            name="material"
-            value={formData.material}
-            onChange={handleFieldChange}
-            aria-describedby={errors.material ? "test-material-error" : undefined}
-          >
-            <option value="">Select Material</option>
-            {MATERIAL_OPTIONS.map((material) => (
-              <option key={material} value={material}>{material}</option>
-            ))}
-          </select>
-          <FieldError id="test-material-error" message={errors.material} />
-        </div>
-
-        <div className={styles.formGroup}>
-          <label htmlFor="test-batch">Batch/Lot No. <RequiredMark /></label>
-          <input
-            id="test-batch"
-            name="batchLotNo"
-            type="text"
-            value={formData.batchLotNo}
-            onChange={handleFieldChange}
-            placeholder="Enter Batch/Lot No."
-            aria-describedby={errors.batchLotNo ? "test-batch-error" : undefined}
-          />
-          <FieldError id="test-batch-error" message={errors.batchLotNo} />
-        </div>
-
-        <div className={styles.formGroup}>
-          <label htmlFor="test-location">Location/Chainage <span className={styles.optionalText}>(Optional)</span></label>
-          <input
-            id="test-location"
-            name="locationChainage"
-            type="text"
-            value={formData.locationChainage}
-            onChange={handleFieldChange}
-            placeholder="Enter Chainage or Location"
-          />
-        </div>
-      </div>
-    </>
-  );
-
-  const renderStepTwo = () => (
-    <>
-      <h3 className={styles.stepTitle}>2. Test Details</h3>
-      <div className={styles.formGridTwo}>
-        <div className={styles.formGroup}>
-          <label htmlFor="test-name">Test Name <RequiredMark /></label>
-          <input
-            id="test-name"
-            name="testName"
-            type="text"
-            value={formData.testName}
-            onChange={handleFieldChange}
-            placeholder="Enter Test Name"
-            aria-describedby={errors.testName ? "test-name-error" : undefined}
-          />
-          <FieldError id="test-name-error" message={errors.testName} />
-        </div>
-
-        <div className={styles.formGroup}>
-          <label htmlFor="frequency-basis">Frequency Basis</label>
-          <input
-            id="frequency-basis"
-            type="text"
-            value={formData.frequencyBasis}
-            readOnly
-            disabled
-          />
-        </div>
-
-        <div className={styles.formGroup}>
-          <label htmlFor="reason-instruction">Reason / Engineer Instruction <RequiredMark /></label>
-          <input
-            id="reason-instruction"
-            name="reasonInstruction"
-            type="text"
-            value={formData.reasonInstruction}
-            onChange={handleFieldChange}
-            placeholder="Enter Reason or Engineer Instruction"
-            aria-describedby={errors.reasonInstruction ? "reason-instruction-error" : undefined}
-          />
-          <FieldError id="reason-instruction-error" message={errors.reasonInstruction} />
-        </div>
-
-        <div className={styles.formGroup}>
-          <label htmlFor="instruction-reference">Instruction / Reference <span className={styles.optionalText}>(Optional)</span></label>
-          <div className={styles.textareaWrapper}>
-            <textarea
-              id="instruction-reference"
-              name="instructionReference"
-              value={formData.instructionReference}
-              onChange={handleFieldChange}
-              maxLength={250}
-              rows={4}
-              placeholder="Enter instruction or reference"
-            />
-            <span className={styles.characterCounter}>{formData.instructionReference.length}/250</span>
-          </div>
-          <FieldError id="instruction-reference-error" message={errors.instructionReference} />
-        </div>
-      </div>
-    </>
-  );
-
-  const renderStepThree = () => (
-    <>
-      <h3 className={styles.stepTitle}>3. Remarks &amp; Attachments</h3>
-      <div className={styles.formGroup}>
-        <label htmlFor="test-remarks">Remarks <RequiredMark /></label>
-        <div className={styles.textareaWrapper}>
-          <textarea
-            id="test-remarks"
-            name="remarks"
-            value={formData.remarks}
-            onChange={handleFieldChange}
-            maxLength={500}
-            rows={4}
-            placeholder="Enter remarks"
-            aria-describedby={errors.remarks ? "test-remarks-error" : undefined}
-          />
-          <span className={styles.characterCounter}>{formData.remarks.length}/500</span>
-        </div>
-        <FieldError id="test-remarks-error" message={errors.remarks} />
-      </div>
-
-      <div className={styles.attachmentsSection}>
-        <h4>Attachments</h4>
-        <p>Upload any supporting documents (Optional)</p>
-        <label
-          htmlFor="test-attachments"
-          className={`${styles.dropZone} ${isDragging ? styles.dragActive : ""}`}
-          data-testid="attachment-drop-zone"
-          onDragEnter={(event) => {
-            event.preventDefault();
-            setIsDragging(true);
-          }}
-          onDragOver={(event) => event.preventDefault()}
-          onDragLeave={(event) => {
-            event.preventDefault();
-            setIsDragging(false);
-          }}
-          onDrop={handleDrop}
-        >
-          <UploadCloud size={28} aria-hidden="true" />
-          <strong>Click to upload or drag and drop</strong>
-          <span>PDF, JPG, JPEG, PNG (Max. 10 MB per file)</span>
-        </label>
-        <input
-          id="test-attachments"
-          className={styles.fileInput}
-          type="file"
-          accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
-          multiple
-          onChange={handleFileInput}
-        />
-
-        {fileErrors.length > 0 && (
-          <div className={styles.fileErrors} role="alert">
-            {fileErrors.map((error) => <span key={error}>{error}</span>)}
-          </div>
-        )}
-
-        {attachments.length > 0 && (
-          <ul className={styles.fileList} aria-label="Selected attachments">
-            {attachments.map((file, index) => (
-              <li className={styles.fileItem} key={`${file.name}-${file.size}-${file.lastModified}-${index}`}>
-                <div>
-                  <strong>{file.name}</strong>
-                  <span>{(file.size / (1024 * 1024)).toFixed(2)} MB</span>
-                </div>
-                <button
-                  type="button"
-                  className={styles.removeFileButton}
-                  onClick={() => handleRemoveFile(index)}
-                  aria-label={`Remove ${file.name}`}
-                >
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </>
-  );
-
-  const reviewFields = [
-    ["Project", formData.project],
-    ["Section", formData.section],
-    ["Contract", formData.contract],
-    ["Test Scope", formData.testScope],
-    ["Material", formData.material],
-    ["Batch/Lot No.", formData.batchLotNo],
-    ["Location/Chainage", formData.locationChainage || "—"],
-    ["Test Name", formData.testName],
-    ["Frequency Basis", formData.frequencyBasis],
-    ["Reason / Engineer Instruction", formData.reasonInstruction],
-    ["Instruction / Reference", formData.instructionReference || "—"],
-    ["Remarks", formData.remarks],
-    [
-      "Attachments",
-      `${attachments.length} ${attachments.length === 1 ? "File" : "Files"} Attached`
-    ]
-  ];
-
-  const renderStepFour = () => (
-    <>
-      <h3 className={styles.stepTitle}>4. Review &amp; Submit</h3>
-      <div className={styles.reviewGrid}>
-        <div className={styles.reviewColumn}>
-          {reviewFields.slice(0, 7).map(([label, value]) => (
-            <div className={styles.reviewItem} key={label}>
-              <span>{label}</span>
-              <strong>{value}</strong>
-            </div>
-          ))}
-        </div>
-        <div className={styles.reviewColumn}>
-          {reviewFields.slice(7).map(([label, value]) => (
-            <div className={styles.reviewItem} key={label}>
-              <span>{label}</span>
-              <strong>{value}</strong>
-            </div>
-          ))}
-        </div>
-      </div>
-    </>
-  );
-
-  return (
-    <div
-      className={styles.modalOverlay}
-      onMouseDown={handleBackdropClick}
-      data-testid="create-test-obligation-backdrop"
-    >
+  return createPortal(
+    <div className={styles.modalOverlay} onMouseDown={handleBackdropClick}>
       <section
-        className={styles.modalContent}
+        className={`${styles.modalContent} ${styles.editModalContent}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-test-obligation-title"
       >
-        <header className={styles.modalHeader}>
+        <header className={styles.editModalHeader}>
           <h2 id="create-test-obligation-title">Create Test Obligation (Manual Test)</h2>
-          <button
-            type="button"
-            className={styles.modalClose}
-            onClick={onClose}
-            aria-label="Close Create Test Obligation"
-          >
-            <X size={20} />
+          <button type="button" className={styles.modalClose} onClick={onClose} aria-label="Close">
+            <X size={20} aria-hidden="true" />
           </button>
         </header>
 
-        <Stepper currentStep={currentStep} />
+        <div className={styles.editModalBody}>
+          <StepIndicator step={step} />
 
-        <form onSubmit={handleFormSubmit} noValidate>
-          <div className={styles.modalBody}>
-            {currentStep === 1 && renderStepOne()}
-            {currentStep === 2 && renderStepTwo()}
-            {currentStep === 3 && renderStepThree()}
-            {currentStep === 4 && renderStepFour()}
-          </div>
+          {error && (
+            <span className={styles.fieldError} role="alert">
+              {error}
+            </span>
+          )}
 
-          <footer className={styles.modalFooter}>
-            {currentStep === 1 ? (
-              <button type="button" className="btn btn-white" onClick={onClose}>Cancel</button>
-            ) : (
-              <button type="button" className="btn btn-white" onClick={handleBack}>Back</button>
-            )}
-            <button type="submit" className="btn btn-primary">
-              {currentStep === STEPS.length ? "Submit" : "Next"}
+          {/* ---------------- STEP 1 ---------------- */}
+          {step === 1 && (
+            <>
+              <h3 style={{ fontSize: 14, margin: '8px 0' }}>1. Test Scope &amp; Location</h3>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+                <div className={styles.formGroup}>
+                  <label>
+                    Project <span className={styles.requiredMark}>*</span>
+                  </label>
+                  <select value={projectId} onChange={handleProjectChange}>
+                    <option value="">Select Project</option>
+                    {projectOptions.map((p) => (
+                      <option key={p.projectIdFk ?? p.id} value={p.projectIdFk ?? p.id}>
+                        {p.projectName ?? p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className={styles.formGroup}>
+                  <label>
+                    Section <span className={styles.requiredMark}>*</span>
+                  </label>
+                  <select value={sectionId} onChange={(e) => setSectionId(e.target.value)} disabled={!projectId}>
+                    <option value="">Select Section</option>
+                    {sectionOptions.map((s) => (
+                      <option key={s.section_id ?? s.id} value={s.section_id ?? s.id}>
+                        {s.section_name ?? s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className={styles.formGroup}>
+                  <label>
+                    Contract <span className={styles.requiredMark}>*</span>
+                  </label>
+                  <select value={contractId} onChange={(e) => setContractId(e.target.value)} disabled={!projectId}>
+                    <option value="">Select Contract</option>
+                    {contractOptions.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className={styles.formGroup} style={{ marginTop: 12 }}>
+                <label>
+                  Test Scope <span className={styles.requiredMark}>*</span>
+                </label>
+                <div className={styles.statusRadioGroup}>
+                  {TEST_SCOPE_OPTIONS.map((opt) => (
+                    <label key={opt.value} className={styles.statusRadioOption}>
+                      <input
+                        type="radio"
+                        name="test-scope"
+                        checked={testScope === opt.value}
+                        onChange={() => {
+                          setTestScope(opt.value);
+                          setScopeReference('');
+                        }}
+                      />
+                      <span>{opt.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12, marginTop: 12 }}>
+                {testScope === 'MATERIAL' ? (
+                  <>
+                    <div className={styles.formGroup}>
+                      <label>Material</label>
+                      <select value={materialCode} onChange={handleMaterialChange}>
+                        <option value="">Select Material</option>
+                        {materials.map((m) => (
+                          <option key={m.materialCode} value={m.materialCode}>
+                            {m.materialName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className={styles.formGroup}>
+                      <label>Batch / Lot No.</label>
+                      {/* NOTE: no real batch/lot lookup source confirmed to
+                          exist (e.g. tied to actual Material Receipts) —
+                          free-text for now. */}
+                      <input value={batchLotNo} onChange={(e) => setBatchLotNo(e.target.value)} placeholder="Enter batch / lot" />
+                    </div>
+                  </>
+                ) : (
+                  <div className={styles.formGroup} style={{ gridColumn: 'span 2' }}>
+                    <label>
+                      {SCOPE_REFERENCE_LABEL[testScope]} <span className={styles.requiredMark}>*</span>
+                    </label>
+                    <input
+                      value={scopeReference}
+                      onChange={(e) => setScopeReference(e.target.value)}
+                      placeholder={`Enter ${SCOPE_REFERENCE_LABEL[testScope].toLowerCase()}`}
+                    />
+                  </div>
+                )}
+
+                <div className={styles.formGroup}>
+                  <label>Location / Chainage (Optional)</label>
+                  <input
+                    value={locationChainage}
+                    onChange={(e) => setLocationChainage(e.target.value)}
+                    placeholder="e.g. Pile P-104"
+                  />
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* ---------------- STEP 2 ---------------- */}
+          {step === 2 && (
+            <>
+              <h3 style={{ fontSize: 14, margin: '8px 0' }}>2. Test Details</h3>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div className={styles.formGroup}>
+                  <label>
+                    Test Name <span className={styles.requiredMark}>*</span>
+                  </label>
+                  <select value={qualityTestMasterId} onChange={(e) => setQualityTestMasterId(e.target.value)}>
+                    <option value="">Select Test</option>
+                    {testMasters.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.testName}
+                      </option>
+                    ))}
+                  </select>
+                  {testMasters.length === 0 && (
+                    <span className={styles.fieldHint}>No active tests configured for this scope.</span>
+                  )}
+                </div>
+
+                <div className={styles.formGroup}>
+                  <label>Frequency Basis</label>
+                  <input value="Manual" disabled />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 12 }}>
+                <div className={styles.formGroup}>
+                  <label>
+                    Reason / Engineer Instruction <span className={styles.requiredMark}>*</span>
+                  </label>
+                  <select value={reason} onChange={(e) => setReason(e.target.value)}>
+                    <option value="">Select Reason</option>
+                    {REASON_OPTIONS.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className={styles.formGroup}>
+                  <label>Instruction / Reference (Optional)</label>
+                  <textarea
+                    value={instructionReference}
+                    onChange={(e) => setInstructionReference(e.target.value)}
+                    placeholder="Enter instruction or reference"
+                    maxLength={250}
+                  />
+                  <span className={styles.characterCounter}>{instructionReference.length}/250</span>
+                </div>
+              </div>
+
+              <div className={styles.formGroup} style={{ marginTop: 12 }}>
+                <label>Required By Date (Optional)</label>
+                <input type="date" value={requiredByDate} onChange={(e) => setRequiredByDate(e.target.value)} />
+              </div>
+            </>
+          )}
+
+          {/* ---------------- STEP 3 ---------------- */}
+          {step === 3 && (
+            <>
+              <h3 style={{ fontSize: 14, margin: '8px 0' }}>3. Remarks &amp; Attachments</h3>
+
+              <div className={styles.formGroup}>
+                <label>
+                  Remarks <span className={styles.requiredMark}>*</span>
+                </label>
+                <textarea
+                  value={remarks}
+                  onChange={(e) => setRemarks(e.target.value)}
+                  placeholder="Enter remarks"
+                  maxLength={500}
+                />
+                <span className={styles.characterCounter}>{remarks.length}/500</span>
+              </div>
+
+              <div className={styles.formGroup} style={{ marginTop: 12 }}>
+                <label>Attachments (Optional)</label>
+                <label className={styles.staticDropZone} style={{ cursor: 'pointer' }}>
+                  <strong>Click to upload or drag and drop</strong>
+                  <span>Any supporting documents</span>
+                  <input
+                    type="file"
+                    multiple
+                    hidden
+                    onChange={(e) => {
+                      if (e.target.files?.length) handleFilePick(e.target.files);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+
+                {pendingFiles.length > 0 && (
+                  <div className={styles.submittedAttachmentList} style={{ marginTop: 8 }}>
+                    {pendingFiles.map((file, i) => (
+                      <div className={styles.submittedAttachmentCard} key={i}>
+                        <div>
+                          <strong>{file.name}</strong>
+                        </div>
+                        <button type="button" className="btn btn-white" onClick={() => removePendingFile(i)}>
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* ---------------- STEP 4 ---------------- */}
+          {step === 4 && (
+            <>
+              <h3 style={{ fontSize: 14, margin: '8px 0' }}>4. Review &amp; Submit</h3>
+
+              <div className={styles.testDetailsGrid}>
+                {[
+                  ['Project', selectedProjectName || projectId],
+                  ['Section', selectedSectionName || sectionId || '—'],
+                  ['Contract', selectedContractName || contractId],
+                  ['Test Scope', TEST_SCOPE_OPTIONS.find((o) => o.value === testScope)?.label],
+                  [
+                    testScope === 'MATERIAL' ? 'Material' : SCOPE_REFERENCE_LABEL[testScope],
+                    testScope === 'MATERIAL' ? materialName || materialCode : scopeReference,
+                  ],
+                  ['Batch / Lot No.', batchLotNo || '—'],
+                  ['Location / Chainage', locationChainage || '—'],
+                  ['Test Name', selectedTestMaster?.testName || '—'],
+                  ['Reason / Instruction', reason],
+                  ['Instruction / Reference', instructionReference || '—'],
+                  ['Required By Date', requiredByDate || '—'],
+                  ['Remarks', remarks],
+                  ['Attachments', pendingFiles.length > 0 ? `${pendingFiles.length} file(s)` : 'None'],
+                ].map(([label, value]) => (
+                  <div className={styles.testDetailItem} key={label}>
+                    <span>{label}</span>
+                    <strong>{value}</strong>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+        <footer className={styles.editModalFooter}>
+          {step > 1 && (
+            <button type="button" className="btn btn-white" onClick={goBack} disabled={submitting}>
+              Back
             </button>
-          </footer>
-        </form>
+          )}
+          <button type="button" className="btn btn-white" onClick={onClose} disabled={submitting}>
+            Cancel
+          </button>
+          {step < 4 ? (
+            <button type="button" className="btn btn-primary" onClick={goNext}>
+              Next
+            </button>
+          ) : (
+            <button type="button" className="btn btn-primary" onClick={handleSubmit} disabled={submitting}>
+              {submitting ? 'Creating…' : 'Submit'}
+            </button>
+          )}
+        </footer>
       </section>
-    </div>
+    </div>,
+    document.body
   );
 }

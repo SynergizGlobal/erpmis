@@ -46,3 +46,20 @@
 .formation-page .bridge:hover .hit { fill: rgba(37, 99, 235, 0.1); stroke: #2563eb; }
 .formation-page #loading { padding: 40px; text-align: center; color: #64748b; font-size: 14px; }
 .formation-page .err { color: #dc2626; }
+
+/* right-click INSPECT popup on earthwork segments */
+.formation-page [data-ew] { cursor: context-menu; }
+#ewpop { min-width: 300px; max-width: 460px; background: #0f1e33; color: #e6eef8; border: 1px solid #2b3f5c;
+         border-radius: 11px; box-shadow: 0 10px 30px rgba(0,0,0,.4); padding: 11px 13px; font-size: 12px;
+         font-family: Roboto, "Segoe UI", Verdana, sans-serif; }
+#ewpop .ewpop-h { font-family: Inter, sans-serif; font-weight: 800; font-size: 12.5px; color: #fff; margin-bottom: 8px;
+                  display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#ewpop .ewpop-h .x { cursor: pointer; color: #90a4be; font-weight: 700; }
+#ewpop .ewpop-b { max-height: 260px; overflow: auto; }
+#ewpop table { border-collapse: collapse; width: 100%; }
+#ewpop th { text-align: left; font-size: 9.5px; letter-spacing: .05em; text-transform: uppercase; color: #7fd0ff;
+            font-weight: 800; padding: 3px 7px 5px; border-bottom: 1px solid #24344d; position: sticky; top: 0; background: #0f1e33; }
+#ewpop td { padding: 4px 7px; border-bottom: 1px solid #1a2942; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#ewpop td.rfi { color: #7fd0ff; font-weight: 700; }
+#ewpop .pill { display: inline-block; padding: 1px 6px; border-radius: 6px; font-weight: 800; font-size: 10.5px; }
+#ewpop .empty { color: #90a4be; padding: 6px 2px; }

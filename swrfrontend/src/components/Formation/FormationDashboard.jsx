@@ -1,9 +1,12 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useFormation } from "./hooks/useFormation";
 import { buildRows } from "./utils/formationRender";
 import { setBridgeSelection } from "./services/bridgeConfigStore";
+import { getSegmentDetail } from "./services/formationService";
 import "./styles/formation.css";
+
+const stCol = (p) => (p >= 0.999 ? "#1b8a3b" : p >= 0.9 ? "#4e8f2f" : p > 0 ? "#e08a1e" : "#5f6368");
 
 const ZOOM_OPTIONS = [
   { value: 3000, label: "3 km / row" },
@@ -18,6 +21,32 @@ export default function FormationDashboard({ projectId } = {}) {
   const rowsRef = useRef(null);
   const [section, setSection] = useState("__all__");
   const [mPerRow, setMPerRow] = useState(3000);
+  const [pop, setPop] = useState(null); // right-click inspect popup: {x,y,from,to,kind,rows,loading}
+
+  useEffect(() => {
+    if (!pop) return;
+    const close = (e) => { if (!(e.target.closest && e.target.closest("#ewpop"))) setPop(null); };
+    const onScroll = (e) => { if (!(e.target.closest && e.target.closest("#ewpop"))) setPop(null); };   // close on PAGE scroll, not scroll inside the popup
+    document.addEventListener("pointerdown", close);
+    window.addEventListener("scroll", onScroll, true);
+    return () => { document.removeEventListener("pointerdown", close); window.removeEventListener("scroll", onScroll, true); };
+  }, [pop]);
+
+  async function handleRowsContextMenu(ev) {
+    const t = ev.target.closest("[data-ew]");
+    if (!t) return; // let the normal browser menu appear elsewhere
+    ev.preventDefault();
+    const from = +t.getAttribute("data-from"), to = +t.getAttribute("data-to"), kind = t.getAttribute("data-kind");
+    const x = Math.min(ev.clientX + 4, window.innerWidth - 470);
+    const y = Math.min(ev.clientY + 4, window.innerHeight - 300);
+    setPop({ x, y, from, to, kind, rows: null, loading: true });
+    try {
+      const rows = await getSegmentDetail(from, to, kind);
+      setPop((p) => (p && p.from === from && p.to === to && p.kind === kind ? { ...p, rows, loading: false } : p));
+    } catch (e) {
+      setPop((p) => (p ? { ...p, rows: [], loading: false, err: e.message } : p));
+    }
+  }
 
 
   const built = useMemo(
@@ -71,6 +100,7 @@ export default function FormationDashboard({ projectId } = {}) {
       progress: p.rows && p.rows.length ? p.elements : null,
       progressRows: p.rows && p.rows.length ? p.rows : null,
       returnTo: "/swrpmis/formation",
+      info: p.info || {},
     });
     navigate("/bridge-viewer");
   }
@@ -186,11 +216,49 @@ export default function FormationDashboard({ projectId } = {}) {
         </defs>
       </svg>
 
-      <div className="rows" ref={rowsRef} onClick={handleRowsClick}>
+      <div className="rows" ref={rowsRef} onClick={handleRowsClick} onContextMenu={handleRowsContextMenu}>
         {built.rows.map((svg, i) => (
           <div className="row" key={i} dangerouslySetInnerHTML={{ __html: svg }} />
         ))}
       </div>
+
+      {pop && (
+        <div id="ewpop" style={{ position: "fixed", left: pop.x, top: pop.y, zIndex: 50 }}>
+          <div className="ewpop-h">
+            <span>
+              CH {(pop.from / 1000).toFixed(3)} – {(pop.to / 1000).toFixed(3)} · {pop.kind}
+            </span>
+            <span className="x" onClick={() => setPop(null)}>✕</span>
+          </div>
+          <div className="ewpop-b">
+            {pop.loading ? (
+              <div className="empty">Loading…</div>
+            ) : pop.err ? (
+              <div className="empty err">Error: {pop.err}</div>
+            ) : !pop.rows || !pop.rows.length ? (
+              <div className="empty">No detail rows for this segment.</div>
+            ) : (
+              <table>
+                <thead>
+                  <tr><th>Layer / activity</th><th>Unit</th><th>Qty</th><th>%</th><th>RFI</th><th>Inspected</th></tr>
+                </thead>
+                <tbody>
+                  {pop.rows.map((r, i) => (
+                    <tr key={i}>
+                      <td>{r.layer || "—"}</td>
+                      <td>{r.unit || "—"}</td>
+                      <td>{r.qty ?? ""}</td>
+                      <td><span className="pill" style={{ background: stCol(r.pct || 0), color: "#fff" }}>{Math.round((r.pct || 0) * 100)}</span></td>
+                      <td className="rfi">{r.rfi || "—"}</td>
+                      <td>{r.inspected || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

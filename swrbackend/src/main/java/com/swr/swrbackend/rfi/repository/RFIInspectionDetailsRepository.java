@@ -95,14 +95,14 @@ public interface RFIInspectionDetailsRepository extends JpaRepository<RFIInspect
 	            p6_activity_id_fk,
 	            completed_scope,
 	            created_date,
-	            created_by_user_id_fk
+	            created_by_user_id_fk,remarks
 	        )
 	    SELECT
 	        :createdAt,
 	        p.p6_activity_id,
 	        :totalQty,
 	        :now,
-	        :userId
+	        :userId,'from RFI - ' || r.id::text AS remarks 
 	    FROM p6_activities p
 	    INNER JOIN structure s
 	        ON s.structure_id = p.structure_id_fk

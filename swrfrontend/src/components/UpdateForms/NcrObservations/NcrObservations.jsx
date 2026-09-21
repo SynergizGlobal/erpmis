@@ -1,20 +1,76 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { format, startOfDay } from "date-fns";
 import DatePicker from "react-datepicker";
 import { FaEye, FaFilter, FaSearch } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import "react-datepicker/dist/react-datepicker.css";
 import NcrStatusBadge from "./NcrStatusBadge";
-import {
-  formatDisplayDate,
-  NCR_OBSERVATIONS
-} from "./ncrObservations.data";
+import { searchNcrObservations } from "../../../api/qualityTestApi";
+import api from "../../../api/axiosInstance";
+import { API_BASE_URL } from "../../../config";
 import styles from "./NcrObservations.module.css";
 
-const STATUS_OPTIONS = ["Open", "Action Submitted", "Returned", "Closed", "Overdue"];
+// Display labels shown to the user; mapped to/from the backend's real enum
+// values (NcrType: NCR / OBSERVATION, NcrStatus: OPEN / ACTION_SUBMITTED /
+// RETURNED / CLOSED — there is no stored "OVERDUE" status; it's a computed
+// flag on the entity based on targetClosureDate, so it's handled separately
+// below rather than sent as a status filter value).
 const TYPE_OPTIONS = ["NCR", "Observation"];
+const STATUS_OPTIONS = ["Open", "Action Submitted", "Returned", "Closed", "Overdue"];
 
-const uniqueSorted = (values) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
+const TYPE_TO_BACKEND = { NCR: "NCR", Observation: "OBSERVATION" };
+const STATUS_TO_BACKEND = {
+  Open: "OPEN",
+  "Action Submitted": "ACTION_SUBMITTED",
+  Returned: "RETURNED",
+  Closed: "CLOSED",
+};
+const STATUS_TO_DISPLAY = {
+  OPEN: "Open",
+  ACTION_SUBMITTED: "Action Submitted",
+  RETURNED: "Returned",
+  CLOSED: "Closed",
+};
+const SEVERITY_TO_DISPLAY = {
+  CRITICAL: "Critical",
+  MAJOR: "Major",
+  MODERATE: "Moderate",
+  MINOR: "Minor",
+};
+
+// Same [yyyy, m, d] array-from-Jackson issue handled elsewhere in this app.
+function formatDisplayDate(value) {
+  if (!value) return "—";
+  if (Array.isArray(value)) {
+    const [y, m, d] = value;
+    return `${String(d).padStart(2, "0")}-${String(m).padStart(2, "0")}-${y}`;
+  }
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) {
+    const [y, m, d] = value.slice(0, 10).split("-");
+    return `${d}-${m}-${y}`;
+  }
+  return value;
+}
+
+function toDateKey(value) {
+  if (!value) return "";
+  if (Array.isArray(value)) {
+    const [y, m, d] = value;
+    return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+  return String(value).slice(0, 10);
+}
+
+// NcrObservation.isOverdue() on the backend: targetClosureDate passed while
+// status is still OPEN or RETURNED. Recomputed client-side since the list
+// endpoint may or may not include a precomputed "overdue" boolean.
+function isOverdue(record) {
+  if (typeof record.overdue === "boolean") return record.overdue;
+  const closureKey = toDateKey(record.targetClosureDate);
+  if (!closureKey) return false;
+  const today = format(startOfDay(new Date()), "yyyy-MM-dd");
+  return closureKey < today && (record.status === "OPEN" || record.status === "RETURNED");
+}
 
 const getPaginationItems = (totalPages, currentPage) =>
   Array.from({ length: totalPages }, (_, index) => index + 1)
@@ -32,6 +88,22 @@ const getPaginationItems = (totalPages, currentPage) =>
 
 export default function NcrObservations() {
   const navigate = useNavigate();
+
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+
+  // Project dropdown is fetched globally (unfiltered), so it doubles as an
+  // id -> name lookup for the Project column below. Section/Contract
+  // dropdowns only load for the selected project (same real endpoints used
+  // in QualityTestRegister.jsx / MaterialReceiptsForm.jsx), so there's no
+  // equivalent global lookup for Contract — that column shows the raw
+  // contract code until/unless the backend's NCR DTO is enriched with a
+  // resolved contract name.
+  const [projectOptions, setProjectOptions] = useState([]);
+  const [sectionOptions, setSectionOptions] = useState([]);
+  const [contractOptions, setContractOptions] = useState([]);
+
   const [projectFilter, setProjectFilter] = useState("");
   const [sectionFilter, setSectionFilter] = useState("");
   const [contractFilter, setContractFilter] = useState("");
@@ -42,6 +114,8 @@ export default function NcrObservations() {
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [startDate, endDate] = dateRange;
 
   useEffect(() => {
@@ -53,96 +127,117 @@ export default function NcrObservations() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const projectOptions = useMemo(
-    () => uniqueSorted(NCR_OBSERVATIONS.map((record) => record.project)),
-    []
-  );
+  // ---- Dropdown data ----
 
-  const sectionOptions = useMemo(
-    () =>
-      uniqueSorted(
-        NCR_OBSERVATIONS.filter(
-          (record) => !projectFilter || record.project === projectFilter
-        ).map((record) => record.section)
-      ),
-    [projectFilter]
-  );
+  useEffect(() => {
+    api
+      .get(`${API_BASE_URL}/material-receipt/dropdown-projects`)
+      .then((res) => {
+        if (res.data.success) setProjectOptions(res.data.data ?? []);
+      })
+      .catch((err) => console.error("Error loading projects:", err));
+  }, []);
 
-  const contractOptions = useMemo(
-    () =>
-      uniqueSorted(
-        NCR_OBSERVATIONS.filter(
-          (record) =>
-            (!projectFilter || record.project === projectFilter) &&
-            (!sectionFilter || record.section === sectionFilter)
-        ).map((record) => record.contract)
-      ),
-    [projectFilter, sectionFilter]
-  );
+  useEffect(() => {
+    if (!projectFilter) {
+      setSectionOptions([]);
+      setContractOptions([]);
+      return;
+    }
+    api
+      .get(`${API_BASE_URL}/material-receipt/dropdown-sections`, { params: { projectIdFk: projectFilter } })
+      .then((res) => {
+        if (res.data.success) setSectionOptions(res.data.data ?? []);
+      })
+      .catch((err) => console.error("Error loading sections:", err));
 
-  const filteredRecords = useMemo(() => {
-    const normalizedSearch = searchQuery.toLowerCase();
-    const startKey = startDate ? format(startOfDay(startDate), "yyyy-MM-dd") : "";
-    const endKey = endDate ? format(startOfDay(endDate), "yyyy-MM-dd") : "";
-    const hasCompleteRange = Boolean(startKey && endKey);
+    api
+      .get(`${API_BASE_URL}/material-receipt/dropdown-contracts`, { params: { projectIdFk: projectFilter } })
+      .then((res) => {
+        if (res.data.success) setContractOptions(res.data.data ?? []);
+      })
+      .catch((err) => console.error("Error loading contracts:", err));
+  }, [projectFilter]);
 
-    return NCR_OBSERVATIONS.filter((record) => {
-      const reference = `${record.materialName} (${record.materialReceiptId})`;
-      const searchableValues = [
-        record.id,
-        record.type,
-        formatDisplayDate(record.dateRaised),
-        record.project,
-        record.contract,
-        record.source,
-        reference,
-        record.severity,
-        record.pendingWith,
-        record.status
-      ];
+  const projectNameById = React.useMemo(() => {
+    const map = new Map();
+    projectOptions.forEach((p) => map.set(String(p.projectIdFk ?? p.id), p.projectName ?? p.name));
+    return map;
+  }, [projectOptions]);
 
-      return (
-        (!projectFilter || record.project === projectFilter) &&
-        (!sectionFilter || record.section === sectionFilter) &&
-        (!contractFilter || record.contract === contractFilter) &&
-        (!typeFilter || record.type === typeFilter) &&
-        (!statusFilter || record.status === statusFilter) &&
-        (!hasCompleteRange ||
-          (record.dateRaised >= startKey && record.dateRaised <= endKey)) &&
-        (!normalizedSearch ||
-          searchableValues.some((value) =>
-            String(value).toLowerCase().includes(normalizedSearch)
-          ))
-      );
-    });
+  // ---- Records ----
+
+  const loadRecords = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const data = await searchNcrObservations({
+        projectId: projectFilter || undefined,
+        sectionId: sectionFilter || undefined,
+        contractId: contractFilter || undefined,
+        ncrType: typeFilter ? TYPE_TO_BACKEND[typeFilter] : undefined,
+        // "Overdue" isn't a real backend status — see isOverdue() above —
+        // so it's deliberately not sent as a filter; overdue rows are
+        // filtered client-side after fetching (see filteredForOverdue below).
+        status: statusFilter && statusFilter !== "Overdue" ? STATUS_TO_BACKEND[statusFilter] : undefined,
+        dateFrom: startDate ? format(startOfDay(startDate), "yyyy-MM-dd") : undefined,
+        dateTo: endDate ? format(startOfDay(endDate), "yyyy-MM-dd") : undefined,
+        q: searchQuery || undefined,
+        page: currentPage - 1,
+        size: itemsPerPage,
+      });
+
+      // Defensive: handle either a plain array (no pagination info) or the
+      // {data, totalPages, totalRecords} envelope used by the Test
+      // Obligation search endpoint — whichever this one actually returns.
+      if (Array.isArray(data)) {
+        setRecords(data);
+        setTotalRecords(data.length);
+        setTotalPages(1);
+      } else {
+        setRecords(data?.data ?? []);
+        setTotalRecords(data?.totalRecords ?? 0);
+        setTotalPages(data?.totalPages ?? 0);
+      }
+    } catch (err) {
+      console.error("Failed to load NCR/Observations:", err);
+      setLoadError(err?.response?.data?.message || "Failed to load NCRs / Observations.");
+      setRecords([]);
+      setTotalRecords(0);
+      setTotalPages(0);
+    } finally {
+      setLoading(false);
+    }
   }, [
-    contractFilter,
-    endDate,
     projectFilter,
-    searchQuery,
     sectionFilter,
-    startDate,
+    contractFilter,
+    typeFilter,
     statusFilter,
-    typeFilter
+    startDate,
+    endDate,
+    searchQuery,
+    currentPage,
+    itemsPerPage,
   ]);
 
-  const totalPages = Math.ceil(filteredRecords.length / itemsPerPage);
-  const safeCurrentPage = Math.min(currentPage, totalPages || 1);
-  const startIndex = (safeCurrentPage - 1) * itemsPerPage;
-  const paginatedRecords = filteredRecords.slice(startIndex, startIndex + itemsPerPage);
-  const paginationItems = getPaginationItems(totalPages, safeCurrentPage);
+  useEffect(() => {
+    loadRecords();
+  }, [loadRecords]);
+
+  // Only actually filters when "Overdue" is selected and the backend didn't
+  // already do it for us; otherwise a no-op pass-through.
+  const displayedRecords =
+    statusFilter === "Overdue" ? records.filter(isOverdue) : records;
+
+  const startIndex = totalRecords === 0 ? 0 : (currentPage - 1) * itemsPerPage;
+  const paginationItems = getPaginationItems(totalPages, currentPage);
 
   const resetPage = () => setCurrentPage(1);
 
   const handleProjectChange = (event) => {
     setProjectFilter(event.target.value);
     setSectionFilter("");
-    setContractFilter("");
-    resetPage();
-  };
-
-  const handleSectionChange = (event) => {
-    setSectionFilter(event.target.value);
     setContractFilter("");
     resetPage();
   };
@@ -169,7 +264,7 @@ export default function NcrObservations() {
       Critical: styles.severityCritical,
       Major: styles.severityMajor,
       Moderate: styles.severityModerate,
-      Minor: styles.severityMinor
+      Minor: styles.severityMinor,
     })[severity];
 
   return (
@@ -184,15 +279,31 @@ export default function NcrObservations() {
             <label htmlFor="ncr-project-filter">Project</label>
             <select id="ncr-project-filter" value={projectFilter} onChange={handleProjectChange}>
               <option value="">All Projects</option>
-              {projectOptions.map((project) => <option key={project} value={project}>{project}</option>)}
+              {projectOptions.map((p) => (
+                <option key={p.projectIdFk ?? p.id} value={p.projectIdFk ?? p.id}>
+                  {p.projectName ?? p.name}
+                </option>
+              ))}
             </select>
           </div>
 
           <div className="filterOptions">
             <label htmlFor="ncr-section-filter">Section</label>
-            <select id="ncr-section-filter" value={sectionFilter} onChange={handleSectionChange}>
+            <select
+              id="ncr-section-filter"
+              value={sectionFilter}
+              onChange={(event) => {
+                setSectionFilter(event.target.value);
+                resetPage();
+              }}
+              disabled={!projectFilter}
+            >
               <option value="">All Sections</option>
-              {sectionOptions.map((section) => <option key={section} value={section}>{section}</option>)}
+              {sectionOptions.map((s) => (
+                <option key={s.section_id ?? s.id} value={s.section_id ?? s.id}>
+                  {s.section_name ?? s.name}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -205,9 +316,14 @@ export default function NcrObservations() {
                 setContractFilter(event.target.value);
                 resetPage();
               }}
+              disabled={!projectFilter}
             >
               <option value="">All Contracts</option>
-              {contractOptions.map((contract) => <option key={contract} value={contract}>{contract}</option>)}
+              {contractOptions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -222,7 +338,9 @@ export default function NcrObservations() {
               }}
             >
               <option value="">All Types</option>
-              {TYPE_OPTIONS.map((type) => <option key={type} value={type}>{type}</option>)}
+              {TYPE_OPTIONS.map((type) => (
+                <option key={type} value={type}>{type}</option>
+              ))}
             </select>
           </div>
 
@@ -237,7 +355,9 @@ export default function NcrObservations() {
               }}
             >
               <option value="">All Statuses</option>
-              {STATUS_OPTIONS.map((status) => <option key={status} value={status}>{status}</option>)}
+              {STATUS_OPTIONS.map((status) => (
+                <option key={status} value={status}>{status}</option>
+              ))}
             </select>
           </div>
 
@@ -328,48 +448,66 @@ export default function NcrObservations() {
                 <th>Source</th>
                 <th>Reference</th>
                 <th>Severity</th>
-                <th>Pending With</th>
                 <th>Status</th>
                 <th>Action</th>
               </tr>
             </thead>
             <tbody>
-              {paginatedRecords.length > 0 ? (
-                paginatedRecords.map((record) => (
-                  <tr key={record.id}>
-                    <td><span className={styles.recordId}>{record.id}</span></td>
-                    <td>
-                      <span className={`${styles.tag} ${record.type === "NCR" ? styles.typeNcr : styles.typeObservation}`}>
-                        {record.type}
-                      </span>
-                    </td>
-                    <td>{formatDisplayDate(record.dateRaised)}</td>
-                    <td>{record.project}</td>
-                    <td className={styles.contractCell}>{record.contract}</td>
-                    <td>{record.source}</td>
-                    <td className={styles.referenceCell}>{record.materialName} ({record.materialReceiptId})</td>
-                    <td><span className={`${styles.tag} ${severityClass(record.severity)}`}>{record.severity}</span></td>
-                    <td>{record.pendingWith}</td>
-                    <td><NcrStatusBadge status={record.status} /></td>
-                    <td className={styles.actionCell}>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-primary"
-                        onClick={() =>
-                          navigate(
-                            `/updateforms/ncr-observations/${encodeURIComponent(record.id)}`
-                          )
-                        }
-                        title={`View ${record.type} details`}
-                        aria-label={`View ${record.type} ${record.id} details`}
-                      >
-                        <FaEye aria-hidden="true" />
-                      </button>
-                    </td>
-                  </tr>
-                ))
+              {loading ? (
+                <tr><td colSpan="10" className={styles.noRecords}>Loading…</td></tr>
+              ) : loadError ? (
+                <tr><td colSpan="10" className={styles.noRecords}>{loadError}</td></tr>
+              ) : displayedRecords.length > 0 ? (
+                displayedRecords.map((record) => {
+                  const displayStatus = STATUS_TO_DISPLAY[record.status] || record.status;
+                  const displaySeverity = SEVERITY_TO_DISPLAY[record.severity] || record.severity;
+                  const displayType = record.ncrType === "OBSERVATION" ? "Observation" : "NCR";
+                  const projectName = projectNameById.get(String(record.projectId)) || record.projectId;
+                  // NOTE: no confirmed materialName/testName field on the
+                  // search DTO — showing the raw source reference instead
+                  // of a resolved "Material (Receipt ID)" label until the
+                  // backend enriches this (same gap as NcrObservationDetails).
+                  const reference = record.materialReceiptId
+                    ? `Receipt: ${record.materialReceiptId}`
+                    : record.testObligationId
+                    ? `Test Obligation #${record.testObligationId}`
+                    : "—";
+
+                  return (
+                    <tr key={record.id}>
+                      <td><span className={styles.recordId}>{record.ncrCode}</span></td>
+                      <td>
+                        <span className={`${styles.tag} ${displayType === "NCR" ? styles.typeNcr : styles.typeObservation}`}>
+                          {displayType}
+                        </span>
+                      </td>
+                      <td>{formatDisplayDate(record.raisedDate)}</td>
+                      <td>{projectName}</td>
+                      <td className={styles.contractCell}>{record.contractId}</td>
+                      <td>{record.sourceType?.replace(/_/g, " ") || "—"}</td>
+                      <td className={styles.referenceCell}>{reference}</td>
+                      <td><span className={`${styles.tag} ${severityClass(displaySeverity)}`}>{displaySeverity}</span></td>
+                      <td>
+                        <NcrStatusBadge status={isOverdue(record) ? "Overdue" : displayStatus} />
+                      </td>
+                      <td className={styles.actionCell}>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-primary"
+                          onClick={() =>
+                            navigate(`/updateforms/ncr-observations/${encodeURIComponent(record.id)}`)
+                          }
+                          title={`View ${displayType} details`}
+                          aria-label={`View ${displayType} ${record.ncrCode} details`}
+                        >
+                          <FaEye aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
               ) : (
-                <tr><td colSpan="11" className={styles.noRecords}>No NCRs or Observations found</td></tr>
+                <tr><td colSpan="10" className={styles.noRecords}>No NCRs or Observations found</td></tr>
               )}
             </tbody>
           </table>
@@ -377,14 +515,14 @@ export default function NcrObservations() {
 
         <div className="paginationRow">
           <div className="entryCount">
-            Showing {filteredRecords.length === 0 ? 0 : startIndex + 1}–{Math.min(startIndex + itemsPerPage, filteredRecords.length)} of {filteredRecords.length} entries
+            Showing {totalRecords === 0 ? 0 : startIndex + 1}–{Math.min(currentPage * itemsPerPage, totalRecords)} of {totalRecords} entries
           </div>
           <div className="pagination" aria-label="NCR and Observation pagination">
             <button
               type="button"
               className="pageBtn"
-              disabled={safeCurrentPage === 1}
-              onClick={() => setCurrentPage(safeCurrentPage - 1)}
+              disabled={currentPage === 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               aria-label="Previous page"
             >
               ‹
@@ -396,9 +534,9 @@ export default function NcrObservations() {
                 <button
                   type="button"
                   key={item}
-                  className={`pageBtn ${item === safeCurrentPage ? styles.activePage : ""}`}
+                  className={`pageBtn ${item === currentPage ? styles.activePage : ""}`}
                   onClick={() => setCurrentPage(item)}
-                  aria-current={item === safeCurrentPage ? "page" : undefined}
+                  aria-current={item === currentPage ? "page" : undefined}
                   aria-label={`Page ${item}`}
                 >
                   {item}
@@ -408,8 +546,8 @@ export default function NcrObservations() {
             <button
               type="button"
               className="pageBtn"
-              disabled={safeCurrentPage === totalPages || totalPages === 0}
-              onClick={() => setCurrentPage(safeCurrentPage + 1)}
+              disabled={currentPage === totalPages || totalPages === 0}
+              onClick={() => setCurrentPage((p) => p + 1)}
               aria-label="Next page"
             >
               ›
