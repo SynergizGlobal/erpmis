@@ -148,6 +148,8 @@ public class ReactForwardController {
 
         /* ===================== Update Forms ===================== */
         "/updateforms",
+        "/updateforms/qualitytestregister",
+        "/updateforms/ncr-observations",
         "/updateforms/project",
         "/updateforms/project/projectform",
 
