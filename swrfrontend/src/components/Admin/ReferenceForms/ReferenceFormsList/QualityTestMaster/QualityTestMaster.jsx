@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import Swal from 'sweetalert2';
 import { Outlet } from 'react-router-dom';
 import { FaPlusCircle } from 'react-icons/fa';
+import QualityTestMasterList from './QualityTestMasterList';
 import styles from './QualityTestMaster.module.css';
 
 const AddQualityTestMasterModal = lazy(
@@ -40,6 +41,7 @@ export default function QualityTestMaster() {
             <span>Add Quality Test Master</span>
           </button>
         </div>
+        <QualityTestMasterList />
         {showAddPopup ? (
           <Suspense
             fallback={<p role="status">Loading Add Quality Test Master...</p>}
