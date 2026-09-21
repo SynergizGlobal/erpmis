@@ -10,8 +10,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
@@ -309,6 +312,19 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 		                   isSubmit ? userId : null,
 		                   isSubmit ? new Timestamp(System.currentTimeMillis()) : null
 		           );
+
+		           // New receipt — every item is genuinely new, no prior decisions to preserve
+		           for (ReceiptItemDto item : dto.getItems()) {
+		               jdbcTemplate.update("""
+		                       INSERT INTO material_receipt_item
+		                       (receipt_id, material_code, grade_spec, size_type, unit, quantity, item_batch_lot_no, remarks)
+		                       VALUES (?,?,?,?,?,?,?,?)
+		                       """,
+		                       receiptId, item.getMaterialCode(), item.getGradeSpec(), item.getSizeType(),
+		                       item.getUnit(), item.getQuantity(), item.getItemBatchLotNo(), item.getRemarks()
+		               );
+		           }
+
 		       } else {
 		           jdbcTemplate.update("""
 		                   UPDATE material_receipt SET
@@ -329,60 +345,112 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 		                   receiptId
 		           );
 
-		           // items: still fully replaced — frontend always resends the complete item list
-		           jdbcTemplate.update("DELETE FROM material_receipt_item WHERE receipt_id=?", receiptId);
-		           // documents: NO blanket delete — handled entry-by-entry below
-		       }
+		           // ---- ITEMS: selective update — only reset the decision on items the contractor actually changed ----
+		           List<Map<String, Object>> existingItems = jdbcTemplate.queryForList(
+		                   "SELECT item_id, material_code, grade_spec, size_type, unit, quantity, item_batch_lot_no, remarks "
+		                 + "FROM material_receipt_item WHERE receipt_id = ?", receiptId);
 
-		       for (ReceiptItemDto item : dto.getItems()) {
-		           jdbcTemplate.update("""
-		                   INSERT INTO material_receipt_item
-		                   (receipt_id, material_code, grade_spec, size_type, unit, quantity, item_batch_lot_no, remarks)
-		                   VALUES (?,?,?,?,?,?,?,?)
-		                   """,
-		                   receiptId, item.getMaterialCode(), item.getGradeSpec(), item.getSizeType(),
-		                   item.getUnit(), item.getQuantity(), item.getItemBatchLotNo(), item.getRemarks()
-		           );
+		           Map<Integer, Map<String, Object>> existingById = existingItems.stream()
+		                   .collect(Collectors.toMap(m -> (Integer) m.get("item_id"), m -> m));
+
+		           Set<Integer> incomingItemIds = new HashSet<>();
+
+		           for (ReceiptItemDto item : dto.getItems()) {
+		               if (item.getItemId() != null && existingById.containsKey(item.getItemId())) {
+		                   incomingItemIds.add(item.getItemId());
+		                   Map<String, Object> existing = existingById.get(item.getItemId());
+
+		                   boolean changed =
+		                           !Objects.equals(item.getMaterialCode(), existing.get("material_code")) ||
+		                           !Objects.equals(item.getGradeSpec(), existing.get("grade_spec")) ||
+		                           !Objects.equals(item.getSizeType(), existing.get("size_type")) ||
+		                           !Objects.equals(item.getUnit(), existing.get("unit")) ||
+		                           quantityChanged(item.getQuantity(), (BigDecimal) existing.get("quantity")) ||
+		                           !Objects.equals(item.getItemBatchLotNo(), existing.get("item_batch_lot_no")) ||
+		                           !Objects.equals(item.getRemarks(), existing.get("remarks"));
+
+		                   if (changed) {
+		                       // Contractor corrected this item — clear its prior decision, it needs re-review
+		                       jdbcTemplate.update("""
+		                               UPDATE material_receipt_item
+		                               SET material_code=?, grade_spec=?, size_type=?, unit=?, quantity=?,
+		                                   item_batch_lot_no=?, remarks=?,
+		                                   verified_quantity=NULL, engineer_item_remarks=NULL, item_decision=NULL
+		                               WHERE item_id=?
+		                               """,
+		                               item.getMaterialCode(), item.getGradeSpec(), item.getSizeType(), item.getUnit(),
+		                               item.getQuantity(), item.getItemBatchLotNo(), item.getRemarks(), item.getItemId()
+		                       );
+		                   }
+		                   // else: untouched — leave the row as-is, existing verified_quantity/item_decision preserved
+
+		               } else {
+		                   // New item added during correction — no prior decision to preserve
+		                   jdbcTemplate.update("""
+		                           INSERT INTO material_receipt_item
+		                           (receipt_id, material_code, grade_spec, size_type, unit, quantity, item_batch_lot_no, remarks)
+		                           VALUES (?,?,?,?,?,?,?,?)
+		                           """,
+		                           receiptId, item.getMaterialCode(), item.getGradeSpec(), item.getSizeType(),
+		                           item.getUnit(), item.getQuantity(), item.getItemBatchLotNo(), item.getRemarks()
+		                   );
+		               }
+		           }
+
+		           // Item removed by the contractor during correction
+		           for (Integer existingItemId : existingById.keySet()) {
+		               if (!incomingItemIds.contains(existingItemId)) {
+		                   jdbcTemplate.update("DELETE FROM material_receipt_item WHERE item_id = ?", existingItemId);
+		               }
+		           }
+
+		           // documents: NO blanket delete — handled entry-by-entry below (unchanged)
 		       }
 
 		       if (dto.getDocuments() != null) {
-		    	    for (ReceiptDocumentDto doc : dto.getDocuments()) {
+		           for (ReceiptDocumentDto doc : dto.getDocuments()) {
 
-		    	        if (doc.getDocId() != null && doc.isHasNewFile()) {
-		    	            // REPLACE — existing document, new file uploaded in its place
-		    	            String oldPath = jdbcTemplate.query(
-		    	                    "SELECT file_path FROM material_receipt_document WHERE doc_id = ?",
-		    	                    (rs, rn) -> rs.getString("file_path"), doc.getDocId())
-		    	                .stream().findFirst().orElse(null);
+		               if (doc.getDocId() != null && doc.isHasNewFile()) {
+		                   // REPLACE — existing document, new file uploaded in its place
+		                   String oldPath = jdbcTemplate.query(
+		                           "SELECT file_path FROM material_receipt_document WHERE doc_id = ?",
+		                           (rs, rn) -> rs.getString("file_path"), doc.getDocId())
+		                       .stream().findFirst().orElse(null);
 
-		    	            jdbcTemplate.update("""
-		    	                    UPDATE material_receipt_document
-		    	                    SET file_path = ?, doc_type = ?, uploaded_by = ?, uploaded_on = now()
-		    	                    WHERE doc_id = ?
-		    	                    """,
-		    	                    doc.getFilePath(), doc.getDocType(), userId, doc.getDocId()
-		    	            );
+		                   jdbcTemplate.update("""
+		                           UPDATE material_receipt_document
+		                           SET file_path = ?, doc_type = ?, uploaded_by = ?, uploaded_on = now()
+		                           WHERE doc_id = ?
+		                           """,
+		                           doc.getFilePath(), doc.getDocType(), userId, doc.getDocId()
+		                   );
 
-		    	            deleteFileQuietly(oldPath);
+		                   deleteFileQuietly(oldPath);
 
-		    	        } else if (doc.getDocId() != null) {
-		    	            // KEEP — existing document, no new file → untouched
-		    	            continue;
+		               } else if (doc.getDocId() != null) {
+		                   // KEEP — existing document, no new file → untouched
+		                   continue;
 
-		    	        } else if (doc.getFilePath() != null) {
-		    	            // NEW — no docId, has a file → insert
-		    	            jdbcTemplate.update("""
-		    	                    INSERT INTO material_receipt_document
-		    	                    (receipt_id, item_id, doc_type, file_path, uploaded_by, uploaded_on)
-		    	                    VALUES (?,?,?,?,?, now())
-		    	                    """,
-		    	                    receiptId, doc.getItemId(), doc.getDocType(), doc.getFilePath(), userId
-		    	            );
-		    	        }
-		    	    }
-		    	}
+		               } else if (doc.getFilePath() != null) {
+		                   // NEW — no docId, has a file → insert
+		                   jdbcTemplate.update("""
+		                           INSERT INTO material_receipt_document
+		                           (receipt_id, item_id, doc_type, file_path, uploaded_by, uploaded_on)
+		                           VALUES (?,?,?,?,?, now())
+		                           """,
+		                           receiptId, doc.getItemId(), doc.getDocType(), doc.getFilePath(), userId
+		                   );
+		               }
+		           }
+		       }
 
 		       return receiptId;
+		   }
+
+		   private boolean quantityChanged(BigDecimal a, BigDecimal b) {
+		       if (a == null && b == null) return false;
+		       if (a == null || b == null) return true;
+		       return a.compareTo(b) != 0;
 		   }
 
 		   private void deleteFileQuietly(String filePath) {
@@ -393,7 +461,6 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 		           e.printStackTrace(); // don't fail the whole save over a leftover file on disk
 		       }
 		   }
-		   
 		   
 		   public String getStatus(String receiptId) {
 		        return jdbcTemplate.queryForObject(
@@ -517,7 +584,7 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
                         params.add(obj.getMaterial_name());
                     }
                     if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStatus())) {
-                        whereSql.append(" and mr.status = ? ");
+                        whereSql.append(" and mri.item_decision = ? ");
                         params.add(obj.getStatus());
                     }
                     if (!StringUtils.isEmpty(obj) && obj.getDelivery_date_from() != null && obj.getDelivery_date_to() != null) {
@@ -562,8 +629,9 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
                             + "mr.section_id, s.section as section_name, "
                             + "mr.contract_id, c.contract_short_name, "
                             + "mr.source_supplier, mr.batch_lot_no, mr.invoice_no, "
-                            + "mr.delivery_date, mr.status, mr.created_by, "
+                            + "mr.delivery_date, mr.created_by, "
                             + "m.material_name, mri.quantity, mri.unit, "
+                            + "COALESCE(mri.item_decision, mr.status) as status, "
                             + "TO_CHAR(mr.created_on,'dd-MM-yyyy') as created_on "
                             + baseFrom + whereSql
                             + " order by mr.created_on desc "
