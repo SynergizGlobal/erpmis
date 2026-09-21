@@ -10,8 +10,9 @@ const AddQualityTestMasterModal = lazy(
 );
 
 export default function QualityTestMaster() {
-  const [showAddPopup, setShowAddPopup] = useState(false);
+  const [modalMode, setModalMode] = useState(null);
   const addButtonRef = useRef(null);
+  const modalTriggerRef = useRef(null);
   const [success, setSuccess] = useState(null);
   useEffect(() => {
     if (!success) return;
@@ -24,6 +25,21 @@ export default function QualityTestMaster() {
     });
   }, [success]);
 
+  const openAddModal = () => {
+    modalTriggerRef.current = addButtonRef.current;
+    setModalMode('add');
+  };
+
+  const openEditModal = (trigger) => {
+    modalTriggerRef.current = trigger;
+    setModalMode('edit');
+  };
+
+  const handleAddSuccess = (result) => {
+    setModalMode(null);
+    setSuccess(result);
+  };
+
   return (
     <div className={styles.container}>
       <div className="formHeading">
@@ -35,21 +51,26 @@ export default function QualityTestMaster() {
             ref={addButtonRef}
             type="button"
             className="btn btn-primary"
-            onClick={() => setShowAddPopup(true)}
+            onClick={openAddModal}
           >
             <FaPlusCircle aria-hidden="true" />
             <span>Add Quality Test Master</span>
           </button>
         </div>
-        <QualityTestMasterList />
-        {showAddPopup ? (
+        <QualityTestMasterList onEdit={openEditModal} />
+        {modalMode ? (
           <Suspense
-            fallback={<p role="status">Loading Add Quality Test Master...</p>}
+            fallback={
+              <p role="status">
+                Loading {modalMode === 'edit' ? 'Edit' : 'Add'} Quality Test Master...
+              </p>
+            }
           >
             <AddQualityTestMasterModal
-              onClose={() => setShowAddPopup(false)}
-              onSuccess={(result) => { setShowAddPopup(false); setSuccess(result); }}
-              returnFocusRef={addButtonRef}
+              mode={modalMode}
+              onClose={() => setModalMode(null)}
+              onSuccess={modalMode === 'add' ? handleAddSuccess : undefined}
+              returnFocusRef={modalTriggerRef}
             />
           </Suspense>
         ) : null}

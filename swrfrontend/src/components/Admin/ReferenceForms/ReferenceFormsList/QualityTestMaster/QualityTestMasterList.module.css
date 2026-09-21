@@ -176,9 +176,12 @@
   background: var(--primary-blue);
 }
 
-.editButton:disabled {
-  opacity: 0.72;
-  cursor: not-allowed;
+.editButton {
+  cursor: pointer;
+}
+
+.editButton:hover {
+  filter: brightness(0.9);
 }
 
 .deleteButton {
@@ -190,6 +193,7 @@
   filter: brightness(0.9);
 }
 
+.editButton:focus-visible,
 .deleteButton:focus-visible {
   outline: 2px solid var(--accent-blue);
   outline-offset: 2px;
