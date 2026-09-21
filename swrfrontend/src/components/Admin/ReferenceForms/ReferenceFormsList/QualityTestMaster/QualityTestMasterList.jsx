@@ -17,7 +17,7 @@ const VISIBLE_RECORDS = QUALITY_TEST_MASTER_RECORDS.slice(
   QUALITY_TEST_MASTER_PAGE_SIZE
 );
 
-export default function QualityTestMasterList() {
+export default function QualityTestMasterList({ onEdit }) {
   const handleDelete = (record) => {
     Swal.fire({
       icon: 'warning',
@@ -92,7 +92,7 @@ export default function QualityTestMasterList() {
                       className={styles.editButton}
                       aria-label={`Edit ${record.testName}`}
                       title={`Edit ${record.testName}`}
-                      disabled
+                      onClick={(event) => onEdit(event.currentTarget)}
                     >
                       <FaEdit aria-hidden="true" />
                     </button>

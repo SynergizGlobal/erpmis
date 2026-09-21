@@ -11,10 +11,16 @@ import {
 import styles from './AddQualityTestMasterModal.module.css';
 
 export default function AddQualityTestMasterModal({
+  mode = 'add',
   onClose,
   onSuccess,
   returnFocusRef
 }) {
+  const isEditMode = mode === 'edit';
+  const modalTitle = isEditMode
+    ? 'Edit Quality Test Master'
+    : 'Add Quality Test Master';
+  const closeLabel = `Close ${modalTitle}`;
   const [draft, setDraft] = useState(createEmptyTest);
   const [materials, setMaterials] = useState([]);
   const [materialLoading, setMaterialLoading] = useState(true);
@@ -35,12 +41,12 @@ export default function AddQualityTestMasterModal({
 
   useEffect(() => {
     modalRef.current?.focus();
-    const addButton = returnFocusRef.current;
+    const returnTarget = returnFocusRef.current;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = overflow;
-      if (!suppressRestore.current) addButton?.focus();
+      if (!suppressRestore.current) returnTarget?.focus();
     };
   }, [returnFocusRef]);
   useEffect(() => {
@@ -115,12 +121,15 @@ export default function AddQualityTestMasterModal({
     badInputs.current[name] = validity.badInput;
     onValueChange(name, value);
   };
+  const isPrimaryActionDisabled =
+    saving || materialLoading || !!materialError || !materials.length;
   const submit = async (event) => {
     event.preventDefault();
-    if (
-      submitting.current || materialLoading || materialError || !materials.length
-    )
+    if (submitting.current || isPrimaryActionDisabled) return;
+    if (isEditMode) {
+      onClose();
       return;
+    }
     const validation = validateDraft(draft, badInputs.current);
     setErrors(validation);
     if (Object.keys(validation).length) {
@@ -192,17 +201,17 @@ export default function AddQualityTestMasterModal({
         role="dialog"
         aria-modal="true"
         aria-busy={saving}
-        aria-labelledby="add-quality-test-title"
+        aria-labelledby="quality-test-master-modal-title"
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
         onKeyDownCapture={onKeyDown}
       >
         <div className={styles.modalHeader}>
-          <h3 id="add-quality-test-title">Add Quality Test Master</h3>
+          <h3 id="quality-test-master-modal-title">{modalTitle}</h3>
           <button
             type="button"
             className={styles.closeBtn}
-            aria-label="Close Add Quality Test Master"
+            aria-label={closeLabel}
             disabled={saving}
             onClick={close}
           >
@@ -268,14 +277,9 @@ export default function AddQualityTestMasterModal({
             <button
               type="submit"
               className={styles.modalSaveBtn}
-              disabled={
-                saving ||
-                materialLoading ||
-                !!materialError ||
-                !materials.length
-              }
+              disabled={isPrimaryActionDisabled}
             >
-              {saving ? 'Adding...' : 'Add'}
+              {isEditMode ? 'Update' : saving ? 'Adding...' : 'Add'}
             </button>
           </div>
         </form>
