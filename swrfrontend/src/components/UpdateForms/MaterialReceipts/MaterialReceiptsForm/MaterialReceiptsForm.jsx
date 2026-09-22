@@ -2699,31 +2699,30 @@ export default function MaterialReceiptsForm() {
                 </button>
               )}
 
+              {isContractorCreateMode && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleSaveDraft}
+                  disabled={isFormMutating}
+                >
+                  {savingAction === RECEIPT_STATUS.DRAFT
+                    ? "SAVING..."
+                    : "SAVE AS DRAFT"}
+                </button>
+              )}
               {(isContractorCreateMode || isContractorEditMode) && (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={handleSaveDraft}
-                    disabled={isFormMutating}
-                  >
-                    {savingAction === RECEIPT_STATUS.DRAFT
-                      ? "SAVING..."
-                      : "SAVE AS DRAFT"}
-                  </button>
-
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={
-                      isFormMutating || isContractorChecklistUnavailable
-                    }
-                  >
-                    {savingAction === RECEIPT_STATUS.PENDING_REVIEW
-                      ? "SUBMITTING..."
-                      : "SUBMIT"}
-                  </button>
-                </>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={
+                    isFormMutating || isContractorChecklistUnavailable
+                  }
+                >
+                  {savingAction === RECEIPT_STATUS.PENDING_REVIEW
+                    ? "SUBMITTING..."
+                    : "SUBMIT"}
+                </button>
               )}
 
               <button

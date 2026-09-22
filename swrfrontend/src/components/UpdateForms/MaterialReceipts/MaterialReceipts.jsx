@@ -38,11 +38,11 @@ const MATERIAL_RECEIPT_STATUS = Object.freeze({
     className: styles.statusDraft
   },
   PENDING: {
-    label: "Pending",
+    label: "Pending Review",
     className: styles.statusPending
   },
   PENDING_REVIEW: {
-    label: "Pending",
+    label: "Pending Review",
     className: styles.statusPending
   },
   PARTIALLY_ACCEPTED: {
