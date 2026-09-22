@@ -39,16 +39,9 @@ public class QualityTestRegisterController {
     private final IMaterialReceiptService materialReceiptService;
     private final IUserService userService;
 
-    /**
-     * Attachments are saved under the frontend's public folder, one
-     * subfolder per Test Obligation code (e.g. "QT-2026-56D61"), so the
-     * stored DB path can double as a directly downloadable web URL.
-     * Configured via quality.attachments.upload-dir in application.properties.
-     */
     @org.springframework.beans.factory.annotation.Value("${quality.attachments.upload-dir}")
     private String uploadDir;
 
-    /** Matches the register page filter bar: Project / Section / Contract / Material / Status / Date range + search + paging. */
     @GetMapping
     public ResponseEntity<PagedResponse<TestObligationDTO>> search(
             @RequestParam(required = false) String projectId,
@@ -72,15 +65,7 @@ public class QualityTestRegisterController {
         return ResponseEntity.ok(response);
     }
 
-    /**
-     * Fills in projectName/contractName on each row using the same
-     * session-scoped lookups the Project/Contract filter dropdowns already
-     * use (IMaterialReceiptService.getProjectsListForQualityInspection /
-     * getContractsListForQualityInspection). Best-effort: if there's no
-     * session, or the lookup fails, or a particular id isn't visible to the
-     * current user's scope, that row's name is simply left as the raw code
-     * rather than failing the whole search.
-     */
+
     private void enrichWithProjectAndContractNames(PagedResponse<TestObligationDTO> response, HttpSession session) {
         if (response == null || response.getData() == null || response.getData().isEmpty()) {
             return;
@@ -125,7 +110,6 @@ public class QualityTestRegisterController {
         }
     }
 
-    /** Feeds the "Material / Test Type" filter dropdown. */
     @GetMapping("/materials")
     public ResponseEntity<Map<String, String>> materialsForContract(@RequestParam String contractId) {
         return ResponseEntity.ok(qualityTestRegisterService.distinctMaterialsForContract(contractId));
@@ -148,12 +132,6 @@ public class QualityTestRegisterController {
         return ResponseEntity.ok(qualityTestRegisterService.getDetailById(id));
     }
 
-    /**
-     * "Create Test Obligation" wizard — manual / AS_REQUIRED trigger. Accepts
-     * the form payload as JSON plus zero or more supporting files in one
-     * multipart request, since attachments are optional at creation time and
-     * there's no obligation id to attach them to until after it's saved.
-     */
     @PostMapping
     public ResponseEntity<TestObligation> createManual(
             @Valid @RequestPart("payload") ManualTestObligationRequest request,
@@ -178,14 +156,12 @@ public class QualityTestRegisterController {
         return ResponseEntity.ok(qualityTestRegisterService.submitResult(id, request));
     }
 
-    /** Engineer Review & Approval modal decision: Approve / Return for Correction / Raise NCR. */
     @PutMapping("/{id}/review")
     public ResponseEntity<TestObligation> reviewResult(@PathVariable Long id,
                                                          @Valid @RequestBody EngineerReviewRequest request) {
         return ResponseEntity.ok(qualityTestRegisterService.reviewResult(id, request));
     }
 
-    /** Uploads a single required-attachment file (report PDF, sample photo, etc.) ahead of submit. */
     @PostMapping("/{id}/attachments")
     public ResponseEntity<TestObligationDetailDTO.AttachmentDTO> uploadAttachment(
             @PathVariable Long id,
@@ -198,13 +174,7 @@ public class QualityTestRegisterController {
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
-    /**
-     * Shared by both the wizard's create-with-attachments flow and the
-     * standalone attachment-upload endpoint: saves the file under
-     * uploadDir/&lt;obligationCode&gt;/ and records it against the obligation.
-     * Returns the relative web path (servable from the frontend's /public
-     * folder), not the absolute filesystem path.
-     */
+
     private TestObligationDetailDTO.AttachmentDTO saveAttachment(Long obligationId, String obligationCode,
                                                                    MultipartFile file, String uploadedBy) throws IOException {
         Path obligationFolder = Path.of(uploadDir, obligationCode);
