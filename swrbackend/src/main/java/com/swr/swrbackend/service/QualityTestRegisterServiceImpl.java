@@ -88,9 +88,6 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
             sectionDisplay = blockSectionrepo.findById(o.getSectionId())
                     .map(com.swr.swrbackend.entity.BlockSection::getSection)
                     .filter(name -> name != null && !name.isBlank())
-                    // Fall back to the raw id (not blank) when the section has no
-                    // name set in block_section, matching how Project/Contract
-                    // consistently show the raw code when a name can't be resolved.
                     .orElse(String.valueOf(o.getSectionId()));
         }
 
@@ -185,9 +182,6 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
                 .instructionReference(request.getInstructionReference())
                 .remarks(request.getRemarks())
                 .batchLotNo(request.getBatchLotNo())
-                // "Location / Chainage" from the wizard and the older free-text
-                // "Obligation Basis / Coverage" both describe the same concept
-                // (e.g. "Pile P-104") — prefer whichever was actually provided.
                 .obligationBasisCoverage(request.getLocationChainage() != null && !request.getLocationChainage().isBlank()
                         ? request.getLocationChainage() : request.getObligationBasisCoverage())
                 .requiredByDate(request.getRequiredByDate())
@@ -203,8 +197,6 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
     public TestObligation submitResult(Long obligationId, ContractorResultSubmissionRequest request) {
         TestObligation obligation = getById(obligationId);
 
-        // "Submit is blocked until attachments are uploaded" when the Quality Test Master
-        // configures a mandatory attachment profile for this test.
         QualityTestMaster master = qualityTestMasterrepo.findById(obligation.getQualityTestMasterId()).orElse(null);
         boolean attachmentsRequired = master != null && master.getMandatoryAttachments() != null
                 && !master.getMandatoryAttachments().isBlank();
@@ -224,7 +216,6 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
 
         TestObligation saved = testObligationrepo.save(obligation);
 
-        // Link any files already uploaded via the attachment endpoint before this submit call.
         if (request.getAttachmentPaths() != null) {
             for (String path : request.getAttachmentPaths()) {
                 String fileName = path.contains("/") ? path.substring(path.lastIndexOf('/') + 1) : path;
@@ -241,7 +232,6 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
         TestObligation obligation = getById(obligationId);
         String decision = request.getDecision().toUpperCase();
 
-        // Per spec: review comments mandatory for Return and Raise NCR, optional for Approve.
         if (!decision.equals("APPROVE") && (request.getReviewComments() == null || request.getReviewComments().isBlank())) {
             throw new IllegalArgumentException("Review comments are mandatory for this decision.");
         }
@@ -266,8 +256,6 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
                     throw new IllegalArgumentException("Applicable Requirement is mandatory for an NCR.");
                 }
 
-                // Carries forward Project/Section/Contract/Test ID/material/batch automatically —
-                // no re-entry, per "Integration with Quality Test Register".
                 NcrObservation ncr = NcrObservation.builder()
                         .ncrCode("NCR-" + java.time.Year.now() + "-" + UUID.randomUUID().toString().substring(0, 5).toUpperCase())
                         .ncrType(ncrType)
@@ -325,7 +313,6 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
     @Override
     @Transactional
     public TestObligationAttachment attachFile(Long obligationId, String fileName, String filePath, Long fileSizeKb, String uploadedBy) {
-        // Validate the obligation exists before linking the attachment to it.
         getById(obligationId);
         TestObligationAttachment attachment = TestObligationAttachment.builder()
                 .testObligationId(obligationId)
