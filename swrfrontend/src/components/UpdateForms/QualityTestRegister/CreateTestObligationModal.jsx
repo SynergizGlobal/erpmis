@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { Trash2, X } from 'lucide-react';
 import styles from './QualityTestRegister.module.css';
 import {
   getTestMastersByMaterial,
@@ -9,6 +9,10 @@ import {
 } from '../../../api/qualityTestApi';
 import api from '../../../api/axiosInstance';
 import { API_BASE_URL } from '../../../config';
+import {
+  ATTACHMENT_INPUT_ACCEPT,
+  validateAttachmentBatch,
+} from './CreateTestObligationModal.schema';
 
 const TEST_SCOPE_OPTIONS = [
   { value: 'MATERIAL', label: 'Material' },
@@ -114,6 +118,10 @@ export default function CreateTestObligationModal({ createdBy, onClose, onCreate
   // ---- Step 3 ----
   const [remarks, setRemarks] = useState('');
   const [pendingFiles, setPendingFiles] = useState([]);
+  const [fileErrors, setFileErrors] = useState([]);
+  const [isDragActive, setIsDragActive] = useState(false);
+  const fileInputRef = useRef(null);
+  const dragDepthRef = useRef(0);
 
   // ---- Step 4 ----
   const [requiredByDate, setRequiredByDate] = useState('');
@@ -197,8 +205,51 @@ export default function CreateTestObligationModal({ createdBy, onClose, onCreate
     setMaterialName(picked ? picked.materialName : '');
   };
 
-  const handleFilePick = (files) => {
-    setPendingFiles((prev) => [...prev, ...Array.from(files)]);
+  const queueFiles = (files) => {
+    const { acceptedFiles, errors } = validateAttachmentBatch(files, pendingFiles);
+
+    setFileErrors(errors);
+    if (acceptedFiles.length) {
+      setPendingFiles((previousFiles) => [...previousFiles, ...acceptedFiles]);
+    }
+  };
+
+  const handleFileInputChange = (event) => {
+    if (event.target.files?.length) queueFiles(event.target.files);
+    event.target.value = '';
+  };
+
+  const handleDragEnter = (event) => {
+    event.preventDefault();
+    dragDepthRef.current += 1;
+    setIsDragActive(true);
+  };
+
+  const handleDragLeave = (event) => {
+    event.preventDefault();
+    dragDepthRef.current -= 1;
+    if (dragDepthRef.current <= 0) {
+      dragDepthRef.current = 0;
+      setIsDragActive(false);
+    }
+  };
+
+  const handleDragOver = (event) => {
+    event.preventDefault();
+  };
+
+  const handleDrop = (event) => {
+    event.preventDefault();
+    dragDepthRef.current = 0;
+    setIsDragActive(false);
+    if (event.dataTransfer.files?.length) queueFiles(event.dataTransfer.files);
+  };
+
+  const handleDropZoneKeyDown = (event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      fileInputRef.current?.click();
+    }
   };
 
   const removePendingFile = (index) => {
@@ -516,19 +567,39 @@ export default function CreateTestObligationModal({ createdBy, onClose, onCreate
 
               <div className={styles.formGroup} style={{ marginTop: 12 }}>
                 <label>Attachments (Optional)</label>
-                <label className={styles.staticDropZone} style={{ cursor: 'pointer' }}>
+                <div
+                  className={`${styles.staticDropZone} ${isDragActive ? styles.dragActive : ''}`}
+                  role="button"
+                  tabIndex={0}
+                  aria-describedby={`create-obligation-attachment-help${fileErrors.length ? ' create-obligation-attachment-errors' : ''}`}
+                  onClick={(event) => {
+                    if (event.target !== fileInputRef.current) fileInputRef.current?.click();
+                  }}
+                  onKeyDown={handleDropZoneKeyDown}
+                  onDragEnter={handleDragEnter}
+                  onDragLeave={handleDragLeave}
+                  onDragOver={handleDragOver}
+                  onDrop={handleDrop}
+                >
                   <strong>Click to upload or drag and drop</strong>
-                  <span>Any supporting documents</span>
+                  <span id="create-obligation-attachment-help">PDF, JPG, JPEG, PNG (Max. 10 MB each; 50 MB total)</span>
                   <input
+                    ref={fileInputRef}
+                    className={styles.fileInput}
                     type="file"
                     multiple
-                    hidden
-                    onChange={(e) => {
-                      if (e.target.files?.length) handleFilePick(e.target.files);
-                      e.target.value = '';
-                    }}
+                    accept={ATTACHMENT_INPUT_ACCEPT}
+                    onChange={handleFileInputChange}
                   />
-                </label>
+                </div>
+
+                {fileErrors.length > 0 && (
+                  <ul id="create-obligation-attachment-errors" className={styles.fileErrors} aria-live="polite">
+                    {fileErrors.map((fileError, index) => (
+                      <li key={`${fileError}-${index}`}>{fileError}</li>
+                    ))}
+                  </ul>
+                )}
 
                 {pendingFiles.length > 0 && (
                   <div className={styles.submittedAttachmentList} style={{ marginTop: 8 }}>
@@ -537,8 +608,14 @@ export default function CreateTestObligationModal({ createdBy, onClose, onCreate
                         <div>
                           <strong>{file.name}</strong>
                         </div>
-                        <button type="button" className="btn btn-white" onClick={() => removePendingFile(i)}>
-                          Remove
+                        <button
+                          type="button"
+                          className={styles.attachmentRemoveButton}
+                          onClick={() => removePendingFile(i)}
+                          aria-label={`Remove ${file.name}`}
+                          title={`Remove ${file.name}`}
+                        >
+                          <Trash2 size={16} aria-hidden="true" />
                         </button>
                       </div>
                     ))}

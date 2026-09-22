@@ -1478,6 +1478,19 @@
   background: var(--background);
   border: 1px dashed var(--primary-color);
   border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.staticDropZone:hover,
+.staticDropZone.dragActive {
+  background: var(--transparent-blue);
+  border-color: var(--primary-color);
+}
+
+.staticDropZone:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
 }
 
 .staticDropZone strong {
@@ -1488,6 +1501,17 @@
 .staticDropZone span {
   color: var(--secondary-text);
   font-size: 10px;
+}
+
+.staticDropZone + .fileErrors {
+  display: block;
+  padding-left: 18px;
+  margin-bottom: 0;
+  list-style: disc;
+}
+
+.staticDropZone + .fileErrors li + li {
+  margin-top: 4px;
 }
 
 .submittedAttachmentList {
@@ -1528,6 +1552,29 @@
 .submittedAttachmentCard span {
   color: var(--secondary-text);
   font-size: 10px;
+}
+
+.attachmentRemoveButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--railway-red);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.attachmentRemoveButton:hover {
+  background: rgba(193, 18, 31, 0.08);
+}
+
+.attachmentRemoveButton:focus-visible {
+  outline: 2px solid var(--railway-red);
+  outline-offset: 2px;
 }
 
 .pdfIcon {
