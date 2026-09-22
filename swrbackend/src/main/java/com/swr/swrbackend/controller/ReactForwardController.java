@@ -139,6 +139,9 @@ public class ReactForwardController {
         "/testSubCategory",
         "/inspectionType",
         "/testParameters",
+         "/materialMaster",
+         "/documentsMaster",
+         "/qualityTestMaster",
 
         /* ===================== Reference Forms : Safety ===================== */
         "/safetycategory",

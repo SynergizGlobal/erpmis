@@ -281,12 +281,12 @@ export const referencePages = {
 
 		{
 			name: "Documents Master",
-			url: "/swrpmis/inspectiondocumentsmaster",
+			url: "/swrpmis/documentsMaster",
 		},
 
 		{
 			name: "Inspection Material Master",
-			url: "/swrpmis/inspectionmaterialmaster",
+			url: "/swrpmis/materialMaster",
 		},
 		{
 			name: "Quality Test Master",

@@ -695,11 +695,11 @@ function App() {
 							<Route path="bankName" element={<BankName />} />
 							<Route path="utilityCategory" element={<UtilityCategory />} />
 							<Route
-								path="inspectiondocumentsmaster"
+								path="documentsMaster"
 								element={<InspectionDocumentsMaster />}
 							/>
 							<Route
-								path="inspectionmaterialmaster"
+								path="materialMaster"
 								element={<InspectionMaterialMaster />}
 							/>
 							<Route
