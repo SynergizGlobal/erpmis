@@ -1,5 +1,7 @@
 package com.swr.swrbackend.reference.IMPLservice;
 
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -35,6 +37,12 @@ public class ApprovalMatrixServiceImpl implements ApprovalMatrixService {
     @Override
     public void updateApprovalMatrixStatus(TrainingType obj) throws Exception {
        dao.updateApprovalMatrixStatus(obj);
+    }
+    
+    @Override
+    public List<String> getLockedApprovalAuthorities() throws Exception {
+    	dao.getLockedApprovalAuthorities();
+    	return null;
     }
 
 //    @Override

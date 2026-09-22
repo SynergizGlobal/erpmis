@@ -56,23 +56,22 @@ public class DesignService implements IDesignService {
 		return designDao.getDepartmentList();
 	}
 	
-	@Override
-	public List<Design> getDepartmentsByOrganization(String organization) throws Exception {
-	    return designDao.getDepartmentsByOrganization(organization);
-
-	}
-	
-	 @Override
-	 public List<Design> getStageByDrawingType(String drawingType) throws Exception {
-	        return designDao.getStageByDrawingType(drawingType);
-	  }
-
 	
 	@Override
-	public List<Design> getOfficialsByDepartment(String department) throws Exception {
-	    return designDao.getOfficialsByDepartment(department);
+	public List<Design> getDepartmentsByOrganization(String organization, String contract) throws Exception {
+	    return designDao.getDepartmentsByOrganization(organization, contract);
 	}
-	
+
+	@Override
+	public List<Design> getOfficialsByDepartment(String department, String organization, String contractId) throws Exception {
+	    return designDao.getOfficialsByDepartment(department, organization, contractId);
+	}
+
+	@Override
+	public List<Design> getStageByDrawingType(String drawingType) throws Exception {
+	    return designDao.getStageByDrawingType(drawingType);
+	}
+
 	@Override
 	public Design getDesignDetails(Design obj) throws Exception{
 		return designDao.getDesignDetails(obj);

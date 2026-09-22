@@ -46,6 +46,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.apache.log4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -807,30 +808,35 @@ public class DesignController {
 		}
 		return objList;
 	}
-
 	@GetMapping(value = "/ajax/getDepartmentsByOrganization")
-	public List<Design> getDepartmentsByOrganization(@RequestParam("organization") String organization) {
-		List<Design> objList = null;
-		try {
-			objList = designService.getDepartmentsByOrganization(organization);
-		} catch (Exception e) {
-			e.printStackTrace();
-			logger.error("getDepartmentsByOrganization : " + e.getMessage());
-		}
-		return objList;
+	public List<Design> getDepartmentsByOrganization(
+	        @RequestParam("organization") String organization,
+	        @RequestParam(value = "contract", required = false) String contract) {
+	    List<Design> objList = null;
+	    try {
+	        objList = designService.getDepartmentsByOrganization(organization, contract);
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        logger.error("getDepartmentsByOrganization : " + e.getMessage());
+	    }
+	    return objList;
 	}
 
 	@GetMapping(value = "/ajax/getOfficialsByDepartment")
-	public List<Design> getOfficialsByDepartment(@RequestParam("department") String department) {
-		List<Design> objList = null;
-		try {
-			objList = designService.getOfficialsByDepartment(department);
-		} catch (Exception e) {
-			e.printStackTrace();
-			logger.error("getOfficialsByDepartment : " + e.getMessage());
-		}
-		return objList;
+	public List<Design> getOfficialsByDepartment(
+	        @RequestParam("department") String department,
+	        @RequestParam("organization") String organization,
+	        @RequestParam(value = "contractId", required = false) String contractId) {
+	    List<Design> objList = null;
+	    try {
+	        objList = designService.getOfficialsByDepartment(department, organization, contractId);
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        logger.error("getOfficialsByDepartment : " + e.getMessage());
+	    }
+	    return objList;
 	}
+	
 
 	@GetMapping(value = "/ajax/getOfficialsByAuthority")
 	public List<Design> getOfficialsByAuthority(@RequestParam("authority") String authority) {
@@ -893,63 +899,52 @@ public class DesignController {
 	}
 
 	@PostMapping(value = "/update-design")
-	public String updateDesign(@ModelAttribute Design obj, HttpSession session) {
-		// ModelAndView model = new ModelAndView();
-		try {
-			// String user_Id = (String) session.getAttribute("USER_ID");
-			// String userName = (String) session.getAttribute("USER_NAME");
-			// String userDesignation = (String) session.getAttribute("USER_DESIGNATION");
+	public ResponseEntity<String> updateDesign(@ModelAttribute Design obj, HttpSession session) {
+	    try {
+	        User uObj = (User) session.getAttribute("user");
+	        obj.setCreated_by_user_id_fk(uObj.getUserId());
+	        obj.setUser_id(uObj.getUserId());
+	        obj.setUser_name(uObj.getUserName());
+	        obj.setDesignation(uObj.getDesignation());
 
-			User uObj = (User) session.getAttribute("user");
-			obj.setCreated_by_user_id_fk(uObj.getUserId());
-			obj.setUser_id(uObj.getUserId());
-			obj.setUser_name(uObj.getUserName());
-			obj.setDesignation(uObj.getDesignation());
-			// obj.setCreated_by_user_id_fk(user_Id);
-			// obj.setUser_id(user_Id);
-			// obj.setUser_name(userName);
-			// obj.setDesignation(userDesignation);
-			// model.setViewName("redirect:/design");
+	        obj.setPlanned_start(DateParser.parse(obj.getPlanned_start()));
+	        obj.setPlanned_finish(DateParser.parse(obj.getPlanned_finish()));
+	        obj.setConsultant_submission(DateParser.parse(obj.getConsultant_submission()));
+	        obj.setMrvc_reviewed(DateParser.parse(obj.getMrvc_reviewed()));
+	        obj.setDivisional_approval(DateParser.parse(obj.getDivisional_approval()));
+	        obj.setHq_approval(DateParser.parse(obj.getHq_approval()));
+	        obj.setGfc_released(DateParser.parse(obj.getGfc_released()));
+	        obj.setAs_built_date(DateParser.parse(obj.getAs_built_date()));
+	        obj.setSubmitted_to_division(DateParser.parse(obj.getSubmitted_to_division()));
+	        obj.setSubmitted_to_hq(DateParser.parse(obj.getSubmitted_to_hq()));
+	        obj.setQuery_raised_by_division(DateParser.parse(obj.getQuery_raised_by_division()));
+	        obj.setQuery_replied_to_division(DateParser.parse(obj.getQuery_replied_to_division()));
+	        obj.setQuery_raised_by_hq(DateParser.parse(obj.getQuery_raised_by_hq()));
+	        obj.setQuery_replied_to_hq(DateParser.parse(obj.getQuery_replied_to_hq()));
+	        obj.setSubmitted_for_crs_sanction(DateParser.parse(obj.getSubmitted_for_crs_sanction()));
+	        obj.setQuery_raised_for_crs_sanction(DateParser.parse(obj.getQuery_raised_for_crs_sanction()));
+	        obj.setQuery_replied_for_crs_sanction(DateParser.parse(obj.getQuery_replied_for_crs_sanction()));
+	        obj.setCrs_sanction_approved(DateParser.parse(obj.getCrs_sanction_approved()));
+	        obj.setRequired_date(DateParser.parse(obj.getRequired_date()));
+	        obj.setSubmitted_date(DateParser.parse(obj.getSubmitted_date()));
 
-			obj.setPlanned_start(DateParser.parse(obj.getPlanned_start()));
-			obj.setPlanned_finish(DateParser.parse(obj.getPlanned_finish()));
-			obj.setConsultant_submission(DateParser.parse(obj.getConsultant_submission()));
-			obj.setMrvc_reviewed(DateParser.parse(obj.getMrvc_reviewed()));
-			obj.setDivisional_approval(DateParser.parse(obj.getDivisional_approval()));
-			obj.setHq_approval(DateParser.parse(obj.getHq_approval()));
-			obj.setGfc_released(DateParser.parse(obj.getGfc_released()));
-			obj.setAs_built_date(DateParser.parse(obj.getAs_built_date()));
-			obj.setSubmitted_to_division(DateParser.parse(obj.getSubmitted_to_division()));
-			obj.setSubmitted_to_hq(DateParser.parse(obj.getSubmitted_to_hq()));
+	        String designid = designService.updateDesign(obj);
 
-			obj.setQuery_raised_by_division(DateParser.parse(obj.getQuery_raised_by_division()));
-			obj.setQuery_replied_to_division(DateParser.parse(obj.getQuery_replied_to_division()));
-			obj.setQuery_raised_by_hq(DateParser.parse(obj.getQuery_raised_by_hq()));
-			obj.setQuery_replied_to_hq(DateParser.parse(obj.getQuery_replied_to_hq()));
-			obj.setSubmitted_for_crs_sanction(DateParser.parse(obj.getSubmitted_for_crs_sanction()));
-			obj.setQuery_raised_for_crs_sanction(DateParser.parse(obj.getQuery_raised_for_crs_sanction()));
-			obj.setQuery_replied_for_crs_sanction(DateParser.parse(obj.getQuery_replied_for_crs_sanction()));
-			obj.setCrs_sanction_approved(DateParser.parse(obj.getCrs_sanction_approved()));
+	        if (designid == null || designid.trim().isEmpty()) {
+	            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                                  .body("Update failed: no design id returned");
+	        }
 
-			obj.setRequired_date(DateParser.parse(obj.getRequired_date()));
-			obj.setSubmitted_date(DateParser.parse(obj.getSubmitted_date()));
+	        return ResponseEntity.ok(designid);
 
-			String designid = designService.updateDesign(obj);
-			/*
-			 * if(!StringUtils.isEmpty(designid)) { attributes.addFlashAttribute("success",
-			 * "Design "+designid+" Updated Succesfully."); } else {
-			 * attributes.addFlashAttribute("error","Updating Design is failed. Try again."
-			 * ); }
-			 */
-			return designid;
-		} catch (Exception e) {
-			e.printStackTrace();
-			// attributes.addFlashAttribute("error","Updating Design is failed. Try
-			// again.");
-			logger.error("updateDesign : " + e.getMessage());
-		}
-		return null;
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        logger.error("updateDesign : " + e.getMessage());
+	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                              .body("Update failed: " + e.getMessage());
+	    }
 	}
+	
 
 	@PostMapping(value = "/export-design")
 	public ResponseEntity<?> exportDesign(HttpServletRequest request, HttpServletResponse response, HttpSession session,
@@ -1310,7 +1305,7 @@ public class DesignController {
 	        Map<String, LinkedHashSet<String>> departmentsByOrg = new LinkedHashMap<>();
 	        for (String org : submittedOrgValues) {
 	            try {
-	                List<Design> depts = designService.getDepartmentsByOrganization(org);
+	                List<Design> depts = designService.getDepartmentsByOrganization(org, "");
 	                if (depts != null) {
 	                    for (Design d : depts) {
 	                        if (StringUtils.isEmpty(d.getDepartment_name())) continue;
@@ -1323,19 +1318,21 @@ public class DesignController {
 
 	        Map<String, LinkedHashSet<String>> officialsByDept = new LinkedHashMap<>();
 	        if (departmentList != null) {
-	            for (Design d : departmentList) {
-	                String dept = d.getDepartment();
-	                String deptName = d.getDepartment_name();
-	                if (StringUtils.isEmpty(dept) || StringUtils.isEmpty(deptName)) continue;
-	                try {
-	                    List<Design> officials = designService.getOfficialsByDepartment(dept);
-	                    if (officials != null) {
-	                        for (Design o : officials) {
-	                            if (StringUtils.isEmpty(o.getUser_name())) continue;
-	                            addToParentMap(officialsByDept, sanitizeKey(deptName), o.getUser_name());
+	            for (String org : submittedOrgValues) {
+	                for (Design d : departmentList) {
+	                    String dept = d.getDepartment();
+	                    String deptName = d.getDepartment_name();
+	                    if (StringUtils.isEmpty(dept) || StringUtils.isEmpty(deptName)) continue;
+	                    try {
+	                        List<Design> officials = designService.getOfficialsByDepartment(dept, org, "");
+	                        if (officials != null) {
+	                            for (Design o : officials) {
+	                                if (StringUtils.isEmpty(o.getUser_name())) continue;
+	                                addToParentMap(officialsByDept, sanitizeKey(deptName), o.getUser_name());
+	                            }
 	                        }
-	                    }
-	                } catch (Exception ignore) {}
+	                    } catch (Exception ignore) {}
+	                }
 	            }
 	        }
 	        col = writeParentGroupedField(workbook, refSheet, col, "Department", "Official", "OFF", officialsByDept, headerStyle, dataStyle);
@@ -1346,18 +1343,20 @@ public class DesignController {
 	        // ---- Official (ID - Name) reference column — LAST, as requested ----
 	        List<String> officialRefValues = new ArrayList<>();
 	        if (departmentList != null) {
-	            for (Design d : departmentList) {
-	                String dept = d.getDepartment();
-	                if (StringUtils.isEmpty(dept)) continue;
-	                try {
-	                    List<Design> officials = designService.getOfficialsByDepartment(dept);
-	                    if (officials != null) {
-	                        for (Design o : officials) {
-	                            if (StringUtils.isEmpty(o.getUser_id())) continue;
-	                            officialRefValues.add(o.getUser_id() + (StringUtils.isEmpty(o.getUser_name()) ? "" : " - " + o.getUser_name()));
+	            for (String org : submittedOrgValues) {
+	                for (Design d : departmentList) {
+	                    String dept = d.getDepartment();
+	                    if (StringUtils.isEmpty(dept)) continue;
+	                    try {
+	                        List<Design> officials = designService.getOfficialsByDepartment(dept, org, "");
+	                        if (officials != null) {
+	                            for (Design o : officials) {
+	                                if (StringUtils.isEmpty(o.getUser_id())) continue;
+	                                officialRefValues.add(o.getUser_id() + (StringUtils.isEmpty(o.getUser_name()) ? "" : " - " + o.getUser_name()));
+	                            }
 	                        }
-	                    }
-	                } catch (Exception ignore) {}
+	                    } catch (Exception ignore) {}
+	                }
 	            }
 	        }
 	        col = writeReferenceColumn(refSheet, col, "Official (ID - Name)", officialRefValues, headerStyle, dataStyle);

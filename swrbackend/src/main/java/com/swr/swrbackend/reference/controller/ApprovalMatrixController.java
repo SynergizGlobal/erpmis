@@ -15,6 +15,7 @@ import com.swr.swrbackend.reference.Iservice.ApprovalMatrixService;
 import com.swr.swrbackend.reference.model.TrainingType;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -43,37 +44,34 @@ public class ApprovalMatrixController {
 	@GetMapping(value = "/approval-matrix")
 	public Map<String, Object> approvalMatrix(@ModelAttribute TrainingType obj) {
 
-		Map<String, Object> response = new HashMap<>();
+	    Map<String, Object> response = new HashMap<>();
 
-		try {
+	    try {
+	        TrainingType approvalMatrixDetails = service.getApprovalMatrixDetails(new TrainingType());
+	        TrainingType drawingTypeDetails = service.getDrawingTypeDetails(new TrainingType());
+	        List<String> lockedAuthorities = service.getLockedApprovalAuthorities();
 
-			TrainingType approvalObj = new TrainingType();
-			TrainingType drawingObj = new TrainingType();
+	        response.put("approvalMatrixDetails", approvalMatrixDetails);
+	        response.put("drawingTypeDetails", drawingTypeDetails);
+	        response.put("lockedAuthorities", lockedAuthorities);
 
-			TrainingType approvalMatrixDetails = service.getApprovalMatrixDetails(approvalObj);
-			TrainingType drawingTypeDetails = service.getDrawingTypeDetails(drawingObj);
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        logger.error("approvalMatrix : " + e.getMessage());
+	    }
 
-			response.put("approvalMatrixDetails", approvalMatrixDetails);
-			response.put("drawingTypeDetails", drawingTypeDetails);
-
-		} catch (Exception e) {
-			e.printStackTrace();
-			logger.error("approvalMatrix : " + e.getMessage());
-		}
-
-		return response;
+	    return response;
 	}
 
 	@PostMapping(value = "/updateApprovalMatrixStatus")
 	public String updateApprovalMatrixStatus(TrainingType obj) {
-
-		try {
-			service.updateApprovalMatrixStatus(obj);
-			return "success";
-		} catch (Exception e) {
-			e.printStackTrace();
-			return "error";
-		}
+	    try {
+	        service.updateApprovalMatrixStatus(obj);
+	        return "success";
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        return "ERROR: " + e.getMessage(); 
+	    }
 	}
 
 	@PostMapping(value = "/insertApprovalMatrix")

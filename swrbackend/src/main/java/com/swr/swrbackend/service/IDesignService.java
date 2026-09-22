@@ -106,9 +106,10 @@ public interface IDesignService {
 	
 	List<Design> getOfficialsByAuthority(String authority) throws Exception;
 
-	public List<Design> getOfficialsByDepartment(String department)throws Exception;
 
-	public List<Design> getDepartmentsByOrganization(String organization) throws Exception;
+	List<Design> getDepartmentsByOrganization(String organization, String contract) throws Exception;
+	
+	List<Design> getOfficialsByDepartment(String department, String organization, String contractId) throws Exception;
 
 	public List<Design> getStage() throws Exception;
 	

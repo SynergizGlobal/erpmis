@@ -2,7 +2,9 @@ package com.swr.swrbackend.reference.IMPLdao;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 import javax.sql.DataSource;
@@ -126,17 +128,108 @@ public class ApprovalMatrixDaoImpl implements ApprovalMatrixDao {
 	@Override
 	public void updateApprovalMatrixStatus(TrainingType obj) throws Exception {
 
-	    String sql =
-	        "UPDATE drawing_approval_matrix\r\n"
-	        + "SET approval_order=?\r\n"
-	        + "WHERE matrix_id=?";
+	    String currentSql =
+	            "SELECT approval_order, approval_authority " +
+	            "FROM drawing_approval_matrix " +
+	            "WHERE matrix_id = ?";
+
+	    Map<String, Object> currentMatrix =
+	            jdbcTemplate.queryForMap(currentSql, obj.getMatrix_id());
+
+	    Object oldOrderValue = currentMatrix.get("approval_order");
+	    if (oldOrderValue == null) {
+	        throw new Exception("Approval Matrix record not found.");
+	    }
+
+	    Integer oldOrder = Integer.parseInt(oldOrderValue.toString());
+	    String currentAuthority = (String) currentMatrix.get("approval_authority");
+	    int newOrder = obj.getApproval_order();
+
+	    if (newOrder <= 0) {
+	        throw new Exception("New approval rank must be greater than zero.");
+	    }
+
+	    if (oldOrder == newOrder) {
+	        return; // nothing changed
+	    }
+
+	    // ---- Is the CURRENT authority already used to Approve something? ----
+	    String lockedSql =
+	            "SELECT COUNT(*) " +
+	            "FROM design_status " +
+	            "WHERE stage_fk = 'Approval' " +
+	            "AND submssion_purpose = 'Approved' " +
+	            "AND submitted_by_authority = ?";
+
+	    Integer locked = jdbcTemplate.queryForObject(lockedSql, Integer.class, currentAuthority);
+
+	    if (locked != null && locked > 0) {
+	        throw new Exception(
+	                "Approval rank for " + currentAuthority +
+	                " cannot be edited because the design is already Approved.");
+	    }
+
+	    // ---- Is another authority already sitting at the requested rank? ----
+	    String findSql =
+	            "SELECT matrix_id, approval_authority " +
+	            "FROM drawing_approval_matrix " +
+	            "WHERE drawing_type = ? AND approval_order = ? AND matrix_id <> ?";
+
+	    List<Map<String, Object>> existingRows = jdbcTemplate.query(
+	            findSql,
+	            (rs, rowNum) -> {
+	                Map<String, Object> row = new HashMap<>();
+	                row.put("matrix_id", rs.getInt("matrix_id"));
+	                row.put("approval_authority", rs.getString("approval_authority"));
+	                return row;
+	            },
+	            obj.getDrawing_type(), newOrder, obj.getMatrix_id());
+
+	    for (Map<String, Object> row : existingRows) {
+	        String targetAuthority = (String) row.get("approval_authority");
+
+	        Integer targetLocked = jdbcTemplate.queryForObject(lockedSql, Integer.class, targetAuthority);
+
+	        if (targetLocked != null && targetLocked > 0) {
+	            throw new Exception(
+	                    "Approval rank for " + targetAuthority +
+	                    " cannot be changed because the design is already Approved.");
+	        }
+	    }
+
+	    // ---- Safe swap: park current row, move target row into old rank, then commit new rank ----
+	    jdbcTemplate.update(
+	            "UPDATE drawing_approval_matrix SET approval_order = ? WHERE matrix_id = ?",
+	            -obj.getMatrix_id(), obj.getMatrix_id());
+
+	    for (Map<String, Object> row : existingRows) {
+	        Integer existingMatrixId = ((Number) row.get("matrix_id")).intValue();
+	        jdbcTemplate.update(
+	                "UPDATE drawing_approval_matrix SET approval_order = ? WHERE matrix_id = ?",
+	                oldOrder, existingMatrixId);
+	    }
 
 	    jdbcTemplate.update(
-	        sql,
-	        obj.getApproval_order(),
-	        obj.getMatrix_id()
-	    );
+	            "UPDATE drawing_approval_matrix SET approval_order = ? WHERE matrix_id = ?",
+	            newOrder, obj.getMatrix_id());
 	}
+
+	@Override
+	public List<String> getLockedApprovalAuthorities() throws Exception {
+
+	    String sql =
+	            "SELECT DISTINCT d.drawing_type_fk, ds.submitted_by_authority " +
+	            "FROM design_status ds " +
+	            "INNER JOIN design d ON d.design_id = ds.design_id_fk " +
+	            "WHERE ds.stage_fk = 'Approval' " +
+	            "AND ds.submssion_purpose = 'Approved' " +
+	            "AND ds.submitted_by_authority IS NOT NULL " +
+	            "AND d.drawing_type_fk IS NOT NULL";
+
+	    return jdbcTemplate.query(sql, (rs, rowNum) ->
+	            rs.getString("drawing_type_fk") + "|" + rs.getString("submitted_by_authority"));
+	}
+	
 	
 	@Override
 	public int insertApprovalMatrix(TrainingType obj) throws Exception {

@@ -7,12 +7,19 @@ export default function ApprovalMatrix() {
 	const [approvalAuthorities, setApprovalAuthorities] = useState([]);
 	// matrixMap: { "drawingType|approvalAuthority": { matrixId, approvalOrder } }
 	const [matrixMap, setMatrixMap] = useState({});
+	// Snapshot taken when Edit is clicked, used to restore on Cancel and to diff on Save
+	const [originalMatrixMap, setOriginalMatrixMap] = useState({});
+	const [lockedAuthorities, setLockedAuthorities] = useState([]);
 	const [search, setSearch] = useState("");
 	const [loading, setLoading] = useState(true);
 	const [loadError, setLoadError] = useState("");
-	const [savingKey, setSavingKey] = useState(null);
+	const [isEditing, setIsEditing] = useState(false);
+	const [isSaving, setIsSaving] = useState(false);
 
 	const buildKey = (drawingType, approvalAuthority) => `${drawingType}|${approvalAuthority}`;
+
+	const isLocked = (drawingType, authority) =>
+		lockedAuthorities.includes(buildKey(drawingType, authority));
 
 	/* ================= FETCH MATRIX ================= */
 	const fetchApprovalMatrix = async () => {
@@ -48,6 +55,8 @@ export default function ApprovalMatrix() {
 			setDrawingTypes(dTypes);
 			setApprovalAuthorities(authorities);
 			setMatrixMap(map);
+			setLockedAuthorities(json?.lockedAuthorities || []);
+			setIsEditing(false);
 		} catch (err) {
 			console.error("Failed to load Approval Matrix", err);
 			setLoadError(
@@ -86,8 +95,8 @@ export default function ApprovalMatrix() {
 		return used;
 	};
 
-	/* ================= SAVE (ADD/UPDATE) ================= */
-	const handleOrderChange = async (drawingType, approvalAuthority, newValue) => {
+	/* ================= EDIT (local only, no API call) ================= */
+	const handleOrderChange = (drawingType, approvalAuthority, newValue) => {
 		const key = buildKey(drawingType, approvalAuthority);
 		const existing = matrixMap[key] || { matrixId: "", approvalOrder: "" };
 
@@ -95,49 +104,82 @@ export default function ApprovalMatrix() {
 			...prev,
 			[key]: { ...existing, approvalOrder: newValue }
 		}));
-		setSavingKey(key);
+	};
+
+	/* ================= EDIT / CANCEL / SAVE (bulk) ================= */
+	const handleEditClick = () => {
+		// snapshot current values so Cancel can restore them
+		setOriginalMatrixMap(JSON.parse(JSON.stringify(matrixMap)));
+		setIsEditing(true);
+	};
+
+	const handleCancelClick = () => {
+		setMatrixMap(originalMatrixMap);
+		setIsEditing(false);
+	};
+
+	const handleSaveClick = async () => {
+		setIsSaving(true);
 
 		try {
-			if (!existing.matrixId) {
-				const formData = new FormData();
-				formData.append("approval_authority", approvalAuthority);
-				formData.append("drawing_type", drawingType);
-				formData.append("approval_order", newValue);
+			// Find every cell that actually changed vs the snapshot taken on Edit
+			const changedEntries = Object.entries(matrixMap).filter(([key, cell]) => {
+				const original = originalMatrixMap[key] || { approvalOrder: "" };
+				return cell.approvalOrder !== original.approvalOrder;
+			});
 
-				const res = await fetch(`${API_BASE_URL}/insertApprovalMatrix`, {
-					method: "POST",
-					body: formData
-				});
+			for (const [key, cell] of changedEntries) {
+				if (cell.approvalOrder === "") {
+					// no support for clearing/deleting a rank yet — skip
+					continue;
+				}
 
-				const newId = await res.text();
+				const [drawingType, approvalAuthority] = key.split("|");
 
-				setMatrixMap(prev => ({
-					...prev,
-					[key]: { matrixId: newId, approvalOrder: newValue }
-				}));
-			} else {
-				const formData = new FormData();
-				formData.append("matrix_id", existing.matrixId);
-				formData.append("approval_order", newValue);
+				if (!cell.matrixId) {
+					const formData = new FormData();
+					formData.append("approval_authority", approvalAuthority);
+					formData.append("drawing_type", drawingType);
+					formData.append("approval_order", cell.approvalOrder);
 
-				const res = await fetch(`${API_BASE_URL}/updateApprovalMatrixStatus`, {
-					method: "POST",
-					body: formData
-				});
+					const res = await fetch(`${API_BASE_URL}/insertApprovalMatrix`, {
+						method: "POST",
+						body: formData
+					});
 
-				const result = await res.text();
-				if (result !== "success") {
-					throw new Error("Update failed");
+					const newId = await res.text();
+
+					setMatrixMap(prev => ({
+						...prev,
+						[key]: { matrixId: newId, approvalOrder: cell.approvalOrder }
+					}));
+				} else {
+					const formData = new FormData();
+					formData.append("matrix_id", cell.matrixId);
+					formData.append("drawing_type", drawingType);
+					formData.append("approval_order", cell.approvalOrder);
+
+					const res = await fetch(`${API_BASE_URL}/updateApprovalMatrixStatus`, {
+						method: "POST",
+						body: formData
+					});
+
+					const result = await res.text();
+
+					if (result !== "success") {
+						throw new Error(result);
+					}
 				}
 			}
+
+			// Re-pull from server so any server-side swap logic (locked/target-rank swap) is reflected
+			await fetchApprovalMatrix();
 		} catch (err) {
 			console.error("Failed to save Approval Matrix", err);
-			setMatrixMap(prev => ({
-				...prev,
-				[key]: existing
-			}));
+			alert(String(err.message || err).replace(/^ERROR:\s*/, ""));
+			// keep whatever succeeded locally staged; user can retry Save or Cancel
 		} finally {
-			setSavingKey(null);
+			setIsSaving(false);
 		}
 	};
 
@@ -193,12 +235,19 @@ export default function ApprovalMatrix() {
 												const cell =
 													matrixMap[key] || { matrixId: "", approvalOrder: "" };
 												const usedOrders = getUsedOrdersInRow(drawingType, authority);
+												const locked = isLocked(drawingType, authority);
+
+												// Not editing yet -> always show a disabled/greyed select (matches screenshot 1)
+												// Editing -> locked cells stay disabled, unlocked cells become editable
+												const cellDisabled = !isEditing || locked || isSaving;
 
 												return (
 													<td align="center" key={key}>
 														<select
+															className={styles.approvalOrder}
 															value={cell.approvalOrder}
-															disabled={savingKey === key}
+															disabled={cellDisabled}
+															title={locked ? "Locked — already used in an Approved design" : undefined}
 															onChange={e =>
 																handleOrderChange(
 																	drawingType,
@@ -224,6 +273,43 @@ export default function ApprovalMatrix() {
 										</tr>
 									);
 								})}
+
+								{/* EDIT / SAVE / CANCEL — footer row, mirrors the reference JSP layout */}
+								<tr>
+									<td colSpan={approvalAuthorities.length + 1}>
+										<div className={styles.footerButtons}>
+											{!isEditing ? (
+												<button
+													type="button"
+													className="btn btn-primary"
+													onClick={handleEditClick}
+													disabled={loading || !!loadError}
+												>
+													Edit
+												</button>
+											) : (
+												<>
+													<button
+														type="button"
+														className="btn btn-primary"
+														onClick={handleSaveClick}
+														disabled={isSaving}
+													>
+														{isSaving ? "Saving..." : "Save"}
+													</button>
+													<button
+														type="button"
+														className="btn btn-white"
+														onClick={handleCancelClick}
+														disabled={isSaving}
+													>
+														Cancel
+													</button>
+												</>
+											)}
+										</div>
+									</td>
+								</tr>
 							</tbody>
 						</table>
 

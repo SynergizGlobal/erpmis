@@ -8,6 +8,18 @@
   transition: transform 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease;
 }
 
+.footerButtons {
+	display: flex;
+	justify-content: flex-end;
+	align-items: center;
+	gap: 10px;
+	padding: 12px 8px;
+}
+
+.footerButtons .btn {
+	min-width: 90px;
+}
+
 .editBtn:hover {
   filter: brightness(80%);
   transform: translateY(-2px);

@@ -437,28 +437,6 @@ public class DesignRepository implements IDesignRepo {
 			return objsList;
 		}
 		
-		@Override
-		public List<Design> getOfficialsByDepartment(String department) throws Exception {
-		    List<Design> objsList = null;
-		    try {
-	
-		    	String qry =
-		    		    "SELECT u.user_id, u.user_name " +
-		    		    "FROM \"user\" u " +
-		    		    "WHERE u.department_fk = ? " +
-		    		    "ORDER BY u.user_name";
-	
-		        objsList = jdbcTemplate.query(
-		                qry,
-		                new Object[]{department},
-		                new BeanPropertyRowMapper<>(Design.class));
-	
-		    } catch (Exception e) {
-		        throw new Exception(e);
-		    }
-	
-		    return objsList;
-		}
 	
 		
 		/*@Override
@@ -478,87 +456,70 @@ public class DesignRepository implements IDesignRepo {
 	
 		    return list;
 		}*/
+		
 		@Override
-		public List<Design> getOrganizationsByDrawingType(String drawingType,
-		                                                  String stage,
-		                                                  String designId) throws Exception {
-
-		    String lastAuthority = null;
-
-		    try {
-		        String sql =
-		            "SELECT submitted_to_authority " +
-		            "FROM design_status " +
-		            "WHERE design_id_fk=? " +
-		            "AND submssion_purpose='Approval' " +
-		            "AND latest='Yes' " +
-		            "ORDER BY id DESC " +
-		            "LIMIT 1";
-
-		        lastAuthority = jdbcTemplate.queryForObject(
-		                sql,
-		                new Object[]{designId},
-		                String.class);
-
-		    } catch (Exception e) {
-		        lastAuthority = null;
-		    }
-
-		    int nextOrder = 1;
-
-		    if (lastAuthority != null) {
-		        try {
-		            String sql =
-		                "SELECT approval_order " +
-		                "FROM drawing_approval_matrix " +
-		                "WHERE drawing_type=? " +
-		                "AND approval_authority=?";
-
-		            Integer currentOrder =
-		            	    jdbcTemplate.queryForObject(
-		            	        sql,
-		            	        new Object[]{drawingType, lastAuthority},
-		            	        Integer.class);
-
-		            nextOrder = currentOrder + 1;
-		        } catch (Exception e) {
-		            nextOrder = 1;
-		        }
-		    }
-
-		    String sql =
-		    	    "SELECT approval_authority AS approvalAuthority, " +
-		    	    "approval_order AS approvalOrder " +
-		    	    "FROM drawing_approval_matrix " +
-		    	    "WHERE drawing_type=? " +
-		    	    "AND approval_order=?";
-
-		    	return jdbcTemplate.query(
-		    	        sql,
-		    	        new Object[]{drawingType, String.valueOf(nextOrder)},   // cast to String
-		    	        new BeanPropertyRowMapper<>(Design.class));
+		public List<Design> getOrganizationsByDrawingType(String drawingType, String stage, String designId) throws Exception {
+		    String sql = "SELECT approval_authority AS approvalAuthority, approval_order AS approvalOrder " +
+		                 "FROM drawing_approval_matrix " +
+		                 "WHERE drawing_type = ? " +
+		                 "ORDER BY approval_order";
+		    return jdbcTemplate.query(sql, new Object[]{drawingType}, new BeanPropertyRowMapper<>(Design.class));
 		}
 		
 		@Override
-		public List<Design> getDepartmentsByOrganization(String organization) throws Exception {
-			// System.out.println("Organization::::"+ organization);
-			 String sql =
-				        "SELECT DISTINCT d.department, d.department_name " +
-				        "FROM organization_department_mapping odm " +
-				        "INNER JOIN department d ON odm.department = d.department " +
-				        "WHERE odm.approval_authority = ? " +
-				        "ORDER BY d.department_name";
-	//	    String sql =
-	//	        "SELECT DISTINCT d.department, d.department_name " +
-	//	        "FROM dwg_authority da " +
-	//	        "INNER JOIN department d ON da.department = d.department " +
-	//	        "WHERE da.design_status_submit_fk = ? " +
-	//	        "ORDER BY d.department_name";
-		   // System.out.println("SQL: " + sql);
-		    return jdbcTemplate.query(
-		            sql,
-		            new Object[]{organization},
-		            new BeanPropertyRowMapper<>(Design.class));
+		public List<Design> getDepartmentsByOrganization(String organization, String contract) throws Exception {
+		    String sql;
+		    Object[] params;
+		    if ("Contractor".equalsIgnoreCase(organization)) {
+		        sql = "SELECT DISTINCT d.department, d.department_name " +
+		              "FROM contract c " +
+		              "INNER JOIN \"user\" u ON u.organization = c.contractor_id_fk " +
+		              "INNER JOIN department d ON d.department = u.department_fk " +
+		              "WHERE c.contract_id = ? " +
+		              "ORDER BY d.department_name";
+		        params = new Object[]{contract};
+		    } else {
+		        sql = "SELECT DISTINCT d.department, d.department_name " +
+		              "FROM \"user\" u " +
+		              "INNER JOIN department d ON d.department = u.department_fk " +
+		              "WHERE u.organization = ? " +
+		              "ORDER BY d.department_name";
+		        params = new Object[]{organization};
+		    }
+
+		    return jdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(Design.class));
+		}
+
+		@Override
+		public List<Design> getOfficialsByDepartment(
+		        String department, String organization, String contractId) throws Exception {
+		    List<Design> objsList = null;
+		    try {
+		        String qry;
+		        Object[] params;
+
+		        if ("Contractor".equalsIgnoreCase(organization)) {
+		            qry = "SELECT DISTINCT u.user_id, u.user_name " +
+		                  "FROM contract c " +
+		                  "INNER JOIN \"user\" u ON u.organization = c.contractor_id_fk " +
+		                  "INNER JOIN department d ON d.department = u.department_fk " +
+		                  "WHERE c.contract_id = ? AND d.department = ? " +
+		                  "ORDER BY u.user_name";
+		            params = new Object[]{contractId, department};
+		        } else {
+		            qry = "SELECT DISTINCT u.user_id, u.user_name " +
+		                  "FROM \"user\" u " +
+		                  "INNER JOIN department d ON d.department = u.department_fk " +
+		                  "WHERE d.department = ? AND u.organization = ? " +
+		                  "ORDER BY u.user_name";
+		            params = new Object[]{department, organization};
+		        }
+
+		        objsList = jdbcTemplate.query(qry, params, new BeanPropertyRowMapper<>(Design.class));
+		    } catch (Exception e) {
+		        throw new Exception(e);
+		    }
+		    return objsList;
 		}
 		
 		@Override
@@ -681,13 +642,13 @@ public class DesignRepository implements IDesignRepo {
 		        	        "submitted_to_official, " +
 		        	        "TO_CHAR(submitted_date,'DD-MM-YYYY') AS submitted_date, " +
 		        	        "submssion_purpose AS submission_purpose, " +
-		        	        "correspondence, " +        
+		        	        "correspondence, " +
 		        	        "remarks, " +
-		        	        "latest, " +
+		        	        "latest AS \"latest_disp\", " +
 		        	        "upload_file " +
 		        	        "FROM design_status " +
 		        	        "WHERE design_id_fk=? " +
-		        	        "ORDER BY submitted_date DESC, id DESC";
+		        	        "ORDER BY id ASC";
 
 		            List<Design> statusList = jdbcTemplate.query(qry3, new Object[]{designId}, new BeanPropertyRowMapper<>(Design.class));
 		            dObj.setDesignStatusList(statusList);
@@ -1285,7 +1246,17 @@ public class DesignRepository implements IDesignRepo {
 						            int k = 1;
 
 						             ps.setInt(k++, Integer.parseInt(obj.getDesign_id()));
-						             ps.setInt(k++, Integer.parseInt((obj.getSub_drawing_nos() != null && obj.getSub_drawing_nos().length > idx) ? obj.getSub_drawing_nos()[idx] : "0"));
+						             String drawingNoStr = (obj.getSub_drawing_nos() != null && obj.getSub_drawing_nos().length > idx)
+						            	        ? obj.getSub_drawing_nos()[idx] : "";
+						            	int drawingNo = 0;
+						            	if (drawingNoStr != null && !drawingNoStr.trim().isEmpty()) {
+						            	    try {
+						            	        drawingNo = Integer.parseInt(drawingNoStr.trim());
+						            	    } catch (NumberFormatException nfe) {
+						            	        drawingNo = 0;
+						            	    }
+						            	}
+						            	ps.setInt(k++, drawingNo);
 						             ps.setString(k++, (obj.getStage_fks() != null && obj.getStage_fks().length > idx) ? obj.getStage_fks()[idx] : null);
 						            ps.setString(k++, (obj.getSubmitted_by_authority() != null && obj.getSubmitted_by_authority().length > idx) ? obj.getSubmitted_by_authority()[idx] : null);
 						            ps.setString(k++, (obj.getSubmitted_by_department() != null && obj.getSubmitted_by_department().length > idx) ? obj.getSubmitted_by_department()[idx] : null);
@@ -1293,7 +1264,12 @@ public class DesignRepository implements IDesignRepo {
 						            ps.setString(k++, (obj.getSubmitted_to_authority() != null && obj.getSubmitted_to_authority().length > idx) ? obj.getSubmitted_to_authority()[idx] : null);
 						            ps.setString(k++, (obj.getSubmitted_to_department() != null && obj.getSubmitted_to_department().length > idx) ? obj.getSubmitted_to_department()[idx] : null);
 						            ps.setString(k++, (obj.getSubmitted_to_official() != null && obj.getSubmitted_to_official().length > idx) ? obj.getSubmitted_to_official()[idx] : null);
-						            ps.setString(k++, (obj.getSubmssion_purposes() != null && obj.getSubmssion_purposes().length > idx) ? obj.getSubmssion_purposes()[idx] : null);
+						            String purposeVal = (obj.getSubmssion_purposes() != null && obj.getSubmssion_purposes().length > idx)
+						                    ? obj.getSubmssion_purposes()[idx] : null;
+						            if (purposeVal != null && purposeVal.trim().isEmpty()) {
+						                purposeVal = null;
+						            }
+						            ps.setString(k++, purposeVal);
 						            ps.setString(k++, (obj.getCorrespondences() != null && obj.getCorrespondences().length > idx) ? obj.getCorrespondences()[idx] : null);   // ← new
 						            if (obj.getSubmitted_dates() != null && obj.getSubmitted_dates().length > idx && obj.getSubmitted_dates()[idx] != null && !obj.getSubmitted_dates()[idx].isEmpty()) {
 						                ps.setDate(k++, java.sql.Date.valueOf(obj.getSubmitted_dates()[idx]));
