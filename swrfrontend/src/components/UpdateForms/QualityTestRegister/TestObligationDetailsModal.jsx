@@ -163,36 +163,35 @@ export default function TestObligationDetailsModal({ obligationId, onClose }) {
                     <strong>{value}</strong>
                   </div>
                 ))}
-              </div>
-
-              {detail.engineerReviewAttachments && detail.engineerReviewAttachments.length > 0 && (
-                <>
-                  <h4 style={{ marginTop: 16, marginBottom: 8 }}>Engineer's Supporting Document</h4>
-                  <div className={styles.submittedAttachmentList}>
-                    {detail.engineerReviewAttachments.map((a) => {
-                      const isImage = /\.(png|jpe?g|gif|webp)$/i.test(a.fileName || '');
-                      return (
-                        <a
-                          key={a.id}
-                          className={styles.submittedAttachmentCard}
-                          href={`${process.env.PUBLIC_URL}${a.filePath}`}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          {isImage ? (
-                            <FileImage className={styles.imageIcon} size={20} aria-hidden="true" />
-                          ) : (
-                            <FileText className={styles.pdfIcon} size={20} aria-hidden="true" />
-                          )}
-                          <div>
-                            <strong>{a.fileName}</strong>
-                          </div>
-                        </a>
-                      );
-                    })}
+                {detail.engineerReviewAttachments && detail.engineerReviewAttachments.length > 0 && (
+                  <div className={styles.testDetailItem}>
+                    <span>Engineer&apos;s Supporting Document</span>
+                    <div className={`${styles.submittedAttachmentList} ${styles.reviewAttachmentList}`}>
+                      {detail.engineerReviewAttachments.map((a) => {
+                        const isImage = /\.(png|jpe?g|gif|webp)$/i.test(a.fileName || '');
+                        return (
+                          <a
+                            key={a.id}
+                            className={styles.submittedAttachmentCard}
+                            href={`${process.env.PUBLIC_URL}${a.filePath}`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {isImage ? (
+                              <FileImage className={styles.imageIcon} size={20} aria-hidden="true" />
+                            ) : (
+                              <FileText className={styles.pdfIcon} size={20} aria-hidden="true" />
+                            )}
+                            <div>
+                              <strong>{a.fileName}</strong>
+                            </div>
+                          </a>
+                        );
+                      })}
+                    </div>
                   </div>
-                </>
-              )}
+                )}
+              </div>
             </section>
           </div>
         )}

@@ -1520,6 +1520,10 @@
   gap: 12px;
 }
 
+.reviewAttachmentList {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .submittedAttachmentCard {
   display: flex;
   min-width: 0;
