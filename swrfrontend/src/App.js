@@ -6,6 +6,7 @@ import MailLabel from "./components/Mail/MailLabel/MailLabel";
 import NcrObservationDetails from "./components/UpdateForms/NcrObservations/NcrObservationDetails";
 import NcrObservations from "./components/UpdateForms/NcrObservations/NcrObservations";
 import QualityTestRegister from "./components/UpdateForms/QualityTestRegister/QualityTestRegisterPage";
+import TestGenerationEngineSimulatorPage from "./components/UpdateForms/QualityTestRegister/TestGenerationEngineSimulatorPage";
 import Trash from "./components/Mail/Trash/Trash";
 import Drafts from "./components/Mail/Drafts/Drafts";
 import SentMail from "./components/Mail/SentMail/SentMail";
@@ -500,6 +501,7 @@ function App() {
 									path="qualitytestregister"
 									element={<QualityTestRegister />}
 								/>
+								<Route path="test-generation-simulator" element={<TestGenerationEngineSimulatorPage />} />								
 								<Route path="ncr-observations">
 									<Route index element={<NcrObservations />} />
 									<Route path=":id" element={<NcrObservationDetails />} />

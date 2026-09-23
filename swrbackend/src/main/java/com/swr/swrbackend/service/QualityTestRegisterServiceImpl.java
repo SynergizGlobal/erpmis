@@ -6,6 +6,7 @@ import com.swr.swrbackend.entity.QualityTestMaster;
 import com.swr.swrbackend.entity.TestObligation;
 import com.swr.swrbackend.entity.TestObligationAttachment;
 import com.swr.swrbackend.enums.*;
+import com.swr.swrbackend.repo.NcrAttachmentRepository;
 import com.swr.swrbackend.repo.NcrObservationRepository;
 import com.swr.swrbackend.repo.QualityTestMasterValueRepository;
 import com.swr.swrbackend.repo.TestObligationAttachmentRepository;
@@ -37,6 +38,7 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
 	private final NcrObservationRepository ncrObservationrepo;
 	private final TestObligationAttachmentRepository attachmentrepo;
 	private final com.swr.swrbackend.repo.BlockSectionRepository blockSectionrepo;
+	private final NcrAttachmentRepository ncrAttachmentrepo;
 
     @Override
     public PagedResponse<TestObligationDTO> search(String projectId, Long sectionId, String contractId, String materialCode,
@@ -133,6 +135,19 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
                         .build())
                 .collect(Collectors.toList());
 
+        // Engineer's uploaded document from Raise NCR (if any) — lives on the
+        // linked NcrObservation's attachments, not on this TestObligation.
+        List<TestObligationDetailDTO.AttachmentDTO> engineerReviewAttachments = o.getNcrObservationId() != null
+                ? ncrAttachmentrepo.findByNcrObservationId(o.getNcrObservationId()).stream()
+                        .map(a -> TestObligationDetailDTO.AttachmentDTO.builder()
+                                .id(a.getId())
+                                .fileName(a.getFileName())
+                                .filePath(a.getFilePath())
+                                .fileSizeKb(a.getFileSizeKb())
+                                .build())
+                        .collect(Collectors.toList())
+                : List.of();
+
         return TestObligationDetailDTO.builder()
                 .id(o.getId())
                 .obligationCode(o.getObligationCode())
@@ -157,6 +172,7 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
                 .quantityTo(o.getQuantityTo())
                 .retestOfObligationId(o.getRetestOfObligationId())
                 .attachments(attachments)
+                .engineerReviewAttachments(engineerReviewAttachments)
                 .build();
     }
 

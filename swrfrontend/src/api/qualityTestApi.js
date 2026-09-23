@@ -104,6 +104,21 @@ export const uploadNcrAttachment = (ncrId, file, uploadedBy, attachmentStage = '
     .then((r) => r.data);
 };
 
+// ---------- Test Generation Engine — TEMPORARY simulation harness ----------
+// Calls the endpoints in TestGenerationEngineSimulationController. Delete
+// these exports (and the controller, and the page that uses them) once real
+// triggers (Material Receipt acceptance, Work Progress approval, Structure
+// events) call the engine directly.
+
+export const simulateMaterialReceipt = (params) =>
+  axiosInstance.post(`${BASE_URL}/test-generation-engine/simulate/material-receipt`, null, { params }).then((r) => r.data);
+
+export const simulateWorkProgress = (params) =>
+  axiosInstance.post(`${BASE_URL}/test-generation-engine/simulate/work-progress`, null, { params }).then((r) => r.data);
+
+export const simulateStructureEvent = (params) =>
+  axiosInstance.post(`${BASE_URL}/test-generation-engine/simulate/structure-event`, null, { params }).then((r) => r.data);
+
 export const submitCorrectiveAction = (ncrId, payload) =>
   axiosInstance.put(`${BASE_URL}/ncr-observations/${ncrId}/corrective-action`, payload).then((r) => r.data);
 
