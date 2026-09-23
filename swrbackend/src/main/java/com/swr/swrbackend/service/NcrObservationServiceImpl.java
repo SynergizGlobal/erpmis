@@ -33,6 +33,7 @@ public class NcrObservationServiceImpl implements NcrObservationService {
     private final NcrObservationRepository ncrObservationrepo;
     private final TestObligationRepository testObligationrepo;
     private final QualityTestRegisterService qualityTestRegisterService;
+    private final com.swr.swrbackend.repo.NcrAttachmentRepository ncrAttachmentrepo;
 
     @Override
     public List<NcrObservationDTO> search(String projectId, String contractId, String ncrType, String severity,
@@ -134,14 +135,12 @@ public class NcrObservationServiceImpl implements NcrObservationService {
 
         if (approved) {
             ncr.setStatus(NcrStatus.CLOSED);
-            // Closure of the NCR does not overwrite the original test result — only the
-            // linked obligation's Engineer Status moves to Approved, per spec.
-            if (ncr.getTestObligationId() != null) {
-                TestObligation obligation = testObligationrepo.findById(ncr.getTestObligationId())
-                        .orElseThrow(() -> new EntityNotFoundException("Linked Test Obligation not found: " + ncr.getTestObligationId()));
-                obligation.setEngineerStatus(EngineerStatus.APPROVED);
-                testObligationrepo.save(obligation);
-            }
+            // Per spec: "Do not overwrite an original failed/non-conforming
+            // test after NCR is raised" and "original failed test remains
+            // unchanged" — closing the NCR does NOT touch the original
+            // TestObligation's status at all. Only the separate retest
+            // obligation (created via createRetest, reviewed independently)
+            // ever carries an Approved outcome.
         } else {
             // "Return for Further Action" — engineer remarks are mandatory here.
             if (verificationRemarks == null || verificationRemarks.isBlank()) {
@@ -155,5 +154,21 @@ public class NcrObservationServiceImpl implements NcrObservationService {
         }
 
         return ncrObservationrepo.save(ncr);
+    }
+
+    @Override
+    @Transactional
+    public com.swr.swrbackend.entity.NcrAttachment attachFile(Long ncrId, String attachmentStage, String fileName, String filePath, Long fileSizeKb, String uploadedBy) {
+        // Validate the NCR exists before linking the attachment to it.
+        getById(ncrId);
+        com.swr.swrbackend.entity.NcrAttachment attachment = com.swr.swrbackend.entity.NcrAttachment.builder()
+                .ncrObservationId(ncrId)
+                .attachmentStage(attachmentStage)
+                .fileName(fileName)
+                .filePath(filePath)
+                .fileSizeKb(fileSizeKb)
+                .uploadedBy(uploadedBy)
+                .build();
+        return ncrAttachmentrepo.save(attachment);
     }
 }

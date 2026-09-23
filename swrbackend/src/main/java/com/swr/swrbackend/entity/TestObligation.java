@@ -90,6 +90,28 @@ public class TestObligation {
     @Column(name = "remarks", length = 500)
     private String remarks;
 
+    /**
+     * Human-readable reason this obligation was generated, per the Test
+     * Generation Engine spec — e.g. "1 per 5,000 Cum", "Per Batch",
+     * "Week 34 (2026)", "Per Source", "Per Structure". Distinct from
+     * obligationBasisCoverage, which stores the coverage range/location
+     * (e.g. "0–5,000 Cum" or "Pile P-104"), not the rule itself.
+     */
+    @Column(name = "generation_reason", length = 150)
+    private String generationReason;
+
+    /**
+     * Dedup key for PER_SOURCE ("has this source already been tested?") and
+     * PER_STRUCTURE ("has this structure/element already been tested?")
+     * generation rules — e.g. a supplier/quarry name, or a structure/pile
+     * reference like "Pile P-104". Distinct from sourceReferenceId (a
+     * numeric FK to the originating record), since the dedup check here is
+     * against the logical source/structure identity, not one specific
+     * receipt/event.
+     */
+    @Column(name = "source_key", length = 150)
+    private String sourceKey;
+
     @Column(name = "obligation_basis_coverage", length = 150)
     private String obligationBasisCoverage;
 

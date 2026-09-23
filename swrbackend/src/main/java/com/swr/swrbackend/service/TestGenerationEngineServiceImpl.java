@@ -1,209 +1,262 @@
-/*
- * package com.swr.swrbackend.service;
- * 
- * import com.swr.swrbackend.DTO.MaterialReceipt; import
- * com.swr.swrbackend.entity.*; import com.swr.swrbackend.enums.*; import
- * com.swr.swrbackend.DTO.MaterialReceiptItem; import
- * com.swr.swrbackend.repo.QualityTestMasterRepository; import
- * com.swr.swrbackend.repo.TestObligationRepository; import
- * com.swr.swrbackend.service.TestGenerationEngineService; import
- * lombok.RequiredArgsConstructor; import lombok.extern.slf4j.Slf4j; import
- * org.springframework.stereotype.Service; import
- * org.springframework.transaction.annotation.Transactional;
- * 
- * import java.math.BigDecimal; import java.time.LocalDateTime; import
- * java.util.ArrayList; import java.util.List; import java.util.UUID;
- * 
- *//**
-	 * Implements each frequency strategy from the workflow diagram: Quantity Based,
-	 * Per Batch/Lot, Per Source, Weekly/Periodic, Per Structure, As Required
-	 * (manual only — never auto-generated here).
-	 *
-	 * Every strategy follows the same shape: check coverage/history to avoid a
-	 * duplicate, then create exactly one TestObligation in PENDING/PENDING status
-	 * carrying full traceability back to its source event.
-	 *//*
-		 * @Slf4j
-		 * 
-		 * @Service
-		 * 
-		 * @RequiredArgsConstructor public class TestGenerationEngineServiceImpl
-		 * implements TestGenerationEngineService {
-		 * 
-		 * private final QualityTestMasterRepository testMasterRepository; private final
-		 * TestObligationRepository testObligationRepository;
-		 * 
-		 * @Override
-		 * 
-		 * @Transactional public List<TestObligation>
-		 * generateFromMaterialReceipt(MaterialReceipt receipt) { List<TestObligation>
-		 * created = new ArrayList<>();
-		 * 
-		 * for (MaterialReceiptItem item : receipt.getItems()) { // Only accepted /
-		 * partially accepted quantities trigger tests if (item.getAcceptedQuantity() ==
-		 * null || item.getAcceptedQuantity().compareTo(BigDecimal.ZERO) <= 0) {
-		 * continue; }
-		 * 
-		 * List<QualityTestMaster> applicableTests =
-		 * testMasterrepo.findByMaterialIdAndActiveTrue(item.getMaterialId());
-		 * 
-		 * for (QualityTestMaster master : applicableTests) { switch
-		 * (master.getFrequencyBasis()) { case QUANTITY_BASED -> created.addAll(
-		 * generateQuantityBased(master, receipt, item)); case PER_BATCH_LOT ->
-		 * created.addAll( generatePerBatchLot(master, receipt, item)); case PER_SOURCE
-		 * -> {
-		 * 
-		 * } default -> {
-		 * 
-		 * } } } } return created; }
-		 * 
-		 * private List<TestObligation> generateQuantityBased(QualityTestMaster master,
-		 * MaterialReceipt receipt, MaterialReceiptItem item) { List<TestObligation>
-		 * results = new ArrayList<>(); BigDecimal frequencyQty =
-		 * master.getFrequencyQuantity(); if (frequencyQty == null ||
-		 * frequencyQty.compareTo(BigDecimal.ZERO) <= 0) {
-		 * log.warn("QualityTestMaster {} has no valid frequencyQuantity; skipping",
-		 * master.getId()); return results; }
-		 * 
-		 * BigDecimal alreadyCovered =
-		 * testObligationrepo.sumCoveredQuantity(master.getId(),
-		 * receipt.getContractId()); BigDecimal cumulativeAfterThisReceipt =
-		 * alreadyCovered.add(item.getAcceptedQuantity());
-		 * 
-		 * // How many whole frequency-blocks are now covered vs. before this receipt?
-		 * int blocksBefore = alreadyCovered.divide(frequencyQty, 0,
-		 * java.math.RoundingMode.DOWN).intValue(); int blocksAfter =
-		 * cumulativeAfterThisReceipt.divide(frequencyQty, 0,
-		 * java.math.RoundingMode.DOWN).intValue(); int newBlocks = blocksAfter -
-		 * blocksBefore;
-		 * 
-		 * BigDecimal rangeStart = alreadyCovered; for (int i = 0; i < newBlocks; i++) {
-		 * BigDecimal rangeEnd = rangeStart.add(frequencyQty);
-		 * results.add(buildObligation(master, receipt.getProjectId(),
-		 * receipt.getSectionId(), receipt.getContractId(), item.getMaterialId(),
-		 * item.getMaterialName(), TestObligationSource.MATERIAL_RECEIPT,
-		 * receipt.getId(), item.getBatchLotNo(), rangeStart + " - " + rangeEnd + " " +
-		 * master.getFrequencyUnit(), rangeStart, rangeEnd)); rangeStart = rangeEnd; }
-		 * return results; }
-		 * 
-		 * private List<TestObligation> generatePerBatchLot(QualityTestMaster master,
-		 * MaterialReceipt receipt, MaterialReceiptItem item) { List<TestObligation>
-		 * results = new ArrayList<>(); boolean alreadyTestedForBatch =
-		 * testObligationRepository
-		 * .existsByQualityTestMasterIdAndSourceReferenceIdAndGeneratedFrom(
-		 * master.getId(), receipt.getId(), TestObligationSource.MATERIAL_RECEIPT); if
-		 * (alreadyTestedForBatch) { return results; // 1 test per batch/lot already
-		 * generated } results.add(buildObligation(master, receipt.getProjectId(),
-		 * receipt.getSectionId(), receipt.getContractId(), item.getMaterialId(),
-		 * item.getMaterialName(), TestObligationSource.MATERIAL_RECEIPT,
-		 * receipt.getId(), item.getBatchLotNo(), "Batch: " + item.getBatchLotNo(),
-		 * null, null)); return results; }
-		 * 
-		 * @Override
-		 * 
-		 * @Transactional public List<TestObligation> generateFromSourceApproval(Long
-		 * contractId, Long sourceId, String sourceName) { List<TestObligation> created
-		 * = new ArrayList<>(); List<QualityTestMaster> perSourceTests =
-		 * testMasterrepo.findByMaterialGroupAndActiveTrue("SOURCE");
-		 * 
-		 * for (QualityTestMaster master : perSourceTests) { if
-		 * (master.getFrequencyBasis() != FrequencyBasis.PER_SOURCE) continue;
-		 * 
-		 * boolean alreadyDone = testObligationRepository
-		 * .existsByQualityTestMasterIdAndSourceReferenceIdAndGeneratedFrom(
-		 * master.getId(), sourceId, TestObligationSource.SOURCE_APPROVAL); if
-		 * (alreadyDone) continue; // "Test already done for source" -> No new test
-		 * 
-		 * created.add(buildObligation(master, null, null, contractId, null, sourceName,
-		 * TestObligationSource.SOURCE_APPROVAL, sourceId, null, "Source: " +
-		 * sourceName, null, null)); } return created; }
-		 * 
-		 * @Override
-		 * 
-		 * @Transactional public List<TestObligation> generateFromWeeklySchedule(Long
-		 * contractId) { List<TestObligation> created = new ArrayList<>();
-		 * List<QualityTestMaster> periodicTests =
-		 * testMasterrepo.findByMaterialGroupAndActiveTrue("PERIODIC");
-		 * 
-		 * for (QualityTestMaster master : periodicTests) { if
-		 * (master.getFrequencyBasis() != FrequencyBasis.WEEKLY_TIME) continue; int days
-		 * = master.getPeriodDays() != null ? master.getPeriodDays() : 7; LocalDateTime
-		 * periodStart = LocalDateTime.now().minusDays(days);
-		 * 
-		 * boolean alreadyGeneratedThisPeriod = testObligationRepository
-		 * .existsForCurrentPeriod(master.getId(), contractId, periodStart); if
-		 * (alreadyGeneratedThisPeriod) continue;
-		 * 
-		 * created.add(buildObligation(master, null, null, contractId, null, null,
-		 * TestObligationSource.WEEKLY_SCHEDULE, null, null, "Week schedule (" + days +
-		 * "d)", null, null)); } return created; }
-		 * 
-		 * @Override
-		 * 
-		 * @Transactional public List<TestObligation> generateFromWorkProgress(Long
-		 * contractId, Long workId, BigDecimal executedQuantity) { // Same
-		 * "quantity based" math, driven by executed length/area rather than received
-		 * material. // Delegated to a dedicated master lookup keyed by materialGroup =
-		 * "WORK". List<TestObligation> created = new ArrayList<>();
-		 * List<QualityTestMaster> workTests =
-		 * testMasterrepo.findByMaterialGroupAndActiveTrue("WORK");
-		 * 
-		 * for (QualityTestMaster master : workTests) { // Quantity, Length and Area
-		 * based tests all use the same cumulative-block math, // just against a
-		 * different "quantity" concept (Cum vs. running metres vs. Sqm). FrequencyBasis
-		 * basis = master.getFrequencyBasis(); if (basis !=
-		 * FrequencyBasis.QUANTITY_BASED && basis != FrequencyBasis.LENGTH_BASED &&
-		 * basis != FrequencyBasis.AREA_BASED) continue; BigDecimal frequencyQty =
-		 * master.getFrequencyQuantity(); if (frequencyQty == null ||
-		 * frequencyQty.compareTo(BigDecimal.ZERO) <= 0) continue;
-		 * 
-		 * BigDecimal alreadyCovered =
-		 * testObligationrepo.sumCoveredQuantity(master.getId(), contractId); BigDecimal
-		 * cumulative = alreadyCovered.add(executedQuantity); int blocksBefore =
-		 * alreadyCovered.divide(frequencyQty, 0,
-		 * java.math.RoundingMode.DOWN).intValue(); int blocksAfter =
-		 * cumulative.divide(frequencyQty, 0, java.math.RoundingMode.DOWN).intValue();
-		 * 
-		 * BigDecimal rangeStart = alreadyCovered; for (int i = 0; i < blocksAfter -
-		 * blocksBefore; i++) { BigDecimal rangeEnd = rangeStart.add(frequencyQty);
-		 * created.add(buildObligation(master, null, null, contractId, null, null,
-		 * TestObligationSource.WORK_PROGRESS, workId, null, rangeStart + " - " +
-		 * rangeEnd + " " + master.getFrequencyUnit(), rangeStart, rangeEnd));
-		 * rangeStart = rangeEnd; } } return created; }
-		 * 
-		 * @Override
-		 * 
-		 * @Transactional public List<TestObligation> generateFromStructureEvent(Long
-		 * contractId, Long structureId, String structureCode) { List<TestObligation>
-		 * created = new ArrayList<>(); List<QualityTestMaster> structureTests =
-		 * testMasterrepo.findByMaterialGroupAndActiveTrue("STRUCTURE");
-		 * 
-		 * for (QualityTestMaster master : structureTests) { if
-		 * (master.getFrequencyBasis() != FrequencyBasis.PER_STRUCTURE) continue;
-		 * 
-		 * boolean alreadyDone = testObligationRepository
-		 * .existsByQualityTestMasterIdAndSourceReferenceIdAndGeneratedFrom(
-		 * master.getId(), structureId, TestObligationSource.STRUCTURE_FOUNDATION); if
-		 * (alreadyDone) continue;
-		 * 
-		 * created.add(buildObligation(master, null, null, contractId, null, null,
-		 * TestObligationSource.STRUCTURE_FOUNDATION, structureId, null, "Structure: " +
-		 * structureCode, null, null)); } return created; }
-		 * 
-		 * private TestObligation buildObligation(QualityTestMaster master, Long
-		 * projectId, Long sectionId, Long contractId, Long materialId, String
-		 * materialName, TestObligationSource source, Long sourceReferenceId, String
-		 * batchLotNo, String basisCoverage, BigDecimal quantityFrom, BigDecimal
-		 * quantityTo) { TestObligation obligation = TestObligation.builder()
-		 * .obligationCode("QT-" + java.time.Year.now() + "-" +
-		 * UUID.randomUUID().toString().substring(0, 5).toUpperCase())
-		 * .projectId(projectId) .sectionId(sectionId) .contractId(contractId)
-		 * .materialId(materialId) .materialName(materialName)
-		 * .qualityTestMasterId(master.getId()) .testName(master.getTestName())
-		 * .generatedFrom(source) .sourceReferenceId(sourceReferenceId)
-		 * .batchLotNo(batchLotNo) .obligationBasisCoverage(basisCoverage)
-		 * .quantityFrom(quantityFrom) .quantityTo(quantityTo)
-		 * .contractorStatus(ContractorStatus.PENDING)
-		 * .engineerStatus(EngineerStatus.PENDING) .build(); return
-		 * testObligationrepo.save(obligation); } }
-		 */
+package com.swr.swrbackend.service;
+
+import com.swr.swrbackend.entity.QualityTestMaster;
+import com.swr.swrbackend.entity.TestObligation;
+import com.swr.swrbackend.enums.ContractorStatus;
+import com.swr.swrbackend.enums.EngineerStatus;
+import com.swr.swrbackend.enums.FrequencyBasis;
+import com.swr.swrbackend.enums.TestObligationSource;
+import com.swr.swrbackend.repo.QualityTestMasterValueRepository;
+import com.swr.swrbackend.repo.TestObligationRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * See TestGenerationEngineService for the overall design. This class
+ * implements every FrequencyBasis rule from the "Frequency Types &
+ * Automatic Test Creation" spec table. Only generateForMaterialReceipt is
+ * wired to a real trigger today — the other two entry points implement the
+ * same rule logic but have no real event source calling them yet (see
+ * their Javadoc on the interface).
+ */
+@Service
+@RequiredArgsConstructor
+public class TestGenerationEngineServiceImpl implements TestGenerationEngineService {
+
+    private final QualityTestMasterValueRepository qualityTestMasterrepo;
+    private final TestObligationRepository testObligationrepo;
+
+    // Arbitrary fixed epoch used only to bucket time into non-overlapping
+    // periods for WEEKLY_TIME (period length varies: 7/28/84/365 days per
+    // master config) — not tied to calendar week/month boundaries. Swap
+    // this for real ISO week/month/quarter alignment if the business needs
+    // periods to match calendar weeks specifically rather than rolling
+    // N-day buckets from a fixed start point.
+    private static final LocalDate PERIOD_EPOCH = LocalDate.of(2020, 1, 1);
+
+    @Override
+    @Transactional
+    public List<TestObligation> generateForMaterialReceipt(
+            String projectId, Long sectionId, String contractId,
+            String materialCode, String materialName,
+            String batchLotNo, BigDecimal cumulativeQuantityReceived,
+            Long sourceReferenceId, String sourceKey) {
+
+        List<TestObligation> created = new ArrayList<>();
+        List<QualityTestMaster> masters = qualityTestMasterrepo.findByMaterialCodeAndActiveTrue(materialCode);
+
+        for (QualityTestMaster master : masters) {
+            switch (master.getFrequencyBasis()) {
+                case QUANTITY_BASED -> created.addAll(generateQuantityBased(
+                        master, projectId, sectionId, contractId, materialCode, materialName,
+                        batchLotNo, cumulativeQuantityReceived, sourceReferenceId,
+                        TestObligationSource.MATERIAL_RECEIPT));
+
+                case PER_BATCH_LOT -> {
+                    if (batchLotNo != null && !batchLotNo.isBlank()
+                            && !testObligationrepo.existsByQualityTestMasterIdAndContractIdAndBatchLotNo(
+                                    master.getId(), contractId, batchLotNo)) {
+                        created.add(testObligationrepo.save(createObligation(master, projectId, sectionId, contractId,
+                                materialCode, materialName, batchLotNo,
+                                TestObligationSource.MATERIAL_RECEIPT, sourceReferenceId,
+                                "Per Batch/Lot", batchLotNo, batchLotNo, null)));
+                    }
+                }
+
+                case PER_SOURCE -> {
+                    if (sourceKey != null && !sourceKey.isBlank()
+                            && !testObligationrepo.existsByQualityTestMasterIdAndContractIdAndSourceKey(
+                                    master.getId(), contractId, sourceKey)) {
+                        created.add(testObligationrepo.save(createObligation(master, projectId, sectionId, contractId,
+                                materialCode, materialName, batchLotNo,
+                                TestObligationSource.PER_SOURCE, sourceReferenceId,
+                                "Per Source", sourceKey, sourceKey, null)));
+                    }
+                }
+
+                case WEEKLY_TIME -> created.addAll(generateWeeklyIfDue(
+                        master, projectId, sectionId, contractId, materialCode, materialName,
+                        sourceReferenceId, LocalDate.now()));
+
+                // LENGTH_BASED / AREA_BASED / PER_STRUCTURE are driven by Work
+                // Progress / Structure events, not Material Receipt — nothing
+                // to do here. AS_REQUIRED is manual-only by definition.
+                default -> { /* not applicable to a Material Receipt event */ }
+            }
+        }
+
+        return created;
+    }
+
+    @Override
+    @Transactional
+    public List<TestObligation> generateForWorkProgress(
+            String projectId, Long sectionId, String contractId,
+            String activityOrMaterialGroup, BigDecimal cumulativeExecutedLengthOrArea,
+            Long sourceReferenceId) {
+
+        List<TestObligation> created = new ArrayList<>();
+        List<QualityTestMaster> masters = qualityTestMasterrepo.findByMaterialGroupAndActiveTrue(activityOrMaterialGroup);
+
+        for (QualityTestMaster master : masters) {
+            if (master.getFrequencyBasis() == FrequencyBasis.LENGTH_BASED
+                    || master.getFrequencyBasis() == FrequencyBasis.AREA_BASED) {
+                created.addAll(generateQuantityBased(
+                        master, projectId, sectionId, contractId, null, activityOrMaterialGroup,
+                        null, cumulativeExecutedLengthOrArea, sourceReferenceId,
+                        TestObligationSource.WORK_PROGRESS));
+            }
+        }
+        return created;
+    }
+
+    @Override
+    @Transactional
+    public List<TestObligation> generateForStructureEvent(
+            String projectId, Long sectionId, String contractId,
+            String structureOrMaterialGroup, String structureKey, Long sourceReferenceId) {
+
+        List<TestObligation> created = new ArrayList<>();
+        List<QualityTestMaster> masters = qualityTestMasterrepo.findByMaterialGroupAndActiveTrue(structureOrMaterialGroup);
+
+        for (QualityTestMaster master : masters) {
+            if (master.getFrequencyBasis() == FrequencyBasis.PER_STRUCTURE
+                    && structureKey != null && !structureKey.isBlank()
+                    && !testObligationrepo.existsByQualityTestMasterIdAndContractIdAndSourceKey(
+                            master.getId(), contractId, structureKey)) {
+                created.add(testObligationrepo.save(createObligation(master, projectId, sectionId, contractId,
+                        null, structureOrMaterialGroup, null,
+                        TestObligationSource.PER_STRUCTURE, sourceReferenceId,
+                        "Per Structure", structureKey, structureKey, null)));
+            }
+        }
+        return created;
+    }
+
+    @Override
+    @Transactional
+    public List<TestObligation> generateDueWeeklyObligations(LocalDate asOf) {
+        // NOTE: without a real "which contracts/materials are currently
+        // active" source to iterate, this can't yet scan the whole system —
+        // it needs a caller that knows which (contractId, materialCode)
+        // combinations to check. Left as a documented gap rather than
+        // guessing at a query that might silently miss real contracts.
+        return new ArrayList<>();
+    }
+
+    // ------------------------------------------------------------------
+    // Shared rule implementations
+    // ------------------------------------------------------------------
+
+    /**
+     * QUANTITY_BASED / LENGTH_BASED / AREA_BASED all follow the same math:
+     * take whatever's already covered by existing obligations, subtract
+     * from the new cumulative total, and create one obligation per
+     * frequencyQuantity-sized chunk of the uncovered remainder — including
+     * a final partial chunk if the remainder doesn't divide evenly. Matches
+     * the spec's own worked example: 13,000 Cum cumulative at 1/5,000 Cum
+     * produces three obligations (0–5,000, 5,000–10,000, 10,000–13,000),
+     * the last one partial.
+     */
+    private List<TestObligation> generateQuantityBased(
+            QualityTestMaster master, String projectId, Long sectionId, String contractId,
+            String materialCode, String materialLabel, String batchLotNo,
+            BigDecimal cumulativeTotal, Long sourceReferenceId, TestObligationSource source) {
+
+        List<TestObligation> created = new ArrayList<>();
+        if (cumulativeTotal == null || master.getFrequencyQuantity() == null
+                || master.getFrequencyQuantity().signum() <= 0) {
+            return created;
+        }
+
+        BigDecimal alreadyCovered = testObligationrepo.sumCoveredQuantity(master.getId(), contractId);
+        if (alreadyCovered == null) alreadyCovered = BigDecimal.ZERO;
+
+        BigDecimal chunk = master.getFrequencyQuantity();
+        String unit = master.getFrequencyUnit() != null ? master.getFrequencyUnit() : "";
+
+        while (alreadyCovered.compareTo(cumulativeTotal) < 0) {
+            BigDecimal from = alreadyCovered;
+            BigDecimal to = from.add(chunk).min(cumulativeTotal);
+
+            String reason = "1 per " + chunk.stripTrailingZeros().toPlainString() + " " + unit;
+            String coverage = from.stripTrailingZeros().toPlainString() + "\u2013"
+                    + to.stripTrailingZeros().toPlainString() + " " + unit;
+
+            TestObligation obligation = createObligation(master, projectId, sectionId, contractId,
+                    materialCode, materialLabel, batchLotNo, source, sourceReferenceId,
+                    reason, null, coverage, null);
+            obligation.setQuantityFrom(from);
+            obligation.setQuantityTo(to);
+            created.add(testObligationrepo.save(obligation));
+
+            alreadyCovered = to;
+        }
+
+        return created;
+    }
+
+    private List<TestObligation> generateWeeklyIfDue(
+            QualityTestMaster master, String projectId, Long sectionId, String contractId,
+            String materialCode, String materialLabel, Long sourceReferenceId, LocalDate asOf) {
+
+        List<TestObligation> created = new ArrayList<>();
+        Integer periodDays = master.getPeriodDays();
+        if (periodDays == null || periodDays <= 0) {
+            return created;
+        }
+
+        long daysSinceEpoch = ChronoUnit.DAYS.between(PERIOD_EPOCH, asOf);
+        long periodIndex = daysSinceEpoch / periodDays;
+        LocalDate periodStart = PERIOD_EPOCH.plusDays(periodIndex * periodDays);
+
+        boolean alreadyDue = testObligationrepo.existsForCurrentPeriod(
+                master.getId(), contractId, periodStart.atStartOfDay());
+
+        if (!alreadyDue) {
+            String periodLabel = periodDays + "-day period starting " + periodStart;
+            TestObligation obligation = createObligation(master, projectId, sectionId, contractId,
+                    materialCode, materialLabel, null, TestObligationSource.WEEKLY_SCHEDULE,
+                    sourceReferenceId, periodLabel, null, periodLabel, null);
+            created.add(testObligationrepo.save(obligation));
+        }
+        return created;
+    }
+
+    private TestObligation createObligation(
+            QualityTestMaster master, String projectId, Long sectionId, String contractId,
+            String materialCode, String materialName, String batchLotNo,
+            TestObligationSource source, Long sourceReferenceId,
+            String generationReason, String sourceKey, String obligationBasisCoverage,
+            LocalDate requiredByDate) {
+
+        return TestObligation.builder()
+                .obligationCode("QT-" + LocalDate.now().getYear() + "-"
+                        + UUID.randomUUID().toString().substring(0, 5).toUpperCase())
+                .projectId(projectId)
+                .sectionId(sectionId)
+                .contractId(contractId)
+                .materialCode(materialCode)
+                .materialName(materialName)
+                .qualityTestMasterId(master.getId())
+                .testName(master.getTestName())
+                .generatedFrom(source)
+                .sourceReferenceId(sourceReferenceId)
+                .sourceKey(sourceKey)
+                .batchLotNo(batchLotNo)
+                .generationReason(generationReason)
+                .obligationBasisCoverage(obligationBasisCoverage)
+                .requiredByDate(requiredByDate)
+                .contractorStatus(ContractorStatus.PENDING)
+                .engineerStatus(EngineerStatus.PENDING)
+                .build();
+    }
+}

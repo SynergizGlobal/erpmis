@@ -36,8 +36,9 @@ public class NcrAttachment {
     @Column(name = "file_size_kb")
     private Long fileSizeKb;
 
+    /** Business user code (e.g. "PMIS_CO_001") — NOT a numeric id, matches every other user-reference field in this app. */
     @Column(name = "uploaded_by")
-    private Long uploadedBy;
+    private String uploadedBy;
 
     @CreationTimestamp
     @Column(name = "uploaded_at", updatable = false)

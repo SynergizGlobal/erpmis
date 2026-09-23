@@ -7,7 +7,7 @@ import {
   FaFilePdf
 } from "react-icons/fa";
 import NcrStatusBadge from "./NcrStatusBadge";
-import { getNcr, getTestObligationDetail, submitCorrectiveAction, verifyCorrectiveAction } from "../../../api/qualityTestApi";
+import { getNcr, getTestObligationDetail, submitCorrectiveAction, verifyCorrectiveAction, uploadNcrAttachment } from "../../../api/qualityTestApi";
 import styles from "./NcrObservationDetails.module.css";
 
 const resolveViewRole = (roleName) => {
@@ -19,16 +19,6 @@ const resolveViewRole = (roleName) => {
   return null;
 };
 
-/**
- * Best-effort lookup for the logged-in user's id. Tries a flat "userId" key
- * first (matching the "userRoleNameFk" pattern used elsewhere in this app);
- * if that's not how this app actually stores it, falls back to scanning all
- * localStorage entries for a JSON blob with a "userId" property (matching
- * the {userId, userName, userRoleNameFk, ...} object shape confirmed in
- * DevTools for a contractor session). Same helper as ContractorTestResultModal.jsx.
- * TODO: replace with a direct localStorage.getItem("<real key>") once
- * confirmed, and delete the scan fallback.
- */
 function getCurrentUserId() {
   const direct = localStorage.getItem("userId");
   if (direct) return direct;
@@ -241,14 +231,14 @@ function CorrectiveActionSection({ record, onSubmitted }) {
     }
     setSubmitting(true);
     try {
-      // NOTE: matches CorrectiveActionModal.jsx's payload shape — this
-      // module doesn't separately upload the file first, so evidencePath
-      // is left null here. Confirm with backend whether submitCorrectiveAction
-      // should accept a file directly, or needs a prior upload step like
-      // the Test Result attachments flow does.
+      let evidencePath = null;
+      if (file) {
+        const uploaded = await uploadNcrAttachment(record.id, file, getCurrentUserId(), "CORRECTIVE_ACTION");
+        evidencePath = uploaded.filePath;
+      }
       await submitCorrectiveAction(record.id, {
         correctiveAction: actionTaken,
-        evidencePath: null,
+        evidencePath,
         submittedBy: getCurrentUserId(),
       });
       onSubmitted && onSubmitted();

@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { FaEdit, FaSearch, FaFilter } from "react-icons/fa";
+import { FaSearch, FaFilter, FaEye } from "react-icons/fa";
 import { CirclePlus } from "lucide-react";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import styles from "./QualityTestRegister.module.css";
 import { Outlet, useLocation } from "react-router-dom";
 import CreateTestObligationModal from "./CreateTestObligationModal";
+import TestObligationDetailsModal from "./TestObligationDetailsModal";
 import ContractorTestResultModal from "./ContractorTestResultModal";
 import EngineerTestReviewModal from "./EngineerTestReviewModal";
 import { searchTestObligations } from "../../../api/qualityTestApi";
@@ -58,6 +59,9 @@ export default function QualityTestRegister() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [activeObligationId, setActiveObligationId] = useState(null);
+  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const [viewObligationId, setViewObligationId] = useState(null);
+  const [openActionRow, setOpenActionRow] = useState(null);
 
   /* =======================================================
        FILTER OPTIONS (dropdown data — same real endpoints
@@ -522,15 +526,71 @@ export default function QualityTestRegister() {
                           {row.engineerStatus?.replace(/_/g, " ") || "—"}
                         </span>
                       </td>
-                      <td>
+                      <td className="action-cell" style={{ position: "relative", textAlign: "center" }}>
                         <button
                           type="button"
                           className="btn btn-sm btn-outline-primary"
-                          title="Edit"
-                          onClick={() => handleEdit(row.id)}
+                          title="View / Details"
+                          onClick={() => {
+                            setViewObligationId(row.id);
+                            setIsViewModalOpen(true);
+                          }}
+                          style={{ marginRight: 4 }}
                         >
-                          <FaEdit />
+                          <FaEye />
                         </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-primary"
+                          title="More Actions"
+                          onClick={() => setOpenActionRow(openActionRow === row.id ? null : row.id)}
+                        >
+                          ▾
+                        </button>
+                        {openActionRow === row.id && (
+                          <div style={{
+                            position: "absolute", right: 8, top: "100%", zIndex: 20,
+                            background: "#fff", border: "1px solid #dde3ee", borderRadius: 6,
+                            boxShadow: "0 6px 16px rgba(16,24,40,0.12)", minWidth: 160,
+                            display: "flex", flexDirection: "column", overflow: "hidden",
+                          }}>
+                            {isContractor && row.contractorStatus !== "SUBMITTED" && (
+                              <button
+                                type="button"
+                                style={{ background: "none", border: "none", textAlign: "left", padding: "10px 14px", cursor: "pointer" }}
+                                onClick={() => {
+                                  setOpenActionRow(null);
+                                  handleEdit(row.id);
+                                }}
+                              >
+                                View / Update
+                              </button>
+                            )}
+                            {!isContractor && row.contractorStatus === "SUBMITTED" && (
+                              <button
+                                type="button"
+                                style={{ background: "none", border: "none", textAlign: "left", padding: "10px 14px", cursor: "pointer" }}
+                                onClick={() => {
+                                  setOpenActionRow(null);
+                                  handleEdit(row.id);
+                                }}
+                              >
+                                Review
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              style={{ background: "none", border: "none", textAlign: "left", padding: "10px 14px", cursor: "pointer", borderTop: "1px solid #edf0f6" }}
+                              onClick={() => {
+                                setOpenActionRow(null);
+                                setViewObligationId(row.id);
+                                setIsViewModalOpen(true);
+                              }}
+                            >
+                              View Details
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -641,6 +701,16 @@ export default function QualityTestRegister() {
           onCreated={() => {
             setIsCreateModalOpen(false);
             fetchRows();
+          }}
+        />
+      )}
+
+      {isViewModalOpen && (
+        <TestObligationDetailsModal
+          obligationId={viewObligationId}
+          onClose={() => {
+            setIsViewModalOpen(false);
+            setViewObligationId(null);
           }}
         />
       )}

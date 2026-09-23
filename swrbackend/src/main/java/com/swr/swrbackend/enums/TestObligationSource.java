@@ -7,5 +7,5 @@ public enum TestObligationSource {
     WEEKLY_SCHEDULE,
     SOURCE_APPROVAL,
     STRUCTURE_FOUNDATION,
-    MANUAL
+    MANUAL, PER_SOURCE, PER_STRUCTURE
 }

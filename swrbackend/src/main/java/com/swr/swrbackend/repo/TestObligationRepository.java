@@ -48,6 +48,12 @@ public interface TestObligationRepository extends JpaRepository<TestObligation, 
 
     List<TestObligation> findByRequiredByDateBeforeAndContractorStatus(LocalDate date, ContractorStatus contractorStatus);
 
+    /** Used by the PER_BATCH_LOT strategy: has this exact batch/lot already been tested under this test master? */
+    boolean existsByQualityTestMasterIdAndContractIdAndBatchLotNo(Long qualityTestMasterId, String contractId, String batchLotNo);
+
+    /** Used by the PER_SOURCE / PER_STRUCTURE strategies: has this specific source/structure already been tested under this test master? */
+    boolean existsByQualityTestMasterIdAndContractIdAndSourceKey(Long qualityTestMasterId, String contractId, String sourceKey);
+
     /** Feeds the "Material / Test Type" filter dropdown on the register page. */
     @Query("select distinct t.materialCode, t.materialName from TestObligation t " +
            "where t.contractId = :contractId and t.materialCode is not null")

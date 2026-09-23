@@ -30,4 +30,7 @@ public interface NcrObservationService {
      * Test Obligation is created linked back to both the original test and this NCR.
      */
     NcrObservation verifyCorrectiveAction(Long ncrId, boolean approved, String verificationRemarks, String verifiedBy);
+
+    /** Attaches an already-uploaded file (path from the upload endpoint) to an NCR/Observation. Returns the saved row so callers can report its id. */
+    com.swr.swrbackend.entity.NcrAttachment attachFile(Long ncrId, String attachmentStage, String fileName, String filePath, Long fileSizeKb, String uploadedBy);
 }

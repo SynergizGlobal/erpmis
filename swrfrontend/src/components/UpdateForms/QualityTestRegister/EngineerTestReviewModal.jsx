@@ -10,6 +10,34 @@ import { getTestObligationDetail, reviewTestResult } from "../../../api/qualityT
 
 const NCR_SEVERITIES = { NCR: ["Critical", "Major", "Minor", "Moderate"], Observation: ["Moderate", "Minor"] };
 
+// Handles a date coming back as [yyyy, m, d] (Jackson LocalDate serialized
+// as an array — JavaTimeModule not registered on the backend). Display-only
+// here (this field is read-only reference data, not an editable input).
+function formatDisplayDate(value) {
+  if (!value) return "—";
+  if (Array.isArray(value)) {
+    const [y, m, d] = value;
+    return `${String(d).padStart(2, "0")}-${String(m).padStart(2, "0")}-${y}`;
+  }
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) {
+    const [y, m, d] = value.slice(0, 10).split("-");
+    return `${d}-${m}-${y}`;
+  }
+  return value;
+}
+
+// For an editable <input type="date">, which requires exactly "yyyy-MM-dd" —
+// different format than formatDisplayDate above.
+function toDateInputValue(value) {
+  if (!value) return "";
+  if (Array.isArray(value)) {
+    const [y, m, d] = value;
+    return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  }
+  if (typeof value === "string") return value.slice(0, 10);
+  return "";
+}
+
 const getErrorProps = (error, errorId) => ({
   "aria-invalid": Boolean(error),
   "aria-describedby": error ? errorId : undefined
@@ -70,6 +98,7 @@ export default function EngineerTestReviewModal({ obligationId, onClose, onRevie
   const [loadError, setLoadError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
+  const [ncrFile, setNcrFile] = useState(null);
 
   const [postSubmissionView, setPostSubmissionView] = useState(null);
   const activePhase = postSubmissionView ?? "initial";
@@ -123,6 +152,12 @@ export default function EngineerTestReviewModal({ obligationId, onClose, onRevie
         if (active) {
           setDetail(data);
           setLoading(false);
+          // Prefill with the previously submitted review, if this obligation
+          // has already been through a review cycle (e.g. reopening a
+          // Returned or NCR Raised item) — otherwise these stay blank for a
+          // brand-new review, as react-hook-form's defaultValues already do.
+          if (data.reviewDate) setValue("reviewDate", toDateInputValue(data.reviewDate));
+          if (data.reviewComments) setValue("reviewComments", data.reviewComments);
         }
       })
       .catch((err) => {
@@ -155,11 +190,11 @@ export default function EngineerTestReviewModal({ obligationId, onClose, onRevie
     clearErrors("ncrSeverity");
   };
 
-  const submitReview = async (payload) => {
+  const submitReview = async (payload, file = null) => {
     setSubmitError(null);
     setSubmitting(true);
     try {
-      await reviewTestResult(obligationId, payload);
+      await reviewTestResult(obligationId, payload, file);
       onReviewed ? onReviewed() : handleClose();
     } catch (err) {
       setSubmitError(err?.response?.data?.message || "Failed to submit the review.");
@@ -217,7 +252,7 @@ export default function EngineerTestReviewModal({ obligationId, onClose, onRevie
         applicableRequirement: "N/A",
         location: "N/A",
         correctiveActionRequired: formValues.ncrContractorAction,
-      });
+      }, ncrFile);
       return;
     }
   };
@@ -280,7 +315,16 @@ export default function EngineerTestReviewModal({ obligationId, onClose, onRevie
       </div>
       <div className={styles.formGroup}>
         <label>Upload Supporting Document <span>(Optional)</span></label>
-        <div className={styles.postSubmissionUpload}><CloudUpload size={24} aria-hidden="true" /><strong>Click to upload or drag and drop</strong><span>Images, video, PDF, Excel, Word</span></div>
+        <label className={styles.postSubmissionUpload} style={{ cursor: "pointer" }}>
+          <CloudUpload size={24} aria-hidden="true" />
+          <strong>{ncrFile ? ncrFile.name : "Click to upload or drag and drop"}</strong>
+          <span>Images, video, PDF, Excel, Word</span>
+          <input
+            type="file"
+            hidden
+            onChange={(e) => setNcrFile(e.target.files?.[0] || null)}
+          />
+        </label>
       </div>
       <p className={styles.postSubmissionInfo}><Info size={16} aria-hidden="true" />An NCR/Observation will be raised. Contractor will be notified. The item will be tracked under the NCR module till closure.</p>
     </div>
@@ -312,9 +356,9 @@ export default function EngineerTestReviewModal({ obligationId, onClose, onRevie
         <h3 id="contractor-submitted-details"><span>2.</span> Contractor Submitted Details</h3>
         <div className={styles.submittedDetailsGrid}>
           {[
-            ["Test Date", detail.testDate || "—"],
+            ["Test Date", formatDisplayDate(detail.testDate)],
             ["Reported Result", detail.finalResult || "—"],
-            ["Submitted On", detail.submittedOn || "—"],
+            ["Submitted On", formatDisplayDate(detail.submittedOn)],
             ["Remarks", detail.contractorRemarks || "—"],
           ].map(([label, value]) => (
             <div className={styles.submittedDetailItem} key={label}>

@@ -1,18 +1,25 @@
 package com.swr.swrbackend.controller;
 
 import com.swr.swrbackend.DTO.*;
+import com.swr.swrbackend.entity.NcrAttachment;
 import com.swr.swrbackend.entity.NcrObservation;
 import com.swr.swrbackend.DTO.NcrObservationDTO;
 import com.swr.swrbackend.service.NcrObservationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 
 /**
@@ -25,6 +32,10 @@ import java.util.List;
 public class NcrObservationController {
 
     private final NcrObservationService ncrObservationService;
+
+    /** Same property as QualityTestRegisterController — files land under the frontend's public folder either way. */
+    @Value("${quality.attachments.upload-dir}")
+    private String uploadDir;
 
     /** Register grid: filter by Project / Contract / Type / Severity / Status. */
     @GetMapping
@@ -52,6 +63,38 @@ public class NcrObservationController {
     @GetMapping("/{id}")
     public ResponseEntity<NcrObservation> getById(@PathVariable Long id) {
         return ResponseEntity.ok(ncrObservationService.getById(id));
+    }
+
+    /**
+     * Uploads a single file against an NCR/Observation ahead of a
+     * corrective-action submission — mirrors the Test Obligation attachment
+     * pattern: upload first, get a path back, then pass that path into
+     * submitCorrectiveAction's evidencePath field. attachmentStage should
+     * be "CORRECTIVE_ACTION" for this flow (the "ISSUE" stage is used
+     * internally when a file accompanies Raise NCR from the Engineer
+     * Review modal).
+     */
+    @PostMapping("/{id}/attachments")
+    public ResponseEntity<NcrAttachment> uploadAttachment(
+            @PathVariable Long id,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(defaultValue = "CORRECTIVE_ACTION") String attachmentStage,
+            @RequestParam String uploadedBy) throws IOException {
+
+        String ncrCode = ncrObservationService.getById(id).getNcrCode();
+        Path ncrFolder = Path.of(uploadDir, ncrCode);
+        Files.createDirectories(ncrFolder);
+
+        String storedName = System.currentTimeMillis() + "_" + file.getOriginalFilename();
+        Path target = ncrFolder.resolve(storedName);
+        Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+
+        String webPath = "/quality/" + ncrCode + "/" + storedName;
+
+        NcrAttachment saved = ncrObservationService.attachFile(
+                id, attachmentStage, file.getOriginalFilename(), webPath, file.getSize() / 1024, uploadedBy);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
     /**

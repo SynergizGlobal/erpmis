@@ -43,8 +43,20 @@ export const createManualTestObligation = (payload, files = []) => {
 export const submitTestResult = (id, payload) =>
   axiosInstance.put(`${BASE_URL}/test-obligations/${id}/submit`, payload).then((r) => r.data);
 
-export const reviewTestResult = (id, payload) =>
-  axiosInstance.put(`${BASE_URL}/test-obligations/${id}/review`, payload).then((r) => r.data);
+/**
+ * Engineer's review submission. Sends the review payload as JSON plus an
+ * optional supporting file (only meaningful for a RAISE_NCR decision) in
+ * one multipart request — the endpoint requires multipart/form-data now,
+ * even when no file is attached.
+ */
+export const reviewTestResult = (id, payload, file = null) => {
+  const form = new FormData();
+  form.append('payload', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+  if (file) form.append('file', file);
+  return axiosInstance
+    .put(`${BASE_URL}/test-obligations/${id}/review`, form, { headers: { 'Content-Type': 'multipart/form-data' } })
+    .then((r) => r.data);
+};
 
 export const uploadTestAttachment = (id, file, uploadedBy, onProgress) => {
   const form = new FormData();
@@ -79,6 +91,18 @@ export const getNcr = (ncrId) =>
 
 export const createManualNcr = (payload) =>
   axiosInstance.post(`${BASE_URL}/ncr-observations`, payload).then((r) => r.data);
+
+/** Uploads a file against an NCR ahead of corrective-action submission — returns { id, filePath, fileName, ... }. */
+export const uploadNcrAttachment = (ncrId, file, uploadedBy, attachmentStage = 'CORRECTIVE_ACTION') => {
+  const form = new FormData();
+  form.append('file', file);
+  return axiosInstance
+    .post(`${BASE_URL}/ncr-observations/${ncrId}/attachments`, form, {
+      params: { uploadedBy, attachmentStage },
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    .then((r) => r.data);
+};
 
 export const submitCorrectiveAction = (ncrId, payload) =>
   axiosInstance.put(`${BASE_URL}/ncr-observations/${ncrId}/corrective-action`, payload).then((r) => r.data);
