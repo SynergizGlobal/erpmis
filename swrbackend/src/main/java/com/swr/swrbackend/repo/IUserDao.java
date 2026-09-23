@@ -14,6 +14,7 @@ import com.swr.swrbackend.DTO.User;
 //import com.swr.swrbackend.entity.User;
 import com.swr.swrbackend.DTO.UtilityShifting;
 import com.swr.swrbackend.entity.Contractor;
+import com.swr.swrbackend.reference.model.TrainingType;
 
 public interface IUserDao {
 
@@ -84,5 +85,7 @@ public interface IUserDao {
 		String[] rfiValidate, String[] rfiView, String[] rfiContractScope) throws Exception;
 
  List<RfiPermissionDTO> getRfiPermissions(String user_id);
+ 
+ List<TrainingType> getApprovalAuthorityList() throws Exception;
 
 }

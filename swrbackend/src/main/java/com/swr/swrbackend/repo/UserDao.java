@@ -34,6 +34,8 @@ import com.swr.swrbackend.common.CommonMethods;
 import com.swr.swrbackend.common.DBConnectionHandler;
 import com.swr.swrbackend.config.EncryptDecrypt;
 import com.swr.swrbackend.entity.Contractor;
+import com.swr.swrbackend.reference.model.TrainingType;
+
 import java.sql.Types;
 
 @Repository
@@ -573,6 +575,18 @@ public class UserDao implements IUserDao {
 			throw new Exception(e);
 		}
 		return objsList;
+	}
+	
+	@Override
+	public List<TrainingType> getApprovalAuthorityList() throws Exception {
+	    List<TrainingType> objsList = new ArrayList<TrainingType>();
+	    try {
+	        String qry = "select approval_authority from approval_authority";
+	        objsList = jdbcTemplate.query(qry, new BeanPropertyRowMapper<TrainingType>(TrainingType.class));
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    }
+	    return objsList;
 	}
 
 	@Override

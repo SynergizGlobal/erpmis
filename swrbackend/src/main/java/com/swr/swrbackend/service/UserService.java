@@ -21,6 +21,7 @@ import com.swr.swrbackend.DTO.User;
 import com.swr.swrbackend.DTO.UtilityShifting;
 import com.swr.swrbackend.dms.dto.UserSearchDto;
 import com.swr.swrbackend.entity.Contractor;
+import com.swr.swrbackend.reference.model.TrainingType;
 import com.swr.swrbackend.repo.IUserDao;
 import com.swr.swrbackend.repo.UserDao;
 
@@ -216,6 +217,11 @@ public class UserService implements IUserService {
 	@Override
 	public List<RfiPermissionDTO> getRfiPermissions(String user_id) {
 		return userDoaService.getRfiPermissions(user_id);
+	}
+	
+	@Override
+	public List<TrainingType> getApprovalAuthorityList() throws Exception {
+	    return userDoaService.getApprovalAuthorityList();
 	}
 	
 }

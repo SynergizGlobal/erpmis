@@ -53,6 +53,7 @@ import com.swr.swrbackend.DTO.UtilityShifting;
 import com.swr.swrbackend.common.CommonConstants2;
 import com.swr.swrbackend.common.FileUploads;
 import com.swr.swrbackend.dms.dto.UserSearchDto;
+import com.swr.swrbackend.reference.model.TrainingType;
 import com.swr.swrbackend.service.IUserService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -190,41 +191,43 @@ public class UserController {
 	}
 	
 	@PostMapping(value="/ajax/form/add-user-form")
-	public Map<String,List<User>> addUserForm(HttpSession session, @RequestBody User obj) {
-		//ModelAndView model = new ModelAndView();
-		Map<String,List<User>> map = new HashMap<>();
-		try {
-			//model.setViewName(PageConstants2.addEditUser);
-			
-			//model.addObject("action", "add");
-			
-			List<User> roles = userService.getUserRoles();
-			map.put("roles", roles);
-			
-			List<User> types = userService.getUserTypes();
-			map.put("types", types);
-			
-			List<User> departments = userService.getUserDepartments();
-			map.put("departments", departments);
-			
-			List<User> reportingToList = userService.getUserReportingToList(null);
-			map.put("reportingToList", reportingToList);
-			
-			List<User> pmisKeys = userService.getPmisKeys();
-			map.put("pmisKeys", pmisKeys);
-			
-			map.put("contractsList", userService.getContractors());
-			
-			
-			
-			List<User> moduleList = userService.getModuleSList(obj);
-			map.put("moduleList", moduleList);
-			
-		} catch (Exception e) {
-			logger.error("addUserForm : " + e.getMessage());
-		}
-		return map;
+	public Map<String,List<?>> addUserForm(HttpSession session, @RequestBody User obj) {
+	    //ModelAndView model = new ModelAndView();
+	    Map<String,List<?>> map = new HashMap<>();
+	    try {
+	        //model.setViewName(PageConstants2.addEditUser);
+
+	        //model.addObject("action", "add");
+
+	        List<User> roles = userService.getUserRoles();
+	        map.put("roles", roles);
+
+	        List<User> types = userService.getUserTypes();
+	        map.put("types", types);
+
+	        List<User> departments = userService.getUserDepartments();
+	        map.put("departments", departments);
+
+	        List<User> reportingToList = userService.getUserReportingToList(null);
+	        map.put("reportingToList", reportingToList);
+
+	        List<User> pmisKeys = userService.getPmisKeys();
+	        map.put("pmisKeys", pmisKeys);
+
+	        map.put("contractsList", userService.getContractors());
+
+	        List<TrainingType> approvalAuthorityList = userService.getApprovalAuthorityList();
+	        map.put("approvalAuthorityList", approvalAuthorityList);
+
+	        List<User> moduleList = userService.getModuleSList(obj);
+	        map.put("moduleList", moduleList);
+
+	    } catch (Exception e) {
+	        logger.error("addUserForm : " + e.getMessage());
+	    }
+	    return map;
 	}
+	
 	@PostMapping(value="/ajax/form/add-user-form/getContractsList")
 	public Map<String,List<Contract>> addUserForm1(HttpSession session, @RequestBody User obj) {
 		//ModelAndView model = new ModelAndView();

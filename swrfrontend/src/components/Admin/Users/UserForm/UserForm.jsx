@@ -151,8 +151,8 @@ export default function UserForm() {
   
   const organizationOptions = useMemo(() => {
       return (dropdownOptions.organizations || []).map(org => ({
-          value: org.user_id,
-          label: org.user_name
+          value: org.approval_authority,
+          label: org.approval_authority
       }));
   }, [dropdownOptions.organizations]);
 
@@ -696,7 +696,7 @@ export default function UserForm() {
           roles: response.data.roles || [],
           types: response.data.types || [],
           departments: response.data.departments || [],
-		  organizations: response.data.contractsList || [],
+		  organizations: response.data.approvalAuthorityList || [],
           reportingToList: response.data.reportingToList || [],
           pmisKeys: response.data.pmisKeys || [],
           moduleList: freshModuleList,
@@ -726,11 +726,11 @@ export default function UserForm() {
 
         // ✅ FIX: Also return the raw dropdown arrays so populateFormData
         //         can do find() on fresh data instead of stale useMemo values.
-        return {
-          moduleList: freshModuleList,
-          departments: response.data.departments || [],
-		  organizations: response.data.contractsList || [],
-          types: response.data.types || [],
+		return {
+		  moduleList: freshModuleList,
+		  departments: response.data.departments || [],
+		  organizations: response.data.approvalAuthorityList || [],
+		  types: response.data.types || [],
           roles: response.data.roles || [],
           reportingToList: response.data.reportingToList || [],
           contractOptions: freshContracts,
@@ -854,8 +854,8 @@ export default function UserForm() {
       label: dept.department_name
     }));
 	const freshOrganizationOptions = freshOrganizations.map(org => ({
-	    value: org.user_id,
-	    label: org.user_name
+	    value: org.approval_authority,
+	    label: org.approval_authority
 	}));
 
     const freshUserTypeOptions = freshTypes.map(type => ({

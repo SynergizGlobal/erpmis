@@ -363,6 +363,10 @@ export default function DesignDrawingForm() {
 
 		reset(values);
 
+		if (d.drawing_type_fk) {
+		    fetchApprovalMatrixForDrawingType(d.drawing_type_fk);
+		}
+
 		// Revision Table
 		if (Array.isArray(d.designRevisions) && d.designRevisions.length > 0) {
 			const cleaned = d.designRevisions.map((r, i) => ({
@@ -776,6 +780,29 @@ export default function DesignDrawingForm() {
 	const [showLatestOnly, setShowLatestOnly] = useState(false);
 
 	const [maxApprovalOrder, setMaxApprovalOrder] = useState(0);
+	
+	const fetchApprovalMatrixForDrawingType = async (drawingTypeOverride) => {
+	    const drawingType = drawingTypeOverride || watch("drawing_type_fk")?.value;
+	    if (!drawingType) return;
+	    try {
+	        const res = await api.get(`/design/getOrganizationsByDrawingType`, {
+	            params: { drawingType, stage: "Review", designId: designId || "" }
+	        });
+	        const rawList = Array.isArray(res.data)
+	            ? res.data
+	            : (res.data && Array.isArray(res.data.data)) ? res.data.data
+	            : (res.data && Array.isArray(res.data.content)) ? res.data.content
+	            : (res.data ? [res.data] : []);
+	        setApprovalMatrixList(rawList);
+	        const currentMax = rawList.reduce(
+	            (max, item) => Math.max(max, parseInt(item.approvalOrder, 10) || 0),
+	            0
+	        );
+	        setMaxApprovalOrder(currentMax);
+	    } catch (e) {
+	        console.log("fetchApprovalMatrixForDrawingType error", e);
+	    }
+	};
 
 	const loadOrganizations = async (rowIndex) => {
 	    const drawingType = watch("drawing_type_fk")?.value;
@@ -1247,18 +1274,22 @@ export default function DesignDrawingForm() {
 							<div className="form-field">
 								<label>Drawing Type <span className="red">*</span></label>
 								<Controller
-									name="drawing_type_fk"
-									control={control}
-									rules={{ required: true }}
-									render={({ field }) => (
-										<Select
-											{...field}
-											options={drawingTypeOptions}
-											classNamePrefix="react-select"
-											placeholder="Select Value"
-											isSearchable
-										/>
-									)}
+								    name="drawing_type_fk"
+								    control={control}
+								    rules={{ required: true }}
+								    render={({ field }) => (
+								        <Select
+								            {...field}
+								            options={drawingTypeOptions}
+								            classNamePrefix="react-select"
+								            placeholder="Select Value"
+								            isSearchable
+								            onChange={(selected) => {
+								                field.onChange(selected);
+								                fetchApprovalMatrixForDrawingType(selected?.value || "");
+								            }}
+								        />
+								    )}
 								/>
 								{errors.drawing_type_fk && <span className="red">Required</span>}
 							</div>
