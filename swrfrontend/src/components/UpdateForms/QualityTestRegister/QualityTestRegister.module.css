@@ -1644,6 +1644,12 @@
   background: var(--background);
   border: 1px dashed var(--primary-color);
   border-radius: 6px;
+  cursor: pointer;
+}
+
+.postSubmissionUpload:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
 }
 
 .postSubmissionUpload strong {
@@ -1654,6 +1660,10 @@
 .postSubmissionUpload span {
   color: var(--secondary-text);
   font-size: 10px;
+}
+
+.ncrSelectedFile {
+  margin-top: 8px;
 }
 
 .postSubmissionInfo {

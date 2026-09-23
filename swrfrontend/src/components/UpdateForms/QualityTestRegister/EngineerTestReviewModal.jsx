@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { CloudUpload, Download, FileImage, FileText, Info, X } from "lucide-react";
+import { CloudUpload, Download, FileImage, FileText, Info, Trash2, X } from "lucide-react";
 import styles from "./QualityTestRegister.module.css";
 import {
   getEngineerTestReviewSchema
@@ -99,6 +99,7 @@ export default function EngineerTestReviewModal({ obligationId, onClose, onRevie
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [ncrFile, setNcrFile] = useState(null);
+  const ncrFileInputRef = useRef(null);
 
   const [postSubmissionView, setPostSubmissionView] = useState(null);
   const activePhase = postSubmissionView ?? "initial";
@@ -188,6 +189,15 @@ export default function EngineerTestReviewModal({ obligationId, onClose, onRevie
     const type = event.target.value;
     setValue("ncrSeverity", type === "NCR" ? "Major" : "Moderate", { shouldValidate: true });
     clearErrors("ncrSeverity");
+  };
+
+  const handleNcrFileChange = (event) => {
+    setNcrFile(event.target.files?.[0] || null);
+    event.target.value = "";
+  };
+
+  const removeNcrFile = () => {
+    setNcrFile(null);
   };
 
   const submitReview = async (payload, file = null) => {
@@ -314,17 +324,47 @@ export default function EngineerTestReviewModal({ obligationId, onClose, onRevie
         <FieldError error={errors.ncrContractorAction} id="ncr-contractor-action-error" />
       </div>
       <div className={styles.formGroup}>
-        <label>Upload Supporting Document <span>(Optional)</span></label>
-        <label className={styles.postSubmissionUpload} style={{ cursor: "pointer" }}>
+        <label>Upload Supporting Document <span>(Optional — one file)</span></label>
+        <div
+          className={styles.postSubmissionUpload}
+          role="button"
+          tabIndex={0}
+          onClick={() => ncrFileInputRef.current?.click()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              ncrFileInputRef.current?.click();
+            }
+          }}
+        >
           <CloudUpload size={24} aria-hidden="true" />
-          <strong>{ncrFile ? ncrFile.name : "Click to upload or drag and drop"}</strong>
+          <strong>Click to upload</strong>
           <span>Images, video, PDF, Excel, Word</span>
-          <input
-            type="file"
-            hidden
-            onChange={(e) => setNcrFile(e.target.files?.[0] || null)}
-          />
-        </label>
+        </div>
+        <input
+          ref={ncrFileInputRef}
+          className={styles.fileInput}
+          type="file"
+          onChange={handleNcrFileChange}
+        />
+        {ncrFile && (
+          <div className={styles.ncrSelectedFile}>
+            <div className={styles.submittedAttachmentCard}>
+              <div>
+                <strong>{ncrFile.name}</strong>
+              </div>
+              <button
+                type="button"
+                className={styles.attachmentRemoveButton}
+                onClick={removeNcrFile}
+                aria-label={`Remove ${ncrFile.name}`}
+                title={`Remove ${ncrFile.name}`}
+              >
+                <Trash2 size={16} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
       <p className={styles.postSubmissionInfo}><Info size={16} aria-hidden="true" />An NCR/Observation will be raised. Contractor will be notified. The item will be tracked under the NCR module till closure.</p>
     </div>
