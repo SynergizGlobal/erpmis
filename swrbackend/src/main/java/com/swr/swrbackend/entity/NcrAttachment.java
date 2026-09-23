@@ -41,6 +41,6 @@ public class NcrAttachment {
     private String uploadedBy;
 
     @CreationTimestamp
-    @Column(name = "uploaded_at", updatable = false)
-    private LocalDateTime uploadedAt;
+    @Column(name = "uploaded_on", updatable = false)
+    private LocalDateTime uploadedOn;
 }
