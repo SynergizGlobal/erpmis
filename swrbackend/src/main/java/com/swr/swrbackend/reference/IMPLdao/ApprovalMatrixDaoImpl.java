@@ -183,7 +183,7 @@ public class ApprovalMatrixDaoImpl implements ApprovalMatrixDao {
 	                row.put("approval_authority", rs.getString("approval_authority"));
 	                return row;
 	            },
-	            obj.getDrawing_type(), newOrder, obj.getMatrix_id());
+	            obj.getDrawing_type(), String.valueOf(newOrder), obj.getMatrix_id());
 
 	    for (Map<String, Object> row : existingRows) {
 	        String targetAuthority = (String) row.get("approval_authority");

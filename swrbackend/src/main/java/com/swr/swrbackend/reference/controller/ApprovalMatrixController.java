@@ -70,7 +70,8 @@ public class ApprovalMatrixController {
 	        return "success";
 	    } catch (Exception e) {
 	        e.printStackTrace();
-	        return "ERROR: " + e.getMessage(); 
+	        String detail = (e.getCause() != null) ? e.getCause().getMessage() : e.getMessage();
+	        return "ERROR: " + detail;
 	    }
 	}
 
