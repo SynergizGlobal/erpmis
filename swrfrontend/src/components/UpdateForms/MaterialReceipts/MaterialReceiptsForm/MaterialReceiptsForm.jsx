@@ -489,10 +489,6 @@ const buildMaterialReceiptRequest = (
     isEdit ? receipt?.sectionId : formData.section
   );
 
-  if (sectionId == null) {
-    throw new Error("Select a valid section.");
-  }
-
   const receiptId = isEdit ? toNullableString(receipt?.receiptId) : null;
   const projectId = toNullableString(
     isEdit ? receipt?.projectId : formData.project
@@ -1349,9 +1345,6 @@ export default function MaterialReceiptsForm() {
     const effectiveProjectId = isContractorEditMode
       ? receipt?.projectId
       : formData.project;
-    const effectiveSectionId = parseSectionId(
-      isContractorEditMode ? receipt?.sectionId : formData.section
-    );
     const effectiveContractId = isContractorEditMode
       ? receipt?.contractId
       : formData.contract;
@@ -1361,7 +1354,6 @@ export default function MaterialReceiptsForm() {
 
     if (
       !effectiveProjectId ||
-      effectiveSectionId == null ||
       !effectiveContractId ||
       !hasDraftMaterial
     ) {
