@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   FaCloudUploadAlt,
@@ -6,8 +6,13 @@ import {
   FaFileImage,
   FaFilePdf
 } from "react-icons/fa";
+import { Trash2 } from "lucide-react";
 import NcrStatusBadge from "./NcrStatusBadge";
 import { getNcr, getTestObligationDetail, submitCorrectiveAction, verifyCorrectiveAction, uploadNcrAttachment } from "../../../api/qualityTestApi";
+import {
+  ATTACHMENT_INPUT_ACCEPT,
+  validateAttachmentFile,
+} from "../../../utils/attachmentValidation";
 import styles from "./NcrObservationDetails.module.css";
 
 const resolveViewRole = (roleName) => {
@@ -70,6 +75,13 @@ function displayStatus(status) {
     CLOSED: "Closed",
   };
   return map[status] || status;
+}
+
+function formatFileSize(bytes) {
+  if (!Number.isFinite(bytes) || bytes < 0) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function DetailsPageShell({ title, children }) {
@@ -140,20 +152,156 @@ function DocumentList({ documents, emptyText, onDownload }) {
   );
 }
 
-function UploadPlaceholder({ onFileSelected, disabled }) {
+function SingleFileUpload({
+  file,
+  uploaded,
+  error,
+  disabled,
+  onCandidateFiles,
+  onRemove,
+}) {
+  const inputRef = useRef(null);
+  const dragDepthRef = useRef(0);
+  const [isDragActive, setIsDragActive] = useState(false);
+
+  const openFilePicker = () => {
+    if (!disabled) inputRef.current?.click();
+  };
+
+  const handleKeyDown = (event) => {
+    if (disabled) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openFilePicker();
+    }
+  };
+
+  const handleInputChange = (event) => {
+    if (!disabled && event.target.files?.length) {
+      onCandidateFiles(event.target.files);
+    }
+    event.target.value = "";
+  };
+
+  const handleDragEnter = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (disabled) return;
+    dragDepthRef.current += 1;
+    setIsDragActive(true);
+  };
+
+  const handleDragLeave = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (disabled) return;
+    dragDepthRef.current -= 1;
+    if (dragDepthRef.current <= 0) {
+      dragDepthRef.current = 0;
+      setIsDragActive(false);
+    }
+  };
+
+  const handleDragOver = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (disabled) event.dataTransfer.dropEffect = "none";
+  };
+
+  const handleDrop = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepthRef.current = 0;
+    setIsDragActive(false);
+    if (!disabled && event.dataTransfer.files?.length) {
+      onCandidateFiles(event.dataTransfer.files);
+    }
+  };
+
+  const handleRemove = () => {
+    if (disabled || uploaded) return;
+    if (inputRef.current) inputRef.current.value = "";
+    onRemove();
+  };
+
+  const isImage = file && /\.(png|jpe?g)$/i.test(file.name);
+  const FileIcon = isImage ? FaFileImage : FaFilePdf;
+  const describedBy = [
+    "corrective-action-attachment-help",
+    error ? "corrective-action-file-error" : null,
+  ].filter(Boolean).join(" ");
+
   return (
-    <label className={styles.uploadPlaceholder} aria-disabled={disabled}>
-      <FaCloudUploadAlt aria-hidden="true" />
-      <strong>Click to upload or drag and drop</strong>
-      <span>PDF, JPG, PNG (Max. 10 MB)</span>
-      <input
-        type="file"
-        accept=".pdf,.jpg,.jpeg,.png"
-        hidden
-        disabled={disabled}
-        onChange={(e) => onFileSelected(e.target.files?.[0] || null)}
-      />
-    </label>
+    <>
+      <div
+        className={`${styles.uploadPlaceholder} ${isDragActive ? styles.dragActive : ""} ${disabled ? styles.uploadDisabled : ""}`}
+        role="button"
+        tabIndex={disabled ? -1 : 0}
+        aria-disabled={disabled}
+        aria-describedby={describedBy}
+        onClick={openFilePicker}
+        onKeyDown={handleKeyDown}
+        onDragEnter={handleDragEnter}
+        onDragLeave={handleDragLeave}
+        onDragOver={handleDragOver}
+        onDrop={handleDrop}
+      >
+        <FaCloudUploadAlt aria-hidden="true" />
+        <strong>Click to upload or drag and drop</strong>
+        <span id="corrective-action-attachment-help">
+          PDF, JPG, JPEG, PNG (Max. 10 MB)
+        </span>
+        <input
+          ref={inputRef}
+          className={styles.fileInput}
+          type="file"
+          accept={ATTACHMENT_INPUT_ACCEPT}
+          disabled={disabled}
+          onChange={handleInputChange}
+        />
+      </div>
+
+      {error && (
+        <p
+          id="corrective-action-file-error"
+          className={styles.fileError}
+          role="alert"
+          aria-live="polite"
+        >
+          {error}
+        </p>
+      )}
+
+      {file && (
+        <div className={styles.selectedFileCard}>
+          <FileIcon
+            className={isImage ? styles.selectedImageIcon : styles.selectedPdfIcon}
+            aria-hidden="true"
+          />
+          <div className={styles.selectedFileMeta}>
+            <strong title={file.name}>{file.name}</strong>
+            <span>
+              {formatFileSize(file.size)}
+              {uploaded ? " · Uploaded" : ""}
+            </span>
+          </div>
+          <button
+            type="button"
+            className={styles.attachmentRemoveButton}
+            onClick={handleRemove}
+            disabled={disabled || uploaded}
+            aria-label={`Remove ${file.name}`}
+            title={
+              uploaded
+                ? "The uploaded file cannot be removed here"
+                : `Remove ${file.name}`
+            }
+          >
+            <Trash2 size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -217,33 +365,71 @@ function IssueDetailsSection({ record }) {
 
 function CorrectiveActionSection({ record, onSubmitted }) {
   const [actionTaken, setActionTaken] = useState(record.correctiveActionTaken || "");
-  const [file, setFile] = useState(null);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [fileError, setFileError] = useState("");
+  const [uploadedEvidence, setUploadedEvidence] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState(null);
+  const [submitError, setSubmitError] = useState(null);
 
   const isEditable = record.status === "OPEN" || record.status === "RETURNED";
 
+  const handleCandidateFiles = (fileList) => {
+    const files = Array.from(fileList || []);
+
+    if (files.length > 1) {
+      setFileError("Only one file can be uploaded at a time.");
+      return;
+    }
+
+    if (files.length === 0) return;
+
+    const result = validateAttachmentFile(files[0]);
+    if (!result.success) {
+      setFileError(result.error);
+      return;
+    }
+
+    setSelectedFile(result.file);
+    setUploadedEvidence(null);
+    setFileError("");
+  };
+
+  const handleRemoveFile = () => {
+    if (submitting || uploadedEvidence) return;
+    setSelectedFile(null);
+    setUploadedEvidence(null);
+    setFileError("");
+  };
+
   const handleSubmit = async () => {
-    setError(null);
+    setSubmitError(null);
     if (!actionTaken.trim()) {
-      setError("Action Taken is required.");
+      setSubmitError("Action Taken is required.");
       return;
     }
     setSubmitting(true);
     try {
-      let evidencePath = null;
-      if (file) {
-        const uploaded = await uploadNcrAttachment(record.id, file, getCurrentUserId(), "CORRECTIVE_ACTION");
+      let evidencePath = uploadedEvidence?.filePath || null;
+      if (selectedFile && !evidencePath) {
+        const uploaded = await uploadNcrAttachment(record.id, selectedFile, getCurrentUserId(), "CORRECTIVE_ACTION");
+        if (!uploaded?.filePath) {
+          throw new Error("The attachment was uploaded without a file path.");
+        }
         evidencePath = uploaded.filePath;
+        setUploadedEvidence({ filePath: evidencePath });
       }
       await submitCorrectiveAction(record.id, {
-        correctiveAction: actionTaken,
+        correctiveAction: actionTaken.trim(),
         evidencePath,
         submittedBy: getCurrentUserId(),
       });
       onSubmitted && onSubmitted();
     } catch (err) {
-      setError(err?.response?.data?.message || "Failed to submit corrective action.");
+      setSubmitError(
+        err?.response?.data?.message ||
+        err?.message ||
+        "Failed to submit corrective action."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -255,9 +441,9 @@ function CorrectiveActionSection({ record, onSubmitted }) {
       title="3. Corrective Action (Contractor)"
     >
       <div className={styles.fieldsGrid}>
-        {error && (
+        {submitError && (
           <div className={`${styles.formGroup} ${styles.fullWidth}`}>
-            <span className={styles.requiredMark}>{error}</span>
+            <span className={styles.requiredMark}>{submitError}</span>
           </div>
         )}
 
@@ -277,11 +463,17 @@ function CorrectiveActionSection({ record, onSubmitted }) {
         <div className={`${styles.formGroup} ${styles.fullWidth}`}>
           <span className={styles.fieldLabel}>Attachments</span>
           {isEditable ? (
-            <UploadPlaceholder onFileSelected={setFile} disabled={submitting} />
+            <SingleFileUpload
+              file={selectedFile}
+              uploaded={Boolean(uploadedEvidence)}
+              error={fileError}
+              disabled={submitting || Boolean(uploadedEvidence)}
+              onCandidateFiles={handleCandidateFiles}
+              onRemove={handleRemoveFile}
+            />
           ) : (
             <p className={styles.emptyDocuments}>No corrective-action attachments</p>
           )}
-          {file && <span className={styles.fieldLabel}>{file.name}</span>}
         </div>
 
         {isEditable && (
