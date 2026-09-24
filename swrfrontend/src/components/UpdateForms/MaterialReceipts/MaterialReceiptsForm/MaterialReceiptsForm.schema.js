@@ -126,9 +126,6 @@ export const createMaterialReceiptSchema = (mode) => {
 
   return z.object({
     project: requiredString("Project is required"),
-    section: isContractorFormMode
-      ? requiredString("Section is required")
-      : normalizedString,
     contract: requiredString("Contract is required"),
     workPackage: normalizedString,
     supplier: requiredString("Source / Supplier is required"),
@@ -141,17 +138,17 @@ export const createMaterialReceiptSchema = (mode) => {
     remarks: normalizedString,
     materialRows: isContractorFormMode
       ? z
-          .array(requiredMaterialRowSchema)
-          .refine(
-            (rows) =>
-              rows.length > 0 &&
-              rows.some(isCompleteMaterialRow),
-            {
-              message:
-                "At least one complete material detail is required.",
-              path: ["root"]
-            }
-          )
+        .array(requiredMaterialRowSchema)
+        .refine(
+          (rows) =>
+            rows.length > 0 &&
+            rows.some(isCompleteMaterialRow),
+          {
+            message:
+              "At least one complete material detail is required.",
+            path: ["root"]
+          }
+        )
       : z.array(optionalMaterialRowSchema),
     documents: createDocumentsSchema(isContractorFormMode),
     engineerOverallRemarks: normalizedString
