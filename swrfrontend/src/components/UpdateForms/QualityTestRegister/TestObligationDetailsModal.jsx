@@ -201,7 +201,9 @@ export default function TestObligationDetailsModal({ obligationId, onClose, onEd
           <button type="button" className="btn btn-white" onClick={onClose}>
             Close
           </button>
-          {!loading && !loadError && detail && detail.engineerStatus === "PENDING" && onEdit && (
+          {!loading && !loadError && detail
+            && (detail.engineerStatus === "PENDING" || detail.engineerStatus === "RETURNED")
+            && onEdit && (
             <button type="button" className="btn btn-primary" onClick={() => onEdit(obligationId)}>
               Edit
             </button>

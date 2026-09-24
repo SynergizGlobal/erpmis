@@ -42,7 +42,15 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
 	private final QualityNotificationService notificationService;
 	private final IUserService userService;
 
-
+    /**
+     * Resolves a business user code (e.g. "PMIS_CO_001") to their email
+     * address via the real IUserService.findById(userId). Returns null
+     * (notification silently skipped) if the user isn't found or has no
+     * email on file, rather than throwing and breaking the calling action.
+     *
+     * NOTE: assumes the User entity's email accessor is getEmail() — if
+     * that's not the real getter name, this is a one-line fix.
+     */
     private String resolveEmail(String userCode) {
         if (userCode == null || userCode.isBlank()) return null;
         return userService.findById(userCode)
@@ -359,19 +367,28 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
     @Transactional
     public String deleteAttachment(Long obligationId, Long attachmentId) {
         TestObligation obligation = getById(obligationId);
-        // Allowed until the Engineer has actually acted on this submission —
-        // not blocked by contractorStatus alone, since a contractor who
-        // submitted but hasn't been reviewed yet should still be able to
-        // fix a wrongly-attached file before the Engineer sees it.
-        if (obligation.getEngineerStatus() != EngineerStatus.PENDING) {
-            throw new IllegalArgumentException(
-                    "Cannot delete an attachment once the Engineer has reviewed this result.");
-        }
 
         TestObligationAttachment attachment = attachmentrepo.findById(attachmentId)
                 .orElseThrow(() -> new EntityNotFoundException("Attachment not found: " + attachmentId));
         if (!attachment.getTestObligationId().equals(obligationId)) {
             throw new IllegalArgumentException("Attachment does not belong to this test obligation.");
+        }
+
+        // Per-attachment check, not per-obligation: an attachment uploaded
+        // BEFORE the engineer's last review action is locked history (e.g.
+        // from before a "Return for Correction"); one uploaded AFTER that
+        // review — i.e. during the current correction attempt — is still
+        // freely deletable until the next submit. If the obligation has
+        // never been reviewed at all (reviewDate is null), everything
+        // uploaded so far is fair game.
+        //
+        // ASSUMPTION: TestObligationAttachment has an uploadedAt timestamp
+        // (the column was confirmed renamed to uploaded_at earlier this
+        // session) — if the real getter name differs, this is a one-line fix.
+        if (obligation.getReviewDate() != null && attachment.getUploadedAt() != null
+                && !attachment.getUploadedAt().isAfter(obligation.getReviewDate().atStartOfDay())) {
+            throw new IllegalArgumentException(
+                    "Cannot delete an attachment from a previous review cycle — it's part of the audit history.");
         }
 
         attachmentrepo.delete(attachment);

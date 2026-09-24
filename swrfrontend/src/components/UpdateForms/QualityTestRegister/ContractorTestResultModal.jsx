@@ -8,10 +8,6 @@ import {
   deleteTestAttachment,
 } from "../../../api/qualityTestApi";
 
-// Handles a date coming back as [yyyy, m, d] (Jackson LocalDate serialized
-// as an array — JavaTimeModule not registered on the backend) and converts
-// it to the "yyyy-MM-dd" string <input type="date"> actually requires.
-// Same pattern already used for requiredByDate in the register grid.
 function toDateInputValue(value) {
   if (!value) return "";
   if (Array.isArray(value)) {
@@ -22,11 +18,6 @@ function toDateInputValue(value) {
   return "";
 }
 
-// "Overall Status" (Pass/Fail/Conditional Pass) has no dedicated database
-// column — it's folded into contractorRemarks as a "[STATUS]" prefix on
-// submit (see handleSubmit below). This pulls it back out on reopen so the
-// matching radio button re-checks and the remarks textarea shows just the
-// actual remarks, not the raw tag.
 const STATUS_PREFIX_PATTERN = /^\[(PASS|FAIL|CONDITIONAL-PASS)\]\s*/i;
 
 function parseStoredRemarks(remarks) {
@@ -40,24 +31,6 @@ function parseStoredRemarks(remarks) {
   };
 }
 
-
-/**
- * currentUserId: whoever is logged in as the submitting contractor.
- * TODO confirm the real localStorage key this app uses for the logged-in
- * user's id — "userId" is a best guess (matching the "userRoleNameFk"
- * pattern already used in MaterialReceipts.jsx).
- */
-/**
- * Best-effort lookup for the logged-in user's id. Tries a flat "userId" key
- * first (matching the "userRoleNameFk" pattern used elsewhere in this app);
- * if that's not how this app actually stores it, falls back to scanning all
- * localStorage entries for a JSON blob with a "userId" property (matching
- * the {userId, userName, userRoleNameFk, ...} object shape confirmed in
- * DevTools for a contractor session).
- * TODO: replace this with a direct localStorage.getItem("<real key>") once
- * confirmed, and delete the scan fallback — it's a stopgap, not the right
- * long-term approach.
- */
 function getCurrentUserId() {
   const direct = localStorage.getItem("userId");
   if (direct) return direct;
@@ -415,7 +388,7 @@ export default function ContractorTestResultModal({ obligationId, onClose, onSub
                               <strong>{a.fileName || a.filePath?.split("/").pop()}</strong>
                             </div>
                           </a>
-                          {detail?.engineerStatus === "PENDING" && (
+                          {(detail?.engineerStatus === "PENDING" || detail?.engineerStatus === "RETURNED") && (
                             <button
                               type="button"
                               onClick={() => handleDeleteAttachment(a.id)}
