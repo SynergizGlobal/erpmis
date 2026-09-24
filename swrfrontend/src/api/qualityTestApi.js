@@ -25,12 +25,6 @@ export const getTestObligation = (id) =>
 export const getTestObligationDetail = (id) =>
   axiosInstance.get(`${BASE_URL}/test-obligations/${id}/detail`).then((r) => r.data);
 
-/**
- * "Create Test Obligation" wizard — sends the form payload as a JSON blob
- * plus zero or more files in one multipart request, since attachments are
- * optional at creation time and there's no obligation id to attach them to
- * until after it's saved.
- */
 export const createManualTestObligation = (payload, files = []) => {
   const form = new FormData();
   form.append('payload', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
@@ -43,12 +37,7 @@ export const createManualTestObligation = (payload, files = []) => {
 export const submitTestResult = (id, payload) =>
   axiosInstance.put(`${BASE_URL}/test-obligations/${id}/submit`, payload).then((r) => r.data);
 
-/**
- * Engineer's review submission. Sends the review payload as JSON plus an
- * optional supporting file (only meaningful for a RAISE_NCR decision) in
- * one multipart request — the endpoint requires multipart/form-data now,
- * even when no file is attached.
- */
+
 export const reviewTestResult = (id, payload, file = null) => {
   const form = new FormData();
   form.append('payload', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
@@ -57,6 +46,10 @@ export const reviewTestResult = (id, payload, file = null) => {
     .put(`${BASE_URL}/test-obligations/${id}/review`, form, { headers: { 'Content-Type': 'multipart/form-data' } })
     .then((r) => r.data);
 };
+
+/** Removes a wrongly-uploaded attachment — only while the result isn't yet submitted. */
+export const deleteTestAttachment = (obligationId, attachmentId) =>
+  axiosInstance.delete(`${BASE_URL}/test-obligations/${obligationId}/attachments/${attachmentId}`).then((r) => r.data);
 
 export const uploadTestAttachment = (id, file, uploadedBy, onProgress) => {
   const form = new FormData();
@@ -104,11 +97,6 @@ export const uploadNcrAttachment = (ncrId, file, uploadedBy, attachmentStage = '
     .then((r) => r.data);
 };
 
-// ---------- Test Generation Engine — TEMPORARY simulation harness ----------
-// Calls the endpoints in TestGenerationEngineSimulationController. Delete
-// these exports (and the controller, and the page that uses them) once real
-// triggers (Material Receipt acceptance, Work Progress approval, Structure
-// events) call the engine directly.
 
 export const simulateMaterialReceipt = (params) =>
   axiosInstance.post(`${BASE_URL}/test-generation-engine/simulate/material-receipt`, null, { params }).then((r) => r.data);

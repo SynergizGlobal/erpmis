@@ -39,6 +39,16 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
 	private final TestObligationAttachmentRepository attachmentrepo;
 	private final com.swr.swrbackend.repo.BlockSectionRepository blockSectionrepo;
 	private final NcrAttachmentRepository ncrAttachmentrepo;
+	private final QualityNotificationService notificationService;
+	private final IUserService userService;
+
+
+    private String resolveEmail(String userCode) {
+        if (userCode == null || userCode.isBlank()) return null;
+        return userService.findById(userCode)
+                .map(com.swr.swrbackend.entity.User::getEmailId)
+                .orElse(null);
+    }
 
     @Override
     public PagedResponse<TestObligationDTO> search(String projectId, Long sectionId, String contractId, String materialCode,
@@ -294,6 +304,11 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
                         .build();
                 NcrObservation savedNcr = ncrObservationrepo.save(ncr);
                 obligation.setNcrObservationId(savedNcr.getId());
+
+                notificationService.notifyNcrRaised(
+                        resolveEmail(savedNcr.getResponsibleContractorId()),
+                        savedNcr.getNcrCode(),
+                        savedNcr.getDescription());
             }
             default -> throw new IllegalArgumentException("Unknown engineer decision: " + request.getDecision());
         }
@@ -338,5 +353,28 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
                 .uploadedBy(uploadedBy)
                 .build();
         return attachmentrepo.save(attachment);
+    }
+
+    @Override
+    @Transactional
+    public String deleteAttachment(Long obligationId, Long attachmentId) {
+        TestObligation obligation = getById(obligationId);
+        // Allowed until the Engineer has actually acted on this submission —
+        // not blocked by contractorStatus alone, since a contractor who
+        // submitted but hasn't been reviewed yet should still be able to
+        // fix a wrongly-attached file before the Engineer sees it.
+        if (obligation.getEngineerStatus() != EngineerStatus.PENDING) {
+            throw new IllegalArgumentException(
+                    "Cannot delete an attachment once the Engineer has reviewed this result.");
+        }
+
+        TestObligationAttachment attachment = attachmentrepo.findById(attachmentId)
+                .orElseThrow(() -> new EntityNotFoundException("Attachment not found: " + attachmentId));
+        if (!attachment.getTestObligationId().equals(obligationId)) {
+            throw new IllegalArgumentException("Attachment does not belong to this test obligation.");
+        }
+
+        attachmentrepo.delete(attachment);
+        return attachment.getFilePath();
     }
 }

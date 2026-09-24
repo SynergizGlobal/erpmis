@@ -24,7 +24,7 @@ function formatDisplayDate(value) {
  * Details / Submitted Attachments sections those modals have, with no
  * form controls or submit actions.
  */
-export default function TestObligationDetailsModal({ obligationId, onClose }) {
+export default function TestObligationDetailsModal({ obligationId, onClose, onEdit }) {
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -163,35 +163,36 @@ export default function TestObligationDetailsModal({ obligationId, onClose }) {
                     <strong>{value}</strong>
                   </div>
                 ))}
-                {detail.engineerReviewAttachments && detail.engineerReviewAttachments.length > 0 && (
-                  <div className={styles.testDetailItem}>
-                    <span>Engineer&apos;s Supporting Document</span>
-                    <div className={`${styles.submittedAttachmentList} ${styles.reviewAttachmentList}`}>
-                      {detail.engineerReviewAttachments.map((a) => {
-                        const isImage = /\.(png|jpe?g|gif|webp)$/i.test(a.fileName || '');
-                        return (
-                          <a
-                            key={a.id}
-                            className={styles.submittedAttachmentCard}
-                            href={`${process.env.PUBLIC_URL}${a.filePath}`}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            {isImage ? (
-                              <FileImage className={styles.imageIcon} size={20} aria-hidden="true" />
-                            ) : (
-                              <FileText className={styles.pdfIcon} size={20} aria-hidden="true" />
-                            )}
-                            <div>
-                              <strong>{a.fileName}</strong>
-                            </div>
-                          </a>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
               </div>
+
+              {detail.engineerReviewAttachments && detail.engineerReviewAttachments.length > 0 && (
+                <>
+                  <h4 style={{ marginTop: 16, marginBottom: 8 }}>Engineer's Supporting Document</h4>
+                  <div className={styles.submittedAttachmentList}>
+                    {detail.engineerReviewAttachments.map((a) => {
+                      const isImage = /\.(png|jpe?g|gif|webp)$/i.test(a.fileName || '');
+                      return (
+                        <a
+                          key={a.id}
+                          className={styles.submittedAttachmentCard}
+                          href={`${process.env.PUBLIC_URL}${a.filePath}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {isImage ? (
+                            <FileImage className={styles.imageIcon} size={20} aria-hidden="true" />
+                          ) : (
+                            <FileText className={styles.pdfIcon} size={20} aria-hidden="true" />
+                          )}
+                          <div>
+                            <strong>{a.fileName}</strong>
+                          </div>
+                        </a>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </section>
           </div>
         )}
@@ -200,6 +201,11 @@ export default function TestObligationDetailsModal({ obligationId, onClose }) {
           <button type="button" className="btn btn-white" onClick={onClose}>
             Close
           </button>
+          {!loading && !loadError && detail && detail.engineerStatus === "PENDING" && onEdit && (
+            <button type="button" className="btn btn-primary" onClick={() => onEdit(obligationId)}>
+              Edit
+            </button>
+          )}
         </footer>
       </section>
     </div>,

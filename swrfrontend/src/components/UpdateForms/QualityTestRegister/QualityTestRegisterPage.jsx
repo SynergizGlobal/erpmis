@@ -22,10 +22,7 @@ const TEST_STATUS_OPTIONS = [
   { value: "NCR_RAISED", label: "NCR Raised" },
 ];
 
-// Handles a date coming back as [yyyy, m, d] (Jackson LocalDate serialized
-// as an array — JavaTimeModule not registered on the backend) OR as a
-// proper "yyyy-MM-dd" string once that's fixed. Same pattern already used
-// for delivery_date in MaterialReceipts.jsx.
+
 function formatDate(value) {
   if (!value) return "—";
   if (Array.isArray(value)) {
@@ -35,14 +32,11 @@ function formatDate(value) {
   return value;
 }
 
-/* =========================================================
-   COMPONENT
-========================================================= */
+
 
 export default function QualityTestRegister() {
   const location = useLocation();
-  // Role-based: Contractors get the "Update Test Result" submission form,
-  // everyone else (Engineer, PMC, etc.) gets the review & approval modal.
+
   const isContractor = localStorage.getItem("userRoleNameFk") === "Contractor";
   const editModalView = isContractor ? "contractor" : "engineer";
 
@@ -711,6 +705,11 @@ export default function QualityTestRegister() {
           onClose={() => {
             setIsViewModalOpen(false);
             setViewObligationId(null);
+          }}
+          onEdit={(id) => {
+            setIsViewModalOpen(false);
+            setViewObligationId(null);
+            handleEdit(id);
           }}
         />
       )}

@@ -1,13 +1,5 @@
 import React, { useState } from 'react';
 import { submitCorrectiveAction, uploadTestAttachment } from '../api/qualityTestApi';
-
-/**
- * Contractor's corrective-action submission for an NCR/Observation:
- * describe the action taken and attach evidence. Status -> Action Submitted.
- * Reuses the same attachment upload endpoint as test results (server-side
- * files are just linked by path — swap for a dedicated NCR upload route if
- * your app keeps NCR evidence in a separate bucket/folder).
- */
 export default function CorrectiveActionModal({ ncr, currentUserId, onClose, onSubmitted }) {
   const [correctiveAction, setCorrectiveAction] = useState('');
   const [file, setFile] = useState(null);

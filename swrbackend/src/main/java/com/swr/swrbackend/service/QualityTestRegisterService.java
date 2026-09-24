@@ -31,4 +31,6 @@ public interface QualityTestRegisterService {
     TestObligation createRetest(Long originalObligationId, String createdBy);
 
     com.swr.swrbackend.entity.TestObligationAttachment attachFile(Long obligationId, String fileName, String filePath, Long fileSizeKb, String uploadedBy);
+
+    String deleteAttachment(Long obligationId, Long attachmentId);
 }

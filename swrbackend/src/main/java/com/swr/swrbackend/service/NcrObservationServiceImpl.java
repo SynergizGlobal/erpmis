@@ -34,6 +34,16 @@ public class NcrObservationServiceImpl implements NcrObservationService {
     private final TestObligationRepository testObligationrepo;
     private final QualityTestRegisterService qualityTestRegisterService;
     private final com.swr.swrbackend.repo.NcrAttachmentRepository ncrAttachmentrepo;
+    private final QualityNotificationService notificationService;
+    private final IUserService userService;
+
+    /** Same lookup as QualityTestRegisterServiceImpl — see its Javadoc for the getEmail() accessor-name assumption. */
+    private String resolveEmail(String userCode) {
+        if (userCode == null || userCode.isBlank()) return null;
+        return userService.findById(userCode)
+                .map(com.swr.swrbackend.entity.User::getEmailId)
+                .orElse(null);
+    }
 
     @Override
     public List<NcrObservationDTO> search(String projectId, String contractId, String ncrType, String severity,
@@ -122,7 +132,9 @@ public class NcrObservationServiceImpl implements NcrObservationService {
         // evidencePath is persisted as an NcrAttachment by the controller's upload endpoint,
         // which is called ahead of this submit — kept here as a no-op parameter for callers
         // that still pass a single path directly.
-        return ncrObservationrepo.save(ncr);
+        NcrObservation saved = ncrObservationrepo.save(ncr);
+        notificationService.notifyCorrectiveActionSubmitted(resolveEmail(ncr.getRaisedBy()), ncr.getNcrCode());
+        return saved;
     }
 
     @Override
@@ -153,7 +165,16 @@ public class NcrObservationServiceImpl implements NcrObservationService {
             }
         }
 
-        return ncrObservationrepo.save(ncr);
+        NcrObservation saved = ncrObservationrepo.save(ncr);
+
+        if (approved) {
+            notificationService.notifyNcrClosed(resolveEmail(ncr.getResponsibleContractorId()), ncr.getNcrCode());
+        } else {
+            notificationService.notifyReturnedForFurtherAction(
+                    resolveEmail(ncr.getResponsibleContractorId()), ncr.getNcrCode(), verificationRemarks);
+        }
+
+        return saved;
     }
 
     @Override

@@ -5,6 +5,7 @@ import {
   getTestObligationDetail,
   submitTestResult,
   uploadTestAttachment,
+  deleteTestAttachment,
 } from "../../../api/qualityTestApi";
 
 // Handles a date coming back as [yyyy, m, d] (Jackson LocalDate serialized
@@ -156,6 +157,22 @@ export default function ContractorTestResultModal({ obligationId, onClose, onSub
       setError(err?.response?.data?.message || "Failed to upload one or more attachments.");
     } finally {
       setUploading(false);
+    }
+  };
+
+  const [deletingId, setDeletingId] = useState(null);
+
+  const handleDeleteAttachment = async (attachmentId) => {
+    setDeletingId(attachmentId);
+    setError(null);
+    try {
+      await deleteTestAttachment(obligationId, attachmentId);
+      setUploadedAttachments((prev) => prev.filter((a) => a.id !== attachmentId));
+    } catch (err) {
+      console.error("Failed to delete attachment:", err);
+      setError(err?.response?.data?.message || "Failed to remove the attachment.");
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -378,22 +395,39 @@ export default function ContractorTestResultModal({ obligationId, onClose, onSub
                     {uploadedAttachments.map((a, i) => {
                       const isImage = /\.(png|jpe?g|gif|webp)$/i.test(a.fileName || a.filePath || "");
                       return (
-                        <a
+                        <div
                           key={a.id ?? i}
                           className={styles.submittedAttachmentCard}
-                          href={`${process.env.PUBLIC_URL}${a.filePath}`}
-                          target="_blank"
-                          rel="noreferrer"
+                          style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}
                         >
-                          {isImage ? (
-                            <FileImage className={styles.imageIcon} size={20} aria-hidden="true" />
-                          ) : (
-                            <FileText className={styles.pdfIcon} size={20} aria-hidden="true" />
+                          <a
+                            href={`${process.env.PUBLIC_URL}${a.filePath}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ display: "flex", alignItems: "center", gap: 8, textDecoration: "none", color: "inherit", overflow: "hidden" }}
+                          >
+                            {isImage ? (
+                              <FileImage className={styles.imageIcon} size={20} aria-hidden="true" />
+                            ) : (
+                              <FileText className={styles.pdfIcon} size={20} aria-hidden="true" />
+                            )}
+                            <div>
+                              <strong>{a.fileName || a.filePath?.split("/").pop()}</strong>
+                            </div>
+                          </a>
+                          {detail?.engineerStatus === "PENDING" && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteAttachment(a.id)}
+                              disabled={deletingId === a.id}
+                              title="Remove this attachment"
+                              aria-label={`Remove ${a.fileName}`}
+                              style={{ background: "none", border: "none", cursor: "pointer", color: "#b3261e", padding: 4 }}
+                            >
+                              <X size={16} aria-hidden="true" />
+                            </button>
                           )}
-                          <div>
-                            <strong>{a.fileName || a.filePath?.split("/").pop()}</strong>
-                          </div>
-                        </a>
+                        </div>
                       );
                     })}
                   </div>
