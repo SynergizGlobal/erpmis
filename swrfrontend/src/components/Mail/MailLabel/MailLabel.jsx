@@ -14,6 +14,7 @@ import {
 	Send,
 	Star,
 	Paperclip,
+	Download,
 	X,
 	User,
 	Calendar,
@@ -50,6 +51,10 @@ export default function MailLabel() {
 
 	const [selectedMail, setSelectedMail] = useState(null);
 	const [showPreview, setShowPreview] = useState(false);
+	const [previewAttachment, setPreviewAttachment] = useState(null);
+	const [previewUrl, setPreviewUrl] = useState(null);
+	const [previewLoading, setPreviewLoading] = useState(false);
+	const [previewError, setPreviewError] = useState("");
 
 	// =====================================================
 	// ACTION STATE
@@ -76,13 +81,6 @@ export default function MailLabel() {
 			""
 		);
 	};
-
-	// =====================================================
-	// GET ACTUAL MAIL ID
-	// IMPORTANT:
-	// InboxMailDTO.id can be MailRecipient.id.
-	// mailId is the actual Mail.id.
-	// =====================================================
 
 	const getMailId = (mail) => {
 		if (!mail) {
@@ -541,6 +539,7 @@ export default function MailLabel() {
 
 		const actualMailId = getMailId(mail);
 
+
 		if (!actualMailId) {
 			return null;
 		}
@@ -573,6 +572,8 @@ export default function MailLabel() {
 
 			starred: isMailStarred(mail),
 
+
+
 			sentAt:
 				mail.sentAt ??
 				mail.mail?.sentAt ??
@@ -584,6 +585,25 @@ export default function MailLabel() {
 				mail.mail?.createdAt ??
 				mail.mailEntity?.createdAt ??
 				mail.mailData?.createdAt,
+
+			responseDate:
+				mail.responseDate ??
+				mail.targetResponseDate ??
+				mail.response_date ??
+				mail.target_response_date ??
+				mail.mail?.responseDate ??
+				mail.mail?.targetResponseDate ??
+				mail.mail?.response_date ??
+				mail.mail?.target_response_date ??
+				mail.mailEntity?.responseDate ??
+				mail.mailEntity?.targetResponseDate ??
+				mail.mailEntity?.response_date ??
+				mail.mailEntity?.target_response_date ??
+				mail.mailData?.responseDate ??
+				mail.mailData?.targetResponseDate ??
+				mail.mailData?.response_date ??
+				mail.mailData?.target_response_date ??
+				null,
 		};
 
 		return normalized;
@@ -648,20 +668,6 @@ export default function MailLabel() {
 
 		return Array.from(map.values());
 	};
-
-	// =====================================================
-	// BUILD THREADS
-	//
-	// Same concept as Inbox:
-	//
-	// threadId
-	//     |
-	//     +-- original mail
-	//     +-- reply
-	//     +-- reply
-	//     +-- forward
-	//
-	// =====================================================
 
 	const buildThreadedMails = (labelMails, allMails) => {
 		const normalizedLabelMails = uniqueMails(labelMails);
@@ -808,18 +814,6 @@ export default function MailLabel() {
 		return response.json();
 	};
 
-	// =====================================================
-	// FETCH LABEL MAILS + INBOX + SENT
-	//
-	// Label API alone may not contain replies.
-	// Therefore we collect:
-	//
-	// 1. Label mails
-	// 2. Inbox mails
-	// 3. Sent mails
-	//
-	// Then build threads from all available messages.
-	// =====================================================
 
 	const fetchLabelMails = async () => {
 		if (!label) {
@@ -988,12 +982,7 @@ export default function MailLabel() {
 		fetchLabelMails();
 	}, [label]);
 
-	// =====================================================
-	// GET LATEST MESSAGE
-	//
-	// Reply / Reply All / Forward must always operate
-	// on the latest message in the conversation.
-	// =====================================================
+
 
 	const getLatestMessage = (mail) => {
 		if (!mail) {
@@ -1958,8 +1947,202 @@ export default function MailLabel() {
 			(1024 * 1024 * 1024)
 		).toFixed(1)} GB`;
 	};
+	// =========================================================
+	// OPEN ATTACHMENT
+	// =========================================================
+
+	const openAttachment = async (file) => {
+		if (!file) {
+			return;
+		}
+
+		const attachmentId =
+			file?.id ??
+			file?.attachmentId ??
+			file?.fileId;
+
+		if (!attachmentId) {
+			alert("Attachment ID is missing.");
+			return;
+		}
+
+		try {
+			if (previewUrl) {
+				URL.revokeObjectURL(previewUrl);
+			}
+
+			setPreviewLoading(true);
+			setPreviewError("");
+			setPreviewAttachment(file);
+			setPreviewUrl(null);
+
+			const response = await fetch(
+				`${API_BASE_URL}/api/mail/attachment/${attachmentId}`,
+				{
+					method: "GET",
+					credentials: "include",
+				}
+			);
+
+			if (!response.ok) {
+				const errorText =
+					await response.text();
+
+				throw new Error(
+					errorText ||
+					"Unable to load attachment."
+				);
+			}
+
+			const blob =
+				await response.blob();
+
+			const url =
+				URL.createObjectURL(blob);
+
+			setPreviewUrl(url);
+		} catch (error) {
+			console.error(
+				"Attachment preview error:",
+				error
+			);
+
+			setPreviewError(
+				error?.message ||
+				"Unable to preview attachment."
+			);
+		} finally {
+			setPreviewLoading(false);
+		}
+	};
 
 
+	// =========================================================
+	// DOWNLOAD ATTACHMENT
+	// =========================================================
+
+
+	const downloadAttachment = (file) => {
+		const attachmentId =
+			file?.id ??
+			file?.attachmentId ??
+			file?.fileId;
+
+		if (!attachmentId) {
+			alert("Attachment ID is missing.");
+			return;
+		}
+
+		const fileName =
+			file?.fileName ||
+			file?.filename ||
+			file?.name ||
+			"Attachment";
+
+		const downloadUrl =
+			`${API_BASE_URL}/api/mail/attachment/${attachmentId}/download`;
+
+		const link = document.createElement("a");
+
+		link.href = downloadUrl;
+		link.download = fileName;
+
+		document.body.appendChild(link);
+		link.click();
+		document.body.removeChild(link);
+	};
+
+	// =========================================================
+	// CLOSE ATTACHMENT PREVIEW
+	// =========================================================
+
+	const closeAttachmentPreview = () => {
+		if (previewUrl) {
+			URL.revokeObjectURL(previewUrl);
+		}
+
+		setPreviewUrl(null);
+		setPreviewAttachment(null);
+		setPreviewLoading(false);
+		setPreviewError("");
+	};
+
+
+	// =====================================================
+	// FORMAT DATE
+	// =====================================================
+	const formatMailDate = (dateValue) => {
+		if (!dateValue) {
+			return {
+				date: "-",
+				time: "",
+			};
+		}
+
+		let normalizedDate = dateValue;
+
+		// Supports LocalDate array response: [2026, 9, 23, 10, 30]
+		if (Array.isArray(dateValue)) {
+			const [
+				year,
+				month,
+				day,
+				hour = 0,
+				minute = 0,
+				second = 0,
+				nano = 0,
+			] = dateValue;
+
+			normalizedDate = new Date(
+				year,
+				month - 1,
+				day,
+				hour,
+				minute,
+				second,
+				Math.floor(nano / 1000000)
+			);
+		}
+
+		const date = new Date(normalizedDate);
+
+		if (Number.isNaN(date.getTime())) {
+			return {
+				date: String(dateValue),
+				time: "",
+			};
+		}
+
+		return {
+			date: date.toLocaleDateString("en-IN", {
+				day: "2-digit",
+				month: "short",
+				year: "numeric",
+			}),
+			time: date.toLocaleTimeString("en-IN", {
+				hour: "2-digit",
+				minute: "2-digit",
+			}),
+		};
+	};
+
+	const formatResponseDate = (dateValue) => {
+		if (!dateValue) {
+			return "";
+		}
+
+		const date = new Date(dateValue);
+
+		if (Number.isNaN(date.getTime())) {
+			return String(dateValue);
+		}
+
+		return date.toLocaleDateString("en-IN", {
+			day: "2-digit",
+			month: "short",
+			year: "numeric",
+		});
+	};
 
 	// =====================================================
 	// LOADING
@@ -2469,49 +2652,7 @@ export default function MailLabel() {
 								)}
 							</h1>
 
-							<div
-								className={
-									styles.mailMeta
-								}
-							>
-								{selectedMail.referenceId && (
-									<span>
-										{
-											selectedMail.referenceId
-										}
-									</span>
-								)}
 
-								{selectedMail.category && (
-									<span>
-										{
-											selectedMail.category
-										}
-									</span>
-								)}
-
-								{selectedMail.priority && (
-									<span>
-										Priority:{" "}
-										{
-											selectedMail.priority
-										}
-									</span>
-								)}
-
-								{getMessageCount(
-									selectedMail
-								) > 1 && (
-										<span>
-											{
-												getMessageCount(
-													selectedMail
-												)
-											}{" "}
-											messages
-										</span>
-									)}
-							</div>
 						</div>
 
 						{/* =================================================
@@ -2655,6 +2796,8 @@ export default function MailLabel() {
 													</div>
 												</div>
 
+
+
 												<div
 													className={
 														styles.mailTime
@@ -2740,40 +2883,96 @@ export default function MailLabel() {
 													</div>
 												)}
 
-											{/* MESSAGE TAGS */}
+											{/* =====================================================
+    MAIL DETAILS
+===================================================== */}
+											<div className={styles.mailDetailsSection}>
 
-											{tags.length >
-												0 && (
-													<div
-														className={
-															styles.previewTags
-														}
+												{/* REFERENCE ID */}
+												{selectedMail.referenceId && (
+													<div className={styles.mailDetailItem}>
+														<strong>Reference ID:</strong>
+														<span>{selectedMail.referenceId}</span>
+													</div>
+												)}
+
+												{/* CATEGORY */}
+												{selectedMail.category && (
+													<div className={styles.mailDetailItem}>
+														<strong>Category:</strong>
+														<span>{selectedMail.category}</span>
+													</div>
+												)}
+
+												{/* PRIORITY */}
+												<div className={styles.mailDetailItem}>
+													<strong>Priority:</strong>
+
+													<span
+														className={`${styles.priorityBadge} ${styles[
+															`priority${String(
+																selectedMail.priority || "NORMAL"
+															).toUpperCase()}`
+														]
+															}`}
 													>
-														<Tag
-															size={
-																16
-															}
-														/>
+														{String(selectedMail.priority || "NORMAL").toUpperCase()}
+													</span>
+												</div>
 
-														{tags.map(
-															(
-																tag
-															) => (
-																<span
-																	key={
-																		tag
-																	}
-																	className={
-																		styles.tag
-																	}
-																>
-																	#
-																	{
-																		tag
-																	}
-																</span>
-															)
-														)}
+												{/* RESPONSE REQUIRED */}
+												<div>
+													<strong>Response Required:</strong>
+
+													<div
+														style={{
+															marginTop: "3px",
+															color: "#4b5563",
+														}}
+													>
+														{selectedMail.requiredResponse
+															? "Yes"
+															: "No"}
+													</div>
+												</div>
+												{/* RESPONSE DATE */}
+												{selectedMail.requiredResponse && (
+													<div>
+														<strong>
+															Target Response Date:
+														</strong>
+
+														<div
+															style={{
+																marginTop: "3px",
+																color: "#4b5563",
+															}}
+														>
+															{formatResponseDate(
+																selectedMail.responseDate
+															) || "-"}
+														</div>
+													</div>
+												)}
+
+											</div>
+
+											{/* =====================================================
+    TAGS
+===================================================== */}
+											{Array.isArray(selectedMail.tags) &&
+												selectedMail.tags.length > 0 && (
+													<div className={styles.tagSection}>
+														<Tag size={16} />
+
+														{selectedMail.tags.map((tag, index) => (
+															<span
+																key={`${tag}-${index}`}
+																className={styles.previewTag}
+															>
+																#{String(tag).replace(/^#/, "")}
+															</span>
+														))}
 													</div>
 												)}
 
@@ -2790,93 +2989,46 @@ export default function MailLabel() {
 											</div>
 
 
+
 											{/* ATTACHMENTS */}
-											{attachments && attachments.length > 0 && (
-												<div className={styles.attachments}>
-													<h3>
-														<Paperclip size={17} />
-														Attachments
-													</h3>
+											{message.attachments?.length > 0 && (
+												<div className={styles.attachmentSection}>
+													<h4>Attachments</h4>
 
-													<div className={styles.attachmentList}>
-														{attachments.map((attachment, attachmentIndex) => {
+													<div className={styles.attachments}>
+														{message.attachments.map((file, fileIndex) => (
+															<div
+																key={file.id || fileIndex}
+																className={styles.attachmentCard}
+																onClick={() => openAttachment(file)}
+																title="Click to view"
+															>
+																<div className={styles.fileIcon}>
+																	📄
+																</div>
 
-															const attachmentId =
-																attachment?.id ??
-																attachment?.attachmentId ??
-																attachment?.fileId;
+																<div className={styles.fileNameWrapper}>
+																	<div className={styles.fileName}>
+																		{file.fileName ||
+																			file.name ||
+																			"Attachment"}
+																	</div>
 
-															const fileName =
-																attachment?.fileName ||
-																attachment?.filename ||
-																attachment?.name ||
-																`Attachment ${attachmentIndex + 1}`;
-
-															return (
-																<div
-																	key={
-																		attachmentId ??
-																		`${fileName}-${attachmentIndex}`
-																	}
-																	className={styles.attachment}
-																>
-																	<Paperclip size={16} />
-
-																	{/* FILE NAME - OPEN */}
-																	<span
-																		className={styles.attachmentName}
-																		onClick={() => {
-																			if (!attachmentId) {
-																				console.error(
-																					"Attachment ID not found:",
-																					attachment
-																				);
-																				return;
-																			}
-
-																			window.open(
-																				`${API_BASE_URL}/api/mail/attachment/${attachmentId}`,
-																				"_blank"
-																			);
-																		}}
-																		title="Open attachment"
-																	>
-																		{fileName}
-																	</span>
-
-																	{/* DOWNLOAD */}
+																	{/* DOWNLOAD ICON */}
 																	<button
 																		type="button"
 																		className={styles.downloadButton}
-																		onClick={() => {
-																			if (!attachmentId) {
-																				console.error(
-																					"Attachment ID not found:",
-																					attachment
-																				);
-																				return;
-																			}
-
-																			const downloadUrl =
-																				`${API_BASE_URL}/api/mail/attachment/${attachmentId}/download`;
-
-																			const link =
-																				document.createElement("a");
-
-																			link.href = downloadUrl;
-																			link.download = fileName;
-
-																			document.body.appendChild(link);
-																			link.click();
-																			document.body.removeChild(link);
+																		title="Download"
+																		onClick={(event) => {
+																			event.stopPropagation();
+																			downloadAttachment(file);
 																		}}
-																		title="Download attachment"
 																	>
-																		↓
+																		<Download size={16} />
 																	</button>
 																</div>
-															);
-														})}
+															</div>
+														))}
 													</div>
 												</div>
 											)}
@@ -3180,6 +3332,141 @@ export default function MailLabel() {
 						)}
 					</div>
 				)}
+
+			{/* =====================================================
+    ATTACHMENT PREVIEW
+===================================================== */}
+
+			{previewAttachment && (
+				<div className={styles.attachmentPreviewOverlay}>
+
+					<div className={styles.attachmentPreviewContainer}>
+
+						{/* HEADER */}
+						<div className={styles.attachmentPreviewHeader}>
+
+							<div className={styles.attachmentPreviewTitle}>
+								<Paperclip size={17} />
+
+								<span>
+									{previewAttachment.fileName ||
+										previewAttachment.filename ||
+										previewAttachment.name ||
+										"Attachment"}
+								</span>
+							</div>
+
+							<div className={styles.attachmentPreviewActions}>
+
+								{/* DOWNLOAD */}
+								<button
+									type="button"
+									className={styles.previewActionButton}
+									title="Download"
+									onClick={() =>
+										downloadAttachment(previewAttachment)
+									}
+								>
+									<Download size={18} />
+								</button>
+
+								{/* CLOSE */}
+								<button
+									type="button"
+									className={styles.previewActionButton}
+									title="Close"
+									onClick={closeAttachmentPreview}
+								>
+									<X size={19} />
+								</button>
+
+							</div>
+						</div>
+
+						{/* BODY */}
+						<div className={styles.attachmentPreviewBody}>
+
+							{previewLoading && (
+								<div className={styles.attachmentPreviewLoading}>
+									Loading attachment...
+								</div>
+							)}
+
+							{previewError && !previewLoading && (
+								<div className={styles.attachmentPreviewError}>
+									{previewError}
+								</div>
+							)}
+
+							{!previewLoading &&
+								!previewError &&
+								previewUrl && (
+									<>
+										{(
+											previewAttachment?.fileType ||
+											previewAttachment?.mimeType ||
+											""
+										).toLowerCase().startsWith("image/") ? (
+
+											<img
+												src={previewUrl}
+												alt={
+													previewAttachment.fileName ||
+													"Attachment"
+												}
+												className={styles.attachmentPreviewImage}
+											/>
+
+										) : (
+
+											<iframe
+												src={previewUrl}
+												title={
+													previewAttachment.fileName ||
+													"Attachment"
+												}
+												className={styles.attachmentPreviewFrame}
+											/>
+
+										)}
+									</>
+								)}
+
+						</div>
+					</div>
+				</div>
+			)}
 		</div>
 	);
+}
+
+// =========================================================
+// GET BODY PREVIEW
+// =========================================================
+
+function getPreview(body) {
+	if (!body) {
+		return "";
+	}
+
+	if (typeof body !== "string") {
+		return String(body);
+	}
+
+	const temp = document.createElement("div");
+
+	temp.innerHTML = body;
+
+	const text =
+		temp.textContent ||
+		temp.innerText ||
+		"";
+
+	const cleanText = text
+		.replace(/\s+/g, " ")
+		.trim();
+
+	return cleanText.length > 120
+		? `${cleanText.substring(0, 120)}...`
+		: cleanText;
 }

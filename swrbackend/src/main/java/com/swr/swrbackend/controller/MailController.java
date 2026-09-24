@@ -726,4 +726,56 @@ public class MailController {
 		}
 	}
 
+	// =========================================================
+	// PREVIEW MAIL ATTACHMENT
+	// =========================================================
+
+	@GetMapping("/attachment/{attachmentId}")
+	public ResponseEntity<?> previewAttachment(
+	        @PathVariable Long attachmentId) {
+
+	    try {
+
+	        MailAttachment attachment = mailAttachmentRepository
+	                .findById(attachmentId)
+	                .orElseThrow(() ->
+	                        new RuntimeException(
+	                                "Attachment not found: " + attachmentId
+	                        ));
+
+	        Resource resource = mailService.getAttachment(attachmentId);
+
+	        String fileName = attachment.getFileName();
+
+	        if (fileName == null || fileName.trim().isEmpty()) {
+	            fileName = "attachment";
+	        }
+
+	        String contentType = attachment.getFileType();
+
+	        if (contentType == null || contentType.trim().isEmpty()) {
+	            contentType = MediaType.APPLICATION_OCTET_STREAM_VALUE;
+	        }
+
+	        String encodedFileName = URLEncoder
+	                .encode(fileName, StandardCharsets.UTF_8)
+	                .replace("+", "%20");
+
+	        return ResponseEntity.ok()
+	                .contentType(MediaType.parseMediaType(contentType))
+	                .header(
+	                        HttpHeaders.CONTENT_DISPOSITION,
+	                        "inline; filename*=UTF-8''" + encodedFileName
+	                )
+	                .body(resource);
+
+	    } catch (Exception e) {
+
+	        e.printStackTrace();
+
+	        return ResponseEntity
+	                .status(HttpStatus.NOT_FOUND)
+	                .body("Attachment not found: " + e.getMessage());
+	    }
+	}
 }
