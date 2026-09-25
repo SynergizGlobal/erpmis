@@ -1,34 +1,88 @@
-import React, { useState } from 'react';
-import { simulateMaterialReceipt, simulateWorkProgress, simulateStructureEvent } from '../../../api/qualityTestApi';
+import React, { useEffect, useState } from 'react';
+import { simulateMaterialReceipt, simulateWorkProgress, simulateStructureEvent, listStructureReferences } from '../../../api/qualityTestApi';
+import api from '../../../api/axiosInstance';
+import { API_BASE_URL } from '../../../config';
 
-/**
- * TEMPORARY — an in-app way to exercise the Test Generation Engine's rule
- * logic before real triggers (Material Receipt acceptance, Work Progress
- * approval, Structure events) are wired to call it automatically. Fill in
- * the fields, click Run, then go check the Quality Test Register grid for
- * the new row(s) with the matching "Generated From" badge.
- *
- * DELETE THIS PAGE (and its route, and TestGenerationEngineSimulationController
- * on the backend) once the real triggers call the engine directly — this
- * exists purely to make the engine testable in isolation right now.
- */
 export default function TestGenerationEngineSimulatorPage() {
+  const [projectOptions, setProjectOptions] = useState([]);
+  const [sectionOptions, setSectionOptions] = useState([]);
+  const [contractOptions, setContractOptions] = useState([]);
+
+  const [projectId, setProjectId] = useState('');
+  const [sectionId, setSectionId] = useState('');
+  const [contractId, setContractId] = useState('');
+
+  useEffect(() => {
+    api.get(`${API_BASE_URL}/material-receipt/dropdown-projects`).then((res) => {
+      if (res.data.success) setProjectOptions(res.data.data ?? []);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!projectId) {
+      setSectionOptions([]);
+      setContractOptions([]);
+      return;
+    }
+    api
+      .get(`${API_BASE_URL}/material-receipt/dropdown-sections`, { params: { projectIdFk: projectId } })
+      .then((res) => {
+        if (res.data.success) setSectionOptions(res.data.data ?? []);
+      });
+    api
+      .get(`${API_BASE_URL}/material-receipt/dropdown-contracts`, { params: { projectIdFk: projectId } })
+      .then((res) => {
+        if (res.data.success) setContractOptions(res.data.data ?? []);
+      });
+  }, [projectId]);
+
   return (
-    <div className="quality-test-register-page">
-      <div className="register-header">
-        <div>
-          <h2>Test Generation Engine — Simulator (Temporary)</h2>
-          <p className="subtitle">
-            Manually trigger each automatic-generation rule to test it. This page exists only until real
-            Material Receipt / Work Progress / Structure events are wired to call the engine directly.
-            After each run, check the Quality Test Register grid for the new row.
-          </p>
+    <div className="innerPage">
+      <div className="pageHeading">
+        <h2>Test Generator</h2>
+      </div>
+
+      <div className="filterRow">
+        <div className="filterOptions">
+          <label>Project</label>
+          <select value={projectId} onChange={(e) => { setProjectId(e.target.value); setSectionId(''); setContractId(''); }}>
+            <option value="">Select Project</option>
+            {projectOptions.map((p) => (
+              <option key={p.projectIdFk ?? p.id} value={p.projectIdFk ?? p.id}>
+                {p.projectName ?? p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="filterOptions">
+          <label>Section</label>
+          <select value={sectionId} onChange={(e) => setSectionId(e.target.value)} disabled={!projectId}>
+            <option value="">Select Section</option>
+            {sectionOptions.map((s) => (
+              <option key={s.section_id ?? s.id} value={s.section_id ?? s.id}>
+                {s.section_name ?? s.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="filterOptions">
+          <label>Contract</label>
+          <select value={contractId} onChange={(e) => setContractId(e.target.value)} disabled={!projectId}>
+            <option value="">Select Contract</option>
+            {contractOptions.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
-      <MaterialReceiptSimulator />
-      <WorkProgressSimulator />
-      <StructureEventSimulator />
+      <MaterialReceiptSimulator projectId={projectId} sectionId={sectionId} contractId={contractId} />
+      <WorkProgressSimulator projectId={projectId} sectionId={sectionId} contractId={contractId} />
+      <StructureEventSimulator projectId={projectId} sectionId={sectionId} contractId={contractId} />
     </div>
   );
 }
@@ -41,19 +95,17 @@ function ResultBlock({ result, error }) {
   if (result.length === 0) {
     return (
       <div style={{ padding: 12, background: '#fdf1d6', borderRadius: 4, marginTop: 12 }}>
-        No new obligations created — either nothing is due yet, or this exact source/batch/period was
-        already tested before (the dedup logic working as intended).
+        No new tests were created — either nothing is due yet, or this exact item was already tested.
       </div>
     );
   }
   return (
     <div style={{ padding: 12, background: '#dcf3e3', borderRadius: 4, marginTop: 12 }}>
-      <strong>{result.length} obligation(s) created:</strong>
+      <strong>{result.length} test{result.length > 1 ? 's' : ''} created:</strong>
       <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
         {result.map((o) => (
           <li key={o.id}>
-            <strong>{o.obligationCode}</strong> — {o.testName} — {o.generatedFrom}
-            {o.generationReason ? ` — ${o.generationReason}` : ''}
+            <strong>{o.obligationCode}</strong> — {o.testName}
             {o.obligationBasisCoverage ? ` (${o.obligationBasisCoverage})` : ''}
           </li>
         ))}
@@ -62,19 +114,27 @@ function ResultBlock({ result, error }) {
   );
 }
 
-function MaterialReceiptSimulator() {
-  const [projectId, setProjectId] = useState('P01');
-  const [sectionId, setSectionId] = useState('');
-  const [contractId, setContractId] = useState('P01EN01');
-  const [materialCode, setMaterialCode] = useState('IM-TEST-001');
+function MaterialReceiptSimulator({ projectId, sectionId, contractId }) {
+  const [materials, setMaterials] = useState([]);
+  const [materialCode, setMaterialCode] = useState('');
   const [batchLotNo, setBatchLotNo] = useState('');
   const [sourceKey, setSourceKey] = useState('');
-  const [cumulativeQuantityReceived, setCumulativeQuantityReceived] = useState('15000');
+  const [cumulativeQuantityReceived, setCumulativeQuantityReceived] = useState('');
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
+  useEffect(() => {
+    api.get(`${API_BASE_URL}/material-receipt/dropdown-materials`).then((res) => {
+      if (res.data.success) setMaterials(res.data.data ?? []);
+    });
+  }, []);
+
   const run = async () => {
+    if (!projectId || !contractId) {
+      setError('Select a Project and Contract above first.');
+      return;
+    }
     setRunning(true);
     setError(null);
     setResult(null);
@@ -90,47 +150,37 @@ function MaterialReceiptSimulator() {
       });
       setResult(data);
     } catch (err) {
-      setError(err?.response?.data?.message || 'Simulation failed.');
+      setError(err?.response?.data?.message || 'Something went wrong. Please try again.');
     } finally {
       setRunning(false);
     }
   };
 
   return (
-    <div className="filter-bar" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
-      <h3 style={{ marginTop: 0 }}>1. Material Receipt trigger — Quantity Based / Per Batch-Lot / Per Source / Weekly</h3>
-      <p style={{ fontSize: 13, color: '#6b7789' }}>
-        Fires whichever rules apply, based on which Quality Test Master rows exist for this material.
-        Fill Batch/Lot No. to test PER_BATCH_LOT, and Source Key to test PER_SOURCE — leave either blank
-        to skip that rule. QUANTITY_BASED and WEEKLY_TIME always run if a matching test config exists.
-      </p>
+    <div className="filterRow" style={{ flexDirection: 'column', alignItems: 'stretch', marginTop: 18 }}>
+      <h3 style={{ marginTop: 0 }}>Material Receipt</h3>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
-        <div className="filter-field">
-          <label>Project ID</label>
-          <input value={projectId} onChange={(e) => setProjectId(e.target.value)} />
-        </div>
-        <div className="filter-field">
-          <label>Section ID (optional)</label>
-          <input value={sectionId} onChange={(e) => setSectionId(e.target.value)} />
-        </div>
-        <div className="filter-field">
-          <label>Contract ID</label>
-          <input value={contractId} onChange={(e) => setContractId(e.target.value)} />
-        </div>
-        <div className="filter-field">
+        <div className="filterOptions">
           <label>Material Code</label>
-          <input value={materialCode} onChange={(e) => setMaterialCode(e.target.value)} />
+          <select value={materialCode} onChange={(e) => setMaterialCode(e.target.value)}>
+            <option value="">Select Material</option>
+            {materials.map((m) => (
+              <option key={m.materialCode} value={m.materialCode}>
+                {m.materialName} ({m.materialCode})
+              </option>
+            ))}
+          </select>
         </div>
-        <div className="filter-field">
-          <label>Batch/Lot No. (Per Batch/Lot test)</label>
-          <input value={batchLotNo} onChange={(e) => setBatchLotNo(e.target.value)} placeholder="e.g. BS-08082024-01" />
+        <div className="filterOptions">
+          <label>Batch / Lot No.</label>
+          <input value={batchLotNo} onChange={(e) => setBatchLotNo(e.target.value)} />
         </div>
-        <div className="filter-field">
-          <label>Source Key (Per Source test)</label>
-          <input value={sourceKey} onChange={(e) => setSourceKey(e.target.value)} placeholder="e.g. Quarry-A" />
+        <div className="filterOptions">
+          <label>Source</label>
+          <input value={sourceKey} onChange={(e) => setSourceKey(e.target.value)} />
         </div>
-        <div className="filter-field">
-          <label>Cumulative Quantity Received (Quantity Based test)</label>
+        <div className="filterOptions">
+          <label>Quantity Received</label>
           <input
             type="number"
             value={cumulativeQuantityReceived}
@@ -138,9 +188,9 @@ function MaterialReceiptSimulator() {
           />
         </div>
       </div>
-      <div className="filter-actions" style={{ marginTop: 12, marginLeft: 0 }}>
-        <button className="btn-primary" onClick={run} disabled={running}>
-          {running ? 'Running…' : 'Run Simulation'}
+      <div style={{ marginTop: 12 }}>
+        <button className="btn btn-primary" onClick={run} disabled={running}>
+          {running ? 'Running…' : 'Run'}
         </button>
       </div>
       <ResultBlock result={result} error={error} />
@@ -148,17 +198,18 @@ function MaterialReceiptSimulator() {
   );
 }
 
-function WorkProgressSimulator() {
-  const [projectId, setProjectId] = useState('P01');
-  const [sectionId, setSectionId] = useState('');
-  const [contractId, setContractId] = useState('P01EN01');
-  const [activityOrMaterialGroup, setActivityOrMaterialGroup] = useState('EARTHWORK');
-  const [cumulativeExecutedLengthOrArea, setCumulativeExecutedLengthOrArea] = useState('1250');
+function WorkProgressSimulator({ projectId, sectionId, contractId }) {
+  const [activityOrMaterialGroup, setActivityOrMaterialGroup] = useState('');
+  const [cumulativeExecutedLengthOrArea, setCumulativeExecutedLengthOrArea] = useState('');
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
   const run = async () => {
+    if (!projectId || !contractId) {
+      setError('Select a Project and Contract above first.');
+      return;
+    }
     setRunning(true);
     setError(null);
     setResult(null);
@@ -172,38 +223,23 @@ function WorkProgressSimulator() {
       });
       setResult(data);
     } catch (err) {
-      setError(err?.response?.data?.message || 'Simulation failed.');
+      setError(err?.response?.data?.message || 'Something went wrong. Please try again.');
     } finally {
       setRunning(false);
     }
   };
 
   return (
-    <div className="filter-bar" style={{ flexDirection: 'column', alignItems: 'stretch', marginTop: 18 }}>
-      <h3 style={{ marginTop: 0 }}>2. Work Progress trigger — Length/Area Based</h3>
-      <p style={{ fontSize: 13, color: '#6b7789' }}>
-        Matched by "Activity / Material Group" against Quality Test Master rows with that materialGroup
-        and a LENGTH_BASED or AREA_BASED frequency.
-      </p>
+    <div className="filterRow" style={{ flexDirection: 'column', alignItems: 'stretch', marginTop: 18 }}>
+      <h3 style={{ marginTop: 0 }}>Work Progress</h3>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
-        <div className="filter-field">
-          <label>Project ID</label>
-          <input value={projectId} onChange={(e) => setProjectId(e.target.value)} />
-        </div>
-        <div className="filter-field">
-          <label>Section ID (optional)</label>
-          <input value={sectionId} onChange={(e) => setSectionId(e.target.value)} />
-        </div>
-        <div className="filter-field">
-          <label>Contract ID</label>
-          <input value={contractId} onChange={(e) => setContractId(e.target.value)} />
-        </div>
-        <div className="filter-field">
-          <label>Activity / Material Group</label>
+        <div className="filterOptions">
+          <label>Activity</label>
           <input value={activityOrMaterialGroup} onChange={(e) => setActivityOrMaterialGroup(e.target.value)} />
+          <span style={{ fontSize: 12, color: '#9aa3b2' }}>No master list yet — enter the material code this activity is tested against.</span>
         </div>
-        <div className="filter-field">
-          <label>Cumulative Executed Length/Area</label>
+        <div className="filterOptions">
+          <label>Quantity Executed</label>
           <input
             type="number"
             value={cumulativeExecutedLengthOrArea}
@@ -211,9 +247,9 @@ function WorkProgressSimulator() {
           />
         </div>
       </div>
-      <div className="filter-actions" style={{ marginTop: 12, marginLeft: 0 }}>
-        <button className="btn-primary" onClick={run} disabled={running}>
-          {running ? 'Running…' : 'Run Simulation'}
+      <div style={{ marginTop: 12 }}>
+        <button className="btn btn-primary" onClick={run} disabled={running}>
+          {running ? 'Running…' : 'Run'}
         </button>
       </div>
       <ResultBlock result={result} error={error} />
@@ -221,17 +257,27 @@ function WorkProgressSimulator() {
   );
 }
 
-function StructureEventSimulator() {
-  const [projectId, setProjectId] = useState('P01');
-  const [sectionId, setSectionId] = useState('');
-  const [contractId, setContractId] = useState('P01EN01');
-  const [structureOrMaterialGroup, setStructureOrMaterialGroup] = useState('PILE');
-  const [structureKey, setStructureKey] = useState('Pile-P101');
+function StructureEventSimulator({ projectId, sectionId, contractId }) {
+  const [components, setComponents] = useState([]);
+  const [structureOrMaterialGroup, setStructureOrMaterialGroup] = useState('');
+  const [structureKey, setStructureKey] = useState('');
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
 
+  useEffect(() => {
+    if (!contractId) {
+      setComponents([]);
+      return;
+    }
+    listStructureReferences(contractId).then(setComponents).catch(() => setComponents([]));
+  }, [contractId]);
+
   const run = async () => {
+    if (!projectId || !contractId) {
+      setError('Select a Project and Contract above first.');
+      return;
+    }
     setRunning(true);
     setError(null);
     setResult(null);
@@ -245,44 +291,45 @@ function StructureEventSimulator() {
       });
       setResult(data);
     } catch (err) {
-      setError(err?.response?.data?.message || 'Simulation failed.');
+      setError(err?.response?.data?.message || 'Something went wrong. Please try again.');
     } finally {
       setRunning(false);
     }
   };
 
   return (
-    <div className="filter-bar" style={{ flexDirection: 'column', alignItems: 'stretch', marginTop: 18 }}>
-      <h3 style={{ marginTop: 0 }}>3. Structure Event trigger — Per Structure</h3>
-      <p style={{ fontSize: 13, color: '#6b7789' }}>
-        Each distinct Structure Key (e.g. a specific pile) gets exactly one obligation — running this
-        again with the same key should create nothing new.
-      </p>
+    <div className="filterRow" style={{ flexDirection: 'column', alignItems: 'stretch', marginTop: 18 }}>
+      <h3 style={{ marginTop: 0 }}>Structure</h3>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
-        <div className="filter-field">
-          <label>Project ID</label>
-          <input value={projectId} onChange={(e) => setProjectId(e.target.value)} />
-        </div>
-        <div className="filter-field">
-          <label>Section ID (optional)</label>
-          <input value={sectionId} onChange={(e) => setSectionId(e.target.value)} />
-        </div>
-        <div className="filter-field">
-          <label>Contract ID</label>
-          <input value={contractId} onChange={(e) => setContractId(e.target.value)} />
-        </div>
-        <div className="filter-field">
-          <label>Structure / Material Group</label>
+        <div className="filterOptions">
+          <label>Structure Type</label>
           <input value={structureOrMaterialGroup} onChange={(e) => setStructureOrMaterialGroup(e.target.value)} />
+          <span style={{ fontSize: 12, color: '#9aa3b2' }}>No master list yet — enter the material code this structure type is tested against.</span>
         </div>
-        <div className="filter-field">
-          <label>Structure Key</label>
-          <input value={structureKey} onChange={(e) => setStructureKey(e.target.value)} placeholder="e.g. Pile-P101" />
+        <div className="filterOptions">
+          <label>Component</label>
+          <select
+            value={structureKey}
+            onChange={(e) => {
+              const key = e.target.value;
+              setStructureKey(key);
+              const picked = components.find((c) => c.component === key);
+              if (picked) setStructureOrMaterialGroup(picked.materialCode);
+            }}
+            disabled={!contractId}
+          >
+            <option value="">Select Component</option>
+            {components.map((c) => (
+              <option key={c.id} value={c.component}>
+                {c.component}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
-      <div className="filter-actions" style={{ marginTop: 12, marginLeft: 0 }}>
-        <button className="btn-primary" onClick={run} disabled={running}>
-          {running ? 'Running…' : 'Run Simulation'}
+      <div style={{ marginTop: 12 }}>
+        <button className="btn btn-primary" onClick={run} disabled={running}>
+          {running ? 'Running…' : 'Run'}
         </button>
       </div>
       <ResultBlock result={result} error={error} />

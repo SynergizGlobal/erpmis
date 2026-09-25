@@ -7,6 +7,7 @@ import NcrObservationDetails from "./components/UpdateForms/NcrObservations/NcrO
 import NcrObservations from "./components/UpdateForms/NcrObservations/NcrObservations";
 import QualityTestRegister from "./components/UpdateForms/QualityTestRegister/QualityTestRegisterPage";
 import TestGenerationEngineSimulatorPage from "./components/UpdateForms/QualityTestRegister/TestGenerationEngineSimulatorPage";
+import StructureReferenceMaster from "./components/UpdateForms/QualityTestRegister/StructureReferenceMaster";
 import Trash from "./components/Mail/Trash/Trash";
 import Drafts from "./components/Mail/Drafts/Drafts";
 import SentMail from "./components/Mail/SentMail/SentMail";
@@ -501,7 +502,8 @@ function App() {
 									path="qualitytestregister"
 									element={<QualityTestRegister />}
 								/>
-								<Route path="test-generation-simulator" element={<TestGenerationEngineSimulatorPage />} />								
+								<Route path="test-generation-simulator" element={<TestGenerationEngineSimulatorPage />} />	
+								<Route path="structure-reference-master" element={<StructureReferenceMaster />} />							
 								<Route path="ncr-observations">
 									<Route index element={<NcrObservations />} />
 									<Route path=":id" element={<NcrObservationDetails />} />

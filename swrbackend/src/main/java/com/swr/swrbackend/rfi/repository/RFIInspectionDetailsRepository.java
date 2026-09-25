@@ -102,7 +102,7 @@ public interface RFIInspectionDetailsRepository extends JpaRepository<RFIInspect
 	        p.p6_activity_id,
 	        :totalQty,
 	        :now,
-	        :userId,'from RFI - ' || r.id::text AS remarks 
+	        :userId,'from RFI - ' || CAST(:Id AS text) AS remarks 
 	    FROM p6_activities p
 	    INNER JOIN structure s
 	        ON s.structure_id = p.structure_id_fk

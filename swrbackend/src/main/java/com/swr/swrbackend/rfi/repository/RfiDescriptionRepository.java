@@ -79,52 +79,52 @@ public interface RfiDescriptionRepository extends  JpaRepository<RfiDescription,
         
         
         @Query(value = """
-                SELECT
-                    r.id AS "rfiId",
-                    rd.id AS "rfiDescriptionId",
-                    rd.rfi_description AS "rfiDescription",
-                    em.id AS "enclosureId",
-                    em.encloser_name AS "encloserName",
-                    em.action AS action,
-                    re.id as "enclosureUploadedFileId",
-                    re.enclosure_upload_file AS "enclosureUploadedFile"
-
-                FROM rfi_data r
-
-                JOIN LATERAL
-                    unnest(
-                        string_to_array(
-                            REPLACE(COALESCE(r.rfi_description, ''), ' ', ''),
-                            ','
-                        )
-                    ) AS desc_id
-                    ON TRUE
-
-                JOIN rfi_description rd
-                    ON rd.id = TRIM(desc_id)::INTEGER
-
-                JOIN LATERAL
-                    unnest(
-                        string_to_array(
-                            REPLACE(COALESCE(rd.enclosure_id_fks, ''), ' ', ''),
-                            ','
-                        )
-                    ) AS enc_id
-                    ON TRUE
-
-                JOIN rfi_enclosure_master em
-                    ON em.id = TRIM(enc_id)::INTEGER
-
-                LEFT JOIN rfi_enclosure re
-                    ON re.rfi_id_fk = r.id
-                    AND TRIM(re.description) ~ '^[0-9]+$'
-                    AND TRIM(re.description)::INTEGER = rd.id
-                    AND TRIM(re.enclosure_name) ~ '^[0-9]+$'
-                    AND TRIM(re.enclosure_name)::INTEGER = em.id
-
-                WHERE r.id = :rfiId
-
-                ORDER BY rd.id, em.id
+ SELECT
+    r.id AS "rfiId",
+    rd.id AS "rfiDescriptionId",
+    rd.rfi_description AS "rfiDescription",
+    em.id AS "enclosureId",
+    em.encloser_name AS "encloserName",
+    em.action AS action,
+    re.id AS "enclosureUploadedFileId",
+    re.enclosure_upload_file AS "enclosureUploadedFile"
+ 
+FROM rfi_data r
+ 
+JOIN LATERAL
+    unnest(
+        string_to_array(
+            REPLACE(COALESCE(r.rfi_description, ''), ' ', ''),
+            ','
+        )
+    ) AS desc_id
+    ON TRUE
+ 
+JOIN rfi_description rd
+    ON rd.id = TRIM(desc_id)::INTEGER
+ 
+JOIN LATERAL
+    unnest(
+        string_to_array(
+            REPLACE(COALESCE(r.enclosures, ''), ' ', ''),
+            ','
+        )
+    ) AS enc_id
+    ON TRUE
+ 
+JOIN rfi_enclosure_master em
+    ON em.id = TRIM(enc_id)::INTEGER
+ 
+LEFT JOIN rfi_enclosure re
+    ON re.rfi_id_fk = r.id
+    AND TRIM(re.description) ~ '^[0-9]+$'
+    AND TRIM(re.description)::INTEGER = rd.id
+    AND TRIM(re.enclosure_name) ~ '^[0-9]+$'
+    AND TRIM(re.enclosure_name)::INTEGER = em.id
+ 
+WHERE r.id = :rfiId
+ 
+ORDER BY rd.id, em.id;
                 """, nativeQuery = true)
         List<DescriptionEnclosureDTO> findDescriptionEnclosures(@Param("rfiId") Long rfiId);
 

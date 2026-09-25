@@ -49,6 +49,8 @@ public class ReactForwardController {
         "/land-strip-chart/**",
         "/land-details",
         "/land-details/**",
+        "/planned-vs-actual",
+        "/planned-vs-actual/**",
         "/utility-shifting",
         "/utility-shifting/**",
         "/utility-strip-chart",
@@ -265,6 +267,7 @@ public class ReactForwardController {
         "/rfi/rfi-validation",
         "/rfi-log-List",
         "/rfi-assign-executive",
+        "/rfi/rfi-inspection-form",
         "/rfi-inspection-reference-form"
     })
     public String forwardReact() {
