@@ -22,10 +22,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
 
-/**
- * Backs the NCR / Observations register: raise (manual), corrective action,
- * verification/closure.
- */
+
 @RestController
 @RequestMapping("/api/quality/ncr-observations")
 @RequiredArgsConstructor
@@ -33,7 +30,6 @@ public class NcrObservationController {
 
     private final NcrObservationService ncrObservationService;
 
-    /** Same property as QualityTestRegisterController — files land under the frontend's public folder either way. */
     @Value("${quality.attachments.upload-dir}")
     private String uploadDir;
 
@@ -51,10 +47,7 @@ public class NcrObservationController {
         return ResponseEntity.ok(ncrObservationService.search(projectId, contractId, ncrType, severity, status, pageable));
     }
 
-    /**
-     * Every NCR/Observation raised against a specific Test Obligation (usually 0 or
-     * 1).
-     */
+
     @GetMapping("/by-test-obligation/{testObligationId}")
     public ResponseEntity<List<NcrObservation>> getByTestObligation(@PathVariable Long testObligationId) {
         return ResponseEntity.ok(ncrObservationService.getByTestObligation(testObligationId));
@@ -65,15 +58,7 @@ public class NcrObservationController {
         return ResponseEntity.ok(ncrObservationService.getById(id));
     }
 
-    /**
-     * Uploads a single file against an NCR/Observation ahead of a
-     * corrective-action submission — mirrors the Test Obligation attachment
-     * pattern: upload first, get a path back, then pass that path into
-     * submitCorrectiveAction's evidencePath field. attachmentStage should
-     * be "CORRECTIVE_ACTION" for this flow (the "ISSUE" stage is used
-     * internally when a file accompanies Raise NCR from the Engineer
-     * Review modal).
-     */
+
     @PostMapping("/{id}/attachments")
     public ResponseEntity<NcrAttachment> uploadAttachment(
             @PathVariable Long id,
@@ -97,18 +82,19 @@ public class NcrObservationController {
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
-    /**
-     * Manual NCR/Observation — Inspection/Site Observation or fully manual, no
-     * originating transaction.
-     */
+    @GetMapping("/{id}/attachments")
+    public ResponseEntity<List<NcrAttachment>> listAttachments(
+            @PathVariable Long id,
+            @RequestParam(required = false) String attachmentStage) {
+        return ResponseEntity.ok(ncrObservationService.listAttachments(id, attachmentStage));
+    }
+
     @PostMapping
     public ResponseEntity<NcrObservation> createManual(@Valid @RequestBody ManualNcrRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ncrObservationService.createManual(request));
     }
 
-    /**
-     * Contractor: submits corrective action + evidence. Status -> Action Submitted.
-     */
+
     @PutMapping("/{id}/corrective-action")
     public ResponseEntity<NcrObservation> submitCorrectiveAction(@PathVariable Long id,
             @Valid @RequestBody CorrectiveActionRequest request) {
@@ -116,10 +102,7 @@ public class NcrObservationController {
                 id, request.getCorrectiveAction(), request.getEvidencePath(), request.getSubmittedBy()));
     }
 
-    /**
-     * Engineer: verify -> Close, or Return for Further Action (spawns a linked
-     * retest Test Obligation).
-     */
+
     @PutMapping("/{id}/verify")
     public ResponseEntity<NcrObservation> verify(@PathVariable Long id,
             @Valid @RequestBody NcrVerificationRequest request) {

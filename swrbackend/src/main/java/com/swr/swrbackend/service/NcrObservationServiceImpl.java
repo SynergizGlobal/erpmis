@@ -37,7 +37,6 @@ public class NcrObservationServiceImpl implements NcrObservationService {
     private final QualityNotificationService notificationService;
     private final IUserService userService;
 
-    /** Same lookup as QualityTestRegisterServiceImpl — see its Javadoc for the getEmail() accessor-name assumption. */
     private String resolveEmail(String userCode) {
         if (userCode == null || userCode.isBlank()) return null;
         return userService.findById(userCode)
@@ -129,9 +128,6 @@ public class NcrObservationServiceImpl implements NcrObservationService {
         ncr.setSubmittedBy(submittedBy);
         ncr.setSubmittedOn(LocalDateTime.now());
         ncr.setStatus(NcrStatus.ACTION_SUBMITTED);
-        // evidencePath is persisted as an NcrAttachment by the controller's upload endpoint,
-        // which is called ahead of this submit — kept here as a no-op parameter for callers
-        // that still pass a single path directly.
         NcrObservation saved = ncrObservationrepo.save(ncr);
         notificationService.notifyCorrectiveActionSubmitted(resolveEmail(ncr.getRaisedBy()), ncr.getNcrCode());
         return saved;
@@ -147,14 +143,7 @@ public class NcrObservationServiceImpl implements NcrObservationService {
 
         if (approved) {
             ncr.setStatus(NcrStatus.CLOSED);
-            // Per spec: "Do not overwrite an original failed/non-conforming
-            // test after NCR is raised" and "original failed test remains
-            // unchanged" — closing the NCR does NOT touch the original
-            // TestObligation's status at all. Only the separate retest
-            // obligation (created via createRetest, reviewed independently)
-            // ever carries an Approved outcome.
         } else {
-            // "Return for Further Action" — engineer remarks are mandatory here.
             if (verificationRemarks == null || verificationRemarks.isBlank()) {
                 throw new IllegalArgumentException("Verification remarks are mandatory when returning for further action.");
             }
@@ -180,7 +169,6 @@ public class NcrObservationServiceImpl implements NcrObservationService {
     @Override
     @Transactional
     public com.swr.swrbackend.entity.NcrAttachment attachFile(Long ncrId, String attachmentStage, String fileName, String filePath, Long fileSizeKb, String uploadedBy) {
-        // Validate the NCR exists before linking the attachment to it.
         getById(ncrId);
         com.swr.swrbackend.entity.NcrAttachment attachment = com.swr.swrbackend.entity.NcrAttachment.builder()
                 .ncrObservationId(ncrId)
@@ -191,5 +179,16 @@ public class NcrObservationServiceImpl implements NcrObservationService {
                 .uploadedBy(uploadedBy)
                 .build();
         return ncrAttachmentrepo.save(attachment);
+    }
+
+    @Override
+    public java.util.List<com.swr.swrbackend.entity.NcrAttachment> listAttachments(Long ncrId, String attachmentStage) {
+        java.util.List<com.swr.swrbackend.entity.NcrAttachment> all = ncrAttachmentrepo.findByNcrObservationId(ncrId);
+        if (attachmentStage == null || attachmentStage.isBlank()) {
+            return all;
+        }
+        return all.stream()
+                .filter(a -> attachmentStage.equals(a.getAttachmentStage()))
+                .collect(java.util.stream.Collectors.toList());
     }
 }

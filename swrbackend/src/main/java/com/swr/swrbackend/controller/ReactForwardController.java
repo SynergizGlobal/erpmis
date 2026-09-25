@@ -52,6 +52,7 @@ public class ReactForwardController {
         "/planned-vs-actual",
         "/planned-vs-actual/**",
         "/utility-shifting",
+        "/updateforms/test-generation-simulator",
         "/utility-shifting/**",
         "/utility-strip-chart",
         "/utility-strip-chart/**",
@@ -161,6 +162,7 @@ public class ReactForwardController {
         "/updateforms/structure",
         "/updateforms/structure/addstructureform",
         "/updateforms/structure-form",
+        "/updateforms/structure-reference-master",
 
         "/updateforms/contract",
         "/updateforms/contract/add-contract-form",
