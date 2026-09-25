@@ -30,6 +30,7 @@ import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialItemImportDTO;
 import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptDto;
+import com.swr.swrbackend.DTO.MaterialReceiptItemTestInfo;
 import com.swr.swrbackend.DTO.MaterialReceiptListRequestDTO;
 import com.swr.swrbackend.DTO.MaterialReceiptRequestDTO;
 import com.swr.swrbackend.DTO.MaterialReceiptStatus;
@@ -70,6 +71,9 @@ public class MaterialReceiptServiceIMPL implements IMaterialReceiptService {
  
        @Autowired
        private IMaterialReceiptRepo repository;
+       
+       @Autowired
+       private TestGenerationEngineService testGenerationEngineService;
 
 	@Override
 	public List<ProjectDropdownDTO> getProjectsListForQualityInspection(QualityInspectionRequestDTO requestDTO)
@@ -425,9 +429,24 @@ public class MaterialReceiptServiceIMPL implements IMaterialReceiptService {
             repository.recordDecision(dto.getReceiptId(), headerStatus, "FINALIZE_REVIEW",
                     dto.getRemarks(), engineerId, requestDTO.getUserName());
 
-//            if ("ACCEPTED".equals(headerStatus)) {
-//                testGenerationService.generateTestObligations(dto.getReceiptId());
-//            }
+            // ---- TEST OBLIGATION GENERATION — per accepted item, not per receipt ----
+            for (ItemDecisionDto item : dto.getItems()) {
+                if ("ACCEPTED".equals(item.getItemDecision())) {
+                    MaterialReceiptItemTestInfo info = repository.getItemInfoForTestGeneration(item.getItemId());
+
+                    testGenerationEngineService.generateForMaterialReceipt(
+                            info.getProjectId(),
+                            info.getSectionId() != null ? info.getSectionId().longValue() : null,
+                            info.getContractId(),
+                            info.getMaterialCode(),
+                            info.getMaterialName(),
+                            info.getBatchLotNo(),
+                            item.getVerifiedQuantity(),
+                            Long.valueOf(item.getItemId()),
+                            null
+                    );
+                }
+            }
 
           //  notificationService.notifyDecision(dto.getReceiptId(), headerStatus);
             return;

@@ -11,6 +11,7 @@ import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptDto;
+import com.swr.swrbackend.DTO.MaterialReceiptItemTestInfo;
 import com.swr.swrbackend.DTO.MaterialReceiptViewDTO;
 import com.swr.swrbackend.DTO.PagedResponse;
 import com.swr.swrbackend.DTO.ProjectDropdownDTO;
@@ -69,4 +70,6 @@ public interface IMaterialReceiptRepo {
 
 	void recordDecision(String receiptId, String string, String string2, String remarks, String engineerId,
 			String userName);
+
+	MaterialReceiptItemTestInfo getItemInfoForTestGeneration(Integer itemId);
 }

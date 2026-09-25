@@ -29,6 +29,7 @@ import com.swr.swrbackend.DTO.MaterialDocumentDTO;
 import com.swr.swrbackend.DTO.MaterialDropdownDTO;
 import com.swr.swrbackend.DTO.MaterialReceipt;
 import com.swr.swrbackend.DTO.MaterialReceiptDto;
+import com.swr.swrbackend.DTO.MaterialReceiptItemTestInfo;
 import com.swr.swrbackend.DTO.MaterialReceiptStatus;
 import com.swr.swrbackend.DTO.MaterialReceiptViewDTO;
 import com.swr.swrbackend.DTO.PagedResponse;
@@ -914,5 +915,19 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 			    return jdbcTemplate.query("SELECT file_path FROM material_receipt_document WHERE doc_id = ?",
 			            (rs, rowNum) -> rs.getString("file_path"), docId)
 			        .stream().findFirst().orElse(null);
+			}
+			
+			@Override
+			public MaterialReceiptItemTestInfo getItemInfoForTestGeneration(Integer itemId) {
+			    String sql = """
+			            select mr.project_id, mr.section_id, mr.contract_id,
+			                   mri.material_code, m.material_name,
+			                   COALESCE(mri.item_batch_lot_no, mr.batch_lot_no) as batch_lot_no
+			            from material_receipt_item mri
+			            join material_receipt mr on mri.receipt_id = mr.receipt_id
+			            left join material_master m on mri.material_code = m.material_code
+			            where mri.item_id = ?
+			            """;
+			    return jdbcTemplate.queryForObject(sql, new BeanPropertyRowMapper<>(MaterialReceiptItemTestInfo.class), itemId);
 			}
 }
