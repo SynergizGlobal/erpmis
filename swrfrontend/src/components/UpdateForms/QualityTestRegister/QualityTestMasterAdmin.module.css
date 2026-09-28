@@ -1,0 +1,253 @@
+.masterPage {
+  min-width: 0;
+}
+
+.listToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.searchInput {
+  width: min(100%, 280px);
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--borders-inputs);
+  border-radius: 4px;
+  color: var(--primary-text);
+  background: var(--background, #fff);
+}
+
+.searchInput::placeholder {
+  color: var(--secondary-text);
+}
+
+.searchInput:focus-visible,
+.iconButton:focus-visible,
+.toggleButton:focus-visible,
+.paginationButton:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
+}
+
+.errorMessage {
+  margin-bottom: 12px;
+}
+
+.tableWrapper {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.table {
+  width: 100%;
+  min-width: 980px;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--background, #fff);
+  font-size: 13.5px;
+}
+
+.table thead tr {
+  background: var(--table-header-background);
+}
+
+.table thead th {
+  padding: 12px 16px;
+  color: var(--table-header-text);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table tbody td {
+  padding: 12px 16px;
+  color: var(--primary-text);
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border);
+}
+
+.table tbody tr:nth-child(even) {
+  background: #f8f9fc;
+}
+
+.table tbody tr:hover {
+  background: var(--table-hover);
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.tableEmpty {
+  padding: 24px 16px !important;
+  color: var(--secondary-text) !important;
+  text-align: center;
+}
+
+.testCode {
+  color: var(--primary-color);
+  font-weight: 600;
+}
+
+.testName {
+  font-weight: 500;
+}
+
+.statusPill {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.activeStatus {
+  color: #1a7a3c;
+  background: #dcf3e3;
+}
+
+.inactiveStatus {
+  color: var(--secondary-text);
+  background: #e9ecf2;
+}
+
+.actionGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.iconButton,
+.toggleButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  color: #fff;
+  cursor: pointer;
+}
+
+.iconButton {
+  width: 28px;
+  height: 28px;
+  padding: 6px;
+  border-radius: 5px;
+}
+
+.editButton {
+  background: var(--primary-color);
+}
+
+.editButton:hover {
+  background: var(--primary-fade-color);
+}
+
+.deleteButton {
+  background: var(--railway-red);
+}
+
+.deleteButton:hover {
+  filter: brightness(0.9);
+}
+
+.toggleButton {
+  min-height: 28px;
+  padding: 6px 12px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.activateButton {
+  background: #198754;
+}
+
+.activateButton:hover {
+  background: #157347;
+}
+
+.deactivateButton {
+  background: #e67e22;
+}
+
+.deactivateButton:hover {
+  background: #ca6c1a;
+}
+
+.paginationBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.paginationSummary {
+  color: var(--secondary-text);
+  font-size: 13px;
+}
+
+.paginationButtons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.paginationButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--borders-inputs);
+  border-radius: 4px;
+  color: var(--primary-text);
+  background: var(--background, #fff);
+  cursor: pointer;
+}
+
+.paginationButton:hover:not(:disabled) {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.paginationButtonActive,
+.paginationButtonActive:hover:not(:disabled) {
+  border-color: var(--primary-color);
+  color: #fff;
+  background: var(--primary-color);
+}
+
+.paginationButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .listToolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .searchInput {
+    width: 100%;
+  }
+
+  .paginationBar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .paginationButtons {
+    justify-content: flex-start;
+  }
+}
