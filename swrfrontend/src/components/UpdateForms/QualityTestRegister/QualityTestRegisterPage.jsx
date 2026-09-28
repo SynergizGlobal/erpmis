@@ -7,6 +7,7 @@ import styles from "./QualityTestRegister.module.css";
 import { Outlet, useLocation } from "react-router-dom";
 import CreateTestObligationModal from "./CreateTestObligationModal";
 import TestObligationDetailsModal from "./TestObligationDetailsModal";
+import TraceabilityViewer from "./TraceabilityViewer";
 import ContractorTestResultModal from "./ContractorTestResultModal";
 import EngineerTestReviewModal from "./EngineerTestReviewModal";
 import { searchTestObligations } from "../../../api/qualityTestApi";
@@ -22,7 +23,10 @@ const TEST_STATUS_OPTIONS = [
   { value: "NCR_RAISED", label: "NCR Raised" },
 ];
 
-
+// Handles a date coming back as [yyyy, m, d] (Jackson LocalDate serialized
+// as an array — JavaTimeModule not registered on the backend) OR as a
+// proper "yyyy-MM-dd" string once that's fixed. Same pattern already used
+// for delivery_date in MaterialReceipts.jsx.
 function formatDate(value) {
   if (!value) return "—";
   if (Array.isArray(value)) {
@@ -32,11 +36,14 @@ function formatDate(value) {
   return value;
 }
 
-
+/* =========================================================
+   COMPONENT
+========================================================= */
 
 export default function QualityTestRegister() {
   const location = useLocation();
-
+  // Role-based: Contractors get the "Update Test Result" submission form,
+  // everyone else (Engineer, PMC, etc.) gets the review & approval modal.
   const isContractor = localStorage.getItem("userRoleNameFk") === "Contractor";
   const editModalView = isContractor ? "contractor" : "engineer";
 
@@ -54,6 +61,7 @@ export default function QualityTestRegister() {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [activeObligationId, setActiveObligationId] = useState(null);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const [traceabilityObligationId, setTraceabilityObligationId] = useState(null);
   const [viewObligationId, setViewObligationId] = useState(null);
   const [openActionRow, setOpenActionRow] = useState(null);
 
@@ -583,6 +591,16 @@ export default function QualityTestRegister() {
                             >
                               View Details
                             </button>
+                            <button
+                              type="button"
+                              style={{ background: "none", border: "none", textAlign: "left", padding: "10px 14px", cursor: "pointer", borderTop: "1px solid #edf0f6" }}
+                              onClick={() => {
+                                setOpenActionRow(null);
+                                setTraceabilityObligationId(row.id);
+                              }}
+                            >
+                              View Traceability
+                            </button>
                           </div>
                         )}
                       </td>
@@ -711,6 +729,13 @@ export default function QualityTestRegister() {
             setViewObligationId(null);
             handleEdit(id);
           }}
+        />
+      )}
+
+      {traceabilityObligationId && (
+        <TraceabilityViewer
+          obligationId={traceabilityObligationId}
+          onClose={() => setTraceabilityObligationId(null)}
         />
       )}
 

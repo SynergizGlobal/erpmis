@@ -274,11 +274,26 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
         obligation.setReviewedBy(request.getReviewedBy());
         obligation.setReviewComments(request.getReviewComments());
 
+        NotificationContext notifyContext = NotificationContext.builder()
+                .testName(obligation.getTestName())
+                .materialName(obligation.getMaterialName())
+                .projectId(obligation.getProjectId())
+                .contractId(obligation.getContractId())
+                .batchLotNo(obligation.getBatchLotNo())
+                .build();
+
         switch (decision) {
-            case "APPROVE" -> obligation.setEngineerStatus(EngineerStatus.APPROVED);
+            case "APPROVE" -> {
+                obligation.setEngineerStatus(EngineerStatus.APPROVED);
+                notificationService.notifyTestApproved(
+                        resolveEmail(obligation.getSubmittedBy()), obligation.getObligationCode(), notifyContext);
+            }
             case "RETURN_FOR_CORRECTION" -> {
                 obligation.setEngineerStatus(EngineerStatus.RETURNED);
                 obligation.setContractorStatus(ContractorStatus.PENDING); // back to contractor
+                notificationService.notifyTestReturned(
+                        resolveEmail(obligation.getSubmittedBy()), obligation.getObligationCode(),
+                        request.getReviewComments(), notifyContext);
             }
             case "RAISE_NCR" -> {
                 obligation.setEngineerStatus(EngineerStatus.NCR_RAISED);
@@ -316,7 +331,8 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
                 notificationService.notifyNcrRaised(
                         resolveEmail(savedNcr.getResponsibleContractorId()),
                         savedNcr.getNcrCode(),
-                        savedNcr.getDescription());
+                        savedNcr.getDescription(),
+                        notifyContext);
             }
             default -> throw new IllegalArgumentException("Unknown engineer decision: " + request.getDecision());
         }

@@ -6,6 +6,8 @@ import MailLabel from "./components/Mail/MailLabel/MailLabel";
 import NcrObservationDetails from "./components/UpdateForms/NcrObservations/NcrObservationDetails";
 import NcrObservations from "./components/UpdateForms/NcrObservations/NcrObservations";
 import QualityTestRegister from "./components/UpdateForms/QualityTestRegister/QualityTestRegisterPage";
+import QualityObligationsPage from "./components/UpdateForms/QualityTestRegister/QualityObligationsPage";
+import QualityTestMasterAdmin from "./components/UpdateForms/QualityTestRegister/QualityTestMasterAdmin";
 import TestGenerationEngineSimulatorPage from "./components/UpdateForms/QualityTestRegister/TestGenerationEngineSimulatorPage";
 import StructureReferenceMaster from "./components/UpdateForms/QualityTestRegister/StructureReferenceMaster";
 import Trash from "./components/Mail/Trash/Trash";
@@ -197,6 +199,7 @@ import ContractsOverviewInProgress from "./components/Works/ContractsOverviewInP
 import ContractsOverviewCompleted from "./components/Works/ContractsOverviewCompleted";
 import LandAcquisitionStripChart from "./components/Works/LandAcquisitionStripChart";
 import LandAcquisitionDetails from "./components/Works/LandAcquisitionDetails";
+import PlannedVsActual from "./components/Works/PlannedVsActual";
 import IssuesPendingDashboard from "./components/Works/IssuesPendingDashboard";
 import UtilityShiftingStripChart from "./components/Works/UtilityShiftingStripChart";
 import UtilityShiftingDetails from "./components/Works/UtilityShiftingDetails";
@@ -234,6 +237,7 @@ import AssignExecutive from "./components/Rfi/AssignExecutive/AssignExecutive";
 import BridgeViewer from "./components/Formation/BridgeViewer";
 import BridgeList from "./components/Formation/BridgeList";
 import FormationDashboard from "./components/Formation/FormationDashboard";
+import useIdleLogout from './hooks/useIdleLogout';
 
 /*import ProjectPerformance from "./components/Modules/ProjectPerformance";
 import TimelineSchedule from "./components/Modules/TimelineSchedule";
@@ -246,7 +250,10 @@ import ContractStatus from "./components/Modules/ContractStatus";
 import Issues from "./components/Modules/Issues";*/
 
 // ... all your imports remain the same ...
-
+function IdleLogoutWatcher({ isAuthenticated }) {
+  useIdleLogout(15, isAuthenticated);
+  return null;
+}
 function App() {
 	const [message, setMessage] = useState("Loading...");
 	const isAuthenticated = localStorage.getItem("token");
@@ -262,6 +269,7 @@ function App() {
 	return (
 		<PageTitleProvider>
 			<BrowserRouter basename="/swrpmis">
+			<IdleLogoutWatcher isAuthenticated={!!isAuthenticated} />
 				<QueryClientProvider client={queryClient}>
 					<Routes>
 						<Route path="/login" element={<Login />} />
@@ -502,8 +510,14 @@ function App() {
 									path="qualitytestregister"
 									element={<QualityTestRegister />}
 								/>
+								<Route
+									path="quality-obligations"
+									element={<QualityObligationsPage />}
+								/>								
+								
 								<Route path="test-generation-simulator" element={<TestGenerationEngineSimulatorPage />} />	
-								<Route path="structure-reference-master" element={<StructureReferenceMaster />} />							
+								<Route path="structure-reference-master" element={<StructureReferenceMaster />} />	
+								<Route path="quality-test-master" element={<QualityTestMasterAdmin />} />						
 								<Route path="ncr-observations">
 									<Route index element={<NcrObservations />} />
 									<Route path=":id" element={<NcrObservationDetails />} />
@@ -556,6 +570,10 @@ function App() {
 								path="land-details/:projectId"
 								element={<LandAcquisitionDetails />}
 							/>
+							<Route
+								path="planned-vs-actual/:projectId"
+								element={<PlannedVsActual />}
+							/>							
 							<Route path="issues/:projectId" element={<IssuesOverview />} />
 							<Route
 								path="issue-pending/:projectId"

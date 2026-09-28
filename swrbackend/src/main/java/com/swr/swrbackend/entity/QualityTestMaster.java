@@ -24,6 +24,18 @@ public class QualityTestMaster {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** NEW — unique human-readable master ID (spec: "Test Code"), distinct from the numeric id. */
+    @Column(name = "test_code", unique = true, length = 40)
+    private String testCode;
+
+    /** NEW — spec: Material / Workmanship / Lab / Inspection. */
+    @Column(name = "test_category", length = 40)
+    private String testCategory;
+
+    /** NEW — spec: Material / Variant / Activity / Structure / Source. Determines whether this row is matched by materialCode or materialGroup. */
+    @Column(name = "applicable_level", length = 40)
+    private String applicableLevel;
+
     /** Natural key from Material Master (e.g. "IM-TEST-002") — NOT a numeric id. Null for group-based tests. */
     @Column(name = "material_code", length = 40)
     private String materialCode;
@@ -57,6 +69,11 @@ public class QualityTestMaster {
 
     @Column(name = "mandatory_attachments", length = 300)
     private String mandatoryAttachments;
+
+    /** NEW — spec: whether the system creates this obligation automatically, vs. a manual/AS_REQUIRED test. */
+    @Column(name = "auto_generate")
+    @Builder.Default
+    private Boolean autoGenerate = true;
 
     @Column(name = "active", nullable = false)
     @Builder.Default

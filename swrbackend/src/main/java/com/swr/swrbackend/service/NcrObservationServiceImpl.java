@@ -37,6 +37,7 @@ public class NcrObservationServiceImpl implements NcrObservationService {
     private final QualityNotificationService notificationService;
     private final IUserService userService;
 
+    /** Same lookup as QualityTestRegisterServiceImpl — see its Javadoc for the getEmail() accessor-name assumption. */
     private String resolveEmail(String userCode) {
         if (userCode == null || userCode.isBlank()) return null;
         return userService.findById(userCode)
@@ -117,7 +118,10 @@ public class NcrObservationServiceImpl implements NcrObservationService {
                 .status(NcrStatus.OPEN)
                 .build();
 
-        return ncrObservationrepo.save(ncr);
+        NcrObservation saved = ncrObservationrepo.save(ncr);
+        notificationService.notifyNcrRaised(
+                resolveEmail(saved.getResponsibleContractorId()), saved.getNcrCode(), saved.getDescription(), buildContext(saved));
+        return saved;
     }
 
     @Override
@@ -128,8 +132,11 @@ public class NcrObservationServiceImpl implements NcrObservationService {
         ncr.setSubmittedBy(submittedBy);
         ncr.setSubmittedOn(LocalDateTime.now());
         ncr.setStatus(NcrStatus.ACTION_SUBMITTED);
+        // evidencePath is persisted as an NcrAttachment by the controller's upload endpoint,
+        // which is called ahead of this submit — kept here as a no-op parameter for callers
+        // that still pass a single path directly.
         NcrObservation saved = ncrObservationrepo.save(ncr);
-        notificationService.notifyCorrectiveActionSubmitted(resolveEmail(ncr.getRaisedBy()), ncr.getNcrCode());
+        notificationService.notifyCorrectiveActionSubmitted(resolveEmail(ncr.getRaisedBy()), ncr.getNcrCode(), buildContext(ncr));
         return saved;
     }
 
@@ -143,7 +150,14 @@ public class NcrObservationServiceImpl implements NcrObservationService {
 
         if (approved) {
             ncr.setStatus(NcrStatus.CLOSED);
+            // Per spec: "Do not overwrite an original failed/non-conforming
+            // test after NCR is raised" and "original failed test remains
+            // unchanged" — closing the NCR does NOT touch the original
+            // TestObligation's status at all. Only the separate retest
+            // obligation (created via createRetest, reviewed independently)
+            // ever carries an Approved outcome.
         } else {
+            // "Return for Further Action" — engineer remarks are mandatory here.
             if (verificationRemarks == null || verificationRemarks.isBlank()) {
                 throw new IllegalArgumentException("Verification remarks are mandatory when returning for further action.");
             }
@@ -157,18 +171,33 @@ public class NcrObservationServiceImpl implements NcrObservationService {
         NcrObservation saved = ncrObservationrepo.save(ncr);
 
         if (approved) {
-            notificationService.notifyNcrClosed(resolveEmail(ncr.getResponsibleContractorId()), ncr.getNcrCode());
+            notificationService.notifyNcrClosed(resolveEmail(ncr.getResponsibleContractorId()), ncr.getNcrCode(), buildContext(ncr));
         } else {
             notificationService.notifyReturnedForFurtherAction(
-                    resolveEmail(ncr.getResponsibleContractorId()), ncr.getNcrCode(), verificationRemarks);
+                    resolveEmail(ncr.getResponsibleContractorId()), ncr.getNcrCode(), verificationRemarks, buildContext(ncr));
         }
 
         return saved;
     }
 
+    /** Enriches the notification email with real Test/Material/Project/Contract details, pulling from the linked TestObligation when one exists. */
+    private NotificationContext buildContext(NcrObservation ncr) {
+        NotificationContext.NotificationContextBuilder builder = NotificationContext.builder()
+                .projectId(ncr.getProjectId())
+                .contractId(ncr.getContractId());
+        if (ncr.getTestObligationId() != null) {
+            testObligationrepo.findById(ncr.getTestObligationId()).ifPresent(o -> builder
+                    .testName(o.getTestName())
+                    .materialName(o.getMaterialName())
+                    .batchLotNo(o.getBatchLotNo()));
+        }
+        return builder.build();
+    }
+
     @Override
     @Transactional
     public com.swr.swrbackend.entity.NcrAttachment attachFile(Long ncrId, String attachmentStage, String fileName, String filePath, Long fileSizeKb, String uploadedBy) {
+        // Validate the NCR exists before linking the attachment to it.
         getById(ncrId);
         com.swr.swrbackend.entity.NcrAttachment attachment = com.swr.swrbackend.entity.NcrAttachment.builder()
                 .ncrObservationId(ncrId)

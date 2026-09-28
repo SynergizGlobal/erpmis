@@ -2,20 +2,20 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { getMyPendingObligations } from '../../../api/qualityTestApi';
 import ContractorTestResultModal from './ContractorTestResultModal';
 import EngineerTestReviewModal from './EngineerTestReviewModal';
+import api from '../../../api/axiosInstance';
+import { API_BASE_URL } from '../../../config';
 
 /**
- * "Quality Obligations" — the contractor's own list of pending tests (image
- * mockup: sidebar item separate from "Quality Test Register"), scoped to
- * one contract at a time. Uses the same real endpoint the full register's
- * "myPending" API already exposes.
- *
- * NOTE: contractId is currently expected as a prop from wherever this page
- * gets routed to — this app's real Project/Section/Contract selection
- * pattern (seen elsewhere as app-level selectors or page-level dropdowns)
- * should feed it in; not wired to a specific source here since that wasn't
- * shown in what's been shared so far.
+ * "Quality Obligations" — the contractor's own list of pending tests.
+ * Self-contained: picks Project/Contract itself rather than relying on an
+ * external prop, since nothing in the app was passing one in.
  */
-export default function QualityObligationsPage({ contractId }) {
+export default function QualityObligationsPage() {
+  const [projectOptions, setProjectOptions] = useState([]);
+  const [contractOptions, setContractOptions] = useState([]);
+  const [projectId, setProjectId] = useState('');
+  const [contractId, setContractId] = useState('');
+
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(null);
@@ -24,6 +24,24 @@ export default function QualityObligationsPage({ contractId }) {
 
   const isContractor = localStorage.getItem('userRoleNameFk') === 'Contractor';
   const editModalView = isContractor ? 'contractor' : 'engineer';
+
+  useEffect(() => {
+    api.get(`${API_BASE_URL}/material-receipt/dropdown-projects`).then((res) => {
+      if (res.data.success) setProjectOptions(res.data.data ?? []);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!projectId) {
+      setContractOptions([]);
+      return;
+    }
+    api
+      .get(`${API_BASE_URL}/material-receipt/dropdown-contracts`, { params: { projectIdFk: projectId } })
+      .then((res) => {
+        if (res.data.success) setContractOptions(res.data.data ?? []);
+      });
+  }, [projectId]);
 
   const loadRows = useCallback(async () => {
     if (!contractId) {
@@ -54,13 +72,36 @@ export default function QualityObligationsPage({ contractId }) {
   };
 
   return (
-    <div className="quality-obligations-page">
-      <div className="register-header">
-        <div>
-          <h2>Quality Obligations</h2>
-          <p className="subtitle">
-            Tests and inspections currently pending your action. Complete and submit the results.
-          </p>
+    <div className="innerPage">
+      <div className="pageHeading">
+        <h2>Quality Obligations</h2>
+      </div>
+      <p style={{ color: '#6b7789', fontSize: 13, margin: '8px 0 16px' }}>
+        Tests and inspections currently pending your action. Complete and submit the results.
+      </p>
+
+      <div className="filterRow">
+        <div className="filterOptions">
+          <label>Project</label>
+          <select value={projectId} onChange={(e) => { setProjectId(e.target.value); setContractId(''); }}>
+            <option value="">Select Project</option>
+            {projectOptions.map((p) => (
+              <option key={p.projectIdFk ?? p.id} value={p.projectIdFk ?? p.id}>
+                {p.projectName ?? p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="filterOptions">
+          <label>Contract</label>
+          <select value={contractId} onChange={(e) => setContractId(e.target.value)} disabled={!projectId}>
+            <option value="">Select Contract</option>
+            {contractOptions.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -87,7 +128,12 @@ export default function QualityObligationsPage({ contractId }) {
               <td colSpan={7}>{loadError}</td>
             </tr>
           )}
-          {!loading && !loadError && rows.length === 0 && (
+          {!contractId && (
+            <tr>
+              <td colSpan={7}>Select a Project and Contract above to see your pending obligations.</td>
+            </tr>
+          )}
+          {contractId && !loading && !loadError && rows.length === 0 && (
             <tr>
               <td colSpan={7}>No pending quality obligations. You're all caught up.</td>
             </tr>
