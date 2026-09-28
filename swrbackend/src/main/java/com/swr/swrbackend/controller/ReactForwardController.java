@@ -53,6 +53,7 @@ public class ReactForwardController {
         "/planned-vs-actual/**",
         "/utility-shifting",
         "/updateforms/test-generation-simulator",
+        "/updateforms/quality-obligations",
         "/utility-shifting/**",
         "/utility-strip-chart",
         "/utility-strip-chart/**",
@@ -154,7 +155,9 @@ public class ReactForwardController {
 
         /* ===================== Update Forms ===================== */
         "/updateforms",
+        "/updateforms/materialreceipts",
         "/updateforms/qualitytestregister",
+        "/updateforms/quality-test-master",
         "/updateforms/ncr-observations",
         "/updateforms/project",
         "/updateforms/project/projectform",
