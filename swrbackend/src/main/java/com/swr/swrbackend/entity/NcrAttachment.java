@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /** Evidence attached to an NCR/Observation — issue evidence or corrective-action evidence, image/video/pdf/excel/word. */
@@ -23,7 +24,6 @@ public class NcrAttachment {
     @Column(name = "ncr_observation_id", nullable = false)
     private Long ncrObservationId;
 
-    /** ISSUE (evidence of the non-conformance) or CORRECTIVE_ACTION (evidence of the fix) */
     @Column(name = "attachment_stage", nullable = false, length = 30)
     private String attachmentStage;
 
@@ -36,11 +36,21 @@ public class NcrAttachment {
     @Column(name = "file_size_kb")
     private Long fileSizeKb;
 
-    /** Business user code (e.g. "PMIS_CO_001") — NOT a numeric id, matches every other user-reference field in this app. */
     @Column(name = "uploaded_by")
     private String uploadedBy;
 
     @CreationTimestamp
     @Column(name = "uploaded_on", updatable = false)
     private LocalDateTime uploadedOn;
+
+
+
+    @Column(name = "latitude", precision = 10, scale = 7)
+    private BigDecimal latitude;
+
+    @Column(name = "longitude", precision = 10, scale = 7)
+    private BigDecimal longitude;
+
+    @Column(name = "captured_at")
+    private LocalDateTime capturedAt;
 }

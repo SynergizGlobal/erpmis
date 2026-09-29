@@ -3,10 +3,9 @@ package com.swr.swrbackend.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-/**
- * Delegates to the app's existing EmailSenderService (backed by the
- * syntrackpro.com mailing API, not SMTP).
- */
+import java.util.List;
+
+
 @Service
 @RequiredArgsConstructor
 public class QualityNotificationServiceImpl implements QualityNotificationService {
@@ -62,6 +61,55 @@ public class QualityNotificationServiceImpl implements QualityNotificationServic
         send(contractorEmail, "Quality Test Returned for Correction: " + obligationCode,
                 "Your submitted result for " + obligationCode + " has been returned for correction.\n\n"
                         + "Remarks: " + reviewComments + detailsBlock(context));
+    }
+
+    @Override
+    public void notifyTestSubmitted(String engineerEmail, String obligationCode, NotificationContext context) {
+        send(engineerEmail, "Quality Test Result Submitted: " + obligationCode,
+                "A test result for " + obligationCode + " has been submitted by the Contractor and is awaiting your review."
+                        + detailsBlock(context));
+    }
+
+    @Override
+    public void notifyNewTestObligation(String contractorEmail, String obligationCode, NotificationContext context) {
+        send(contractorEmail, "New Quality Test Obligation: " + obligationCode,
+                "A new quality test obligation (" + obligationCode + ") is available for submission."
+                        + detailsBlock(context));
+    }
+
+    @Override
+    public void notifyNcrRaisedToEngineer(String engineerEmail, String ncrCode, String description, NotificationContext context) {
+        send(engineerEmail, "New Quality Action: " + ncrCode,
+                "An NCR/Observation (" + ncrCode + ") has been raised on this contract.\n\n"
+                        + "Description: " + description + detailsBlock(context));
+    }
+
+    @Override
+    public void notifyReviewOverdue(List<String> recipientEmails, String obligationCode, NotificationContext context) {
+        String subject = "Quality Test Review Overdue: " + obligationCode;
+        String body = "The Engineer review for quality test " + obligationCode + " is overdue." + detailsBlock(context);
+        sendAll(recipientEmails, subject, body);
+    }
+
+    @Override
+    public void notifyNcrTargetDateApproaching(List<String> recipientEmails, String ncrCode, NotificationContext context) {
+        String subject = "Quality Action Closure Date Approaching: " + ncrCode;
+        String body = "The target closure date for " + ncrCode + " is approaching." + detailsBlock(context);
+        sendAll(recipientEmails, subject, body);
+    }
+
+    @Override
+    public void notifyNcrTargetDateExceeded(List<String> recipientEmails, String ncrCode, NotificationContext context) {
+        String subject = "Quality Action Overdue: " + ncrCode;
+        String body = "The target closure date for " + ncrCode + " has passed and it remains open." + detailsBlock(context);
+        sendAll(recipientEmails, subject, body);
+    }
+
+    private void sendAll(List<String> recipients, String subject, String body) {
+        if (recipients == null) return;
+        for (String to : recipients) {
+            send(to, subject, body);
+        }
     }
 
     private void send(String to, String subject, String body) {

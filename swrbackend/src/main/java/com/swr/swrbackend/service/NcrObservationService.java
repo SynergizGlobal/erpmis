@@ -25,5 +25,10 @@ public interface NcrObservationService {
 
     com.swr.swrbackend.entity.NcrAttachment attachFile(Long ncrId, String attachmentStage, String fileName, String filePath, Long fileSizeKb, String uploadedBy);
 
+
+    com.swr.swrbackend.entity.NcrAttachment attachFile(Long ncrId, String attachmentStage, String fileName, String filePath,
+            Long fileSizeKb, String uploadedBy, java.math.BigDecimal latitude, java.math.BigDecimal longitude,
+            java.time.LocalDateTime capturedAt);
+
     List<com.swr.swrbackend.entity.NcrAttachment> listAttachments(Long ncrId, String attachmentStage);
 }

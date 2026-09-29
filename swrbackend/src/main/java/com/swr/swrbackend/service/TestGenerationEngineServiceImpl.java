@@ -6,9 +6,13 @@ import com.swr.swrbackend.enums.ContractorStatus;
 import com.swr.swrbackend.enums.EngineerStatus;
 import com.swr.swrbackend.enums.FrequencyBasis;
 import com.swr.swrbackend.enums.TestObligationSource;
+import com.swr.swrbackend.entity.QualityTestApplicability;
+import com.swr.swrbackend.repo.QualityTestApplicabilityRepository;
 import com.swr.swrbackend.repo.QualityTestMasterValueRepository;
 import com.swr.swrbackend.repo.TestObligationRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,27 +23,59 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * See TestGenerationEngineService for the overall design. This class
- * implements every FrequencyBasis rule from the "Frequency Types &
- * Automatic Test Creation" spec table. Only generateForMaterialReceipt is
- * wired to a real trigger today — the other two entry points implement the
- * same rule logic but have no real event source calling them yet (see
- * their Javadoc on the interface).
- */
+
 @Service
 @RequiredArgsConstructor
 public class TestGenerationEngineServiceImpl implements TestGenerationEngineService {
 
     private final QualityTestMasterValueRepository qualityTestMasterrepo;
     private final TestObligationRepository testObligationrepo;
+    private final QualityTestApplicabilityRepository applicabilityRepo;
+    private final QualityNotificationService notificationService;
+    private final JdbcTemplate jdbcTemplate;
 
-    // Arbitrary fixed epoch used only to bucket time into non-overlapping
-    // periods for WEEKLY_TIME (period length varies: 7/28/84/365 days per
-    // master config) — not tied to calendar week/month boundaries. Swap
-    // this for real ISO week/month/quarter alignment if the business needs
-    // periods to match calendar weeks specifically rather than rolling
-    // N-day buckets from a fixed start point.
+
+    private BigDecimal resolveEffectiveFrequencyQuantity(QualityTestMaster master, String contractId) {
+        return applicabilityRepo.findByContractIdAndQualityTestMasterIdAndActiveTrue(contractId, master.getId())
+                .map(QualityTestApplicability::getFrequencyOverrideValue)
+                .filter(v -> v != null)
+                .orElse(master.getFrequencyQuantity());
+    }
+
+    private String resolveEffectiveFrequencyUnit(QualityTestMaster master, String contractId) {
+        return applicabilityRepo.findByContractIdAndQualityTestMasterIdAndActiveTrue(contractId, master.getId())
+                .map(QualityTestApplicability::getFrequencyOverrideUnit)
+                .filter(u -> u != null && !u.isBlank())
+                .orElse(master.getFrequencyUnit());
+    }
+
+
+    private String resolveContractorEmailForContract(String contractId) {
+        if (contractId == null || contractId.isBlank()) return null;
+        List<String> emails = jdbcTemplate.query(
+                "SELECT u.email_id FROM contract c "
+                        + "JOIN contractor co ON co.contractor_id = c.contractor_id_fk "
+                        + "JOIN \"user\" u ON co.contractor_name = u.user_name "
+                        + "WHERE c.contract_id = ?",
+                (rs, rowNum) -> rs.getString("email_id"), contractId);
+        return emails.isEmpty() ? null : emails.get(0);
+    }
+
+    private void notifyNewObligations(List<TestObligation> created) {
+        for (TestObligation o : created) {
+            NotificationContext context = NotificationContext.builder()
+                    .testName(o.getTestName())
+                    .materialName(o.getMaterialName())
+                    .projectId(o.getProjectId())
+                    .contractId(o.getContractId())
+                    .batchLotNo(o.getBatchLotNo())
+                    .build();
+            notificationService.notifyNewTestObligation(
+                    resolveContractorEmailForContract(o.getContractId()), o.getObligationCode(), context);
+        }
+    }
+
+
     private static final LocalDate PERIOD_EPOCH = LocalDate.of(2020, 1, 1);
 
     @Override
@@ -86,13 +122,12 @@ public class TestGenerationEngineServiceImpl implements TestGenerationEngineServ
                         master, projectId, sectionId, contractId, materialCode, materialName,
                         sourceReferenceId, LocalDate.now()));
 
-                // LENGTH_BASED / AREA_BASED / PER_STRUCTURE are driven by Work
-                // Progress / Structure events, not Material Receipt — nothing
-                // to do here. AS_REQUIRED is manual-only by definition.
+
                 default -> { /* not applicable to a Material Receipt event */ }
             }
         }
 
+        notifyNewObligations(created);
         return created;
     }
 
@@ -115,6 +150,7 @@ public class TestGenerationEngineServiceImpl implements TestGenerationEngineServ
                         TestObligationSource.WORK_PROGRESS));
             }
         }
+        notifyNewObligations(created);
         return created;
     }
 
@@ -138,50 +174,43 @@ public class TestGenerationEngineServiceImpl implements TestGenerationEngineServ
                         "Per Structure", structureKey, structureKey, null)));
             }
         }
+        notifyNewObligations(created);
         return created;
     }
 
     @Override
     @Transactional
     public List<TestObligation> generateDueWeeklyObligations(LocalDate asOf) {
-        // NOTE: without a real "which contracts/materials are currently
-        // active" source to iterate, this can't yet scan the whole system —
-        // it needs a caller that knows which (contractId, materialCode)
-        // combinations to check. Left as a documented gap rather than
-        // guessing at a query that might silently miss real contracts.
+
         return new ArrayList<>();
     }
 
-    // ------------------------------------------------------------------
-    // Shared rule implementations
-    // ------------------------------------------------------------------
 
-    /**
-     * QUANTITY_BASED / LENGTH_BASED / AREA_BASED all follow the same math:
-     * take whatever's already covered by existing obligations, subtract
-     * from the new cumulative total, and create one obligation per
-     * frequencyQuantity-sized chunk of the uncovered remainder — including
-     * a final partial chunk if the remainder doesn't divide evenly. Matches
-     * the spec's own worked example: 13,000 Cum cumulative at 1/5,000 Cum
-     * produces three obligations (0–5,000, 5,000–10,000, 10,000–13,000),
-     * the last one partial.
-     */
     private List<TestObligation> generateQuantityBased(
             QualityTestMaster master, String projectId, Long sectionId, String contractId,
             String materialCode, String materialLabel, String batchLotNo,
             BigDecimal cumulativeTotal, Long sourceReferenceId, TestObligationSource source) {
 
         List<TestObligation> created = new ArrayList<>();
-        if (cumulativeTotal == null || master.getFrequencyQuantity() == null
-                || master.getFrequencyQuantity().signum() <= 0) {
+        BigDecimal effectiveFrequencyQuantity = resolveEffectiveFrequencyQuantity(master, contractId);
+        if (cumulativeTotal == null || effectiveFrequencyQuantity == null
+                || effectiveFrequencyQuantity.signum() <= 0) {
+            return created;
+        }
+
+
+        if (sourceReferenceId != null
+                && testObligationrepo.existsByQualityTestMasterIdAndSourceReferenceIdAndGeneratedFrom(
+                        master.getId(), sourceReferenceId, source)) {
             return created;
         }
 
         BigDecimal alreadyCovered = testObligationrepo.sumCoveredQuantity(master.getId(), contractId);
         if (alreadyCovered == null) alreadyCovered = BigDecimal.ZERO;
 
-        BigDecimal chunk = master.getFrequencyQuantity();
-        String unit = master.getFrequencyUnit() != null ? master.getFrequencyUnit() : "";
+        BigDecimal chunk = effectiveFrequencyQuantity;
+        String unit = resolveEffectiveFrequencyUnit(master, contractId);
+        unit = unit != null ? unit : "";
 
         while (alreadyCovered.compareTo(cumulativeTotal) < 0) {
             BigDecimal from = alreadyCovered;

@@ -32,5 +32,11 @@ public interface QualityTestRegisterService {
 
     com.swr.swrbackend.entity.TestObligationAttachment attachFile(Long obligationId, String fileName, String filePath, Long fileSizeKb, String uploadedBy);
 
+
+    com.swr.swrbackend.entity.TestObligationAttachment attachFile(Long obligationId, String fileName, String filePath,
+            Long fileSizeKb, String uploadedBy, java.math.BigDecimal latitude, java.math.BigDecimal longitude,
+            java.time.LocalDateTime capturedAt);
+
+
     String deleteAttachment(Long obligationId, Long attachmentId);
 }

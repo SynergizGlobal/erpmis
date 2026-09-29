@@ -18,4 +18,6 @@ public interface NcrObservationRepository extends JpaRepository<NcrObservation, 
     List<NcrObservation> findByContractIdAndStatus(String contractId, NcrStatus status);
 
     List<NcrObservation> findByContractId(String contractId);
+
+    List<NcrObservation> findByStatusInAndTargetClosureDateIsNotNull(List<NcrStatus> statuses);
 }

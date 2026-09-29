@@ -14,7 +14,7 @@ export default function useIdleLogout(timeoutMinutes = 15, isActive = true) {
 
     const handleIdle = () => {
       localStorage.clear();
-      navigate('/swrpmis/login', { replace: true });
+      navigate('/login', { replace: true });
     };
 
     const resetTimer = () => {

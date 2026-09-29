@@ -15,9 +15,11 @@ import com.swr.swrbackend.repo.TestObligationSpecifications;
 import com.swr.swrbackend.service.QualityTestRegisterService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,16 +43,33 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
 	private final NcrAttachmentRepository ncrAttachmentrepo;
 	private final QualityNotificationService notificationService;
 	private final IUserService userService;
+	private final JdbcTemplate jdbcTemplate;
 
-    /**
-     * Resolves a business user code (e.g. "PMIS_CO_001") to their email
-     * address via the real IUserService.findById(userId). Returns null
-     * (notification silently skipped) if the user isn't found or has no
-     * email on file, rather than throwing and breaking the calling action.
-     *
-     * NOTE: assumes the User entity's email accessor is getEmail() — if
-     * that's not the real getter name, this is a one-line fix.
-     */
+
+    private String resolveEngineerEmailForContract(String contractId) {
+        if (contractId == null || contractId.isBlank()) return null;
+        try {
+            String dyHodUserId = jdbcTemplate.queryForObject(
+                    "SELECT dy_hod_user_id_fk FROM contract WHERE contract_id = ?",
+                    String.class, contractId);
+            return resolveEmail(dyHodUserId);
+        } catch (EmptyResultDataAccessException e) {
+            return null;
+        }
+    }
+
+
+    private String resolveContractorEmailForContract(String contractId) {
+        if (contractId == null || contractId.isBlank()) return null;
+        List<String> emails = jdbcTemplate.query(
+                "SELECT u.email_id FROM contract c "
+                        + "JOIN contractor co ON co.contractor_id = c.contractor_id_fk "
+                        + "JOIN \"user\" u ON co.contractor_name = u.user_name "
+                        + "WHERE c.contract_id = ?",
+                (rs, rowNum) -> rs.getString("email_id"), contractId);
+        return emails.isEmpty() ? null : emails.get(0);
+    }
+
     private String resolveEmail(String userCode) {
         if (userCode == null || userCode.isBlank()) return null;
         return userService.findById(userCode)
@@ -153,8 +172,7 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
                         .build())
                 .collect(Collectors.toList());
 
-        // Engineer's uploaded document from Raise NCR (if any) — lives on the
-        // linked NcrObservation's attachments, not on this TestObligation.
+
         List<TestObligationDetailDTO.AttachmentDTO> engineerReviewAttachments = o.getNcrObservationId() != null
                 ? ncrAttachmentrepo.findByNcrObservationId(o.getNcrObservationId()).stream()
                         .map(a -> TestObligationDetailDTO.AttachmentDTO.builder()
@@ -223,7 +241,19 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
                 .engineerStatus(EngineerStatus.PENDING)
                 .build();
 
-        return testObligationrepo.save(obligation);
+        TestObligation saved = testObligationrepo.save(obligation);
+
+        NotificationContext notifyContext = NotificationContext.builder()
+                .testName(saved.getTestName())
+                .materialName(saved.getMaterialName())
+                .projectId(saved.getProjectId())
+                .contractId(saved.getContractId())
+                .batchLotNo(saved.getBatchLotNo())
+                .build();
+        notificationService.notifyNewTestObligation(
+                resolveContractorEmailForContract(saved.getContractId()), saved.getObligationCode(), notifyContext);
+
+        return saved;
     }
 
     @Override
@@ -256,6 +286,16 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
                 attachFile(saved.getId(), fileName, path, null, request.getSubmittedBy());
             }
         }
+
+        NotificationContext notifyContext = NotificationContext.builder()
+                .testName(saved.getTestName())
+                .materialName(saved.getMaterialName())
+                .projectId(saved.getProjectId())
+                .contractId(saved.getContractId())
+                .batchLotNo(saved.getBatchLotNo())
+                .build();
+        notificationService.notifyTestSubmitted(
+                resolveEngineerEmailForContract(saved.getContractId()), saved.getObligationCode(), notifyContext);
 
         return saved;
     }
@@ -305,11 +345,19 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
                     throw new IllegalArgumentException("Applicable Requirement is mandatory for an NCR.");
                 }
 
+                Severity ncrSeverity = request.getSeverity() != null
+                        ? Severity.valueOf(request.getSeverity().toUpperCase()) : Severity.MODERATE;
+                if (ncrType == NcrType.OBSERVATION
+                        && ncrSeverity != Severity.MODERATE && ncrSeverity != Severity.MINOR) {
+                    throw new IllegalArgumentException(
+                            "An Observation can only be Moderate or Minor severity (got " + ncrSeverity + "). "
+                                    + "Critical/Major severity requires raising it as an NCR instead.");
+                }
+
                 NcrObservation ncr = NcrObservation.builder()
                         .ncrCode("NCR-" + java.time.Year.now() + "-" + UUID.randomUUID().toString().substring(0, 5).toUpperCase())
                         .ncrType(ncrType)
-                        .severity(request.getSeverity() != null
-                                ? Severity.valueOf(request.getSeverity().toUpperCase()) : Severity.MODERATE)
+                        .severity(ncrSeverity)
                         .description(request.getNcrDescription() != null ? request.getNcrDescription() : request.getReviewComments())
                         .applicableRequirement(request.getApplicableRequirement())
                         .projectId(obligation.getProjectId())
@@ -330,6 +378,11 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
 
                 notificationService.notifyNcrRaised(
                         resolveEmail(savedNcr.getResponsibleContractorId()),
+                        savedNcr.getNcrCode(),
+                        savedNcr.getDescription(),
+                        notifyContext);
+                notificationService.notifyNcrRaisedToEngineer(
+                        resolveEngineerEmailForContract(savedNcr.getContractId()),
                         savedNcr.getNcrCode(),
                         savedNcr.getDescription(),
                         notifyContext);
@@ -368,6 +421,14 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
     @Override
     @Transactional
     public TestObligationAttachment attachFile(Long obligationId, String fileName, String filePath, Long fileSizeKb, String uploadedBy) {
+        return attachFile(obligationId, fileName, filePath, fileSizeKb, uploadedBy, null, null, null);
+    }
+
+    @Override
+    @Transactional
+    public TestObligationAttachment attachFile(Long obligationId, String fileName, String filePath,
+            Long fileSizeKb, String uploadedBy, java.math.BigDecimal latitude, java.math.BigDecimal longitude,
+            java.time.LocalDateTime capturedAt) {
         getById(obligationId);
         TestObligationAttachment attachment = TestObligationAttachment.builder()
                 .testObligationId(obligationId)
@@ -375,6 +436,9 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
                 .filePath(filePath)
                 .fileSizeKb(fileSizeKb)
                 .uploadedBy(uploadedBy)
+                .latitude(latitude)
+                .longitude(longitude)
+                .capturedAt(capturedAt)
                 .build();
         return attachmentrepo.save(attachment);
     }
@@ -390,17 +454,7 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
             throw new IllegalArgumentException("Attachment does not belong to this test obligation.");
         }
 
-        // Per-attachment check, not per-obligation: an attachment uploaded
-        // BEFORE the engineer's last review action is locked history (e.g.
-        // from before a "Return for Correction"); one uploaded AFTER that
-        // review — i.e. during the current correction attempt — is still
-        // freely deletable until the next submit. If the obligation has
-        // never been reviewed at all (reviewDate is null), everything
-        // uploaded so far is fair game.
-        //
-        // ASSUMPTION: TestObligationAttachment has an uploadedAt timestamp
-        // (the column was confirmed renamed to uploaded_at earlier this
-        // session) — if the real getter name differs, this is a one-line fix.
+
         if (obligation.getReviewDate() != null && attachment.getUploadedAt() != null
                 && !attachment.getUploadedAt().isAfter(obligation.getReviewDate().atStartOfDay())) {
             throw new IllegalArgumentException(

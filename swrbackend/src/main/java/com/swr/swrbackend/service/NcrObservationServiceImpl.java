@@ -15,9 +15,11 @@ import com.swr.swrbackend.service.NcrObservationService;
 import com.swr.swrbackend.service.QualityTestRegisterService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +38,7 @@ public class NcrObservationServiceImpl implements NcrObservationService {
     private final com.swr.swrbackend.repo.NcrAttachmentRepository ncrAttachmentrepo;
     private final QualityNotificationService notificationService;
     private final IUserService userService;
+    private final JdbcTemplate jdbcTemplate;
 
     /** Same lookup as QualityTestRegisterServiceImpl — see its Javadoc for the getEmail() accessor-name assumption. */
     private String resolveEmail(String userCode) {
@@ -43,6 +46,19 @@ public class NcrObservationServiceImpl implements NcrObservationService {
         return userService.findById(userCode)
                 .map(com.swr.swrbackend.entity.User::getEmailId)
                 .orElse(null);
+    }
+
+    /** Same lookup as QualityTestRegisterServiceImpl.resolveEngineerEmailForContract — see its Javadoc. */
+    private String resolveEngineerEmailForContract(String contractId) {
+        if (contractId == null || contractId.isBlank()) return null;
+        try {
+            String dyHodUserId = jdbcTemplate.queryForObject(
+                    "SELECT dy_hod_user_id_fk FROM contract WHERE contract_id = ?",
+                    String.class, contractId);
+            return resolveEmail(dyHodUserId);
+        } catch (EmptyResultDataAccessException e) {
+            return null;
+        }
     }
 
     @Override
@@ -99,17 +115,27 @@ public class NcrObservationServiceImpl implements NcrObservationService {
             throw new IllegalArgumentException("Applicable Requirement is mandatory for an NCR.");
         }
 
+        Severity severity = Severity.valueOf(request.getSeverity().toUpperCase());
+        if (type == NcrType.OBSERVATION && severity != Severity.MODERATE && severity != Severity.MINOR) {
+            throw new IllegalArgumentException(
+                    "An Observation can only be Moderate or Minor severity (got " + severity + "). "
+                            + "Critical/Major severity requires raising it as an NCR instead.");
+        }
+
+
+        String sourceType = "INSPECTION".equalsIgnoreCase(request.getRaisedFrom()) ? "INSPECTION" : "MANUAL";
+
         NcrObservation ncr = NcrObservation.builder()
                 .ncrCode("NCR-" + java.time.Year.now() + "-" + UUID.randomUUID().toString().substring(0, 5).toUpperCase())
                 .ncrType(type)
-                .severity(Severity.valueOf(request.getSeverity().toUpperCase()))
+                .severity(severity)
                 .description(request.getDescription())
                 .applicableRequirement(request.getApplicableRequirement())
                 .projectId(request.getProjectId())
                 .sectionId(request.getSectionId())
                 .contractId(request.getContractId())
                 .location(request.getLocation())
-                .sourceType("MANUAL")
+                .sourceType(sourceType)
                 .raisedBy(request.getRaisedBy())
                 .raisedDate(request.getRaisedDate())
                 .responsibleContractorId(request.getResponsibleContractorId())
@@ -121,6 +147,8 @@ public class NcrObservationServiceImpl implements NcrObservationService {
         NcrObservation saved = ncrObservationrepo.save(ncr);
         notificationService.notifyNcrRaised(
                 resolveEmail(saved.getResponsibleContractorId()), saved.getNcrCode(), saved.getDescription(), buildContext(saved));
+        notificationService.notifyNcrRaisedToEngineer(
+                resolveEngineerEmailForContract(saved.getContractId()), saved.getNcrCode(), saved.getDescription(), buildContext(saved));
         return saved;
     }
 
@@ -132,9 +160,6 @@ public class NcrObservationServiceImpl implements NcrObservationService {
         ncr.setSubmittedBy(submittedBy);
         ncr.setSubmittedOn(LocalDateTime.now());
         ncr.setStatus(NcrStatus.ACTION_SUBMITTED);
-        // evidencePath is persisted as an NcrAttachment by the controller's upload endpoint,
-        // which is called ahead of this submit — kept here as a no-op parameter for callers
-        // that still pass a single path directly.
         NcrObservation saved = ncrObservationrepo.save(ncr);
         notificationService.notifyCorrectiveActionSubmitted(resolveEmail(ncr.getRaisedBy()), ncr.getNcrCode(), buildContext(ncr));
         return saved;
@@ -150,14 +175,8 @@ public class NcrObservationServiceImpl implements NcrObservationService {
 
         if (approved) {
             ncr.setStatus(NcrStatus.CLOSED);
-            // Per spec: "Do not overwrite an original failed/non-conforming
-            // test after NCR is raised" and "original failed test remains
-            // unchanged" — closing the NCR does NOT touch the original
-            // TestObligation's status at all. Only the separate retest
-            // obligation (created via createRetest, reviewed independently)
-            // ever carries an Approved outcome.
+
         } else {
-            // "Return for Further Action" — engineer remarks are mandatory here.
             if (verificationRemarks == null || verificationRemarks.isBlank()) {
                 throw new IllegalArgumentException("Verification remarks are mandatory when returning for further action.");
             }
@@ -180,7 +199,6 @@ public class NcrObservationServiceImpl implements NcrObservationService {
         return saved;
     }
 
-    /** Enriches the notification email with real Test/Material/Project/Contract details, pulling from the linked TestObligation when one exists. */
     private NotificationContext buildContext(NcrObservation ncr) {
         NotificationContext.NotificationContextBuilder builder = NotificationContext.builder()
                 .projectId(ncr.getProjectId())
@@ -197,6 +215,14 @@ public class NcrObservationServiceImpl implements NcrObservationService {
     @Override
     @Transactional
     public com.swr.swrbackend.entity.NcrAttachment attachFile(Long ncrId, String attachmentStage, String fileName, String filePath, Long fileSizeKb, String uploadedBy) {
+        return attachFile(ncrId, attachmentStage, fileName, filePath, fileSizeKb, uploadedBy, null, null, null);
+    }
+
+    @Override
+    @Transactional
+    public com.swr.swrbackend.entity.NcrAttachment attachFile(Long ncrId, String attachmentStage, String fileName, String filePath,
+            Long fileSizeKb, String uploadedBy, java.math.BigDecimal latitude, java.math.BigDecimal longitude,
+            java.time.LocalDateTime capturedAt) {
         // Validate the NCR exists before linking the attachment to it.
         getById(ncrId);
         com.swr.swrbackend.entity.NcrAttachment attachment = com.swr.swrbackend.entity.NcrAttachment.builder()
@@ -206,6 +232,9 @@ public class NcrObservationServiceImpl implements NcrObservationService {
                 .filePath(filePath)
                 .fileSizeKb(fileSizeKb)
                 .uploadedBy(uploadedBy)
+                .latitude(latitude)
+                .longitude(longitude)
+                .capturedAt(capturedAt)
                 .build();
         return ncrAttachmentrepo.save(attachment);
     }
