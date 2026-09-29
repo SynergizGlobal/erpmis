@@ -38,6 +38,7 @@ export default function DesignDrawingForm() {
 		setValue,
 		watch,
 		reset,
+		getValues,
 		formState: { errors },
 	} = useForm({
 		defaultValues: {
@@ -363,9 +364,6 @@ export default function DesignDrawingForm() {
 
 		reset(values);
 
-		if (d.drawing_type_fk) {
-		    fetchApprovalMatrixForDrawingType(d.drawing_type_fk);
-		}
 
 		// Revision Table
 		if (Array.isArray(d.designRevisions) && d.designRevisions.length > 0) {
@@ -404,6 +402,11 @@ export default function DesignDrawingForm() {
 			    uploadFileNames: s.upload_file || "",
 			}));
 		    replaceDrawingStatus(cleanedStatus);
+			if (d.drawing_type_fk) {
+					    fetchApprovalMatrixForDrawingType(d.drawing_type_fk).then(matrix => {
+					        if (cleanedStatus.length) loadOrganizations(cleanedStatus.length - 1, cleanedStatus, matrix);
+					    });
+					}
 
 		    cleanedStatus.forEach((row, index) => {
 		        // Seed the Organisation dropdown with the stored value so it renders immediately,
@@ -783,7 +786,7 @@ export default function DesignDrawingForm() {
 	
 	const fetchApprovalMatrixForDrawingType = async (drawingTypeOverride) => {
 	    const drawingType = drawingTypeOverride || watch("drawing_type_fk")?.value;
-	    if (!drawingType) return;
+	    if (!drawingType) return [];                     // was: return;
 	    try {
 	        const res = await api.get(`/design/getOrganizationsByDrawingType`, {
 	            params: { drawingType, stage: "Review", designId: designId || "" }
@@ -799,90 +802,140 @@ export default function DesignDrawingForm() {
 	            0
 	        );
 	        setMaxApprovalOrder(currentMax);
+	        return rawList;                                // add this line
 	    } catch (e) {
 	        console.log("fetchApprovalMatrixForDrawingType error", e);
+	        return [];                                      // add this line
 	    }
 	};
+	
+	const resetDrawingStatusForNewDrawingType = () => {
+	    replaceDrawingStatus([{
+	        drawing_nos: "",
+	        stage_fks: "",
+	        submitted_by_authority: "",
+	        submitted_by_department: "",
+	        submitted_by_official: "",
+	        submitted_to_authority: "",
+	        submitted_to_department: "",
+	        submitted_to_official: "",
+	        submssion_purposes: "",
+	        correspondence: "",
+	        submitted_dates: "",
+	        remarkss: "",
+	        uploadFileNames: "",
+	        latest: false,
+	    }]);
+	    setSubmittedByOrganizations({});
+	    setSubmittedToOrganizations({});
+	    setSubmittedByDepartments({});
+	    setSubmittedToDepartments({});
+	    setSubmittedByOfficials({});
+	    setSubmittedToOfficials({});
+	    setDuplicateDrawingNoIndexes(new Set());
+	};
+	const isApprovedApproval = (r) => r?.stage_fks === "Approval" && r?.submssion_purposes === "Approved";
 
-	const loadOrganizations = async (rowIndex) => {
-	    const drawingType = watch("drawing_type_fk")?.value;
-	    const stage = watch(`drawingStatusFields.${rowIndex}.stage_fks`);
+	const getCycleForRow = (rows, rowIndex) => {
+	    let cycle = 1;
+	    for (let i = 0; i < rowIndex; i++) if (isApprovedApproval(rows[i])) cycle++;
+	    return cycle;
+	};
 
-	    if (!drawingType || !stage) return;
+	const getAllowedStages = (rows, index) => {
+	    // Both Review and Approval are always selectable — no forced restriction.
+	    return stageOptions;
+	};
 
-	    try {
-	        const res = await api.get(`/design/getOrganizationsByDrawingType`, {
-	            params: { drawingType, stage, designId: designId || "" }
-	        });
+	const buildOrgOptions = (rows, rowIndex, matrix) => {
+	    const stage = rows[rowIndex]?.stage_fks;
+	    if (!stage || !matrix?.length) return { by: [], to: [] };
 
-	        const rawList = Array.isArray(res.data)
-	            ? res.data
-	            : (res.data && Array.isArray(res.data.data)) ? res.data.data
-	            : (res.data && Array.isArray(res.data.content)) ? res.data.content
-	            : (res.data ? [res.data] : []);
+	    const cycle = getCycleForRow(rows, rowIndex);
+	    const find = (o) => matrix.find(m => parseInt(m.approvalOrder, 10) === o);
+	    const opt = (m) => m ? { value: m.approvalAuthority, label: m.approvalAuthority } : null;
+	    const contractor = { value: "Contractor", label: "Contractor" };
+	    const current = opt(find(cycle));
+	    const previous = cycle > 1 ? opt(find(cycle - 1)) : null;
+	    const next = opt(find(cycle + 1));
 
-	        const currentMax = rawList.reduce(
-	            (max, item) => Math.max(max, parseInt(item.approvalOrder, 10) || 0),
-	            0
-	        );
-			setApprovalMatrixList(rawList);
-	        setMaxApprovalOrder(currentMax);
+	    let by = [], to = [];
+	    if (stage === "Review") {
+	        if (rowIndex === 0) { by = [contractor]; to = [current]; }
+	        else { by = [current, contractor]; to = [current, previous, contractor]; }
+	    } else { // Approval
+	        by = [current];
+	        to = [current, next, contractor];
+	    }
 
-	        const currentOrder = rowIndex;
-	        const findByOrder = (order) =>
-	            rawList.find(item => parseInt(item.approvalOrder, 10) === order);
-	        const toOpt = (item) => ({ value: item.approvalAuthority, label: item.approvalAuthority });
-	        const contractorOpt = { value: "Contractor", label: "Contractor" };
+		// keep the saved value visible (edit mode)
+		const norm = (v) => String(v || "").trim().toLowerCase();
+		const savedBy = rows[rowIndex]?.submitted_by_authority;
+		const savedTo = rows[rowIndex]?.submitted_to_authority;
+		if (savedBy && !by.some(o => norm(o?.value) === norm(savedBy))) by.push({ value: savedBy, label: savedBy });
+		if (savedTo && !to.some(o => norm(o?.value) === norm(savedTo))) to.push({ value: savedTo, label: savedTo });
 
-	        let byOrgs = [];
-	        let toOrgs = [];
+		const clean = (arr) => {
+		    const seen = new Set();
+		    return arr.filter(o => {
+		        if (!o) return false;
+		        const key = norm(o.value);
+		        if (seen.has(key)) return false;
+		        seen.add(key);
+		        return true;
+		    });
+		};
+		return { by: clean(by), to: clean(to) };
+	};
 
-	        if (stage === "Review") {
-	            if (currentOrder === 0) {
-	                // Row 0: By = Contractor ONLY, To = rank 1 ONLY
-	                byOrgs = [contractorOpt];
-	                const rank1 = findByOrder(1);
-	                if (rank1) toOrgs = [toOpt(rank1)];
-	            } else {
-	                const reviewRatingOrder = Math.floor((currentOrder + 1) / 2);
-	                const current = findByOrder(reviewRatingOrder);
-	                const previous = reviewRatingOrder > 1 ? findByOrder(reviewRatingOrder - 1) : null;
+	// synchronous now: no API call per stage change
+	const loadOrganizations = (rowIndex, rows, matrix) => {
+	    const { by, to } = buildOrgOptions(rows, rowIndex, matrix);
+	    setSubmittedByOrganizations(prev => ({ ...prev, [rowIndex]: by }));
+	    setSubmittedToOrganizations(prev => ({ ...prev, [rowIndex]: to }));
+	};
 
-	                if (current) byOrgs.push(toOpt(current));
-	                byOrgs.push(contractorOpt);
+	const maxRealOrder = approvalMatrixList.reduce(
+	    (max, item) => Math.max(max, parseInt(item.approvalOrder, 10) || 0), 0);
 
-	                if (current) toOrgs.push(toOpt(current));
-	                if (previous) toOrgs.push(toOpt(previous));
-	                toOrgs.push(contractorOpt);
-	            }
-	        } else if (stage === "Approval") {
-	            const approvalRatingOrder = currentOrder / 2;
-	            const previous = findByOrder(approvalRatingOrder);
-	            const next = findByOrder(approvalRatingOrder + 1);
+	const finalApprovalReached = maxRealOrder > 0 && allStatusRows.some(
+	    (r, i) => isApprovedApproval(r) && getCycleForRow(allStatusRows, i) === maxRealOrder
+	);
 
-	            if (previous) byOrgs.push(toOpt(previous));
-	            if (previous) toOrgs.push(toOpt(previous));
-	            if (next) toOrgs.push(toOpt(next));
-	            toOrgs.push(contractorOpt);
+	const lastIndex = drawingStatusFields.length - 1;
+
+	const blankStatusRow = () => ({
+	    drawing_nos: "", stage_fks: "",
+	    submitted_by_authority: "", submitted_by_department: "", submitted_by_official: "",
+	    submitted_to_authority: "", submitted_to_department: "", submitted_to_official: "",
+	    submssion_purposes: "", correspondence: "", submitted_dates: "",
+	    remarkss: "", uploadFileNames: "", latest: false, isNew: true,
+	});
+
+	const addNextStatusRow = () => {
+	    const rows = getValues("drawingStatusFields") || [];
+	    const last = rows[rows.length - 1];
+	    if (last) {
+	        if (!String(last.drawing_nos || "").trim() || !last.stage_fks ||
+	            !last.submitted_by_authority || !last.submitted_to_authority || !last.submssion_purposes) {
+	            alert("Please complete the current row (Drawing No, Stage, Submitted By/To Organisation, Purpose) before adding the next one.");
+	            return;
 	        }
-
-	        const currentBy = watch(`drawingStatusFields.${rowIndex}.submitted_by_authority`);
-	        const currentTo = watch(`drawingStatusFields.${rowIndex}.submitted_to_authority`);
-	        if (currentBy && !byOrgs.some(o => o.value === currentBy)) byOrgs.push({ value: currentBy, label: currentBy });
-	        if (currentTo && !toOrgs.some(o => o.value === currentTo)) toOrgs.push({ value: currentTo, label: currentTo });
-
-	        const dedupe = (arr) => {
-	            const seen = new Set();
-	            return arr.filter(o => (seen.has(o.value) ? false : seen.add(o.value)));
-	        };
-
-	        setSubmittedByOrganizations(prev => ({ ...prev, [rowIndex]: dedupe(byOrgs) }));
-	        setSubmittedToOrganizations(prev => ({ ...prev, [rowIndex]: dedupe(toOrgs) }));
-	    } catch (e) {
-	        console.log("API call FAILED:", e);
+	        if (last.stage_fks === "Approval" && last.submssion_purposes !== "Approved") {
+	            alert("For Approval stage, Purpose of Submission must be 'Approved'. Otherwise change the Stage to Review.");
+	            return;
+	        }
 	    }
+	    appendDrawingStatus(blankStatusRow());
+	};
+	
+	const clearRowCaches = (index) => {
+	    [setSubmittedByOrganizations, setSubmittedToOrganizations, setSubmittedByDepartments,
+	     setSubmittedToDepartments, setSubmittedByOfficials, setSubmittedToOfficials]
+	        .forEach(setter => setter(prev => { const n = { ...prev }; delete n[index]; return n; }));
 	};
 
+	
 	const loadDepartments = async (authority, rowIndex, type) => {
 	    if (!authority) return;
 	    const contractId = watch("contract_id_fk")?.value || "";
@@ -926,7 +979,7 @@ export default function DesignDrawingForm() {
 	    }
 	};
 	
-	const maxRealOrder = approvalMatrixList.reduce(
+	/*const maxRealOrder = approvalMatrixList.reduce(
 	    (max, item) => Math.max(max, parseInt(item.approvalOrder, 10) || 0),
 	    0
 	);
@@ -939,6 +992,86 @@ export default function DesignDrawingForm() {
 	    const authObj = approvalMatrixList.find(a => a.approvalAuthority === toAuth);
 	    return authObj && parseInt(authObj.approvalOrder, 10) === maxRealOrder;
 	});
+	
+	const loadOrganizations = async (rowIndex) => {
+		    const drawingType = watch("drawing_type_fk")?.value;
+		    const stage = watch(`drawingStatusFields.${rowIndex}.stage_fks`);
+
+		    if (!drawingType || !stage) return;
+
+		    try {
+		        const res = await api.get(`/design/getOrganizationsByDrawingType`, {
+		            params: { drawingType, stage, designId: designId || "" }
+		        });
+
+		        const rawList = Array.isArray(res.data)
+		            ? res.data
+		            : (res.data && Array.isArray(res.data.data)) ? res.data.data
+		            : (res.data && Array.isArray(res.data.content)) ? res.data.content
+		            : (res.data ? [res.data] : []);
+
+		        const currentMax = rawList.reduce(
+		            (max, item) => Math.max(max, parseInt(item.approvalOrder, 10) || 0),
+		            0
+		        );
+				setApprovalMatrixList(rawList);
+		        setMaxApprovalOrder(currentMax);
+
+		        const currentOrder = rowIndex;
+		        const findByOrder = (order) =>
+		            rawList.find(item => parseInt(item.approvalOrder, 10) === order);
+		        const toOpt = (item) => ({ value: item.approvalAuthority, label: item.approvalAuthority });
+		        const contractorOpt = { value: "Contractor", label: "Contractor" };
+
+		        let byOrgs = [];
+		        let toOrgs = [];
+
+		        if (stage === "Review") {
+		            if (currentOrder === 0) {
+		                // Row 0: By = Contractor ONLY, To = rank 1 ONLY
+		                byOrgs = [contractorOpt];
+		                const rank1 = findByOrder(1);
+		                if (rank1) toOrgs = [toOpt(rank1)];
+		            } else {
+		                const reviewRatingOrder = Math.floor((currentOrder + 1) / 2);
+		                const current = findByOrder(reviewRatingOrder);
+		                const previous = reviewRatingOrder > 1 ? findByOrder(reviewRatingOrder - 1) : null;
+
+		                if (current) byOrgs.push(toOpt(current));
+		                byOrgs.push(contractorOpt);
+
+		                if (current) toOrgs.push(toOpt(current));
+		                if (previous) toOrgs.push(toOpt(previous));
+		                toOrgs.push(contractorOpt);
+		            }
+		        } else if (stage === "Approval") {
+		            const approvalRatingOrder = currentOrder / 2;
+		            const previous = findByOrder(approvalRatingOrder);
+		            const next = findByOrder(approvalRatingOrder + 1);
+
+		            if (previous) byOrgs.push(toOpt(previous));
+		            if (previous) toOrgs.push(toOpt(previous));
+		            if (next) toOrgs.push(toOpt(next));
+		            toOrgs.push(contractorOpt);
+		        }
+
+		        const currentBy = watch(`drawingStatusFields.${rowIndex}.submitted_by_authority`);
+		        const currentTo = watch(`drawingStatusFields.${rowIndex}.submitted_to_authority`);
+		        if (currentBy && !byOrgs.some(o => o.value === currentBy)) byOrgs.push({ value: currentBy, label: currentBy });
+		        if (currentTo && !toOrgs.some(o => o.value === currentTo)) toOrgs.push({ value: currentTo, label: currentTo });
+
+		        const dedupe = (arr) => {
+		            const seen = new Set();
+		            return arr.filter(o => (seen.has(o.value) ? false : seen.add(o.value)));
+		        };
+
+		        setSubmittedByOrganizations(prev => ({ ...prev, [rowIndex]: dedupe(byOrgs) }));
+		        setSubmittedToOrganizations(prev => ({ ...prev, [rowIndex]: dedupe(toOrgs) }));
+		    } catch (e) {
+		        console.log("API call FAILED:", e);
+		    }
+		};
+*/
 	
 	const canAddNextStatusRow = () => {
 	    const rNo = drawingStatusFields.length;
@@ -1284,10 +1417,24 @@ export default function DesignDrawingForm() {
 								            classNamePrefix="react-select"
 								            placeholder="Select Value"
 								            isSearchable
-								            onChange={(selected) => {
-								                field.onChange(selected);
-								                fetchApprovalMatrixForDrawingType(selected?.value || "");
-								            }}
+											onChange={(selected) => {
+											    const hasExistingData = drawingStatusFields.some(f =>
+											        String(f?.drawing_nos || "").trim() ||
+											        String(f?.submitted_by_authority || "").trim() ||
+											        String(f?.submitted_to_authority || "").trim()
+											    );
+
+											    if (hasExistingData) {
+											        const confirmed = window.confirm(
+											            "Changing Drawing Type will clear the current Drawing Status rows, since they're tied to the previous Drawing Type's approval order. Continue?"
+											        );
+											        if (!confirmed) return;
+											    }
+
+											    field.onChange(selected);
+											    fetchApprovalMatrixForDrawingType(selected?.value || "");
+											    resetDrawingStatusForNewDrawingType();
+											}}
 								        />
 								    )}
 								/>
@@ -1408,7 +1555,11 @@ export default function DesignDrawingForm() {
 										{drawingStatusFields.length > 0 ? (
 											drawingStatusFields.map((item, index) => (
 											    (showLatestOnly && !allStatusRows[index]?.latest) ? null : (
-											    <tr key={item.id}>
+													<tr
+														key={item.id}
+														style={index !== lastIndex ? { pointerEvents: "none", opacity: 0.6, backgroundColor: "#f1f1f1" } : undefined}
+														onKeyDownCapture={index !== lastIndex ? (e) => { if (e.key !== "Tab") e.preventDefault(); } : undefined}
+													>
 													{/* Stage */}
 													<td>
 													    <input
@@ -1431,20 +1582,22 @@ export default function DesignDrawingForm() {
 													<select
 														{...register(`drawingStatusFields.${index}.stage_fks`)}
 														className="form-control"
-														defaultValue={item.stage_fks || ""}
-														onChange={(e) => {
-														    const val = e.target.value;
-														    setValue(`drawingStatusFields.${index}.stage_fks`, val);
-														    setValue(`drawingStatusFields.${index}.submitted_by_authority`, "");
-														    setValue(`drawingStatusFields.${index}.submitted_by_department`, "");
-														    setValue(`drawingStatusFields.${index}.submitted_by_official`, "");
-														    setValue(`drawingStatusFields.${index}.submitted_to_authority`, "");
-														    setValue(`drawingStatusFields.${index}.submitted_to_department`, "");
-														    setValue(`drawingStatusFields.${index}.submitted_to_official`, "");
-														    loadOrganizations(index);
-														}}													>
+														{...(index !== lastIndex ? { tabIndex: -1, style: { pointerEvents: "none", backgroundColor: "#f1f1f1" } } : {})}
+														onChange={async (e) => {
+															const val = e.target.value;
+															setValue(`drawingStatusFields.${index}.stage_fks`, val);
+															setValue(`drawingStatusFields.${index}.submitted_by_authority`, "");
+															setValue(`drawingStatusFields.${index}.submitted_by_department`, "");
+															setValue(`drawingStatusFields.${index}.submitted_by_official`, "");
+															setValue(`drawingStatusFields.${index}.submitted_to_authority`, "");
+															setValue(`drawingStatusFields.${index}.submitted_to_department`, "");
+															setValue(`drawingStatusFields.${index}.submitted_to_official`, "");
+															const matrix = approvalMatrixList.length ? approvalMatrixList : await fetchApprovalMatrixForDrawingType();
+															loadOrganizations(index, getValues("drawingStatusFields"), matrix || []);
+														}}
+													>
 														<option value="">Select</option>
-														{stageOptions.map(opt => (
+														{getAllowedStages(allStatusRows, index).map(opt => (
 															<option key={opt.value} value={opt.value}>{opt.label}</option>
 														))}
 													</select>
@@ -1534,7 +1687,6 @@ export default function DesignDrawingForm() {
 													            setValue(`drawingStatusFields.${index}.submitted_to_authority`, value);
 													            setValue(`drawingStatusFields.${index}.submitted_to_official`, "");
 													            setValue(`drawingStatusFields.${index}.submitted_to_department`, "");
-													            loadOfficials(value, index, "TO");
 													            loadDepartments(value, index, "TO");
 													        }}
 													    >
@@ -1594,7 +1746,14 @@ export default function DesignDrawingForm() {
 													<select
 													    className="form-control"
 													    value={watch(`drawingStatusFields.${index}.submssion_purposes`) || ""}
-													    onChange={(e) => setValue(`drawingStatusFields.${index}.submssion_purposes`, e.target.value)}
+														onChange={(e) => {
+															const v = e.target.value;
+															if (allStatusRows[index]?.stage_fks === "Approval" && v !== "" && v !== "Approved") {
+																alert("For Approval stage, Purpose of Submission must be 'Approved'. Otherwise change the Stage to Review.");
+																return;
+															}
+															setValue(`drawingStatusFields.${index}.submssion_purposes`, v);
+														}}
 													>
 													    <option value="">Select</option>
 													    {submissionPurposeOptions.map(opt => (
@@ -1608,6 +1767,8 @@ export default function DesignDrawingForm() {
 													    <input
 													        type="text"
 													        className="form-control"
+															readOnly={index !== lastIndex}
+															{...(index !== lastIndex ? { tabIndex: -1, style: { pointerEvents: "none", backgroundColor: "#f1f1f1" } } : {})}
 													        value={watch(`drawingStatusFields.${index}.correspondence`) || ""}
 													        onChange={(e) => setValue(`drawingStatusFields.${index}.correspondence`, e.target.value)}
 													    />
@@ -1636,7 +1797,7 @@ export default function DesignDrawingForm() {
 													{/* Upload File */}
 													<td>
 														<div className={styles["file-upload-wrapper"]}>
-															<label htmlFor={`status-file-${index}`} className={styles["file-upload-label-icon"]}>
+															<label htmlFor={`status-file-${index}`} className={styles["file-upload-label-icon"]} style={{ display: index !== lastIndex ? "none" : undefined }}>
 																<RiAttachment2 size={20} style={{ marginRight: "6px" }} />
 															</label>
 
@@ -1675,7 +1836,7 @@ export default function DesignDrawingForm() {
 													</td>
 
 													{/* ✅ FIXED: Latest checkbox — uses both register + checked + custom onChange */}
-													<td className="text-center" style={{ width: "80px" }}>
+													<td className="text-center" style={{ width: "80px", pointerEvents: "auto" }}>
 													    <input
 													        type="checkbox"
 													        checked={!!allStatusRows[index]?.latest}
@@ -1698,32 +1859,20 @@ export default function DesignDrawingForm() {
 
 													{/* Remove */}
 													<td className="text-center d-flex align-center justify-content-center">
-														<button
-															type="button"
-															className="btn btn-outline-danger"
-															onClick={() => {
-																removeDrawingStatus(index);
-																if (drawingStatusFields.length === 1) {
-																	appendDrawingStatus({
-																		stage_fks: "",
-																		submitted_by_authority: "",
-																		submitted_by_department: "",
-																		submitted_by_official: "",
-																		submitted_to_authority: "",
-																		submitted_to_department: "",
-																		submitted_to_official: "",
-																		submssion_purposes: "",
-																		correspondence: "",
-																		submitted_dates: "",
-																		remarkss: "",
-																		uploadFileNames: "",
-																		latest: false,
-																	});
-																}
-															}}
-														>
-															<MdOutlineDeleteSweep size={26} />
-														</button>
+													<button
+														type="button"
+														className="btn btn-outline-danger"
+														style={{ display: (index === lastIndex && item.isNew) ? undefined : "none" }}
+														onClick={() => {
+															removeDrawingStatus(index);
+															clearRowCaches(index);
+															if (drawingStatusFields.length === 1) {
+																appendDrawingStatus(blankStatusRow());
+															}
+														}}
+													>
+														<MdOutlineDeleteSweep size={26} />
+													</button>
 													</td>
 												</tr>
 												)
@@ -1745,15 +1894,7 @@ export default function DesignDrawingForm() {
 							        <button
 							            type="button"
 							            className="btn-2 btn-green"
-							            onClick={() => {
-							                if (!canAddNextStatusRow()) return;
-							                appendDrawingStatus({
-							                    stage_fks: "", submitted_by_authority: "", submitted_by_department: "",
-							                    submitted_by_official: "", submitted_to_authority: "", submitted_to_department: "",
-							                    submitted_to_official: "", submssion_purposes: "", correspondence: "",
-							                    submitted_dates: "", remarkss: "", uploadFileNames: "", latest: false,
-							                });
-							            }}
+							            onClick={addNextStatusRow}
 							        >
 							            <BiListPlus size={20} />
 							        </button>

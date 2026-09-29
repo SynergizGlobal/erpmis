@@ -3047,20 +3047,21 @@ public class DesignRepository implements IDesignRepo {
 		public List<Design> getStructureTypesforDesign(Design obj) throws Exception {
 		    List<Design> objsList = null;
 		    try {
-		        String qry = "select distinct structure_type_fk from structure where 0=0 ";
-		        System.out.println("DEBUG contract_id_fk received: [" + obj.getContract_id_fk() + "]");
-		        int arrSize = 0;
-		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
-		            qry = qry + " and contract_id_fk = ? ";
-		            arrSize++;
-		        }
-		        Object[] pValues = new Object[arrSize];
+		        String qry = "SELECT DISTINCT s.structure_type_fk " +
+		                     "FROM p6_activities p " +
+		                     "INNER JOIN structure s ON s.structure_id = p.structure_id_fk " +
+		                     "WHERE s.structure_type_fk IS NOT NULL ";
 
-		        int i = 0;
-		        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
-		            pValues[i++] = obj.getContract_id_fk();
+		        List<Object> params = new ArrayList<>();
+
+		        if (obj != null && !StringUtils.isEmpty(obj.getContract_id_fk())) {
+		            qry += " AND p.contract_id_fk = ? ";
+		            params.add(obj.getContract_id_fk());
 		        }
-		        objsList = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<Design>(Design.class));
+
+		        qry += " ORDER BY s.structure_type_fk";
+
+		        objsList = jdbcTemplate.query(qry, params.toArray(), new BeanPropertyRowMapper<Design>(Design.class));
 		    } catch (Exception e) {
 		        throw new Exception(e);
 		    }
