@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.LandAcquisition;
+import com.swr.swrbackend.DTO.OrganizationDTO;
 import com.swr.swrbackend.DTO.RandRMain;
 import com.swr.swrbackend.DTO.RfiPermissionDTO;
 //import com.swr.swrbackend.DTO.RfiPermissionDTO;
@@ -13,7 +14,6 @@ import com.swr.swrbackend.DTO.Structure;
 import com.swr.swrbackend.DTO.User;
 //import com.swr.swrbackend.entity.User;
 import com.swr.swrbackend.DTO.UtilityShifting;
-import com.swr.swrbackend.entity.Contractor;
 import com.swr.swrbackend.reference.model.TrainingType;
 
 public interface IUserDao {
@@ -87,5 +87,8 @@ public interface IUserDao {
  List<RfiPermissionDTO> getRfiPermissions(String user_id);
  
  List<TrainingType> getApprovalAuthorityList() throws Exception;
+ 
+ List<OrganizationDTO> getOrganizationListUserForm() throws Exception;
+
 
 }

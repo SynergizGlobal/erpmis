@@ -151,8 +151,8 @@ export default function UserForm() {
   
   const organizationOptions = useMemo(() => {
       return (dropdownOptions.organizations || []).map(org => ({
-          value: org.approval_authority,
-          label: org.approval_authority
+          value: org.id,
+          label: org.name
       }));
   }, [dropdownOptions.organizations]);
 
@@ -854,8 +854,8 @@ export default function UserForm() {
       label: dept.department_name
     }));
 	const freshOrganizationOptions = freshOrganizations.map(org => ({
-	    value: org.approval_authority,
-	    label: org.approval_authority
+	    value: org.id,
+	    label: org.name
 	}));
 
     const freshUserTypeOptions = freshTypes.map(type => ({

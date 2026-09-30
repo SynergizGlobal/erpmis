@@ -21,6 +21,7 @@ import org.springframework.util.StringUtils;
 
 import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.LandAcquisition;
+import com.swr.swrbackend.DTO.OrganizationDTO;
 import com.swr.swrbackend.DTO.RandRMain;
 import com.swr.swrbackend.DTO.RfiPermissionDTO;
 //import com.swr.swrbackend.DTO.RfiPermissionDTO;
@@ -587,6 +588,28 @@ public class UserDao implements IUserDao {
 	        throw new Exception(e);
 	    }
 	    return objsList;
+	}
+	
+	
+	@Override
+	public List<OrganizationDTO> getOrganizationListUserForm() throws Exception {
+
+	    String qry = """
+	        SELECT DISTINCT
+	            contractor_id AS id,
+	            contractor_name AS name
+	        FROM contractor
+	        ORDER BY contractor_name
+	        """;
+
+	    try {
+	        return jdbcTemplate.query(
+	            qry,
+	            new BeanPropertyRowMapper<>(OrganizationDTO.class)
+	        );
+	    } catch (Exception e) {
+	        throw new Exception("Error fetching contractor list", e);
+	    }
 	}
 
 	@Override

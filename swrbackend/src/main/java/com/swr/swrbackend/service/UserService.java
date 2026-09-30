@@ -12,6 +12,7 @@ import org.thymeleaf.util.StringUtils;
 
 import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.LandAcquisition;
+import com.swr.swrbackend.DTO.OrganizationDTO;
 import com.swr.swrbackend.DTO.RandRMain;
 import com.swr.swrbackend.DTO.RfiPermissionDTO;
 //import com.swr.swrbackend.DTO.RfiPermissionDTO;
@@ -222,6 +223,11 @@ public class UserService implements IUserService {
 	@Override
 	public List<TrainingType> getApprovalAuthorityList() throws Exception {
 	    return userDoaService.getApprovalAuthorityList();
+	}
+	
+	@Override
+	public List<OrganizationDTO> getOrganizationListUserForm() throws Exception {
+	    return userDoaService.getOrganizationListUserForm();
 	}
 	
 }

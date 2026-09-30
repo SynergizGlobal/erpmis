@@ -44,6 +44,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.FileFormatModel;
 import com.swr.swrbackend.DTO.LandAcquisition;
+import com.swr.swrbackend.DTO.OrganizationDTO;
 import com.swr.swrbackend.DTO.RandRMain;
 import com.swr.swrbackend.DTO.RfiPermissionDTO;
 import com.swr.swrbackend.DTO.Risk;
@@ -216,7 +217,7 @@ public class UserController {
 
 	        map.put("contractsList", userService.getContractors());
 
-	        List<TrainingType> approvalAuthorityList = userService.getApprovalAuthorityList();
+	        List<OrganizationDTO> approvalAuthorityList = userService.getOrganizationListUserForm();
 	        map.put("approvalAuthorityList", approvalAuthorityList);
 
 	        List<User> moduleList = userService.getModuleSList(obj);
