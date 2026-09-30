@@ -1,4 +1,3 @@
-import QualityTestMaster from "./components/Admin/ReferenceForms/ReferenceFormsList/QualityTestMaster/QualityTestMaster";
 import MailRepository from "./components/Mail/MailRepository/MailRepository";
 import MailRepositoryPicker from "./components/Mail/MailRepositoryPicker/MailRepositoryPicker";
 import Repository from "./components/Mail/Repository/Repository";
@@ -251,8 +250,8 @@ import Issues from "./components/Modules/Issues";*/
 
 // ... all your imports remain the same ...
 function IdleLogoutWatcher({ isAuthenticated }) {
-  useIdleLogout(15, isAuthenticated);
-  return null;
+	useIdleLogout(15, isAuthenticated);
+	return null;
 }
 function App() {
 	const [message, setMessage] = useState("Loading...");
@@ -269,7 +268,7 @@ function App() {
 	return (
 		<PageTitleProvider>
 			<BrowserRouter basename="/swrpmis">
-			<IdleLogoutWatcher isAuthenticated={!!isAuthenticated} />
+				<IdleLogoutWatcher isAuthenticated={!!isAuthenticated} />
 				<QueryClientProvider client={queryClient}>
 					<Routes>
 						<Route path="/login" element={<Login />} />
@@ -513,11 +512,11 @@ function App() {
 								<Route
 									path="quality-obligations"
 									element={<QualityObligationsPage />}
-								/>								
-								
-								<Route path="test-generation-simulator" element={<TestGenerationEngineSimulatorPage />} />	
-								<Route path="structure-reference-master" element={<StructureReferenceMaster />} />	
-								<Route path="quality-test-master" element={<QualityTestMasterAdmin />} />						
+								/>
+
+								<Route path="test-generation-simulator" element={<TestGenerationEngineSimulatorPage />} />
+								<Route path="structure-reference-master" element={<StructureReferenceMaster />} />
+								<Route path="quality-test-master" element={<QualityTestMasterAdmin />} />
 								<Route path="ncr-observations">
 									<Route index element={<NcrObservations />} />
 									<Route path=":id" element={<NcrObservationDetails />} />
@@ -573,7 +572,7 @@ function App() {
 							<Route
 								path="planned-vs-actual/:projectId"
 								element={<PlannedVsActual />}
-							/>							
+							/>
 							<Route path="issues/:projectId" element={<IssuesOverview />} />
 							<Route
 								path="issue-pending/:projectId"
@@ -723,10 +722,6 @@ function App() {
 							<Route
 								path="materialMaster"
 								element={<InspectionMaterialMaster />}
-							/>
-							<Route
-								path="qualityTestMaster"
-								element={<QualityTestMaster />}
 							/>
 							<Route path="safetycategory" element={<SafetyCategory />} />
 							<Route path="safetyimpact" element={<SafetyImpact />} />
