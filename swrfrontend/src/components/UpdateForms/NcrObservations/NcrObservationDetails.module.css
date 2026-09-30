@@ -356,6 +356,121 @@
   cursor: not-allowed;
 }
 
+.submittedAttachmentList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.submittedAttachmentCard {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  color: var(--primary-color);
+  text-decoration: none;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+.submittedAttachmentCard:hover {
+  background: var(--transparent-blue);
+  border-color: #8ba9ce;
+}
+
+.submittedAttachmentCard:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
+}
+
+.submittedAttachmentMeta {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.submittedAttachmentMeta strong {
+  overflow: hidden;
+  color: var(--primary-text);
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.submittedAttachmentMeta span {
+  color: var(--secondary-text);
+  font-size: 10px;
+}
+
+.submittedPdfIcon,
+.submittedImageIcon {
+  flex: 0 0 auto;
+  font-size: 20px;
+}
+
+.submittedPdfIcon {
+  color: var(--railway-red);
+}
+
+.submittedImageIcon {
+  color: #64748b;
+}
+
+.unavailableAttachmentCard,
+.unavailableAttachmentCard:hover {
+  color: #94a3b8;
+  background: #f8fafc;
+  border-color: var(--border);
+  cursor: not-allowed;
+}
+
+.attachmentsState {
+  margin: 0;
+  color: var(--secondary-text);
+  font-size: 11px;
+}
+
+.attachmentsError {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 10px;
+  color: var(--railway-red);
+  background: rgba(193, 18, 31, 0.05);
+  border: 1px solid rgba(193, 18, 31, 0.2);
+  border-radius: 5px;
+  font-size: 11px;
+}
+
+.attachmentsRetryButton {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  color: var(--primary-color);
+  background: var(--white);
+  border: 1px solid var(--primary-color);
+  border-radius: 4px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.attachmentsRetryButton:hover {
+  color: var(--white);
+  background: var(--primary-color);
+}
+
+.attachmentsRetryButton:focus-visible {
+  outline: 2px solid var(--primary-color);
+  outline-offset: 2px;
+}
+
 .decisionFieldset {
   padding: 0;
   margin: 0;
@@ -445,7 +560,8 @@
 
   .fieldsGrid,
   .referenceGrid,
-  .documentList {
+  .documentList,
+  .submittedAttachmentList {
     grid-template-columns: 1fr;
   }
 
