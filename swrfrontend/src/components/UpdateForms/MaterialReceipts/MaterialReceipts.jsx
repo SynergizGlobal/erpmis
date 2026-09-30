@@ -425,15 +425,19 @@ export default function MaterialReceipts() {
   return (
     <div className={styles.container}>
 
-      {!isMaterialReceiptForm && (
-        <div className={`pageHeading ${styles.materialReceiptsHeading}`}>
-          <h2>Material Receipts</h2>
-          {localStorage.getItem("userRoleNameFk") === "Contractor" && (
-            <div style={{ display: "flex", gap: 10 }}>
-              <button className="btn btn-primary" onClick={handleAdd}>
-                <CirclePlus size={16} /> Add
-              </button>
-            </div>
+	{!isMaterialReceiptForm && (
+	    <div className={`pageHeading ${styles.materialReceiptsHeading}`}>
+
+	      <h2>Material Receipts</h2>
+
+	      {(localStorage.getItem("userRoleNameFk") === "Contractor" ||
+	        localStorage.getItem("userRoleNameFk") === "IT Admin") && (
+
+	        <div style={{ display: "flex", gap: 10 }}>
+	          <button className="btn btn-primary" onClick={handleAdd}>
+	            <CirclePlus size={16} /> Add
+	          </button>
+	        </div>
           )}
         </div>
 

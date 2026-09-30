@@ -643,7 +643,8 @@ export default function MaterialReceiptsForm() {
     isExistingReceipt ? null : "create"
   );
   const isContractor =
-    localStorage.getItem("userRoleNameFk") === "Contractor";
+    localStorage.getItem("userRoleNameFk") === "Contractor" || 
+	localStorage.getItem("userRoleNameFk") === "IT Admin";
   const receiptStatus = normalizeReceiptStatus(receipt?.status);
   const formMode = useMemo(() => {
     if (!isExistingReceipt) {
