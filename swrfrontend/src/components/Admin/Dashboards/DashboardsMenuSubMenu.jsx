@@ -545,7 +545,7 @@ export default function DashboardsMenuSubMenu() {
 
 								{/* Level */}
 								<td>
-									{JSON.stringify(row.level_type)}
+									{row.level_type ? String(row.level_type).replace(/^"|"$/g, "") : "-"}
 								</td>
 								{/* Type */}
 								<td>{row.is_parent === "PARENT" ? "Parent" : "Sub"}</td>
