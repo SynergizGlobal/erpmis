@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   FaCloudUploadAlt,
@@ -6,13 +6,8 @@ import {
   FaFileImage,
   FaFilePdf
 } from "react-icons/fa";
-import { Trash2 } from "lucide-react";
 import NcrStatusBadge from "./NcrStatusBadge";
 import { getNcr, getTestObligationDetail, submitCorrectiveAction, verifyCorrectiveAction, uploadNcrAttachment, listNcrAttachments } from "../../../api/qualityTestApi";
-import {
-  ATTACHMENT_INPUT_ACCEPT,
-  validateAttachmentFile,
-} from "../../../utils/attachmentValidation";
 import styles from "./NcrObservationDetails.module.css";
 
 const resolveViewRole = (roleName) => {
@@ -45,6 +40,7 @@ function getCurrentUserId() {
   return null;
 }
 
+// Same [yyyy, m, d] array-from-Jackson issue handled elsewhere in this app.
 function formatDisplayDate(value) {
   if (!value) return "—";
   if (Array.isArray(value)) {
@@ -63,6 +59,8 @@ function displayType(ncrType) {
   return ncrType === "OBSERVATION" ? "Observation" : "NCR";
 }
 
+// NcrObservation.status is an enum like "OPEN" / "ACTION_SUBMITTED" /
+// "RETURNED" / "CLOSED" — map to the badge's expected label strings.
 function displayStatus(status) {
   const map = {
     OPEN: "Open",
@@ -71,18 +69,6 @@ function displayStatus(status) {
     CLOSED: "Closed",
   };
   return map[status] || status;
-}
-
-function formatFileSize(bytes) {
-  if (!Number.isFinite(bytes) || bytes < 0) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function getAttachmentUrl(filePath) {
-  if (!filePath) return null;
-  return `${process.env.PUBLIC_URL}${filePath}`;
 }
 
 function DetailsPageShell({ title, children }) {
@@ -153,181 +139,20 @@ function DocumentList({ documents, emptyText, onDownload }) {
   );
 }
 
-function SingleFileUpload({ file, uploaded, error, disabled, onCandidateFiles, onRemove }) {
-  const inputRef = useRef(null);
-  const dragDepthRef = useRef(0);
-  const [isDragActive, setIsDragActive] = useState(false);
-  const inputId = useId();
-  const helpId = `${inputId}-help`;
-  const errorId = `${inputId}-error`;
-
-  const openFilePicker = () => {
-    if (!disabled) inputRef.current?.click();
-  };
-
-  const handleKeyDown = (event) => {
-    if (disabled) return;
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      openFilePicker();
-    }
-  };
-
-  const handleInputChange = (event) => {
-    if (!disabled && event.target.files?.length) onCandidateFiles(event.target.files);
-    event.target.value = "";
-  };
-
-  const handleDragEnter = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (disabled) return;
-    dragDepthRef.current += 1;
-    setIsDragActive(true);
-  };
-
-  const handleDragLeave = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-    if (dragDepthRef.current === 0) setIsDragActive(false);
-  };
-
-  const handleDragOver = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    event.dataTransfer.dropEffect = disabled ? "none" : "copy";
-  };
-
-  const handleDrop = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    dragDepthRef.current = 0;
-    setIsDragActive(false);
-    if (!disabled && event.dataTransfer.files?.length) onCandidateFiles(event.dataTransfer.files);
-  };
-
-  const handleRemove = () => {
-    if (disabled || uploaded) return;
-    if (inputRef.current) inputRef.current.value = "";
-    onRemove();
-  };
-
-  const isImage = file && /\.(png|jpe?g)$/i.test(file.name);
-  const FileIcon = isImage ? FaFileImage : FaFilePdf;
-
+function UploadPlaceholder({ onFileSelected, disabled }) {
   return (
-    <>
-      <div
-        className={`${styles.uploadPlaceholder} ${isDragActive ? styles.dragActive : ""} ${disabled ? styles.uploadDisabled : ""}`}
-        role="button"
-        tabIndex={disabled ? -1 : 0}
-        aria-disabled={disabled}
-        aria-describedby={`${helpId}${error ? ` ${errorId}` : ""}`}
-        onClick={openFilePicker}
-        onKeyDown={handleKeyDown}
-        onDragEnter={handleDragEnter}
-        onDragLeave={handleDragLeave}
-        onDragOver={handleDragOver}
-        onDrop={handleDrop}
-      >
-        <FaCloudUploadAlt aria-hidden="true" />
-        <strong>Click to upload or drag and drop</strong>
-        <span id={helpId}>PDF, JPG, JPEG, PNG (Max. 10 MB)</span>
-      </div>
+    <label className={styles.uploadPlaceholder} aria-disabled={disabled}>
+      <FaCloudUploadAlt aria-hidden="true" />
+      <strong>Click to upload or drag and drop</strong>
+      <span>PDF, JPG, PNG (Max. 10 MB)</span>
       <input
-        id={inputId}
-        ref={inputRef}
-        className={styles.fileInput}
         type="file"
-        accept={ATTACHMENT_INPUT_ACCEPT}
+        accept=".pdf,.jpg,.jpeg,.png"
+        hidden
         disabled={disabled}
-        onChange={handleInputChange}
+        onChange={(e) => onFileSelected(e.target.files?.[0] || null)}
       />
-
-      {error && <p id={errorId} className={styles.fileError} role="alert">{error}</p>}
-
-      {file && (
-        <div className={styles.selectedFileCard}>
-          <FileIcon className={isImage ? styles.selectedImageIcon : styles.selectedPdfIcon} aria-hidden="true" />
-          <div className={styles.selectedFileMeta}>
-            <strong title={file.name}>{file.name}</strong>
-            <span>{formatFileSize(file.size)}{uploaded ? " · Uploaded" : ""}</span>
-          </div>
-          <button
-            type="button"
-            className={styles.attachmentRemoveButton}
-            onClick={handleRemove}
-            disabled={disabled || uploaded}
-            aria-label={`Remove ${file.name}`}
-            title={uploaded ? "The uploaded file cannot be removed here" : `Remove ${file.name}`}
-          >
-            <Trash2 size={16} aria-hidden="true" />
-          </button>
-        </div>
-      )}
-    </>
-  );
-}
-
-function PersistedAttachmentList({ attachments = [], loading, error, onRetry, showEmpty = true }) {
-  if (loading) return <p className={styles.attachmentsState} role="status">Loading attachments...</p>;
-
-  if (error) {
-    return (
-      <div className={styles.attachmentsError} role="alert">
-        <span>{error}</span>
-        {onRetry && (
-          <button
-            type="button"
-            className={styles.attachmentsRetryButton}
-            onClick={onRetry}
-          >
-            Retry
-          </button>
-        )}
-      </div>
-    );
-  }
-
-
-  return (
-    <div className={styles.submittedAttachmentList}>
-      {attachments.map((attachment) => {
-        const isImage = /\.(png|jpe?g|gif|webp)$/i.test(attachment.fileName || "");
-        const FileIcon = isImage ? FaFileImage : FaFilePdf;
-        const attachmentUrl = getAttachmentUrl(attachment.filePath);
-        const content = (
-          <>
-            <FileIcon className={isImage ? styles.submittedImageIcon : styles.submittedPdfIcon} aria-hidden="true" />
-            <div className={styles.submittedAttachmentMeta}>
-              <strong title={attachment.fileName}>{attachment.fileName || "Unnamed attachment"}</strong>
-              {Number.isFinite(attachment.fileSizeKb) && <span>{attachment.fileSizeKb} KB</span>}
-            </div>
-          </>
-        );
-
-        return attachmentUrl ? (
-          <a
-            key={attachment.id ?? `${attachment.fileName}-${attachment.filePath}`}
-            className={styles.submittedAttachmentCard}
-            href={attachmentUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {content}
-          </a>
-        ) : (
-          <div
-            key={attachment.id ?? attachment.fileName}
-            className={`${styles.submittedAttachmentCard} ${styles.unavailableAttachmentCard}`}
-            title="Attachment file is unavailable"
-          >
-            {content}
-          </div>
-        );
-      })}
-    </div>
+    </label>
   );
 }
 
@@ -361,6 +186,23 @@ function IssueDetailsSection({ record }) {
       ? "Description of Non-Conformance"
       : "Description of Observation";
 
+
+  const [issueAttachments, setIssueAttachments] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    listNcrAttachments(record.id, "ISSUE")
+      .then((data) => {
+        if (active) setIssueAttachments(data || []);
+      })
+      .catch(() => {
+        if (active) setIssueAttachments([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [record.id]);
+
   return (
     <Section
       id="issue-details-heading"
@@ -377,93 +219,85 @@ function IssueDetailsSection({ record }) {
           <input id="issue-severity" type="text" value={record.severity ? record.severity.charAt(0) + record.severity.slice(1).toLowerCase() : ""} disabled />
         </div>
 
-
         <div className={`${styles.formGroup} ${styles.fullWidth}`}>
           <span className={styles.fieldLabel}>Supporting Documents</span>
-          <DocumentList documents={[]} emptyText="No supporting documents" onDownload={() => { }} />
+          {issueAttachments.length > 0 ? (
+            <div className={styles.submittedAttachmentList}>
+              {issueAttachments.map((a) => {
+                const isImage = /\.(png|jpe?g|gif|webp)$/i.test(a.fileName || "");
+                return (
+                  <a
+                    key={a.id}
+                    className={styles.submittedAttachmentCard}
+                    href={`${process.env.PUBLIC_URL}${a.filePath}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {isImage ? (
+                      <FaFileImage aria-hidden="true" />
+                    ) : (
+                      <FaFilePdf aria-hidden="true" />
+                    )}
+                    <div>
+                      <strong>{a.fileName}</strong>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          ) : (
+            <p className={styles.emptyDocuments}>No supporting documents</p>
+          )}
         </div>
       </div>
     </Section>
   );
 }
 
-function CorrectiveActionSection({
-  record,
-  attachments,
-  attachmentsLoading,
-  attachmentsError,
-  onRetryAttachments,
-  onSubmitted,
-}) {
+function CorrectiveActionSection({ record, onSubmitted }) {
   const [actionTaken, setActionTaken] = useState(record.correctiveActionTaken || "");
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [fileError, setFileError] = useState("");
-  const [uploadedEvidence, setUploadedEvidence] = useState(null);
+  const [file, setFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState(null);
+  const [error, setError] = useState(null);
+  const [uploadedAttachments, setUploadedAttachments] = useState([]);
 
   const isEditable = record.status === "OPEN" || record.status === "RETURNED";
 
-  const handleCandidateFiles = (fileList) => {
-    const files = Array.from(fileList || []);
-    if (files.length > 1) {
-      setFileError("Only one file can be uploaded at a time.");
-      return;
-    }
-    if (files.length === 0) return;
-
-    const result = validateAttachmentFile(files[0]);
-    if (!result.success) {
-      setFileError(result.error);
-      return;
-    }
-
-    setSelectedFile(result.file);
-    setUploadedEvidence(null);
-    setFileError("");
-  };
-
-  const handleRemoveFile = () => {
-    if (submitting || uploadedEvidence) return;
-    setSelectedFile(null);
-    setUploadedEvidence(null);
-    setFileError("");
-  };
+  useEffect(() => {
+    let active = true;
+    listNcrAttachments(record.id, "CORRECTIVE_ACTION")
+      .then((data) => {
+        if (active) setUploadedAttachments(data || []);
+      })
+      .catch(() => {
+        if (active) setUploadedAttachments([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [record.id, record.status]);
 
   const handleSubmit = async () => {
-    setSubmitError(null);
-    const correctiveAction = actionTaken.trim();
-    if (!correctiveAction) {
-      setSubmitError("Action Taken is required.");
+    setError(null);
+    if (!actionTaken.trim()) {
+      setError("Action Taken is required.");
       return;
     }
-
     setSubmitting(true);
     try {
-      let evidence = uploadedEvidence;
-      if (selectedFile && !evidence) {
-        const uploaded = await uploadNcrAttachment(
-          record.id,
-          selectedFile,
-          getCurrentUserId(),
-          "CORRECTIVE_ACTION"
-        );
-        if (!uploaded?.filePath) throw new Error("The attachment was uploaded without a file path.");
-        evidence = uploaded;
-        setUploadedEvidence(uploaded);
+      let evidencePath = null;
+      if (file) {
+        const uploaded = await uploadNcrAttachment(record.id, file, getCurrentUserId(), "CORRECTIVE_ACTION");
+        evidencePath = uploaded.filePath;
       }
-
       await submitCorrectiveAction(record.id, {
-        correctiveAction,
-        evidencePath: evidence?.filePath || null,
+        correctiveAction: actionTaken,
+        evidencePath,
         submittedBy: getCurrentUserId(),
       });
-
-      onSubmitted?.();
+      onSubmitted && onSubmitted();
     } catch (err) {
-      setSubmitError(
-        err?.response?.data?.message || err?.message || "Failed to submit corrective action."
-      );
+      setError(err?.response?.data?.message || "Failed to submit corrective action.");
     } finally {
       setSubmitting(false);
     }
@@ -475,9 +309,9 @@ function CorrectiveActionSection({
       title="3. Corrective Action (Contractor)"
     >
       <div className={styles.fieldsGrid}>
-        {submitError && (
+        {error && (
           <div className={`${styles.formGroup} ${styles.fullWidth}`}>
-            <span className={styles.requiredMark} role="alert">{submitError}</span>
+            <span className={styles.requiredMark}>{error}</span>
           </div>
         )}
 
@@ -496,22 +330,35 @@ function CorrectiveActionSection({
 
         <div className={`${styles.formGroup} ${styles.fullWidth}`}>
           <span className={styles.fieldLabel}>Attachments</span>
-          {isEditable && (
-            <SingleFileUpload
-              file={selectedFile}
-              uploaded={Boolean(uploadedEvidence)}
-              error={fileError}
-              disabled={submitting || Boolean(uploadedEvidence)}
-              onCandidateFiles={handleCandidateFiles}
-              onRemove={handleRemoveFile}
-            />
+          {isEditable && <UploadPlaceholder onFileSelected={setFile} disabled={submitting} />}
+          {file && <span className={styles.fieldLabel}>{file.name}</span>}
+          {uploadedAttachments.length > 0 ? (
+            <div className={styles.submittedAttachmentList}>
+              {uploadedAttachments.map((a) => {
+                const isImage = /\.(png|jpe?g|gif|webp)$/i.test(a.fileName || "");
+                return (
+                  <a
+                    key={a.id}
+                    className={styles.submittedAttachmentCard}
+                    href={`${process.env.PUBLIC_URL}${a.filePath}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {isImage ? (
+                      <FaFileImage aria-hidden="true" />
+                    ) : (
+                      <FaFilePdf aria-hidden="true" />
+                    )}
+                    <div>
+                      <strong>{a.fileName}</strong>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          ) : (
+            !isEditable && <p className={styles.emptyDocuments}>No corrective-action attachments</p>
           )}
-          <PersistedAttachmentList
-            attachments={attachments}
-            loading={attachmentsLoading}
-            error={attachmentsError}
-            onRetry={onRetryAttachments}
-          />
         </div>
 
         {isEditable && (
@@ -533,13 +380,20 @@ function CorrectiveActionSection({
 
 function VerificationSection({ record, onVerified }) {
   const [remarks, setRemarks] = useState("");
-  const [decision, setDecision] = useState("close");
+
+  const [decision, setDecision] = useState(() => (record.status === "RETURNED" ? "return" : "close"));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const type = displayType(record.ncrType);
   const closeLabel = `Close ${type}`;
 
   const isEditable = record.status === "ACTION_SUBMITTED";
+
+
+  useEffect(() => {
+    setDecision(record.status === "RETURNED" ? "return" : "close");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [record.status]);
 
   const handleSubmit = async () => {
     setError(null);
@@ -644,13 +498,23 @@ function VerificationSection({ record, onVerified }) {
   );
 }
 
-function CorrectiveActionReadOnlySection({
-  record,
-  attachments,
-  attachmentsLoading,
-  attachmentsError,
-  onRetryAttachments,
-}) {
+function CorrectiveActionReadOnlySection({ record }) {
+  const [attachments, setAttachments] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    listNcrAttachments(record.id, "CORRECTIVE_ACTION")
+      .then((data) => {
+        if (active) setAttachments(data || []);
+      })
+      .catch(() => {
+        if (active) setAttachments([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [record.id]);
+
   if (!record.correctiveActionTaken) {
     return null;
   }
@@ -665,12 +529,29 @@ function CorrectiveActionReadOnlySection({
 
         <div className={`${styles.formGroup} ${styles.fullWidth}`}>
           <span className={styles.fieldLabel}>Attachments</span>
-          <PersistedAttachmentList
-            attachments={attachments}
-            loading={attachmentsLoading}
-            error={attachmentsError}
-            onRetry={onRetryAttachments}
-          />
+          {attachments.length > 0 ? (
+            <div className={styles.submittedAttachmentList}>
+              {attachments.map((a) => {
+                const isImage = /\.(png|jpe?g|gif|webp)$/i.test(a.fileName || "");
+                return (
+                  <a
+                    key={a.id}
+                    className={styles.submittedAttachmentCard}
+                    href={`${process.env.PUBLIC_URL}${a.filePath}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {isImage ? <FaFileImage aria-hidden="true" /> : <FaFilePdf aria-hidden="true" />}
+                    <div>
+                      <strong>{a.fileName}</strong>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          ) : (
+            <p className={styles.emptyDocuments}>No corrective-action attachments</p>
+          )}
         </div>
       </div>
     </Section>
@@ -708,128 +589,30 @@ export default function NcrObservationDetails() {
   const [viewRole] = useState(() =>
     resolveViewRole(localStorage.getItem("userRoleNameFk"))
   );
-  const [attachments, setAttachments] = useState([]);
-  const [attachmentsLoading, setAttachmentsLoading] = useState(false);
-  const [attachmentsError, setAttachmentsError] = useState(null);
-  const [refreshVersion, setRefreshVersion] = useState(0);
 
-  const canViewAttachments =
-    viewRole === "contractor" || viewRole === "engineer";
+  const loadRecord = () => {
+    setLoading(true);
+    setLoadError(null);
+    getNcr(id)
+      .then((data) => {
+        setRecord(data);
+        setLoading(false);
+        if (data?.testObligationId) {
+          getTestObligationDetail(data.testObligationId)
+            .then(setTestDetail)
+            .catch(() => setTestDetail(null));
+        }
+      })
+      .catch((err) => {
+        setLoadError(err?.response?.data?.message || "Failed to load this record.");
+        setLoading(false);
+      });
+  };
 
   useEffect(() => {
-    let cancelled = false;
-
-    const loadPage = async () => {
-      setLoading(true);
-      setLoadError(null);
-      setTestDetail(null);
-      setAttachmentsError(null);
-
-      if (canViewAttachments) {
-        setAttachmentsLoading(true);
-      } else {
-        setAttachments([]);
-        setAttachmentsLoading(false);
-      }
-
-      const recordPromise = getNcr(id);
-      const attachmentsPromise = canViewAttachments
-        ? listNcrAttachments(id, "CORRECTIVE_ACTION")
-        : Promise.resolve([]);
-
-      const [recordResult, attachmentsResult] =
-        await Promise.allSettled([
-          recordPromise,
-          attachmentsPromise,
-        ]);
-
-      if (cancelled) return;
-
-      if (recordResult.status === "rejected") {
-        setRecord(null);
-        setLoadError(
-          recordResult.reason?.response?.data?.message ||
-          "Failed to load this record."
-        );
-        setLoading(false);
-        setAttachmentsLoading(false);
-        return;
-      }
-
-      const loadedRecord = recordResult.value;
-      setRecord(loadedRecord);
-
-      if (attachmentsResult.status === "fulfilled") {
-        setAttachments(
-          Array.isArray(attachmentsResult.value)
-            ? attachmentsResult.value
-            : []
-        );
-      } else {
-        setAttachments([]);
-        setAttachmentsError(
-          attachmentsResult.reason?.response?.data?.message ||
-          "Failed to load corrective-action attachments."
-        );
-      }
-
-      setAttachmentsLoading(false);
-
-      if (loadedRecord?.testObligationId) {
-        try {
-          const detail = await getTestObligationDetail(
-            loadedRecord.testObligationId
-          );
-
-          if (!cancelled) {
-            setTestDetail(detail);
-          }
-        } catch {
-          if (!cancelled) {
-            setTestDetail(null);
-          }
-        }
-      }
-
-      if (!cancelled) {
-        setLoading(false);
-      }
-    };
-
-    loadPage();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [id, refreshVersion, canViewAttachments]);
-
-  const refreshPage = () => {
-    setRefreshVersion((current) => current + 1);
-  };
-
-  const retryAttachments = async () => {
-    if (!canViewAttachments) return;
-
-    setAttachmentsLoading(true);
-    setAttachmentsError(null);
-
-    try {
-      const result = await listNcrAttachments(
-        id,
-        "CORRECTIVE_ACTION"
-      );
-
-      setAttachments(Array.isArray(result) ? result : []);
-    } catch (error) {
-      setAttachmentsError(
-        error?.response?.data?.message ||
-        "Failed to load corrective-action attachments."
-      );
-    } finally {
-      setAttachmentsLoading(false);
-    }
-  };
-
+    loadRecord();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   if (loading) {
     return <DetailsPageShell title="Loading…">Loading…</DetailsPageShell>;
@@ -843,32 +626,13 @@ export default function NcrObservationDetails() {
       <IssueDetailsSection record={record} />
 
       {viewRole === "contractor" && (
-        <CorrectiveActionSection
-          key={`${record.id}-${record.status}`}
-          record={record}
-          attachments={attachments}
-          attachmentsLoading={attachmentsLoading}
-          attachmentsError={attachmentsError}
-          onRetryAttachments={retryAttachments}
-          onSubmitted={refreshPage}
-        />
+        <CorrectiveActionSection key={record.id} record={record} onSubmitted={loadRecord} />
       )}
 
       {viewRole === "engineer" && (
         <>
-          <CorrectiveActionReadOnlySection
-            record={record}
-            attachments={attachments}
-            attachmentsLoading={attachmentsLoading}
-            attachmentsError={attachmentsError}
-            onRetryAttachments={retryAttachments}
-          />
-
-          <VerificationSection
-            key={`${record.id}-${record.status}`}
-            record={record}
-            onVerified={refreshPage}
-          />
+          <CorrectiveActionReadOnlySection record={record} />
+          <VerificationSection key={record.id} record={record} onVerified={loadRecord} />
         </>
       )}
 

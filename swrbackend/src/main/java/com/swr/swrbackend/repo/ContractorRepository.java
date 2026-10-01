@@ -40,9 +40,9 @@ public class ContractorRepository implements IContractorRepository {
             c.setContractorId(generateContractorId());
             Contractor saved = repository.save(c);
 
-            createUserForContractor(saved);
+           // createUserForContractor(saved);
 
-            System.out.println("=== createUserForContractor FINISHED");
+          //  System.out.println("=== createUserForContractor FINISHED");
 
             return saved;
 
@@ -86,7 +86,7 @@ public class ContractorRepository implements IContractorRepository {
             existing.setRemarks(c.getRemarks());
 
             Contractor saved = repository.save(existing);
-            syncUserForContractor(saved);
+            //syncUserForContractor(saved);
             return saved;
 
         } catch (Exception e) {
