@@ -128,6 +128,14 @@ export default function DesignDrawingForm() {
 		}
 	};
 
+	const getFirstValue = (value) => {
+	    if (Array.isArray(value)) {
+	        return value[0] || "";
+	    }
+
+	    return value || "";
+	};
+	
 	const fetchAllStructures = async () => {
 		try {
 			const response = await fetch(
@@ -304,17 +312,7 @@ export default function DesignDrawingForm() {
 	useEffect(() => {
 		if (!isEdit || !designDetails) return;
 
-		const optionsLoaded =
-			projectOptions.length &&
-			approvingRailwayOptions.length &&
-			structureTypeOptions.length &&
-			structureOptions.length &&
-			drawingTypeOptions.length &&
-			approvalAuthorityOptions.length &&
-			preparedByOptions.length &&
-			contractOptions.length;
-
-		if (!optionsLoaded) return;
+		if (!designDetails) return;
 
 		const d = designDetails;
 
