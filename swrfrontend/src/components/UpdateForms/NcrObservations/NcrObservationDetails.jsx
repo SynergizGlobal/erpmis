@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   FaCloudUploadAlt,
@@ -6,6 +6,7 @@ import {
   FaFileImage,
   FaFilePdf
 } from "react-icons/fa";
+import { Trash2 } from "lucide-react";
 import NcrStatusBadge from "./NcrStatusBadge";
 import { getNcr, getTestObligationDetail, submitCorrectiveAction, verifyCorrectiveAction, uploadNcrAttachment, listNcrAttachments } from "../../../api/qualityTestApi";
 import styles from "./NcrObservationDetails.module.css";
@@ -139,20 +140,69 @@ function DocumentList({ documents, emptyText, onDownload }) {
   );
 }
 
-function UploadPlaceholder({ onFileSelected, disabled }) {
+function UploadPlaceholder({ file, onFileSelected, disabled }) {
+  const inputRef = useRef(null);
+  const isImage = /\.(png|jpe?g)$/i.test(file?.name || "");
+  const FileIcon = isImage ? FaFileImage : FaFilePdf;
+
+  const handleFileChange = (event) => {
+    const selectedFile = event.target.files?.[0] || null;
+    onFileSelected(selectedFile);
+    event.target.value = "";
+  };
+
+  const handleRemove = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (disabled) return;
+
+    if (inputRef.current) {
+      inputRef.current.value = "";
+    }
+
+    onFileSelected(null);
+  };
+
   return (
-    <label className={styles.uploadPlaceholder} aria-disabled={disabled}>
-      <FaCloudUploadAlt aria-hidden="true" />
-      <strong>Click to upload or drag and drop</strong>
-      <span>PDF, JPG, PNG (Max. 10 MB)</span>
-      <input
-        type="file"
-        accept=".pdf,.jpg,.jpeg,.png"
-        hidden
-        disabled={disabled}
-        onChange={(e) => onFileSelected(e.target.files?.[0] || null)}
-      />
-    </label>
+    <>
+      <label className={styles.uploadPlaceholder} aria-disabled={disabled}>
+        <FaCloudUploadAlt aria-hidden="true" />
+        <strong>Click to upload (PDF, JPG, PNG)</strong>
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".pdf,.jpg,.jpeg,.png"
+          hidden
+          disabled={disabled}
+          onChange={handleFileChange}
+        />
+      </label>
+
+      {file && (
+        <div className={styles.selectedFileList}>
+          <div className={styles.selectedFileCard}>
+            <FileIcon
+              className={isImage ? styles.selectedImageIcon : styles.selectedPdfIcon}
+              aria-hidden="true"
+            />
+            <div className={styles.selectedFileMeta}>
+              <strong title={file.name}>{file.name}</strong>
+            </div>
+            <button
+              type="button"
+              className={styles.attachmentRemoveButton}
+              onClick={handleRemove}
+              disabled={disabled}
+              aria-label={`Remove ${file.name}`}
+              title={`Remove ${file.name}`}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -295,7 +345,8 @@ function CorrectiveActionSection({ record, onSubmitted }) {
         evidencePath,
         submittedBy: getCurrentUserId(),
       });
-      onSubmitted && onSubmitted();
+      setFile(null);
+      onSubmitted?.();
     } catch (err) {
       setError(err?.response?.data?.message || "Failed to submit corrective action.");
     } finally {
@@ -330,8 +381,13 @@ function CorrectiveActionSection({ record, onSubmitted }) {
 
         <div className={`${styles.formGroup} ${styles.fullWidth}`}>
           <span className={styles.fieldLabel}>Attachments</span>
-          {isEditable && <UploadPlaceholder onFileSelected={setFile} disabled={submitting} />}
-          {file && <span className={styles.fieldLabel}>{file.name}</span>}
+          {isEditable && (
+            <UploadPlaceholder
+              file={file}
+              onFileSelected={setFile}
+              disabled={submitting}
+            />
+          )}
           {uploadedAttachments.length > 0 ? (
             <div className={styles.submittedAttachmentList}>
               {uploadedAttachments.map((a) => {

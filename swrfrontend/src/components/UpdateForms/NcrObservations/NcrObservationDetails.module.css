@@ -278,13 +278,21 @@
   line-height: 1.4;
 }
 
-.selectedFileCard {
+.selectedFileList,
+.submittedAttachmentList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.selectedFileCard,
+.submittedAttachmentCard {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   padding: 9px 10px;
-  margin-top: 8px;
   color: var(--primary-color);
   background: var(--white);
   border: 1px solid var(--border);
@@ -356,24 +364,8 @@
   cursor: not-allowed;
 }
 
-.submittedAttachmentList {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 8px;
-}
-
 .submittedAttachmentCard {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 9px;
-  padding: 9px 10px;
-  color: var(--primary-color);
   text-decoration: none;
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: 5px;
 }
 
 .submittedAttachmentCard:hover {
@@ -561,6 +553,7 @@
   .fieldsGrid,
   .referenceGrid,
   .documentList,
+  .selectedFileList,
   .submittedAttachmentList {
     grid-template-columns: 1fr;
   }
