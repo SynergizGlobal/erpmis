@@ -1,0 +1,314 @@
+.pageContainer {
+  width: min(100%, 1200px);
+  margin: 0 auto;
+  padding: 14px 0 28px;
+}
+
+.pageIntro {
+  margin-bottom: 16px;
+}
+
+.pageIntro p {
+  margin: 0;
+  color: var(--secondary-text, #64748b);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.card {
+  margin-bottom: 22px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+.cardHeader {
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+}
+
+.cardTitle {
+  margin: 0;
+  color: var(--primary-color, #1e4f8a);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.cardDescription {
+  margin: 5px 0 0;
+  color: var(--secondary-text, #64748b);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.formBody {
+  padding: 20px;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.fullWidthField {
+  grid-column: 1 / -1;
+}
+
+.formGroup {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.label {
+  color: var(--primary-text, #1f2937);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.requiredMark {
+  color: var(--railway-red, #c1121f);
+}
+
+.optionalText {
+  color: var(--secondary-text, #64748b);
+  font-weight: 400;
+}
+
+.formGroup input,
+.formGroup select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  color: var(--primary-text, #1f2937);
+  font: inherit;
+  font-size: 14px;
+  background: #fff;
+  border: 1px solid var(--borders-inputs, #cbd5e1);
+  border-radius: 6px;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.formGroup input:focus,
+.formGroup select:focus {
+  border-color: var(--primary-color, #1e4f8a);
+  box-shadow: 0 0 0 3px rgba(30, 79, 138, 0.12);
+  outline: none;
+}
+
+.formGroup select:disabled {
+  color: var(--secondary-text, #64748b);
+  cursor: not-allowed;
+  background: #f1f5f9;
+}
+
+.invalidControl {
+  border-color: var(--railway-red, #c1121f) !important;
+}
+
+.invalidControl:focus {
+  box-shadow: 0 0 0 3px rgba(193, 18, 31, 0.12) !important;
+}
+
+.helperText {
+  color: var(--secondary-text, #64748b);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.fieldError {
+  color: var(--railway-red, #c1121f);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.formError {
+  margin: 16px 20px 0;
+  padding: 10px 12px;
+  color: #991b1b;
+  font-size: 13px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 18px 20px 20px;
+}
+
+.formActions button {
+  min-width: 190px;
+}
+
+.feedback {
+  margin-bottom: 22px;
+  padding: 14px 16px;
+  font-size: 13px;
+  line-height: 1.5;
+  border: 1px solid;
+  border-radius: 8px;
+}
+
+.feedback strong {
+  display: block;
+}
+
+.feedback ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.feedback p {
+  margin: 8px 0 0;
+}
+
+.feedbackSuccess {
+  color: #166534;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.feedbackNotice {
+  color: #854d0e;
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.feedbackWarning {
+  color: #9a3412;
+  background: #fff7ed;
+  border-color: #fed7aa;
+}
+
+.tableCardHeader {
+  padding: 14px 18px;
+  border-bottom: 1px solid #dbe4ef;
+  background: #f8fafc;
+}
+
+.recordCount {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  color: var(--primary-color, #1e4f8a);
+  font-size: 12px;
+  font-weight: 600;
+  background: #eaf1f8;
+  border-radius: 12px;
+}
+
+.tableWrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 700px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 12px 16px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+.table th:nth-child(1) {
+  width: 35%;
+}
+
+.table th:nth-child(2) {
+  width: 30%;
+}
+
+.table th:nth-child(3) {
+  width: 15%;
+  text-align: right;
+}
+
+.table th:nth-child(4) {
+  width: 20%;
+}
+
+.table td:nth-child(3) {
+  text-align: right;
+}
+
+.table td:nth-child(4) {
+  white-space: nowrap;
+}
+.table tbody tr:hover {
+  background: var(--table-hover, #f1f5f9);
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.numericCell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.dateCell {
+  white-space: nowrap;
+}
+
+.tableState {
+  padding: 36px 16px !important;
+  text-align: center !important;
+  color: #64748b;
+  background: #ffffff;
+}
+
+@media (max-width: 768px) {
+  .pageContainer {
+    padding-top: 10px;
+  }
+
+  .cardHeader,
+  .tableCardHeader {
+    padding: 16px;
+  }
+
+  .tableCardHeader {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .formBody {
+    padding: 16px;
+  }
+
+  .formGrid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .fullWidthField {
+    grid-column: auto;
+  }
+
+  .formActions {
+    padding: 16px;
+  }
+
+  .formActions button {
+    width: 100%;
+  }
+}
