@@ -293,7 +293,6 @@ public class FormAccessRepository implements IFormAccessRepository {
 			int count = namedParamJdbcTemplate.update(insertQry, paramSource);
 			if (count > 0) {
 				flag = true;
-
 				int arraySize = 0;
 				if (!StringUtils.isEmpty(obj.getAccess_types()) && obj.getAccess_types().length > 0) {
 					obj.setAccess_types(CommonMethods.replaceEmptyByNullInSringArray(obj.getAccess_types()));

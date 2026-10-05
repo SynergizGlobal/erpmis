@@ -49,11 +49,7 @@ public class ReactForwardController {
         "/land-strip-chart/**",
         "/land-details",
         "/land-details/**",
-        "/planned-vs-actual",
-        "/planned-vs-actual/**",
         "/utility-shifting",
-        "/updateforms/test-generation-simulator",
-        "/updateforms/quality-obligations",
         "/utility-shifting/**",
         "/utility-strip-chart",
         "/utility-strip-chart/**",
@@ -127,6 +123,13 @@ public class ReactForwardController {
         "/user-type",
         "/general-status",
         "/execution-status",
+        "/execution-status/**",
+
+        "/add-execution-status",
+        "/add-execution-status/**",
+
+        "/update-execution-status",
+        "/update-execution-status/**",
 
         /* ===================== Reference Forms : Utility Shifting ===================== */
         "/utility-category",
@@ -136,6 +139,8 @@ public class ReactForwardController {
         "/utility-types",
         "/utility-shifting-filetyp",
         "/utility-shifting-executives",
+
+
 
         /* ===================== Reference Forms : Quality Inspections ===================== */
         "/inspectionitems",
@@ -155,9 +160,7 @@ public class ReactForwardController {
 
         /* ===================== Update Forms ===================== */
         "/updateforms",
-        "/updateforms/materialreceipts",
         "/updateforms/qualitytestregister",
-        "/updateforms/quality-test-master",
         "/updateforms/ncr-observations",
         "/updateforms/project",
         "/updateforms/project/projectform",
@@ -165,7 +168,6 @@ public class ReactForwardController {
         "/updateforms/structure",
         "/updateforms/structure/addstructureform",
         "/updateforms/structure-form",
-        "/updateforms/structure-reference-master",
 
         "/updateforms/contract",
         "/updateforms/contract/add-contract-form",
@@ -224,6 +226,15 @@ public class ReactForwardController {
         "/documentType",
         "/department" ,
         "/projectType",
+        "/formationActivity",
+        "/formation-activities",
+        "/formation-activities/**",
+        "/electrical-building-types",
+        "/buildingType",
+        "/electrical-building-types/**", 
+        "/station-components",
+        "/stationComponents",
+        "/station-components/**",
         "/utilityShiftingfiletyp",
         "/utilityExecutionagency",
         "/utilityTypes",
@@ -231,7 +242,13 @@ public class ReactForwardController {
         "/utilityCategory",
         "/utilityStatus",
         "/utilityShiftingexecutives",
-        
+        "/material-master",
+        "/material-master/**",
+        "/rfi-item-form",
+        "/rfi-item-form/**",
+
+        "/rfi-material-form",
+        "/rfi-material-form/**",
         
         /* =====================Reports ===================== */        
         "/reports/contracts",
@@ -272,7 +289,6 @@ public class ReactForwardController {
         "/rfi/rfi-validation",
         "/rfi-log-List",
         "/rfi-assign-executive",
-        "/rfi/rfi-inspection-form",
         "/rfi-inspection-reference-form"
     })
     public String forwardReact() {
