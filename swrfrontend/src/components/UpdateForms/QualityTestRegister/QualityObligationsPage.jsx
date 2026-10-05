@@ -4,6 +4,7 @@ import ContractorTestResultModal from './ContractorTestResultModal';
 import EngineerTestReviewModal from './EngineerTestReviewModal';
 import api from '../../../api/axiosInstance';
 import { API_BASE_URL } from '../../../config';
+import styles from './QualityObligationsPage.module.css';
 
 /**
  * "Quality Obligations" — the contractor's own list of pending tests.
@@ -72,121 +73,192 @@ export default function QualityObligationsPage() {
   };
 
   return (
-    <div className="innerPage">
+    <>
       <div className="pageHeading">
         <h2>Quality Obligations</h2>
-      </div>
-      <p style={{ color: '#6b7789', fontSize: 13, margin: '8px 0 16px' }}>
-        Tests and inspections currently pending your action. Complete and submit the results.
-      </p>
-
-      <div className="filterRow">
-        <div className="filterOptions">
-          <label>Project</label>
-          <select value={projectId} onChange={(e) => { setProjectId(e.target.value); setContractId(''); }}>
-            <option value="">Select Project</option>
-            {projectOptions.map((p) => (
-              <option key={p.projectIdFk ?? p.id} value={p.projectIdFk ?? p.id}>
-                {p.projectName ?? p.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filterOptions">
-          <label>Contract</label>
-          <select value={contractId} onChange={(e) => setContractId(e.target.value)} disabled={!projectId}>
-            <option value="">Select Contract</option>
-            {contractOptions.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <div className="rightBtns" />
       </div>
 
-      <table className="register-table">
-        <thead>
-          <tr>
-            <th>Test Name</th>
-            <th>Material / Work</th>
-            <th>Batch / Lot No.</th>
-            <th>Obligation Basis / Coverage</th>
-            <th>Required By Date</th>
-            <th>Status</th>
-            <th>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {loading && (
-            <tr>
-              <td colSpan={7}>Loading…</td>
-            </tr>
-          )}
-          {!loading && loadError && (
-            <tr>
-              <td colSpan={7}>{loadError}</td>
-            </tr>
-          )}
-          {!contractId && (
-            <tr>
-              <td colSpan={7}>Select a Project and Contract above to see your pending obligations.</td>
-            </tr>
-          )}
-          {contractId && !loading && !loadError && rows.length === 0 && (
-            <tr>
-              <td colSpan={7}>No pending quality obligations. You're all caught up.</td>
-            </tr>
-          )}
-          {!loading &&
-            !loadError &&
-            rows.map((row) => (
-              <tr key={row.id}>
-                <td>{row.testName}</td>
-                <td>{row.materialName || '—'}</td>
-                <td>{row.batchLotNo || '—'}</td>
-                <td>{row.obligationBasisCoverage || '—'}</td>
-                <td>{row.requiredByDate || '—'}</td>
-                <td>{row.contractorStatus?.replace(/_/g, ' ') || '—'}</td>
-                <td>
-                  <button type="button" className="btn-link" onClick={() => handleOpen(row.id)}>
-                    View / Update
-                  </button>
-                </td>
-              </tr>
-            ))}
-        </tbody>
-      </table>
+      <div className="innerPage">
+        <section className={styles.card}>
+          <div className={styles.cardHeader}>
+            <h3 className={styles.cardTitle}>Find Quality Obligations</h3>
+            <p className={styles.cardDescription}>
+              Tests and inspections currently pending your action. Complete and submit the results.
+            </p>
+          </div>
 
-      {isModalOpen && editModalView === 'contractor' && (
-        <ContractorTestResultModal
-          obligationId={activeObligationId}
-          onClose={() => {
-            setIsModalOpen(false);
-            setActiveObligationId(null);
-          }}
-          onSubmitted={() => {
-            setIsModalOpen(false);
-            setActiveObligationId(null);
-            loadRows();
-          }}
-        />
-      )}
+          <div className={styles.filterBody}>
+            <div className={styles.filterGrid}>
+              <div className={styles.formGroup}>
+                <label className={styles.label} htmlFor="quality-project">
+                  Project
+                </label>
+                <select
+                  id="quality-project"
+                  value={projectId}
+                  onChange={(e) => {
+                    setProjectId(e.target.value);
+                    setContractId('');
+                  }}
+                >
+                  <option value="">Select Project</option>
+                  {projectOptions.map((p) => (
+                    <option key={p.projectIdFk ?? p.id} value={p.projectIdFk ?? p.id}>
+                      {p.projectName ?? p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-      {isModalOpen && editModalView === 'engineer' && (
-        <EngineerTestReviewModal
-          obligationId={activeObligationId}
-          onClose={() => {
-            setIsModalOpen(false);
-            setActiveObligationId(null);
-          }}
-          onReviewed={() => {
-            setIsModalOpen(false);
-            setActiveObligationId(null);
-            loadRows();
-          }}
-        />
-      )}
-    </div>
+              <div className={styles.formGroup}>
+                <label className={styles.label} htmlFor="quality-contract">
+                  Contract
+                </label>
+                <select
+                  id="quality-contract"
+                  value={contractId}
+                  onChange={(e) => setContractId(e.target.value)}
+                  disabled={!projectId}
+                >
+                  <option value="">Select Contract</option>
+                  {contractOptions.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.card}>
+          <div className={styles.tableCardHeader}>
+            <h3 id="pending-obligations-title" className={styles.cardTitle}>
+              Pending Quality Obligations
+            </h3>
+          </div>
+
+          <div
+            className={styles.tableWrapper}
+            role="region"
+            tabIndex={0}
+            aria-labelledby="pending-obligations-title"
+            aria-busy={loading}
+          >
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th>Test Name</th>
+                  <th>Material / Work</th>
+                  <th>Batch / Lot No.</th>
+                  <th>Obligation Basis / Coverage</th>
+                  <th>Required By Date</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {!contractId && (
+                  <tr>
+                    <td colSpan={7} className={styles.tableState}>
+                      <span role="status" aria-live="polite">
+                        Select a Project and Contract above to see your pending obligations.
+                      </span>
+                    </td>
+                  </tr>
+                )}
+
+                {contractId && loading && (
+                  <tr>
+                    <td colSpan={7} className={styles.tableState}>
+                      <span role="status" aria-live="polite">
+                        Loading…
+                      </span>
+                    </td>
+                  </tr>
+                )}
+
+                {contractId && !loading && loadError && (
+                  <tr>
+                    <td colSpan={7} className={`${styles.tableState} ${styles.errorState}`}>
+                      <span role="alert">{loadError}</span>
+                    </td>
+                  </tr>
+                )}
+
+                {contractId && !loading && !loadError && rows.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className={styles.tableState}>
+                      <span role="status" aria-live="polite">
+                        No pending quality obligations. You're all caught up.
+                      </span>
+                    </td>
+                  </tr>
+                )}
+
+                {contractId &&
+                  !loading &&
+                  !loadError &&
+                  rows.map((row) => (
+                    <tr key={row.id}>
+                      <td>{row.testName}</td>
+                      <td>{row.materialName || '—'}</td>
+                      <td>{row.batchLotNo || '—'}</td>
+                      <td>{row.obligationBasisCoverage || '—'}</td>
+                      <td className={styles.dateCell}>{row.requiredByDate || '—'}</td>
+                      <td>
+                        <span className={styles.statusBadge}>
+                          {row.contractorStatus?.replace(/_/g, ' ') || '—'}
+                        </span>
+                      </td>
+                      <td className={styles.actionCell}>
+                        <button
+                          type="button"
+                          className={styles.actionButton}
+                          onClick={() => handleOpen(row.id)}
+                        >
+                          View / Update
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {isModalOpen && editModalView === 'contractor' && (
+          <ContractorTestResultModal
+            obligationId={activeObligationId}
+            onClose={() => {
+              setIsModalOpen(false);
+              setActiveObligationId(null);
+            }}
+            onSubmitted={() => {
+              setIsModalOpen(false);
+              setActiveObligationId(null);
+              loadRows();
+            }}
+          />
+        )}
+
+        {isModalOpen && editModalView === 'engineer' && (
+          <EngineerTestReviewModal
+            obligationId={activeObligationId}
+            onClose={() => {
+              setIsModalOpen(false);
+              setActiveObligationId(null);
+            }}
+            onReviewed={() => {
+              setIsModalOpen(false);
+              setActiveObligationId(null);
+              loadRows();
+            }}
+          />
+        )}
+      </div>
+    </>
   );
 }
