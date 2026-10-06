@@ -555,110 +555,124 @@ public class MaterialReceiptRepoIMPL implements IMaterialReceiptRepo {
 						""", receiptId, roundNo, status, remarks, engineerId, engineerName);
 			}
 
-            @Override
-            public PagedResponse<MaterialReceipt> getmaterialReceiptList(MaterialReceipt obj) throws Exception {
-                try {
-                    String baseFrom = "from material_receipt mr "
-                            + "left join project p on mr.project_id = p.project_id "
-                            + "left join block_section s on mr.section_id = s.id "
-                            + "left join contract c on mr.contract_id = c.contract_id "
-                            + "left join material_receipt_item mri on mr.receipt_id = mri.receipt_id "
-                            + "left join material_master m on mri.material_code = m.material_code ";
+			@Override
+			public PagedResponse<MaterialReceipt> getmaterialReceiptList(MaterialReceipt obj) throws Exception {
+			    try {
+			        String baseFrom = "from material_receipt mr "
+			                + "left join project p on mr.project_id = p.project_id "
+			                + "left join block_section s on mr.section_id = s.id "
+			                + "left join contract c on mr.contract_id = c.contract_id "
+			                + "left join material_receipt_item mri on mr.receipt_id = mri.receipt_id "
+			                + "left join material_master m on mri.material_code = m.material_code ";
 
-                    StringBuilder whereSql = new StringBuilder(" where mr.receipt_id is not null ");
-                    List<Object> params = new ArrayList<>();
+			        StringBuilder whereSql = new StringBuilder(" where mr.receipt_id is not null ");
+			        List<Object> params = new ArrayList<>();
 
-                    if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id())) {
-                        whereSql.append(" and mr.project_id = ? ");
-                        params.add(obj.getProject_id());
-                    }
-                    if (!StringUtils.isEmpty(obj) && obj.getSection_id() != null) {
-                        whereSql.append(" and mr.section_id = ? ");
-                        params.add(obj.getSection_id());
-                    }
-                    if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id())) {
-                        whereSql.append(" and mr.contract_id = ? ");
-                        params.add(obj.getContract_id());
-                    }
-                    if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getMaterial_name())) {
-                        whereSql.append(" and m.material_name = ? ");
-                        params.add(obj.getMaterial_name());
-                    }
-                    if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStatus())) {
-                        whereSql.append(" and mri.item_decision = ? ");
-                        params.add(obj.getStatus());
-                    }
-                    if (!StringUtils.isEmpty(obj) && obj.getDelivery_date_from() != null && obj.getDelivery_date_to() != null) {
-                        whereSql.append(" and mr.delivery_date between ? and ? ");
-                        params.add(java.sql.Date.valueOf(obj.getDelivery_date_from()));
-                        params.add(java.sql.Date.valueOf(obj.getDelivery_date_to()));
-                    } else if (!StringUtils.isEmpty(obj) && obj.getDelivery_date_from() != null) {
-                        whereSql.append(" and mr.delivery_date >= ? ");
-                        params.add(java.sql.Date.valueOf(obj.getDelivery_date_from()));
-                    } else if (!StringUtils.isEmpty(obj) && obj.getDelivery_date_to() != null) {
-                        whereSql.append(" and mr.delivery_date <= ? ");
-                        params.add(java.sql.Date.valueOf(obj.getDelivery_date_to()));
-                    }
-                    if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getSearch())) {
-                        String like = "%" + obj.getSearch().trim() + "%";
-                        whereSql.append(" and (mr.receipt_id ILIKE ? or p.project_name ILIKE ? or s.section ILIKE ? "
-                                + "or c.contract_short_name ILIKE ? or mr.source_supplier ILIKE ? "
-                                + "or mr.batch_lot_no ILIKE ? or mr.invoice_no ILIKE ? or mr.status ILIKE ? "
-                                + "or m.material_name ILIKE ? or mri.unit ILIKE ?) ");
-                        for (int k = 0; k < 10; k++) {
-                            params.add(like);
-                        }
-                    }
-                    if (!StringUtils.isEmpty(obj) && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
-                        whereSql.append(" and (mr.created_by = ? or "
-                                + "mr.contract_id in (select contract_id_fk from contract_executive where executive_user_id_fk = ? group by contract_id_fk) "
-                                + ") ");
-                        params.add(obj.getUser_id());
-                        params.add(obj.getUser_id());
-                    }
+			        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id())) {
+			            whereSql.append(" and mr.project_id = ? ");
+			            params.add(obj.getProject_id());
+			        }
+			        if (!StringUtils.isEmpty(obj) && obj.getSection_id() != null) {
+			            whereSql.append(" and mr.section_id = ? ");
+			            params.add(obj.getSection_id());
+			        }
+			        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id())) {
+			            whereSql.append(" and mr.contract_id = ? ");
+			            params.add(obj.getContract_id());
+			        }
+			        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getMaterial_name())) {
+			            whereSql.append(" and m.material_name = ? ");
+			            params.add(obj.getMaterial_name());
+			        }
+			        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStatus())) {
+			            whereSql.append(" and COALESCE(mri.item_decision, mr.status) = ? ");
+			            params.add(obj.getStatus());
+			        }
+			        if (!StringUtils.isEmpty(obj) && obj.getDelivery_date_from() != null && obj.getDelivery_date_to() != null) {
+			            whereSql.append(" and mr.delivery_date between ? and ? ");
+			            params.add(java.sql.Date.valueOf(obj.getDelivery_date_from()));
+			            params.add(java.sql.Date.valueOf(obj.getDelivery_date_to()));
+			        } else if (!StringUtils.isEmpty(obj) && obj.getDelivery_date_from() != null) {
+			            whereSql.append(" and mr.delivery_date >= ? ");
+			            params.add(java.sql.Date.valueOf(obj.getDelivery_date_from()));
+			        } else if (!StringUtils.isEmpty(obj) && obj.getDelivery_date_to() != null) {
+			            whereSql.append(" and mr.delivery_date <= ? ");
+			            params.add(java.sql.Date.valueOf(obj.getDelivery_date_to()));
+			        }
+			        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getSearch())) {
+			            String like = "%" + obj.getSearch().trim() + "%";
+			            whereSql.append(" and (mr.receipt_id ILIKE ? or p.project_name ILIKE ? or s.section ILIKE ? "
+			                    + "or c.contract_short_name ILIKE ? or mr.source_supplier ILIKE ? "
+			                    + "or mr.batch_lot_no ILIKE ? or mr.invoice_no ILIKE ? or mr.status ILIKE ? "
+			                    + "or m.material_name ILIKE ? or mri.unit ILIKE ? or mri.quantity::text ILIKE ?) ");
+			            for (int k = 0; k < 11; k++) {
+			                params.add(like);
+			            }
+			        }
+			        if (!StringUtils.isEmpty(obj) && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
+			            whereSql.append(" and (mr.created_by = ? or "
+			                    + "mr.contract_id in (select contract_id_fk from contract_executive where executive_user_id_fk = ? group by contract_id_fk) "
+			                    + ") ");
+			            params.add(obj.getUser_id());
+			            params.add(obj.getUser_id());
+			        }
 
-                    // ---- TOTAL COUNT (same filters, no pagination) ----
-                    String countQry = "select count(*) " + baseFrom + whereSql;
-                    Long totalRecords = jdbcTemplate.queryForObject(countQry, params.toArray(), Long.class);
+			        String groupBy = " group by mr.receipt_id, mr.project_id, p.project_name, "
+			                + "mr.section_id, s.section, mr.contract_id, c.contract_short_name, "
+			                + "mr.source_supplier, mr.invoice_no, mr.delivery_date, mr.created_by, "
+			                + "mr.created_on, m.material_name, mri.unit ";
 
-                    // ---- PAGINATION ----
-                    int page = (!StringUtils.isEmpty(obj) && obj.getPage() != null && obj.getPage() > 0) ? obj.getPage() : 1;
-                    int pageSize = (!StringUtils.isEmpty(obj) && obj.getPageSize() != null && obj.getPageSize() > 0) ? obj.getPageSize() : 10;
-                    int offset = (page - 1) * pageSize;
+			        // ---- TOTAL COUNT (same filters + grouping, counted via subquery) ----
+			        String countQry = "select count(*) from ( select 1 " + baseFrom + whereSql + groupBy + " ) grouped_rows";
+			        Long totalRecords = jdbcTemplate.queryForObject(countQry, params.toArray(), Long.class);
 
-                    String dataQry = "select mr.receipt_id, mr.project_id, p.project_name, "
-                            + "mr.section_id, s.section as section_name, "
-                            + "mr.contract_id, c.contract_short_name, "
-                            + "mr.source_supplier, mr.batch_lot_no, mr.invoice_no, "
-                            + "mr.delivery_date, mr.created_by, "
-                            + "m.material_name, mri.quantity, mri.unit, "
-                            + "COALESCE(mri.item_decision, mr.status) as status, "
-                            + "TO_CHAR(mr.created_on,'dd-MM-yyyy') as created_on "
-                            + baseFrom + whereSql
-                            + " order by mr.created_on desc "
-                            + " limit ? offset ? ";
+			        // ---- PAGINATION ----
+			        int page = (!StringUtils.isEmpty(obj) && obj.getPage() != null && obj.getPage() > 0) ? obj.getPage() : 1;
+			        int pageSize = (!StringUtils.isEmpty(obj) && obj.getPageSize() != null && obj.getPageSize() > 0) ? obj.getPageSize() : 10;
+			        int offset = (page - 1) * pageSize;
 
-                    List<Object> dataParams = new ArrayList<>(params);
-                    dataParams.add(pageSize);
-                    dataParams.add(offset);
+			        String dataQry = "select mr.receipt_id, mr.project_id, p.project_name, "
+			                + "mr.section_id, s.section as section_name, "
+			                + "mr.contract_id, c.contract_short_name, "
+			                + "mr.source_supplier, "
+			                + "MIN(COALESCE(mri.item_batch_lot_no, mr.batch_lot_no)) as batch_lot_no, "
+			                + "mr.invoice_no, "
+			                + "mr.delivery_date, mr.created_by, "
+			                + "m.material_name, "
+			                + "SUM(mri.quantity) as quantity, "
+			                + "mri.unit, "
+			                + "CASE "
+			                + "  WHEN bool_or(COALESCE(mri.item_decision, mr.status) = 'REJECTED') THEN 'REJECTED' "
+			                + "  WHEN bool_or(COALESCE(mri.item_decision, mr.status) = 'PARTIALLY_ACCEPTED') THEN 'PARTIALLY_ACCEPTED' "
+			                + "  WHEN bool_and(COALESCE(mri.item_decision, mr.status) = 'ACCEPTED') THEN 'ACCEPTED' "
+			                + "  ELSE MIN(COALESCE(mri.item_decision, mr.status)) "
+			                + "END as status, "
+			                + "TO_CHAR(mr.created_on,'dd-MM-yyyy') as created_on "
+			                + baseFrom + whereSql + groupBy
+			                + " order by mr.created_on desc "
+			                + " limit ? offset ? ";
 
-                    List<MaterialReceipt> objsList = jdbcTemplate.query(
-                            dataQry, dataParams.toArray(), new BeanPropertyRowMapper<>(MaterialReceipt.class));
+			        List<Object> dataParams = new ArrayList<>(params);
+			        dataParams.add(pageSize);
+			        dataParams.add(offset);
 
-                    PagedResponse<MaterialReceipt> response = new PagedResponse<>();
-                    response.setData(objsList);
-                    response.setTotalRecords(totalRecords == null ? 0 : totalRecords);
-                    response.setCurrentPage(page);
-                    response.setPageSize(pageSize);
-                    response.setTotalPages((int) Math.ceil(response.getTotalRecords() / (double) pageSize));
+			        List<MaterialReceipt> objsList = jdbcTemplate.query(
+			                dataQry, dataParams.toArray(), new BeanPropertyRowMapper<>(MaterialReceipt.class));
 
-                    return response;
+			        PagedResponse<MaterialReceipt> response = new PagedResponse<>();
+			        response.setData(objsList);
+			        response.setTotalRecords(totalRecords == null ? 0 : totalRecords);
+			        response.setCurrentPage(page);
+			        response.setPageSize(pageSize);
+			        response.setTotalPages((int) Math.ceil(response.getTotalRecords() / (double) pageSize));
 
-                } catch (Exception e) {
-                    e.printStackTrace();
-                    throw new Exception(e);
-                }
-            }
+			        return response;
+
+			    } catch (Exception e) {
+			        e.printStackTrace();
+			        throw new Exception(e);
+			    }
+			}
 
 
             public FilterOptionsResponse getFilterOptions(MaterialReceipt obj) throws Exception {

@@ -741,7 +741,7 @@ export default function MaterialReceipts() {
                   </tr>
                 ) : receipts.length > 0 ? (
                   receipts.map((receipt) => (
-                    <tr key={receipt.receipt_id}>
+                  <tr key={`${receipt.receipt_id}-${receipt.material_name}-${receipt.unit}`}>
                       <td>
                         <TruncatedTableText
                           value={receipt.receipt_id}
