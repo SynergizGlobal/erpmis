@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.stereotype.Repository;
@@ -456,79 +457,164 @@ public class FormAccessRepository implements IFormAccessRepository {
 
 	@Override
 	public Boolean updateAccessForm(Form obj) throws Exception {
-		boolean flag = false;
-		try {
-			NamedParameterJdbcTemplate namedParamJdbcTemplate = new NamedParameterJdbcTemplate(
-					jdbcTemplate.getDataSource());
-			String updateQry = "UPDATE form set "
-					+ "priority= :priority,soft_delete_status_fk= :soft_delete_status_fk,display_in_mobile=:display_in_mobile "
-					+ "where form_id = :form_id";
-			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
-			int count = namedParamJdbcTemplate.update(updateQry, paramSource);
-			if (count > 0) {
-				flag = true;
 
-				String deleteQry = "delete from form_access where form_id_fk = :form_id ";
-				paramSource = new BeanPropertySqlParameterSource(obj);
-				count = namedParamJdbcTemplate.update(deleteQry, paramSource);
+	    boolean flag = false;
 
-				if (!StringUtils.isEmpty(obj.getUser_role_access())) {
-					String[] user_role_access = obj.getUser_role_access().split(",");
-					int user_role_access_count = user_role_access.length;
-					SqlParameterSource[] source = new SqlParameterSource[user_role_access_count];
-					String messageQry = "INSERT INTO form_access (form_id_fk,access_type,access_value)" + "VALUES"
-							+ "(:form_id,:access_type,:access_value)";
+	    try {
 
-					for (int i = 0; i < user_role_access_count; i++) {
-						Form msgObj = new Form();
-						msgObj.setForm_id(obj.getForm_id());
-						msgObj.setAccess_type("user_role");
-						msgObj.setAccess_value(user_role_access[i]);
-						source[i] = new BeanPropertySqlParameterSource(msgObj);
-					}
-					namedParamJdbcTemplate.batchUpdate(messageQry, source);
-				}
+	        NamedParameterJdbcTemplate namedParamJdbcTemplate =
+	                new NamedParameterJdbcTemplate(jdbcTemplate.getDataSource());
 
-				if (!StringUtils.isEmpty(obj.getUser_type_access())) {
-					String[] user_type_access = obj.getUser_type_access().split(",");
-					int user_type_access_count = user_type_access.length;
-					SqlParameterSource[] source = new SqlParameterSource[user_type_access_count];
-					String messageQry = "INSERT INTO form_access (form_id_fk,access_type,access_value)" + "VALUES"
-							+ "(:form_id,:access_type,:access_value)";
+	        String updateQry =
+	                "UPDATE form SET " +
+	                "priority = :priority, " +
+	                "soft_delete_status_fk = :soft_delete_status_fk, " +
+	                "display_in_mobile = :display_in_mobile " +
+	                "WHERE form_id = :form_id";
 
-					for (int i = 0; i < user_type_access_count; i++) {
-						Form msgObj = new Form();
-						msgObj.setForm_id(obj.getForm_id());
-						msgObj.setAccess_type("user_type");
-						msgObj.setAccess_value(user_type_access[i]);
-						source[i] = new BeanPropertySqlParameterSource(msgObj);
-					}
-					namedParamJdbcTemplate.batchUpdate(messageQry, source);
-				}
+	        MapSqlParameterSource params = new MapSqlParameterSource();
 
-				if (!StringUtils.isEmpty(obj.getUser_access())) {
-					String[] user_access = obj.getUser_access().split(",");
-					int user_access_count = user_access.length;
-					SqlParameterSource[] source = new SqlParameterSource[user_access_count];
-					String messageQry = "INSERT INTO form_access (form_id_fk,access_type,access_value)" + "VALUES"
-							+ "(:form_id,:access_type,:access_value)";
+	        // Convert String values to Integer for PostgreSQL integer columns
+	        params.addValue("form_id",
+	                obj.getForm_id() != null && !obj.getForm_id().trim().isEmpty()
+	                        ? Integer.valueOf(obj.getForm_id().trim())
+	                        : null);
 
-					for (int i = 0; i < user_access_count; i++) {
-						Form msgObj = new Form();
-						msgObj.setForm_id(obj.getForm_id());
-						msgObj.setAccess_type("user");
-						msgObj.setAccess_value(user_access[i]);
-						source[i] = new BeanPropertySqlParameterSource(msgObj);
-					}
-					namedParamJdbcTemplate.batchUpdate(messageQry, source);
-				}
+	        params.addValue("priority",
+	                obj.getPriority() != null && !obj.getPriority().trim().isEmpty()
+	                        ? Integer.valueOf(obj.getPriority().trim())
+	                        : null);
 
-			}
-		} catch (Exception e) {
-			e.printStackTrace();
-			throw new Exception(e);
-		}
-		return flag;
+	        // These are varchar columns, so keep them as String
+	        params.addValue("soft_delete_status_fk",
+	                obj.getSoft_delete_status_fk());
+
+	        params.addValue("display_in_mobile",
+	                obj.getDisplay_in_mobile());
+
+	        int count = namedParamJdbcTemplate.update(updateQry, params);
+
+	        if (count > 0) {
+
+	            flag = true;
+
+	            String deleteQry =
+	                    "DELETE FROM form_access WHERE form_id_fk = :form_id";
+
+	            MapSqlParameterSource deleteParams = new MapSqlParameterSource();
+
+	            deleteParams.addValue("form_id",
+	                    obj.getForm_id() != null && !obj.getForm_id().trim().isEmpty()
+	                            ? Integer.valueOf(obj.getForm_id().trim())
+	                            : null);
+
+	            namedParamJdbcTemplate.update(deleteQry, deleteParams);
+
+	            // USER ROLE ACCESS
+	            if (!StringUtils.isEmpty(obj.getUser_role_access())) {
+
+	                String[] user_role_access =
+	                        obj.getUser_role_access().split(",");
+
+	                SqlParameterSource[] source =
+	                        new SqlParameterSource[user_role_access.length];
+
+	                String messageQry =
+	                        "INSERT INTO form_access " +
+	                        "(form_id_fk, access_type, access_value) " +
+	                        "VALUES (:form_id, :access_type, :access_value)";
+
+	                for (int i = 0; i < user_role_access.length; i++) {
+
+	                    MapSqlParameterSource accessParams =
+	                            new MapSqlParameterSource();
+
+	                    accessParams.addValue("form_id",
+	                            Integer.valueOf(obj.getForm_id().trim()));
+
+	                    accessParams.addValue("access_type", "user_role");
+
+	                    accessParams.addValue("access_value",
+	                            user_role_access[i].trim());
+
+	                    source[i] = accessParams;
+	                }
+
+	                namedParamJdbcTemplate.batchUpdate(messageQry, source);
+	            }
+
+	            // USER TYPE ACCESS
+	            if (!StringUtils.isEmpty(obj.getUser_type_access())) {
+
+	                String[] user_type_access =
+	                        obj.getUser_type_access().split(",");
+
+	                SqlParameterSource[] source =
+	                        new SqlParameterSource[user_type_access.length];
+
+	                String messageQry =
+	                        "INSERT INTO form_access " +
+	                        "(form_id_fk, access_type, access_value) " +
+	                        "VALUES (:form_id, :access_type, :access_value)";
+
+	                for (int i = 0; i < user_type_access.length; i++) {
+
+	                    MapSqlParameterSource accessParams =
+	                            new MapSqlParameterSource();
+
+	                    accessParams.addValue("form_id",
+	                            Integer.valueOf(obj.getForm_id().trim()));
+
+	                    accessParams.addValue("access_type", "user_type");
+
+	                    accessParams.addValue("access_value",
+	                            user_type_access[i].trim());
+
+	                    source[i] = accessParams;
+	                }
+
+	                namedParamJdbcTemplate.batchUpdate(messageQry, source);
+	            }
+
+	            // USER ACCESS
+	            if (!StringUtils.isEmpty(obj.getUser_access())) {
+
+	                String[] user_access =
+	                        obj.getUser_access().split(",");
+
+	                SqlParameterSource[] source =
+	                        new SqlParameterSource[user_access.length];
+
+	                String messageQry =
+	                        "INSERT INTO form_access " +
+	                        "(form_id_fk, access_type, access_value) " +
+	                        "VALUES (:form_id, :access_type, :access_value)";
+
+	                for (int i = 0; i < user_access.length; i++) {
+
+	                    MapSqlParameterSource accessParams =
+	                            new MapSqlParameterSource();
+
+	                    accessParams.addValue("form_id",
+	                            Integer.valueOf(obj.getForm_id().trim()));
+
+	                    accessParams.addValue("access_type", "user");
+
+	                    accessParams.addValue("access_value",
+	                            user_access[i].trim());
+
+	                    source[i] = accessParams;
+	                }
+
+	                namedParamJdbcTemplate.batchUpdate(messageQry, source);
+	            }
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        throw new Exception(e);
+	    }
+
+	    return flag;
 	}
-
 }
