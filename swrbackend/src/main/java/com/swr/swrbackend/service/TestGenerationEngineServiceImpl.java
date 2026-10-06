@@ -143,7 +143,8 @@ public class TestGenerationEngineServiceImpl implements TestGenerationEngineServ
 
         for (QualityTestMaster master : masters) {
             if (master.getFrequencyBasis() == FrequencyBasis.LENGTH_BASED
-                    || master.getFrequencyBasis() == FrequencyBasis.AREA_BASED) {
+                    || master.getFrequencyBasis() == FrequencyBasis.AREA_BASED
+                    || master.getFrequencyBasis() == FrequencyBasis.QUANTITY_BASED) {
                 created.addAll(generateQuantityBased(
                         master, projectId, sectionId, contractId, null, activityOrMaterialGroup,
                         null, cumulativeExecutedLengthOrArea, sourceReferenceId,
@@ -181,10 +182,8 @@ public class TestGenerationEngineServiceImpl implements TestGenerationEngineServ
     @Override
     @Transactional
     public List<TestObligation> generateDueWeeklyObligations(LocalDate asOf) {
-
         return new ArrayList<>();
     }
-
 
     private List<TestObligation> generateQuantityBased(
             QualityTestMaster master, String projectId, Long sectionId, String contractId,
@@ -197,7 +196,6 @@ public class TestGenerationEngineServiceImpl implements TestGenerationEngineServ
                 || effectiveFrequencyQuantity.signum() <= 0) {
             return created;
         }
-
 
         if (sourceReferenceId != null
                 && testObligationrepo.existsByQualityTestMasterIdAndSourceReferenceIdAndGeneratedFrom(

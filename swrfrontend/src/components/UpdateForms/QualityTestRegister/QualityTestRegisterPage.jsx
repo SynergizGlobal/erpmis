@@ -23,10 +23,7 @@ const TEST_STATUS_OPTIONS = [
   { value: "NCR_RAISED", label: "NCR Raised" },
 ];
 
-// Handles a date coming back as [yyyy, m, d] (Jackson LocalDate serialized
-// as an array — JavaTimeModule not registered on the backend) OR as a
-// proper "yyyy-MM-dd" string once that's fixed. Same pattern already used
-// for delivery_date in MaterialReceipts.jsx.
+
 function formatDate(value) {
   if (!value) return "—";
   if (Array.isArray(value)) {
@@ -46,6 +43,10 @@ export default function QualityTestRegister() {
   // everyone else (Engineer, PMC, etc.) gets the review & approval modal.
   const isContractor = localStorage.getItem("userRoleNameFk") === "Contractor";
   const editModalView = isContractor ? "contractor" : "engineer";
+  const CAN_CREATE_OBLIGATION_ROLES = ["it admin", "data admin", "regular user"];
+  const canCreateObligation = CAN_CREATE_OBLIGATION_ROLES.includes(
+    (localStorage.getItem("userRoleNameFk") || "").trim().toLowerCase()
+  );
 
   /* =======================================================
        DATA
@@ -65,19 +66,14 @@ export default function QualityTestRegister() {
   const [viewObligationId, setViewObligationId] = useState(null);
   const [openActionRow, setOpenActionRow] = useState(null);
 
-  /* =======================================================
-       FILTER OPTIONS (dropdown data — same real endpoints
-       already used by Material Receipts)
-    ======================================================= */
+
 
   const [projectOptions, setProjectOptions] = useState([]);
   const [sectionOptions, setSectionOptions] = useState([]);
   const [contractOptions, setContractOptions] = useState([]);
   const [materialOptions, setMaterialOptions] = useState([]);
 
-  /* =======================================================
-       FILTERS
-    ======================================================= */
+
 
   const [projectFilter, setProjectFilter] = useState("");
   const [sectionFilter, setSectionFilter] = useState("");
@@ -86,9 +82,7 @@ export default function QualityTestRegister() {
   const [testStatusFilter, setTestStatusFilter] = useState("ALL");
   const [dateFilter, setDateFilter] = useState("");
 
-  /* =======================================================
-       SEARCH (debounced)
-    ======================================================= */
+
 
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -101,10 +95,7 @@ export default function QualityTestRegister() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  /* =======================================================
-       PAGINATION (server-driven — page is 0-indexed for the
-       /api/quality/test-obligations endpoint)
-    ======================================================= */
+
 
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -113,11 +104,7 @@ export default function QualityTestRegister() {
     "/materialreceiptsform"
   );
 
-  /* =======================================================
-       FETCH DROPDOWN OPTIONS — projects & materials once;
-       sections & contracts re-fetch when project changes.
-       Reuses the same real endpoints Material Receipts uses.
-    ======================================================= */
+ 
 
   useEffect(() => {
     api
@@ -169,9 +156,7 @@ export default function QualityTestRegister() {
       .catch((err) => console.error("Error loading contracts:", err));
   }, [projectFilter]);
 
-  /* =======================================================
-       FETCH REGISTER ROWS
-    ======================================================= */
+
 
   const fetchRows = useCallback(async () => {
     setLoading(true);
@@ -248,9 +233,7 @@ export default function QualityTestRegister() {
     setCurrentPage(1);
   };
 
-  /* =======================================================
-       EDIT / CREATE
-    ======================================================= */
+
 
   const handleEdit = (obligationId) => {
     setActiveObligationId(obligationId);
@@ -268,11 +251,13 @@ export default function QualityTestRegister() {
       <div className="pageHeading">
         <h2>Quality Test Register</h2>
 
-        <div className={styles.actionButtons}>
-          <button className="btn btn-primary" onClick={handleAdd}>
-            <CirclePlus size={16} /> Create Test Obligation
-          </button>
-        </div>
+		{canCreateObligation && (
+		  <div className={styles.actionButtons}>
+		    <button className="btn btn-primary" onClick={handleAdd}>
+		      <CirclePlus size={16} /> Create Test Obligation
+		    </button>
+		  </div>
+		)}
       </div>
 
       {!isMaterialReceiptForm && (
