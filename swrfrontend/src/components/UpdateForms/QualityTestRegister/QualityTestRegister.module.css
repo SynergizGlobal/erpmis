@@ -3,6 +3,18 @@
   border-radius: 8px;
 }
 
+.qualityTestRegisterHeading {
+  position: relative;
+  min-height: 56px;
+  box-sizing: border-box;
+}
+
+.registerHeadingActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .actionButtons {
   display: flex;
   gap: 10px;

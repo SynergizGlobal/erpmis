@@ -248,16 +248,16 @@ export default function QualityTestRegister() {
 
   return (
     <div className={styles.container}>
-      <div className="pageHeading">
+      <div className={`pageHeading ${styles.qualityTestRegisterHeading}`}>
         <h2>Quality Test Register</h2>
 
-		{canCreateObligation && (
-		  <div className={styles.actionButtons}>
-		    <button className="btn btn-primary" onClick={handleAdd}>
-		      <CirclePlus size={16} /> Create Test Obligation
-		    </button>
-		  </div>
-		)}
+        {canCreateObligation && (
+          <div className={styles.registerHeadingActions}>
+            <button type="button" className="btn btn-primary" onClick={handleAdd}>
+              <CirclePlus size={16} /> Create Test Obligation
+            </button>
+          </div>
+        )}
       </div>
 
       {!isMaterialReceiptForm && (
