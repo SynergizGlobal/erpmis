@@ -16,6 +16,9 @@ public interface RdsoDrawingRepository extends JpaRepository<RdsoDrawing, Long> 
 
 	Optional<RdsoDrawing> findBySourceUrl(String sourceUrl);
 
+	/** Drawings still awaiting another retry-round attempt - see {@link RdsoDrawing#isRetryPending()}. */
+	List<RdsoDrawing> findByRetryPendingTrue();
+
 	/**
 	 * Catalog-wide drawing search. Either parameter may be null:
 	 * <ul>

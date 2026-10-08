@@ -32,6 +32,15 @@ public class RdsoCrawlerRun {
     @Column(nullable = false, length = 30)
     private String status;
 
+    /**
+     * Sub-state while status=RUNNING: CATALOG (pass 1), FILES (pass 2 main
+     * wave) or RETRY (pass 2 end-of-pass retry rounds). Null once the run
+     * reaches a terminal status. Lets the UI show e.g. "RUNNING - crawling
+     * files" instead of a bare "RUNNING" that gives no sense of progress.
+     */
+    @Column(name = "phase", length = 20)
+    private String phase;
+
     @Column(name = "execution_mode", nullable = false, length = 30)
     private String executionMode;
 
@@ -74,6 +83,10 @@ public class RdsoCrawlerRun {
 
     @Column(name = "changed_files")
     private Integer changedFiles = 0;
+
+    /** File already had an identical, up-to-date copy on disk - not new, not changed, not a failure. */
+    @Column(name = "skipped_files")
+    private Integer skippedFiles = 0;
 
     @Column(name = "failed_files")
     private Integer failedFiles = 0;

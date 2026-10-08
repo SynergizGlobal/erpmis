@@ -63,10 +63,23 @@ public class DBConfig {
                 .driverClassName(driverClassName)
                 .type(HikariDataSource.class)
                 .build();
-        // The RDSO crawler runs a pool of file-download workers that each hold a
-        // connection only for the brief save between long network waits; give
-        // the pool enough headroom that a crawl can't starve normal app traffic.
-        ds.setMaximumPoolSize(20);
+        // The RDSO crawler runs a pool of file-download workers
+        // (rdso.crawler.file-workers, currently 13) that each hold a connection
+        // only for the brief save between long network waits. This used to be
+        // set to exactly 13 - the same as the worker count - on the theory that
+        // each worker only holds a connection briefly, so headroom wasn't
+        // needed. Confirmed wrong in production (2026-09-30): the moment RDSO
+        // gets slow/flaky, the outage guard's pause-then-retry-together pattern
+        // makes it common for a meaningful fraction of the 13 workers to want a
+        // connection at the same instant, and with the pool sized at exactly 13
+        // that leaves *zero* left over for anything else - the crawler status
+        // page, the catalog view, every other feature in this application - all
+        // blocked for up to 30s (Hikari's own connection-acquire timeout) until
+        // one frees up. Observed directly: "total=13, active=13, idle=0,
+        // waiting=4" while a plain status-check request timed out. Sized with
+        // real headroom now, not equal to the worker count - keep it at least
+        // file-workers + ~10 if file-workers is ever changed again.
+        ds.setMaximumPoolSize(23);
         ds.setPoolName("swrpmis-hikari");
         return ds;
     }

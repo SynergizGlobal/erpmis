@@ -30,6 +30,26 @@ function formatDateTime(value) {
 
 const fileUrl = (id, action) => `${API_BASE_URL}/api/rdso/files/${id}/${action}`;
 
+const RUN_PHASE_LABELS = {
+  CATALOG: "crawling catalog",
+  FILES: "crawling files for available drawings",
+  RETRY: "crawling failed files",
+};
+
+function runStatusLabel(run) {
+  if (run.status === "RUNNING") {
+    const phaseText = RUN_PHASE_LABELS[run.phase];
+    return phaseText ? `RUNNING - ${phaseText}` : "RUNNING";
+  }
+  // FAILED is always final now: the only thing that ever brings an
+  // interrupted run back is the backend resuming the exact same run on its
+  // own next startup, which happens (or doesn't) before this row would even
+  // reach FAILED - there's no separate "the scheduler will retry this FAILED
+  // run soon" window to show a distinct label for anymore. A manual or
+  // scheduled start is always allowed the moment a run shows FAILED.
+  return run.status;
+}
+
 const DRAWINGS_PER_PAGE = 8;
 
 function pageNumbers(current, total) {
@@ -92,6 +112,10 @@ export default function RdsoDigitalLibrary() {
   const [runs, setRuns] = useState([]);
   const [runsLoading, setRunsLoading] = useState(false);
   const [queuingCrawl, setQueuingCrawl] = useState(false);
+  const [cancellingId, setCancellingId] = useState(null);
+  const [logsRunId, setLogsRunId] = useState(null);
+  const [logsText, setLogsText] = useState("");
+  const [logsLoading, setLogsLoading] = useState(false);
 
   const showNotice = (message) => {
     setNotice(message);
@@ -228,24 +252,59 @@ export default function RdsoDigitalLibrary() {
       await api.post("/api/rdso/admin/crawl");
       showNotice("Crawler run queued.");
     } catch (err) {
-      if (err?.response?.status === 409) showNotice("A crawler run is already active.");
-      else showNotice("Could not queue a crawler run.");
+      if (err?.response?.status === 409) {
+        showNotice(typeof err.response.data === "string" && err.response.data
+          ? err.response.data
+          : "A crawler run is already active.");
+      } else showNotice("Could not queue a crawler run.");
     } finally {
       setQueuingCrawl(false);
     }
   };
 
-  const openImportStatus = async () => {
-    setRunsModalOpen(true);
-    setRunsLoading(true);
+  const loadRuns = async () => {
     try {
       const { data } = await api.get("/api/rdso/admin/crawl/runs");
       setRuns(Array.isArray(data) ? data : []);
     } catch {
       setRuns([]);
       showNotice("Could not load crawler run status.");
+    }
+  };
+
+  const openImportStatus = async () => {
+    setRunsModalOpen(true);
+    setRunsLoading(true);
+    await loadRuns();
+    setRunsLoading(false);
+  };
+
+  const cancelRun = async (id) => {
+    setCancellingId(id);
+    try {
+      await api.post(`/api/rdso/admin/crawl/runs/${id}/cancel`);
+      showNotice(`Run #${id} cancelled.`);
+      await loadRuns();
+    } catch (err) {
+      showNotice(typeof err?.response?.data === "string" && err.response.data
+        ? err.response.data
+        : "Could not cancel the run.");
     } finally {
-      setRunsLoading(false);
+      setCancellingId(null);
+    }
+  };
+
+  const viewLogs = async (id) => {
+    setLogsRunId(id);
+    setLogsLoading(true);
+    try {
+      const { data } = await api.get(`/api/rdso/admin/crawl/runs/${id}/logs`);
+      setLogsText(typeof data === "string" ? data : "");
+    } catch {
+      setLogsText("");
+      showNotice("Could not load this run's logs.");
+    } finally {
+      setLogsLoading(false);
     }
   };
 
@@ -763,21 +822,53 @@ export default function RdsoDigitalLibrary() {
               <div className={styles.runsList}>
                 {runs.map((run) => (
                   <div className={styles.runRow} key={run.id}>
-                    <div>
-                      <b>Run #{run.id}</b> &mdash; {run.status}
-                      <div className={styles.commentDate}>
-                        Queued {formatDateTime(run.queuedAt)} &middot; Started {formatDateTime(run.startedAt)}
-                        &middot; Finished {formatDateTime(run.finishedAt)}
+                    <div className={styles.runHead}>
+                      <div>
+                        <b>Run #{run.id}</b> &mdash; {runStatusLabel(run)}
+                        <div className={styles.commentDate}>
+                          Queued {formatDateTime(run.queuedAt)} &middot; Started {formatDateTime(run.startedAt)}
+                          &middot; Finished {formatDateTime(run.finishedAt)}
+                        </div>
+                      </div>
+                      <div className={styles.runHeadActions}>
+                        <button className={styles.viewLogsBtn} onClick={() => viewLogs(run.id)}>
+                          View logs
+                        </button>
+                        {run.status === "RUNNING" && (
+                          <button
+                            className={styles.reset}
+                            onClick={() => cancelRun(run.id)}
+                            disabled={cancellingId === run.id}
+                            title="Stop this run so a new crawl can be started"
+                          >
+                            {cancellingId === run.id ? "Cancelling..." : "Cancel"}
+                          </button>
+                        )}
                       </div>
                     </div>
                     <div className={styles.runCounts}>
                       {run.downloadedFiles ?? 0} downloaded &middot; {run.changedFiles ?? 0} changed
-                      &middot; {run.missingFiles ?? 0} not on RDSO &middot; {run.failedFiles ?? 0} failed
+                      &middot; {run.skippedFiles ?? 0} already up to date &middot; {run.missingFiles ?? 0} not on RDSO
+                      &middot; {run.failedFiles ?? 0} failed
                     </div>
                   </div>
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {logsRunId !== null && (
+        <div className={styles.modalShade} onClick={() => setLogsRunId(null)}>
+          <div className={`${styles.modal} ${styles.logsModal}`} onClick={(e) => e.stopPropagation()}>
+            <button className={styles.close} onClick={() => setLogsRunId(null)}><X size={18} /></button>
+            <h2>Run #{logsRunId} logs</h2>
+            {logsLoading && <div className={styles.emptyState}>Loading...</div>}
+            {!logsLoading && !logsText && (
+              <div className={styles.emptyState}>No log entries yet for this run.</div>
+            )}
+            {!logsLoading && logsText && <pre className={styles.logsPre}>{logsText}</pre>}
           </div>
         </div>
       )}

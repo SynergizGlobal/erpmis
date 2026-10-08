@@ -50,6 +50,30 @@ public class RdsoDrawing {
     @Column(name = "page_hash", length = 64)
     private String pageHash;
 
+    // Set by pass 1 (catalog walk) whenever this drawing is (re)discovered -
+    // not touched by pass 2, and a resumed run skips pass 1 entirely, so this
+    // is always "before runStart" was pointless to check here; see
+    // lastFileCheckAt below for pass 2's own, separate bookkeeping.
     @Column(name = "last_checked_at")
     private Instant lastCheckedAt;
+
+    // Set by pass 2 (downloadDrawingFiles) every time this drawing's file(s)
+    // are actually attempted, regardless of outcome (downloaded, changed,
+    // missing on RDSO, or permanently failed) - not just on a successful
+    // download. Used to let a resumed run skip a drawing it already finished
+    // checking this run, even when that check found no file to save (so
+    // there's no RdsoFile row to look at instead).
+    @Column(name = "last_file_check_at")
+    private Instant lastFileCheckAt;
+
+    // True from the moment pass 2 first fails to download this drawing's
+    // file(s) transiently until it either succeeds, turns out to be missing
+    // on RDSO, or exhausts the last permitted retry round - durable so a
+    // restart can tell "still needs another attempt" apart from "already
+    // fully resolved" without an in-memory retry queue that would otherwise
+    // be lost the moment the JVM dies. Deliberately not scoped to a specific
+    // run: only one crawler run is ever active at a time, and this is always
+    // cleared before a drawing's outcome is considered final.
+    @Column(name = "retry_pending", nullable = false)
+    private boolean retryPending;
 }
