@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 
@@ -13,38 +14,41 @@ import {
   ChevronRight,
   HardDrive,
   X,
+  Flag,
 } from "lucide-react";
 
 import styles from "./MailSidebar.module.css";
 import { API_BASE_URL } from "../../../config.js";
 
 export default function MailSidebar() {
-
   const navigate = useNavigate();
+
+  // =========================================================
+  // MAIL COUNTS
+  // =========================================================
+
+  const [mailCounts, setMailCounts] = useState({
+    inbox: 0,
+    drafts: 0,
+  
+  });
+
+  const [loadingCounts, setLoadingCounts] = useState(true);
 
   // =========================================================
   // LABEL STATE
   // =========================================================
 
   const [labelsOpen, setLabelsOpen] = useState(true);
-
   const [labels, setLabels] = useState([]);
-
   const [showAddLabel, setShowAddLabel] = useState(false);
-
   const [labelName, setLabelName] = useState("");
-
-  const [selectedColor, setSelectedColor] =
-    useState("#2563EB");
-
-  const [labelSaving, setLabelSaving] =
-    useState(false);
-
-  const [labelError, setLabelError] =
-    useState("");
+  const [selectedColor, setSelectedColor] = useState("#2563EB");
+  const [labelSaving, setLabelSaving] = useState(false);
+  const [labelError, setLabelError] = useState("");
 
   // =========================================================
-  // FRONTEND COLOR OPTIONS
+  // COLOR OPTIONS
   // =========================================================
 
   const colorOptions = [
@@ -59,13 +63,82 @@ export default function MailSidebar() {
   ];
 
   // =========================================================
+  // COMMON API GET
+  // =========================================================
+
+  const fetchJson = async (url) => {
+    const response = await fetch(url, {
+      method: "GET",
+      credentials: "include",
+      headers: {
+        Accept: "application/json",
+      },
+    });
+
+    const responseText = await response.text();
+
+    console.log("API:", url);
+    console.log("STATUS:", response.status);
+    console.log("RESPONSE:", responseText);
+
+    if (!response.ok) {
+      throw new Error(
+        responseText || `Request failed: ${response.status}`
+      );
+    }
+
+    if (!responseText) {
+      return [];
+    }
+
+    try {
+      return JSON.parse(responseText);
+    } catch (error) {
+      console.error("JSON parse error:", error);
+      throw new Error("Invalid JSON response from backend");
+    }
+  };
+
+const fetchMailCounts = async () => {
+    try {
+        const [inboxResponse, draftsResponse] = await Promise.all([
+            fetch(`${API_BASE_URL}/api/mail/inbox`, {
+                credentials: "include"
+            }),
+            fetch(`${API_BASE_URL}/api/mail/drafts`, {
+                credentials: "include"
+            })
+        ]);
+
+        const inboxData = inboxResponse.ok
+            ? await inboxResponse.json()
+            : [];
+
+        const draftsData = draftsResponse.ok
+            ? await draftsResponse.json()
+            : [];
+
+        setMailCounts({
+            inbox: Array.isArray(inboxData) ? inboxData.length : 0,
+            drafts: Array.isArray(draftsData) ? draftsData.length : 0
+        });
+
+    } catch (error) {
+        console.error("Error fetching mail counts:", error);
+
+        setMailCounts({
+            inbox: 0,
+            drafts: 0
+        });
+    }
+};
+
+  // =========================================================
   // FETCH LABELS
   // =========================================================
 
   const fetchLabels = async () => {
-
     try {
-
       const response = await fetch(
         `${API_BASE_URL}/api/labels`,
         {
@@ -77,37 +150,23 @@ export default function MailSidebar() {
         }
       );
 
-      const responseText =
-        await response.text();
+      const responseText = await response.text();
 
-      console.log(
-        "LABELS STATUS:",
-        response.status
-      );
-
-      console.log(
-        "LABELS RESPONSE:",
-        responseText
-      );
+      console.log("LABELS STATUS:", response.status);
+      console.log("LABELS RESPONSE:", responseText);
 
       if (!response.ok) {
-
         throw new Error(
-          responseText ||
-          "Failed to load labels"
+          responseText || "Failed to load labels"
         );
       }
 
       let data = [];
 
       if (responseText) {
-
         try {
-
           data = JSON.parse(responseText);
-
         } catch (error) {
-
           console.error(
             "Labels JSON parse error:",
             error
@@ -124,9 +183,7 @@ export default function MailSidebar() {
           ? data
           : []
       );
-
     } catch (error) {
-
       console.error(
         "Failed to fetch labels:",
         error
@@ -141,50 +198,44 @@ export default function MailSidebar() {
   // =========================================================
 
   useEffect(() => {
-
+    fetchMailCounts();
     fetchLabels();
 
+    // Refresh counts every 30 seconds
+    const interval = setInterval(() => {
+      fetchMailCounts();
+    }, 30000);
+
+    return () => clearInterval(interval);
   }, []);
 
   // =========================================================
-  // OPEN ADD LABEL POPUP
+  // OPEN ADD LABEL
   // =========================================================
 
   const handleAddLabel = (event) => {
-
     if (event) {
       event.stopPropagation();
     }
 
     setLabelName("");
-
-    setSelectedColor(
-      colorOptions[0]
-    );
-
+    setSelectedColor(colorOptions[0]);
     setLabelError("");
-
     setShowAddLabel(true);
   };
 
   // =========================================================
-  // CLOSE ADD LABEL POPUP
+  // CLOSE ADD LABEL
   // =========================================================
 
   const closeAddLabel = () => {
-
     if (labelSaving) {
       return;
     }
 
     setShowAddLabel(false);
-
     setLabelName("");
-
-    setSelectedColor(
-      colorOptions[0]
-    );
-
+    setSelectedColor(colorOptions[0]);
     setLabelError("");
   };
 
@@ -193,59 +244,41 @@ export default function MailSidebar() {
   // =========================================================
 
   const handleSaveLabel = async () => {
-
-    const name =
-      labelName.trim();
+    const name = labelName.trim();
 
     if (!name) {
-
-      setLabelError(
-        "Please enter a label name."
-      );
-
+      setLabelError("Please enter a label name.");
       return;
     }
 
-    // Prevent duplicate labels in frontend
-    const duplicate =
-      labels.some(
-        (label) =>
-          String(label.name || "")
-            .trim()
-            .toLowerCase() ===
-          name.toLowerCase()
-      );
+    // Frontend duplicate check
+    const duplicate = labels.some(
+      (label) =>
+        String(label.name || "")
+          .trim()
+          .toLowerCase() === name.toLowerCase()
+    );
 
     if (duplicate) {
-
       setLabelError(
         "A label with this name already exists."
       );
-
       return;
     }
 
     try {
-
       setLabelSaving(true);
-
       setLabelError("");
 
       const response = await fetch(
         `${API_BASE_URL}/api/labels`,
         {
           method: "POST",
-
           credentials: "include",
-
           headers: {
-            "Content-Type":
-              "application/json",
-
-            Accept:
-              "application/json",
+            "Content-Type": "application/json",
+            Accept: "application/json",
           },
-
           body: JSON.stringify({
             name: name,
             color: selectedColor,
@@ -253,8 +286,7 @@ export default function MailSidebar() {
         }
       );
 
-      const responseText =
-        await response.text();
+      const responseText = await response.text();
 
       console.log(
         "CREATE LABEL STATUS:",
@@ -267,14 +299,11 @@ export default function MailSidebar() {
       );
 
       if (!response.ok) {
-
         let errorMessage =
           "Failed to create label.";
 
         if (responseText) {
-
           try {
-
             const result =
               JSON.parse(responseText);
 
@@ -282,32 +311,20 @@ export default function MailSidebar() {
               result?.message ||
               result?.error ||
               errorMessage;
-
           } catch {
-            errorMessage =
-              responseText;
+            errorMessage = responseText;
           }
         }
 
-        throw new Error(
-          errorMessage
-        );
+        throw new Error(errorMessage);
       }
 
-      // Close popup
       setShowAddLabel(false);
-
       setLabelName("");
+      setSelectedColor(colorOptions[0]);
 
-      setSelectedColor(
-        colorOptions[0]
-      );
-
-      // Reload labels from database
       await fetchLabels();
-
     } catch (error) {
-
       console.error(
         "Create label error:",
         error
@@ -317,34 +334,58 @@ export default function MailSidebar() {
         error?.message ||
         "Failed to create label."
       );
-
     } finally {
-
       setLabelSaving(false);
     }
   };
 
   // =========================================================
-  // ENTER KEY
+  // ENTER / ESCAPE
   // =========================================================
 
   const handleLabelKeyDown = (event) => {
-
     if (event.key === "Enter") {
-
       event.preventDefault();
-
       handleSaveLabel();
     }
 
     if (event.key === "Escape") {
-
       closeAddLabel();
     }
   };
 
-  return (
+  // =========================================================
+  // REFRESH COUNTS WHEN SIDEBAR ITEM CLICKED
+  // =========================================================
 
+  const handleNavigation = () => {
+    // Small delay allows the current page/API action to finish
+    setTimeout(() => {
+      fetchMailCounts();
+    }, 500);
+  };
+
+  // =========================================================
+  // COUNT DISPLAY
+  // =========================================================
+
+  const renderCount = (count) => {
+    if (loadingCounts || !count) {
+      return null;
+    }
+
+    return (
+      <span className={styles.badge}>
+        {count > 99 ? "99+" : count}
+      </span>
+    );
+  };
+
+  // =========================================================
+  // RENDER
+  // =========================================================
+
+  return (
     <aside className={styles.sidebar}>
 
       {/* =====================================================
@@ -358,15 +399,9 @@ export default function MailSidebar() {
           navigate("/mail/composemail")
         }
       >
-
         <PenSquare size={18} />
-
-        <span>
-          Compose Mail
-        </span>
-
+        <span>Compose Mail</span>
       </button>
-
 
       {/* =====================================================
           MAILBOX
@@ -378,11 +413,11 @@ export default function MailSidebar() {
           MAILBOX
         </div>
 
-
         {/* INBOX */}
 
         <NavLink
           to="/mail/inbox"
+          onClick={handleNavigation}
           className={({ isActive }) =>
             `${styles.menuItem} ${
               isActive
@@ -391,28 +426,19 @@ export default function MailSidebar() {
             }`
           }
         >
-
           <div className={styles.left}>
-
             <Mail size={18} />
-
-            <span>
-              Inbox
-            </span>
-
+            <span>Inbox</span>
           </div>
 
-          <span className={styles.badge}>
-            24
-          </span>
-
+          {renderCount(mailCounts.inbox)}
         </NavLink>
 
-
-        {/* SENT MAIL */}
+        {/* SENT */}
 
         <NavLink
           to="/mail/sentmail"
+          onClick={handleNavigation}
           className={({ isActive }) =>
             `${styles.menuItem} ${
               isActive
@@ -421,24 +447,19 @@ export default function MailSidebar() {
             }`
           }
         >
-
           <div className={styles.left}>
-
             <Send size={18} />
-
-            <span>
-              Sent Mail
-            </span>
-
+            <span>Sent Mail</span>
           </div>
 
+          {renderCount(mailCounts.sent)}
         </NavLink>
-
 
         {/* DRAFTS */}
 
         <NavLink
           to="/mail/drafts"
+          onClick={handleNavigation}
           className={({ isActive }) =>
             `${styles.menuItem} ${
               isActive
@@ -447,28 +468,19 @@ export default function MailSidebar() {
             }`
           }
         >
-
           <div className={styles.left}>
-
             <FileText size={18} />
-
-            <span>
-              Drafts
-            </span>
-
+            <span>Drafts</span>
           </div>
 
-          <span className={styles.badge}>
-            6
-          </span>
-
+          {renderCount(mailCounts.drafts)}
         </NavLink>
-
 
         {/* TRASH */}
 
         <NavLink
           to="/mail/trash"
+          onClick={handleNavigation}
           className={({ isActive }) =>
             `${styles.menuItem} ${
               isActive
@@ -477,24 +489,19 @@ export default function MailSidebar() {
             }`
           }
         >
-
           <div className={styles.left}>
-
             <Trash2 size={18} />
-
-            <span>
-              Trash
-            </span>
-
+            <span>Trash</span>
           </div>
 
+          {renderCount(mailCounts.trash)}
         </NavLink>
-
 
         {/* IMPORTANT */}
 
         <NavLink
           to="/mail/important"
+          onClick={handleNavigation}
           className={({ isActive }) =>
             `${styles.menuItem} ${
               isActive
@@ -503,27 +510,19 @@ export default function MailSidebar() {
             }`
           }
         >
-
           <div className={styles.left}>
-
             <Star size={18} />
-
-            <span>
-              Important
-            </span>
-
+            <span>Important</span>
           </div>
 
+          {renderCount(mailCounts.starred)}
         </NavLink>
-
       </div>
-
 
       <div className={styles.divider} />
 
-
       {/* =====================================================
-          REPOSITORY
+          STORAGE
       ===================================================== */}
 
       <div className={styles.section}>
@@ -542,24 +541,15 @@ export default function MailSidebar() {
             }`
           }
         >
-
           <div className={styles.left}>
-
             <HardDrive size={18} />
-
-            <span>
-              My Repository
-            </span>
-
+            <span>My Repository</span>
           </div>
-
         </NavLink>
 
       </div>
 
-
       <div className={styles.divider} />
-
 
       {/* =====================================================
           VIEWS
@@ -573,6 +563,7 @@ export default function MailSidebar() {
 
         <NavLink
           to="/mail/flagged"
+          onClick={handleNavigation}
           className={({ isActive }) =>
             `${styles.menuItem} ${
               isActive
@@ -581,32 +572,23 @@ export default function MailSidebar() {
             }`
           }
         >
-
           <div className={styles.left}>
-
-            <Star size={18} />
-
-            <span>
-              Flagged
-            </span>
-
+            <Flag size={18} />
+            <span>Flagged</span>
           </div>
 
+          {renderCount(mailCounts.flagged)}
         </NavLink>
 
       </div>
 
-
       <div className={styles.divider} />
-
 
       {/* =====================================================
           LABELS
       ===================================================== */}
 
       <div className={styles.section}>
-
-        {/* LABEL HEADER */}
 
         <div className={styles.labelHeader}>
 
@@ -615,25 +597,18 @@ export default function MailSidebar() {
             className={styles.labelHeaderLeft}
             onClick={() =>
               setLabelsOpen(
-                previous => !previous
+                (previous) => !previous
               )
             }
           >
-
             {labelsOpen ? (
               <ChevronDown size={16} />
             ) : (
               <ChevronRight size={16} />
             )}
 
-            <span>
-              LABELS
-            </span>
-
+            <span>LABELS</span>
           </button>
-
-
-          {/* ADD LABEL */}
 
           <button
             type="button"
@@ -642,32 +617,20 @@ export default function MailSidebar() {
             aria-label="Add label"
             title="Add label"
           >
-
             <Plus size={15} />
-
           </button>
 
         </div>
 
-
-        {/* =================================================
-            DYNAMIC LABEL LIST
-        ================================================= */}
-
         {labelsOpen && (
-
           <div className={styles.labelsList}>
 
             {labels.length === 0 ? (
-
               <div className={styles.noLabels}>
                 No labels yet
               </div>
-
             ) : (
-
               labels.map((label) => (
-
                 <NavLink
                   key={label.id}
                   to={`/mail/label/${encodeURIComponent(
@@ -681,7 +644,6 @@ export default function MailSidebar() {
                     }`
                   }
                 >
-
                   <span
                     className={styles.dot}
                     style={{
@@ -694,19 +656,14 @@ export default function MailSidebar() {
                   <span>
                     {label.name}
                   </span>
-
                 </NavLink>
-
               ))
-
             )}
 
           </div>
-
         )}
 
       </div>
-
 
       {/* =====================================================
           ADD LABEL MODAL
@@ -717,14 +674,12 @@ export default function MailSidebar() {
         <div
           className={styles.labelModalOverlay}
           onMouseDown={(event) => {
-
             if (
               event.target ===
               event.currentTarget
             ) {
               closeAddLabel();
             }
-
           }}
         >
 
@@ -744,15 +699,11 @@ export default function MailSidebar() {
             >
 
               <div>
-
-                <h3>
-                  Add Label
-                </h3>
+                <h3>Add Label</h3>
 
                 <p>
                   Create a label for organizing mails.
                 </p>
-
               </div>
 
               <button
@@ -763,13 +714,10 @@ export default function MailSidebar() {
                 onClick={closeAddLabel}
                 disabled={labelSaving}
               >
-
                 <X size={18} />
-
               </button>
 
             </div>
-
 
             {/* BODY */}
 
@@ -786,7 +734,6 @@ export default function MailSidebar() {
                   styles.labelField
                 }
               >
-
                 <label>
                   Label Name
                 </label>
@@ -807,9 +754,7 @@ export default function MailSidebar() {
                   autoFocus
                   disabled={labelSaving}
                 />
-
               </div>
-
 
               {/* COLOR */}
 
@@ -818,7 +763,6 @@ export default function MailSidebar() {
                   styles.labelField
                 }
               >
-
                 <label>
                   Label Color
                 </label>
@@ -831,7 +775,6 @@ export default function MailSidebar() {
 
                   {colorOptions.map(
                     (color) => (
-
                       <button
                         key={color}
                         type="button"
@@ -857,19 +800,15 @@ export default function MailSidebar() {
                         title={color}
                         disabled={labelSaving}
                       />
-
                     )
                   )}
 
                 </div>
-
               </div>
-
 
               {/* ERROR */}
 
               {labelError && (
-
                 <div
                   className={
                     styles.labelError
@@ -877,11 +816,9 @@ export default function MailSidebar() {
                 >
                   {labelError}
                 </div>
-
               )}
 
             </div>
-
 
             {/* FOOTER */}
 
@@ -913,11 +850,9 @@ export default function MailSidebar() {
                   !labelName.trim()
                 }
               >
-
                 {labelSaving
                   ? "Adding..."
                   : "Add Label"}
-
               </button>
 
             </div>
@@ -925,10 +860,8 @@ export default function MailSidebar() {
           </div>
 
         </div>
-
       )}
 
     </aside>
-
   );
 }
