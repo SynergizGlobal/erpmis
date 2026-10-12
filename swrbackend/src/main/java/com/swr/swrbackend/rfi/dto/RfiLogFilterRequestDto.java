@@ -1,5 +1,7 @@
 package com.swr.swrbackend.rfi.dto;
 
+import java.util.List;
+
 import com.swr.swrbackend.rfi.constants.RfiCategory;
 
 import lombok.AllArgsConstructor;
@@ -26,6 +28,8 @@ public class RfiLogFilterRequestDto {
     private RfiCategory rfiCategory;
     
     private Integer qualityOrSafetyId;
+    
+    private List<String> filterStatus;
 
 
     // Session data

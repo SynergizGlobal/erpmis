@@ -1432,6 +1432,7 @@ export async function generateInspectionPdf(rfiData) {
 		    startY: tableStartY,
 
 		    head: [[
+				"Activity",
 		        "Type of Measurement",
 		        "Units",
 		        "L",
@@ -1443,6 +1444,7 @@ export async function generateInspectionPdf(rfiData) {
 		    ]],
 
 		    body: measurements.map((m) => [
+				m.activityName || "",
 
 		        m.type || "",
 

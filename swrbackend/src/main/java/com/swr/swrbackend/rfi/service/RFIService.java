@@ -78,6 +78,14 @@ public interface RFIService {
 	
 	int countByRegularUser(String userId);
 
+	
+// New method to count inspection	
+	
+	long countFilteredInspections(
+	        String accessType,
+	        String userId,
+	        List<String> contracts
+	);
 
 //	List<ContractDropdownDTO> getAllowedContractsForUser(String userId);
 

@@ -1468,85 +1468,68 @@ const baseUnits = {
 			                : (rfi.conLocation || "")
 			        );
 			
-			        // ========================================================
-			        // MEASUREMENTS
-			        // ========================================================
-			
-			        const m = data.measurements;
-			
-			        console.log(
-			            "MEASUREMENT RESPONSE:",
-			            m
-			        );
-			
-			        if (
-			            m &&
-			            typeof m === "object"
-			        ) {
-			            const measurementType =
-			                m.measurementType ?? "";
-			
-			            const units =
-			                m.units ?? "";
-			
-			            const L =
-			                m.l ?? "";
-			
-			            const B =
-			                m.b ?? "";
-			
-			            const H =
-			                m.h ?? "";
-			
-			            const weight =
-			                m.weight ?? "";
-			
-			            const No =
-			                m.no ?? "";
-			
-			            const total =
-			                m.totalQty ?? "";
-			
-			            const hasMeasurementData =
-			                measurementType !== "" ||
-			                units !== "" ||
-			                L !== "" ||
-			                B !== "" ||
-			                H !== "" ||
-			                weight !== "" ||
-			                No !== "" ||
-			                total !== "";
-			
-			            if (hasMeasurementData) {
-			                const formattedMeasurement = {
-			                    type:
-			                        String(measurementType),
-			
-			                    units:
-			                        String(units),
-			
-			                    L,
-			                    B,
-			                    H,
-			                    weight,
-			                    No,
-			                    total
-			                };
-			
-			                console.log(
-			                    "FORMATTED MEASUREMENT:",
-			                    formattedMeasurement
-			                );
-			
-			                setMeasurements([
-			                    formattedMeasurement
-			                ]);
-			            } else {
-			                setMeasurements([]);
-			            }
-			        } else {
-			            setMeasurements([]);
-			        }
+					// ========================================================
+					// MEASUREMENTS
+					// ========================================================
+
+					const measurementData = data.measurements;
+
+					console.log(
+					    "MEASUREMENT RESPONSE:",
+					    measurementData
+					);
+
+					if (
+					    Array.isArray(measurementData) &&
+					    measurementData.length > 0
+					) {
+
+					    const formattedMeasurements =
+					        measurementData.map((m) => ({
+					            activityIdFk:
+					                m.activityIdFk ?? "",
+
+					            activityName:
+					                m.activityName ?? "",
+
+					            type:
+					                m.measurementType ?? "",
+
+					            units:
+					                m.units ?? "",
+
+					            L:
+					                m.l ?? "",
+
+					            B:
+					                m.b ?? "",
+
+					            H:
+					                m.h ?? "",
+
+					            weight:
+					                m.weight ?? "",
+
+					            No:
+					                m.no ?? "",
+
+					            total:
+					                m.totalQty ?? ""
+					        }));
+
+					    console.log(
+					        "FORMATTED MEASUREMENTS:",
+					        formattedMeasurements
+					    );
+
+					    setMeasurements(
+					        formattedMeasurements
+					    );
+
+					} else {
+
+					    setMeasurements([]);
+					}
 			
 			        // ========================================================
 			        // MATERIAL / WORK DETAILS
@@ -2337,62 +2320,112 @@ const handleChecklistSubmit = async (
 
 
 	const [measurements, setMeasurements] = useState([
-		{ type: "", L: "", B: "", H: "", No: "", total: "", weight: "", units: "" },
+		{	activityIdFk: "",activityName: "", type: "", L: "", B: "", H: "", No: "", total: "", weight: "", units: "" },
 	]);
 
 
 
 
-	const handleMeasurementChange = (index, field, value) => {
-		setMeasurements((prev) => {
-			const updated = [...prev];
-			if (field === "type") {
-				updated[index] = {
-					type: value,
-					L: "",
-					B: "",
-					H: "",
-					No: "",
-					total: "",
-					weight: "",
-					units: ""
-				};
-				return updated;
-			}
-			updated[index][field] = value;
+const handleMeasurementChange = (index, field, value) => {
 
-			const { type, L, B, H, weight, No, units } = updated[index];
+    setMeasurements((prev) => {
 
-			const num = parseFloat(No) || 1; // default quantity
-			const length = parseFloat(L) || 0;
-			const breadth = parseFloat(B) || 0;
-			const height = parseFloat(H) || 0;
-			let w = parseFloat(weight) || 0;
+        const updated = [...prev];
 
+        updated[index] = {
+            ...updated[index],
+            [field]: value
+        };
 
-			let total = 0;
+        // If measurement type changes,
+        // clear only measurement-specific fields.
+        if (field === "type") {
 
-			// Calculate total based on type
-			if (type === "Area") {
-				total = length * breadth * num;
-			} else if (type === "Length") {
-				total = length * num;
-			} else if (type === "Volume") {
-				total = length * breadth * height * num;
-			} else if (type === "Number") {
-				total = num;
-			} else if (type === "Weight") {
-				total = w * num;
+            updated[index] = {
+                ...updated[index],
 
-			}
+                type: value,
+                L: "",
+                B: "",
+                H: "",
+                No: "",
+                total: "",
+                weight: "",
+                units: ""
+            };
 
-			updated[index].total = total;
-			updated[index].weight = w;
+            return updated;
+        }
 
-			return updated;
-		});
-	};
+        const {
+            type,
+            L,
+            B,
+            H,
+            weight,
+            No
+        } = updated[index];
 
+        const num =
+            parseFloat(No) || 1;
+
+        const length =
+            parseFloat(L) || 0;
+
+        const breadth =
+            parseFloat(B) || 0;
+
+        const height =
+            parseFloat(H) || 0;
+
+        const w =
+            parseFloat(weight) || 0;
+
+        let total = 0;
+
+        // ====================================================
+        // CALCULATE TOTAL
+        // ====================================================
+
+        if (type === "Area") {
+
+            total =
+                length *
+                breadth *
+                num;
+
+        } else if (type === "Length") {
+
+            total =
+                length *
+                num;
+
+        } else if (type === "Volume") {
+
+            total =
+                length *
+                breadth *
+                height *
+                num;
+
+        } else if (type === "Number") {
+
+            total =
+                num;
+
+        } else if (type === "Weight") {
+
+            total =
+                w *
+                num;
+        }
+
+        updated[index].total = total;
+        updated[index].weight = w;
+
+        return updated;
+    });
+};
 	
 	
 
@@ -3033,130 +3066,113 @@ const handleChecklistSubmit = async (
 	    const formData =
 	        new FormData();
 
-	    // ========================================================
-	    // INSPECTION PAYLOAD
-	    // ========================================================
+			// ========================================================
+			// INSPECTION PAYLOAD
+			// ========================================================
 
-	    const inspectionPayload = {
+			const inspectionPayload = {
 
-	        inspectionId:
-	            inspectionId || null,
+			    inspectionId:
+			        inspectionId || null,
 
-	        rfiId:
-	            rfiId,
+			    rfiId:
+			        rfiId,
 
-	        // ====================================================
-	        // PERMISSION-BASED UPLOADER
-	        // CON = Contractor
-	        // ENGG = Engineer
-	        // ====================================================
+			    // ====================================================
+			    // PERMISSION-BASED UPLOADER
+			    // CON  = Contractor
+			    // ENGG = Engineer
+			    // ====================================================
 
-	        uploadedBy:
-	            uploadedBy,
+			    uploadedBy:
+			        uploadedBy,
 
-	        location:
-	            locationText || null,
+			    location:
+			        locationText || null,
 
-	        chainage:
-	            chainage || null,
+			    chainage:
+			        chainage || null,
 
-	        nameOfRepresentative:
-	            contractorRep || null,
+			    nameOfRepresentative:
+			        contractorRep || null,
 
-	        measurementType:
-	            measurements[0]?.type || null,
+					measurements:
+					    Array.isArray(measurements)
+					        ? measurements.map(row => ({
 
-	        length:
-	            parseFloat(
-	                measurements[0]?.L
-	            ) || null,
+					            activityIdFk:
+					                row?.activityIdFk != null
+					                    ? parseInt(row.activityIdFk, 10)
+					                    : null,
 
-	        breadth:
-	            parseFloat(
-	                measurements[0]?.B
-	            ) || null,
+					            activityName:
+					                row?.activityName || null,
 
-	        height:
-	            parseFloat(
-	                measurements[0]?.H
-	            ) || null,
+					            measurementType:
+					                row?.type || null,
 
-	        weight:
-	            parseFloat(
-	                measurements[0]?.weight
-	            ) || null,
+					            l:
+					                row?.L !== "" && row?.L != null
+					                    ? parseFloat(row.L)
+					                    : null,
 
-	        units:
-	            measurements[0]?.units || null,
+					            b:
+					                row?.B !== "" && row?.B != null
+					                    ? parseFloat(row.B)
+					                    : null,
 
-	        noOfItems:
-	            parseInt(
-	                measurements[0]?.No
-	            ) || null,
+					            h:
+					                row?.H !== "" && row?.H != null
+					                    ? parseFloat(row.H)
+					                    : null,
 
-	        totalQty:
-	            measurements.reduce(
-	                (sum, row) =>
-	                    sum +
-	                    (
-	                        parseFloat(
-	                            row.total
-	                        ) || 0
-	                    ),
-	                0
-	            ) || null,
+					            weight:
+					                row?.weight !== "" && row?.weight != null
+					                    ? parseFloat(row.weight)
+					                    : null,
 
-	        testInsiteLab:
-	            testInSiteOrLab || null,
+					            units:
+					                row?.units || null,
 
-	        inspectionStatus:
-	            inspectionStatus || null,
+					            no:
+					                row?.No !== "" && row?.No != null
+					                    ? parseInt(row.No, 10)
+					                    : null,
 
-	        engineerRemarks:
-	            engineerRemarks || null,
+					            totalQty:
+					                row?.total !== "" && row?.total != null
+					                    ? parseFloat(row.total)
+					                    : null
+					        }))
+					        : [],
 
-	        // ====================================================
-	        // DESCRIPTION
-	        //
-	        // Engineer -> overallComments2
-	        // Contractor -> overallComments
-	        // ====================================================
+			    testInsiteLab:
+			        testInSiteOrLab || null,
 
-	        descriptionEnclosure:
-	            isEngg
-	                ? (
-	                    overallComments2 || ""
-	                )
-	                : (
-	                    overallComments || ""
-	                ),
+			    inspectionStatus:
+			        inspectionStatus || null,
 
-	        supportingDescriptions:
-	            supportingDescriptions,
+			    engineerRemarks:
+			        engineerRemarks || null,
 
-	        inspectionMode:
-	            inspectionMode || ""
+			    // ====================================================
+			    // DESCRIPTION
+			    //
+			    // Engineer   -> overallComments2
+			    // Contractor -> overallComments
+			    // ====================================================
 
-	    };
+			    descriptionEnclosure:
+			        isEngg
+			            ? (overallComments2 || "")
+			            : (overallComments || ""),
 
-	    console.log(
-	        "========== SAVE DRAFT =========="
-	    );
+			    supportingDescriptions:
+			        supportingDescriptions,
 
-	    console.log(
-	        "Inspection Access Type:",
-	        inspectionAccessType
-	    );
-
-	    console.log(
-	        "Uploaded By:",
-	        uploadedBy
-	    );
-
-	    console.log(
-	        "Inspection Payload:",
-	        inspectionPayload
-	    );
+			    inspectionMode:
+			        inspectionMode || ""
+			};
 
 	    // ========================================================
 	    // APPEND JSON PAYLOAD
@@ -3547,19 +3563,6 @@ const handleChecklistSubmit = async (
 	};
 	
 	
-
-	const getEnclosuresForRfi = async (rfiId) => {
-		const res = await fetch(`${API_BASE_URL}/rfi/enclosures/${rfiId}`, {
-			method: "GET",
-			credentials: "include",
-			headers: { "Content-Type": "application/json" },
-		});
-		if (!res.ok) {
-			const txt = await res.text().catch(() => "");
-			throw new Error(`Failed to fetch enclosures: ${txt || res.status}`);
-		}
-		return res.json(); // expected: [{ enclosureName: "...", files: [...] }, ...]
-	};
 
 	// Helper: convert backend path to preview URL (or keep File/base64/absolute URLs)
 	const convertToPreviewUrl = (file) => {
@@ -4478,143 +4481,128 @@ const handleSubmitInspection = async () => {
         }
 
 
-        // ========================================================
-        // INSPECTION PAYLOAD
-        // ========================================================
+		// ========================================================
+		// INSPECTION PAYLOAD
+		// ========================================================
 
-        const safeMeasurements =
-            Array.isArray(measurements)
-                ? measurements
-                : [];
+		const safeMeasurements =
+		    Array.isArray(measurements)
+		        ? measurements
+		        : [];
 
-        const safeMaterialDetails =
-            Array.isArray(materialDetails)
-                ? materialDetails
-                : [];
+		const inspectionPayload = {
 
-        const safeWorkDetails =
-            Array.isArray(workDetails)
-                ? workDetails
-                : [];
+		    inspectionId:
+		        inspectionId || null,
 
+		    rfiId:
+		        rfiData?.id || null,
 
-        const inspectionPayload = {
+		    // ====================================================
+		    // UPLOADER
+		    // CON  = Contractor
+		    // ENGG = Engineer
+		    // ====================================================
 
-            inspectionId:
-                inspectionId || null,
+		    uploadedBy:
+		        uploadedBy,
 
-            rfiId:
-                rfiData?.id || null,
+		    location:
+		        locationText || null,
 
-            uploadedBy:
-                uploadedBy,
+		    chainage:
+		        chainage || null,
 
-            location:
-                locationText || null,
+		    nameOfRepresentative:
+		        contractorRep || null,
 
-            chainage:
-                chainage || null,
+		    // ====================================================
+		    // MULTIPLE MEASUREMENTS
+		    // One measurement row = one activity
+		    // ====================================================
 
-            nameOfRepresentative:
-                contractorRep || null,
+		    measurements:
+		        safeMeasurements.map(row => ({
 
-            measurementType:
-                safeMeasurements[0]?.type || null,
+		            activityIdFk:
+		                row?.activityIdFk != null
+		                    ? parseInt(row.activityIdFk, 10)
+		                    : null,
 
-            length:
-                parseFloat(
-                    safeMeasurements[0]?.L
-                ) || null,
+		            activityName:
+		                row?.activityName || null,
 
-            breadth:
-                parseFloat(
-                    safeMeasurements[0]?.B
-                ) || null,
+		            measurementType:
+		                row?.type || null,
 
-            height:
-                parseFloat(
-                    safeMeasurements[0]?.H
-                ) || null,
+		            // IMPORTANT:
+		            // Backend JSON property names are l, b, h, no
 
-            weight:
-                parseFloat(
-                    safeMeasurements[0]?.weight
-                ) || null,
+		            l:
+		                row?.L !== "" && row?.L != null
+		                    ? parseFloat(row.L)
+		                    : null,
 
-            units:
-                safeMeasurements[0]?.units || null,
+		            b:
+		                row?.B !== "" && row?.B != null
+		                    ? parseFloat(row.B)
+		                    : null,
 
-            noOfItems:
-                parseInt(
-                    safeMeasurements[0]?.No
-                ) || null,
+		            h:
+		                row?.H !== "" && row?.H != null
+		                    ? parseFloat(row.H)
+		                    : null,
 
-            totalQty:
-                safeMeasurements.reduce(
-                    (sum, row) =>
-                        sum +
-                        (
-                            parseFloat(
-                                row?.total
-                            ) || 0
-                        ),
-                    0
-                ) || null,
+		            weight:
+		                row?.weight !== "" && row?.weight != null
+		                    ? parseFloat(row.weight)
+		                    : null,
 
-            testInsiteLab:
-                testInSiteOrLab || null,
+		            units:
+		                row?.units || null,
 
-            inspectionStatus:
-                effectiveStatus || null,
+		            no:
+		                row?.No !== "" && row?.No != null
+		                    ? parseInt(row.No, 10)
+		                    : null,
 
-            engineerRemarks:
-                engineerRemarks || null,
+		            totalQty:
+		                row?.total !== "" && row?.total != null
+		                    ? parseFloat(row.total)
+		                    : null
+		        })),
 
-            descriptionEnclosure:
-                isEngg
-                    ? (
-                        overallComments2 || ""
-                    )
-                    : (
-                        overallComments || ""
-                    ),
+		    // ====================================================
+		    // INSPECTION DETAILS
+		    // ====================================================
 
-            supportingDescriptions:
-                supportingDescriptions,
+		    testInsiteLab:
+		        testInSiteOrLab || null,
 
-            inspectionMode:
-                inspectionMode || ""
-        };
+		    inspectionStatus:
+		        effectiveStatus || null,
 
+		    engineerRemarks:
+		        engineerRemarks || null,
 
-        console.log(
-            "========== FINAL INSPECTION SUBMIT =========="
-        );
+		    // ====================================================
+		    // DESCRIPTION
+		    //
+		    // Engineer   -> overallComments2
+		    // Contractor -> overallComments
+		    // ====================================================
 
-        console.log(
-            "Inspection Access Type:",
-            inspectionAccessType
-        );
+		    descriptionEnclosure:
+		        isEngg
+		            ? (overallComments2 || "")
+		            : (overallComments || ""),
 
-        console.log(
-            "Uploaded By:",
-            uploadedBy
-        );
+		    supportingDescriptions:
+		        supportingDescriptions || [],
 
-        console.log(
-            "isRfiRequired:",
-            isRfiRequired
-        );
-
-        console.log(
-            "RFI PDF Required:",
-            !isRfiNotRequired
-        );
-
-        console.log(
-            "Inspection Payload:",
-            inspectionPayload
-        );
+		    inspectionMode:
+		        inspectionMode || ""
+		};
 
 
         // ========================================================
@@ -5507,289 +5495,261 @@ const handleSubmitInspection = async () => {
             // PDF PAYLOAD
             // ----------------------------------------------------
 
-            const pdfPayload = {
 
-                rfi_Id:
-                    rfiData?.rfi_Id,
+		const pdfPayload = {
+		
+		    rfi_Id:
+		        rfiData?.rfi_Id,
+		
+		    rfiCategory:
+		        rfiData?.rfiCategory ||
+		        "",
+		
+		    inspectionMode:
+		        inspectionMode ||
+		        "",
+		
+		    rfiRequired:
+		        isRfiRequired ||
+		        "",
+		
+		    contract:
+		        rfiData?.contract,
+		
+		    contractor:
+		        rfiData?.contractorName,
+		
+		    contractorRep:
+		        contractorRep,
+		
+		    location:
+		        rfiData?.rfiCategory === "MATERIAL"
+		            ? (
+		                rfiData?.location ||
+		                ""
+		            )
+		            : (
+		                locationText ||
+		                ""
+		            ),
+		
+		    chainage:
+		        chainage ||
+		        "",
+		
+		    conSubmittedOn:
+		        isEngg
+		            ? (
+		                isRfiNotRequired
+		                    ? (
+		                        rfiData?.contractorSubmittedOn ||
+		                        ""
+		                    )
+		                    : null
+		            )
+		            : timestamp,
+		
+		    enggSubmittedOn:
+		        isEngg
+		            ? timestamp
+		            : null,
+		
+		    raisedOn:
+		        parseServerDateTime(
+		            rfiData?.createdAt
+		        ),
+		
+		    rfiDescriptionSelected:
+		        rfiData?.rfiDescription ||
+		        "",
+		
+		    rfiDescription:
+		        rfiData?.description ||
+		        "",
+		
+		    structureType:
+		        rfiData?.structureType ||
+		        "",
+		
+		    chainageFrom:
+		        rfiData?.rfiCategory === "WORK" &&
+		        [
+		            "earthwork",
+		            "blanketing"
+		        ].includes(
+		            String(
+		                rfiData?.structureType ||
+		                ""
+		            )
+		                .replace(
+		                    /\s+/g,
+		                    ""
+		                )
+		                .toLowerCase()
+		        )
+		            ? (
+		                rfiData?.chainageFrom ||
+		                ""
+		            )
+		            : "",
+		
+		    chainageTo:
+		        rfiData?.rfiCategory === "WORK" &&
+		        [
+		            "earthwork",
+		            "blanketing"
+		        ].includes(
+		            String(
+		                rfiData?.structureType ||
+		                ""
+		            )
+		                .replace(
+		                    /\s+/g,
+		                    ""
+		                )
+		                .toLowerCase()
+		        )
+		            ? (
+		                rfiData?.chainageTo ||
+		                ""
+		            )
+		            : "",
+		
+		    layer:
+		        rfiData?.rfiCategory === "WORK" &&
+		        [
+		            "earthwork",
+		            "blanketing"
+		        ].includes(
+		            String(
+		                rfiData?.structureType ||
+		                ""
+		            )
+		                .replace(
+		                    /\s+/g,
+		                    ""
+		                )
+		                .toLowerCase()
+		        )
+		            ? (
+		                rfiData?.layer ||
+		                ""
+		            )
+		            : "",
+		
+		    Structure:
+		        rfiData?.structure,
+		
+		    Component:
+		        rfiData?.component,
+		
+		    Element:
+		        rfiData?.element,
+		
+		    activity:
+		        rfiData?.activity,
+		
+		    inspectionStatus:
+		        String(
+		            effectiveStatus ||
+		            ""
+		        ).trim(),
+		
+		    enclosures:
+		        safeChecklistsByEnclosure,
+		
+		    supportingDocs:
+		        safeSupportingDocsForPdf,
+		
+		    attachementFiles:
+		        safeAttachmentsForPdf,
+		
+		    inspDescriptionCon:
+		        overallComments ||
+		        "",
+		
+		    inspDescriptionEngg:
+		        overallComments2 ||
+		        "",
+		
+		    // ----------------------------------------------------
+		    // MEASUREMENTS
+		    // ----------------------------------------------------
+		
+		    measurements:
+		        safeMeasurementsForPdf.map(
+		            (m) => ({
+		
+		                activityName:
+		                    m?.activityName ||
+		                    "",
+		
+		                type:
+		                    m?.type ||
+		                    "",
+		
+		                l:
+		                    m?.L ?? "",
+		
+		                b:
+		                    m?.B ?? "",
+		
+		                h:
+		                    m?.H ?? "",
+		
+		                weight:
+		                    m?.weight ?? "",
+		
+		                units:
+		                    m?.units ||
+		                    "",
+		
+		                no:
+		                    m?.No ?? "",
+		
+		                total:
+		                    m?.total ?? ""
+		
+		            })
+		        ),
+		
+		    // ----------------------------------------------------
+		    // MATERIAL DETAILS
+		    // ----------------------------------------------------
+		
+		    materialDetails:
+		        rfiData?.rfiCategory ===
+		        "MATERIAL"
+		            ? safeMaterialDetailsForPdf.map(
+		                (m) => ({
+		
+		                    material:
+		                        m?.material ||
+		                        "",
+		
+		                    inspectionQuantity:
+		                        m?.inspectionQuantity ||
+		                        ""
+		
+		                })
+		            )
+		            : [],
+		
+		    engineerRemarks:
+		        engineerRemarks ||
+		        "",
+		
+		    testReportFile:
+		        testReportFileData,
+		
+		    contractorRemarks:
+		        rfiData?.contractorRemarks ||
+		        "",
+		
+		    images:
+		        images
+		};
 
-                rfiCategory:
-                    rfiData?.rfiCategory ||
-                    "",
-
-                inspectionMode:
-                    inspectionMode ||
-                    "",
-
-                rfiRequired:
-                    isRfiRequired ||
-                    "",
-
-                contract:
-                    rfiData?.contract,
-
-                contractor:
-                    rfiData?.contractorName,
-
-                contractorRep:
-                    contractorRep,
-
-                location:
-                    rfiData?.rfiCategory === "MATERIAL"
-                        ? (
-                            rfiData?.location ||
-                            ""
-                        )
-                        : (
-                            locationText ||
-                            ""
-                        ),
-
-                chainage:
-                    chainage ||
-                    "",
-
-                conSubmittedOn:
-                    isEngg
-                        ? (
-                            isRfiNotRequired
-                                ? (
-                                    rfiData?.contractorSubmittedOn ||
-                                    ""
-                                )
-                                : null
-                        )
-                        : timestamp,
-
-                enggSubmittedOn:
-                    isEngg
-                        ? timestamp
-                        : null,
-
-                raisedOn:
-                    parseServerDateTime(
-                        rfiData?.createdAt
-                    ),
-
-                rfiDescriptionSelected:
-                    rfiData?.rfiDescription ||
-                    "",
-
-                rfiDescription:
-                    rfiData?.description ||
-                    "",
-
-                structureType:
-                    rfiData?.structureType ||
-                    "",
-
-                chainageFrom:
-                    rfiData?.rfiCategory === "WORK" &&
-                    [
-                        "earthwork",
-                        "blanketing"
-                    ].includes(
-                        String(
-                            rfiData?.structureType ||
-                            ""
-                        )
-                            .replace(
-                                /\s+/g,
-                                ""
-                            )
-                            .toLowerCase()
-                    )
-                        ? (
-                            rfiData?.chainageFrom ||
-                            ""
-                        )
-                        : "",
-
-                chainageTo:
-                    rfiData?.rfiCategory === "WORK" &&
-                    [
-                        "earthwork",
-                        "blanketing"
-                    ].includes(
-                        String(
-                            rfiData?.structureType ||
-                            ""
-                        )
-                            .replace(
-                                /\s+/g,
-                                ""
-                            )
-                            .toLowerCase()
-                    )
-                        ? (
-                            rfiData?.chainageTo ||
-                            ""
-                        )
-                        : "",
-
-                layer:
-                    rfiData?.rfiCategory === "WORK" &&
-                    [
-                        "earthwork",
-                        "blanketing"
-                    ].includes(
-                        String(
-                            rfiData?.structureType ||
-                            ""
-                        )
-                            .replace(
-                                /\s+/g,
-                                ""
-                            )
-                            .toLowerCase()
-                    )
-                        ? (
-                            rfiData?.layer ||
-                            ""
-                        )
-                        : "",
-
-                Structure:
-                    rfiData?.structure,
-
-                Component:
-                    rfiData?.component,
-
-                Element:
-                    rfiData?.element,
-
-                activity:
-                    rfiData?.activity,
-
-                inspectionStatus:
-                    String(
-                        effectiveStatus ||
-                        ""
-                    ).trim(),
-
-                enclosures:
-                    safeChecklistsByEnclosure,
-
-                supportingDocs:
-                    safeSupportingDocsForPdf,
-
-                attachementFiles:
-                    safeAttachmentsForPdf,
-
-                inspDescriptionCon:
-                    overallComments ||
-                    "",
-
-                inspDescriptionEngg:
-                    overallComments2 ||
-                    "",
-
-                measurements:
-                    safeMeasurementsForPdf.map(
-                        (m) => ({
-
-                            type:
-                                m?.type,
-
-                            l:
-                                m?.L,
-
-                            b:
-                                m?.B,
-
-                            h:
-                                m?.H,
-
-                            weight:
-                                m?.weight ||
-                                "",
-
-                            units:
-                                m?.units ||
-                                "",
-
-                            no:
-                                m?.No,
-
-                            total:
-                                m?.total
-                        })
-                    ),
-
-                materialDetails:
-                    rfiData?.rfiCategory ===
-                    "MATERIAL"
-                        ? safeMaterialDetailsForPdf.map(
-                            (m) => ({
-
-                                material:
-                                    m?.material ||
-                                    "",
-
-                                inspectionQuantity:
-                                    m?.inspectionQuantity ||
-                                    ""
-                            })
-                        )
-                        : [],
-
-                workDetails:
-                    rfiData?.rfiCategory ===
-                    "WORK"
-                        ? safeWorkDetailsForPdf.map(
-                            (w) => ({
-
-                                activityName:
-                                    w?.activityName ||
-                                    "",
-
-                                unit:
-                                    w?.unit ||
-                                    "",
-
-                                scope:
-                                    w?.scope ||
-                                    "",
-
-                                completedTillDate:
-                                    w?.completedTillDate ||
-                                    "",
-
-                                inspectionQuantity:
-                                    w?.inspectionQuantity ||
-                                    ""
-                            })
-                        )
-                        : [],
-
-                engineerRemarks:
-                    engineerRemarks ||
-                    "",
-
-                testReportFile:
-                    testReportFileData,
-
-                contractorRemarks:
-                    rfiData?.contractorRemarks ||
-                    "",
-
-                images:
-                    images
-            };
-
-
-            console.log(
-                "========== PDF GENERATION =========="
-            );
-
-            console.log(
-                "RFI Required:",
-                !isRfiNotRequired
-            );
-
-            console.log(
-                "RFI PDF Payload:",
-                pdfPayload
-            );
 
 
 			if (isRfiNotRequired) {
@@ -7271,7 +7231,7 @@ const handleSubmitInspection = async () => {
 
 	useEffect(() => {
 		if (!measurements || measurements.length === 0) {
-			setMeasurements([{ type: "", units: "", L: "", B: "", H: "", No: "", total: "" }]);
+			setMeasurements([{	activityIdFk: "",activityName: "", type: "", units: "", L: "", B: "", H: "", No: "", total: "" }]);
 		}
 	}, [measurements]);
 
@@ -9415,235 +9375,371 @@ const handleSubmitInspection = async () => {
 									    </div>
 									)}
 									
-									{/* =========================
-									    WORK DETAILS
-									========================= */}
 
-									{rfiData?.rfiCategory === "WORK" && (
-									    <div className="measurements-section">
+									<div className="measurements-section">
 
-									        <h3 className="section-title">
-									            Work Details
-									        </h3>
+									    <h3 className="section-title">
+									        Measurements <span className="red">*</span>
+									    </h3>
 
-									        <table className="measurements-table">
+									    {errors.measurements && (
+									        <p className="error-text">
+									            {errors.measurements}
+									        </p>
+									    )}
 
-									            <thead>
-									                <tr>
-									                    <th>Activity</th>
-									                    <th>Unit</th>
-									                    <th>Scope</th>
-									                    <th>Completed Till Date</th>
-									                    <th>Inspection Quantity</th>
-									                </tr>
-									            </thead>
+									    <table className="measurements-table">
 
-									            <tbody>
+									        <thead>
+									            <tr>
+									                <th>Activity Name</th>
+									                <th>Type of Measurement</th>
+									                <th>Units</th>
+									                <th>Length</th>
+									                <th>Breadth</th>
+									                <th>Height</th>
+									                <th>Weight</th>
+									                <th>No.</th>
+									                <th>Total Qty</th>
+									            </tr>
+									        </thead>
 
-									                {Array.isArray(workDetails) &&
-									                workDetails.length > 0 ? (
+									        <tbody>
 
-									                    workDetails.map((row, index) => (
+									            {Array.isArray(measurements) &&
+									            measurements.length > 0 ? (
 
+									                measurements.map((row, index) => {
+
+									                    const unitsOptions = row.type
+									                        ? [
+									                            ...(baseUnits[row.type] || []),
+									                            ...(customUnits[row.type] || [])
+									                        ]
+									                        : [];
+
+									                    return (
 									                        <tr key={index}>
 
-									                            <td>
-									                                {row.activityName || "---"}
-									                            </td>
+									                            {/* ================================= */}
+									                            {/* ACTIVITY NAME                     */}
+									                            {/* ================================= */}
 
 									                            <td>
-									                                {row.unit || "---"}
+									                                <input
+									                                    type="text"
+									                                    className="measurement-input"
+									                                    value={
+									                                        row.activityName || ""
+									                                    }
+									                                    readOnly
+									                                />
 									                            </td>
 
-									                            <td>
-									                                {row.scope || "---"}
-									                            </td>
+									                            {/* ================================= */}
+									                            {/* TYPE OF MEASUREMENT               */}
+									                            {/* ================================= */}
 
 									                            <td>
-									                                {row.completedTillDate || "---"}
+									                                <select
+									                                    className="measurement-input"
+									                                    value={row.type || ""}
+									                                    onChange={(e) =>
+									                                        handleMeasurementChange(
+									                                            index,
+									                                            "type",
+									                                            e.target.value
+									                                        )
+									                                    }
+									                                    disabled={
+									                                        isEngineer ||
+									                                        getDisabled()
+									                                    }
+									                                >
+									                                    <option value="">
+									                                        Select
+									                                    </option>
+
+									                                    <option value="Area">
+									                                        Area
+									                                    </option>
+
+									                                    <option value="Length">
+									                                        Length
+									                                    </option>
+
+									                                    <option value="Volume">
+									                                        Volume
+									                                    </option>
+
+									                                    <option value="Number">
+									                                        Number
+									                                    </option>
+
+									                                    <option value="Weight">
+									                                        Weight
+									                                    </option>
+
+									                                </select>
 									                            </td>
 
+									                            {/* ================================= */}
+									                            {/* UNITS                              */}
+									                            {/* ================================= */}
+
 									                            <td>
-									                                {row.inspectionQuantity || "---"}
+									                                <select
+									                                    className="measurement-input"
+									                                    value={row.units || ""}
+									                                    onChange={(e) => {
+
+									                                        if (
+									                                            e.target.value ===
+									                                            "custom"
+									                                        ) {
+
+									                                            const newUnit =
+									                                                prompt(
+									                                                    "Enter your custom unit:"
+									                                                );
+
+									                                            if (
+									                                                newUnit?.trim()
+									                                            ) {
+
+									                                                handleMeasurementChange(
+									                                                    index,
+									                                                    "units",
+									                                                    newUnit
+									                                                );
+
+									                                                setCustomUnits(
+									                                                    (prev) => ({
+									                                                        ...prev,
+
+									                                                        [row.type]: [
+									                                                            ...(prev[
+									                                                                row.type
+									                                                            ] || []),
+									                                                            newUnit
+									                                                        ]
+									                                                    })
+									                                                );
+									                                            }
+
+									                                        } else {
+
+									                                            handleMeasurementChange(
+									                                                index,
+									                                                "units",
+									                                                e.target.value
+									                                            );
+									                                        }
+									                                    }}
+									                                    disabled={
+									                                        isEngineer ||
+									                                        !row.type ||
+									                                        getDisabled()
+									                                    }
+									                                >
+
+									                                    <option value="">
+									                                        Select Unit
+									                                    </option>
+
+									                                    {unitsOptions.map(
+									                                        (unit) => (
+									                                            <option
+									                                                key={unit}
+									                                                value={unit}
+									                                            >
+									                                                {unit}
+									                                            </option>
+									                                        )
+									                                    )}
+
+									                                    <option value="custom">
+									                                        + Add Custom Unit
+									                                    </option>
+
+									                                </select>
+									                            </td>
+
+									                            {/* ================================= */}
+									                            {/* LENGTH                             */}
+									                            {/* ================================= */}
+
+									                            <td>
+									                                <input
+									                                    type="number"
+									                                    className="measurement-input"
+									                                    value={
+									                                        row.L ?? ""
+									                                    }
+									                                    onChange={(e) =>
+									                                        handleMeasurementChange(
+									                                            index,
+									                                            "L",
+									                                            e.target.value
+									                                        )
+									                                    }
+									                                    disabled={
+									                                        isEngineer ||
+									                                        getDisabled() ||
+									                                        row.type === "Number" ||
+									                                        row.type === "Weight"
+									                                    }
+									                                />
+									                            </td>
+
+									                            {/* ================================= */}
+									                            {/* BREADTH                            */}
+									                            {/* ================================= */}
+
+									                            <td>
+									                                <input
+									                                    type="number"
+									                                    className="measurement-input"
+									                                    value={
+									                                        row.B ?? ""
+									                                    }
+									                                    onChange={(e) =>
+									                                        handleMeasurementChange(
+									                                            index,
+									                                            "B",
+									                                            e.target.value
+									                                        )
+									                                    }
+									                                    disabled={
+									                                        isEngineer ||
+									                                        getDisabled() ||
+									                                        row.type === "Length" ||
+									                                        row.type === "Number" ||
+									                                        row.type === "Weight"
+									                                    }
+									                                />
+									                            </td>
+
+									                            {/* ================================= */}
+									                            {/* HEIGHT                             */}
+									                            {/* ================================= */}
+
+									                            <td>
+									                                <input
+									                                    type="number"
+									                                    className="measurement-input"
+									                                    value={
+									                                        row.H ?? ""
+									                                    }
+									                                    onChange={(e) =>
+									                                        handleMeasurementChange(
+									                                            index,
+									                                            "H",
+									                                            e.target.value
+									                                        )
+									                                    }
+									                                    disabled={
+									                                        isEngineer ||
+									                                        getDisabled() ||
+									                                        row.type === "Area" ||
+									                                        row.type === "Length" ||
+									                                        row.type === "Number" ||
+									                                        row.type === "Weight"
+									                                    }
+									                                />
+									                            </td>
+
+									                            {/* ================================= */}
+									                            {/* WEIGHT                             */}
+									                            {/* ================================= */}
+
+									                            <td>
+									                                <input
+									                                    type="number"
+									                                    className="measurement-input"
+									                                    value={
+									                                        row.weight ?? ""
+									                                    }
+									                                    onChange={(e) =>
+									                                        handleMeasurementChange(
+									                                            index,
+									                                            "weight",
+									                                            e.target.value
+									                                        )
+									                                    }
+									                                    disabled={
+									                                        isEngineer ||
+									                                        getDisabled() ||
+									                                        row.type !== "Weight"
+									                                    }
+									                                />
+									                            </td>
+
+									                            {/* ================================= */}
+									                            {/* NO.                                */}
+									                            {/* ================================= */}
+
+									                            <td>
+									                                <input
+									                                    type="number"
+									                                    className="measurement-input"
+									                                    value={
+									                                        row.No ?? ""
+									                                    }
+									                                    onChange={(e) =>
+									                                        handleMeasurementChange(
+									                                            index,
+									                                            "No",
+									                                            e.target.value
+									                                        )
+									                                    }
+									                                    disabled={
+									                                        isEngineer ||
+									                                        getDisabled()
+									                                    }
+									                                />
+									                            </td>
+
+									                            {/* ================================= */}
+									                            {/* TOTAL QTY                          */}
+									                            {/* ================================= */}
+
+									                            <td>
+									                                <input
+									                                    type="number"
+									                                    className="measurement-input readonly-input"
+									                                    value={
+									                                        row.total ?? ""
+									                                    }
+									                                    readOnly
+									                                />
 									                            </td>
 
 									                        </tr>
+									                    );
+									                })
 
-									                    ))
+									            ) : (
 
-									                ) : (
+									                <tr>
+									                    <td
+									                        colSpan="9"
+									                        style={{
+									                            textAlign: "center",
+									                            color: "#888"
+									                        }}
+									                    >
+									                        No measurements added yet.
+									                    </td>
+									                </tr>
 
-									                    <tr>
-									                        <td
-									                            colSpan="5"
-									                            style={{
-									                                textAlign: "center",
-									                                color: "#888"
-									                            }}
-									                        >
-									                            No work details available.
-									                        </td>
-									                    </tr>
+									            )}
 
-									                )}
+									        </tbody>
 
-									            </tbody>
+									    </table>
 
-									        </table>
-
-									    </div>
-									)}
-
-								{/* Measurements Section — unchanged, no old-shape references */}
-								<hr className="section-divider" />
-
-								<div className="measurements-section">
-								    <h3 className="section-title">
-								        Measurements <span className="red">*</span>
-								    </h3>
-
-								    {errors.measurements && (
-								        <p className="error-text">{errors.measurements}</p>
-								    )}
-
-								    <table className="measurements-table">
-								        <thead>
-								            <tr>
-								                <th>Type of Measurement</th>
-								                <th>Units</th>
-								                <th>Length</th>
-								                <th>Breadth</th>
-								                <th>Height</th>
-								                <th>Weight</th>
-								                <th>No.</th>
-								                <th>Total Qty</th>
-								            </tr>
-								        </thead>
-
-								        <tbody>
-								            {Array.isArray(measurements) && measurements.length > 0 ? (
-								                measurements.map((row, index) => {
-								                    const unitsOptions = row.type
-								                        ? [...baseUnits[row.type], ...(customUnits[row.type] || [])]
-								                        : [];
-
-								                    return (
-								                        <tr key={index}>
-								                            <td>
-								                                <select
-								                                    className="measurement-input"
-								                                    value={row.type || ""}
-								                                    onChange={(e) => handleMeasurementChange(index, "type", e.target.value)}
-								                                    disabled={getDisabled()}
-								                                >
-								                                    <option value="">Select</option>
-								                                    <option value="Area">Area</option>
-								                                    <option value="Length">Length</option>
-								                                    <option value="Volume">Volume</option>
-								                                    <option value="Number">Number</option>
-								                                    <option value="Weight">Weight</option>
-								                                </select>
-								                            </td>
-
-								                            <td>
-								                                <select
-								                                    className="measurement-input"
-								                                    value={row.units || ""}
-								                                    onChange={(e) => {
-								                                        if (e.target.value === "custom") {
-								                                            const newUnit = prompt("Enter your custom unit:");
-								                                            if (newUnit?.trim()) {
-								                                                handleMeasurementChange(index, "units", newUnit);
-								                                                setCustomUnits((prev) => ({
-								                                                    ...prev,
-								                                                    [row.type]: [...prev[row.type], newUnit]
-								                                                }));
-								                                            }
-								                                        } else {
-								                                            handleMeasurementChange(index, "units", e.target.value);
-								                                        }
-								                                    }}
-								                                    disabled={!row.type || getDisabled()}
-								                                >
-								                                    <option value="">Select Unit</option>
-								                                    {unitsOptions.map((unit) => (
-								                                        <option key={unit} value={unit}>{unit}</option>
-								                                    ))}
-								                                    <option value="custom">+ Add Custom Unit</option>
-								                                </select>
-								                            </td>
-
-								                            <td>
-								                                <input
-								                                    type="number"
-								                                    className="measurement-input"
-								                                    value={row.L ?? ""}
-								                                    onChange={(e) => handleMeasurementChange(index, "L", e.target.value)}
-								                                    disabled={getDisabled() || row.type === "Number" || row.type === "Weight"}
-								                                />
-								                            </td>
-
-								                            <td>
-								                                <input
-								                                    type="number"
-								                                    className="measurement-input"
-								                                    value={row.B ?? ""}
-								                                    onChange={(e) => handleMeasurementChange(index, "B", e.target.value)}
-								                                    disabled={getDisabled() || row.type === "Length" || row.type === "Number" || row.type === "Weight"}
-								                                />
-								                            </td>
-
-								                            <td>
-								                                <input
-								                                    type="number"
-								                                    className="measurement-input"
-								                                    value={row.H ?? ""}
-								                                    onChange={(e) => handleMeasurementChange(index, "H", e.target.value)}
-								                                    disabled={getDisabled() || row.type === "Area" || row.type === "Length" || row.type === "Number" || row.type === "Weight"}
-								                                />
-								                            </td>
-
-								                            <td>
-								                                <input
-								                                    type="number"
-								                                    className="measurement-input"
-								                                    value={row.weight ?? ""}
-								                                    onChange={(e) => handleMeasurementChange(index, "weight", e.target.value)}
-								                                    disabled={getDisabled() || row.type !== "Weight"}
-								                                />
-								                            </td>
-
-								                            <td>
-								                                <input
-								                                    type="number"
-								                                    className="measurement-input"
-								                                    value={row.No ?? ""}
-								                                    onChange={(e) => handleMeasurementChange(index, "No", e.target.value)}
-								                                    disabled={getDisabled()}
-								                                />
-								                            </td>
-
-								                            <td>
-								                                <input
-								                                    type="number"
-								                                    className="measurement-input readonly-input"
-								                                    value={row.total ?? ""}
-								                                    readOnly
-								                                />
-								                            </td>
-								                        </tr>
-								                    );
-								                })
-								            ) : (
-								                <tr>
-								                    <td colSpan="8" style={{ textAlign: "center", color: "#888" }}>
-								                        No measurements added yet.
-								                    </td>
-								                </tr>
-								            )}
-								        </tbody>
-								    </table>
-								</div>
+									</div>
 
 								<div className="measurements-section">
 								    <h3 className="section-title">Confirm Inspection <spam class="red">*</spam></h3>
@@ -9654,7 +9750,7 @@ const handleSubmitInspection = async () => {
 									<div className="d-flex align-center gap-20">
 
 									{/* =========================
-									    TESTS IN SITE/LAB
+									    TESTS IN SITE/LAB	
 									========================= */}
 									<div className="form-fields">
 									    <label>Tests in Site/Lab</label>
@@ -9867,31 +9963,42 @@ const handleSubmitInspection = async () => {
 
 
 								<div className="btn-row" style={{ marginTop: 12 }}>
-								
-								{inspectionMode !== "OFFLINE" && (
-								    <button
-								        className="btn btn-secondary"
-								        onClick={() => setStep(1)}
-								    >
-								        Back
-								    </button>
-								)}
-									<button
-										className="btn btn-blue"
-										onClick={handleSaveDraft}
-										disabled={getDisabled() || isSaving}
-									>
-										{isSaving ? "Saving.." : "Save As Draft"}
-									</button>
 
-									<button
-										type="button"
-										className="btn btn-green"
-										onClick={handleSubmitInspection}
-										disabled={getDisabled()}
-									>
-										{isSubmitting ? "Submitting.." : "Submit"}
-									</button>
+								    {inspectionMode !== "OFFLINE" && (
+								        <button
+								            className="btn btn-secondary"
+								            onClick={() => setStep(1)}
+								        >
+								            Back
+								        </button>
+								    )}
+
+								    <button
+								        className="btn btn-blue"
+								        onClick={handleSaveDraft}
+								        disabled={getDisabled() || isSaving}
+								    >
+								        {isSaving ? "Saving.." : "Save As Draft"}
+								    </button>
+
+								    <button
+								        type="button"
+								        className="btn btn-green"
+								        onClick={handleSubmitInspection}
+								        disabled={getDisabled()}
+								    >
+								        {isSubmitting ? "Submitting.." : "Submit"}
+								    </button>
+
+								    <button
+								        type="button"
+								        className="btn btn-secondary"
+								        onClick={() => navigate(-1)}
+								        disabled={isSaving || isSubmitting}
+								    >
+								        Close
+								    </button>
+
 								</div>
 
 

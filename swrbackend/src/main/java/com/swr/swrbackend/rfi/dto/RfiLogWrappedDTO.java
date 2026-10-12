@@ -13,7 +13,7 @@ public class RfiLogWrappedDTO {
     private RfiDetailsLogDTO reportDetails;              
     private List<ChecklistsDTO> checklistItems;  
     private List<EnclosureDTO> enclosures;
-    private MeasurementDTO measurementDetails;
+    private List<MeasurementDTO> measurementDetails;
     // MATERIAL category
     private List<MaterialInspectionDetailsDTO> materialDetails;
 

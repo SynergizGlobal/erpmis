@@ -328,14 +328,10 @@ public class ReactForwardController {
         /* ===================== RFI ===================== */
 
         "/rfi",
-        "/rfi/material",
-        "/rfi/creatematerialrfi",
-        "/rfi/workrfilist",
-        "/rfi/work",
-        "/rfi/quality-safety",
-        "/rfi/create-quality",
-        "/rfi/inspection",
-        "/rfi/rfi-validation",
+        "/rfi/**",
+
+        /* ===================== Other RFI URLs ===================== */
+
         "/rfi-log-List",
         "/rfi-assign-executive",
         "/rfi-inspection-reference-form"

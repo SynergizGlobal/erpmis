@@ -281,6 +281,16 @@ export default function WorkRFI() {
     });
 
     const [activityRows, setActivityRows] = useState([]);
+    const [customUnits, setCustomUnits] = useState({
+        Length: [], Area: [], Volume: [], Weight: [], Number: [],
+    });
+    const baseUnits = {
+        Length: ["mm", "cm", "m", "km", "in", "ft"],
+        Area: ["cm²", "m²", "km²", "ft²"],
+        Volume: ["cm³", "m³", "km³", "ft³"],
+        Weight: ["kg", "g", "ton"],
+        Number: ["Nos"],
+    };
     const [saving, setSaving] = useState(false);
 
     const hadContext = useRef(false);
@@ -404,64 +414,147 @@ export default function WorkRFI() {
 
 
 	useEffect(() => {
+
 	    if (!editingRfiId) return;
 
-	    api.get(`${API_BASE_URL}/rfi/api/workRfi/${editingRfiId}`, { withCredentials: true })
+	    api.get(
+	        `${API_BASE_URL}/rfi/api/workRfi/${editingRfiId}`,
+	        { withCredentials: true }
+	    )
 	        .then(res => {
+
 	            const rfi = res.data;
+
 	            if (!rfi) return;
 
-
 	            const activityIds = rfi.activityList
-	                ?? (rfi.activity ? rfi.activity.split(",") : []);
-	            const rfiDescriptionIds = rfi.rfiDescriptionList
-	                ?? (rfi.rfiDescription ? rfi.rfiDescription.split(",") : []);
-	            const enclosureIds = rfi.enclosuresList
-	                ?? (rfi.enclosures ? rfi.enclosures.split(",") : []);
+	                ?? (rfi.activity
+	                    ? rfi.activity.split(",")
+	                    : []);
 
+	            const rfiDescriptionIds = rfi.rfiDescriptionList
+	                ?? (rfi.rfiDescription
+	                    ? rfi.rfiDescription.split(",")
+	                    : []);
+
+	            const enclosureIds = rfi.enclosuresList
+	                ?? (rfi.enclosures
+	                    ? rfi.enclosures.split(",")
+	                    : []);
+
+	            /*
+	             * NEW FLOW
+	             * Load activity-wise measurement rows.
+	             *
+	             * One measurement row = one selected activity.
+	             */
+	            const measurementRows = Array.isArray(rfi.measurements)
+	                ? rfi.measurements.map(measurement => ({
+	                    
+	                    id: String(measurement.activityIdFk),
+
+	                    activity: measurement.activityName ?? "",
+
+	                    type: measurement.measurementType ?? "",
+
+	                    units: measurement.units ?? "",
+
+	                    L: measurement.length ?? "",
+
+	                    B: measurement.breadth ?? "",
+
+	                    H: measurement.height ?? "",
+
+	                    weight: measurement.weight ?? "",
+
+	                    No: measurement.noOfItems ?? "",
+
+	                    total: measurement.totalQty ?? "",
+
+	                }))
+	                : [];
 
 	            suppressClearRef.current = true;
 
-	            setPendingActivityRows(
-	                Array.isArray(rfi.worksRfiActivities) ? rfi.worksRfiActivities : []
-	            );
+	            setPendingActivityRows(measurementRows);
 
 	            setForm(prev => ({
+
 	                ...prev,
+
 	                project: rfi.project ?? "",
+
 	                contract: rfi.contractId ?? "",
+
 	                structureType: rfi.structureType ?? "",
+
 	                structure: rfi.structure ?? "",
+
 	                component: rfi.component ?? "",
+
 	                element: rfi.element ?? "",
+
 	                chainageFrom: rfi.chainageFrom ?? "",
+
 	                chainageTo: rfi.chainageTo ?? "",
+
 	                layer: rfi.layer ?? "",
+
 	                selectedActivities: activityIds,
+
 	                selectedRfiDescriptions: rfiDescriptionIds,
+
 	                selectedEnclosures: enclosureIds,
+
 	                rfiRequired: rfi.rfiRequired ?? "",
+
 	                action: rfi.action ?? "Create",
+
 	                typeOfRfi: rfi.typeOfRFI ?? "",
-	                contractorRepresentative: rfi.userIdOfRepresentative ?? "",
-	                dateOfSubmission: rfi.dateOfSubmission ?? "",
-					progressDate:
-					    rfi.rfiRequired?.toLowerCase() === "no"
-					        ? (rfi.dateOfSubmission ?? "")
-					        : "",
-					timeOfInspection: rfi.timeOfInspection ?? "",
-	                dateOfInspection: rfi.dateOfInspection ?? "",
-	                boqItemRequired: rfi.boqItem ? "Yes" : "No",
-	                boqItem: rfi.boqItem ?? "",
-	                description: rfi.description ?? "",
+
+	                contractorRepresentative:
+	                    rfi.userIdOfRepresentative ?? "",
+
+	                dateOfSubmission:
+	                    rfi.dateOfSubmission ?? "",
+
+	                progressDate:
+	                    rfi.rfiRequired?.toLowerCase() === "no"
+	                        ? (rfi.dateOfSubmission ?? "")
+	                        : "",
+
+	                timeOfInspection:
+	                    rfi.timeOfInspection ?? "",
+
+	                dateOfInspection:
+	                    rfi.dateOfInspection ?? "",
+
+	                boqItemRequired:
+	                    rfi.boqItem ? "Yes" : "No",
+
+	                boqItem:
+	                    rfi.boqItem ?? "",
+
+	                description:
+	                    rfi.description ?? "",
+
 	            }));
 
 	            setEditLoaded(true);
 	        })
+
 	        .catch(err => {
-	            console.error("Error loading Work RFI for edit:", err);
-	            alert("Could not load this RFI for editing.");
+
+	            console.error(
+	                "Error loading Work RFI for edit:",
+	                err
+	            );
+
+	            alert(
+	                "Could not load this RFI for editing."
+	            );
 	        });
+
 	}, [editingRfiId]);
 
     const loadInitialData = () => {
@@ -628,42 +721,94 @@ export default function WorkRFI() {
         setActivityRows([]);
         setForm(prev => ({ ...prev, selectedActivities: [], activity: "", selectedRfiDescriptions: [], rfiDescription: "" }));
     }, [form.contract, form.structure, form.component, form.element, form.chainageFrom, form.chainageTo, form.layer, isSearchWork]);
+	
+	
+//    useEffect(() => {
+//        if (!pendingActivityRows || !pendingActivityRows.length) return;
+//        if (!form.contract || !form.structureType || !form.structure || !form.component) return;
+//
+//        const payload = {
+//            contract_id_fk: form.contract,
+//            structure_type_fk: form.structureType,
+//            strip_chart_structure_id_fk: form.structure,
+//            strip_chart_component: form.component,
+//            strip_chart_component_id: form.element || null,
+//        };
+//
+//        api.post(`${API_BASE_URL}/ajax/getP6ActivityScopeDetails`, payload, { withCredentials: true })
+//            .then(res => {
+//                const list = Array.isArray(res.data) ? res.data : [];
+//                const rows = pendingActivityRows.map(saved => {
+//                    const match = list.find(
+//                        a => String(a.strip_chart_activity_id) === String(saved.activity)
+//                    );
+//                    return {
+//                        key: String(saved.activity),
+//                        id: String(saved.activity),
+//                        activity: match ? match.strip_chart_activity_name : `Activity #${saved.activity}`,
+//                        unit: saved.unit ?? match?.unit ?? "",
+//                        scope: saved.scope !== null && saved.scope !== undefined ? String(saved.scope) : "",
+//                        completed: saved.completedTillDate !== null && saved.completedTillDate !== undefined ? String(saved.completedTillDate) : "",
+//                        inspectionQty: saved.inspectionQty !== null && saved.inspectionQty !== undefined ? String(saved.inspectionQty) : "",
+//                    };
+//                });
+//                setActivityRows(rows);
+//                setPendingActivityRows(null);
+//            })
+//            .catch(err => {
+//                console.error("Error resolving saved activity names for edit:", err);
+//            });
+//    }, [pendingActivityRows, form.contract, form.structureType, form.structure, form.component, form.element]);
+
+
+//	const fetchScopeDetailsForActivity = (activityObj, rowKey) => {
+//	    const payload = {
+//	        contract_id_fk: form.contract,
+//	        structure_type_fk: form.structureType,
+//	        strip_chart_structure_id_fk: form.structure,
+//	        strip_chart_component: form.component,
+//	        strip_chart_component_id: form.element || null,
+//	        strip_chart_activity_name: activityObj.strip_chart_activity_name,
+//	    };
+//
+//	    api.post(`${API_BASE_URL}/ajax/getP6ActivityScopeDetails`, payload, { withCredentials: true })
+//	        .then(res => {
+//	            const list = Array.isArray(res.data) ? res.data : [];
+//	            const match = list[0];
+//	            if (!match) return;
+//	            const realActivityId = match.strip_chart_activity_id ?? match.strip_chart_activity_id_fk;
+//	            setActivityRows(prev =>
+//	                prev.map(row =>
+//	                    row.key === rowKey
+//	                        ? {
+//	                              ...row,
+//	                              id: realActivityId || row.id,
+//	                              unit: match.unit ?? row.unit,
+//	                              scope: match.scope ?? row.scope,
+//	                              completed: match.completed ?? row.completed,
+//	                          }
+//	                        : row
+//	                )
+//	            );
+//	        })
+//	        .catch(err => {
+//	            console.error("Error loading P6 activity scope details for", activityObj.strip_chart_activity_name, err);
+//	        });
+//	};
+
+
+
+
     useEffect(() => {
-        if (!pendingActivityRows || !pendingActivityRows.length) return;
-        if (!form.contract || !form.structureType || !form.structure || !form.component) return;
-
-        const payload = {
-            contract_id_fk: form.contract,
-            structure_type_fk: form.structureType,
-            strip_chart_structure_id_fk: form.structure,
-            strip_chart_component: form.component,
-            strip_chart_component_id: form.element || null,
-        };
-
-        api.post(`${API_BASE_URL}/ajax/getP6ActivityScopeDetails`, payload, { withCredentials: true })
-            .then(res => {
-                const list = Array.isArray(res.data) ? res.data : [];
-                const rows = pendingActivityRows.map(saved => {
-                    const match = list.find(
-                        a => String(a.strip_chart_activity_id) === String(saved.activity)
-                    );
-                    return {
-                        key: String(saved.activity),
-                        id: String(saved.activity),
-                        activity: match ? match.strip_chart_activity_name : `Activity #${saved.activity}`,
-                        unit: saved.unit ?? match?.unit ?? "",
-                        scope: saved.scope !== null && saved.scope !== undefined ? String(saved.scope) : "",
-                        completed: saved.completedTillDate !== null && saved.completedTillDate !== undefined ? String(saved.completedTillDate) : "",
-                        inspectionQty: saved.inspectionQty !== null && saved.inspectionQty !== undefined ? String(saved.inspectionQty) : "",
-                    };
-                });
-                setActivityRows(rows);
-                setPendingActivityRows(null);
-            })
-            .catch(err => {
-                console.error("Error resolving saved activity names for edit:", err);
-            });
-    }, [pendingActivityRows, form.contract, form.structureType, form.structure, form.component, form.element]);
+        if (!pendingActivityRows || !pendingActivityRows.length || !activities.length) return;
+        const rows = pendingActivityRows.map(saved => {
+            const savedId = String(saved.activityId ?? saved.activity_id ?? saved.activity ?? saved.id ?? "");
+            const activityObj = activities.find((a, idx) => getActivityKey(a, idx) === savedId);
+            return createMeasurementRow(savedId, activityObj, saved);
+        });
+        setActivityRows(rows);
+        setPendingActivityRows(null);
+    }, [pendingActivityRows, activities]);
 
 	useEffect(() => {
 	    if (!form.selectedActivities.length) {
@@ -703,40 +848,6 @@ export default function WorkRFI() {
 	}, [form.selectedActivities, activities]);
 
 
-	const fetchScopeDetailsForActivity = (activityObj, rowKey) => {
-	    const payload = {
-	        contract_id_fk: form.contract,
-	        structure_type_fk: form.structureType,
-	        strip_chart_structure_id_fk: form.structure,
-	        strip_chart_component: form.component,
-	        strip_chart_component_id: form.element || null,
-	        strip_chart_activity_name: activityObj.strip_chart_activity_name,
-	    };
-
-	    api.post(`${API_BASE_URL}/ajax/getP6ActivityScopeDetails`, payload, { withCredentials: true })
-	        .then(res => {
-	            const list = Array.isArray(res.data) ? res.data : [];
-	            const match = list[0];
-	            if (!match) return;
-	            const realActivityId = match.strip_chart_activity_id ?? match.strip_chart_activity_id_fk;
-	            setActivityRows(prev =>
-	                prev.map(row =>
-	                    row.key === rowKey
-	                        ? {
-	                              ...row,
-	                              id: realActivityId || row.id,
-	                              unit: match.unit ?? row.unit,
-	                              scope: match.scope ?? row.scope,
-	                              completed: match.completed ?? row.completed,
-	                          }
-	                        : row
-	                )
-	            );
-	        })
-	        .catch(err => {
-	            console.error("Error loading P6 activity scope details for", activityObj.strip_chart_activity_name, err);
-	        });
-	};
 
     useEffect(() => {
         if (form.boqItemRequired !== "Yes" || !form.contract) {
@@ -908,133 +1019,124 @@ export default function WorkRFI() {
 
 
 
-	const handleActivityCheck = (idStr) => {
-	    setForm(prev => {
-	        const already = prev.selectedActivities.includes(idStr);
-	        const nextSelected = already
-	            ? prev.selectedActivities.filter(id => id !== idStr)
-	            : [...prev.selectedActivities, idStr];
+	const createMeasurementRow = (idStr, activityObj, existing = {}) => ({
+    key: String(idStr),
+    id: String(
+        existing.id ?? existing.activityId ?? existing.activity_id ??
+        activityObj?.strip_chart_activity_id ?? activityObj?.activity_id ??
+        activityObj?.activityId ?? activityObj?.p6_activity_id ?? activityObj?.id ?? idStr
+    ),
+    activity: existing.activity ?? existing.activityName ?? activityObj?.strip_chart_activity_name ?? `Activity #${idStr}`,
+    type: existing.type ?? existing.measurementType ?? "",
+    units: existing.units ?? "",
+    L: existing.L ?? existing.length ?? "",
+    B: existing.B ?? existing.breadth ?? "",
+    H: existing.H ?? existing.height ?? "",
+    weight: existing.weight ?? "",
+    No: existing.No ?? existing.no ?? "",
+    total: existing.total ?? existing.totalQty ?? "",
+});
 
-	        return {
-	            ...prev,
-	            selectedActivities: nextSelected,
-	            activity: nextSelected.length ? nextSelected[nextSelected.length - 1] : "",
-	            rfiDescription: "",
-	            selectedRfiDescriptions: [],
-	        };
-	    });
+const calculateMeasurementTotal = (row) => {
+    const num = parseFloat(row.No) || 0;
+    const length = parseFloat(row.L) || 0;
+    const breadth = parseFloat(row.B) || 0;
+    const height = parseFloat(row.H) || 0;
+    const weight = parseFloat(row.weight) || 0;
+    switch (row.type) {
+        case "Area": return length * breadth * num;
+        case "Length": return length * num;
+        case "Volume": return length * breadth * height * num;
+        case "Number": return num;
+        case "Weight": return weight;
+        default: return "";
+    }
+};
 
-	    setActivityRows(prev => {
-	        const alreadyInTable = prev.some(row => row.key === idStr);
+const handleActivityCheck = (idStr) => {
+    setForm(prev => {
+        const already = prev.selectedActivities.includes(idStr);
+        const nextSelected = already
+            ? prev.selectedActivities.filter(id => id !== idStr)
+            : [...prev.selectedActivities, idStr];
+        return {
+            ...prev,
+            selectedActivities: nextSelected,
+            activity: nextSelected.length ? nextSelected[nextSelected.length - 1] : "",
+            rfiDescription: "",
+            selectedRfiDescriptions: [],
+        };
+    });
 
-	        if (alreadyInTable) {
-	            return prev.filter(row => row.key !== idStr);
-	        }
+    setActivityRows(prev => {
+        const alreadyInTable = prev.some(row => row.key === String(idStr));
+        if (alreadyInTable) return prev.filter(row => row.key !== String(idStr));
+        const activityObj = activities.find((a, idx) => getActivityKey(a, idx) === String(idStr));
+        if (!activityObj) return prev;
+        return [...prev, createMeasurementRow(String(idStr), activityObj)];
+    });
+};
 
-	        const activityObj = activities.find((a, idx) => getActivityKey(a, idx) === idStr);
-	        if (!activityObj) return prev;
+const handleMeasurementChange = (rowKey, field, value) => {
+    setActivityRows(prev => prev.map(row => {
+        if (row.key !== String(rowKey)) return row;
+        if (field === "type") {
+            return { ...row, type: value, units: "", L: "", B: "", H: "", weight: "", No: "", total: "" };
+        }
+        const updated = { ...row, [field]: value };
+        updated.total = calculateMeasurementTotal(updated);
+        return updated;
+    }));
+};
 
-	        if (showsAdditionalChainage) {
-	            fetchScopeDetailsForChainageActivity(activityObj, idStr);
-	            return [
-	                ...prev,
-	                {
-	                    key: idStr,
-	                    id: "0",
-	                    activity: activityObj.strip_chart_activity_name,
-						unit: activityObj.unit || "",
-						scope: activityObj.scope || "",
-						completed: activityObj.completed || "",
-	                    inspectionQty: "",
-	                },
-	            ];
-	        }
+const removeActivityRow = (rowKey) => {
+    const idStr = String(rowKey);
+    setActivityRows(prev => prev.filter(row => row.key !== idStr));
+    setForm(prev => ({
+        ...prev,
+        selectedActivities: prev.selectedActivities.filter(id => String(id) !== idStr),
+    }));
+};
 
-	        fetchScopeDetailsForActivity(activityObj, idStr);
-
-	        return [
-	            ...prev,
-	            {
-	                key: idStr,
-	                id: activityObj.activity_id ?? activityObj.activityId ?? activityObj.p6_activity_id ?? activityObj.id ?? idStr,
-	                activity: activityObj.strip_chart_activity_name,
-	                unit: activityObj.unit || "",
-	                scope: activityObj.scope || "",
-	                completed: activityObj.completed || "",
-	                inspectionQty: "",
-	            },
-	        ];
-	    });
-	};
-	
-	const fetchScopeDetailsForChainageActivity = (activityObj, rowKey) => {
-	    if (!form.structureType || !form.chainageFrom || !form.chainageTo || !form.layer) return;
-	    api.get(`${API_BASE_URL}/rfi/api/ajax/getScopeForChainageActivity`, {
-	        params: {
-				structure_type: form.structureType,
-				chainage_from: form.chainageFrom,
-				chainage_to: form.chainageTo,
-				layer: form.layer,
-	        },
-	        withCredentials: true,
-	    })
-	        .then(res => {
-	            const match = res.data;
-				console.log(match);
-	            if (!match) return;
-	            setActivityRows(prev =>
-	                prev.map(row =>
-	                    row.key === rowKey
-	                        ? {
-	                              ...row,
-	                              unit: match.unit ?? row.unit,
-	                              scope: match.scope ?? row.scope,
-	                              completed: match.completed ?? row.completed,
-	                          }
-	                        : row
-	                )
-	            );
-	        })
-	        .catch(err => {
-	            console.error(
-	                "Error loading scope details for chainage-based activity",
-	                activityObj.strip_chart_activity_name,
-	                err
-	            );
-	        });
-	};
+const clearAllActivities = () => {
+    setForm(prev => ({ ...prev, selectedActivities: [], activity: "", selectedRfiDescriptions: [], rfiDescription: "" }));
+    setActivityRows([]);
+};
 
 
+const clearAllRfiDescriptions = () => {
+    setForm(prev => ({ ...prev, selectedRfiDescriptions: [], rfiDescription: "" }));
+};
 
-	const handleInspectionQtyChange = (rowKey, value) => {
-	    setActivityRows(prev =>
-	        prev.map(row => (row.key === rowKey ? { ...row, inspectionQty: value } : row))
-	    );
-	};
 
-	const removeActivityRow = (rowId) => {
-	    const idStr = String(rowId);
-	    setActivityRows(prev => prev.filter(r => String(r.id) !== idStr));
-	    setForm(prev => ({
-	        ...prev,
-	        selectedActivities: prev.selectedActivities.filter(id => id !== idStr),
-	    }));
-	};
+const validateActivityMeasurements = () => {
+    for (const row of activityRows) {
+        if (!row.type) return `Please select Type of Measurement for "${row.activity}".`;
+        const isValidNumber = value => value !== null && value !== "" && !Number.isNaN(Number(value));
+        if (!row.units) return `Please select Units for "${row.activity}".`;
+        switch (row.type) {
+            case "Number":
+                if (!isValidNumber(row.No)) return `Please enter No. for "${row.activity}".`;
+                break;
+            case "Length":
+                if (!isValidNumber(row.L) || !isValidNumber(row.No)) return `Please enter Length and No. for "${row.activity}".`;
+                break;
+            case "Area":
+                if (!isValidNumber(row.L) || !isValidNumber(row.B) || !isValidNumber(row.No)) return `Please enter Length, Breadth and No. for "${row.activity}".`;
+                break;
+            case "Volume":
+                if (!isValidNumber(row.L) || !isValidNumber(row.B) || !isValidNumber(row.H) || !isValidNumber(row.No)) return `Please enter Length, Breadth, Height and No. for "${row.activity}".`;
+                break;
+            case "Weight":
+                if (!isValidNumber(row.weight)) return `Please enter Weight for "${row.activity}".`;
+                break;
+            default:
+                return `Invalid measurement type for "${row.activity}".`;
+        }
+    }
+    return null;
+};
 
-	const clearAllActivities = () => {
-	    setForm(prev => ({
-	        ...prev,
-	        selectedActivities: [],
-	        activity: "",
-	        selectedRfiDescriptions: [],
-	        rfiDescription: "",
-	    }));
-	    setActivityRows([]);
-	};
-
-	const clearAllRfiDescriptions = () => {
-	    setForm(prev => ({ ...prev, selectedRfiDescriptions: [], rfiDescription: "" }));
-	};
 
 	const handleEnclosureCheck = (idStr) => {
 	    setForm(prev => {
@@ -1151,11 +1253,9 @@ export default function WorkRFI() {
             alert("Please select at least one RFI Description.");
             return;
         }
-        const missingQtyRow = activityRows.find(
-            row => row.inspectionQty === "" || row.inspectionQty === null || row.inspectionQty === undefined || Number(row.inspectionQty) <= 0
-        );
-        if (missingQtyRow) {
-            alert(`Please enter a valid Inspection Qty for "${missingQtyRow.activity}".`);
+        const measurementError = validateActivityMeasurements();
+        if (measurementError) {
+            alert(measurementError);
             return;
         }
         const unresolvedIdRow = activityRows.find(row => !/^\d+$/.test(String(row.id)));
@@ -1197,27 +1297,61 @@ export default function WorkRFI() {
                 return;
             }
         }
-/*        if (!form.boqItemRequired) {
-            alert("Please select whether BOQ Item is required.");
-            return;
-        }
-        if (form.boqItemRequired === "Yes" && !form.boqItem) {
-            alert("Please select a BOQ Item.");
-            return;
-        }*/
+        /*        if (!form.boqItemRequired) {
+                    alert("Please select whether BOQ Item is required.");
+                    return;
+                }
+                if (form.boqItemRequired === "Yes" && !form.boqItem) {
+                    alert("Please select a BOQ Item.");
+                    return;
+                }*/
         if (form.rfiRequired === "Yes" && form.selectedEnclosures.length === 0) {
             alert("Please select at least one Enclosure.");
             return;
         }
 
         const payload = {
+
             ...form,
-            activities: activityRows,
+
+            activities: activityRows.map(row => ({
+
+                id: row.id,
+
+                activityId: row.id,
+
+                activity: row.id,
+
+                activityName: row.activity,
+
+                measurementType: row.type,
+
+                units: row.units,
+
+                length: row.L,
+
+                breadth: row.B,
+
+                height: row.H,
+
+                weight: row.weight,
+
+                no: row.No,
+
+                totalQty: row.total,
+
+            })),
+
             rfiDescriptions: form.selectedRfiDescriptions,
+
             enclosures: form.selectedEnclosures,
+
             projectId: form.project,
+
             structureId: form.structure,
+
             selectedActivities: activityRows.map(row => row.id),
+
         };
 
         setSaving(true);
@@ -1234,7 +1368,7 @@ export default function WorkRFI() {
             if (!isEditMode) {
                 resetForm();
             }
-            navigate("/rfi/workrfilist");
+            navigate("/rfi/work-list");
         } catch (err) {
             console.error(`Error ${isEditMode ? "updating" : "creating"} Work RFI:`, err);
             if (err.response) {
@@ -1489,7 +1623,7 @@ export default function WorkRFI() {
                                     label: a.strip_chart_activity_name,
                                 }))}
                                 selectedKeys={form.selectedActivities}
-                                onToggle={handleActivityCheck}
+								onToggle={handleActivityCheck}
                                 onClearAll={clearAllActivities}
                                 placeholder="Select activities..."
                                 emptyLabel={activities.length === 0 ? "No activities available for this selection." : "All activities selected"}
@@ -1660,7 +1794,7 @@ export default function WorkRFI() {
 				            rows={3}
 				        />
 				    </div>
-				</section>
+                </section>
 
                 <section className={styles.sectionBlock}>
                     <div className={styles.tableWrapper}>
@@ -1669,50 +1803,85 @@ export default function WorkRFI() {
                                 <tr>
                                     <th className={styles.colSNo}>S. No.</th>
                                     <th>Activity</th>
-                                    <th>Unit</th>
-                                    <th>Scope</th>
-                                    <th>Completed till date</th>
-                                    <th>Inspection Qty <Required /></th>
+                                    <th>Type of Measurement</th>
+                                    <th>Units</th>
+                                    <th>Length</th>
+                                    <th>Breadth</th>
+                                    <th>Height</th>
+                                    <th>Weight</th>
+                                    <th>No.</th>
+                                    <th>Total Qty</th>
                                     <th className={styles.colAction}></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {activityRows.length === 0 && (
                                     <tr>
-                                        <td colSpan={7} className={styles.emptyRow}>
-                                            Select one or more activities above — rows appear here automatically
+                                        <td colSpan={11} className={styles.emptyRow}>
+                                            Select one or more activities above — one measurement row will be created for each activity
                                         </td>
                                     </tr>
                                 )}
-								{activityRows.map((row, idx) => (
-								    <tr key={row.key}>
-								        <td className={styles.colSNo}>{idx + 1}</td>
-								        <td>{row.activity}</td>
-								        <td>{row.unit}</td>
-								        <td>{row.scope}</td>
-								        <td>{row.completed}</td>
-								        <td>
-								            <input
-								                type="number"
-								                min="0"
-								                className={styles.qtyInput}
-								                value={row.inspectionQty}
-								                onChange={e => handleInspectionQtyChange(row.key, e.target.value)}
-								                placeholder="Enter qty"
-								            />
-								        </td>
-								        <td className={styles.colAction}>
-								            <button
-								                type="button"
-								                className={styles.removeRowBtn}
-								                onClick={() => removeActivityRow(row.key)}
-								                title="Remove row"
-								            >
-								                ✕
-								            </button>
-								        </td>
-								    </tr>
-								))}
+                                {activityRows.map((row, idx) => {
+                                    const unitsOptions = row.type
+                                        ? [...baseUnits[row.type], ...(customUnits[row.type] || [])]
+                                        : [];
+                                    return (
+                                        <tr key={row.key}>
+                                            <td className={styles.colSNo}>{idx + 1}</td>
+                                            <td>{row.activity}</td>
+                                            <td>
+                                                <select className={styles.qtyInput} value={row.type || ""}
+                                                    onChange={e => handleMeasurementChange(row.key, "type", e.target.value)}>
+                                                    <option value="">Select</option>
+                                                    <option value="Area">Area</option>
+                                                    <option value="Length">Length</option>
+                                                    <option value="Volume">Volume</option>
+                                                    <option value="Number">Number</option>
+                                                    <option value="Weight">Weight</option>
+                                                </select>
+                                            </td>
+                                            <td>
+                                                <select className={styles.qtyInput} value={row.units || ""} disabled={!row.type}
+                                                    onChange={e => {
+                                                        if (e.target.value === "custom") {
+                                                            const newUnit = window.prompt("Enter your custom unit:");
+                                                            if (newUnit?.trim()) {
+                                                                const unit = newUnit.trim();
+                                                                handleMeasurementChange(row.key, "units", unit);
+                                                                setCustomUnits(prev => ({ ...prev, [row.type]: [...prev[row.type], unit] }));
+                                                            }
+                                                        } else {
+                                                            handleMeasurementChange(row.key, "units", e.target.value);
+                                                        }
+                                                    }}>
+                                                    <option value="">Select Unit</option>
+                                                    {unitsOptions.map(unit => <option key={unit} value={unit}>{unit}</option>)}
+                                                    <option value="custom">+ Add Custom Unit</option>
+                                                </select>
+                                            </td>
+                                            <td><input type="number" min="0" className={styles.qtyInput} value={row.L ?? ""}
+                                                onChange={e => handleMeasurementChange(row.key, "L", e.target.value)}
+                                                disabled={!row.type || row.type === "Number" || row.type === "Weight"} /></td>
+                                            <td><input type="number" min="0" className={styles.qtyInput} value={row.B ?? ""}
+                                                onChange={e => handleMeasurementChange(row.key, "B", e.target.value)}
+                                                disabled={!row.type || row.type === "Length" || row.type === "Number" || row.type === "Weight"} /></td>
+                                            <td><input type="number" min="0" className={styles.qtyInput} value={row.H ?? ""}
+                                                onChange={e => handleMeasurementChange(row.key, "H", e.target.value)}
+                                                disabled={!row.type || row.type === "Area" || row.type === "Length" || row.type === "Number" || row.type === "Weight"} /></td>
+                                            <td><input type="number" min="0" className={styles.qtyInput} value={row.weight ?? ""}
+                                                onChange={e => handleMeasurementChange(row.key, "weight", e.target.value)}
+                                                disabled={row.type !== "Weight"} /></td>
+                                            <td><input type="number" min="0" className={styles.qtyInput} value={row.No ?? ""}
+                                                onChange={e => handleMeasurementChange(row.key, "No", e.target.value)} disabled={!row.type} /></td>
+                                            <td><input type="number" className={styles.qtyInput} value={row.total ?? ""} readOnly /></td>
+                                            <td className={styles.colAction}>
+                                                <button type="button" className={styles.removeRowBtn}
+                                                    onClick={() => removeActivityRow(row.key)} title="Remove row">✕</button>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>

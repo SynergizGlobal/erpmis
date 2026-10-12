@@ -95,14 +95,16 @@ public interface RFIInspectionDetailsRepository extends JpaRepository<RFIInspect
 	            p6_activity_id_fk,
 	            completed_scope,
 	            created_date,
-	            created_by_user_id_fk,remarks
+	            created_by_user_id_fk,
+	            remarks
 	        )
 	    SELECT
 	        :createdAt,
 	        p.p6_activity_id,
 	        :totalQty,
 	        :now,
-	        :userId,'from RFI - ' || CAST(:Id AS text) AS remarks 
+	        :userId,
+	        'from RFI - ' || CAST(:Id AS text) AS remarks 
 	    FROM p6_activities p
 	    INNER JOIN structure s
 	        ON s.structure_id = p.structure_id_fk
@@ -127,11 +129,42 @@ public interface RFIInspectionDetailsRepository extends JpaRepository<RFIInspect
 	        WHERE id = :Id
 	    )
 	    """, nativeQuery = true)
-	void addP6ActivityProgress(
+	void addP6ActivityProgressForEarthWorkORBlanketing(
 	    @Param("createdAt") LocalDate createdAt,
 	    @Param("totalQty") Double totalQty,
 	    @Param("now") LocalDateTime now,
 	    @Param("userId") String userId,
 	    @Param("Id") long Id
+	);
+	
+	@Modifying
+	@Transactional
+	@Query(value = """
+	    INSERT INTO p6_activity_progress
+	    (
+	        progress_date,
+	        p6_activity_id_fk,
+	        completed_scope,
+	        created_date,
+	        created_by_user_id_fk,
+	        remarks
+	    )
+	    SELECT
+	        :createdAt,
+	        m.activity_id_fk,
+	        m.total_qty,
+	        :now,
+	        :userId,
+	        'from RFI - ' || CAST(:Id AS text)
+	    FROM measurements m
+	    WHERE m.rfi_id_fk = :Id
+	      AND m.activity_id_fk IS NOT NULL
+	      AND m.total_qty IS NOT NULL
+	    """, nativeQuery = true)
+	void addP6ActivityProgress(
+	        @Param("createdAt") LocalDate createdAt,
+	        @Param("now") LocalDateTime now,
+	        @Param("userId") String userId,
+	        @Param("Id") long Id
 	);
 }

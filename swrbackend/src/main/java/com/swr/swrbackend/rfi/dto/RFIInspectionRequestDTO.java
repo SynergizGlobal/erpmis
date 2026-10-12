@@ -43,7 +43,7 @@ public class RFIInspectionRequestDTO {
     private Object workStatus;
     private String uploadedBy;
     private String descriptionEnclosure;
-    private MeasurementDTO measurements;
+    private List<MeasurementDTO> measurements;
     private List<String> supportingDescriptions; // descriptions
     private List<String> supportingFiles;
     private String inspectionMode;

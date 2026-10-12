@@ -48,10 +48,6 @@ public interface RfiListDTO {
 
     String getNameOfRepresentative();
 
-    String getMeasurementType();
-
-    Double getTotalQty();
-
     String getContractId();
 
     String getContractName();
