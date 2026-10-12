@@ -6707,9 +6707,9 @@ const handleSubmitInspection = async () => {
             setIsSubmitting(false);
 
 
-            navigate(
-                "/rfi/inspection"
-            );
+//            navigate(
+//                "/rfi/inspection"
+//            );
         }
 
 
