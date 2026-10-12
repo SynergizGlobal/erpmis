@@ -338,6 +338,7 @@ public class ReactForwardController {
         
         
     })
+    
     public String forwardReact() {
         return "forward:/index.html";
     }

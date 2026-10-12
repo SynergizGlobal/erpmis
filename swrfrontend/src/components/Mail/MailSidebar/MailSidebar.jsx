@@ -74,6 +74,7 @@ export default function MailSidebar() {
         Accept: "application/json",
       },
     });
+    
 
     const responseText = await response.text();
 

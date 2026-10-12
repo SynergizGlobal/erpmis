@@ -2613,6 +2613,7 @@ public class MailServiceImpl implements MailService {
 	public List<Mail> getThreadMessages(Long mailId) {
 	    Mail rootMail = getThreadRoot(mailId);
 	    Long threadId = rootMail.getId();
+	    
 
 	    List<Mail> messages =
 	        mailRepository.findByThreadIdOrderByCreatedAtAsc(threadId);
@@ -2628,6 +2629,7 @@ public class MailServiceImpl implements MailService {
 	            Comparator.comparing(Mail::getCreatedAt)
 	        );
 	    }
+	    
 
 	    return messages;
 	}

@@ -77,5 +77,6 @@ public interface MailService {
 	Resource getAttachment(Long attachmentId);
 
 	List<Mail> getThreadMessages(Long mailId);
+	
 
 }
