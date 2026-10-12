@@ -29,7 +29,7 @@ function UploadChainageModal({ projectId, API_BASE_URL, isOpen, onClose }) {
 			return;
 		}
 
-		setIsUploading(true); 
+		setIsUploading(true);
 
 		const formData = new FormData();
 		formData.append("ProjectChainagesFile", file);
@@ -82,9 +82,9 @@ function UploadChainageModal({ projectId, API_BASE_URL, isOpen, onClose }) {
 					<div className={styles.modalButtons}>
 
 						<button type="submit"
-						 className="btn btn-primary"
-						 disabled={isUploading}>
-							
+							className="btn btn-primary"
+							disabled={isUploading}>
+
 							{isUploading ? "Uploading.." : "Upload"}
 						</button>
 
@@ -121,7 +121,7 @@ export default function ProjectForm() {
 	const [sections, setSections] = useState([]);
 
 	const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-	
+
 	const [checkingName, setCheckingName] = useState(false);
 
 
@@ -139,29 +139,29 @@ export default function ProjectForm() {
 		value: zone.railway_id,
 		label: zone.railway_id
 	}));
-	
+
 	const validateProjectName = async (value) => {
-	    if (!value || !value.trim()) return true;
+		if (!value || !value.trim()) return true;
 
-	    setCheckingName(true);
-	    try {
-	        const res = await api.get(`${API_BASE_URL}/projects/api/checkProjectName`, {
-	            params: {
-	                project_name: value.trim(),
-	                excludeId: isEdit ? state.project.project_id : undefined
-	            },
-	            withCredentials: true
-	        });
+		setCheckingName(true);
+		try {
+			const res = await api.get(`${API_BASE_URL}/projects/api/checkProjectName`, {
+				params: {
+					project_name: value.trim(),
+					excludeId: isEdit ? state.project.project_id : undefined
+				},
+				withCredentials: true
+			});
 
-	        const isDuplicate = typeof res.data === "boolean" ? res.data : res.data?.exists;
+			const isDuplicate = typeof res.data === "boolean" ? res.data : res.data?.exists;
 
-	        return isDuplicate ? "A project with this name already exists" : true;
-	    } catch (err) {
-	        console.error("Error checking project name:", err);
-	        return true;
-	    } finally {
-	        setCheckingName(false);
-	    }
+			return isDuplicate ? "A project with this name already exists" : true;
+		} catch (err) {
+			console.error("Error checking project name:", err);
+			return true;
+		} finally {
+			setCheckingName(false);
+		}
 	};
 
 	// React Hook Form setup
@@ -210,10 +210,10 @@ export default function ProjectForm() {
 			pinkBooks: [
 				{ financial_year: "", railway: "", pb_item_no: "" }
 			],
-			
+
 			blockSections: [
-	            { sectionName: "", from_chainage: "", to_chainage: "", commissioning_date: "" }
-	        ]
+				{ sectionName: "", from_chainage: "", to_chainage: "", commissioning_date: "" }
+			]
 
 		},
 	});
@@ -222,13 +222,13 @@ export default function ProjectForm() {
 	const benefitsValue = watch("benefits") || "";
 	const remarksValue = watch("remarks") || "";
 	const fromValue = watch("from_chainage");
-	
-	
-//	useEffect(() => {
-//		if (fromValue) {
-//			setValue("to_chainage", (parseFloat(fromValue) + 0.01).toFixed(2));
-//		}
-//	}, [fromValue]);
+
+
+	//	useEffect(() => {
+	//		if (fromValue) {
+	//			setValue("to_chainage", (parseFloat(fromValue) + 0.01).toFixed(2));
+	//		}
+	//	}, [fromValue]);
 
 	/*// pink book fiels	
 		const { fields: pinkBookFields, append: appendPinkBook, remove: removePinkBook } =
@@ -244,13 +244,13 @@ export default function ProjectForm() {
 			control,
 			name: "completionCosts",
 		});
-		
-		const { 
-		  fields: blockSectionFields, 
-		  append: appendBlockSection, 
-		  remove: removeBlockSection,
-		  replace: replaceBlockSections 
-		} = useFieldArray({ control, name: "blockSections" });
+
+	const {
+		fields: blockSectionFields,
+		append: appendBlockSection,
+		remove: removeBlockSection,
+		replace: replaceBlockSections
+	} = useFieldArray({ control, name: "blockSections" });
 
 	// Fetch dropdown data from API
 	useEffect(() => {
@@ -285,56 +285,56 @@ export default function ProjectForm() {
 		fetchDropdowns();
 	}, []);
 
-useEffect(() => {
-  if (isEdit && state?.project) {
-    const project = state.project;
-	console.log("project.blockSections:", project.blockSections);
+	useEffect(() => {
+		if (isEdit && state?.project) {
+			const project = state.project;
+			console.log("project.blockSections:", project.blockSections);
 
-    setValue("project_name", project.project_name ?? "");
-    setValue("plan_head_number", project.plan_head_number ?? "");
-    setValue("sanctioned_amount", project.sanctioned_amount ?? "");
-    setValue("sanctioned_commissioning_date", project.sanctioned_commissioning_date ?? "");
-    setValue("actual_completion_cost", project.actual_completion_cost ?? "");
-    setValue("actual_completion_date", project.actual_completion_date ?? "");
-    setValue("benefits", project.benefits ?? "");
-    setValue("remarks", project.remarks ?? "");
-    setValue("project_status", project.project_status ?? null);
-    setValue("project_type_id", project.project_type_id_fk ?? null);
-    setValue("railway_zone", project.railway_zone ?? null);
-    setValue("division_id", project.division_id ?? null);
-    setValue("section_id", project.section_id ?? null);
-    setValue("sanctioned_year", project.sanctioned_year ?? null);
-    setValue("proposed_length", project.proposed_length ?? null);
-    setValue("structure_details", project.structure_details ?? null);
-    setValue("from_chainage", project.from_chainage ?? null);
-    setValue("to_chainage", project.to_chainage ?? null);
-    setValue("pb_item_number", project.pb_item_number ?? null);
+			setValue("project_name", project.project_name ?? "");
+			setValue("plan_head_number", project.plan_head_number ?? "");
+			setValue("sanctioned_amount", project.sanctioned_amount ?? "");
+			setValue("sanctioned_commissioning_date", project.sanctioned_commissioning_date ?? "");
+			setValue("actual_completion_cost", project.actual_completion_cost ?? "");
+			setValue("actual_completion_date", project.actual_completion_date ?? "");
+			setValue("benefits", project.benefits ?? "");
+			setValue("remarks", project.remarks ?? "");
+			setValue("project_status", project.project_status ?? null);
+			setValue("project_type_id", project.project_type_id_fk ?? null);
+			setValue("railway_zone", project.railway_zone ?? null);
+			setValue("division_id", project.division_id ?? null);
+			setValue("section_id", project.section_id ?? null);
+			setValue("sanctioned_year", project.sanctioned_year ?? null);
+			setValue("proposed_length", project.proposed_length ?? null);
+			setValue("structure_details", project.structure_details ?? null);
+			setValue("from_chainage", project.from_chainage ?? null);
+			setValue("to_chainage", project.to_chainage ?? null);
+			setValue("pb_item_number", project.pb_item_number ?? null);
 
-    // Completion Costs
-    const costs = project.completionCosts;
-    if (Array.isArray(costs) && costs.length > 0) {
-      replace(
-        costs.map(c => ({
-          date: c.completion_date ? c.completion_date.split("T")[0] : "",
-          estimatedCost: c.estimated_completion_cost || "",
-          revisedDate: c.revised_completion_date ? c.revised_completion_date.split("T")[0] : ""
-        }))
-      );
-    }
-	
-	const sections = project.blockSections;
-	if (Array.isArray(sections) && sections.length > 0) {
-	  replaceBlockSections(sections.map(b => ({
-	    sectionName: b.sectionName || b.section || "", 
-	    from_chainage: b.from_chainage || "",
-	    to_chainage: b.to_chainage || "",
-	    commissioning_date: b.commissioning_date ? b.commissioning_date.split("T")[0] : ""
-	  })));
-	   } else {
-	     replaceBlockSections([{ sectionName: "", from_chainage: "", to_chainage: "", commissioning_date: "" }]);
-	   }
-	 }
-}, [isEdit, state, setValue, replace]);
+			// Completion Costs
+			const costs = project.completionCosts;
+			if (Array.isArray(costs) && costs.length > 0) {
+				replace(
+					costs.map(c => ({
+						date: c.completion_date ? c.completion_date.split("T")[0] : "",
+						estimatedCost: c.estimated_completion_cost || "",
+						revisedDate: c.revised_completion_date ? c.revised_completion_date.split("T")[0] : ""
+					}))
+				);
+			}
+
+			const sections = project.blockSections;
+			if (Array.isArray(sections) && sections.length > 0) {
+				replaceBlockSections(sections.map(b => ({
+					sectionName: b.sectionName || b.section || "",
+					from_chainage: b.from_chainage || "",
+					to_chainage: b.to_chainage || "",
+					commissioning_date: b.commissioning_date ? b.commissioning_date.split("T")[0] : ""
+				})));
+			} else {
+				replaceBlockSections([{ sectionName: "", from_chainage: "", to_chainage: "", commissioning_date: "" }]);
+			}
+		}
+	}, [isEdit, state, setValue, replace]);
 
 
 	const fetchDivisions = async (railwayZone) => {
@@ -478,9 +478,9 @@ useEffect(() => {
 			alert(errorMsg);
 		}
 	};
-	
-	
-	
+
+
+
 	const handleSampleKMZDownload = () => {
 
 		const fileUrl = `${API_BASE_URL}/files/Template-upload/Chainage_wise_Coordinates_Template.xlsx`;
@@ -684,23 +684,23 @@ useEffect(() => {
 
 
 							<div className="form-field">
-							    <label>From Chainage</label>
-							    <input
-							        {...register("from_chainage")}
-							        type="number"
-							        step="0.01"
-							        placeholder="Enter From Chainage"
-							    />
+								<label>From Chainage</label>
+								<input
+									{...register("from_chainage")}
+									type="number"
+									step="0.01"
+									placeholder="Enter From Chainage"
+								/>
 							</div>
 
 							<div className="form-field">
-							    <label>To Chainage</label>
-							    <input
-							        {...register("to_chainage")}
-							        type="number"
-							        step="0.01"
-							        placeholder="Enter To Chainage"
-							    />
+								<label>To Chainage</label>
+								<input
+									{...register("to_chainage")}
+									type="number"
+									step="0.01"
+									placeholder="Enter To Chainage"
+								/>
 							</div>
 
 							{/* PB Item No */}
@@ -733,6 +733,9 @@ useEffect(() => {
 									{...register("proposed_length")}
 									type="text"
 									placeholder="Enter Proposed Length"
+									onKeyDown={(e) => {
+										if (e.key === '-') e.preventDefault();
+									}}
 								/>
 							</div>
 
@@ -767,89 +770,89 @@ useEffect(() => {
 						{/* Commissioned Length */}
 
 						<div className="row mt-1 mb-2">
-						  <h3 className="mb-1 d-flex align-center justify-content-center">Block Section Details</h3>
-						  <div className="table-responsive dataTable">
-						    <table className="table table-bordered align-middle">
-						      <thead className="table-light">
-						        <tr>
-						          <th style={{ width: "40%" }}>Block Section Name</th>
-						          <th style={{ width: "25%" }}>From Chainage (m)</th>
-						          <th style={{ width: "25%" }}>To Chainage (m)</th>
-						          <th style={{ width: "10%" }}>Action</th>
-						        </tr>
-						      </thead>
-						      <tbody>
-						        {blockSectionFields.length > 0 ? (
-						          blockSectionFields.map((item, index) => (
-						            <tr key={item.id}>
-						              <td>
-									  <input
-									    type="text"
-									    {...register(`blockSections.${index}.sectionName`)}
-									    placeholder="Enter Section Name"
-									    className={styles.inputField}
-									  />
-						              </td>
-									  <td>
-									    <input
-									      type="number"
-									      step="0.01"
-									      {...register(`blockSections.${index}.from_chainage`)}
-									      placeholder="From"
-									      style={{ width: "100%", border: "none", borderBottom: "1px solid #ccc", outline: "none", padding: "4px 0", background: "transparent" }}
-									    />
-									  </td>
-									  <td>
-									    <input
-									      type="number"
-									      step="0.01"
-									      {...register(`blockSections.${index}.to_chainage`, {
-									        validate: (value) => {
-									          const from = parseFloat(watch(`blockSections.${index}.from_chainage`));
-									          const to = parseFloat(value);
+							<h3 className="mb-1 d-flex align-center justify-content-center">Block Section Details</h3>
+							<div className="table-responsive dataTable">
+								<table className="table table-bordered align-middle">
+									<thead className="table-light">
+										<tr>
+											<th style={{ width: "40%" }}>Block Section Name</th>
+											<th style={{ width: "25%" }}>From Chainage (m)</th>
+											<th style={{ width: "25%" }}>To Chainage (m)</th>
+											<th style={{ width: "10%" }}>Action</th>
+										</tr>
+									</thead>
+									<tbody>
+										{blockSectionFields.length > 0 ? (
+											blockSectionFields.map((item, index) => (
+												<tr key={item.id}>
+													<td>
+														<input
+															type="text"
+															{...register(`blockSections.${index}.sectionName`)}
+															placeholder="Enter Section Name"
+															className={styles.inputField}
+														/>
+													</td>
+													<td>
+														<input
+															type="number"
+															step="0.01"
+															{...register(`blockSections.${index}.from_chainage`)}
+															placeholder="From"
+															style={{ width: "100%", border: "none", borderBottom: "1px solid #ccc", outline: "none", padding: "4px 0", background: "transparent" }}
+														/>
+													</td>
+													<td>
+														<input
+															type="number"
+															step="0.01"
+															{...register(`blockSections.${index}.to_chainage`, {
+																validate: (value) => {
+																	const from = parseFloat(watch(`blockSections.${index}.from_chainage`));
+																	const to = parseFloat(value);
 
-									          if (isNaN(from) || isNaN(to)) return true; // skip if either is empty
-									          return to > from || `Must be greater than ${from}`;
-									        }
-									      })}
-									      placeholder="To"
-									      style={{ width: "100%", border: "none", borderBottom: "1px solid #ccc", outline: "none", padding: "4px 0", background: "transparent" }}
-									    />
-									    {errors.blockSections?.[index]?.to_chainage && (
-									      <span className="red">{errors.blockSections[index].to_chainage.message}</span>
-									    )}
-									  </td>
-						              <td className="text-center d-flex align-center justify-content-center">
-						                <button
-						                  type="button"
-						                  className="btn btn-outline-danger"
-						                  onClick={() => removeBlockSection(index)}
-						                >
-						                  <MdOutlineDeleteSweep size="26" />
-						                </button>
-						              </td>
-						            </tr>
-						          ))
-						        ) : (
-						          <tr>
-						            <td colSpan="4" className="text-center text-muted">
-						              No block section rows added yet.
-						            </td>
-						          </tr>
-						        )}
-						      </tbody>
-						    </table>
-						  </div>
+																	if (isNaN(from) || isNaN(to)) return true; // skip if either is empty
+																	return to > from || `Must be greater than ${from}`;
+																}
+															})}
+															placeholder="To"
+															style={{ width: "100%", border: "none", borderBottom: "1px solid #ccc", outline: "none", padding: "4px 0", background: "transparent" }}
+														/>
+														{errors.blockSections?.[index]?.to_chainage && (
+															<span className="red">{errors.blockSections[index].to_chainage.message}</span>
+														)}
+													</td>
+													<td className="text-center d-flex align-center justify-content-center">
+														<button
+															type="button"
+															className="btn btn-outline-danger"
+															onClick={() => removeBlockSection(index)}
+														>
+															<MdOutlineDeleteSweep size="26" />
+														</button>
+													</td>
+												</tr>
+											))
+										) : (
+											<tr>
+												<td colSpan="4" className="text-center text-muted">
+													No block section rows added yet.
+												</td>
+											</tr>
+										)}
+									</tbody>
+								</table>
+							</div>
 
-						  <div className="d-flex align-center justify-content-center mt-1">
-						    <button
-						      type="button"
-						      className="btn-2 btn-green"
-						      onClick={() => appendBlockSection({ section: "", from_chainage: "", to_chainage: "", commissioning_date: "" })}
-						    >
-						      <BiListPlus size="24" />
-						    </button>
-						  </div>
+							<div className="d-flex align-center justify-content-center mt-1">
+								<button
+									type="button"
+									className="btn-2 btn-green"
+									onClick={() => appendBlockSection({ section: "", from_chainage: "", to_chainage: "", commissioning_date: "" })}
+								>
+									<BiListPlus size="24" />
+								</button>
+							</div>
 						</div>
 
 						{/* Completion Costs Table */}
@@ -1021,13 +1024,13 @@ useEffect(() => {
 
 							<div className={styles.uploadButtons}>
 
-							<button
-								type="button"
-								className="btn btn-secondary"
-								onClick={handleSampleKMZDownload}
-							>
-								Download Template
-							</button>
+								<button
+									type="button"
+									className="btn btn-secondary"
+									onClick={handleSampleKMZDownload}
+								>
+									Download Template
+								</button>
 
 								<button
 									type="button"
