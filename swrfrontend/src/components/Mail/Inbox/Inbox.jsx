@@ -924,9 +924,8 @@ export default function Inbox() {
 
 			setError("");
 
-			const controller = new AbortController();
-			const timeoutId = setTimeout(() => controller.abort(), 15000);
-
+			
+			
 			let response;
 
 			try {
@@ -939,11 +938,9 @@ export default function Inbox() {
 							Accept: "application/json",
 						},
 						cache: "no-store",
-						signal: controller.signal,
 					}
 				);
 			} finally {
-				clearTimeout(timeoutId);
 			}
 
 			const responseText = await response.text();
