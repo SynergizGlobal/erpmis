@@ -211,9 +211,9 @@ public class RFI {
     @JsonManagedReference
     private List<RFIEnclosure> enclosure = new ArrayList<>();
     
-    @OneToOne(mappedBy = "rfi", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "rfi", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonManagedReference
-    private Measurements measurements;
+    private List<Measurements> measurements;
     
     
     @Column(name = "contractor_submitted_date")

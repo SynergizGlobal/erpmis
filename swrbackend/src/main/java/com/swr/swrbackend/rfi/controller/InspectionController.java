@@ -51,9 +51,11 @@ import com.swr.swrbackend.rfi.dto.RFIInspectionChecklistDTO;
 import com.swr.swrbackend.rfi.dto.RFIInspectionRequestDTO;
 import com.swr.swrbackend.rfi.dto.RfiInspectionDTO;
 import com.swr.swrbackend.rfi.dto.SupportingDocDTO;
+import com.swr.swrbackend.rfi.entity.EsignTransaction;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.entity.RFIInspectionDetails;
 import com.swr.swrbackend.rfi.dto.SignedXmlResponse;
+import com.swr.swrbackend.rfi.repository.EsignTransactionRepository;
 import com.swr.swrbackend.rfi.repository.RFIInspectionDetailsRepository;
 import com.swr.swrbackend.rfi.repository.RFIRepository;
 import com.swr.swrbackend.rfi.service.EsignService;
@@ -71,7 +73,11 @@ import org.apache.pdfbox.io.IOUtils;
 
 @RestController
 @RequiredArgsConstructor
-@CrossOrigin(origins = { "https://es-staging.cdac.in" })
+@CrossOrigin(origins = {
+	    "http://localhost:3000",
+	    "http://115.124.125.151:8444",
+	    "https://es-staging.cdac.in"
+	})
 public class InspectionController {
 
 	private final InspectionService inspectionService;
@@ -80,6 +86,7 @@ public class InspectionController {
 	private final RFIChecklistDescriptionService checklistDescriptionService;
 	private final RFIInspectionDetailsRepository inspectionRepository;
 	private final RFIRepository rfiRepository;
+	private final EsignTransactionRepository esignTransactionRepository;
 
 
 	private final EsignService esignService;
@@ -1064,27 +1071,81 @@ public class InspectionController {
 	}
 
 	@PostMapping("/rfi/signedResponse")
-	public String signedResponse(@RequestParam("espTxnID") String espTxnID,
-			@RequestParam("eSignResponse") String eSignResponse, HttpSession session) {
+	public String signedResponse(
+	        @RequestParam("espTxnID") String espTxnID,
+	        @RequestParam("eSignResponse") String eSignResponse) {
 
-		try {
-			Object userIdObj = session.getAttribute("userId");
-			if (userIdObj == null) {
-				throw new RuntimeException("User not logged in");
-			}
+	    try {
 
-			String userId = userIdObj.toString();
+	        System.out.println("========== ESIGN CALLBACK ==========");
+	        System.out.println("espTxnID: " + espTxnID);
+	        System.out.println(
+	                "eSignResponse length: "
+	                + (eSignResponse != null
+	                        ? eSignResponse.length()
+	                        : 0)
+	        );
 
-			String decodedXml = eSignResponse;
+	        // =====================================================
+	        // FIND TRANSACTION USING C-DAC TXN ID
+	        // =====================================================
 
-			esignService.saveUserEsignedXml(userId.toString(), decodedXml, espTxnID);
+	        EsignTransaction transaction =
+	                esignTransactionRepository
+	                        .findByTxnId(espTxnID)
+	                        .orElseThrow(() ->
+	                                new RuntimeException(
+	                                        "eSign transaction not found for txnId: "
+	                                        + espTxnID
+	                                ));
 
-			return buildHtmlMessage("eSign completed successfully!", true);
+	        // =====================================================
+	        // GET USER ID FROM TRANSACTION
+	        // =====================================================
 
-		} catch (Exception e) {
-			e.printStackTrace();
-			return buildHtmlMessage("eSign failed!", false);
-		}
+	        String userId = transaction.getUserId();
+
+	        System.out.println("eSign User ID: " + userId);
+
+	        // =====================================================
+	        // SAVE SIGNED XML
+	        // =====================================================
+
+	        String decodedXml = eSignResponse;
+
+	        esignService.saveUserEsignedXml(
+	                userId,
+	                decodedXml,
+	                espTxnID
+	        );
+
+	        // =====================================================
+	        // UPDATE TRANSACTION STATUS
+	        // =====================================================
+
+	        transaction.setStatus("SUCCESS");
+
+	        esignTransactionRepository.save(transaction);
+
+	        System.out.println(
+	                "eSign transaction completed successfully. TXN ID: "
+	                + espTxnID
+	        );
+
+	        return buildHtmlMessage(
+	                "eSign completed successfully!",
+	                true
+	        );
+
+	    } catch (Exception e) {
+
+	        e.printStackTrace();
+
+	        return buildHtmlMessage(
+	                "eSign failed!",
+	                false
+	        );
+	    }
 	}
 
 	@PostMapping("/rfi/stampPdfFromXml")
@@ -1281,25 +1342,76 @@ public class InspectionController {
 	}
 
 	@PostMapping(value = "/rfi/getSignedXmlRequestSimple", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-	@CrossOrigin(origins = "https://pmis-wcrindianrailways.org")
-	public ResponseEntity<SignedXmlResponse> getSignedXmlRequestSimple(@RequestPart("pdfBlob") MultipartFile pdfBlob,
-			@RequestParam("sc") String sc, @RequestParam("txnId") String txnId,
-			@RequestParam("signerName") String signerName, @RequestParam("contractorName") String companyName,
-			@RequestParam("signY") int signY) {
+	public ResponseEntity<SignedXmlResponse> getSignedXmlRequestSimple(
+	        @RequestPart("pdfBlob") MultipartFile pdfBlob,
+	        @RequestParam("sc") String sc,
+	        @RequestParam("txnId") String txnId,
+	        @RequestParam("signerName") String signerName,
+	        @RequestParam("contractorName") String companyName,
+	        @RequestParam("signY") int signY,
+	        HttpSession session) {
 
-		System.out.println("Controller hit! RFI ID: " + sc + ", TXN ID: " + txnId);
+	    System.out.println("Controller hit! RFI ID: " + sc + ", TXN ID: " + txnId);
 
-		try {
-			byte[] pdfData = pdfBlob.getBytes();
-			SignedXmlResponse signedXmlResponse = esignService.getSignedXmlRequestFromDocument(pdfData, sc, txnId,
-					signerName, companyName, signY);
+	    try {
 
-			return ResponseEntity.ok(signedXmlResponse);
+	        // =====================================================
+	        // GET LOGGED-IN USER FROM SESSION
+	        // =====================================================
 
-		} catch (Exception e) {
-			e.printStackTrace(); // log exception
-			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(null);
-		}
+	        Object userIdObj = session.getAttribute("userId");
+
+	        if (userIdObj == null) {
+	            throw new RuntimeException("User not logged in");
+	        }
+
+	        String userId = userIdObj.toString();
+
+	        System.out.println("eSign User ID: " + userId);
+	        System.out.println("eSign TXN ID: " + txnId);
+
+	        // =====================================================
+	        // SAVE ESIGN TRANSACTION
+	        // =====================================================
+
+	        EsignTransaction transaction = new EsignTransaction();
+
+	        transaction.setTxnId(txnId);
+	        transaction.setUserId(userId);
+	        transaction.setStatus("INITIATED");
+
+	        esignTransactionRepository.save(transaction);
+
+	        System.out.println(
+	                "eSign transaction saved successfully. TXN ID: " + txnId
+	        );
+
+	        // =====================================================
+	        // GENERATE ESIGN REQUEST
+	        // =====================================================
+
+	        byte[] pdfData = pdfBlob.getBytes();
+
+	        SignedXmlResponse signedXmlResponse =
+	                esignService.getSignedXmlRequestFromDocument(
+	                        pdfData,
+	                        sc,
+	                        txnId,
+	                        signerName,
+	                        companyName,
+	                        signY
+	                );
+
+	        return ResponseEntity.ok(signedXmlResponse);
+
+	    } catch (Exception e) {
+
+	        e.printStackTrace();
+
+	        return ResponseEntity
+	                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                .body(null);
+	    }
 	}
 	
 

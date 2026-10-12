@@ -30,7 +30,7 @@ export default function RfiLogList() {
     const [isDataLoading, setIsDataLoading] = useState(false);
 
     const location = useLocation();
-    const { filterStatus } = location.state || {};
+//    const { filterStatus } = location.state || {};
 
 
 	const [formState, setFormState] = useState({
@@ -56,12 +56,16 @@ export default function RfiLogList() {
     const [materialOptions, setMaterialOptions] = useState([]);
 	const [qualitySafetyOptions, setQualitySafetyOptions] = useState([]);
 
+	
+	const [dashboardFilterStatus, setDashboardFilterStatus] = useState(
+	    Array.isArray(location.state?.filterStatus)
+	        ? location.state.filterStatus
+	        : []
+	);
 
 
-	const buildRfiLogFilterPayload = (filters = formState) => {
-
+	const buildRfiLogFilterPayload = (filters = formState, statusFilter = dashboardFilterStatus) => {
 	    return {
-
 	        rfiCategory:
 	            filters.rfiCategory
 	                ? String(filters.rfiCategory).toUpperCase()
@@ -100,12 +104,12 @@ export default function RfiLogList() {
 	            filters.materialId !== null &&
 	            filters.materialId !== undefined &&
 	            String(filters.materialId).trim() !== ""
-	                ? String(filters.materialId)
+	                ? String(filters.materialId).trim()
 	                : null,
 
 	        /*
 	         * IMPORTANT:
-	         * Send rfi_description.id
+	         * Send rfi_description.id,
 	         * NOT description text.
 	         */
 	        qualityOrSafetyId:
@@ -113,7 +117,9 @@ export default function RfiLogList() {
 	            filters.qualityOrSafetyId !== undefined &&
 	            filters.qualityOrSafetyId !== ""
 	                ? Number(filters.qualityOrSafetyId)
-	                : null
+	                : null,
+
+		filterStatus: statusFilter
 	    };
 	};
 
@@ -121,185 +127,77 @@ export default function RfiLogList() {
 
 
 
+	
+	const fetchRfiLogs = async (filters = formState) => {
+	    try {
+	        setIsDataLoading(true);
+
+	        // Build payload, including filterStatus
+	        const payload = buildRfiLogFilterPayload(filters);
+
+	        console.log("========== RFI LOG FILTER PAYLOAD ==========");
+	        console.log(JSON.stringify(payload, null, 2));
+
+	        const res = await axios.post(
+	            `${API_BASE_URL}/api/rfiLog/getAllRfiLogDetails`,
+	            payload,
+	            {
+	                withCredentials: true,
+	                headers: {
+	                    "Content-Type": "application/json",
+	                    Accept: "application/json"
+	                }
+	            }
+	        );
+
+	        /*
+	         * Handle empty response
+	         */
+	        if (res.status === 204 || !res.data) {
+	            setData([]);
+	            setMessage("No RFIs Found!");
+	            return;
+	        }
+
+	        /*
+	         * Backend already applies all filters,
+	         * including filterStatus.
+	         */
+	        const result = Array.isArray(res.data)
+	            ? res.data
+	            : [];
+
+	        console.log("========== RFI LOG RESPONSE ==========");
+	        console.log("Total RFIs received:", result.length);
+
+	        setData(result);
+
+	        setMessage(
+	            result.length === 0
+	                ? "No RFIs Found!"
+	                : ""
+	        );
+
+	    } catch (err) {
+	        /*
+	         * Handle empty response or other errors
+	         */
+	        if (err.response?.status === 204) {
+	            setData([]);
+	            setMessage("No RFIs Found!");
+	        } else {
+	            console.error("Error loading RFI Log:", err);
+
+	            setData([]);
+	            setMessage("Error loading RFI data.");
+	        }
+	    } finally {
+	        setIsDataLoading(false);
+	    }
+	};
 
 
-    const fetchRfiLogs = async (filters = formState) => {
 
-        try {
-
-            setIsDataLoading(true);
-
-            const payload =
-                buildRfiLogFilterPayload(filters);
-
-            console.log(
-                "========== RFI LOG FILTER PAYLOAD =========="
-            );
-
-            console.log(
-                JSON.stringify(payload, null, 2)
-            );
-
-
-            const res = await axios.post(
-                `${API_BASE_URL}/api/rfiLog/getAllRfiLogDetails`,
-                payload,
-                {
-                    withCredentials: true,
-                    headers: {
-                        "Content-Type": "application/json",
-                        Accept: "application/json"
-                    }
-                }
-            );
-
-
-            /*
-             * 204 No Content
-             */
-            if (res.status === 204 || !res.data) {
-
-                setData([]);
-                setMessage("No RFIs Found!");
-
-                return;
-            }
-
-
-            const result =
-                Array.isArray(res.data)
-                    ? res.data
-                    : [];
-
-
-            /*
-             * Dashboard status filter
-             *
-             * This is kept frontend-side because
-             * filterStatus is coming from Dashboard.
-             */
-            let filteredData = result;
-
-
-            if (
-                filterStatus &&
-                filterStatus.length > 0
-            ) {
-
-                if (
-                    filterStatus.includes("APPROVED")
-                ) {
-
-                    filteredData = result.filter(
-                        rfi =>
-                            rfi.enggApproval === "Accepted"
-                            &&
-                            (
-                                !rfi.validationStatus
-                                ||
-                                rfi.validationStatus === "APPROVED"
-                            )
-                            &&
-                            rfi.status === "INSPECTION_DONE"
-                    );
-
-                }
-
-                else if (
-                    filterStatus.includes("REJECTED")
-                ) {
-
-                    filteredData = result.filter(
-                        rfi =>
-                            (
-                                (
-                                    rfi.enggApproval === "Rejected"
-                                    &&
-                                    !rfi.validationStatus
-                                )
-                                ||
-                                (
-                                    (
-                                        rfi.enggApproval === "Rejected"
-                                        ||
-                                        rfi.enggApproval === "Accepted"
-                                    )
-                                    &&
-                                    rfi.validationStatus === "REJECTED"
-                                )
-                            )
-                            &&
-                            rfi.status === "INSPECTION_DONE"
-                    );
-
-                }
-
-                else if (
-                    filterStatus.includes("CLOSED")
-                ) {
-
-                    filteredData = result.filter(
-                        rfi =>
-                            rfi.status === "INSPECTION_DONE"
-                    );
-
-                }
-
-                else {
-
-                    filteredData = result.filter(
-                        rfi =>
-                            filterStatus.includes(
-                                rfi.status
-                            )
-                    );
-                }
-            }
-
-
-            setData(filteredData);
-
-            setMessage(
-                filteredData.length === 0
-                    ? "No RFIs Found!"
-                    : ""
-            );
-
-
-        } catch (err) {
-
-            /*
-             * Axios treats 204 differently depending
-             * on configuration, so simply handle all
-             * errors here.
-             */
-
-            if (
-                err.response &&
-                err.response.status === 204
-            ) {
-
-                setData([]);
-                setMessage("No RFIs Found!");
-
-            } else {
-
-                console.error(
-                    "Error loading RFI Log:",
-                    err
-                );
-
-                setData([]);
-                setMessage(
-                    "Error loading RFI data."
-                );
-            }
-
-        } finally {
-
-            setIsDataLoading(false);
-        }
-    };
 
 
     const loadRfiCategories = async (
@@ -2338,6 +2236,7 @@ const generatePDF = async (
                     startY: y,
 
                     head: [[
+						"Activity",
                         "Type",
                         "Units",
                         "Length",
@@ -2351,6 +2250,9 @@ const generatePDF = async (
                     body:
                         measurementArray.map(
                             m => [
+								safe(
+								    m.activityName
+								),
 
                                 safe(
                                     m.measurementType
@@ -4830,40 +4732,75 @@ const generatePDF = async (
 								        </div>
 								)}
 
-                                {Measurement && (<div className='previewTable-section'>
-                                    <h3> Measurement Details</h3>
-                                    <div className='measurements-table-prev'>
-                                        <table>
-                                            <thead>
-                                                <tr>
-                                                    <th>Type</th>
-                                                    <th>Units</th>
-                                                    <th>Length</th>
-                                                    <th>Breadth</th>
-                                                    <th>Height</th>
-                                                    <th>Weight</th>
-                                                    <th>Count</th>
-                                                    <th>Total Quantity</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <tr>
-                                                    <td>{Measurement.measurementType ?? "---"}</td>
-                                                    <td>{Measurement.units ?? "---"}</td>
-                                                    <td>{Measurement.l ?? "---"}</td>
-                                                    <td>{Measurement.b ?? "---"}</td>
-                                                    <td>{Measurement.h ?? "---"}</td>
-                                                    <td>{Measurement.weight ?? "---"}</td>
-                                                    <td>{Measurement.no ?? "---"}</td>
-                                                    <td>{Measurement.totalQty ?? "---"}</td>
-                                                </tr>
-                                            </tbody>
+								{Array.isArray(Measurement) && Measurement.length > 0 && (
+								    <div className="previewTable-section">
 
-                                        </table>
+								        <h3>Measurement Details</h3>
 
-                                    </div>
-                                </div>)
-                                }
+								        <div className="measurements-table-prev">
+
+								            <table>
+								                <thead>
+								                    <tr>
+														<th>Activity</th>
+								                        <th>Type</th>
+								                        <th>Units</th>
+								                        <th>Length</th>
+								                        <th>Breadth</th>
+								                        <th>Height</th>
+								                        <th>Weight</th>
+								                        <th>Count</th>
+								                        <th>Total Quantity</th>
+								                    </tr>
+								                </thead>
+
+								                <tbody>
+								                    {Measurement.map((measurement, index) => (
+								                        <tr key={index}>
+														
+														<td>
+														    {measurement.activityName ?? "---"}
+														</td>
+								                            <td>
+								                                {measurement.measurementType ?? "---"}
+								                            </td>
+
+								                            <td>
+								                                {measurement.units ?? "---"}
+								                            </td>
+
+								                            <td>
+								                                {measurement.l ?? "---"}
+								                            </td>
+
+								                            <td>
+								                                {measurement.b ?? "---"}
+								                            </td>
+
+								                            <td>
+								                                {measurement.h ?? "---"}
+								                            </td>
+
+								                            <td>
+								                                {measurement.weight ?? "---"}
+								                            </td>
+
+								                            <td>
+								                                {measurement.no ?? "---"}
+								                            </td>
+
+								                            <td>
+								                                {measurement.totalQty ?? "---"}
+								                            </td>
+								                        </tr>
+								                    ))}
+								                </tbody>
+
+								            </table>
+
+								        </div>
+								    </div>
+								)}
                                 {checklistItems && checklistItems.length > 0 ? (
                                     checklistItems.map((group, idx) => (
                                         <div key={idx} className="previewTable-section">

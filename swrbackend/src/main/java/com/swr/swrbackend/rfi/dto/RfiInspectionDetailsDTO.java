@@ -15,7 +15,7 @@ public class RfiInspectionDetailsDTO {
 
     private List<DescriptionEnclosureDTO> enclosures;
 
-    private MeasurementDTO measurements;
+    private List<MeasurementDTO> measurements;
 
     private List<RfiAttachmentDTO> attachments;
 

@@ -479,17 +479,18 @@ public class DesignRepository implements IDesignRepo {
 		              "ORDER BY d.department_name";
 		        params = new Object[]{contract};
 		    } else {
+		        // Approval authority -> organisations with that specialisation -> their users' departments
 		        sql = "SELECT DISTINCT d.department, d.department_name " +
-		              "FROM \"user\" u " +
+		              "FROM contractor k " +
+		              "INNER JOIN \"user\" u ON u.organization = k.contractor_id " +
 		              "INNER JOIN department d ON d.department = u.department_fk " +
-		              "WHERE u.organization = ? " +
+		              "WHERE LOWER(TRIM(k.contractor_specilization_fk)) = LOWER(TRIM(?)) " +
 		              "ORDER BY d.department_name";
 		        params = new Object[]{organization};
 		    }
-
 		    return jdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(Design.class));
 		}
-
+		
 		@Override
 		public List<Design> getOfficialsByDepartment(
 		        String department, String organization, String contractId) throws Exception {
@@ -508,11 +509,13 @@ public class DesignRepository implements IDesignRepo {
 		            params = new Object[]{contractId, department};
 		        } else {
 		            qry = "SELECT DISTINCT u.user_id, u.user_name " +
-		                  "FROM \"user\" u " +
+		                  "FROM contractor k " +
+		                  "INNER JOIN \"user\" u ON u.organization = k.contractor_id " +
 		                  "INNER JOIN department d ON d.department = u.department_fk " +
-		                  "WHERE d.department = ? AND u.organization = ? " +
+		                  "WHERE LOWER(TRIM(k.contractor_specilization_fk)) = LOWER(TRIM(?)) " +
+		                  "  AND d.department = ? " +
 		                  "ORDER BY u.user_name";
-		            params = new Object[]{department, organization};
+		            params = new Object[]{organization, department};
 		        }
 
 		        objsList = jdbcTemplate.query(qry, params, new BeanPropertyRowMapper<>(Design.class));
@@ -521,6 +524,7 @@ public class DesignRepository implements IDesignRepo {
 		    }
 		    return objsList;
 		}
+		
 		
 		@Override
 		public List<Design> getDepartmentList() throws Exception {
@@ -866,7 +870,7 @@ public class DesignRepository implements IDesignRepo {
 
 		        jdbcTemplate.update(sql,
 		            Integer.parseInt(designId),
-		            Integer.parseInt(obj.getSub_drawing_nos()[i]),
+		            obj.getSub_drawing_nos()[i] == null ? null : obj.getSub_drawing_nos()[i].trim(),
 		            stageFk,
 		            subByAuth,
 		            subByDept,
@@ -1259,16 +1263,8 @@ public class DesignRepository implements IDesignRepo {
 
 						             ps.setInt(k++, Integer.parseInt(obj.getDesign_id()));
 						             String drawingNoStr = (obj.getSub_drawing_nos() != null && obj.getSub_drawing_nos().length > idx)
-						            	        ? obj.getSub_drawing_nos()[idx] : "";
-						            	int drawingNo = 0;
-						            	if (drawingNoStr != null && !drawingNoStr.trim().isEmpty()) {
-						            	    try {
-						            	        drawingNo = Integer.parseInt(drawingNoStr.trim());
-						            	    } catch (NumberFormatException nfe) {
-						            	        drawingNo = 0;
-						            	    }
-						            	}
-						            	ps.setInt(k++, drawingNo);
+						            	        ? obj.getSub_drawing_nos()[idx] : null;
+						            	ps.setString(k++, (drawingNoStr == null || drawingNoStr.trim().isEmpty()) ? null : drawingNoStr.trim());
 						             ps.setString(k++, (obj.getStage_fks() != null && obj.getStage_fks().length > idx) ? obj.getStage_fks()[idx] : null);
 						            ps.setString(k++, (obj.getSubmitted_by_authority() != null && obj.getSubmitted_by_authority().length > idx) ? obj.getSubmitted_by_authority()[idx] : null);
 						            ps.setString(k++, (obj.getSubmitted_by_department() != null && obj.getSubmitted_by_department().length > idx) ? obj.getSubmitted_by_department()[idx] : null);
@@ -3751,7 +3747,7 @@ public class DesignRepository implements IDesignRepo {
 
 		                jdbcTemplate.update(insStatusQry,
 		                        Integer.parseInt(designId),
-		                        Integer.parseInt(drawingNo),
+		                        drawingNo.trim(),
 		                        getByHeader(h, formatter, row, "Stage"),
 		                        submittedByOrgName, // organisation is stored as plain text already (no FK), no resolution needed
 		                        resolveDepartmentCode(submittedByDeptName),

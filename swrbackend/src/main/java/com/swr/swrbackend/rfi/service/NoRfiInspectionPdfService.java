@@ -1245,108 +1245,151 @@ public class NoRfiInspectionPdfService {
         }
     }
 
-    // ============================================================
-    // MEASUREMENT
-    // ============================================================
 
-    private void drawMeasurement(
-            PdfContext ctx,
-            MeasurementDTO measurement
-    ) throws IOException {
+ // ============================================================
+ // MEASUREMENT
+ // ============================================================
 
-        if (measurement == null) {
-            throw new IOException(
-                    "Measurement record is mandatory"
-            );
-        }
+ private void drawMeasurement(
+         PdfContext ctx,
+         List<MeasurementDTO> measurements
+ ) throws IOException {
 
-        ensureSpace(
-                ctx,
-                100
-        );
+     if (measurements == null || measurements.isEmpty()) {
 
-        PDFont bold11 =
-                new PDType1Font(
-                        Standard14Fonts.FontName.HELVETICA_BOLD
-                );
+         throw new IOException(
+                 "Measurement record is mandatory"
+         );
+     }
 
-        drawText(
-                ctx,
-                "Measurement Record",
-                CONTENT_LEFT,
-                ctx.y,
-                bold11,
-                11
-        );
+     ensureSpace(
+             ctx,
+             100
+     );
 
-        ctx.y += 12;
+     PDFont bold11 =
+             new PDType1Font(
+                     Standard14Fonts.FontName.HELVETICA_BOLD
+             );
 
-        List<String[]> rows =
-                new ArrayList<>();
+     drawText(
+             ctx,
+             "Measurement Record",
+             CONTENT_LEFT,
+             ctx.y,
+             bold11,
+             11
+     );
 
-        rows.add(
-                new String[]{
-                        safe(
-                                measurement.getMeasurementType()
-                        ),
-                        safe(
-                                measurement.getUnits()
-                        ),
-                        number(
-                                measurement.getL()
-                        ),
-                        number(
-                                measurement.getB()
-                        ),
-                        number(
-                                measurement.getH()
-                        ),
-                        number(
-                                measurement.getWeight()
-                        ),
-                        number(
-                                measurement.getNo()
-                        ),
-                        number(
-                                measurement.getTotalQty()
-                        )
-                }
-        );
+     ctx.y += 12;
 
-        /*
-         * Explicitly give Type of Measurement enough width.
-         *
-         * This prevents the first heading from disappearing/
-         * overlapping in the fixed-height table.
-         */
-        ctx.y =
-                drawTable(
-                        ctx,
-                        new String[]{
-                                "Type of Measurement",
-                                "Units",
-                                "L",
-                                "B",
-                                "H",
-                                "Weight",
-                                "No.",
-                                "Total Qty."
-                        },
-                        rows,
-                        new float[]{
-                                95f,
-                                50f,
-                                42f,
-                                42f,
-                                42f,
-                                65f,
-                                50f,
-                                90f
-                        }
-                );
+     List<String[]> rows =
+             new ArrayList<>();
 
-        ctx.y += 20;
-    }
+     // ========================================================
+     // ONE ROW FOR EACH ACTIVITY / MEASUREMENT
+     // ========================================================
+
+     for (MeasurementDTO measurement : measurements) {
+
+         if (measurement == null) {
+             continue;
+         }
+
+         rows.add(
+                 new String[]{
+                         // Activity Name
+                         safe(
+                                 measurement.getActivityName()
+                         ),
+
+                         // Type of Measurement
+                         safe(
+                                 measurement.getMeasurementType()
+                         ),
+
+                         // Units
+                         safe(
+                                 measurement.getUnits()
+                         ),
+
+                         // Length
+                         number(
+                                 measurement.getL()
+                         ),
+
+                         // Breadth
+                         number(
+                                 measurement.getB()
+                         ),
+
+                         // Height
+                         number(
+                                 measurement.getH()
+                         ),
+
+                         // Weight
+                         number(
+                                 measurement.getWeight()
+                         ),
+
+                         // No.
+                         number(
+                                 measurement.getNo()
+                         ),
+
+                         // Total Qty
+                         number(
+                                 measurement.getTotalQty()
+                         )
+                 }
+         );
+     }
+
+     if (rows.isEmpty()) {
+
+         throw new IOException(
+                 "Measurement record is mandatory"
+         );
+     }
+
+     // ========================================================
+     // DRAW TABLE
+     // ========================================================
+
+     ctx.y =
+             drawTable(
+                     ctx,
+
+                     new String[]{
+                             "Activity Name",
+                             "Type of Measurement",
+                             "Units",
+                             "L",
+                             "B",
+                             "H",
+                             "Weight",
+                             "No.",
+                             "Total Qty."
+                     },
+
+                     rows,
+
+                     new float[]{
+                             100f,  // Activity Name
+                             95f,   // Type of Measurement
+                             45f,   // Units
+                             38f,   // L
+                             38f,   // B
+                             38f,   // H
+                             55f,   // Weight
+                             40f,   // No.
+                             75f    // Total Qty.
+                     }
+             );
+
+     ctx.y += 20;
+ }
 
  // ============================================================
  // TABLE

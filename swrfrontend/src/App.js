@@ -25,7 +25,6 @@ import Mail from "./components/Mail/Mail";
 import OrganizationDepartment from "./components/Admin/ReferenceForms/ReferenceFormsList/OrganizationDepartment/OrganizationDepartment";
 import ApprovalMatrix from "./components/Admin/ReferenceForms/ReferenceFormsList/ApprovalMatrix/ApprovalMatrix";
 import CreateMaterialRfi from "./components/Rfi/CreateMaterialRfi/CreateMaterialRfi";
-import RfiHome from "./components/Rfi/RfiHome/RfiHome";
 import LACategory from "./components/Admin/ReferenceForms/ReferenceFormsList/LACategory/LACategory";
 import DesignApprovalMatrix from "./components/Admin/ReferenceForms/ReferenceFormsList/DesignApprovalMatrix/DesignApprovalMatrix";
 import SafetyStatus from "./components/Admin/ReferenceForms/ReferenceFormsList/SafetyStatus/SafetyStatus";
@@ -226,6 +225,7 @@ import RfiItem from "./components/Admin/ReferenceForms/ReferenceFormsList/RfiIte
 import RfiMaterial from "./components/Admin/ReferenceForms/ReferenceFormsList/RfiMaterial/RfiMaterial";
 import InspectionReferenceForm from "./components/Rfi/InspectionReferenceForm/InspectionReferenceForm";
 import FAQ from "./components/Faq/FAQ";
+import RfiHome from "./components/Rfi/Home/Home";
 import Inspection from "./components/Rfi/Inspection/Inspection";
 import InspectionForm from "./components/Rfi/InspectionForm/InspectionForm";
 import Validation from "./components/Rfi/Validation/Validation";
@@ -361,33 +361,48 @@ function App() {
 
 							<Route path="/faq" element={<FAQ />} />
 							<Route path="/tutorialvideos" element={<TutorialVideos />} />
+							
+							
+							
+							
 
-							<Route path="/rfi/material" element={<MaterialRFI />} />
-							<Route path="/rfi/work" element={<WorkRFI />} />
-							<Route path="/rfi/workrfilist" element={<WorkRFIList />} />
-							<Route
-								path="/rfi/quality-safety"
-								element={<QualitySafetyRFIList />}
-							/>
+                            {		/*RFI URLS Start  */	}
+							
+                            <Route path="/rfi/home" element={<RfiHome />} />
+							
+							<Route path="/rfi/create-material" element={<CreateMaterialRfi />} />
 
-							<Route path="rfi-inspection" element={<Inspection />} />
+                            <Route path="/rfi/material-list" element={<MaterialRFI />} />
 
-							<Route path="rfi-log-List" element={<RfiLogList />} />
+                            <Route path="/rfi/create-work" element={<WorkRFI />} />
 
-							<Route path="rfi-log" element={<RfiLog />} />
+                            <Route path="/rfi/work-list" element={<WorkRFIList />} />
+							
+							<Route path="/rfi/create-quality" element={<QualitySafetyRFI />} />
 
-							<Route path="rfi-update" element={<CreatedRfi />} />
+                            <Route path="/rfi/quality-safety-list" element={<QualitySafetyRFIList />} />
 
-							<Route
-								path="/rfi/create-quality"
-								element={<QualitySafetyRFI />}
-							/>
-							<Route
-								path="rfi-assign-executive"
-								element={<AssignExecutive />}
-							/>
+                            <Route path="/rfi/inspection" element={<Inspection />} />
 
-							<Route path="/rfidashboard" element={<RFIDashboard />} />
+                            <Route path="/rfi/inspection-form" element={<InspectionForm />} />
+
+                            <Route path="/rfi/validation" element={<Validation />} />
+
+                            <Route path="/rfi/log" element={<RfiLogList />} />
+
+                            <Route path="/rfi/log-details" element={<RfiLog />} />
+
+                            <Route path="/rfi/rfi-created" element={<CreatedRfi />} />
+
+                            <Route path="/rfi/assign-executive" element={<AssignExecutive />} />
+
+							
+							<Route path = "/rfi/reference-forms" element = {<InspectionReferenceForm />}/>
+
+
+                            {	/*RFI URLS END */	}
+
+							
 
 							<Route path="updateforms" element={<UpdateForms />}>
 								<Route path="project" element={<Project />}>
@@ -656,18 +671,7 @@ function App() {
 								<Route path="get-report" element={<ReportsAccessForm />} />
 								<Route path="left-menu" element={<OverviewDashboard />} />
 							</Route>
-							<Route path="rfi" element={<RfiHome />}>
-								<Route
-									path="creatematerialrfi"
-									element={<CreateMaterialRfi />}
-								/>
-								<Route path="inspection" element={<Inspection />} />
-								<Route
-									path="rfi-inspection-form"
-									element={<InspectionForm />}
-								/>
-								<Route path="rfi-validation" element={<Validation />} />
-							</Route>
+
 
 							<Route path="mailsidebar" element={<MailSidebar />} />
 							<Route path="mailtopbar" element={<MailTopbar />} />

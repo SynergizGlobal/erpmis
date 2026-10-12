@@ -199,7 +199,7 @@
 	    const paginatedData = filtered.slice(startIndex, endIndex);
 	
 	    const handleEdit = (id) => {
-	        navigate(`/rfi/work?workrfiid=${id}`);
+	        navigate(`/rfi/create-work?workrfiid=${id}`);
 	    };
 	
 	    const handleDelete = (id) => {
@@ -259,7 +259,7 @@
 	                        <span style={{ fontSize: 15 }}>⬇</span> Export
 	                    </button>
 	                    <button
-	                        onClick={() => navigate("/rfi/work")}
+	                        onClick={() => navigate("/rfi/create-work")}
 	                        style={{
 	                            display: "flex",
 	                            alignItems: "center",

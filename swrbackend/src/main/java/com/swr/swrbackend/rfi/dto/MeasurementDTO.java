@@ -10,16 +10,25 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class MeasurementDTO {
-	
-	 private String measurementType;
-     private Double L;
-     private Double B;
-     private Double H;
-     private Double weight;    
-     @JsonProperty("units")
-     private String units;
-     private Integer No;
-     private Double totalQty;
 
+    private String measurementType;
 
+    private Double L;
+
+    private Double B;
+
+    private Double H;
+
+    private Double weight;
+
+    @JsonProperty("units")
+    private String units;
+
+    private Integer No;
+
+    private Double totalQty;
+
+    private Integer activityIdFk;
+
+    private String activityName;
 }

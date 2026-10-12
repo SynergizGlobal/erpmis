@@ -302,26 +302,26 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 		  {rfiOpen && (
 		    <ul className={styles.submenu}>
 
-          <li>
-		        <NavLink to="rfi">
+		      <li>
+		        <NavLink to="/rfi/home">
 		          Home
 		        </NavLink>
 		      </li>
 
 		      <li>
-		        <NavLink to="rfi/material">
+		        <NavLink to="/rfi/material-list">
 		          Create Material RFI
 		        </NavLink>
 		      </li>
 
 		      <li>
-		        <NavLink to="/rfi/workrfilist">
+		        <NavLink to="/rfi/work-list">
 		          Create Work RFI
 		        </NavLink>
 		      </li>
 
 		      <li>
-		        <NavLink to="/rfi/quality-safety">
+		        <NavLink to="/rfi/quality-safety-list">
 		          Create Quality/Safety RFI
 		        </NavLink>
 		      </li>
@@ -333,26 +333,26 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 		      </li>
 
 		      <li>
-		        <NavLink to="/rfi/rfi-validation">
+		        <NavLink to="/rfi/validation">
 		          Validation
 		        </NavLink>
 		      </li>
 
 		      <li>
-		        <NavLink to="/rfi-log-List">
+		        <NavLink to="/rfi/log">
 		          RFI Log
 		        </NavLink>
 		      </li>
 
 		      <li>
-		        <NavLink to="/rfi-assign-executive">
+		        <NavLink to="/rfi/assign-executive">
 		          Assign Executive
 		        </NavLink>
 		      </li>
 
 		      <li>
-		        <NavLink to="/rfi-inspection-reference-form">
-		          Inspection Reference Form
+		        <NavLink to="/rfi/reference-forms">
+		          Reference Forms
 		        </NavLink>
 		      </li>
 

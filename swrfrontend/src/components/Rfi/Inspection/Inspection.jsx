@@ -7,6 +7,7 @@ import axios from 'axios';
 import ReactDOM from "react-dom";
 import Select from "react-select";
 import { PDFDocument } from "pdf-lib"
+import { jsPDF } from "jspdf";
 import { API_BASE_URL } from "../../../config";
 
 
@@ -38,15 +39,6 @@ const Inspection = () => {
 	const userType = localStorage.getItem("userTypeFk")?.toLowerCase();
 	const deptFK = localStorage.getItem("departmentFk")?.toLowerCase();
 	
-	
-	console.log("========== USER ROLE DEBUG ==========");
-	console.log("userRole:", userRole);
-	console.log("userType:", userType);
-	console.log("deptFK:", deptFK);
-	console.log("localStorage departmentFk:", localStorage.getItem("departmentFk"));
-	console.log("localStorage userRoleNameFk:", localStorage.getItem("userRoleNameFk"));
-	console.log("=====================================");
-
 	const [showAssignPopup, setShowAssignPopup] = useState(false);
 	const [selectedPerson, setSelectedPerson] = useState('');
 	const [engineerOptions, setEngineerOptions] = useState([]);
@@ -93,7 +85,15 @@ const Inspection = () => {
 
 
 	const location = useLocation();
-	const { filterStatus } = location.state || {};
+	
+	
+//	const { filterStatus } = location.state || {};
+	
+	const [dashboardFilterStatus, setDashboardFilterStatus] = useState(
+	    Array.isArray(location.state?.filterStatus)
+	        ? location.state.filterStatus
+	        : []
+	);
 
 	const changeExecutiveAllowedStatuses = [
 		"CREATED",
@@ -106,6 +106,12 @@ const Inspection = () => {
 	
 	
 	const [bulkSubmitting, setBulkSubmitting] = useState(false);
+
+	// DSC is requested only when the inspection type requires it.
+	const [showDscModal, setShowDscModal] = useState(false);
+	const [dscLoading, setDscLoading] = useState(false);
+	const [esignLoading, setEsignLoading] = useState(false);
+	const [pendingInspection, setPendingInspection] = useState(null);
 	
 	
 const handleNoRfiBulkSubmission = async () => {
@@ -617,7 +623,7 @@ const handleNoRfiBulkSubmission = async () => {
 	
 	
 	
-	const buildFilterPayload = (filters) => {
+	const buildFilterPayload = (filters, statusFilter = dashboardFilterStatus) => {
 
 	    return {
 	        rfiCategory:
@@ -654,7 +660,9 @@ const handleNoRfiBulkSubmission = async () => {
 	            filters.qualityOrSafetyId !== null &&
 	            filters.qualityOrSafetyId !== undefined
 	                ? Number(filters.qualityOrSafetyId)
-	                : null
+	                : null,
+					
+			filterStatus: statusFilter
 	    };
 	};
 	
@@ -1268,97 +1276,6 @@ const handleNoRfiBulkSubmission = async () => {
 	};
 
 
-//
-//	const handleInspectionComplete = (rfi, status, dateOfInspection, timeOfInspection,inspectionStatus) => {
-//
-//		if (!isInspectionTimeValid(dateOfInspection, timeOfInspection)) {
-//			alert("? Inspection cannot be started before the scheduled date and time.");
-//			return;
-//		}
-//
-//
-//		if (status === "INSPECTION_DONE") {
-//			alert("Inspection is already closed. Further inspection not allowed.");
-//			return;
-//		}
-//		if (status === "VALIDATION_PENDING") {
-//			alert("Inspection is under validation process. Further inspection not allowed");
-//			return;
-//		}
-//		if (deptFK === "engg") {
-//			if (status === "INSPECTED_BY_AE") {
-//				alert("Inspection Submitted . Further inspection not allowed.");
-//				return;
-//			}
-//			const allowedStatuses = ["INSPECTED_BY_CON", "AE_INSP_ONGOING", "UPDATED", "RESCHEDULED", "REASSIGNED","UNDER_ENGG_RECTIFICATION"];
-//
-//			if (status === "RESCHEDULED" ||  status === "UPDATED" || status === "REASSIGNED") {
-//				
-//				if (!inspectionStatus) {
-//					alert("Inspection not allowed until Contractor completes inspection.");
-//					return;
-//				}
-//
-//			}
-//			if (!allowedStatuses.includes(status)) {
-//				alert("Inspection not allowed until Contractor completes inspection.");
-//				return;
-//			}
-//		}
-//		else {
-//			if (status === "INSPECTED_BY_CON") {
-//				alert("Inspection Submitted . Further inspection not allowed.");
-//				return;
-//			}
-//			const allowedStatuses = ["CREATED", "CON_INSP_ONGOING", "UPDATED", "RESCHEDULED", "REASSIGNED","UNDER_CON_RECTIFICATION"];
-//			if (!allowedStatuses.includes(status)) {
-//				alert("Inspection Submitted . Further inspection not allowed.");
-//				return;
-//			}
-//		}
-//		navigate(`/rfi/rfi-inspection-form`, {
-//		    state: {
-//		        rfi,
-//		        inspectionMode: "ONLINE"
-//		    }
-//		});
-//	};
-
-
-//	const [downloadingId, setDownloadingId] = useState(null);
-
-
-	//	const handleDownloadSiteImagesPdf = async (id, uploadedBy, rfiId) => {
-	//		const isContractor = uploadedBy?.toLowerCase() === "contractor";
-	//		const uniqueId = isContractor ? id : `client-${id}`;
-	//		const fileNameGenerated = `${rfiId}_${isContractor ? "Contractor" : "Client"}_SiteImages.pdf`;
-	//		try {
-	//			setDownloadingId(uniqueId);
-	//
-	//			const response = await fetch(
-	//				`${API_BASE_URL}rfi/downloadSiteImagesPdf?id=${id}&uploadedBy=${uploadedBy}`
-	//			);
-	//
-	//			if (!response.ok) {
-	//				alert("No images found or failed to generate PDF.");
-	//				return;
-	//			}
-	//			const blob = await response.blob();
-	//			const url = window.URL.createObjectURL(blob);
-	//			const link = document.createElement("a");
-	//			link.href = url;
-	//			const filename = fileNameGenerated;
-	//			link.setAttribute("download", filename);
-	//			document.body.appendChild(link);
-	//			link.click();
-	//			link.remove();
-	//		} catch (err) {
-	//			console.error("PDF download error:", err);
-	//			alert("Failed to download PDF.");
-	//		} finally {
-	//			setDownloadingId(null);
-	//		}
-	//	};
 	
 	
 	
@@ -1392,13 +1309,476 @@ const handleNoRfiBulkSubmission = async () => {
 	};
 
 
+	const isDscRequired = (rfi) => {
+	    const category = rfi?.rfiCategory?.trim()?.toLowerCase() || "";
+	    const rfiRequired = rfi?.isRfiRequired?.trim()?.toLowerCase() || "";
+
+	    // Work RFI has an rfi_required flag.
+	    if (category === "work rfi" || category === "work-rfi") {
+	        return rfiRequired === "yes";
+	    }
+
+	    // Work and Material RFI do not have rfi_required.
+	    // DSC is always required for these categories.
+	    if (category === "work" || category === "material rfi" || category === "material") {
+	        return true;
+	    }
+
+	    // Keep DSC enabled for any future/unknown category rather than
+	    // accidentally bypassing authentication.
+	    return true;
+	};
+
+	const closeInspectionDropdown = () => {
+	    setOpenDropdownRow(null);
+	    setDropdownInfo({
+	        rowId: null,
+	        targetRef: null
+	    });
+	};
+
+	const navigateToInspectionForm = ({
+	    rfiId,
+	    inspectionMode,
+	    accessType
+	}) => {
+	    navigate("/rfi/inspection-form", {
+	        state: {
+	            rfi: rfiId,
+            ...(inspectionMode === "OFFLINE" ? { skipSelfie: true } : {}),
+            inspectionMode,
+            accessType
+        }
+	    });
+
+	    closeInspectionDropdown();
+	};
+
+	const openDscForInspection = ({
+	    rfiId,
+	    inspectionMode,
+	    accessType,
+	    rfi
+	}) => {
+	    setPendingInspection({
+	        rfiId,
+        inspectionMode,
+        accessType,
+        rfi
+    });
+    setShowDscModal(true);
+	};
+
+	const generateUniqueTxnId = () => {
+	    const timestamp = Date.now();
+	    const randomSuffix = Math.floor(Math.random() * 1000)
+	        .toString()
+	        .padStart(3, "0");
+
+	    return `${timestamp}${randomSuffix}`;
+	};
+
+	const navigateAfterSignature = (inspection) => {
+	    if (!inspection) {
+	        alert("Inspection details not found.");
+	        return;
+	    }
+
+	    setShowDscModal(false);
+	    setPendingInspection(null);
+
+	    navigateToInspectionForm(inspection);
+	};
+
+	const startCDACSign = async (userId) => {
+	    try {
+	        const doc = new jsPDF();
+
+	        doc.setFontSize(16);
+        doc.text("User DSC Placeholder PDF", 20, 30);
+        doc.text(
+	            "Generated for first-time Aadhaar/DSC signing",
+	            20,
+	            40
+	        );
+        doc.text(`User ID: ${userId || ""}`, 20, 50);
+        doc.text(
+	            `Date: ${new Date().toLocaleString()}`,
+	            20,
+	            60
+	        );
+
+	        const pdfBlob = doc.output("blob");
+	        const signY = 80;
+	        const txnId = generateUniqueTxnId();
+
+	        const formData = new FormData();
+
+	        formData.append("pdfBlob", pdfBlob, "dummy.pdf");
+	        formData.append("sc", "Y");
+	        formData.append("txnId", txnId);
+	        formData.append("signerName", userId || "");
+	        formData.append("contractorName", "M V");
+	        formData.append("signY", Math.floor(signY));
+
+	        const signRes = await fetch(
+	            `${API_BASE_URL}/rfi/getSignedXmlRequestSimple`,
+	            {
+	                method: "POST",
+	                body: formData,
+	                credentials: "include"
+	            }
+	        );
+
+	        if (!signRes.ok) {
+	            const errorText = await signRes.text();
+            throw new Error(
+	                errorText || "Failed to get signed XML"
+	            );
+	        }
+
+	        const response = await signRes.json();
+
+	        console.log("eSign request response:", response);
+
+	        if (
+	            !response?.signedXmlRequest ||
+	            !response?.txnId
+	        ) {
+	            throw new Error(
+	                "Invalid response from eSign server."
+	            );
+	        }
+
+	        const esignWindow = window.open(
+	            "",
+	            "esignPortal",
+	            "width=800,height=600,resizable=yes,scrollbars=yes"
+	        );
+
+	        if (!esignWindow) {
+	            throw new Error(
+	                "Please allow pop-ups for this site."
+	            );
+	        }
+
+	        const form = document.createElement("form");
+
+	        form.method = "POST";
+        form.action =
+	            "https://es-staging.cdac.in/esignlevel2/2.1/form/signdoc";
+        form.target = "esignPortal";
+        form.style.display = "none";
+
+	        const signedXmlInput =
+	            document.createElement("input");
+
+	        signedXmlInput.type = "hidden";
+	        signedXmlInput.name = "eSignRequest";
+        signedXmlInput.value =
+	            response.signedXmlRequest;
+
+	        form.appendChild(signedXmlInput);
+
+	        const txnIdInput =
+	            document.createElement("input");
+
+	        txnIdInput.type = "hidden";
+	        txnIdInput.name = "aspTxnID";
+        txnIdInput.value = response.txnId;
+
+	        form.appendChild(txnIdInput);
+
+	        const contentTypeInput =
+	            document.createElement("input");
+
+	        contentTypeInput.type = "hidden";
+	        contentTypeInput.name = "Content-Type";
+        contentTypeInput.value = "application/xml";
+
+	        form.appendChild(contentTypeInput);
+
+	        document.body.appendChild(form);
+        form.submit();
+
+	        localStorage.setItem("askForDSC", "false");
+
+	        console.log(
+	            "eSign request submitted successfully."
+	        );
+
+	        return true;
+	    } catch (error) {
+	        console.error("CDAC Sign Error:", error);
+
+	        alert(
+	            error?.message ||
+	            "eSign failed. Check console for details."
+	        );
+
+	        return false;
+	    }
+	};
+
+	const handleEsign = async () => {
+	    if (!pendingInspection || esignLoading) {
+	        return;
+	    }
+
+	    try {
+	        setEsignLoading(true);
+
+	        const userId =
+	            localStorage.getItem("userId");
+
+	        await startCDACSign(userId);
+    } finally {
+	        setEsignLoading(false);
+			setShowDscModal(false);
+	    }
+	};
+
+	const handleDSCSign = async () => {
+	    if (!pendingInspection || dscLoading) {
+	        return;
+	    }
+
+	    try {
+	        setDscLoading(true);
+
+	        const ports = [
+	            1585,
+	            2095,
+	            2015,
+	            2568
+	        ];
+
+	        let workingPort = null;
+
+	        for (const port of ports) {
+	            try {
+	                const res = await fetch(
+	                    `https://127.0.0.1:${port}/getVersion`,
+	                    {
+	                        method: "GET"
+	                    }
+	                );
+
+	                if (res.ok) {
+	                    workingPort = port;
+	                    break;
+	                }
+	            } catch (error) {
+	                console.log(
+	                    `emSigner not available on port ${port}`
+	                );
+	            }
+	        }
+
+	        if (!workingPort) {
+	            alert(
+	                "Please start emSigner and connect DSC token."
+	            );
+	            return;
+	        }
+
+	        console.log(
+	            "emSigner running on port:",
+	            workingPort
+	        );
+
+	        const userId =
+	            localStorage.getItem("userId");
+
+	        /*
+	         * Keep the same DSC response format currently used
+	         * by the application backend.
+	         */
+	        const signedXml = `
+<SignedXML>
+    <userId>${userId || ""}</userId>
+    <signedAt>${new Date().toISOString()}</signedAt>
+    <port>${workingPort}</port>
+    <status>SIGNED</status>
+</SignedXML>`;
+
+	        const saveRes = await fetch(
+	            `${API_BASE_URL}/rfi/saveDSCResponse`,
+	            {
+	                method: "POST",
+	                headers: {
+	                    "Content-Type":
+	                        "application/json"
+	                },
+	                credentials: "include",
+	                body: JSON.stringify({
+	                    userId,
+	                    signedResponse: signedXml
+	                })
+	            }
+	        );
+
+	        const contentType =
+	            saveRes.headers.get("Content-Type") || "";
+
+	        const responseData =
+	            contentType.includes("application/json")
+	                ? await saveRes.json()
+	                : await saveRes.text();
+
+	        if (!saveRes.ok) {
+	            const message =
+	                typeof responseData === "string"
+	                    ? responseData
+	                    : responseData?.message ||
+	                      "DSC response could not be saved.";
+
+	            throw new Error(message);
+	        }
+
+	        console.log(
+	            "DSC response saved:",
+	            responseData
+	        );
+
+	        const inspection = pendingInspection;
+
+	        navigateAfterSignature(inspection);
+    } catch (error) {
+	        console.error(
+	            "DSC signing failed:",
+	            error
+	        );
+
+	        alert(
+	            error?.message ||
+	            "DSC signing failed."
+	        );
+    } finally {
+	        setDscLoading(false);
+			setShowDscModal(false);
+	    }
+	};
+
+	useEffect(() => {
+	    const handleEsignComplete = (event) => {
+	        if (event.data === "esign-completed") {
+	            console.log(
+	                "eSign completed."
+	            );
+
+	            if (pendingInspection) {
+	                navigateAfterSignature(
+	                    pendingInspection
+	                );
+	            }
+	        }
+	    };
+
+	    window.addEventListener(
+	        "message",
+	        handleEsignComplete
+	    );
+
+	    return () => {
+	        window.removeEventListener(
+	            "message",
+	            handleEsignComplete
+	        );
+	    };
+	}, [pendingInspection]);
+	
+	
+
+	const startInspectionAfterValidation = async ({
+	    rfiId,
+	    inspectionMode,
+	    accessType,
+	    r
+	}) => {
+	    // ------------------------------------------------
+	    // 7. DSC / eSign decision
+	    // ------------------------------------------------
+
+	    if (!isDscRequired(r)) {
+	        // Work RFI with rfi_required = NO
+	        // No signature required. Start inspection directly.
+	        navigateToInspectionForm({
+	            rfiId,
+	            inspectionMode,
+	            accessType
+	        });
+	        return;
+	    }
+
+	    // ------------------------------------------------
+	    // 8. Check whether user already has a signature
+	    // ------------------------------------------------
+
+	    const userId = localStorage.getItem("userId");
+
+	    try {
+	        const response = await fetch(
+	            `${API_BASE_URL}/api/checkUserSignature?userId=${userId}`,
+	            {
+	                method: "GET",
+	                credentials: "include"
+	            }
+	        );
+
+	        if (!response.ok) {
+	            throw new Error(
+	                "Unable to check digital signature status."
+	            );
+	        }
+
+	        const data = await response.json();
+
+
+
+	        // ------------------------------------------------
+	        // Signature already exists
+	        // ------------------------------------------------
+
+	        if (data?.exists === true) {
+	            navigateToInspectionForm({
+	                rfiId,
+	                inspectionMode,
+	                accessType
+	            });
+
+	            return;
+	        }
+
+
+	        openDscForInspection({
+	            rfiId,
+	            inspectionMode,
+	            accessType,
+	            r
+	        });
+
+	    } catch (error) {
+	        console.error(
+	            "Error checking user signature:",
+	            error
+	        );
+
+	        alert(
+	            error?.message ||
+	            "Unable to verify digital signature status."
+	        );
+	    }
+	};
+
 	const handleInspectionComplete = async (
 	    rfi,
 	    status,
 	    dateOfInspection,
 	    timeOfInspection,
 	    inspectionStatus,
-	    rfiCategory
+	    rfiCategory,
+	    rfiRow
 	) => {
 
 	    // ------------------------------------------------
@@ -1415,28 +1795,21 @@ const handleNoRfiBulkSubmission = async () => {
 	        return;
 	    }
 
-
 	    // ------------------------------------------------
 	    // 2. Check user permission from backend
 	    // ------------------------------------------------
 
-	    const access = await checkInspectionAccess(
-	        rfiCategory
-	    );
+	    const access = await checkInspectionAccess(rfiCategory);
 
-	    console.log(
-	        "Inspection Permission:",
-	        access
-	    );
+	    console.log("Inspection Permission:", access);
 
-	    if (!access.hasAccess) {
+	    if (!access?.hasAccess) {
 	        alert(
-	            access.message ||
+	            access?.message ||
 	            "You do not have permission to perform inspection."
 	        );
 	        return;
 	    }
-
 
 	    // ------------------------------------------------
 	    // 3. Inspection already completed
@@ -1449,7 +1822,6 @@ const handleNoRfiBulkSubmission = async () => {
 	        return;
 	    }
 
-
 	    // ------------------------------------------------
 	    // 4. Validation pending
 	    // ------------------------------------------------
@@ -1460,7 +1832,6 @@ const handleNoRfiBulkSubmission = async () => {
 	        );
 	        return;
 	    }
-
 
 	    // ------------------------------------------------
 	    // 5. ENGINEER INSPECTION
@@ -1484,77 +1855,71 @@ const handleNoRfiBulkSubmission = async () => {
 	            "UNDER_ENGG_RECTIFICATION"
 	        ];
 
-
-	        if (
+        if (
 	            status === "RESCHEDULED" ||
 	            status === "UPDATED" ||
 	            status === "REASSIGNED"
 	        ) {
+            if (!inspectionStatus) {
+                alert(
+                    "Inspection not allowed until Contractor completes inspection."
+                );
+                return;
+            }
+        }
 
-	            if (!inspectionStatus) {
-	                alert(
-	                    "Inspection not allowed until Contractor completes inspection."
-	                );
-	                return;
-	            }
-	        }
+        if (!allowedStatuses.includes(status)) {
+            alert(
+                "Inspection not allowed until Contractor completes inspection."
+            );
+            return;
+        }
+    }
 
+    // ------------------------------------------------
+    // 6. CONTRACTOR INSPECTION
+    // ------------------------------------------------
 
-	        if (!allowedStatuses.includes(status)) {
-	            alert(
-	                "Inspection not allowed until Contractor completes inspection."
-	            );
-	            return;
-	        }
-	    }
+    else if (access.accessType === "CONTRACTOR") {
 
+        if (status === "INSPECTED_BY_CON") {
+            alert(
+                "Inspection Submitted. Further inspection not allowed."
+            );
+            return;
+        }
 
-	    // ------------------------------------------------
-	    // 6. CONTRACTOR INSPECTION
-	    // ------------------------------------------------
+        const allowedStatuses = [
+            "CREATED",
+            "CON_INSP_ONGOING",
+            "UPDATED",
+            "RESCHEDULED",
+            "REASSIGNED",
+            "UNDER_CON_RECTIFICATION"
+        ];
 
-	    else if (access.accessType === "CONTRACTOR") {
+        if (!allowedStatuses.includes(status)) {
+            alert(
+                "Inspection Submitted. Further inspection not allowed."
+            );
+            return;
+        }
+    }
 
-	        if (status === "INSPECTED_BY_CON") {
-	            alert(
-	                "Inspection Submitted. Further inspection not allowed."
-	            );
-	            return;
-	        }
+    // ------------------------------------------------
+    // 7. DSC decision
+    // ------------------------------------------------
 
-
-	        const allowedStatuses = [
-	            "CREATED",
-	            "CON_INSP_ONGOING",
-	            "UPDATED",
-	            "RESCHEDULED",
-	            "REASSIGNED",
-	            "UNDER_CON_RECTIFICATION"
-	        ];
-
-
-	        if (!allowedStatuses.includes(status)) {
-	            alert(
-	                "Inspection Submitted. Further inspection not allowed."
-	            );
-	            return;
-	        }
-	    }
-
-
-	    // ------------------------------------------------
-	    // 7. Navigate to inspection form
-	    // ------------------------------------------------
-
-	    navigate(`/rfi/rfi-inspection-form`, {
-	        state: {
-	            rfi,
-	            inspectionMode: "ONLINE",
-	            accessType: access.accessType
-	        }
-	    });
-	};
-	
+    startInspectionAfterValidation({
+        rfiId: rfi,
+        inspectionMode: "ONLINE",
+        accessType: access.accessType,
+        rfi: rfiRow || {
+            id: rfi,
+            rfiCategory
+        }
+    });
+};
 
 	const handleOfflineInspection = async (r) => {
 
@@ -1562,70 +1927,69 @@ const handleNoRfiBulkSubmission = async () => {
 	    // 1. CHECK USER PERMISSION FIRST
 	    // ------------------------------------------------
 
-	    const access = await checkInspectionAccess(
-	        r.rfiCategory
-	    );
+	    const access = await checkInspectionAccess(r.rfiCategory);
 
 	    console.log("RFI Category:", r.rfiCategory);
 	    console.log("Inspection Access:", access);
 
-
 	    if (!access?.hasAccess) {
-
 	        alert(
 	            access?.message ||
 	            "You do not have permission to perform inspection."
 	        );
-
 	        return;
 	    }
 
+	    // ------------------------------------------------
+	    // 2. Scheduled date/time
+	    // ------------------------------------------------
 
-
+	    if (
+	        !isInspectionTimeValid(
+	            r.dateOfInspection,
+	            r.timeOfInspection
+	        )
+	    ) {
+	        alert(
+	            "Inspection cannot be started before the scheduled date and time."
+	        );
+	        return;
+	    }
 
 	    // ------------------------------------------------
-	    // 4. Inspection completed
+	    // 3. Inspection completed
 	    // ------------------------------------------------
 
 	    if (r.status === "INSPECTION_DONE") {
-
 	        alert(
 	            "Inspection is already closed. Further inspection not allowed."
 	        );
-
 	        return;
 	    }
 
-
 	    // ------------------------------------------------
-	    // 5. Validation pending
+	    // 4. Validation pending
 	    // ------------------------------------------------
 
 	    if (r.status === "VALIDATION_PENDING") {
-
 	        alert(
 	            "Inspection is under validation process. Further inspection not allowed."
 	        );
-
 	        return;
 	    }
 
-
 	    // ------------------------------------------------
-	    // 6. ENGINEER
+	    // 5. ENGINEER
 	    // ------------------------------------------------
 
 	    if (access.accessType === "ENGINEER") {
 
 	        if (r.status === "INSPECTED_BY_AE") {
-
 	            alert(
 	                "Inspection Submitted. Further inspection not allowed."
 	            );
-
 	            return;
 	        }
-
 
 	        const allowedStatuses = [
 	            "INSPECTED_BY_CON",
@@ -1637,113 +2001,58 @@ const handleNoRfiBulkSubmission = async () => {
 	            "UNDER_ENGG_RECTIFICATION"
 	        ];
 
-
 	        if (!allowedStatuses.includes(r.status)) {
-
 	            alert(
 	                "Inspection not allowed until Contractor completes inspection."
 	            );
-
 	            return;
 	        }
 	    }
 
-
 	    // ------------------------------------------------
-	    // 7. CONTRACTOR
+	    // 6. CONTRACTOR
 	    // ------------------------------------------------
 
 	    else if (access.accessType === "CONTRACTOR") {
-			
-			
 
-			// ------------------------------------------------
-			// 2. Check RFI escalation
-			// ------------------------------------------------
-
-			if (r.isRfiRequired?.toLowerCase() === "no") {
-
-			    alert(
-			        "Inspection is already escalated to Engineer. No Further Inspection allowed."
-			    );
-
-			    return;
-			}
-
-
-			// ------------------------------------------------
-			// 3. Scheduled date/time
-			// ------------------------------------------------
-
-			if (
-			    !isInspectionTimeValid(
-			        r.dateOfInspection,
-			        r.timeOfInspection
-			    )
-			) {
-
-			    alert(
-			        "Inspection cannot be started before the scheduled date and time."
-			    );
-
-			    return;
-			}
+	        // rfi_required = NO must NOT block inspection.
+        // It only means DSC is skipped for Work RFI.
 
 	        if (r.status === "INSPECTED_BY_CON") {
-
 	            alert(
 	                "Inspection Submitted. Further inspection not allowed."
 	            );
-
 	            return;
 	        }
-
 
 	        const allowedStatuses = [
 	            "CREATED",
 	            "CON_INSP_ONGOING",
 	            "UPDATED",
 	            "RESCHEDULED",
-	            "REASSIGNED"
+	            "REASSIGNED",
+	            "UNDER_CON_RECTIFICATION"
 	        ];
 
-
 	        if (!allowedStatuses.includes(r.status)) {
-
 	            alert(
 	                "Inspection Submitted. Further inspection not allowed."
-	            );
-
+            );
 	            return;
 	        }
 	    }
 
-
 	    // ------------------------------------------------
-	    // 8. Navigate
+	    // 7. DSC decision
 	    // ------------------------------------------------
 
-	    navigate("/rfi/rfi-inspection-form", {
-
-	        state: {
-	            rfi: r.id,
-	            skipSelfie: true,
-	            inspectionMode: "OFFLINE",
-	            accessType: access.accessType
-	        }
-
-	    });
-
-
-	    setOpenDropdownRow(null);
-
-	    setDropdownInfo({
-	        rowId: null,
-	        targetRef: null
+	    startInspectionAfterValidation({
+	        rfiId: r.id,
+	        inspectionMode: "OFFLINE",
+	        accessType: access.accessType,
+	        r
 	    });
 	};
-
-
 
 
 	// Initialize assignedPersons from fetched data
@@ -2172,8 +2481,7 @@ const handleSelectPerson = (e) => {
 									setDropdownInfo({ rowId: null, targetRef: null });
 								}}
 							>
-							{row.original.isRfiRequired?.toUpperCase() !== "NO" &&
-							 row.original.inspectionMode?.toUpperCase() !== "OFFLINE" && (
+							{row.original.inspectionMode?.toUpperCase() !== "OFFLINE" && (
 
 							    <button
 							        onClick={() => {
@@ -2201,7 +2509,8 @@ const handleSelectPerson = (e) => {
 							                row.original.dateOfInspection,
 							                row.original.timeOfInspection,
 							                row.original.inspectionStatus,
-							                row.original.rfiCategory
+							                row.original.rfiCategory,
+							                row.original
 							            );
 							        }}
 							    >
@@ -2275,7 +2584,7 @@ const handleSelectPerson = (e) => {
 																} else {
 																	alert(text);
 																	await fetchRfiDetails();
-																	navigate('/rfi/rfi-validation');
+																	navigate('/rfi/validation');
 																}
 																setConfirmPopupData(null);
 																
@@ -2353,7 +2662,7 @@ const handleSelectPerson = (e) => {
 								{(userRole === 'it admin') ? (
 									<button
 										onClick={() => {
-											navigate('/rfi/rfi-inspection-form', {
+											navigate('/rfi/inspection-form', {
 												state: { rfi: row.original.id, skipSelfie: true, viewMode: true },
 											});
 											setOpenDropdownRow(null);
@@ -2372,7 +2681,7 @@ const handleSelectPerson = (e) => {
 												row.original.status === 'INSPECTION_DONE') && (
 												<button
 													onClick={() => {
-														navigate('/rfi/rfi-inspection-form', {
+														navigate('/rfi/inspection-form', {
 															state: { rfi: row.original.id, skipSelfie: true, viewMode: true },
 														});
 														setOpenDropdownRow(null);
@@ -2386,7 +2695,7 @@ const handleSelectPerson = (e) => {
 										{deptFK !== 'engg' && row.original.status !== 'CREATED' && (
 											<button
 												onClick={() => {
-													navigate('/rfi/rfi-inspection-form', {
+													navigate('/rfi/inspection-form', {
 														state: { rfi: row.original.id, skipSelfie: true, viewMode: true },
 													});
 													setOpenDropdownRow(null);
@@ -3352,6 +3661,166 @@ const handleSelectPerson = (e) => {
 
 
 
+
+			
+				{showDscModal && (
+				    <div
+				        className="popup-overlay"
+				        onClick={() => {
+				            if (!dscLoading && !esignLoading) {
+				                setShowDscModal(false);
+				                setPendingInspection(null);
+				            }
+				        }}
+				        style={{
+				            position: "fixed",
+				            top: 0,
+				            left: 0,
+				            right: 0,
+				            bottom: 0,
+				            backgroundColor: "rgba(0, 0, 0, 0.5)",
+				            display: "flex",
+				            justifyContent: "center",
+				            alignItems: "center",
+				            zIndex: 9999
+				        }}
+				    >
+				        <div
+				            className="upload-popup"
+				            onClick={(e) => e.stopPropagation()}
+				            style={{
+				                width: "90%",
+				                maxWidth: "500px",
+				                backgroundColor: "#fff",
+				                borderRadius: "8px",
+				                padding: "25px",
+				                boxShadow: "0 4px 20px rgba(0, 0, 0, 0.25)"
+				            }}
+				        >
+				            <h3
+				                style={{
+				                    marginTop: 0,
+				                    marginBottom: "12px",
+				                    fontSize: "20px",
+				                    fontWeight: "600",
+				                    color: "#333"
+				                }}
+				            >
+				                Digital Signature Required
+				            </h3>
+
+				            <p
+				                style={{
+				                    marginBottom: "25px",
+				                    fontSize: "14px",
+				                    lineHeight: "1.5",
+				                    color: "#555"
+				                }}
+				            >
+				                Please choose a digital signature method before starting
+				                the inspection.
+				            </p>
+
+				            <div
+				                style={{
+				                    display: "flex",
+				                    justifyContent: "flex-end",
+				                    alignItems: "center",
+				                    gap: "10px",
+				                    flexWrap: "wrap"
+				                }}
+				            >
+				                {/* Cancel */}
+				                <button
+				                    type="button"
+				                    disabled={dscLoading || esignLoading}
+				                    onClick={() => {
+				                        setShowDscModal(false);
+				                        setPendingInspection(null);
+				                    }}
+				                    style={{
+				                        minWidth: "100px",
+				                        height: "40px",
+				                        padding: "8px 16px",
+				                        border: "1px solid #6c757d",
+				                        borderRadius: "5px",
+				                        backgroundColor: "#fff",
+				                        color: "#6c757d",
+				                        fontSize: "14px",
+				                        fontWeight: "500",
+				                        cursor:
+				                            dscLoading || esignLoading
+				                                ? "not-allowed"
+				                                : "pointer",
+				                        opacity:
+				                            dscLoading || esignLoading ? 0.6 : 1,
+				                        transition: "all 0.2s ease"
+				                    }}
+				                >
+				                    Cancel
+				                </button>
+
+				                {/* Proceed to eSign */}
+				                <button
+				                    type="button"
+				                    disabled={dscLoading || esignLoading}
+				                    onClick={handleEsign}
+				                    style={{
+				                        minWidth: "145px",
+				                        height: "40px",
+				                        padding: "8px 16px",
+				                        border: "none",
+				                        borderRadius: "5px",
+				                        backgroundColor: "#007bff",
+				                        color: "#fff",
+				                        fontSize: "14px",
+				                        fontWeight: "500",
+				                        cursor:
+				                            dscLoading || esignLoading
+				                                ? "not-allowed"
+				                                : "pointer",
+				                        opacity:
+				                            dscLoading || esignLoading ? 0.6 : 1,
+				                        transition: "all 0.2s ease"
+				                    }}
+				                >
+				                    {esignLoading
+				                        ? "Opening eSign..."
+				                        : "Proceed to eSign"}
+				                </button>
+
+				                {/* Proceed with DSC */}
+				                <button
+				                    type="button"
+				                    disabled={dscLoading || esignLoading}
+				                    onClick={handleDSCSign}
+				                    style={{
+				                        minWidth: "145px",
+				                        height: "40px",
+				                        padding: "8px 16px",
+				                        border: "none",
+				                        borderRadius: "5px",
+				                        backgroundColor: "#28a745",
+				                        color: "#fff",
+				                        fontSize: "14px",
+				                        fontWeight: "500",
+				                        cursor:
+				                            dscLoading || esignLoading
+				                                ? "not-allowed"
+				                                : "pointer",
+				                        opacity:
+				                            dscLoading || esignLoading ? 0.6 : 1,
+				                        transition: "all 0.2s ease"
+				                    }}
+				                >
+				                    {dscLoading
+				                        ? "Signing..."
+				                        : "Proceed with DSC"}
+				                </button>
+				            </div>
+				        </div>
+				    </div>
+				)}
 
 			</div>
 		</div>

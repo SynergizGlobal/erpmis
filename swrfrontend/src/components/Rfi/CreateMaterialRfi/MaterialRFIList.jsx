@@ -226,7 +226,7 @@ export default function MaterialRFIList() {
     const paginatedData = filtered.slice(startIndex, endIndex);
 
     const handleEdit = (id) => {
-        navigate(`/rfi/creatematerialrfi?materialrfiid=${id}`);
+        navigate(`/rfi/create-material?materialrfiid=${id}`);
     };
 
     const handleDelete = (id) => {
@@ -286,7 +286,7 @@ export default function MaterialRFIList() {
                         <span style={{ fontSize: 15 }}>⬇</span> Export
                     </button>
                     <button
-                        onClick={() => navigate("/rfi/creatematerialrfi")}
+                        onClick={() => navigate("/rfi/create-material")}
                         style={{
                             display: "flex",
                             alignItems: "center",

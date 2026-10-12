@@ -105,6 +105,7 @@ export default function Login() {
         localStorage.setItem("token", "SESSION_AUTH");
         localStorage.setItem("user", JSON.stringify(data));
         localStorage.setItem("userName", data.userName);
+		localStorage.setItem("userId", data.userId);
         localStorage.setItem("designation", data.designation);
 		localStorage.setItem("userRoleNameFk", data.userRoleNameFk);
 		localStorage.setItem("userTypeFk", data.userTypeFk);

@@ -378,55 +378,55 @@ public class RFIApiController {
 	    );
 	}
 
-	@GetMapping("/rfi-count")
-	public ResponseEntity<Integer> getRfiCount(HttpSession session) {
-		String userId = (String) session.getAttribute("userId");
-		String userName = (String) session.getAttribute("userName");
-		String userRole = (String) session.getAttribute("userRoleNameFk");
-		String userType = (String) session.getAttribute("userTypeFk");
-		String userDepartment = (String) session.getAttribute("departmentFk");
-
-		if (userName == null || (userRole == null && userType == null)) {
-			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-		}
-		boolean isAdmin = userRole != null && userRole.equalsIgnoreCase("IT Admin");
-		boolean isDyHOD = userType != null && userType.equalsIgnoreCase("DyHOD");
-		boolean isDataAdmin = userRole != null && userRole.equalsIgnoreCase("Data Admin");
-		boolean isSuperUser = userRole != null && userRole.equalsIgnoreCase("Super User");
-
-		if (isAdmin || isDataAdmin || isSuperUser) {
-			return ResponseEntity.ok(rfiService.countByTotalRfiCreated());
-		}
-		
-		if (isDyHOD ) {
-			return ResponseEntity.ok(rfiService.countByDyHod(userId));
-		}
-
-
-		if ("Contractor".equalsIgnoreCase(userRole)) {
-
-		    List<String> contracts = getAllowedContractsforContractor(userId);
-
-		    if (contracts == null || contracts.isEmpty()) {
-		        return ResponseEntity.ok(0);
-		    }
-
-		    return ResponseEntity.ok(rfiService.rfiCountContractor(contracts));
-		}
-		
-		if (userDepartment.equalsIgnoreCase("Engg")) {
-			return ResponseEntity.ok(rfiService.countByAssignedTo(userId));
-		}
-
-		//Contractor Representative 
-		if (userRole.equalsIgnoreCase("Regular User")) {
-			return ResponseEntity.ok(rfiService.countByRegularUser(userId));
-		}
-
-
-		int userRfiCount = rfiService.getRFIsByCreatedBy(userName).size();
-		return ResponseEntity.ok(userRfiCount);
-	}
+//	@GetMapping("/rfi-count")
+//	public ResponseEntity<Integer> getRfiCount(HttpSession session) {
+//		String userId = (String) session.getAttribute("userId");
+//		String userName = (String) session.getAttribute("userName");
+//		String userRole = (String) session.getAttribute("userRoleNameFk");
+//		String userType = (String) session.getAttribute("userTypeFk");
+//		String userDepartment = (String) session.getAttribute("departmentFk");
+//
+//		if (userName == null || (userRole == null && userType == null)) {
+//			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+//		}
+//		boolean isAdmin = userRole != null && userRole.equalsIgnoreCase("IT Admin");
+//		boolean isDyHOD = userType != null && userType.equalsIgnoreCase("DyHOD");
+//		boolean isDataAdmin = userRole != null && userRole.equalsIgnoreCase("Data Admin");
+//		boolean isSuperUser = userRole != null && userRole.equalsIgnoreCase("Super User");
+//
+//		if (isAdmin || isDataAdmin || isSuperUser) {
+//			return ResponseEntity.ok(rfiService.countByTotalRfiCreated());
+//		}
+//		
+//		if (isDyHOD ) {
+//			return ResponseEntity.ok(rfiService.countByDyHod(userId));
+//		}
+//
+//
+//		if ("Contractor".equalsIgnoreCase(userRole)) {
+//
+//		    List<String> contracts = getAllowedContractsforContractor(userId);
+//
+//		    if (contracts == null || contracts.isEmpty()) {
+//		        return ResponseEntity.ok(0);
+//		    }
+//
+//		    return ResponseEntity.ok(rfiService.rfiCountContractor(contracts));
+//		}
+//		
+//		if (userDepartment.equalsIgnoreCase("Engg")) {
+//			return ResponseEntity.ok(rfiService.countByAssignedTo(userId));
+//		}
+//
+//		//Contractor Representative 
+//		if (userRole.equalsIgnoreCase("Regular User")) {
+//			return ResponseEntity.ok(rfiService.countByRegularUser(userId));
+//		}
+//
+//
+//		int userRfiCount = rfiService.getRFIsByCreatedBy(userName).size();
+//		return ResponseEntity.ok(userRfiCount);
+//	}
 
 //	@GetMapping("/rfi-details/{id}")
 //	public ResponseEntity<RFI> getRFIById(@PathVariable Long id) {
@@ -434,6 +434,77 @@ public class RFIApiController {
 //		return rfi.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
 //	}
 	
+	
+	
+	
+	
+	@GetMapping("/inspection-count")
+	public ResponseEntity<Long> getInspectionCount(HttpSession session) {
+
+	    String userId = (String) session.getAttribute("userId");
+	    String userName = (String) session.getAttribute("userName");
+	    String userRole = (String) session.getAttribute("userRoleNameFk");
+	    String userType = (String) session.getAttribute("userTypeFk");
+	    String userDepartment = (String) session.getAttribute("departmentFk");
+
+	    if (userName == null || userId == null
+	            || (userRole == null && userType == null)) {
+	        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+	    }
+
+	    boolean isAdmin =
+	            userRole != null && userRole.equalsIgnoreCase("IT Admin");
+
+	    boolean isDataAdmin =
+	            userRole != null && userRole.equalsIgnoreCase("Data Admin");
+
+	    boolean isSuperUser =
+	            userRole != null && userRole.equalsIgnoreCase("Super User");
+
+	    boolean isDyHod =
+	            userType != null && userType.equalsIgnoreCase("DyHOD");
+
+	    String accessType;
+
+	    List<String> contracts = Collections.emptyList();
+
+	    if (isAdmin || isDataAdmin || isSuperUser) {
+	        accessType = "ADMIN";
+	    } else if (isDyHod) {
+	        accessType = "DYHOD";
+	    } else if (userRole != null
+	            && userRole.equalsIgnoreCase("Contractor")) {
+
+	        contracts = getAllowedContractsforContractor(userId);
+
+	        if (contracts == null || contracts.isEmpty()) {
+	            return ResponseEntity.ok(0L);
+	        }
+
+	        accessType = "CONTRACTOR";
+
+	    } else if (userDepartment != null
+	            && userDepartment.equalsIgnoreCase("Engg")) {
+
+	        accessType = "ENGINEER";
+
+	    } else if (userRole != null
+	            && userRole.equalsIgnoreCase("Regular User")) {
+
+	        accessType = "REPRESENTATIVE";
+
+	    } else {
+	        accessType = "CREATED_BY";
+	    }
+
+	    long inspectionCount = rfiService.countFilteredInspections(
+	            accessType,
+	            userId,
+	            contracts
+	    );
+
+	    return ResponseEntity.ok(inspectionCount);
+	}
 	
 	
 	@GetMapping("/rfi-details/{id}")

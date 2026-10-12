@@ -92,13 +92,25 @@ public class RFI_DTO {
 	@NoArgsConstructor
 	@AllArgsConstructor
 	public static class ActivityRowDTO {
-		private String key;
-		private String id;
-		private String activity;
-		private String unit;
-		private String scope;
-		private String completed;
-		private String inspectionQty;
+
+	    private String key;
+
+	    private Integer id;
+
+	    private Integer activityId;
+
+	    private String activity;
+
+	    private String activityName;
+
+	    private String measurementType;
+	    private String units;
+	    private String length;
+	    private String breadth;
+	    private String height;
+	    private String weight;
+	    private String no;
+	    private String totalQty;
 	}
 	
 	private List<MaterialRowDTO> materials;

@@ -1,14 +1,14 @@
 package com.swr.swrbackend.rfi.entity;
 
-
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OneToOne;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -20,11 +20,11 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class Measurements {
-	
-	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	private Long id;
-	
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
     @Column(name = "measurement_type")
     private String measurementType;
 
@@ -36,23 +36,27 @@ public class Measurements {
 
     @Column(name = "height")
     private Double height;
-    
+
     @Column(name = "weight")
     private Double weight;
-    
+
     @Column(name = "units")
     private String units;
 
     @Column(name = "no_of_items")
     private Integer noOfItems;
-  
+
     @Column(name = "total_qty")
     private Double totalQty;
-    
-    @OneToOne
+
+    @Column(name = "activity_id_fk")
+    private Integer activityIdFk;
+
+    @Column(name = "activity_name", length = 500)
+    private String activityName;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "rfi_id_fk", referencedColumnName = "id")
     @JsonBackReference
     private RFI rfi;
-
-
 }

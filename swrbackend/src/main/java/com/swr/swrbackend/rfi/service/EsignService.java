@@ -953,8 +953,8 @@ public class EsignService {
 
 	        String xml = "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" "
 	                + "ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" "
-				    + "responseUrl=\"http://115.124.125.151:8444/swrpmis/rfiSystem/rfi/signedResponse\">"
-//	                + "responseUrl=\"https://localhost:8443/rfiSystem/rfi/signedResponse\">"
+//				    + "responseUrl=\"http://115.124.125.151:8444/swrpmis/rfiSystem/rfi/signedResponse\">"
+	                + "responseUrl=\"http://localhost:8080/rfiSystem/rfi/signedResponse\">"
 
 	                + "<Docs>"
 	                + "<InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Image only\">" + documentHash + "</InputHash>"
@@ -1308,14 +1308,14 @@ public class EsignService {
 
 		private String generateEsignXmlRequest(String documentHash, String sc, String txnId) {
 		    String ts = getCurrentTimestampIST();
-///		    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"https://localhost:8443/rfi/signedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
-		    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"http://115.124.125.151:8444/swrpmis/rfiSystem/rfi/signedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
+		    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"http://localhost:8080/rfi/signedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
+//		    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"http://115.124.125.151:8444/swrpmis/rfi/signedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
 		}
 		
 	private String generateEngEsignXmlRequest(String documentHash, String sc, String txnId) {
 	    String ts = getCurrentTimestampIST();
-//	    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"https://localhost:8443/rfi/engineerSignedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
-	    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"http://115.124.125.151:8444/swrpmis/rfiSystem/rfi/engineerSignedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
+	    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"https://localhost:8080/rfi/engineerSignedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
+//	    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"http://115.124.125.151:8444/swrpmis/rfiSystem/rfi/engineerSignedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
 	}	
 	
 	public String generateSignedXMLRequest(String xmlContent, String privateKeyString) {

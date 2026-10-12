@@ -2020,6 +2020,7 @@ export async function generateInspectionPdfRfiNo(
 
                 head: [
                     [
+						"Activity",
                         "Type of Measurement",
                         "Units",
                         "L",
@@ -2034,6 +2035,7 @@ export async function generateInspectionPdfRfiNo(
                 body:
                     measurements.map(
                         (m) => [
+							m?.activityName || "",
 
                             m?.type ||
                                 "",
