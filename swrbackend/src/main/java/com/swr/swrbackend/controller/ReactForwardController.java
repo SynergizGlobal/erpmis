@@ -275,6 +275,55 @@ public class ReactForwardController {
        /* =====================RDSO Digital Library ===================== */
         "/rdso-digital-library",
         
+        /* ===================== Mail Module ===================== */
+
+        "/mailsidebar",
+        "/mailsidebar/**",
+
+        "/mailtopbar",
+        "/mailtopbar/**",
+
+        "/mail",
+        "/mail/**",
+
+        "/mail/inbox",
+        "/mail/inbox/**",
+
+        "/mail/composemail",
+        "/mail/composemail/**",
+
+        "/mail/sentmail",
+        "/mail/sentmail/**",
+
+        "/mail/drafts",
+        "/mail/drafts/**",
+
+        "/mail/trash",
+        "/mail/trash/**",
+
+        "/mail/important",
+        "/mail/important/**",
+
+        "/mail/maillabel",
+        "/mail/maillabel/**",
+
+        "/mail/label",
+        "/mail/label/**",
+
+        "/mail/repository",
+        "/mail/repository/**",
+
+        "/mail/mailrepositorypicker",
+        "/mail/mailrepositorypicker/**",
+
+        "/mail/mailrepository",
+        "/mail/mailrepository/**",
+        
+        "/mail/compose",
+        "/mail/compose/**",
+
+        "/mail/compose/*",
+        "/mail/compose/*/**",
         
         /* ===================== RFI ===================== */
 
@@ -290,6 +339,8 @@ public class ReactForwardController {
         "/rfi-log-List",
         "/rfi-assign-executive",
         "/rfi-inspection-reference-form"
+        
+        
     })
     public String forwardReact() {
         return "forward:/index.html";

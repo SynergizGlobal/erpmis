@@ -173,11 +173,8 @@ public class MailServiceImpl implements MailService {
 		Mail savedMail = mailRepository.save(mail);
 
 		log.info("Draft mail saved. Mail ID: {}", savedMail.getId());
-		
-		saveRepositoryDocuments(
-		        mail,
-		        request.getRepositoryDocumentIds()
-		);
+
+		saveRepositoryDocuments(mail, request.getRepositoryDocumentIds());
 
 		// =====================================================
 		// SAVE RECIPIENTS - TO
@@ -570,11 +567,8 @@ public class MailServiceImpl implements MailService {
 		// =====================================================
 
 		Mail savedMail = mailRepository.save(mail);
-		
-		saveRepositoryDocuments(
-		        mail,
-		        request.getRepositoryDocumentIds()
-		);
+
+		saveRepositoryDocuments(mail, request.getRepositoryDocumentIds());
 
 		// =====================================================
 		// DELETE OLD DRAFT RECIPIENTS
@@ -830,11 +824,7 @@ public class MailServiceImpl implements MailService {
 
 		log.info("Draft updated. Mail ID: {}", savedMail.getId());
 
-		
-		saveRepositoryDocuments(
-		        mail,
-		        request.getRepositoryDocumentIds()
-		);
+		saveRepositoryDocuments(mail, request.getRepositoryDocumentIds());
 		// =====================================================
 		// DELETE OLD RECIPIENTS
 		// =====================================================
@@ -1016,11 +1006,8 @@ public class MailServiceImpl implements MailService {
 		Mail savedMail = mailRepository.save(mail);
 
 		log.info("Mail saved successfully. Mail ID: {}", savedMail.getId());
-		
-		saveRepositoryDocuments(
-		        mail,
-		        request.getRepositoryDocumentIds()
-		);
+
+		saveRepositoryDocuments(mail, request.getRepositoryDocumentIds());
 
 		// =====================================================
 		// 4. SAVE TAGS
@@ -1614,11 +1601,8 @@ public class MailServiceImpl implements MailService {
 		mail.setSentAt(LocalDateTime.now());
 
 		mailRepository.save(mail);
-		
-		saveRepositoryDocuments(
-		        mail,
-		        request.getRepositoryDocumentIds()
-		);
+
+		saveRepositoryDocuments(mail, request.getRepositoryDocumentIds());
 
 		// =====================================================
 		// SEND EMAIL THROUGH API
@@ -1666,7 +1650,6 @@ public class MailServiceImpl implements MailService {
 		}
 	}
 
-
 	private MailRecipient createRecipient(Long mailId, String emailId, RecipientType type) {
 
 		if (emailId == null || emailId.trim().isEmpty()) {
@@ -1712,128 +1695,56 @@ public class MailServiceImpl implements MailService {
 		return recipient;
 	}
 
-	private void saveRepositoryDocuments(
-	        Mail mail,
-	        List<Long> repositoryDocumentIds) {
+	private void saveRepositoryDocuments(Mail mail, List<Long> repositoryDocumentIds) {
 
-	    System.out.println("==============================================");
-	    System.out.println("saveRepositoryDocuments() CALLED");
-	    System.out.println("Mail ID: " + mail.getId());
-	    System.out.println("Repository Document IDs: " + repositoryDocumentIds);
-	    System.out.println("==============================================");
+	
 
-	    if (repositoryDocumentIds == null
-	            || repositoryDocumentIds.isEmpty()) {
+		if (repositoryDocumentIds == null || repositoryDocumentIds.isEmpty()) {
 
-	        System.out.println(
-	                "NO REPOSITORY DOCUMENTS TO SAVE"
-	        );
+			System.out.println("NO REPOSITORY DOCUMENTS TO SAVE");
 
-	        return;
-	    }
+			return;
+		}
 
-	    for (Long documentId : repositoryDocumentIds) {
+		for (Long documentId : repositoryDocumentIds) {
 
-	        System.out.println(
-	                "Processing Document ID: " + documentId
-	        );
+			System.out.println("Processing Document ID: " + documentId);
 
-	        if (documentId == null) {
+			if (documentId == null) {
 
-	            System.out.println(
-	                    "Document ID is NULL - skipping"
-	            );
+				System.out.println("Document ID is NULL - skipping");
 
-	            continue;
-	        }
+				continue;
+			}
 
-	        DocumentRepository document =
-	                documentRepository.findById(documentId)
-	                        .orElseThrow(() ->
-	                                new RuntimeException(
-	                                        "Repository document not found: "
-	                                                + documentId
-	                                )
-	                        );
+			DocumentRepository document = documentRepository.findById(documentId)
+					.orElseThrow(() -> new RuntimeException("Repository document not found: " + documentId));
 
-	        System.out.println(
-	                "Document FOUND:"
-	        );
+		
 
-	        System.out.println(
-	                "Document ID: " + document.getId()
-	        );
+			boolean exists = mailRepositoryDocumentRepository.existsByMail_IdAndDocument_Id(mail.getId(),
+					document.getId());
 
-	        System.out.println(
-	                "Document Name: " + document.getDocumentName()
-	        );
+			System.out.println("Already exists? " + exists);
 
-	        System.out.println(
-	                "File Name: " + document.getFileName()
-	        );
+			if (exists) {
 
-	        System.out.println(
-	                "File Path: " + document.getFilePath()
-	        );
+				System.out.println("Relation already exists - SKIPPING");
 
-	        boolean exists =
-	                mailRepositoryDocumentRepository
-	                        .existsByMail_IdAndDocument_Id(
-	                                mail.getId(),
-	                                document.getId()
-	                        );
+				continue;
+			}
 
-	        System.out.println(
-	                "Already exists? " + exists
-	        );
+			MailRepositoryDocument link = new MailRepositoryDocument();
 
-	        if (exists) {
+			link.setMail(mail);
+			link.setDocument(document);
+			link.setCreatedAt(LocalDateTime.now());
 
-	            System.out.println(
-	                    "Relation already exists - SKIPPING"
-	            );
 
-	            continue;
-	        }
+			MailRepositoryDocument saved = mailRepositoryDocumentRepository.save(link);
 
-	        MailRepositoryDocument link =
-	                new MailRepositoryDocument();
-
-	        link.setMail(mail);
-	        link.setDocument(document);
-	        link.setCreatedAt(LocalDateTime.now());
-
-	        System.out.println(
-	                "Saving MailRepositoryDocument..."
-	        );
-
-	        MailRepositoryDocument saved =
-	                mailRepositoryDocumentRepository.save(link);
-
-	        System.out.println(
-	                "=============================================="
-	        );
-
-	        System.out.println(
-	                "MailRepositoryDocument SAVED SUCCESSFULLY"
-	        );
-
-	        System.out.println(
-	                "Relation ID: " + saved.getId()
-	        );
-
-	        System.out.println(
-	                "Mail ID: " + saved.getMail().getId()
-	        );
-
-	        System.out.println(
-	                "Document ID: " + saved.getDocument().getId()
-	        );
-
-	        System.out.println(
-	                "=============================================="
-	        );
-	    }
+			
+		}
 	}
 
 	@Override
@@ -2076,7 +1987,6 @@ public class MailServiceImpl implements MailService {
 
 			List<MailAttachment> attachmentEntities = mailAttachmentRepository.findByMailId(mail.getId());
 
-		
 			// =====================================================
 			// CONVERT ATTACHMENT ENTITY -> DTO
 			// =====================================================
@@ -2260,176 +2170,6 @@ public class MailServiceImpl implements MailService {
 		return mailRepository.findById(mailId).orElseThrow(() -> new RuntimeException("Mail not found: " + mailId));
 	}
 
-//	@Override
-//	public MailDetailsDTO getMailById(Long mailId) {
-//
-//	    // =====================================================
-//	    // 1. GET MAIL
-//	    // =====================================================
-//
-//	    Mail mail = mailRepository.findById(mailId)
-//	            .orElseThrow(() ->
-//	                    new RuntimeException(
-//	                            "Mail not found: " + mailId
-//	                    )
-//	            );
-//
-//
-//	    // =====================================================
-//	    // 2. CREATE DTO
-//	    // =====================================================
-//
-//	    MailDetailsDTO dto = new MailDetailsDTO();
-//
-//
-//	    // =====================================================
-//	    // 3. BASIC MAIL DETAILS
-//	    // =====================================================
-//
-//	    dto.setId(mail.getId());
-//	    dto.setSubject(mail.getSubject());
-//	    dto.setBody(mail.getBody());
-//	    dto.setSenderId(mail.getSenderId());
-//
-//	    dto.setStatus(
-//	            mail.getStatus() != null
-//	                    ? mail.getStatus().name()
-//	                    : null
-//	    );
-//
-//	    dto.setDraft(mail.getDraft());
-//	    dto.setStarred(mail.getStarred());
-//	    dto.setArchived(mail.getArchived());
-//	    dto.setDeleted(mail.getDeleted());
-//
-//	    dto.setCreatedAt(mail.getCreatedAt());
-//	    dto.setSentAt(mail.getSentAt());
-//
-//	    dto.setReferenceId(mail.getReferenceId());
-//	    dto.setCategory(mail.getCategory());
-//
-//	    dto.setRequiredResponse(mail.getRequiredResponse());
-//	    dto.setTargetResponseDate(mail.getTargetResponseDate());
-//
-//	    dto.setPriority(
-//	            mail.getPriority() != null
-//	                    ? mail.getPriority().name()
-//	                    : null
-//	    );
-//
-//
-//	    // =====================================================
-//	    // 4. GET RECIPIENTS
-//	    // =====================================================
-//
-//	    List<MailRecipient> recipients =
-//	            mailRecipientRepository.findByMailId(mailId);
-//
-//
-//	    // --------------------------
-//	    // TO
-//	    // --------------------------
-//
-//	    List<MailRecipientDTO> to =
-//	            recipients.stream()
-//	                    .filter(r ->
-//	                            r.getRecipientType() == RecipientType.TO
-//	                    )
-//	                    .map(this::convertRecipientToDTO)
-//	                    .toList();
-//
-//
-//	    // --------------------------
-//	    // CC
-//	    // --------------------------
-//
-//	    List<MailRecipientDTO> cc =
-//	            recipients.stream()
-//	                    .filter(r ->
-//	                            r.getRecipientType() == RecipientType.CC
-//	                    )
-//	                    .map(this::convertRecipientToDTO)
-//	                    .toList();
-//
-//
-//	    // --------------------------
-//	    // BCC
-//	    // --------------------------
-//
-//	    List<MailRecipientDTO> bcc =
-//	            recipients.stream()
-//	                    .filter(r ->
-//	                            r.getRecipientType() == RecipientType.BCC
-//	                    )
-//	                    .map(this::convertRecipientToDTO)
-//	                    .toList();
-//
-//
-//	    dto.setTo(to);
-//	    dto.setCc(cc);
-//	    dto.setBcc(bcc);
-//
-//
-//	    // =====================================================
-//	    // 5. GET ATTACHMENTS
-//	    // =====================================================
-//
-//	    List<MailAttachment> attachments =
-//	            mailAttachmentRepository.findByMailId(mailId);
-//
-//
-//	    List<MailAttachmentDTO> attachmentDTOs =
-//	            attachments.stream()
-//	                    .map(this::convertAttachmentToDTO)
-//	                    .toList();
-//
-//
-//	    dto.setAttachments(attachmentDTOs);
-//
-//
-//	    // =====================================================
-//	    // 6. GET REPOSITORY DOCUMENTS
-//	    // =====================================================
-//
-//	    List<MailRepositoryDocument> repositoryDocuments =
-//	            mailRepositoryDocumentRepository
-//	                    .findByMailId(mailId);
-//
-//
-//	    List<MailRepositoryDocumentDTO> repositoryDocumentDTOs =
-//	            repositoryDocuments.stream()
-//	                    .map(this::convertRepositoryDocumentToDTO)
-//	                    .toList();
-//
-//
-//	    dto.setRepositoryDocuments(repositoryDocumentDTOs);
-//
-//
-//	    // =====================================================
-//	    // 7. GET TAGS
-//	    // =====================================================
-//
-//	    List<MailTagMapping> tagMappings =
-//	            mailTagMappingRepository.findByMailId(mailId);
-//
-//
-//	    List<String> tags =
-//	            tagMappings.stream()
-//	                    .map(MailTagMapping::getTagId)
-//	                    .map(tagId ->
-//	                            mailTagRepository.findById(tagId)
-//	                                    .map(MailTag::getTagName)
-//	                                    .orElse(null)
-//	                    )
-//	                    .filter(tag -> tag != null)
-//	                    .toList();
-//
-//
-//	    dto.setTags(tags);
-//
-//
-//	    return dto;
-//	}
 
 	private MailRecipientDTO convertRecipientToDTO(MailRecipient recipient) {
 
@@ -2751,18 +2491,17 @@ public class MailServiceImpl implements MailService {
 		Mail repliedToMail = mailRepository.findById(mailId)
 				.orElseThrow(() -> new RuntimeException("Mail not found: " + mailId));
 
-		// ============================================================
-		// DETERMINE THREAD ID
-		// ============================================================
+// ============================================================
+// DETERMINE ROOT THREAD
+// ============================================================
 
-		Long threadId;
+		Mail rootMail = getThreadRoot(mailId);
+		Long threadId = rootMail.getId();
 
-		if (repliedToMail.getThreadId() != null) {
-			// Existing conversation
-			threadId = repliedToMail.getThreadId();
-		} else {
-			// First/root mail
-			threadId = repliedToMail.getId();
+// Ensure the original/root mail has a thread ID too
+		if (rootMail.getThreadId() == null) {
+			rootMail.setThreadId(threadId);
+			mailRepository.save(rootMail);
 		}
 
 		// ============================================================
@@ -2870,6 +2609,28 @@ public class MailServiceImpl implements MailService {
 
 		return user.getEmailId().trim();
 	}
+	
+	public List<Mail> getThreadMessages(Long mailId) {
+	    Mail rootMail = getThreadRoot(mailId);
+	    Long threadId = rootMail.getId();
+
+	    List<Mail> messages =
+	        mailRepository.findByThreadIdOrderByCreatedAtAsc(threadId);
+
+	    // Include the root message if it has not been assigned
+	    // a thread ID yet.
+	    boolean rootIncluded = messages.stream()
+	        .anyMatch(mail -> mail.getId().equals(threadId));
+
+	    if (!rootIncluded) {
+	        messages.add(rootMail);
+	        messages.sort(
+	            Comparator.comparing(Mail::getCreatedAt)
+	        );
+	    }
+
+	    return messages;
+	}
 	// ============================================================
 	// REPLY ALL
 	// ============================================================
@@ -2890,14 +2651,6 @@ public class MailServiceImpl implements MailService {
 		} else {
 			threadId = repliedToMail.getId();
 		}
-
-		System.out.println("========== REPLY ALL ==========");
-		System.out.println("Original Mail ID : " + repliedToMail.getId());
-		System.out.println("Original Thread ID : " + repliedToMail.getThreadId());
-		System.out.println("Resolved Thread ID : " + threadId);
-		System.out.println("Original Parent ID : " + repliedToMail.getParentMailId());
-		System.out.println("================================");
-
 		// 3. Build recipients
 		List<String> to = new ArrayList<>();
 		List<String> cc = new ArrayList<>();
@@ -2943,14 +2696,6 @@ public class MailServiceImpl implements MailService {
 
 		// 7. Save mail
 		Mail savedMail = mailRepository.save(newMail);
-
-		System.out.println("========== NEW REPLY ALL ==========");
-		System.out.println("New Mail ID      : " + savedMail.getId());
-		System.out.println("Parent Mail ID   : " + savedMail.getParentMailId());
-		System.out.println("Thread ID        : " + savedMail.getThreadId());
-		System.out.println("Mail Action      : " + savedMail.getMailAction());
-		System.out.println("====================================");
-
 		// 8. Save recipients
 		saveRecipients(savedMail.getId(), to, cc, bcc);
 
@@ -2983,20 +2728,9 @@ public class MailServiceImpl implements MailService {
 		// 1. LOAD ORIGINAL MAIL
 		// ============================================================
 
-		System.out.println("========== FORWARD START ==========");
-
-		System.out.println("Input mailId       : " + mailId);
-		System.out.println("Logged user        : " + loggedInUserId);
-
+	
 		Mail repliedToMail = mailRepository.findById(mailId)
 				.orElseThrow(() -> new RuntimeException("Mail not found: " + mailId));
-
-		System.out.println("Loaded mail ID     : " + repliedToMail.getId());
-		System.out.println("Loaded parent ID   : " + repliedToMail.getParentMailId());
-		System.out.println("Loaded thread ID   : " + repliedToMail.getThreadId());
-		System.out.println("Loaded subject     : " + repliedToMail.getSubject());
-
-		System.out.println("==================================");
 
 		// ============================================================
 		// 2. DETERMINE THREAD ID
@@ -3008,7 +2742,6 @@ public class MailServiceImpl implements MailService {
 			threadId = repliedToMail.getId();
 		}
 
-		System.out.println("Resolved thread ID: " + threadId);
 
 		// ============================================================
 		// 3. TO RECIPIENTS
@@ -3080,70 +2813,20 @@ public class MailServiceImpl implements MailService {
 		// 10. SET THREAD RELATIONSHIP
 		// ============================================================
 
-		/*
-		 * The mail being forwarded becomes the parent.
-		 *
-		 * Example:
-		 *
-		 * 221 -> 226 -> 240 -> 244
-		 *
-		 * Forward 244:
-		 *
-		 * 221 -> 226 -> 240 -> 244 -> NEW
-		 */
-
 		newMail.setParentMailId(repliedToMail.getId());
 
-		/*
-		 * Keep the same conversation/thread.
-		 */
+	
 		newMail.setThreadId(threadId);
 
 		// ============================================================
 		// 11. DEBUG BEFORE SAVE
 		// ============================================================
 
-		System.out.println("========== FORWARD BEFORE SAVE ==========");
-
-		System.out.println("New mail ID        : " + newMail.getId());
-
-		System.out.println("New parent ID      : " + newMail.getParentMailId());
-
-		System.out.println("New thread ID      : " + newMail.getThreadId());
-
-		System.out.println("New action         : " + newMail.getMailAction());
-
-		System.out.println("New subject        : " + newMail.getSubject());
-
-		System.out.println("New sender         : " + newMail.getSenderId());
-
-		System.out.println("New status         : " + newMail.getStatus());
-
-		System.out.println("=========================================");
-
 		// ============================================================
 		// 12. SAVE MAIL
 		// ============================================================
 
 		Mail savedMail = mailRepository.save(newMail);
-
-		// ============================================================
-		// 13. DEBUG AFTER SAVE
-		// ============================================================
-
-		System.out.println("========== FORWARD AFTER SAVE ==========");
-
-		System.out.println("Saved mail ID      : " + savedMail.getId());
-
-		System.out.println("Saved parent ID    : " + savedMail.getParentMailId());
-
-		System.out.println("Saved thread ID    : " + savedMail.getThreadId());
-
-		System.out.println("Saved action       : " + savedMail.getMailAction());
-
-		System.out.println("Saved subject      : " + savedMail.getSubject());
-
-		System.out.println("========================================");
 
 		// ============================================================
 		// 14. VALIDATE GENERATED ID
@@ -3180,27 +2863,6 @@ public class MailServiceImpl implements MailService {
 		emailSenderService.sendMail(to, cc, bcc, subject, body, attachments, repliedToMail.getCategory(), false, null,
 				repliedToMail.getPriority(), new ArrayList<>());
 
-		// ============================================================
-		// 19. FINAL DEBUG
-		// ============================================================
-
-		System.out.println("========== FORWARD COMPLETE ==========");
-
-		System.out.println("Mail ID            : " + savedMail.getId());
-
-		System.out.println("Parent Mail ID     : " + savedMail.getParentMailId());
-
-		System.out.println("Thread ID          : " + savedMail.getThreadId());
-
-		System.out.println("Mail Action        : " + savedMail.getMailAction());
-
-		System.out.println("To                 : " + to);
-
-		System.out.println("CC                 : " + cc);
-
-		System.out.println("BCC                : " + bcc);
-
-		System.out.println("======================================");
 
 		// ============================================================
 		// 20. RESPONSE
@@ -3884,12 +3546,6 @@ public class MailServiceImpl implements MailService {
 
 		userId = userId.trim();
 
-		System.out.println("=================================");
-		System.out.println("MOVE MAIL TO TRASH");
-		System.out.println("MAIL ID : " + mailId);
-		System.out.println("USER ID : " + userId);
-		System.out.println("=================================");
-
 		Mail mail = mailRepository.findById(mailId)
 				.orElseThrow(() -> new RuntimeException("Mail not found with ID: " + mailId));
 
@@ -3915,7 +3571,6 @@ public class MailServiceImpl implements MailService {
 
 			mailRecipientRepository.save(recipient);
 
-			System.out.println("RECIPIENT MAIL MOVED TO TRASH");
 
 			return;
 		}
@@ -4201,11 +3856,6 @@ public class MailServiceImpl implements MailService {
 	@Transactional
 	public void permanentlyDeleteMail(Long mailId, String userId) {
 
-		System.out.println("=================================");
-		System.out.println("PERMANENT DELETE MAIL");
-		System.out.println("MAIL ID : " + mailId);
-		System.out.println("USER ID : " + userId);
-		System.out.println("=================================");
 
 		Mail mail = mailRepository.findByIdAndDeletedTrue(mailId)
 				.orElseThrow(() -> new RuntimeException("Mail not found in trash"));
@@ -4238,7 +3888,6 @@ public class MailServiceImpl implements MailService {
 		 */
 		mailRepository.delete(mail);
 
-		System.out.println("Mail permanently deleted: " + mailId);
 	}
 
 	@Override

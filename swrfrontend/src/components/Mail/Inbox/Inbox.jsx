@@ -809,8 +809,8 @@ export default function Inbox() {
 				credentials: "include",
 				body: JSON.stringify(request),
 			});
-			
-			
+
+
 
 			// --------------------------------------------------
 			// 9. Read response
@@ -915,28 +915,42 @@ export default function Inbox() {
 	// FETCH INBOX
 	// =========================================================
 
-	const fetchInbox = async () => {
+
+	const fetchInbox = async (showLoader = false) => {
 		try {
-			setLoading(true);
+			if (showLoader) {
+				setLoading(true);
+			}
+
 			setError("");
 
-			const response = await fetch(
-				`${API_BASE_URL}/api/mail/inbox`,
-				{
-					method: "GET",
-					credentials: "include",
-					headers: {
-						Accept: "application/json",
-					},
-				}
-			);
+			const controller = new AbortController();
+			const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+			let response;
+
+			try {
+				response = await fetch(
+					`${API_BASE_URL}/api/mail/inbox`,
+					{
+						method: "GET",
+						credentials: "include",
+						headers: {
+							Accept: "application/json",
+						},
+						cache: "no-store",
+						signal: controller.signal,
+					}
+				);
+			} finally {
+				clearTimeout(timeoutId);
+			}
 
 			const responseText = await response.text();
 
 			if (!response.ok) {
 				throw new Error(
-					responseText ||
-					`Failed to load inbox (${response.status})`
+					`Inbox request failed (${response.status}): ${responseText}`
 				);
 			}
 
@@ -944,36 +958,35 @@ export default function Inbox() {
 
 			try {
 				data = JSON.parse(responseText);
-			} catch (jsonError) {
+			} catch {
+				throw new Error("Inbox API did not return valid JSON.");
+			}
+
+			const inboxData = Array.isArray(data)
+				? data
+				: Array.isArray(data?.data)
+					? data.data
+					: null;
+
+			if (!inboxData) {
 				throw new Error(
-					"Backend did not return valid JSON"
+					"Inbox API response is not an array. Check the backend response."
 				);
 			}
-			if (Array.isArray(data) && data.length > 0) {
 
-
-				if (data[0].mail) {
-
-				}
-			}
-
-			if (Array.isArray(data)) {
-				setMails(data);
-			} else {
-				setMails([]);
-				throw new Error(
-					"Inbox response is not an array"
-				);
-			}
+			setMails(inboxData);
 		} catch (err) {
+			console.error("Inbox loading error:", err);
 
 			setError(
-				err.message || "Failed to load inbox"
+				err.name === "AbortError"
+					? "Inbox request timed out. Please check the backend."
+					: err.message || "Failed to load inbox."
 			);
-
-			setMails([]);
 		} finally {
-			setLoading(false);
+			if (showLoader) {
+				setLoading(false);
+			}
 		}
 	};
 
@@ -982,7 +995,7 @@ export default function Inbox() {
 	// =========================================================
 
 	useEffect(() => {
-		fetchInbox();
+		fetchInbox(true);
 	}, []);
 
 	// =========================================================
@@ -1204,6 +1217,7 @@ export default function Inbox() {
 					"mailReferenceId",
 				]) ||
 				"";
+
 
 			// -------------------------------------------------------
 			// CATEGORY
@@ -1894,24 +1908,64 @@ export default function Inbox() {
 	// OPEN MAIL
 	// =========================================================
 
+
 	const openMail = async (mail) => {
-		if (!mail) {
-			return;
-		}
+		if (!mail) return;
 
-
-		setSelectedMail(mail);
+		setSelectedMail({
+			...mail,
+			messages: mail.messages || [],
+		});
 		setShowPreview(true);
 
-		// Mark every unread message in the thread as read
-		if (mail.messages?.length > 0) {
-			for (const threadMail of mail.messages) {
-				if (threadMail.unread) {
-					await markAsRead(threadMail);
-				}
+		try {
+			// Fetch every message in this conversation.
+			const threadMessages = await fetchThreadMessages(mail);
+
+			if (!Array.isArray(threadMessages)) {
+				throw new Error("Thread response is not an array");
 			}
-		} else if (mail.unread) {
-			await markAsRead(mail);
+
+			// The thread endpoint returns Mail entities, whose database
+			// primary key is the actual mail ID.
+			const normalizedMessages = threadMessages
+				.map((message) => ({
+					...message,
+					mailId: message.mailId ?? message.id,
+					from:
+						message.from ??
+						message.senderEmail ??
+						message.emailId ??
+						message.senderId ??
+						"Unknown sender",
+				}))
+				.sort((a, b) => {
+					const dateA = new Date(
+						a.sentAt ?? a.createdAt ?? 0
+					).getTime();
+
+					const dateB = new Date(
+						b.sentAt ?? b.createdAt ?? 0
+					).getTime();
+
+					return dateA - dateB;
+				});
+
+			setSelectedMail({
+				...mail,
+				messages: normalizedMessages,
+				messageCount: normalizedMessages.length,
+			});
+
+			// Mark the selected inbox message as read.
+			if (mail.unread) {
+				await markAsRead(mail);
+			}
+		} catch (err) {
+			console.error("Failed to load thread:", err);
+			setError(
+				err.message || "Failed to load conversation"
+			);
 		}
 	};
 	// =========================================================
@@ -1987,34 +2041,44 @@ export default function Inbox() {
 	};
 
 	const handleReply = (mail) => {
-		if (!mail) {
-			return;
-		}
+		if (!mail) return;
 
 		const latestMessage = getLatestMessage(mail);
+		if (!latestMessage) return;
 
-		if (!latestMessage) {
+		// Use the actual database mail ID, not the recipient row ID.
+		const actualMailId =
+			latestMessage.mailId ??
+			latestMessage.mailID ??
+			latestMessage.mail_id ??
+			latestMessage.id;
+
+		if (!actualMailId) {
+			setError("Mail ID is missing. Cannot reply.");
 			return;
 		}
-
-
-		setActionMailId(latestMessage.id);
 
 		const senderEmail = getSenderEmail(latestMessage);
 
 		if (!senderEmail) {
+			setError("Sender email is not available.");
 			return;
 		}
 
+		setActionMailId(actualMailId);
 		setActionMode("REPLY");
 		setActionTo(senderEmail);
 		setActionCc("");
 		setActionBcc("");
+
+		const subject = latestMessage.subject || "";
+
 		setActionSubject(
-			latestMessage.subject?.startsWith("Re:")
-				? latestMessage.subject
-				: `Re: ${latestMessage.subject || ""}`
+			/^\s*re\s*:/i.test(subject)
+				? subject
+				: `Re: ${subject}`
 		);
+
 		setActionBody("");
 		prepareQuotedMail(latestMessage);
 	};
@@ -2242,25 +2306,71 @@ export default function Inbox() {
 			year: "numeric",
 		});
 	};
+	const fetchThreadMessages = async (mail) => {
+		const mailId =
+			mail.mailId ??
+			mail.mailID ??
+			mail.mail_id ??
+			mail.id;
+
+		if (!mailId) {
+			throw new Error("Mail ID is missing");
+		}
+
+		const response = await fetch(
+			`${API_BASE_URL}/api/mail/${mailId}/thread`,
+			{
+				method: "GET",
+				credentials: "include",
+				headers: {
+					Accept: "application/json",
+				},
+			}
+		);
+
+		const result = await response.json();
+
+		if (!response.ok || result.success === false) {
+			throw new Error(
+				result.message || "Failed to load conversation"
+			);
+		}
+
+		return result.data;
+	};
 
 	const getLatestMessage = (mail) => {
 		if (!mail) return null;
 
-		if (Array.isArray(mail.messages) && mail.messages.length > 0) {
-			const sorted = [...mail.messages].sort((a, b) => {
-				const dateA =
-					new Date(a.sentAt || a.createdAt || 0).getTime();
+		const threadId =
+			mail.threadId ??
+			mail.mailId ??
+			mail.id;
 
-				const dateB =
-					new Date(b.sentAt || b.createdAt || 0).getTime();
+		const threadMessages = mails.filter((item) => {
+			const itemThreadId =
+				item.threadId ??
+				item.mailId ??
+				item.id;
 
-				return dateA - dateB;
-			});
+			return String(itemThreadId) === String(threadId);
+		});
 
-			return sorted[sorted.length - 1];
-		}
+		const messages = threadMessages.length
+			? threadMessages
+			: [mail];
 
-		return mail;
+		return messages.reduce((latest, current) => {
+			const latestDate = new Date(
+				latest.sentAt ?? latest.createdAt ?? 0
+			).getTime();
+
+			const currentDate = new Date(
+				current.sentAt ?? current.createdAt ?? 0
+			).getTime();
+
+			return currentDate > latestDate ? current : latest;
+		});
 	};
 	// =========================================================
 	// LOADING

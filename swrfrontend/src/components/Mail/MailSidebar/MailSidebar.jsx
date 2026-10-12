@@ -99,39 +99,81 @@ export default function MailSidebar() {
     }
   };
 
+
 const fetchMailCounts = async () => {
     try {
         const [inboxResponse, draftsResponse] = await Promise.all([
             fetch(`${API_BASE_URL}/api/mail/inbox`, {
-                credentials: "include"
+                method: "GET",
+                credentials: "include",
+                headers: {
+                    Accept: "application/json",
+                },
+                cache: "no-store",
             }),
             fetch(`${API_BASE_URL}/api/mail/drafts`, {
-                credentials: "include"
-            })
+                method: "GET",
+                credentials: "include",
+                headers: {
+                    Accept: "application/json",
+                },
+                cache: "no-store",
+            }),
         ]);
 
-        const inboxData = inboxResponse.ok
-            ? await inboxResponse.json()
-            : [];
+        if (!inboxResponse.ok) {
+            throw new Error(
+                `Inbox API failed: ${inboxResponse.status}`
+            );
+        }
 
-        const draftsData = draftsResponse.ok
-            ? await draftsResponse.json()
-            : [];
+        if (!draftsResponse.ok) {
+            throw new Error(
+                `Drafts API failed: ${draftsResponse.status}`
+            );
+        }
 
-        setMailCounts({
-            inbox: Array.isArray(inboxData) ? inboxData.length : 0,
-            drafts: Array.isArray(draftsData) ? draftsData.length : 0
-        });
+        const [inboxResult, draftsResult] = await Promise.all([
+            inboxResponse.json(),
+            draftsResponse.json(),
+        ]);
 
+        const inboxData = Array.isArray(inboxResult)
+            ? inboxResult
+            : Array.isArray(inboxResult?.data)
+                ? inboxResult.data
+                : null;
+
+        const draftsData = Array.isArray(draftsResult)
+            ? draftsResult
+            : Array.isArray(draftsResult?.data)
+                ? draftsResult.data
+                : null;
+
+        if (!inboxData || !draftsData) {
+            console.error("Unexpected mail count response:", {
+                inboxResult,
+                draftsResult,
+            });
+
+            throw new Error(
+                "Inbox or drafts API returned an unexpected response format."
+            );
+        }
+
+        setMailCounts((previous) => ({
+            ...previous,
+            inbox: inboxData.length,
+            drafts: draftsData.length,
+        }));
     } catch (error) {
         console.error("Error fetching mail counts:", error);
-
-        setMailCounts({
-            inbox: 0,
-            drafts: 0
-        });
+    } finally {
+        setLoadingCounts(false);
     }
 };
+
+
 
   // =========================================================
   // FETCH LABELS

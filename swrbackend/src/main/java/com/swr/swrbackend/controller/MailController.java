@@ -778,4 +778,48 @@ public class MailController {
 	                .body("Attachment not found: " + e.getMessage());
 	    }
 	}
+	
+	@GetMapping("/{mailId}/thread")
+	public ResponseEntity<?> getThreadMessages(
+	        @PathVariable Long mailId,
+	        HttpSession session) {
+
+	    try {
+	        // Get logged-in user
+	        String userId = (String) session.getAttribute("userId");
+
+	        if (userId == null || userId.trim().isEmpty()) {
+	            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+	                    .body(Map.of(
+	                            "success", false,
+	                            "message", "User not logged in"
+	                    ));
+	        }
+
+	        // Fetch all messages in the thread
+	        List<Mail> messages = mailService.getThreadMessages(mailId);
+
+	        return ResponseEntity.ok(Map.of(
+	                "success", true,
+	                "message", "Thread messages retrieved successfully",
+	                "data", messages
+	        ));
+
+	    } catch (RuntimeException e) {
+	        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+	                .body(Map.of(
+	                        "success", false,
+	                        "message", e.getMessage()
+	                ));
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+
+	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                .body(Map.of(
+	                        "success", false,
+	                        "message", "Failed to retrieve thread messages"
+	                ));
+	    }
+	}
 }

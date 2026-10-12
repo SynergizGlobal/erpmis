@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import com.swr.swrbackend.DTO.RecipientType;
 import com.swr.swrbackend.entity.DocumentRepository;
 import com.swr.swrbackend.entity.Mail;
 import com.swr.swrbackend.entity.MailRecipient;
@@ -62,4 +63,6 @@ public interface MailRecipientRepository extends JpaRepository<MailRecipient, Lo
 	    List<MailRecipient> findDeletedRecipients(
 	            @Param("userId") String userId
 	    );
+
+	boolean existsByMailIdAndEmailIdIgnoreCaseAndRecipientType(Long mailId, String emailId, RecipientType type);
 }

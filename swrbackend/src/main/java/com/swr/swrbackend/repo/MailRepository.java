@@ -76,6 +76,8 @@ public interface MailRepository  extends JpaRepository<Mail, Long> {
 					List<Mail> findAllMessagesByThreadIds(
 					        @Param("threadIds") Set<Long> threadIds
 					);
+
+				List<Mail> findByThreadIdOrderByCreatedAtAsc(Long threadId);
 	
 
 }
