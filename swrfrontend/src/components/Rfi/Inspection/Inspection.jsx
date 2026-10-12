@@ -2584,7 +2584,7 @@ const handleSelectPerson = (e) => {
 																} else {
 																	alert(text);
 																	await fetchRfiDetails();
-																	navigate('/rfi/rfi-validation');
+																	navigate('/rfi/validation');
 																}
 																setConfirmPopupData(null);
 																

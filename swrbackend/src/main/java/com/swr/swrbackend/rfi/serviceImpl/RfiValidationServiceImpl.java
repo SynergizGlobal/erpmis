@@ -228,8 +228,12 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 		RfiReportDTO report = reportList.isEmpty() ? null : reportList.get(0);
 		String data = report.getAttachmentData();
 		report.setAttachments(parseAttachmentData(data));
-		MeasurementDTO measurementDetails =
-		        measurementsRepository.findMeasurementByRfiId(rfiId).orElse(null);
+		List<MeasurementDTO> measurementDetails =
+		        measurementsRepository.findMeasurementByRfiId(rfiId);
+
+		if (measurementDetails == null) {
+		    measurementDetails = new ArrayList<>();
+		}
 		
 	    List<MaterialInspectionDetailsDTO> materialDetails = null;
 	    List<WorkInspectionDetailsDTO> workDetails = null;

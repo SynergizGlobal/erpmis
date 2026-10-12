@@ -1559,6 +1559,7 @@ const generatePDF = async (
                 startY: y,
 
                 head: [[
+					"Activity",
                     "Type",
                     "Length",
                     "Breadth",
@@ -1570,7 +1571,9 @@ const generatePDF = async (
                 body:
                     measurementArray.map(
                         (m) => [
-
+							safe(
+							    m.activityName
+							),
                             safe(
                                 m.measurementType
                             ),
@@ -3595,36 +3598,79 @@ const generatePDF = async (
 														        </div>
 														)}
 
-						{Measurement && (<div className='previewTable-section'>
-							<h3> Measurement Details</h3>
-							<div className='measurements-table-prev'>
-								<table>
-									<thead>
-										<tr>
-											<th>Type</th>
-											<th>Length</th>
-											<th>Breadth</th>
-											<th>Height</th>
-											<th>Count</th>
-											<th>Total Quantity</th>
-										</tr>
-									</thead>
-									<tbody>
-										<tr>
-											<td>{Measurement.measurementType}</td>
-											<td>{Measurement.l}</td>
-											<td>{Measurement.b}</td>
-											<td>{Measurement.h}</td>
-											<td>{Measurement.no}</td>
-											<td>{Measurement.totalQty}</td>
-										</tr>
-									</tbody>
 
-								</table>
+														
+														{Array.isArray(Measurement) && Measurement.length > 0 && (
+																						    <div className="previewTable-section">
 
-							</div>
-						</div>)
-						}
+																						        <h3>Measurement Details</h3>
+
+																						        <div className="measurements-table-prev">
+
+																						            <table>
+																						                <thead>
+																						                    <tr>
+																												<th>Activity</th>
+																						                        <th>Type</th>
+																						                        <th>Units</th>
+																						                        <th>Length</th>
+																						                        <th>Breadth</th>
+																						                        <th>Height</th>
+																						                        <th>Weight</th>
+																						                        <th>Count</th>
+																						                        <th>Total Quantity</th>
+																						                    </tr>
+																						                </thead>
+
+																						                <tbody>
+																						                    {Measurement.map((measurement, index) => (
+																						                        <tr key={index}>
+																												
+																												<td>
+																												    {measurement.activityName ?? "---"}
+																												</td>
+																						                            <td>
+																						                                {measurement.measurementType ?? "---"}
+																						                            </td>
+
+																						                            <td>
+																						                                {measurement.units ?? "---"}
+																						                            </td>
+
+																						                            <td>
+																						                                {measurement.l ?? "---"}
+																						                            </td>
+
+																						                            <td>
+																						                                {measurement.b ?? "---"}
+																						                            </td>
+
+																						                            <td>
+																						                                {measurement.h ?? "---"}
+																						                            </td>
+
+																						                            <td>
+																						                                {measurement.weight ?? "---"}
+																						                            </td>
+
+																						                            <td>
+																						                                {measurement.no ?? "---"}
+																						                            </td>
+
+																						                            <td>
+																						                                {measurement.totalQty ?? "---"}
+																						                            </td>
+																						                        </tr>
+																						                    ))}
+																						                </tbody>
+
+																						            </table>
+
+																						        </div>
+																						    </div>
+																						)}				
+														
+														
 
 						{checklistItems && checklistItems.length > 0 ? (
 							checklistItems.map((item, idx) => (
