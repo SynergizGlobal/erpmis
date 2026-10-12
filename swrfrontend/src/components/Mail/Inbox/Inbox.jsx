@@ -924,8 +924,6 @@ export default function Inbox() {
 
 			setError("");
 
-			
-			
 			let response;
 
 			try {
