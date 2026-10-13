@@ -49,6 +49,7 @@ export default function ComposeMail() {
 		body: "",
 		referenceId: "",
 		category: "Inspection",
+		correspondenceLetterNo: "",
 		responseDate: "",
 		priority: "NORMAL"
 	});
@@ -119,6 +120,10 @@ export default function ComposeMail() {
 		useState([]);
 
 	const [showRepository, setShowRepository] = useState(false);
+
+	const [correspondenceLetterNumbers, setCorrespondenceLetterNumbers] = useState([]);
+
+	const [showCorrespondenceDropdown, setShowCorrespondenceDropdown] = useState(false);
 
 	const navigate = useNavigate();
 	const autoCreatedDraftRef = useRef(false);
@@ -324,6 +329,8 @@ export default function ComposeMail() {
 				category:
 					draft.category || "Inspection",
 
+				correspondenceLetterNo: draft.correspondenceLetterNo || "",
+
 				responseDate: formatLocalDate(
 					draft.targetResponseDate
 				),
@@ -520,16 +527,39 @@ export default function ComposeMail() {
 	// =====================================================
 
 	const handleChange = (e) => {
+		const {name, value} = e.target;
+		setMailData(prev => ({...prev, [name]: value}));
+	};
 
-		const {
-			name,
-			value
-		} = e.target;
+	const handleCorrespondenceChange = (e) => {
+		const value = e.target.value;
+		setMailData(prev => ({...prev, correspondenceLetterNo: value}));
+		setShowCorrespondenceDropdown(true);
+	};
 
-		setMailData(prev => ({
-			...prev,
-			[name]: value
-		}));
+	const selectCorrespondenceNumber = (value) => {
+		setMailData(prev => ({...prev, correspondenceLetterNo: value}));
+		setShowCorrespondenceDropdown(false);
+	};
+
+	const addCorrespondenceNumber = () => {
+		const newNumber = mailData.correspondenceLetterNo.trim();
+		if (!newNumber) return;
+		const existing = correspondenceLetterNumbers.some(
+			number => number.toLowerCase() === newNumber.toLowerCase()
+		);
+		if (existing) {
+			selectCorrespondenceNumber(
+				correspondenceLetterNumbers.find(
+					number => number.toLowerCase() === newNumber.toLowerCase()
+				)
+			);
+			return;
+		}
+
+		setCorrespondenceLetterNumbers(prev => [...prev, newNumber]);
+
+		selectCorrespondenceNumber(newNumber);
 	};
 
 	const handleAddCategory = () => {
@@ -1058,6 +1088,8 @@ export default function ComposeMail() {
 			requiredResponse: requiredResponse,
 
 			targetResponseDate: mailData.responseDate || null,
+
+			correspondenceLetterNo: mailData.correspondenceLetterNo,
 
 			priority: mailData.priority
 				? mailData.priority.toUpperCase()
@@ -1876,25 +1908,91 @@ export default function ComposeMail() {
 
 			</div>
 
-			{/* =================================================
-                REFERENCE
-            ================================================= */}
+			<div className={styles.formGrid}>
+				{/* REFERENCE */}
 
-			<div
-				className={
-					styles.referenceBox
-				}
-			>
+				<div className={styles.referenceBox}>
+					<span>Reference / Mail ID (Auto)</span>
+					<strong>{mailData.referenceId}</strong>
+				</div>
+				
+				{/* correspondance letter no */}
 
-				<span>
-					Reference / Mail ID (Auto)
-				</span>
+				<div className={styles.optionCard}>
+					<label className={styles.mtp0}>Correspondence Letter No</label>
 
-				<strong>
-					{mailData.referenceId}
-				</strong>
+					<div className={styles.correspondenceDropdown}>
+						<input
+							type="text"
+							name="correspondenceLetterNo"
+							value={mailData.correspondenceLetterNo || ""}
+							onChange={handleCorrespondenceChange}
+							onFocus={() => setShowCorrespondenceDropdown(true)}
+							onBlur={() => {
+								// Delay closing so dropdown options remain clickable.
+								setTimeout(() => {
+									setShowCorrespondenceDropdown(false);
+								}, 150);
+							}}
+							placeholder="Search or enter letter number..."
+							autoComplete="off"
+						/>
+
+						{showCorrespondenceDropdown && (
+							<div className={styles.correspondenceOptions}>
+								{correspondenceLetterNumbers
+									.filter(number =>
+										number.toLowerCase().includes(
+											(mailData.correspondenceLetterNo || "")
+												.trim()
+												.toLowerCase()
+										)
+									)
+									.map(number => (
+										<button
+											type="button"
+											key={number}
+											className={styles.correspondenceOption}
+											onMouseDown={e => e.preventDefault()}
+											onClick={() =>
+												selectCorrespondenceNumber(number)
+											}
+										>
+											{number}
+										</button>
+									))}
+
+								{mailData.correspondenceLetterNo?.trim() &&
+									!correspondenceLetterNumbers.some(
+										number =>
+											number.toLowerCase() ===
+											mailData.correspondenceLetterNo.trim().toLowerCase()
+									) && (
+										<button
+											type="button"
+											className={styles.addCorrespondenceOption}
+											onMouseDown={e => e.preventDefault()}
+											onClick={addCorrespondenceNumber}
+										>
+											<Plus size={15} />
+											Add "{mailData.correspondenceLetterNo.trim()}"
+										</button>
+									)}
+
+								{!mailData.correspondenceLetterNo?.trim() &&
+									correspondenceLetterNumbers.length === 0 && (
+										<div className={styles.noCorrespondenceOptions}>
+											No correspondence numbers available
+										</div>
+									)}
+							</div>
+						)}
+					</div>
+				</div>
 
 			</div>
+
+			
 
 			{/* =================================================
                 OPTIONS
