@@ -24,6 +24,7 @@ import org.apache.poi.xssf.usermodel.XSSFRow;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -55,6 +56,9 @@ public class DesignRepository implements IDesignRepo {
 		
 		@Autowired
 		DataSource dataSource;
+		
+		@Value("${design.folder.path}")
+		private String designFolderPath;
 		
 		@Autowired
 		JdbcTemplate jdbcTemplate ;
@@ -745,26 +749,29 @@ public class DesignRepository implements IDesignRepo {
 		            // ✅ Save Drawing Status uploaded files (same logic as updateDesign)
 		            MultipartFile[] statusFiles = obj.getStatusFiles();
 		            if (statusFiles != null) {
-		                ensureDirectoryExists(CommonConstants.DESIGN_STATUS_FILE_SAVING_PATH);   
+		                final String statusDir = designFolderPath + "/DESIGN_STATUS_FILES/";
+		                ensureDirectoryExists(statusDir);
 		                String[] uploadFiles = new String[statusFiles.length];
 		                for (int i = 0; i < statusFiles.length; i++) {
 		                    MultipartFile file = statusFiles[i];
-		                    System.out.println("🔍 statusFiles[" + i + "] name=" + (file != null ? file.getOriginalFilename() : "null")
-		                            + " size=" + (file != null ? file.getSize() : -1)
-		                            + " isEmpty=" + (file != null ? file.isEmpty() : true));
+		                    String oldFile = (obj.getUpload_files() != null && obj.getUpload_files().length > i) ? obj.getUpload_files()[i] : null;
+
+		                    System.out.println("🔍 [update] statusFiles[" + i + "] name=" + (file != null ? file.getOriginalFilename() : "null")
+		                            + " isEmpty=" + (file != null ? file.isEmpty() : true) + " oldFile=" + oldFile);
+
 		                    if (file != null && !file.isEmpty()) {
 		                        String originalName = file.getOriginalFilename();
-		                        String today = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
-		                        String newFileName = designId + "_" + originalName;
+		                        String newFileName = obj.getDesign_id() + "_" + originalName;
 		                        try {
-		                            FileUploads.singleFileSaving(file, CommonConstants.DESIGN_STATUS_FILE_SAVING_PATH, newFileName);
-		                            uploadFiles[i] = newFileName;		                           
-		                        } catch (Exception fileEx) {		                           
+		                            FileUploads.singleFileSaving(file, statusDir, newFileName);
+		                            uploadFiles[i] = newFileName;
+		                            System.out.println("✅ [update] saved " + statusDir + newFileName);
+		                        } catch (Exception fileEx) {
 		                            fileEx.printStackTrace();
-		                            uploadFiles[i] = null;
+		                            uploadFiles[i] = oldFile;
 		                        }
 		                    } else {
-		                        uploadFiles[i] = null;
+		                        uploadFiles[i] = oldFile;
 		                    }
 		                }
 		                obj.setUpload_files(uploadFiles);
@@ -3751,10 +3758,10 @@ public class DesignRepository implements IDesignRepo {
 		                        getByHeader(h, formatter, row, "Stage"),
 		                        submittedByOrgName, // organisation is stored as plain text already (no FK), no resolution needed
 		                        resolveDepartmentCode(submittedByDeptName),
-		                        resolveUserId(submittedByOfficialName, submittedByDeptName),
+		                        resolveUserId(submittedToOfficialName, submittedToDeptName, submittedToOrgName),
 		                        submittedToOrgName,
 		                        resolveDepartmentCode(submittedToDeptName),
-		                        resolveUserId(submittedToOfficialName, submittedToDeptName),
+		                        resolveUserId(submittedToOfficialName, submittedToDeptName, submittedToOrgName),
 		                        getByHeader(h, formatter, row, "Purpose of Submission"),
 		                        getByHeader(h, formatter, row, "Correspondence"),
 		                        submittedDate,
@@ -3889,7 +3896,7 @@ public class DesignRepository implements IDesignRepo {
 		}
 
 		/** Official cell may be a raw user_id (export) or a user_name (template dropdown). */
-		private String resolveUserId(String cellValue, String departmentCellValue) {
+		private String resolveUserId(String cellValue, String departmentCellValue, String orgCellValue) {
 		    if (StringUtils.isEmpty(cellValue)) return null;
 		    try {
 		        String byId = "SELECT user_id FROM \"user\" WHERE user_id = ? LIMIT 1";
@@ -3897,13 +3904,18 @@ public class DesignRepository implements IDesignRepo {
 		    } catch (Exception ignore) {}
 		    try {
 		        String departmentCode = resolveDepartmentCode(departmentCellValue);
-		        String byName = "SELECT user_id FROM \"user\" WHERE user_name = ? AND department_fk = ? LIMIT 1";
-		        return jdbcTemplate.queryForObject(byName, new Object[]{cellValue, departmentCode}, String.class);
+		        // same name in several organisations: prefer the one whose organisation's specialisation = the chosen authority
+		        String byName = "SELECT u.user_id FROM \"user\" u " +
+		                "LEFT JOIN contractor k ON k.contractor_id = u.organization " +
+		                "WHERE u.user_name = ? AND u.department_fk = ? " +
+		                "ORDER BY CASE WHEN LOWER(TRIM(k.contractor_specilization_fk)) = LOWER(TRIM(?)) THEN 0 ELSE 1 END, u.user_id " +
+		                "LIMIT 1";
+		        return jdbcTemplate.queryForObject(byName,
+		                new Object[]{cellValue, departmentCode, orgCellValue == null ? "" : orgCellValue}, String.class);
 		    } catch (Exception e) {
 		        return null;
 		    }
 		}
-
 
 		public String getSubmitterEmail(String designId) {
 

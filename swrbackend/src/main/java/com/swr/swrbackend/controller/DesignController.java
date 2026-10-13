@@ -1301,65 +1301,51 @@ public class DesignController {
 
 	        int submittedOrgColIndex = col;
 	        col = writeReferenceColumn(refSheet, col, "Submitted Organisation ", submittedOrgValues, headerStyle, dataStyle);
-	        
-	        Map<String, LinkedHashSet<String>> departmentsByOrg = new LinkedHashMap<>();
-	        for (String org : submittedOrgValues) {
-	            try {
-	                List<Design> depts = designService.getDepartmentsByOrganization(org, "");
-	                if (depts != null) {
-	                    for (Design d : depts) {
-	                        if (StringUtils.isEmpty(d.getDepartment_name())) continue;
-	                        addToParentMap(departmentsByOrg, sanitizeKey(org), d.getDepartment_name());
-	                    }
-	                }
-	            } catch (Exception ignore) {}
-	        }
-	        col = writeParentGroupedField(workbook, refSheet, col, "Organisation", "Department", "DEPT", departmentsByOrg, headerStyle, dataStyle);
 
-	        Map<String, LinkedHashSet<String>> officialsByDept = new LinkedHashMap<>();
-	        if (departmentList != null) {
-	            for (String org : submittedOrgValues) {
-	                for (Design d : departmentList) {
-	                    String dept = d.getDepartment();
-	                    String deptName = d.getDepartment_name();
-	                    if (StringUtils.isEmpty(dept) || StringUtils.isEmpty(deptName)) continue;
-	                    try {
-	                        List<Design> officials = designService.getOfficialsByDepartment(dept, org, "");
-	                        if (officials != null) {
-	                            for (Design o : officials) {
-	                                if (StringUtils.isEmpty(o.getUser_name())) continue;
-	                                addToParentMap(officialsByDept, sanitizeKey(deptName), o.getUser_name());
-	                            }
-	                        }
-	                    } catch (Exception ignore) {}
-	                }
+	        List<String> contractIds = new ArrayList<>();
+	        if (allContracts != null) {
+	            for (Design c : allContracts) {
+	                if (!StringUtils.isEmpty(c.getContract_id())) contractIds.add(c.getContract_id());
 	            }
 	        }
-	        col = writeParentGroupedField(workbook, refSheet, col, "Department", "Official", "OFF", officialsByDept, headerStyle, dataStyle);
+
+	        Map<String, LinkedHashSet<String>> departmentsByOrg = new LinkedHashMap<>();
+	        Map<String, LinkedHashSet<String>> officialsByOrgDept = new LinkedHashMap<>();
+	        LinkedHashSet<String> officialRefSet = new LinkedHashSet<>();
+
+	        for (String org : submittedOrgValues) {
+	            // Approval authority: organisations with that specialisation (no contract needed).
+	            // "Contractor": depends on the contract, so collect across all contracts.
+	            List<String> scopes = "Contractor".equalsIgnoreCase(org) ? contractIds : Arrays.asList("");
+	            for (String cid : scopes) {
+	                try {
+	                    List<Design> depts = designService.getDepartmentsByOrganization(org, cid);
+	                    if (depts == null) continue;
+	                    for (Design d : depts) {
+	                        if (StringUtils.isEmpty(d.getDepartment_name())) continue;
+	                        String deptKey = sanitizeKey(d.getDepartment_name());
+	                        addToParentMap(departmentsByOrg, sanitizeKey(org), d.getDepartment_name());
+
+	                        List<Design> officials = designService.getOfficialsByDepartment(d.getDepartment(), org, cid);
+	                        if (officials == null) continue;
+	                        for (Design o : officials) {
+	                            if (StringUtils.isEmpty(o.getUser_name())) continue;
+	                            addToParentMap(officialsByOrgDept, sanitizeKey(org) + "_" + deptKey, o.getUser_name());
+	                            if (!StringUtils.isEmpty(o.getUser_id()))
+	                                officialRefSet.add(o.getUser_id() + " - " + o.getUser_name());
+	                        }
+	                    }
+	                } catch (Exception ignore) {}
+	            }
+	        }
+	        col = writeParentGroupedField(workbook, refSheet, col, "Organisation", "Department", "DEPT", departmentsByOrg, headerStyle, dataStyle);
+	        col = writeParentGroupedField(workbook, refSheet, col, "Organisation+Department (internal)", "Official", "OFF", officialsByOrgDept, headerStyle, dataStyle);
 
 	        int orgByDrawingTypeStageColIndex = col;
 	        col = writeParentGroupedField(workbook, refSheet, col, "Drawing Type + Stage (internal)", "Organisation", "ORG", orgsByDrawingTypeStage, headerStyle, dataStyle);
 
-	        // ---- Official (ID - Name) reference column — LAST, as requested ----
-	        List<String> officialRefValues = new ArrayList<>();
-	        if (departmentList != null) {
-	            for (String org : submittedOrgValues) {
-	                for (Design d : departmentList) {
-	                    String dept = d.getDepartment();
-	                    if (StringUtils.isEmpty(dept)) continue;
-	                    try {
-	                        List<Design> officials = designService.getOfficialsByDepartment(dept, org, "");
-	                        if (officials != null) {
-	                            for (Design o : officials) {
-	                                if (StringUtils.isEmpty(o.getUser_id())) continue;
-	                                officialRefValues.add(o.getUser_id() + (StringUtils.isEmpty(o.getUser_name()) ? "" : " - " + o.getUser_name()));
-	                            }
-	                        }
-	                    } catch (Exception ignore) {}
-	                }
-	            }
-	        }
-	        col = writeReferenceColumn(refSheet, col, "Official (ID - Name)", officialRefValues, headerStyle, dataStyle);
+	        col = writeReferenceColumn(refSheet, col, "Official (ID - Name)", new ArrayList<>(officialRefSet), headerStyle, dataStyle);
+	      
 
 	        hideColumnPair(refSheet, orgByDrawingTypeStageColIndex);
 
@@ -1374,8 +1360,8 @@ public class DesignController {
 	        addCascadingDropdown(workbook, designSheetName, 4, "STY", 1, designFirstDataRow, true);  // Structure Type (col E) <- Project (col B)
 	        addStructureDropdown(workbook, designSheetName, 5, 1, 4, designFirstDataRow);            // Structure (col F) <- Project (col B) + Structure Type (col E)
 	        addFlatDropdown(workbook, refSheet, designSheetName, preparedByColIndex, preparedByValues.size(), 7, designFirstDataRow);
-	        addFlatDropdown(workbook, refSheet, designSheetName, drawingTypeColIndex, drawingTypeValues.size(), 11, designFirstDataRow);
-	        addFlatDropdown(workbook, refSheet, designSheetName, approvalAuthorityColIndex, approvalAuthorityValues.size(), 12, designFirstDataRow);
+	        addFlatDropdown(workbook, refSheet, designSheetName, drawingTypeColIndex, drawingTypeValues.size(), 10, designFirstDataRow);
+	        addFlatDropdown(workbook, refSheet, designSheetName, approvalAuthorityColIndex, approvalAuthorityValues.size(), 11, designFirstDataRow);
 
 	        // ================= Design Status sheet =================
 	        // 0 Sl.No,1 Drawing No,2 Stage,3 Submitted By Authority,4 Submitted By Department,
@@ -1386,18 +1372,25 @@ public class DesignController {
 
 	        addFlatDropdown(workbook, refSheet, statusSheetName, stageColIndex, stageValues.size(), 2, statusFirstDataRow);
 	        addDrawingTypeStageOrgDropdown(workbook, statusSheetName, 3, designSheetName, statusFirstDataRow); // By Authority
-	        addCascadingDropdown(workbook, statusSheetName, 4, "DEPT", 3, statusFirstDataRow, false, true);
-	        addCascadingDropdown(workbook, statusSheetName, 5, "OFF", 4, statusFirstDataRow, false, true);
+	        addDeptDropdown(workbook, statusSheetName, 4, 3, statusFirstDataRow);
+	        addOfficialDropdown(workbook, statusSheetName, 5, 3, 4, statusFirstDataRow);
 	        addDrawingTypeStageOrgDropdown(workbook, statusSheetName, 6, designSheetName, statusFirstDataRow); // To Authority
-	        addCascadingDropdown(workbook, statusSheetName, 7, "DEPT", 6, statusFirstDataRow, false, true);
-	        addCascadingDropdown(workbook, statusSheetName, 8, "OFF", 7, statusFirstDataRow, false, true);
+	        addDeptDropdown(workbook, statusSheetName, 7, 6, statusFirstDataRow);
+	        addOfficialDropdown(workbook, statusSheetName, 8, 6, 7, statusFirstDataRow); 
 	        addFlatDropdown(workbook, refSheet, statusSheetName, submissionPurposeColIndex, submissionPurposeValues.size(), 9, statusFirstDataRow);
 
+	        XSSFSheet statusSheetRef = workbook.getSheet(statusSheetName);
+	        if (statusSheetRef != null) {
+	            XSSFCellStyle textStyle = workbook.createCellStyle();
+	            textStyle.setDataFormat(workbook.createDataFormat().getFormat("@"));
+	            statusSheetRef.setDefaultColumnStyle(1, textStyle);
+	        }
 	        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 	        response.addHeader("Content-Disposition", "attachment; filename=Design_Drawing_Template.xlsx");
 	        workbook.write(response.getOutputStream());
 	        workbook.close();
 	        response.getOutputStream().flush();
+	        
 
 	    } catch (Exception e) {
 	        e.printStackTrace();
@@ -1420,7 +1413,7 @@ public class DesignController {
 	    String slNoRef = "$A" + row;
 	    String stageRef = "$C" + row;
 	    // Drawing Type is now column L (12th) on Design sheet, after Prepared By was inserted
-	    String drawingTypeLookup = "VLOOKUP(" + slNoRef + ",'" + designSheetName + "'!$A:$L,12,FALSE)";
+	    String drawingTypeLookup = "VLOOKUP(" + slNoRef + ",'" + designSheetName + "'!$A:$K,11,FALSE)";
 	    String keyExpr = "SUBSTITUTE(" + drawingTypeLookup + ",\" \",\"_\")&\"_\"&" + stageRef;
 	    String formula = "INDIRECT(\"ORG_\"&" + keyExpr + ")";
 
@@ -1447,6 +1440,57 @@ public class DesignController {
 	        }
 	    }
 	    return values;
+	}
+	
+	private int writeKeyLookup(XSSFSheet sheet, int col, String header, List<String[]> rows,
+	        XSSFCellStyle headerStyle, XSSFCellStyle dataStyle) {
+	    XSSFRow headerRow = sheet.getRow(0);
+	    if (headerRow == null) headerRow = sheet.createRow(0);
+	    writeCell(headerRow, col, header, headerStyle);
+	    writeCell(headerRow, col + 1, "Key", headerStyle);
+	    int r = 1;
+	    for (String[] pair : rows) {
+	        XSSFRow row = sheet.getRow(r);
+	        if (row == null) row = sheet.createRow(r);
+	        writeCell(row, col, pair[0], dataStyle);
+	        writeCell(row, col + 1, pair[1], dataStyle);
+	        r++;
+	    }
+	    sheet.setColumnWidth(col, 24 * 256);
+	    sheet.setColumnWidth(col + 1, 24 * 256);
+	    return col + 3;
+	}
+
+	private String lookupRange(XSSFSheet sheet, int col, int rowCount) {
+	    String a = CellReference.convertNumToColString(col);
+	    String b = CellReference.convertNumToColString(col + 1);
+	    return "'" + sheet.getSheetName() + "'!$" + a + "$2:$" + b + "$" + (Math.max(rowCount, 1) + 1);
+	}
+
+	private String excelKey(String ref) {
+	    // same result as sanitizeKey(): space, "/", ".", "-" and "&" become "_"
+	    String expr = ref;
+	    for (String ch : new String[]{" ", "/", ".", "-", "&"}) {
+	        expr = "SUBSTITUTE(" + expr + ",\"" + ch + "\",\"_\")";
+	    }
+	    return expr;
+	}
+
+	private void addDeptDropdown(XSSFWorkbook workbook, String sheetName, int targetCol, int orgCol, int firstDataRow) {
+	    XSSFSheet sheet = workbook.getSheet(sheetName);
+	    if (sheet == null) return;
+	    String orgRef = "$" + CellReference.convertNumToColString(orgCol) + (firstDataRow + 1);
+	    String formula = "INDIRECT(\"DEPT_\"&" + excelKey(orgRef) + ")";
+	    applyDropdown(sheet, formula, targetCol, targetCol, firstDataRow, 500);
+	}
+
+	private void addOfficialDropdown(XSSFWorkbook workbook, String sheetName, int targetCol, int orgCol, int deptCol, int firstDataRow) {
+	    XSSFSheet sheet = workbook.getSheet(sheetName);
+	    if (sheet == null) return;
+	    String orgRef = "$" + CellReference.convertNumToColString(orgCol) + (firstDataRow + 1);
+	    String deptRef = "$" + CellReference.convertNumToColString(deptCol) + (firstDataRow + 1);
+	    String formula = "INDIRECT(\"OFF_\"&" + excelKey(orgRef) + "&\"_\"&" + excelKey(deptRef) + ")";
+	    applyDropdown(sheet, formula, targetCol, targetCol, firstDataRow, 500);
 	}
 
 	private int writeReferenceColumn(XSSFSheet sheet, int col, String header, List<String> values,
@@ -1476,6 +1520,15 @@ public class DesignController {
 	        String parentLabel, String childLabel, String namePrefix,
 	        Map<String, LinkedHashSet<String>> valuesByParent,
 	        XSSFCellStyle headerStyle, XSSFCellStyle dataStyle) {
+	    return writeParentGroupedField(workbook, sheet, col, parentLabel, childLabel, namePrefix,
+	            valuesByParent, null, headerStyle, dataStyle);
+	}
+
+	private int writeParentGroupedField(XSSFWorkbook workbook, XSSFSheet sheet, int col,
+	        String parentLabel, String childLabel, String namePrefix,
+	        Map<String, LinkedHashSet<String>> valuesByParent,
+	        Map<String, String> displayByParent,
+	        XSSFCellStyle headerStyle, XSSFCellStyle dataStyle) {
 
 	    XSSFRow headerRow = sheet.getRow(0);
 	    if (headerRow == null) headerRow = sheet.createRow(0);
@@ -1485,11 +1538,13 @@ public class DesignController {
 	    int r = 1;
 	    for (Map.Entry<String, LinkedHashSet<String>> entry : valuesByParent.entrySet()) {
 	        String parentKey = entry.getKey();
+	        String shownParent = (displayByParent != null && displayByParent.containsKey(parentKey))
+	                ? displayByParent.get(parentKey) : parentKey;
 	        int startRow = r;
 	        for (String value : entry.getValue()) {
 	            XSSFRow row = sheet.getRow(r);
 	            if (row == null) row = sheet.createRow(r);
-	            writeCell(row, col, parentKey, dataStyle);
+	            writeCell(row, col, shownParent, dataStyle);
 	            writeCell(row, col + 1, value, dataStyle);
 	            r++;
 	        }

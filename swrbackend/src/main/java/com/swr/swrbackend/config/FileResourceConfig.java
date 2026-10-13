@@ -1,5 +1,6 @@
 package com.swr.swrbackend.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -9,6 +10,9 @@ import com.swr.swrbackend.common.CommonConstants2;
 
 @Configuration
 public class FileResourceConfig implements WebMvcConfigurer {
+	
+	@Value("${design.folder.path}")
+	private String designFolderPath;
 	
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
@@ -22,7 +26,7 @@ public class FileResourceConfig implements WebMvcConfigurer {
                 );
                 registry.addResourceHandler("/DESIGN_STATUS_FILES/**")
                 .addResourceLocations(
-                    "file:" + CommonConstants.DESIGN_STATUS_FILE_SAVING_PATH + "/"
+                    "file:" + designFolderPath + "/DESIGN_STATUS_FILES/"
                 );
                 registry.addResourceHandler("/P6_FILES/**")
                 .addResourceLocations(
