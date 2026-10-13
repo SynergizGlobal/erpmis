@@ -8002,7 +8002,7 @@ const handleSubmitInspection = async () => {
 
 									</div>
 								</div>
-								<button disabled={!selfieImage} onClick={() => setStep(2)} className="next-btn">Next</button>
+								<button onClick={() => setStep(2)} className="next-btn">Next</button>
 							</div>
 						)}
 
