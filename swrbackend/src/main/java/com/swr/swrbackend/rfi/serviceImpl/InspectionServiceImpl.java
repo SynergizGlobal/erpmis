@@ -1153,54 +1153,54 @@ public class InspectionServiceImpl implements InspectionService {
 
                 );
 
-                if (rfi.getRfiCategory() == RfiCategory.WORK
-                        && rfi.getRfiRequired() != null
-                        && rfi.getRfiRequired().equalsIgnoreCase("No")) {
-                	
-            	 // ====================================================
-                // ADD P6 ACTIVITY PROGRESS
-                // ====================================================
-
-                String structureType = rfi.getStructureType();
-
-                if (structureType != null
-                        && ("earthwork".equalsIgnoreCase(structureType.trim())
-                            || "blanketing".equalsIgnoreCase(structureType.trim()))) {
-
-                    // Earthwork / Blanketing has only one measurement row
-                    MeasurementDTO measurement =
-                            dto.getMeasurements() != null
-                                    && !dto.getMeasurements().isEmpty()
-                                    ? dto.getMeasurements().get(0)
-                                    : null;
-
-                    if (measurement == null || measurement.getTotalQty() == null) {
-                        throw new IllegalStateException(
-                                "Measurement quantity is missing for RFI ID: "
-                                        + rfi.getId()
-                        );
-                    }
-
-                    inspectionRepository.addP6ActivityProgressForEarthWorkORBlanketing(
-                            rfi.getDateOfSubmission(),
-                            measurement.getTotalQty(),
-                            LocalDateTime.now(),
-                            userId,
-                            rfi.getId()
-                    );
-
-                } else {
-
-                    // Other structure types use the measurements-based query
-                    inspectionRepository.addP6ActivityProgress(
-                            rfi.getDateOfSubmission(),
-                            LocalDateTime.now(),
-                            userId,
-                            rfi.getId()
-                    );
-                }
-
-               }
+//                if (rfi.getRfiCategory() == RfiCategory.WORK
+//                        && rfi.getRfiRequired() != null
+//                        && rfi.getRfiRequired().equalsIgnoreCase("No")) {
+//                	
+//            	 // ====================================================
+//                // ADD P6 ACTIVITY PROGRESS
+//                // ====================================================
+//
+//                String structureType = rfi.getStructureType();
+//
+//                if (structureType != null
+//                        && ("earthwork".equalsIgnoreCase(structureType.trim())
+//                            || "blanketing".equalsIgnoreCase(structureType.trim()))) {
+//
+//                    // Earthwork / Blanketing has only one measurement row
+//                    MeasurementDTO measurement =
+//                            dto.getMeasurements() != null
+//                                    && !dto.getMeasurements().isEmpty()
+//                                    ? dto.getMeasurements().get(0)
+//                                    : null;
+//
+//                    if (measurement == null || measurement.getTotalQty() == null) {
+//                        throw new IllegalStateException(
+//                                "Measurement quantity is missing for RFI ID: "
+//                                        + rfi.getId()
+//                        );
+//                    }
+//
+//                    inspectionRepository.addP6ActivityProgressForEarthWorkORBlanketing(
+//                            rfi.getDateOfSubmission(),
+//                            measurement.getTotalQty(),
+//                            LocalDateTime.now(),
+//                            userId,
+//                            rfi.getId()
+//                    );
+//
+//                } else {
+//
+//                    // Other structure types use the measurements-based query
+//                    inspectionRepository.addP6ActivityProgress(
+//                            rfi.getDateOfSubmission(),
+//                            LocalDateTime.now(),
+//                            userId,
+//                            rfi.getId()
+//                    );
+//                }
+//
+//               }
             }
 
         }

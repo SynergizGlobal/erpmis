@@ -18,7 +18,7 @@ import com.swr.swrbackend.rfi.dto.ExecutiveDTO;
 import com.swr.swrbackend.rfi.entity.AssignExecutiveLog;
 import com.swr.swrbackend.rfi.repository.RfiP6ActivityRepository;
 import com.swr.swrbackend.rfi.service.AssignExecutiveService;
-
+import org.springframework.http.HttpStatus;
 import lombok.RequiredArgsConstructor;
 
 @RestController
@@ -94,21 +94,39 @@ public ResponseEntity<String> assignExecutive(@RequestBody AssignExecutiveReques
     }
 }
     
-    @PostMapping("/assignExecutive/delete/{id}")
-    public ResponseEntity<String> deleteAssignedExecutive(@PathVariable("id") String id) {
+//    @PostMapping("/assignExecutive/delete/{id}")
+//    public ResponseEntity<String> deleteAssignedExecutive(@PathVariable("id") String id) {
+//
+//		String par = id;
+//		boolean res = false;
+//
+//		if (!par.isEmpty()) {
+//			res = assignExecutiveService.deleteAssignExecutiveLog(par);
+//		}
+//		if (res) {
+//			return ResponseEntity.ok("Executives assigned deleted successfully!");
+//
+//		} else {
+//			return ResponseEntity.status(400).body("Failed to assign executive");
+//		}
+//	}
 
-		String par = id;
-		boolean res = false;
 
-		if (!par.isEmpty()) {
-			res = assignExecutiveService.deleteAssignExecutiveLog(par);
-		}
-		if (res) {
-			return ResponseEntity.ok("Executives assigned deleted successfully!");
 
-		} else {
-			return ResponseEntity.status(400).body("Failed to assign executive");
-		}
-	}
+			@PostMapping("/assignExecutive/delete/{id}")
+			public ResponseEntity<String> deleteAssignedExecutive(
+			        @PathVariable("id") Long id) {
+			
+			    boolean res = assignExecutiveService
+			            .deleteAssignExecutiveLog(id);
+			
+			    if (res) {
+			        return ResponseEntity.ok(
+			                "Executives assigned deleted successfully!");
+			    }
+			
+			    return ResponseEntity.status(HttpStatus.NOT_FOUND)
+			            .body("No matching assignment found");
+			}
 
 }

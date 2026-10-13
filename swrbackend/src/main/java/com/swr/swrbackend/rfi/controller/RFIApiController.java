@@ -44,6 +44,7 @@ import com.swr.swrbackend.rfi.dto.ProjectDTO;
 import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
 import com.swr.swrbackend.rfi.dto.QualitySafetyFilterDto;
 import com.swr.swrbackend.rfi.dto.RFI_DTO;
+import com.swr.swrbackend.rfi.dto.RfiCategoryPermissionDto;
 import com.swr.swrbackend.rfi.dto.RfiDescriptionDTO;
 import com.swr.swrbackend.rfi.dto.RfiFilterRequestDto;
 import com.swr.swrbackend.rfi.dto.RfiInspectionDetailsDTO;
@@ -281,158 +282,8 @@ public class RFIApiController {
 	            .toList();
 	}
 
-	@PostMapping("/rfi-details")
-	public ResponseEntity<List<RfiListDTO>> getRfisBasedOnRole(
-	        @RequestBody RfiFilterRequestDto request,
-	        HttpSession session) {
-
-	    String userName =
-	            (String) session.getAttribute("userName");
-
-	    String userRole =
-	            (String) session.getAttribute("userRoleNameFk");
-
-	    String userType =
-	            (String) session.getAttribute("userTypeFk");
-
-	    String userDepartment =
-	            (String) session.getAttribute("departmentFk");
-
-	    String userId =
-	            (String) session.getAttribute("userId");
 
 
-	    if (userName == null || userId == null) {
-	        return ResponseEntity
-	                .status(HttpStatus.UNAUTHORIZED)
-	                .build();
-	    }
-
-
-	    boolean isAdmin =
-	            "IT Admin".equalsIgnoreCase(userRole)
-	            || "Data Admin".equalsIgnoreCase(userRole)
-	            || "Super User".equalsIgnoreCase(userRole);
-
-
-	    boolean isDyHOD =
-	            "DyHOD".equalsIgnoreCase(userType);
-
-
-	    String accessType;
-
-
-	    if (isAdmin) {
-
-	        accessType = "ADMIN";
-
-	    } else if (isDyHOD) {
-
-	        accessType = "DYHOD";
-
-	    } else if ("Contractor".equalsIgnoreCase(userRole)) {
-
-	        accessType = "CONTRACTOR";
-
-	    } else if ("Engg".equalsIgnoreCase(userDepartment)) {
-
-	        accessType = "ENGINEER";
-
-	    } else if ("Regular User".equalsIgnoreCase(userRole)) {
-
-	        accessType = "REPRESENTATIVE";
-
-	    } else {
-
-	        accessType = "CREATED_BY";
-	    }
-
-
-	    List<String> contracts =
-	            Collections.emptyList();
-
-
-	    if ("CONTRACTOR".equals(accessType)) {
-
-	        contracts = Optional
-	                .ofNullable(
-	                        getAllowedContractsforContractor(userId)
-	                )
-	                .orElse(Collections.emptyList());
-
-	        if (contracts.isEmpty()) {
-	            return ResponseEntity.ok(
-	                    Collections.emptyList()
-	            );
-	        }
-	    }
-
-
-	    return ResponseEntity.ok(
-	            rfiService.getFilteredRFIs(
-	                    request,
-	                    accessType,
-	                    userId,
-	                    contracts
-	            )
-	    );
-	}
-
-//	@GetMapping("/rfi-count")
-//	public ResponseEntity<Integer> getRfiCount(HttpSession session) {
-//		String userId = (String) session.getAttribute("userId");
-//		String userName = (String) session.getAttribute("userName");
-//		String userRole = (String) session.getAttribute("userRoleNameFk");
-//		String userType = (String) session.getAttribute("userTypeFk");
-//		String userDepartment = (String) session.getAttribute("departmentFk");
-//
-//		if (userName == null || (userRole == null && userType == null)) {
-//			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-//		}
-//		boolean isAdmin = userRole != null && userRole.equalsIgnoreCase("IT Admin");
-//		boolean isDyHOD = userType != null && userType.equalsIgnoreCase("DyHOD");
-//		boolean isDataAdmin = userRole != null && userRole.equalsIgnoreCase("Data Admin");
-//		boolean isSuperUser = userRole != null && userRole.equalsIgnoreCase("Super User");
-//
-//		if (isAdmin || isDataAdmin || isSuperUser) {
-//			return ResponseEntity.ok(rfiService.countByTotalRfiCreated());
-//		}
-//		
-//		if (isDyHOD ) {
-//			return ResponseEntity.ok(rfiService.countByDyHod(userId));
-//		}
-//
-//
-//		if ("Contractor".equalsIgnoreCase(userRole)) {
-//
-//		    List<String> contracts = getAllowedContractsforContractor(userId);
-//
-//		    if (contracts == null || contracts.isEmpty()) {
-//		        return ResponseEntity.ok(0);
-//		    }
-//
-//		    return ResponseEntity.ok(rfiService.rfiCountContractor(contracts));
-//		}
-//		
-//		if (userDepartment.equalsIgnoreCase("Engg")) {
-//			return ResponseEntity.ok(rfiService.countByAssignedTo(userId));
-//		}
-//
-//		//Contractor Representative 
-//		if (userRole.equalsIgnoreCase("Regular User")) {
-//			return ResponseEntity.ok(rfiService.countByRegularUser(userId));
-//		}
-//
-//
-//		int userRfiCount = rfiService.getRFIsByCreatedBy(userName).size();
-//		return ResponseEntity.ok(userRfiCount);
-//	}
-
-//	@GetMapping("/rfi-details/{id}")
-//	public ResponseEntity<RFI> getRFIById(@PathVariable Long id) {
-//		Optional<RFI> rfi = rfiRepository.findById(id);
-//		return rfi.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
-//	}
 	
 	
 	
@@ -797,7 +648,7 @@ String folderPath =
 
 		else if (isEngineer) {
 
-			counts.put("SUBMITTED", rfiRepository.countByStatusesAndAssignedPersonUserId(
+			counts.put("SUB	MITTED", rfiRepository.countByStatusesAndAssignedPersonUserId(
 				    Arrays.asList(
 				            EnumRfiStatus.INSPECTED_BY_CON.name(),
 				            EnumRfiStatus.UNDER_ENGG_RECTIFICATION.name()
@@ -861,6 +712,246 @@ String folderPath =
 	public ResponseEntity<String> autoCancelExpiredRfis() {
 		rfiService.autoCancelRFIs();
 		return ResponseEntity.ok("Auto-cancellation completed successfully");
+	}
+	
+	
+	
+	
+//	@PostMapping("/rfi-details")
+//	public ResponseEntity<List<RfiListDTO>> getRfisBasedOnRole(
+//	        @RequestBody RfiFilterRequestDto request,
+//	        HttpSession session) {
+//
+//	    String userName =
+//	            (String) session.getAttribute("userName");
+//
+//	    String userRole =
+//	            (String) session.getAttribute("userRoleNameFk");
+//
+//	    String userType =
+//	            (String) session.getAttribute("userTypeFk");
+//
+//	    String userDepartment =
+//	            (String) session.getAttribute("departmentFk");
+//
+//	    String userId =
+//	            (String) session.getAttribute("userId");
+//
+//
+//	    if (userName == null || userId == null) {
+//	        return ResponseEntity
+//	                .status(HttpStatus.UNAUTHORIZED)
+//	                .build();
+//	    }
+//
+//
+//	    boolean isAdmin =
+//	            "IT Admin".equalsIgnoreCase(userRole)
+//	            || "Data Admin".equalsIgnoreCase(userRole)
+//	            || "Super User".equalsIgnoreCase(userRole);
+//
+//
+//	    boolean isDyHOD =
+//	            "DyHOD".equalsIgnoreCase(userType);
+//
+//
+//	    String accessType;
+//
+//
+//	    if (isAdmin) {
+//
+//	        accessType = "ADMIN";
+//
+//	    } else if (isDyHOD) {
+//
+//	        accessType = "DYHOD";
+//
+//	    } else if ("Contractor".equalsIgnoreCase(userRole)) {
+//
+//	        accessType = "CONTRACTOR";
+//
+//	    } else if ("Engg".equalsIgnoreCase(userDepartment)) {
+//
+//	        accessType = "ENGINEER";
+//
+//	    } else if ("Regular User".equalsIgnoreCase(userRole)) {
+//
+//	        accessType = "REPRESENTATIVE";
+//
+//	    } else {
+//
+//	        accessType = "CREATED_BY";
+//	    }
+//
+//
+//	    List<String> contracts =
+//	            Collections.emptyList();
+//
+//
+//	    if ("CONTRACTOR".equals(accessType)) {
+//
+//	        contracts = Optional
+//	                .ofNullable(
+//	                        getAllowedContractsforContractor(userId)
+//	                )
+//	                .orElse(Collections.emptyList());
+//
+//	        if (contracts.isEmpty()) {
+//	            return ResponseEntity.ok(
+//	                    Collections.emptyList()
+//	            );
+//	        }
+//	    }
+//
+//
+//	    return ResponseEntity.ok(
+//	            rfiService.getFilteredRFIs(
+//	                    request,
+//	                    accessType,
+//	                    userId,
+//	                    contracts
+//	            )
+//	    );
+//	}
+
+	
+	
+	
+	@PostMapping("/rfi-details")
+	public ResponseEntity<List<RfiListDTO>> getRfisBasedOnRole(
+	        @RequestBody RfiFilterRequestDto request,
+	        HttpSession session) {
+
+	    String userName =
+	            (String) session.getAttribute("userName");
+
+	    String userRole =
+	            (String) session.getAttribute("userRoleNameFk");
+
+	    String userType =
+	            (String) session.getAttribute("userTypeFk");
+
+	    String userDepartment =
+	            (String) session.getAttribute("departmentFk");
+
+	    String userId =
+	            (String) session.getAttribute("userId");
+
+	    if (userName == null || userId == null) {
+	        return ResponseEntity
+	                .status(HttpStatus.UNAUTHORIZED)
+	                .build();
+	    }
+
+	    // Admin access
+	    boolean isAdmin =
+	            "IT Admin".equalsIgnoreCase(userRole)
+	            || "Data Admin".equalsIgnoreCase(userRole)
+	            || "Super User".equalsIgnoreCase(userRole);
+
+	    String accessType;
+
+	    if (isAdmin) {
+
+	        accessType = "ADMIN";
+
+	    } else {
+
+	        // Fetch aggregated permissions across all RFI categories
+	        RfiCategoryPermissionDto permissions =
+	                rfiRepository.findInspectionPagePermissions(userId);
+
+	        if (permissions == null) {
+	            return ResponseEntity.ok(Collections.emptyList());
+	        }
+
+	        boolean canCreate = permissions.isCanCreate();
+	        boolean canInspect = permissions.isCanInspect();
+	        boolean canVerify = permissions.isCanVerify();
+	        boolean canValidate = permissions.isCanValidate();
+	        boolean canView = permissions.isCanView();
+
+	        // No permissions in any RFI category
+	        if (!canCreate
+	                && !canInspect
+	                && !canVerify
+	                && !canValidate
+	                && !canView) {
+
+	            return ResponseEntity.ok(Collections.emptyList());
+	        }
+
+	        // Determine access type from permissions
+	        if (canCreate) {
+
+	            accessType = "CONTRACTOR";
+
+	        } else if (canInspect) {
+
+	            accessType = "REPRESENTATIVE";
+
+	        } else if (canVerify) {
+
+	            accessType = "ENGINEER";
+
+	        } else if (canValidate) {
+
+	            accessType = "DYHOD";
+
+	        } else if (canView) {
+
+	            if ("DyHOD".equalsIgnoreCase(userType)) {
+
+	                accessType = "DYHOD";
+
+	            } else if ("Contractor".equalsIgnoreCase(userRole)) {
+
+	                accessType = "CONTRACTOR";
+
+	            } else if ("Engg".equalsIgnoreCase(userDepartment)) {
+
+	                accessType = "ENGINEER";
+
+	            } else if ("Contractor Rep".equalsIgnoreCase(userType)) {
+
+	                accessType = "REPRESENTATIVE";
+
+	            } else {
+
+	                accessType = "CREATED_BY";
+	            }
+
+	        } else {
+
+	            return ResponseEntity.ok(Collections.emptyList());
+	        }
+	    }
+
+	    // Get contracts for contractor access
+	    List<String> contracts = Collections.emptyList();
+
+	    if ("CONTRACTOR".equals(accessType)) {
+
+	        contracts = Optional
+	                .ofNullable(
+	                        getAllowedContractsforContractor(userId)
+	                )
+	                .orElse(Collections.emptyList());
+
+	        if (contracts.isEmpty()) {
+	            return ResponseEntity.ok(Collections.emptyList());
+	        }
+	    }
+
+	    // Filter using the resolved access type
+	    return ResponseEntity.ok(
+	            rfiService.getFilteredRFIs(
+	                    request,
+	                    accessType,
+	                    userId,
+	                    contracts
+	            )
+	    );
 	}
 	
 	

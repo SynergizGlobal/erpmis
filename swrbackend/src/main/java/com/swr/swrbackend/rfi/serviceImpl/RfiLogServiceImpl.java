@@ -28,6 +28,7 @@ import com.swr.swrbackend.rfi.dto.MeasurementDTO;
 import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
 import com.swr.swrbackend.rfi.dto.QualitySafetyFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
+import com.swr.swrbackend.rfi.dto.RfiCategoryPermissionDto;
 import com.swr.swrbackend.rfi.dto.RfiDetailsLogDTO;
 import com.swr.swrbackend.rfi.dto.RfiLogDTO;
 import com.swr.swrbackend.rfi.dto.RfiLogFilterRequestDto;
@@ -87,34 +88,87 @@ public class RfiLogServiceImpl implements RfiLogService {
 	private String getRfiLogAccessType(
 	        RfiLogFilterRequestDto request) {
 
+	    if (request == null
+	            || request.getUserId() == null
+	            || request.getUserId().isBlank()) {
+	        return "NO_ACCESS";
+	    }
+
+	    String userId = request.getUserId().trim();
 	    String role = request.getUserRole();
 	    String userType = request.getUserType();
 	    String department = request.getDepartment();
 
+	    // Admin access
 	    if ("IT Admin".equalsIgnoreCase(role)
 	            || "Data Admin".equalsIgnoreCase(role)
 	            || "Super User".equalsIgnoreCase(role)) {
-
 	        return "ADMIN";
 	    }
 
-	    if ("DyHOD".equalsIgnoreCase(userType)) {
-	        return "DYHOD";
+	    // Aggregate permissions across all RFI categories
+	    RfiCategoryPermissionDto permissions =
+	            rfiRepository.findInspectionPagePermissions(userId);
+
+	    if (permissions == null) {
+	        return "NO_ACCESS";
 	    }
 
-	    if ("Contractor".equalsIgnoreCase(role)) {
+	    boolean canCreate = permissions.isCanCreate();
+	    boolean canInspect = permissions.isCanInspect();
+	    boolean canVerify = permissions.isCanVerify();
+	    boolean canValidate = permissions.isCanValidate();
+	    boolean canView = permissions.isCanView();
+
+	    // No permissions in any RFI category
+	    if (!canCreate
+	            && !canInspect
+	            && !canVerify
+	            && !canValidate
+	            && !canView) {
+	        return "NO_ACCESS";
+	    }
+
+	    // Determine access type using permission priority
+	    if (canCreate) {
 	        return "CONTRACTOR";
 	    }
 
-	    if ("Engg".equalsIgnoreCase(department)) {
-	        return "ENGINEER";
-	    }
-
-	    if ("Regular User".equalsIgnoreCase(role)) {
+	    if (canInspect) {
 	        return "REPRESENTATIVE";
 	    }
 
-	    return "CREATED_BY";
+	    if (canVerify) {
+	        return "ENGINEER";
+	    }
+
+	    if (canValidate) {
+	        return "DYHOD";
+	    }
+
+	    // View-only permission
+	    if (canView) {
+
+	        if ("DyHOD".equalsIgnoreCase(userType)) {
+	            return "DYHOD";
+	        }
+
+	        if ("Contractor".equalsIgnoreCase(role)) {
+	            return "CONTRACTOR";
+	        }
+
+	        if ("Engg".equalsIgnoreCase(department)) {
+	            return "ENGINEER";
+	        }
+
+	        if ("Contractor Rep".equalsIgnoreCase(userType)) {
+	            return "REPRESENTATIVE";
+	        }
+
+	        return "CREATED_BY";
+	    }
+
+	    return "NO_ACCESS";
 	}
 
 
@@ -212,14 +266,228 @@ public class RfiLogServiceImpl implements RfiLogService {
 
 
 	
+//	@Override
+//	public List<RfiLogDTO> listFilteredRfiLog(RfiLogFilterRequestDto request) {
+//
+//	    /*
+//	     * ============================
+//	     * NORMALIZE FILTERS
+//	     * ============================
+//	     */
+//	    String projectId =
+//	            request.getProjectId() != null
+//	                    && !request.getProjectId().trim().isEmpty()
+//	                    ? request.getProjectId().trim()
+//	                    : null;
+//
+//	    String contractId =
+//	            request.getContractId() != null
+//	                    && !request.getContractId().trim().isEmpty()
+//	                    ? request.getContractId().trim()
+//	                    : null;
+//
+//	    String structureType =
+//	            request.getStructureType() != null
+//	                    && !request.getStructureType().trim().isEmpty()
+//	                    ? request.getStructureType().trim()
+//	                    : null;
+//
+//	    String materialId =
+//	            request.getMaterialId() != null
+//	                    && !request.getMaterialId().trim().isEmpty()
+//	                    ? request.getMaterialId().trim()
+//	                    : null;
+//
+//	    Integer structureId = request.getStructureId();
+//	    Integer itemId = request.getItemId();
+//
+//	    /*
+//	     * ============================
+//	     * QUALITY / SAFETY ID
+//	     * ============================
+//	     *
+//	     * This is the ID from the rfi_description table.
+//	     *
+//	     * Example:
+//	     * Quality -> id = 10
+//	     * Safety  -> id = 15
+//	     *
+//	     * rfi_data.rfi_description may contain:
+//	     * 1,10,20
+//	     */
+//	    Integer qualityOrSafetyId = request.getQualityOrSafetyId();
+//
+//	    /*
+//	     * ============================
+//	     * RFI CATEGORY
+//	     * ============================
+//	     */
+//	    String rfiCategory =
+//	            request.getRfiCategory() != null
+//	                    ? request.getRfiCategory().name()
+//	                    : null;
+//
+//	    /*
+//	     * ============================
+//	     * ACCESS TYPE
+//	     * ============================
+//	     */
+//	    String userRole = request.getUserRole();
+//	    String userType = request.getUserType();
+//	    String department = request.getDepartment();
+//
+//	    String accessType;
+//
+//	    /*
+//	     * ============================
+//	     * FILTER STATUS
+//	     * ============================
+//	     *
+//	     * Repository expects a
+//	     * comma-separated String.
+//	     *
+//	     * Examples:
+//	     * APPROVED
+//	     * APPROVED,REJECTED
+//	     */
+//	    String filterStatus = null;
+//
+//	    if (request.getFilterStatus() != null
+//	            && !request.getFilterStatus().isEmpty()) {
+//
+//	        filterStatus = request.getFilterStatus()
+//	                .stream()
+//	                .filter(Objects::nonNull)
+//	                .map(String::trim)
+//	                .filter(value -> !value.isEmpty())
+//	                .collect(Collectors.joining(","));
+//	    }
+//
+//	    /*
+//	     * ============================
+//	     * DETERMINE ACCESS TYPE
+//	     * ============================
+//	     */
+//	    if ("IT Admin".equalsIgnoreCase(userRole)
+//	            || "Super User".equalsIgnoreCase(userRole)
+//	            || "Data Admin".equalsIgnoreCase(userRole)) {
+//
+//	        accessType = "ADMIN";
+//
+//	    } else if ("DyHOD".equalsIgnoreCase(userType)) {
+//
+//	        accessType = "DYHOD";
+//
+//	    } else if ("Contractor".equalsIgnoreCase(userRole)) {
+//
+//	        accessType = "CONTRACTOR";
+//
+//	    } else if ("Engg".equalsIgnoreCase(department)) {
+//
+//	        accessType = "ENGINEER";
+//
+//	    } else if ("Regular User".equalsIgnoreCase(userRole)) {
+//
+//	        accessType = "REPRESENTATIVE";
+//
+//	    } else {
+//
+//	        accessType = "CREATED_BY";
+//	    }
+//
+//	    /*
+//	     * ============================
+//	     * CONTRACTOR CONTRACTS
+//	     * ============================
+//	     */
+//	    List<String> contracts;
+//
+//	    if ("CONTRACTOR".equals(accessType)) {
+//
+//	        contracts = getAllowedContractsforContractor(
+//	                request.getUserId()
+//	        );
+//
+//	        if (contracts == null || contracts.isEmpty()) {
+//	            return Collections.emptyList();
+//	        }
+//
+//	    } else {
+//
+//	        /*
+//	         * Never send an empty IN () list to PostgreSQL.
+//	         */
+//	        contracts = Collections.singletonList(
+//	                "__NO_CONTRACT__"
+//	        );
+//	    }
+//
+//	    /*
+//	     * ============================
+//	     * DEBUG
+//	     * ============================
+//	     */
+//	    System.out.println("========== RFI LOG FILTER ==========");
+//	    System.out.println("Access Type        : " + accessType);
+//	    System.out.println("User ID            : " + request.getUserId());
+//	    System.out.println("Project ID         : " + projectId);
+//	    System.out.println("Contract ID        : " + contractId);
+//	    System.out.println("Structure ID       : " + structureId);
+//	    System.out.println("Structure Type     : " + structureType);
+//	    System.out.println("Item ID            : " + itemId);
+//	    System.out.println("Material ID        : " + materialId);
+//	    System.out.println("RFI Category       : " + rfiCategory);
+//	    System.out.println("Quality/Safety ID   : " + qualityOrSafetyId);
+//	    System.out.println("Filter Status      : " + filterStatus);
+//	    System.out.println("Contracts          : " + contracts);
+//	    System.out.println("=====================================");
+//
+//	    /*
+//	     * ============================
+//	     * SINGLE REPOSITORY QUERY
+//	     * ============================
+//	     */
+//	    return rfiRepository.findFilteredRfiLogs(
+//	            accessType,
+//	            request.getUserId(),
+//	            contracts,
+//	            projectId,
+//	            contractId,
+//	            structureId,
+//	            structureType,
+//	            itemId,
+//	            materialId,
+//	            rfiCategory,
+//	            qualityOrSafetyId,
+//	            filterStatus
+//	    );
+//	}
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
 	@Override
-	public List<RfiLogDTO> listFilteredRfiLog(RfiLogFilterRequestDto request) {
+	public List<RfiLogDTO> listFilteredRfiLog(
+	        RfiLogFilterRequestDto request) {
 
-	    /*
-	     * ============================
-	     * NORMALIZE FILTERS
-	     * ============================
-	     */
+	    if (request == null || request.getUserId() == null
+	            || request.getUserId().isBlank()) {
+	        return Collections.emptyList();
+	    }
+
+	    // ============================
+	    // NORMALIZE FILTERS
+	    // ============================
+
 	    String projectId =
 	            request.getProjectId() != null
 	                    && !request.getProjectId().trim().isEmpty()
@@ -246,56 +514,17 @@ public class RfiLogServiceImpl implements RfiLogService {
 
 	    Integer structureId = request.getStructureId();
 	    Integer itemId = request.getItemId();
-
-	    /*
-	     * ============================
-	     * QUALITY / SAFETY ID
-	     * ============================
-	     *
-	     * This is the ID from the rfi_description table.
-	     *
-	     * Example:
-	     * Quality -> id = 10
-	     * Safety  -> id = 15
-	     *
-	     * rfi_data.rfi_description may contain:
-	     * 1,10,20
-	     */
 	    Integer qualityOrSafetyId = request.getQualityOrSafetyId();
 
-	    /*
-	     * ============================
-	     * RFI CATEGORY
-	     * ============================
-	     */
 	    String rfiCategory =
 	            request.getRfiCategory() != null
 	                    ? request.getRfiCategory().name()
 	                    : null;
 
-	    /*
-	     * ============================
-	     * ACCESS TYPE
-	     * ============================
-	     */
-	    String userRole = request.getUserRole();
-	    String userType = request.getUserType();
-	    String department = request.getDepartment();
+	    // ============================
+	    // FILTER STATUS
+	    // ============================
 
-	    String accessType;
-
-	    /*
-	     * ============================
-	     * FILTER STATUS
-	     * ============================
-	     *
-	     * Repository expects a
-	     * comma-separated String.
-	     *
-	     * Examples:
-	     * APPROVED
-	     * APPROVED,REJECTED
-	     */
 	    String filterStatus = null;
 
 	    if (request.getFilterStatus() != null
@@ -307,52 +536,109 @@ public class RfiLogServiceImpl implements RfiLogService {
 	                .map(String::trim)
 	                .filter(value -> !value.isEmpty())
 	                .collect(Collectors.joining(","));
+
+	        if (filterStatus.isEmpty()) {
+	            filterStatus = null;
+	        }
 	    }
 
-	    /*
-	     * ============================
-	     * DETERMINE ACCESS TYPE
-	     * ============================
-	     */
-	    if ("IT Admin".equalsIgnoreCase(userRole)
+	    // ============================
+	    // ACCESS TYPE
+	    // ============================
+
+	    String userId = request.getUserId().trim();
+	    String userRole = request.getUserRole();
+	    String userType = request.getUserType();
+	    String department = request.getDepartment();
+
+	    String accessType;
+
+	    boolean isAdmin =
+	            "IT Admin".equalsIgnoreCase(userRole)
 	            || "Super User".equalsIgnoreCase(userRole)
-	            || "Data Admin".equalsIgnoreCase(userRole)) {
+	            || "Data Admin".equalsIgnoreCase(userRole);
+
+	    if (isAdmin) {
 
 	        accessType = "ADMIN";
 
-	    } else if ("DyHOD".equalsIgnoreCase(userType)) {
-
-	        accessType = "DYHOD";
-
-	    } else if ("Contractor".equalsIgnoreCase(userRole)) {
-
-	        accessType = "CONTRACTOR";
-
-	    } else if ("Engg".equalsIgnoreCase(department)) {
-
-	        accessType = "ENGINEER";
-
-	    } else if ("Regular User".equalsIgnoreCase(userRole)) {
-
-	        accessType = "REPRESENTATIVE";
-
 	    } else {
 
-	        accessType = "CREATED_BY";
+	        // Aggregate permissions across WORK, MATERIAL and QUALITY
+	        RfiCategoryPermissionDto permissions =
+	                rfiRepository.findInspectionPagePermissions(userId);
+
+	        if (permissions == null) {
+	            return Collections.emptyList();
+	        }
+
+	        boolean canCreate = permissions.isCanCreate();
+	        boolean canInspect = permissions.isCanInspect();
+	        boolean canVerify = permissions.isCanVerify();
+	        boolean canValidate = permissions.isCanValidate();
+	        boolean canView = permissions.isCanView();
+
+	        // No permission in any RFI category
+	        if (!canCreate
+	                && !canInspect
+	                && !canVerify
+	                && !canValidate
+	                && !canView) {
+	            return Collections.emptyList();
+	        }
+
+	        // Apply the same permission priority as the other filters
+	        if (canCreate) {
+
+	            accessType = "CONTRACTOR";
+
+	        } else if (canInspect) {
+
+	            accessType = "REPRESENTATIVE";
+
+	        } else if (canVerify) {
+
+	            accessType = "ENGINEER";
+
+	        } else if (canValidate) {
+
+	            accessType = "DYHOD";
+
+	        } else {
+
+	            // View-only access
+	            if ("DyHOD".equalsIgnoreCase(userType)) {
+
+	                accessType = "DYHOD";
+
+	            } else if ("Contractor".equalsIgnoreCase(userRole)) {
+
+	                accessType = "CONTRACTOR";
+
+	            } else if ("Engg".equalsIgnoreCase(department)) {
+
+	                accessType = "ENGINEER";
+
+	            } else if ("Contractor Rep".equalsIgnoreCase(userType)) {
+
+	                accessType = "REPRESENTATIVE";
+
+	            } else {
+
+	                accessType = "CREATED_BY";
+	            }
+	        }
 	    }
 
-	    /*
-	     * ============================
-	     * CONTRACTOR CONTRACTS
-	     * ============================
-	     */
+	    // ============================
+	    // CONTRACTOR CONTRACTS
+	    // ============================
+
 	    List<String> contracts;
 
 	    if ("CONTRACTOR".equals(accessType)) {
 
-	        contracts = getAllowedContractsforContractor(
-	                request.getUserId()
-	        );
+	        contracts = getAllowedContractsforContractor(userId);
 
 	        if (contracts == null || contracts.isEmpty()) {
 	            return Collections.emptyList();
@@ -360,42 +646,36 @@ public class RfiLogServiceImpl implements RfiLogService {
 
 	    } else {
 
-	        /*
-	         * Never send an empty IN () list to PostgreSQL.
-	         */
-	        contracts = Collections.singletonList(
-	                "__NO_CONTRACT__"
-	        );
+	        // Avoid an empty IN (:contracts) list
+	        contracts = Collections.singletonList("__NO_CONTRACT__");
 	    }
 
-	    /*
-	     * ============================
-	     * DEBUG
-	     * ============================
-	     */
-	    System.out.println("========== RFI LOG FILTER ==========");
-	    System.out.println("Access Type        : " + accessType);
-	    System.out.println("User ID            : " + request.getUserId());
-	    System.out.println("Project ID         : " + projectId);
-	    System.out.println("Contract ID        : " + contractId);
-	    System.out.println("Structure ID       : " + structureId);
-	    System.out.println("Structure Type     : " + structureType);
-	    System.out.println("Item ID            : " + itemId);
-	    System.out.println("Material ID        : " + materialId);
-	    System.out.println("RFI Category       : " + rfiCategory);
-	    System.out.println("Quality/Safety ID   : " + qualityOrSafetyId);
-	    System.out.println("Filter Status      : " + filterStatus);
-	    System.out.println("Contracts          : " + contracts);
-	    System.out.println("=====================================");
+	    // ============================
+	    // DEBUG
+	    // ============================
 
-	    /*
-	     * ============================
-	     * SINGLE REPOSITORY QUERY
-	     * ============================
-	     */
+	    System.out.println("========== RFI LOG FILTER ==========");
+	    System.out.println("Access Type         : " + accessType);
+	    System.out.println("User ID             : " + userId);
+	    System.out.println("Project ID          : " + projectId);
+	    System.out.println("Contract ID         : " + contractId);
+	    System.out.println("Structure ID        : " + structureId);
+	    System.out.println("Structure Type      : " + structureType);
+	    System.out.println("Item ID             : " + itemId);
+	    System.out.println("Material ID         : " + materialId);
+	    System.out.println("RFI Category        : " + rfiCategory);
+	    System.out.println("Quality/Safety ID   : " + qualityOrSafetyId);
+	    System.out.println("Filter Status       : " + filterStatus);
+	    System.out.println("Contracts           : " + contracts);
+	    System.out.println("====================================");
+
+	    // ============================
+	    // REPOSITORY QUERY
+	    // ============================
+
 	    return rfiRepository.findFilteredRfiLogs(
 	            accessType,
-	            request.getUserId(),
+	            userId,
 	            contracts,
 	            projectId,
 	            contractId,
@@ -408,6 +688,7 @@ public class RfiLogServiceImpl implements RfiLogService {
 	            filterStatus
 	    );
 	}
+	
 	
 	
 

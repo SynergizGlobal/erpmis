@@ -52,6 +52,22 @@ function getRfiDescriptionId(d, idx) {
     return String(id);
 }
 
+
+function getMinInspectionDate(typeOfRfi) {
+    const today = new Date();
+    const minDate = new Date(today);
+
+    if (typeOfRfi === "Regular RFI") {
+        minDate.setDate(today.getDate() + 2);
+    }
+
+    const yyyy = minDate.getFullYear();
+    const mm = String(minDate.getMonth() + 1).padStart(2, "0");
+    const dd = String(minDate.getDate()).padStart(2, "0");
+
+    return `${yyyy}-${mm}-${dd}`;
+}
+
 // inspection_sub_category rows -- ASSUMPTION: subCategoryId/subCategoryName
 // are the real column names (only item_id_fk/category_id_fk were confirmed).
 // Tolerant fallbacks included in case the real names differ slightly.
@@ -188,7 +204,8 @@ export default function CreateMaterialRfi() {
         item: "",
         batchNo: "",
         location: "",
-        inspectionType: "",
+		action: "Create",
+        typeOfRfi: "",
         inspectionDate: "",
         inspectionTime: "",
         contractorRepresentative: "",
@@ -197,6 +214,11 @@ export default function CreateMaterialRfi() {
     });
 
     const [saving, setSaving] = useState(false);
+
+    const isUpdateAction = isEditMode && form.action === "Update";
+    const isReassignAction = isEditMode && form.action === "Reassign";
+    const isRescheduleAction = isEditMode && form.action === "Reschedule";
+
 
     const loadInitialData = () => {
         api.post(`${API_BASE_URL}/newActivitiesUpdate`, {}, { withCredentials: true })
@@ -270,13 +292,49 @@ export default function CreateMaterialRfi() {
             });
     }, [form.item]);
 
-    // Enclosures master list (rfi_enclosure_master), scoped to Material RFIs.
+    // Enclosures are filtered by BOTH category and selected RFI descriptions.
+    // The backend query expects rfiDescription values (description text), not IDs.
     useEffect(() => {
-        fetch(`${API_BASE_URL}/rfi/api/enclosures?rfiCategory=MATERIAL`, { credentials: "include" })
-            .then(r => r.json())
-            .then(data => setEnclosures(Array.isArray(data) ? data : []))
-            .catch(() => setEnclosures([]));
-    }, []);
+        const selectedDescriptionTexts = selectedRfiDescriptions
+            .map(id => {
+                const idx = rfiDescriptions.findIndex((d, i) => getRfiDescriptionId(d, i) === String(id));
+                if (idx < 0) return "";
+                const d = rfiDescriptions[idx];
+                return String(d.rfiDescription ?? d.rfi_description ?? d.description ?? d.name ?? "").trim();
+            })
+            .filter(Boolean);
+
+        if (selectedDescriptionTexts.length === 0) {
+            setEnclosures([]);
+            setSelectedEnclosures([]);
+            return;
+        }
+
+        const params = new URLSearchParams();
+        params.set("rfiCategory", "MATERIAL");
+        selectedDescriptionTexts.forEach(description => params.append("rfiDescription", description));
+
+        fetch(`${API_BASE_URL}/rfi/api/enclosures?${params.toString()}`, { credentials: "include" })
+            .then(async response => {
+                if (!response.ok) {
+                    const message = await response.text().catch(() => "");
+                    throw new Error(`HTTP ${response.status}: ${message}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                const list = Array.isArray(data) ? data : [];
+                setEnclosures(list);
+                setSelectedEnclosures(prev => prev.filter(id =>
+                    list.some(e => getEnclosureId(e) === String(id))
+                ));
+            })
+            .catch(err => {
+                console.error("Error loading Material RFI enclosures:", err);
+                setEnclosures([]);
+                setSelectedEnclosures([]);
+            });
+    }, [selectedRfiDescriptions, rfiDescriptions]);
 
     // Contractor representatives, same endpoint/pattern as Work RFI.
     useEffect(() => {
@@ -323,10 +381,10 @@ export default function CreateMaterialRfi() {
                 const rfi = res.data;
                 if (!rfi) return;
 
-                const rfiDescriptionIds = rfi.rfiDescriptionList
-                    ?? (rfi.rfiDescription ? rfi.rfiDescription.split(",") : []);
-                const enclosureIds = rfi.enclosuresList
-                    ?? (rfi.enclosures ? rfi.enclosures.split(",") : []);
+                const rfiDescriptionIds = (rfi.rfiDescriptionList
+                    ?? (rfi.rfiDescription ? rfi.rfiDescription.split(",") : [])).map(String);
+                const enclosureIds = (rfi.enclosuresList
+                    ?? (rfi.enclosures ? rfi.enclosures.split(",") : [])).map(String);
 
                 // materials_rfi child rows only carry a numeric material id
                 // + inspectionQuantity (no unit column exists on that table,
@@ -357,7 +415,8 @@ export default function CreateMaterialRfi() {
                     item: rfi.item ?? "",
                     batchNo: rfi.batchLotNo ?? "",
                     location: rfi.location ?? "",
-                    inspectionType: rfi.inspectionType ?? "",
+					action: "", 
+                    typeOfRfi: rfi.typeOfRfi ?? "",
                     inspectionDate: rfi.dateOfInspection ?? "",
                     inspectionTime: rfi.timeOfInspection ?? "",
                     contractorRepresentative: rfi.userIdOfRepresentative ?? "",
@@ -420,11 +479,22 @@ export default function CreateMaterialRfi() {
         });
     }, [selectedMaterials, materialOptions]);
 
-    const handleChange = e => {
-        const { name, value } = e.target;
-        setForm(prev => ({ ...prev, [name]: value }));
-    };
+	const handleChange = (e, value) => {
+	    // Supports both handleChange(event) and handleChange(name, value)
+	    if (typeof e === "string") {
+	        setForm(prev => ({
+	            ...prev,
+	            [e]: value
+	        }));
+	    } else {
+	        const { name, value } = e.target;
 
+	        setForm(prev => ({
+	            ...prev,
+	            [name]: value
+	        }));
+	    }
+	};
     const handleQtyChange = (rowId, value) => {
         setMaterialRows(prev =>
             prev.map(row => (row.id === rowId ? { ...row, quantity: value } : row))
@@ -489,7 +559,8 @@ export default function CreateMaterialRfi() {
             item: "",
             batchNo: "",
             location: "",
-            inspectionType: "",
+			action: "Create",
+            typeOfRfi: "",
             inspectionDate: "",
             inspectionTime: "",
             contractorRepresentative: "",
@@ -503,6 +574,26 @@ export default function CreateMaterialRfi() {
     };
 
     const handleCreate = async () => {
+        // On an existing RFI, validate only the fields permitted by the selected Action.
+        if (isEditMode) {
+            if (!form.action || form.action === "Create") {
+                alert("Please select Action.");
+                return;
+            }
+            if (form.action === "Update" &&
+                (selectedRfiDescriptions.length === 0 || selectedEnclosures.length === 0 || !form.description.trim())) {
+                alert("For Update, select RFI Description and Enclosures and enter Description.");
+                return;
+            }
+            if (form.action === "Reassign" && !form.contractorRepresentative) {
+                alert("Please select Contractor Representative.");
+                return;
+            }
+            if (form.action === "Reschedule" && (!form.inspectionDate || !form.inspectionTime)) {
+                alert("Please select Date of Inspection and Time of Inspection.");
+                return;
+            }
+        } else {
         if (!form.project || !form.contract) {
             alert("Please select Project and Contract.");
             return;
@@ -521,8 +612,8 @@ export default function CreateMaterialRfi() {
             alert("Please enter Batch/Lot No.");
             return;
         }
-        if (!form.inspectionType) {
-            alert("Please select Inspection Type.");
+        if (!form.typeOfRfi) {
+            alert("Please select RFI Type.");
             return;
         }
         if (!form.inspectionDate) {
@@ -557,6 +648,8 @@ export default function CreateMaterialRfi() {
         if (missingQty) {
             alert(`Please enter Inspection Quantity for "${missingQty.materialName}".`);
             return;
+        }
+
         }
 
         const payload = {
@@ -641,7 +734,7 @@ export default function CreateMaterialRfi() {
                             name="project"
                             value={form.project}
                             onChange={handleChange}
-                            disabled={loadingOptions}
+                            disabled={loadingOptions || isEditMode}
                         >
                             <option value="">Select</option>
                             {projects.map(p => (
@@ -658,7 +751,7 @@ export default function CreateMaterialRfi() {
                             name="contract"
                             value={form.contract}
                             onChange={handleChange}
-                            disabled={loadingOptions}
+                            disabled={loadingOptions || isEditMode}
                         >
                             <option value="">Select</option>
                             {contracts.map(c => (
@@ -675,7 +768,7 @@ export default function CreateMaterialRfi() {
                             name="item"
                             value={form.item}
                             onChange={handleChange}
-                            disabled={loadingOptions}
+                            disabled={loadingOptions || isEditMode}
                         >
                             <option value="">Select</option>
                             {items.map(it => (
@@ -697,7 +790,7 @@ export default function CreateMaterialRfi() {
                             onToggle={handleMaterialToggle}
                             onClearAll={clearAllMaterials}
                             placeholder="Select material(s)..."
-                            disabled={!form.item}
+                            disabled={!form.item || isEditMode}
                             emptyLabel={!form.item ? "Select an Item first" : "No materials available"}
                         />
                     </div>
@@ -708,6 +801,7 @@ export default function CreateMaterialRfi() {
                             name="batchNo"
                             value={form.batchNo}
                             onChange={handleChange}
+                            disabled={isEditMode}
                         />
                     </div>
 
@@ -720,83 +814,116 @@ export default function CreateMaterialRfi() {
 					        value={form.location}
 					        onChange={handleChange}
 					        placeholder="Location"
+					        disabled={isEditMode}
 					    />
 					</div>
 
-                    <div className="form-field">
-                        <label>Inspection Type<span className={styles.required}>*</span></label>
-                        <select
-                            name="inspectionType"
-                            value={form.inspectionType}
-                            onChange={handleChange}
-                            disabled={loadingOptions}
-                        >
-                            <option value="">Select</option>
-                            {inspectionTypes.map(t => (
-                                <option key={t.inspTypeId ?? t.insp_type_id} value={t.inspTypeId ?? t.insp_type_id}>
-                                    {t.type ?? t.inspection_type_name}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
 
-                    <div className="form-field">
-                        <label>Date of Inspection<span className={styles.required}>*</span></label>
-                        <input
-                            type="date"
-                            name="inspectionDate"
-                            value={form.inspectionDate}
-                            onChange={handleChange}
-                        />
-                    </div>
+					
 					<div className="form-field">
-					    <label>Date of Submission of RFI <span className={styles.required}>*</span></label>
-					    <input
-					        className="form-control"
-					        type="date"
-					        name="dateOfSubmission"
-					        value={form.dateOfSubmission}
-					        onChange={handleChange}
-					        disabled
-					    />
-					</div>					
+					                        <label>Action <span className={styles.required}>*</span></label>
+											<select
+                                                className="form-control"
+                                                value={form.action}
+                                                onChange={e => setForm(prev => ({ ...prev, action: e.target.value }))}
+                                                disabled={!isEditMode}
+                                            >
+                                                {!isEditMode && <option value="Create">Create</option>}
+                                                {isEditMode && <option value="">Select...</option>}
+                                                <option value="Reschedule">Reschedule</option>
+                                                <option value="Update">Update</option>
+                                                <option value="Reassign">Reassign</option>
+                                            </select>
+					                    </div>
 
-                    <div className="form-field">
-                        <label>Time of Inspection<span className={styles.required}>*</span></label>
-                        <input
-                            type="time"
-                            name="inspectionTime"
-                            value={form.inspectionTime}
-                            onChange={handleChange}
-                        />
-                    </div>
+										<div className="form-field">
+										    <label>Type of RFI</label>
+										    <select
+										        className="form-control"
+										        value={form.typeOfRfi}
+										        onChange={e => handleChange("typeOfRfi", e.target.value)}
+										        disabled={isEditMode}
+										    >
+										        <option value="">Select...</option>
+										        <option value="Regular RFI">Regular RFI</option>
+										        <option value="Spot RFI">Spot RFI</option>
+										    </select>
+										</div>
+										
+										<div className="form-field">
+										    <label>Name of Contractor's Representative <span className={styles.required}>*</span></label>
+										    <select
+										        name="contractorRepresentative"
+										        value={form.contractorRepresentative}
+										        onChange={handleChange}
+										        disabled={isEditMode && !isReassignAction}
+										    >
+										        <option value="">Select Representative...</option>
+										        {contractorReps.map((r, idx) => (
+										            <option key={getRepId(r) || `rep-${idx}`} value={getRepId(r)}>
+										                {getRepName(r)}
+										            </option>
+										        ))}
+										    </select>
+										</div>
+										
+										
+										<div className="form-field">
+										    <label>Date of Submission of RFI <span className={styles.required}>*</span></label>
+										    <input
+										        className="form-control"
+										        type="date"
+										        name="dateOfSubmission"
+										        value={form.dateOfSubmission}
+										        onChange={handleChange}
+										        disabled
+										    />
+										</div>	
+					
+					
+				
+										<div className="form-field">
+										    <label>
+										        Date of Inspection
+										        <span className={styles.required}>*</span>
+										    </label>
 
-                    <div className="form-field">
-                        <label>Contractor Representative<span className={styles.required}>*</span></label>
-                        <select
-                            name="contractorRepresentative"
-                            value={form.contractorRepresentative}
-                            onChange={handleChange}
-                        >
-                            <option value="">Select Representative...</option>
-                            {contractorReps.map((r, idx) => (
-                                <option key={getRepId(r) || `rep-${idx}`} value={getRepId(r)}>
-                                    {getRepName(r)}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
+										    <input
+										        type="date"
+										        name="inspectionDate"
+										        value={form.inspectionDate}
+										        min={getMinInspectionDate(form.typeOfRfi)}
+										        onChange={handleChange}
+										        disabled={isEditMode && !isRescheduleAction}
+										    />
+										</div>
+
+								
+				
+				                    <div className="form-field">
+				                        <label>Time of Inspection<span className={styles.required}>*</span></label>
+				                        <input
+				                            type="time"
+				                            name="inspectionTime"
+				                            value={form.inspectionTime}
+				                            onChange={handleChange}
+				                            disabled={isEditMode && !isRescheduleAction}
+				                        />
+				                    </div>
+
+
 
                     <div className="form-field">
                         <label>RFI Description<span className={styles.required}>*</span></label>
                         <TagMultiSelect
                             options={rfiDescriptions.map((d, idx) => ({
                                 key: getRfiDescriptionId(d, idx),
-                                label: d.rfiDescription ?? d.description ?? d.name,
+                                label: d.rfiDescription ?? d.rfi_description ?? d.description ?? d.name,
                             }))}
                             selectedKeys={selectedRfiDescriptions}
                             onToggle={handleRfiDescriptionToggle}
                             onClearAll={clearAllRfiDescriptions}
+                            disabled={isEditMode && !isUpdateAction}
                             placeholder="Select RFI description(s)..."
                             emptyLabel="No descriptions available"
                         />
@@ -812,6 +939,7 @@ export default function CreateMaterialRfi() {
                             selectedKeys={selectedEnclosures}
                             onToggle={handleEnclosureToggle}
                             onClearAll={clearAllEnclosures}
+                            disabled={isEditMode && !isUpdateAction}
                             placeholder="Select enclosures..."
                             emptyLabel={enclosures.length === 0 ? "No enclosures available." : "All enclosures selected"}
                         />
@@ -826,6 +954,7 @@ export default function CreateMaterialRfi() {
                             name="description"
                             value={form.description}
                             onChange={handleChange}
+                            disabled={isEditMode && !isUpdateAction}
                         />
                     </div>
                 </div>
@@ -860,6 +989,7 @@ export default function CreateMaterialRfi() {
                                             className={styles.qtyInput}
                                             value={row.quantity}
                                             onChange={e => handleQtyChange(row.id, e.target.value)}
+                                            disabled={isEditMode}
                                         />
                                     </td>
                                     <td>
@@ -868,6 +998,7 @@ export default function CreateMaterialRfi() {
                                             className={styles.unitInput}
                                             value={row.unit}
                                             onChange={e => handleUnitChange(row.id, e.target.value)}
+                                            disabled={isEditMode}
                                         />
                                     </td>
                                 </tr>
@@ -878,7 +1009,7 @@ export default function CreateMaterialRfi() {
 
                 <div className="form-post-buttons">
                     <button className="btn btn-primary" onClick={handleCreate} disabled={saving}>
-                        {saving ? (isEditMode ? "Saving..." : "Creating...") : (isEditMode ? "Update" : "Create")}
+                        {saving ? (isEditMode ? "Saving..." : "Creating...") : (isEditMode ? "Save Changes" : "Create")}
                     </button>
                     <button className="btn btn-white" onClick={handleCancel} disabled={saving}>
                         Cancel

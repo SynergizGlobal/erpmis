@@ -73,17 +73,18 @@ public void assignExecutives(List<Long> ids, AssignExecutiveRequest request) {
 	            .collect(Collectors.toList());
 	}
 
-	public boolean deleteAssignExecutiveLog(String id) {
-		int count = 0;
-		String par = id;
 
-		count = assignExecutiveRepository.deleteAssignExecutiveLogById(par);
-		
-		if(count>0) {
-			return true;
-		}
-		return false;
+	
+	@Override
+	public boolean deleteAssignExecutiveLog(Long id) {
+	    if (id == null) {
+	        return false;
+	    }
 
+	    int count = assignExecutiveRepository
+	            .deleteAssignExecutiveLogById(id);
+
+	    return count > 0;
 	}
 
 

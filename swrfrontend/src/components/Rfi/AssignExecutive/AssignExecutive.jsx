@@ -2,7 +2,6 @@ import React, { useState, useEffect,useRef  } from "react";
 import Select from "react-select";
 import axios from "axios";
 import "./AssignExecutive.css";
-import { useLocation } from "react-router-dom";
 import { API_BASE_URL } from "../../../config";
 
 
@@ -39,16 +38,41 @@ const [formState, setFormState] = useState({
   const [currentPage, setCurrentPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState("");
   const isEditable = true;
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
+  // Reset the entire form and all dependent dropdown options.
+  const resetForm = () => {
+    setFormState({
+      project: "",
+      projectId: "",
+      contract: [],
+      contractId: [],
+      structureType: [],
+      structure: [],
+      executive: [],
+      dyHodUserId: "",
+      department: "",
+      userId: "",
+    });
+    setErrors({});
+    setMessage("");
+    setContractOptions([]);
+    setContractIdMap({});
+    setStructureTypeOptions([]);
+    setStructureOptions([]);
+    setExecutives([]);
+    setRfiIds([]);
+  };
 
   const filteredData = assignments.filter((item) => {
     return (
-      item.contract?.toString().includes(searchTerm.toLowerCase()) ||
-      item.structureType?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.structure?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.assignedExecutive?.toLowerCase().includes(searchTerm.toLowerCase())
+      String(item.contract ?? "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(item.structureType ?? "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(item.structure ?? "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(item.assignedExecutive ?? "").toLowerCase().includes(searchTerm.toLowerCase())
     );
   });
-  const totalPages = Math.ceil(filteredData.length / entriesPerPage);
+  const totalPages = Math.max(1, Math.ceil(filteredData.length / entriesPerPage));
   const startIndex = (currentPage - 1) * entriesPerPage;
   const endIndex = startIndex + entriesPerPage;
   const paginatedData = filteredData.slice(startIndex, endIndex);
@@ -131,10 +155,10 @@ const fetchExecutives = async (contractIds) => {
   const validateForm = () => {
     const newErrors = {};
     if (!formState.project) newErrors.project = "Project is required";
-    if (!formState.contract) newErrors.contract = "Contract is required";
-    if (!formState.structureType) newErrors.structureType = "Structure Type is required";
-    if (!formState.structure) newErrors.structure = "Structure is required";
-    if (!formState.executive) newErrors.executive = "Executive is required";
+    if (!formState.contract?.length) newErrors.contract = "Contract is required";
+    if (!formState.structureType?.length) newErrors.structureType = "Structure Type is required";
+    if (!formState.structure?.length) newErrors.structure = "Structure is required";
+    if (!formState.executive?.length) newErrors.executive = "Executive is required";
 
     setErrors(newErrors);
     return newErrors;
@@ -143,78 +167,94 @@ const fetchExecutives = async (contractIds) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    // Synchronous lock prevents rapid multiple clicks before React rerenders.
+    if (submitLockRef.current) return;
+
     const newErrors = validateForm();
     if (Object.keys(newErrors).length > 0) {
-      // Focus first invalid field
       const firstErrorField = Object.keys(newErrors)[0];
-      if (firstErrorField) {
-        const el = document.querySelector(`[name="${firstErrorField}"] input`);
-        el?.focus();
-      }
+      const el = document.querySelector(`[name="${firstErrorField}"] input`);
+      el?.focus();
       return;
     }
 
-const payload = {
-  contract: formState.contract,
-  contractId: formState.contractId,
-  structureType: formState.structureType,
-  structure: formState.structure,
+    const payload = {
+      contract: formState.contract,
+      contractId: formState.contractId,
+      structureType: formState.structureType,
+      structure: formState.structure,
+      assignedPersonClient: (formState.executive ?? []).map((e) => e.value),
+      department: (formState.executive ?? [])
+        .map((e) => e.department)
+        .join(","),
+      userId: (formState.executive ?? [])
+        .map((e) => e.userId)
+        .join(","),
+    };
 
-  assignedPersonClient: (formState.executive ?? [])
-    .map(e => e.value),
+    submitLockRef.current = true;
+    setIsSubmitting(true);
+	
+	
+	console.log("Contract IDs:", payload.contractId);
+	console.log("Structure Types:", payload.structureType);
+	console.log("Structures:", payload.structure);
 
-  department: (formState.executive ?? [])
-    .map(e => e.department)
-    .join(","),
-
-  userId: (formState.executive ?? [])
-    .map(e => e.userId)
-    .join(",")
-};
-
+	console.log(
+	  "Expected rows:",
+	  payload.contractId.length *
+	    payload.structureType.length *
+	    payload.structure.length
+	);
 
     try {
-      const response = await axios.post(`${API_BASE_URL}/rfi/assign-executive`, payload);
+      const response = await axios.post(
+        `${API_BASE_URL}/rfi/assign-executive`,
+        payload
+      );
 
       if (response.status === 200) {
-        if (response.data.includes("successfully")) {
+        if (
+          typeof response.data === "string" &&
+          response.data.toLowerCase().includes("successfully")
+        ) {
           alert(response.data);
-          fetchAssignments();
-          setFormState({
-            project: "",
-            projectId: "",
-            work: "",
-            contract: "",
-            contractId: "",
-            structureType: "",
-            structure: "",
-            executive: "",
-            dyHodUserId: "",
-            department: "",
-			  rfiId: ""
-		  });
-			  setErrors({});
-			  setTimeout(() => {
-				  tableRef.current?.scrollIntoView({ behavior: "smooth" });
-			  }, 300);
-		  } else {
-			  alert(response.data);
-		  }
-	  } else {
-		  alert("Unexpected response from server");
+          await fetchAssignments();
+          resetForm();
+
+          setTimeout(() => {
+            tableRef.current?.scrollIntoView({ behavior: "smooth" });
+          }, 300);
+        } else {
+          alert(
+            typeof response.data === "string"
+              ? response.data
+              : "Unexpected response from server"
+          );
+        }
+      } else {
+        alert("Unexpected response from server");
       }
     } catch (error) {
       console.error("Error assigning Executive:", error);
+
       if (error.response) {
-        alert("Server error: " + error.response.data);
+        alert(
+          "Server error: " +
+            (typeof error.response.data === "string"
+              ? error.response.data
+              : "Unable to assign executive")
+        );
       } else {
-        alert("Failed to assign Executive...!");
+        alert("Failed to assign Executive!");
       }
+    } finally {
+      submitLockRef.current = false;
+      setIsSubmitting(false);
     }
   };
-  
-  
-	const handleDelete = (id) => {
+
+  const handleDelete = (id) => {
 		if (window.confirm("Are you sure you want to delete?")) {
 			axios
 				.post(`${API_BASE_URL}/rfi/assignExecutive/delete/${id}`)
@@ -222,20 +262,7 @@ const payload = {
 					alert("Data Deleted successfully!");
 
 					fetchAssignments();
-					setFormState({
-						project: "",
-						projectId: "",
-						work: "",
-						contract: "",
-						contractId: "",
-						structureType: "",
-						structure: "",
-						executive: "",
-						dyHodUserId: "",
-						department: "",
-						rfiId: ""
-					});
-					setErrors({});
+                    resetForm();
 					setTimeout(() => {
 						tableRef.current?.scrollIntoView({ behavior: "smooth" });
 					}, 300);
@@ -272,19 +299,20 @@ const payload = {
                     const proj = selected?.value || "";
                     const projId = projectIdMap[proj] || "";
 
-                    setFormState({
-                      ...formState,
+                    setFormState((prev) => ({
+                      ...prev,
                       project: proj,
                       projectId: projId,
-                      work: "",
-                      contract: "",
-                      contractId: "",
-                      structureType: "",
-                      structure: "",
-                      rfiId: "",
-                      executive: "",
-                    });
-					setErrors((prev) => ({ ...prev, project: "" }));
+                      contract: [],
+                      contractId: [],
+                      structureType: [],
+                      structure: [],
+                      executive: [],
+                      dyHodUserId: "",
+                      department: "",
+                      userId: "",
+                    }));
+					setErrors({});
 
                     setContractOptions([]);
                     setStructureTypeOptions([]);
@@ -325,7 +353,7 @@ const payload = {
   options={contractOptions}
   isMulti
   value={contractOptions.filter(option =>
-    formState.contract.includes(option.value)
+    (formState.contract || []).includes(option.value)
   )}
   onChange={(selected) => {
     const contracts = selected
@@ -338,20 +366,24 @@ const payload = {
 
     setExecutives([]);
 
-    setFormState({
-      ...formState,
+    setFormState((prev) => ({
+      ...prev,
       contract: contracts,
       contractId: contractIds,
       dyHodUserId: "",
       structureType: [],
       structure: [],
-      rfiId: "",
-      executive: "",
-    });
+      executive: [],
+      department: "",
+      userId: "",
+    }));
 
     setErrors((prev) => ({
       ...prev,
       contract: "",
+      structureType: "",
+      structure: "",
+      executive: "",
     }));
 
     setStructureTypeOptions([]);
@@ -387,7 +419,7 @@ const payload = {
       fetchExecutives(contractIds);
     }
   }}
-  isDisabled={!isEditable}
+  isDisabled={!isEditable || !formState.projectId}
 />
               </div>
 
@@ -400,24 +432,27 @@ const payload = {
   options={structureTypeOptions}
   isMulti
   value={structureTypeOptions.filter(option =>
-    formState.structureType.includes(option.value)
+    (formState.structureType || []).includes(option.value)
   )}
   onChange={async (selected) => {
     const types = selected
       ? selected.map(item => item.value)
       : [];
 
-    setFormState({
-      ...formState,
+    setFormState((prev) => ({
+      ...prev,
       structureType: types,
       structure: [],
-      rfiId: "",
-      executive: "",
-    });
+      executive: [],
+      department: "",
+      userId: "",
+    }));
 
     setErrors((prev) => ({
       ...prev,
       structureType: "",
+      structure: "",
+      executive: "",
     }));
 
     setStructureOptions([]);
@@ -442,25 +477,37 @@ const payload = {
 
         const responses = await Promise.all(requests);
 
-        const allStructures = [
-          ...new Set(
-            responses.flatMap(res => res.data)
-          ),
-        ];
-
-        setStructureOptions(
-          allStructures.map(item => ({
-            value: item,
-            label: item,
-          }))
+        const allStructures = responses.flatMap(
+          (res) => res.data || []
         );
+
+        // API returns objects: { structureId, structure }
+        // Keep the structure name as the Select value/label.
+        const uniqueStructures = Array.from(
+          new Map(
+            allStructures.map((item) => [
+              item.structureId,
+              {
+                value: item.structure,
+                label: item.structure,
+                structureId: item.structureId,
+              },
+            ])
+          ).values()
+        ).filter((item) => item.value);
+
+        setStructureOptions(uniqueStructures);
       } catch (err) {
         console.error("❌ Error fetching structures:", err);
         setStructureOptions([]);
       }
     }
   }}
-  isDisabled={!isEditable}
+  isDisabled={
+    !isEditable ||
+    !formState.contractId?.length ||
+    structureTypeOptions.length === 0
+  }
 />
               </div>
 
@@ -480,19 +527,25 @@ const payload = {
       ? selected.map((item) => item.value)
       : [];
 
-    setFormState({
-      ...formState,
+    setFormState((prev) => ({
+      ...prev,
       structure: newStructures,
-      rfiId: "",
-      executive: "",
-    });
+      executive: [],
+      department: "",
+      userId: "",
+    }));
 
     setErrors((prev) => ({
       ...prev,
       structure: "",
+      executive: "",
     }));
   }}
-  isDisabled={!isEditable}
+  isDisabled={
+    !isEditable ||
+    !formState.structureType?.length ||
+    structureOptions.length === 0
+  }
 />
               </div>
 
@@ -507,6 +560,11 @@ const payload = {
   classNamePrefix="react-select"
   placeholder="Select Executives"
   value={formState.executive}
+  isDisabled={
+    !isEditable ||
+    !formState.structure?.length ||
+    executives.length === 0
+  }
   onChange={(selected) => {
     setFormState(prev => ({
       ...prev,
@@ -525,8 +583,17 @@ const payload = {
 
 
 
-              <button type="submit" className="save-btn">
-                Submit
+              <button
+                type="submit"
+                className="save-btn"
+                disabled={isSubmitting}
+                aria-busy={isSubmitting}
+                style={{
+                  opacity: isSubmitting ? 0.6 : 1,
+                  cursor: isSubmitting ? "not-allowed" : "pointer",
+                }}
+              >
+                {isSubmitting ? "Submitting..." : "Submit"}
               </button>
             </form>
 

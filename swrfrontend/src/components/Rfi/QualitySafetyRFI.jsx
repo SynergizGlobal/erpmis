@@ -56,6 +56,23 @@ function getRepName(r) {
     );
 }
 
+
+function getMinInspectionDate(typeOfRfi) {
+    const today = new Date();
+    const minDate = new Date(today);
+
+    if (typeOfRfi === "Regular RFI") {
+        minDate.setDate(today.getDate() + 2);
+    }
+
+    const yyyy = minDate.getFullYear();
+    const mm = String(minDate.getMonth() + 1).padStart(2, "0");
+    const dd = String(minDate.getDate()).padStart(2, "0");
+
+    return `${yyyy}-${mm}-${dd}`;
+}
+
+
 // Chip-style multi-select, styled inline.
 function TagMultiSelect({ options, selectedKeys, onToggle, onClearAll, placeholder, disabled, emptyLabel }) {
     const [open, setOpen] = useState(false);
@@ -666,25 +683,34 @@ export default function QualitySafetyRFI() {
 				    />
 				</div>
 
-                    <div className="form-field">
-                        <label>Time of Inspection <span className={styles.required}>*</span></label>
-                        <input
-                            className="form-control"
-                            type="time"
-                            value={form.timeOfInspection}
-                            onChange={e => handleChange("timeOfInspection", e.target.value)}
-                        />
-                    </div>
 
-                    <div className="form-field">
-                        <label>Date of Inspection <span className={styles.required}>*</span></label>
-                        <input
-                            className="form-control"
-                            type="date"
-                            value={form.dateOfInspection}
-                            onChange={e => handleChange("dateOfInspection", e.target.value)}
-                        />
-                    </div>
+
+				<div className="form-field">
+				    <label>
+				        Date of Inspection
+				        <span className={styles.required}>*</span>
+				    </label>
+
+				    <input
+				        type="date"
+				        name="inspectionDate"
+				        value={form.inspectionDate}
+				        min={getMinInspectionDate(form.typeOfRfi)}
+				        onChange={handleChange}
+				    />
+				</div>
+					
+					
+					
+					<div className="form-field">
+					    <label>Time of Inspection <span className={styles.required}>*</span></label>
+					    <input
+					        className="form-control"
+					        type="time"
+					        value={form.timeOfInspection}
+					        onChange={e => handleChange("timeOfInspection", e.target.value)}
+					    />
+					</div>
 
                     <div className="form-field"></div>
 

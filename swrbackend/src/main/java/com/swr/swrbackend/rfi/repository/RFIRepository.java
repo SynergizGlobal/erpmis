@@ -1612,7 +1612,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 			LEFT JOIN rfi_validation rv 
 			    ON r.id = rv.rfi_id_fk
 			WHERE 
-			    (i.test_insite_lab = 'rejected' 
+			    (i.inspection_status = 'rejected' 
 			     OR rv.action = 'rejected')
 			AND r.is_deleted = false 
 			AND r.status = 'INSPECTION_DONE'
@@ -1630,7 +1630,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 			+ "LEFT JOIN rfi_validation rv \r\n"
 			+ "    ON r.id = rv.rfi_id_fk\r\n"
 			+ "WHERE \r\n"
-			+ "    i.test_insite_lab = 'accepted'\r\n"
+			+ "    i.inspection_status = 'accepted'\r\n"
 			+ "    AND (rv.action = 'approved' OR rv.action IS NULL)\r\n"
 			+ "    AND r.is_deleted = false\r\n"
 			+ "    AND r.status = 'INSPECTION_DONE';\r\n"
@@ -1649,7 +1649,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 		    LEFT JOIN rfi_validation rv
 		        ON r.id = rv.rfi_id_fk
 		    WHERE r.status = 'INSPECTION_DONE'
-		      AND i.test_insite_lab = 'Accepted'
+		      AND i.inspection_status = 'Accepted'
 		      AND (rv.action = 'approved' OR rv.action IS NULL)
 		      AND r.assigned_person_userid LIKE CONCAT('%', :userId, '%')
 		      AND (r.is_deleted = false OR r.is_deleted IS NULL)
@@ -1667,7 +1667,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 		    LEFT JOIN rfi_validation rv
 		        ON r.id = rv.rfi_id_fk
 		    WHERE r.status = 'INSPECTION_DONE'
-		      AND i.test_insite_lab = 'Accepted'
+		      AND i.inspection_status = 'Accepted'
 		      AND (rv.action = 'approved' OR rv.action IS NULL)
 		      AND r.dy_hod_user_id = :userId
 		      AND (r.is_deleted = false OR r.is_deleted IS NULL)
@@ -1687,7 +1687,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 		    LEFT JOIN rfi_validation rv
 		        ON r.id = rv.rfi_id_fk
 		    WHERE r.status = 'INSPECTION_DONE'
-		      AND (i.test_insite_lab = 'rejected'
+		      AND (i.inspection_status = 'rejected'
 		           OR rv.action = 'rejected')
 		      AND r.assigned_person_userid LIKE CONCAT('%', :userId, '%')
 		      AND (r.is_deleted = false OR r.is_deleted IS NULL)
@@ -1706,7 +1706,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 		    LEFT JOIN rfi_validation rv
 		        ON r.id = rv.rfi_id_fk
 		    WHERE r.status = 'INSPECTION_DONE'
-		      AND (i.test_insite_lab = 'rejected'
+		      AND (i.inspection_status = 'rejected'
 		           OR rv.action = 'rejected')
 		      AND r.dy_hod_user_id = :userId
 		      AND (r.is_deleted = false OR r.is_deleted IS NULL)
@@ -1831,7 +1831,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 		    LEFT JOIN rfi_validation rv
 		        ON r.id = rv.rfi_id_fk
 		    WHERE r.status = 'INSPECTION_DONE'
-		      AND i.test_insite_lab = 'Accepted'
+		      AND i.inspection_status = 'Accepted'
 		      AND (rv.action = 'approved' OR rv.action IS NULL)
 		      AND r.user_id_of_representative = :userId
 		      AND (r.is_deleted = false OR r.is_deleted IS NULL)
@@ -1848,7 +1848,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 		    LEFT JOIN rfi_validation rv
 		        ON r.id = rv.rfi_id_fk
 		    WHERE r.status = 'INSPECTION_DONE'
-		      AND (i.test_insite_lab = 'rejected'
+		      AND (i.inspection_status = 'rejected'
 		           OR rv.action = 'rejected')
 		      AND r.user_id_of_representative = :userId
 		      AND (r.is_deleted = false OR r.is_deleted IS NULL)
@@ -1907,7 +1907,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 		    LEFT JOIN rfi_validation rv
 		        ON r.id = rv.rfi_id_fk
 		    WHERE r.status = 'INSPECTION_DONE'
-		      AND i.test_insite_lab = 'Accepted'
+		      AND i.inspection_status = 'Accepted'
 		      AND (rv.action = 'approved' OR rv.action IS NULL)
 		      AND r.contract_id IN (:contracts)
 		      AND (r.is_deleted = false OR r.is_deleted IS NULL)
@@ -1925,7 +1925,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 		    LEFT JOIN rfi_validation rv
 		        ON r.id = rv.rfi_id_fk
 		    WHERE r.status = 'INSPECTION_DONE'
-		      AND (i.test_insite_lab = 'rejected'
+		      AND (i.inspection_status = 'rejected'
 		           OR rv.action = 'rejected')
 		      AND r.contract_id IN (:contracts)
 		      AND (r.is_deleted = false OR r.is_deleted IS NULL)
@@ -7130,30 +7130,49 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
     
     
     
- // Bulk RFI Submit for rfi no,   
+// // Bulk RFI Submit for rfi no,   
+//    
+//    @Query(value = """
+//    	    SELECT r.id
+//    	    FROM rfi_data r
+//    	    WHERE UPPER(TRIM(r.rfi_required)) = 'NO'
+//    	      AND r.status IN ('AE_INSP_PENDING', 'AE_INSP_ONGOING')
+//    	      AND EXISTS (
+//    	          SELECT 1
+//    	          FROM rfi_inspection_details i
+//    	          WHERE i.rfi_id_fk = r.id
+//    	            AND UPPER(TRIM(i.uploaded_by)) = 'ENGG'
+//    	            AND i.supporting_documents IS NOT NULL
+//    	      )
+//    	      AND EXISTS (
+//    	          SELECT 1
+//    	          FROM measurements m
+//    	          WHERE m.rfi_id_fk = r.id
+//    	            AND m.total_qty IS NOT NULL
+//    	      )
+//    	    ORDER BY r.id
+//    	    LIMIT 15
+//    	    """, nativeQuery = true)
+//    	List<Long> findNoRfiRequiredPendingIds();
     
+    
+ // Bulk RFI Submit for RFI Required = NO
+
     @Query(value = """
-    	    SELECT r.id
-    	    FROM rfi_data r
-    	    WHERE UPPER(TRIM(r.rfi_required)) = 'NO'
-    	      AND r.status IN ('AE_INSP_PENDING', 'AE_INSP_ONGOING')
-    	      AND EXISTS (
-    	          SELECT 1
-    	          FROM rfi_inspection_details i
-    	          WHERE i.rfi_id_fk = r.id
-    	            AND UPPER(TRIM(i.uploaded_by)) = 'ENGG'
-    	            AND i.supporting_documents IS NOT NULL
-    	      )
-    	      AND EXISTS (
-    	          SELECT 1
-    	          FROM measurements m
-    	          WHERE m.rfi_id_fk = r.id
-    	            AND m.total_qty IS NOT NULL
-    	      )
-    	    ORDER BY r.id
-    	    LIMIT 15
-    	    """, nativeQuery = true)
-    	List<Long> findNoRfiRequiredPendingIds();
+        SELECT r.id
+        FROM rfi_data r
+        WHERE UPPER(TRIM(r.rfi_required)) = 'NO'
+          AND r.status IN ('AE_INSP_PENDING', 'AE_INSP_ONGOING')
+          AND EXISTS (
+              SELECT 1
+              FROM measurements m
+              WHERE m.rfi_id_fk = r.id
+                AND m.total_qty IS NOT NULL
+          )
+        ORDER BY r.id
+        LIMIT 20
+        """, nativeQuery = true)
+    List<Long> findNoRfiRequiredPendingIds();
     
     @Modifying
     @Query(value = """
@@ -7193,7 +7212,27 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
     
     
     
-    
+
+			@Query(value = """
+			    SELECT
+			        COALESCE(BOOL_OR(up.can_create), FALSE) AS canCreate,
+			        COALESCE(BOOL_OR(up.can_inspect), FALSE) AS canInspect,
+			        COALESCE(BOOL_OR(up.can_verify), FALSE) AS canVerify,
+			        COALESCE(BOOL_OR(up.can_validate), FALSE) AS canValidate,
+			        COALESCE(BOOL_OR(up.can_view), FALSE) AS canView
+			    FROM user_permissions up
+			    WHERE up.user_id = :userId
+			      AND UPPER(up.module_name) = 'RFI'
+			      AND UPPER(up.permission_type) IN (
+			          'WORK',
+			          'MATERIAL',
+			          'QUALITY'
+			      )
+			    """, nativeQuery = true)
+			RfiCategoryPermissionDto findInspectionPagePermissions(
+			        @Param("userId") String userId
+);
+
     
     
  

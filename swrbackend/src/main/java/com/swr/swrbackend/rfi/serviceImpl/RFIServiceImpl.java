@@ -1022,39 +1022,100 @@ public class RFIServiceImpl implements RFIService {
 
 
 
-	private String getRfiFilterAccessType(
-	        RfiFilterRequestDto request) {
+	// ============================================================
+	// GET ACCESS TYPE USING ALL RFI CATEGORY PERMISSIONS
+	// ============================================================
+
+	private String getRfiFilterAccessType(RfiFilterRequestDto request) {
+
+	    if (request == null
+	            || request.getUserId() == null
+	            || request.getUserId().isBlank()) {
+	        return "NO_ACCESS";
+	    }
+
+	    String userId = request.getUserId().trim();
 
 	    String userRole = request.getUserRole();
 	    String userType = request.getUserType();
 	    String department = request.getDepartment();
 
+	    // Admin access
 	    if ("IT Admin".equalsIgnoreCase(userRole)
 	            || "Super User".equalsIgnoreCase(userRole)
 	            || "Data Admin".equalsIgnoreCase(userRole)) {
-
 	        return "ADMIN";
 	    }
 
-	    if ("DyHOD".equalsIgnoreCase(userType)) {
-	        return "DYHOD";
+	    // Fetch permissions aggregated across all RFI categories
+	    RfiCategoryPermissionDto permissions =
+	            rfiRepository.findInspectionPagePermissions(userId);
+
+	    if (permissions == null) {
+	        return "NO_ACCESS";
 	    }
 
-	    if ("Contractor".equalsIgnoreCase(userRole)) {
+	    boolean canCreate = permissions.isCanCreate();
+	    boolean canInspect = permissions.isCanInspect();
+	    boolean canVerify = permissions.isCanVerify();
+	    boolean canValidate = permissions.isCanValidate();
+	    boolean canView = permissions.isCanView();
+
+	    // No RFI permissions in any category
+	    if (!canCreate
+	            && !canInspect
+	            && !canVerify
+	            && !canValidate
+	            && !canView) {
+	        return "NO_ACCESS";
+	    }
+
+	    // Determine access type from aggregated permissions
+	    if (canCreate) {
 	        return "CONTRACTOR";
 	    }
 
-	    if ("Engg".equalsIgnoreCase(department)) {
-	        return "ENGINEER";
-	    }
-
-	    if ("Regular User".equalsIgnoreCase(userRole)) {
+	    if (canInspect) {
 	        return "REPRESENTATIVE";
 	    }
 
-	    return "CREATED_BY";
+	    if (canVerify) {
+	        return "ENGINEER";
+	    }
+
+	    if (canValidate) {
+	        return "DYHOD";
+	    }
+
+	    // User has view permission only
+	    if (canView) {
+
+	        if ("DyHOD".equalsIgnoreCase(userType)) {
+	            return "DYHOD";
+	        }
+
+	        if ("Contractor".equalsIgnoreCase(userRole)) {
+	            return "CONTRACTOR";
+	        }
+
+	        if ("Engg".equalsIgnoreCase(department)) {
+	            return "ENGINEER";
+	        }
+
+	        if ("Contractor Rep".equalsIgnoreCase(userType)) {
+	            return "REPRESENTATIVE";
+	        }
+
+	        return "CREATED_BY";
+	    }
+
+	    return "NO_ACCESS";
 	}
 
+
+	// ============================================================
+	// CONTRACTS FOR CURRENT USER
+	// ============================================================
 
 	// ============================================================
 	// CONTRACTS FOR CURRENT USER
@@ -1063,15 +1124,16 @@ public class RFIServiceImpl implements RFIService {
 	private List<String> getRfiFilterContracts(
 	        RfiFilterRequestDto request) {
 
-	    String accessType =
-	            getRfiFilterAccessType(request);
+	    String accessType = getRfiFilterAccessType(request);
+
+	    if ("NO_ACCESS".equals(accessType)) {
+	        return Collections.emptyList();
+	    }
 
 	    if ("CONTRACTOR".equals(accessType)) {
 
 	        List<String> contracts =
-	                getAllowedContractsforContractor(
-	                        request.getUserId()
-	                );
+	                getAllowedContractsforContractor(request.getUserId());
 
 	        if (contracts == null || contracts.isEmpty()) {
 	            return Collections.emptyList();
@@ -1080,16 +1142,8 @@ public class RFIServiceImpl implements RFIService {
 	        return contracts;
 	    }
 
-	    /*
-	     * Repository contains:
-	     *
-	     * r.contract_id IN (:contracts)
-	     *
-	     * Therefore never pass an empty list.
-	     */
-	    return Collections.singletonList(
-	            "__NO_CONTRACT__"
-	    );
+	    // Prevent an empty contract list from breaking IN (:contracts)
+	    return Collections.singletonList("__NO_CONTRACT__");
 	}
 
 
@@ -2924,16 +2978,47 @@ public class RFIServiceImpl implements RFIService {
              );
          }
 
-         // ====================================================
-         // ADD P6 ACTIVITY PROGRESS
-         // ====================================================
+      // ====================================================
+      // ADD P6 ACTIVITY PROGRESS
+      // ====================================================
 
-         inspectionRepository.addP6ActivityProgress(
-                 rfi.getDateOfSubmission(),
-                 LocalDateTime.now(),
-                 userId,
-                 rfiId
-         );
+      String structureType = rfi.getStructureType();
+
+      if (structureType != null
+              && ("earthwork".equalsIgnoreCase(structureType.trim())
+                  || "blanketing".equalsIgnoreCase(structureType.trim()))) {
+
+          // Earthwork / Blanketing: use the separate query
+          MeasurementDTO measurement =
+                  measurements != null && !measurements.isEmpty()
+                          ? measurements.get(0)
+                          : null;
+
+          if (measurement == null || measurement.getTotalQty() == null) {
+              throw new IllegalStateException(
+                      "Measurement quantity is missing for RFI ID: "
+                              + rfi.getId()
+              );
+          }
+
+          inspectionRepository.addP6ActivityProgressForEarthWorkORBlanketing(
+                  rfi.getDateOfSubmission(),
+                  measurement.getTotalQty(),
+                  LocalDateTime.now(),
+                  userId,
+                  rfi.getId()
+          );
+
+      } else {
+
+          // Other structure types: use the existing measurements-based query
+          inspectionRepository.addP6ActivityProgress(
+                  rfi.getDateOfSubmission(),
+                  LocalDateTime.now(),
+                  userId,
+                  rfi.getId()
+          );
+      }
 
          // ====================================================
          // SUCCESS
