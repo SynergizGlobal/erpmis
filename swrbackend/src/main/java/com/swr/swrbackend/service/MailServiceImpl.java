@@ -165,6 +165,9 @@ public class MailServiceImpl implements MailService {
 		mail.setPriority(request.getPriority());
 
 		mail.setCreatedAt(LocalDateTime.now());
+		mail.setCorrespondenceLetterNo(
+			    request.getCorrespondenceLetterNo()
+			);
 
 		// =====================================================
 		// SAVE MAIL FIRST
@@ -557,6 +560,9 @@ public class MailServiceImpl implements MailService {
 		mail.setDraft(false);
 		mail.setStatus(MailStatus.SENT);
 		mail.setSentAt(LocalDateTime.now());
+		mail.setCorrespondenceLetterNo(
+			    request.getCorrespondenceLetterNo()
+			);
 
 		// Keep original createdAt.
 		// Do NOT do:
@@ -818,6 +824,9 @@ public class MailServiceImpl implements MailService {
 
 		mail.setDraft(true);
 		mail.setStatus(MailStatus.DRAFT);
+		mail.setCorrespondenceLetterNo(
+			    request.getCorrespondenceLetterNo()
+			);
 
 		// Save main mail first
 		Mail savedMail = mailRepository.save(mail);
@@ -998,6 +1007,9 @@ public class MailServiceImpl implements MailService {
 		mail.setCreatedAt(LocalDateTime.now());
 
 		mail.setSentAt(LocalDateTime.now());
+		mail.setCorrespondenceLetterNo(
+			    request.getCorrespondenceLetterNo()
+			);
 
 		// =====================================================
 		// 3. SAVE MAIL
@@ -1599,6 +1611,9 @@ public class MailServiceImpl implements MailService {
 		mail.setDraft(false);
 		mail.setStatus(MailStatus.SENT);
 		mail.setSentAt(LocalDateTime.now());
+		mail.setCorrespondenceLetterNo(
+			    request.getCorrespondenceLetterNo()
+			);
 
 		mailRepository.save(mail);
 
@@ -1781,6 +1796,9 @@ public class MailServiceImpl implements MailService {
 			dto.setCategory(mail.getCategory());
 
 			dto.setPriority(mail.getPriority());
+			mail.setCorrespondenceLetterNo(
+				    mail.getCorrespondenceLetterNo()
+				);
 
 			dto.setRequiredResponse(mail.getRequiredResponse());
 			dto.setThreadId(mail.getThreadId());
@@ -2477,7 +2495,6 @@ public class MailServiceImpl implements MailService {
 			}
 		}
 
-		throw new RuntimeException("User is not a recipient of this mail");
 	}
 
 	@Override

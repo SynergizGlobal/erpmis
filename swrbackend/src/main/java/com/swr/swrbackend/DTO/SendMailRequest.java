@@ -51,5 +51,7 @@ public class SendMailRequest {
     private Long parentMailId;
 
     private MailAction action = MailAction.NORMAL;
+    
+    private String correspondenceLetterNo;
 }
 

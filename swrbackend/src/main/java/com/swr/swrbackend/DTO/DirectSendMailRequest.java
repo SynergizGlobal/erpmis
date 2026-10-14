@@ -41,5 +41,7 @@ public class DirectSendMailRequest {
 	     */
 	    private List<Long> repositoryDocumentIds;
 	    private List<Long> linkedDocumentIds;
+	    
+	    private String correspondenceLetterNo;
 
 }

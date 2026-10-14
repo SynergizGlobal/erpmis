@@ -1,8 +1,10 @@
 package com.swr.swrbackend.controller;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -31,6 +34,8 @@ import com.swr.swrbackend.DTO.SendMailRequest;
 import com.swr.swrbackend.entity.Mail;
 import com.swr.swrbackend.entity.MailAttachment;
 import com.swr.swrbackend.entity.MailRecipient;
+import com.swr.swrbackend.entity.User;
+import com.swr.swrbackend.repo.LoginRepository;
 import com.swr.swrbackend.repo.MailAttachmentRepository;
 import com.swr.swrbackend.service.MailService;
 import com.swr.swrbackend.DTO.SentMailDTO;
@@ -54,6 +59,9 @@ public class MailController {
 
 	@Autowired
 	private MailAttachmentRepository mailAttachmentRepository;
+	
+	@Autowired
+	private LoginRepository loginRepository;
 
 	// Save Draft
 	@PostMapping(value = "/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -64,14 +72,7 @@ public class MailController {
 
 			String userId = (String) session.getAttribute("userId");
 
-			System.out.println("=================================");
-			System.out.println("SAVE DRAFT");
-			System.out.println("USER ID       : " + userId);
-			System.out.println("FILES NULL    : " + (files == null));
-			System.out.println("FILES COUNT   : " + (files == null ? 0 : files.size()));
-			System.out.println("MAIL DATA     : " + mailDataJson);
-			System.out.println("=================================");
-
+		
 			if (userId == null || userId.trim().isEmpty()) {
 
 				return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User session expired. Please login again.");
@@ -823,4 +824,56 @@ public class MailController {
 	    }
 	}
 	
+
+@GetMapping("/recipients/search")
+public ResponseEntity<?> searchRecipients(
+        @RequestParam("q") String query,
+        HttpSession session) {
+
+    String loggedInUserId = (String) session.getAttribute("userId");
+
+    if (loggedInUserId == null || loggedInUserId.trim().isEmpty()) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body("User session expired. Please login again.");
+    }
+
+    if (query == null || query.trim().length() < 2) {
+        return ResponseEntity.ok(List.of());
+    }
+
+    String searchText = query.trim().toLowerCase();
+
+    List<Map<String, String>> results = loginRepository.findAll()
+            .stream()
+            .filter(user -> {
+                String username = user.getUserName();
+                String email = user.getEmailId();
+
+                return (username != null
+                        && username.toLowerCase().contains(searchText))
+                    || (email != null
+                        && email.toLowerCase().contains(searchText));
+            })
+            // Prevent the same user appearing more than once.
+            .collect(Collectors.toMap(
+                    User::getUserId,
+                    user -> user,
+                    (existing, duplicate) -> existing,
+                    LinkedHashMap::new
+            ))
+            .values()
+            .stream()
+            .limit(10)
+            .map(user -> {
+                Map<String, String> item = new HashMap<>();
+                item.put("userId", user.getUserId());
+                item.put("username", user.getUserName());
+                item.put("emailId", user.getEmailId());
+                return item;
+            })
+            .collect(Collectors.toList());
+
+    return ResponseEntity.ok(results);
+}
+
 }

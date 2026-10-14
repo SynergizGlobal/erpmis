@@ -71,6 +71,10 @@ export default function ComposeMail() {
 	const [newTag, setNewTag] = useState("");
 	const [isEditingDraft, setIsEditingDraft] = useState(false);
 	const [existingAttachments, setExistingAttachments] = useState([]);
+	const [activeRecipientField, setActiveRecipientField] = useState(null);
+	const [recipientQuery, setRecipientQuery] = useState("");
+	const [recipientSuggestions, setRecipientSuggestions] = useState([]);
+	const [recipientLoading, setRecipientLoading] = useState(false);
 
 	const fileInputRef = useRef(null);
 	const localFileInputRef = useRef(null);
@@ -223,7 +227,6 @@ export default function ComposeMail() {
 			];
 		});
 
-		console.log("==============================================");
 	};
 
 	const formatLocalDate = (dateValue) => {
@@ -527,18 +530,18 @@ export default function ComposeMail() {
 	// =====================================================
 
 	const handleChange = (e) => {
-		const {name, value} = e.target;
-		setMailData(prev => ({...prev, [name]: value}));
+		const { name, value } = e.target;
+		setMailData(prev => ({ ...prev, [name]: value }));
 	};
 
 	const handleCorrespondenceChange = (e) => {
 		const value = e.target.value;
-		setMailData(prev => ({...prev, correspondenceLetterNo: value}));
+		setMailData(prev => ({ ...prev, correspondenceLetterNo: value }));
 		setShowCorrespondenceDropdown(true);
 	};
 
 	const selectCorrespondenceNumber = (value) => {
-		setMailData(prev => ({...prev, correspondenceLetterNo: value}));
+		setMailData(prev => ({ ...prev, correspondenceLetterNo: value }));
 		setShowCorrespondenceDropdown(false);
 	};
 
@@ -1300,8 +1303,8 @@ export default function ComposeMail() {
 				setDraftId(newDraftId);
 				draftIdRef.current = newDraftId;
 
-				
-	}
+
+			}
 			// =================================================
 			// EXISTING DRAFT
 			// =================================================
@@ -1329,37 +1332,37 @@ export default function ComposeMail() {
 		}
 	};
 
-/*	useEffect(() => {
-
-		const timer = setTimeout(() => {
-
-			autoSaveDraft();
-
-		}, 1500);
-
-		return () => {
-
-			clearTimeout(timer);
-
-		};
-
-	},
-	 [
-		mailData.to,
-		mailData.cc,
-		mailData.bcc,
-		mailData.subject,
-		mailData.body,
-		mailData.referenceId,
-		mailData.category,
-		mailData.responseDate,
-		mailData.priority,
-		requiredResponse,
-		attachments,
-		repositoryDocumentIds,
-		linkedDocumentIds,
-		selectedTags
-	]);*/
+	/*	useEffect(() => {
+	
+			const timer = setTimeout(() => {
+	
+				autoSaveDraft();
+	
+			}, 1500);
+	
+			return () => {
+	
+				clearTimeout(timer);
+	
+			};
+	
+		},
+		 [
+			mailData.to,
+			mailData.cc,
+			mailData.bcc,
+			mailData.subject,
+			mailData.body,
+			mailData.referenceId,
+			mailData.category,
+			mailData.responseDate,
+			mailData.priority,
+			requiredResponse,
+			attachments,
+			repositoryDocumentIds,
+			linkedDocumentIds,
+			selectedTags
+		]);*/
 	// =====================================================
 	// SEND MAIL
 	// =====================================================
@@ -1717,6 +1720,112 @@ export default function ComposeMail() {
 			setSavingDraft(false);
 		}
 	};
+
+	useEffect(() => {
+		if (!activeRecipientField || recipientQuery.trim().length < 2) {
+			setRecipientSuggestions([]);
+			setRecipientLoading(false);
+			return;
+		}
+
+		let cancelled = false;
+
+		const timer = setTimeout(async () => {
+			try {
+				setRecipientLoading(true);
+
+				const response = await fetch(
+					`${API_BASE_URL}/api/mail/recipients/search?q=${encodeURIComponent(
+						recipientQuery.trim()
+					)}`,
+					{
+						method: "GET",
+						credentials: "include",
+						headers: {
+							Accept: "application/json",
+						},
+					}
+				);
+
+				if (!response.ok) {
+					throw new Error("Failed to search recipients");
+				}
+
+				const data = await response.json();
+
+				if (!cancelled) {
+					setRecipientSuggestions(
+						Array.isArray(data) ? data : []
+					);
+				}
+			} catch (error) {
+				if (!cancelled) {
+					console.error("Recipient search error:", error);
+					setRecipientSuggestions([]);
+				}
+			} finally {
+				if (!cancelled) {
+					setRecipientLoading(false);
+				}
+			}
+		}, 250);
+
+		return () => {
+			cancelled = true;
+			clearTimeout(timer);
+		};
+	}, [recipientQuery, activeRecipientField]);
+
+	const handleRecipientChange = (e) => {
+		const { name, value } = e.target;
+
+		setMailData((prev) => ({
+			...prev,
+			[name]: value,
+		}));
+
+		setActiveRecipientField(name);
+
+		// Search only the part currently being typed,
+		// after the last comma.
+		const parts = value.split(",");
+		setRecipientQuery(parts[parts.length - 1].trim());
+	};
+
+	const selectRecipient = (field, user) => {
+		const email = (user.emailId || "").trim();
+
+		if (!email) return;
+
+		setMailData((prev) => {
+			const parts = (prev[field] || "").split(",");
+			parts[parts.length - 1] = email;
+
+			const uniqueEmails = [];
+			const seen = new Set();
+
+			parts.forEach((part) => {
+				const address = part.trim();
+
+				if (
+					address &&
+					!seen.has(address.toLowerCase())
+				) {
+					seen.add(address.toLowerCase());
+					uniqueEmails.push(address);
+				}
+			});
+
+			return {
+				...prev,
+				[field]: uniqueEmails.join(", ") + ", ",
+			};
+		});
+
+		setRecipientQuery("");
+		setRecipientSuggestions([]);
+		setActiveRecipientField(field);
+	};
 	// =====================================================
 	// PREVIEW
 	// =====================================================
@@ -1786,106 +1895,211 @@ export default function ComposeMail() {
 				</div>
 			</div>
 
+
 			{/* =================================================
-                BASIC MAIL FIELDS
-            ================================================= */}
+    BASIC MAIL FIELDS
+================================================= */}
 
 			<div className={styles.formGrid}>
 
 				{/* TO */}
-
-				<div
-					className={
-						styles.formField
-					}
-				>
-
+				<div className={styles.formField}>
 					<label>
 						To <span>*</span>
 					</label>
 
-					<input
-						type="text"
-						name="to"
-						placeholder={
-							"Enter email addresses separated by comma..."
-						}
-						value={
-							mailData.to
-						}
-						onChange={
-							handleChange
-						}
-					/>
+					<div className={styles.recipientInputWrapper}>
+						<input
+							type="text"
+							name="to"
+							placeholder="Enter name or email address..."
+							value={mailData.to}
+							onChange={handleRecipientChange}
+							onFocus={() => {
+								setActiveRecipientField("to");
+								const parts = (mailData.to || "").split(",");
+								setRecipientQuery(parts[parts.length - 1].trim());
+							}}
+							autoComplete="off"
+						/>
+
+						{activeRecipientField === "to" &&
+							recipientQuery.trim().length >= 2 && (
+								<div className={styles.recipientSuggestions}>
+									{recipientLoading && (
+										<div className={styles.recipientSuggestionEmpty}>
+											Searching users...
+										</div>
+									)}
+
+									{!recipientLoading &&
+										recipientSuggestions.length === 0 && (
+											<div className={styles.recipientSuggestionEmpty}>
+												No matching users found
+											</div>
+										)}
+
+									{!recipientLoading &&
+										recipientSuggestions.map((user) => (
+											<button
+												type="button"
+												key={user.userId || user.emailId}
+												className={styles.recipientSuggestion}
+												onMouseDown={(e) => e.preventDefault()}
+												onClick={() => selectRecipient("to", user)}
+											>
+												<span className={styles.recipientAvatar}>
+													{(user.username || user.userId || "U")
+														.charAt(0)
+														.toUpperCase()}
+												</span>
+
+												<span className={styles.recipientDetails}>
+													<strong>{user.username || "Unknown user"}</strong>
+													<small>{user.userId}</small>
+													<small>{user.emailId}</small>
+												</span>
+											</button>
+										))}
+								</div>
+							)}
+					</div>
 
 					<small>
-						Example:
-						user1@gmail.com,
-						user2@gmail.com
+						Example: user1@gmail.com, user2@gmail.com
 					</small>
-
 				</div>
 
 				{/* CC */}
-
-				<div
-					className={
-						styles.formField
-					}
-				>
-
+				<div className={styles.formField}>
 					<label>CC</label>
 
-					<input
-						type="text"
-						name="cc"
-						placeholder={
-							"Enter CC email addresses..."
-						}
-						value={
-							mailData.cc
-						}
-						onChange={
-							handleChange
-						}
-					/>
+					<div className={styles.recipientInputWrapper}>
+						<input
+							type="text"
+							name="cc"
+							placeholder="Enter CC name or email address..."
+							value={mailData.cc}
+							onChange={handleRecipientChange}
+							onFocus={() => {
+								setActiveRecipientField("cc");
+								const parts = (mailData.cc || "").split(",");
+								setRecipientQuery(parts[parts.length - 1].trim());
+							}}
+							autoComplete="off"
+						/>
 
+						{activeRecipientField === "cc" &&
+							recipientQuery.trim().length >= 2 && (
+								<div className={styles.recipientSuggestions}>
+									{recipientLoading && (
+										<div className={styles.recipientSuggestionEmpty}>
+											Searching users...
+										</div>
+									)}
+
+									{!recipientLoading &&
+										recipientSuggestions.length === 0 && (
+											<div className={styles.recipientSuggestionEmpty}>
+												No matching users found
+											</div>
+										)}
+
+									{!recipientLoading &&
+										recipientSuggestions.map((user) => (
+											<button
+												type="button"
+												key={user.userId || user.emailId}
+												className={styles.recipientSuggestion}
+												onMouseDown={(e) => e.preventDefault()}
+												onClick={() => selectRecipient("cc", user)}
+											>
+												<span className={styles.recipientAvatar}>
+													{(user.username || user.userId || "U")
+														.charAt(0)
+														.toUpperCase()}
+												</span>
+
+												<span className={styles.recipientDetails}>
+													<strong>
+														{user.username || user.userId}
+													</strong>
+													<small>{user.userId}</small>
+													<small>{user.emailId}</small>
+												</span>
+											</button>
+										))}
+								</div>
+							)}
+					</div>
 				</div>
 
 				{/* BCC */}
-
-				<div
-					className={
-						styles.formField
-					}
-				>
-
+				<div className={styles.formField}>
 					<label>BCC</label>
 
-					<input
-						type="text"
-						name="bcc"
-						placeholder={
-							"Enter BCC email addresses..."
-						}
-						value={
-							mailData.bcc
-						}
-						onChange={
-							handleChange
-						}
-					/>
+					<div className={styles.recipientInputWrapper}>
+						<input
+							type="text"
+							name="bcc"
+							placeholder="Enter BCC name or email address..."
+							value={mailData.bcc}
+							onChange={handleRecipientChange}
+							onFocus={() => {
+								setActiveRecipientField("bcc");
+								const parts = (mailData.bcc || "").split(",");
+								setRecipientQuery(parts[parts.length - 1].trim());
+							}}
+							autoComplete="off"
+						/>
 
+						{activeRecipientField === "bcc" &&
+							recipientQuery.trim().length >= 2 && (
+								<div className={styles.recipientSuggestions}>
+									{recipientLoading && (
+										<div className={styles.recipientSuggestionEmpty}>
+											Searching users...
+										</div>
+									)}
+
+									{!recipientLoading &&
+										recipientSuggestions.length === 0 && (
+											<div className={styles.recipientSuggestionEmpty}>
+												No matching users found
+											</div>
+										)}
+
+									{!recipientLoading &&
+										recipientSuggestions.map((user) => (
+											<button
+												type="button"
+												key={user.userId || user.emailId}
+												className={styles.recipientSuggestion}
+												onMouseDown={(e) => e.preventDefault()}
+												onClick={() => selectRecipient("bcc", user)}
+											>
+												<span className={styles.recipientAvatar}>
+													{(user.username || user.userId || "U")
+														.charAt(0)
+														.toUpperCase()}
+												</span>
+
+												<span className={styles.recipientDetails}>
+													<strong>
+														{user.username || user.userId}
+													</strong>
+													<small>{user.userId}</small>
+													<small>{user.emailId}</small>
+												</span>
+											</button>
+										))}
+								</div>
+							)}
+					</div>
 				</div>
 
 				{/* SUBJECT */}
-
-				<div
-					className={
-						styles.formField
-					}
-				>
-
+				<div className={styles.formField}>
 					<label>
 						Subject <span>*</span>
 					</label>
@@ -1893,20 +2107,15 @@ export default function ComposeMail() {
 					<input
 						type="text"
 						name="subject"
-						placeholder={
-							"Enter subject..."
-						}
-						value={
-							mailData.subject
-						}
-						onChange={
-							handleChange
-						}
+						placeholder="Enter subject..."
+						value={mailData.subject}
+						onChange={handleChange}
 					/>
-
 				</div>
 
 			</div>
+
+
 
 			<div className={styles.formGrid}>
 				{/* REFERENCE */}
@@ -1915,7 +2124,7 @@ export default function ComposeMail() {
 					<span>Reference / Mail ID (Auto)</span>
 					<strong>{mailData.referenceId}</strong>
 				</div>
-				
+
 				{/* correspondance letter no */}
 
 				<div className={styles.optionCard}>
@@ -1992,7 +2201,7 @@ export default function ComposeMail() {
 
 			</div>
 
-			
+
 
 			{/* =================================================
                 OPTIONS

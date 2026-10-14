@@ -190,46 +190,44 @@ export default function SentMail() {
 	// =====================================================
 
 	const getSenderEmail = (mail) => {
-		if (!mail) {
-			return "";
-		}
+    if (!mail) return "";
 
-		const possibleValues = [
-			mail.senderEmail,
-			mail.emailId,
-			mail.from,
-			mail.fromEmail,
-			mail.sender,
-			mail.senderEmailId,
-		];
+    const possibleValues = [
+        mail.senderEmail,
+        mail.emailId,
+        mail.fromEmail,
+        mail.from,
+        mail.sender,
+        mail.senderEmailId,
+    ];
 
-		for (const value of possibleValues) {
-			if (!value) {
-				continue;
-			}
+    for (const value of possibleValues) {
+        if (typeof value === "string" && value.trim()) {
+            // Handle "Name <email@example.com>" as well as plain email.
+            const match = value.match(
+                /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i
+            );
 
-			if (typeof value === "string") {
-				if (value.includes("@")) {
-					return value.trim();
-				}
-			}
+            if (match) {
+                return match[0].trim();
+            }
+        }
 
-			if (typeof value === "object") {
-				const email =
-					value.emailId ||
-					value.email ||
-					value.address ||
-					value.userEmail;
+        if (value && typeof value === "object") {
+            const email =
+                value.senderEmail ||
+                value.emailId ||
+                value.email ||
+                value.address;
 
-				if (email) {
-					return String(email).trim();
-				}
-			}
-		}
+            if (email) {
+                return String(email).trim();
+            }
+        }
+    }
 
-		return "";
-	};
-
+    return "";
+};
 	// =====================================================
 	// PREPARE QUOTED MAIL
 	// =====================================================
@@ -1265,8 +1263,7 @@ export default function SentMail() {
 					const senderEmail =
 						getSenderEmail(mailObject) ||
 						getSenderEmail(mail) ||
-						"";
-
+						getLoggedInEmail();
 					// -----------------------------------------
 					// SUBJECT
 					// -----------------------------------------
@@ -1888,160 +1885,235 @@ export default function SentMail() {
 	// OPEN MAIL / THREAD
 	// =====================================================
 
-	const openMail = async (mail) => {
-		if (!mail) {
-			return;
-		}
+const openMail = async (mail) => {
+    try {
+        if (!mail) {
+            console.error("No mail selected");
+            return;
+        }
 
-		const mailId =
-			mail?.id ??
-			mail?.mailId ??
-			mail?.mailID ??
-			mail?.mail_id;
+        const mailId = mail.id || mail.mailId;
 
-		if (!mailId) {
-			alert("Mail ID is missing.");
-			return;
-		}
+        if (!mailId) {
+            console.error("Mail ID is missing:", mail);
+            return;
+        }
 
-		try {
-			setLoading(true);
+        console.log("Opening mail ID:", mailId);
 
-			const response = await fetch(
-				`${API_BASE_URL}/api/mail/${mailId}`,
-				{
-					method: "GET",
-					credentials: "include",
-					headers: {
-						Accept: "application/json",
-					},
-				}
-			);
+        const response = await fetch(
+            `${API_BASE_URL}/api/mail/${mailId}`,
+            {
+                method: "GET",
+                credentials: "include",
+                headers: {
+                    Accept: "application/json",
+                },
+            }
+        );
 
-			const responseText = await response.text();
+        if (!response.ok) {
+            const errorText = await response.text();
 
-			if (!response.ok) {
-				throw new Error(
-					responseText ||
-					`Failed to load mail details (${response.status})`
-				);
-			}
+            throw new Error(
+                `Failed to fetch mail details. Status: ${response.status}. ${errorText}`
+            );
+        }
 
-			const fullMail = JSON.parse(responseText);
+        const fullMail = await response.json();
 
-			console.log("SENT MAIL FULL DETAILS:", fullMail);
+        console.log("Full mail API response:", fullMail);
 
-			/*
-			 * GET /api/mail/{mailId} returns MailDetailsDTO.
-			 *
-			 * Keep the summary mail values as fallback,
-			 * but use the detailed response for everything else.
-			 */
-			const completeMail = {
-				...mail,
-				...fullMail,
+        // Find the corresponding mail from the sent-mail list.
+        const listMail =
+            (mails || []).find(
+                (item) =>
+                    String(item.id || item.mailId) === String(mailId)
+            ) || mail;
 
-				id: fullMail.id || mailId,
-				mailId: fullMail.id || mailId,
+        // Normalize sender email.
+        const resolveSenderEmail = (message, fallbackMail = null) => {
+            const sender =
+                getSenderEmail(message) ||
+                getSenderEmail(fallbackMail) ||
+                "";
 
-				from:
-					fullMail.senderEmail ||
-					fullMail.emailId ||
-					fullMail.sender ||
-					fullMail.senderId ||
-					mail.from ||
-					"",
+            return sender.trim();
+        };
 
-				senderEmail:
-					fullMail.senderEmail ||
-					fullMail.emailId ||
-					fullMail.sender ||
-					mail.senderEmail ||
-					"",
+        // Normalize thread messages.
+        let normalizedMessages = [];
 
-				to: Array.isArray(fullMail.to)
-					? fullMail.to
-					: [],
+        if (
+            Array.isArray(fullMail.messages) &&
+            fullMail.messages.length > 0
+        ) {
+            normalizedMessages = fullMail.messages.map((message) => {
+                const messageId =
+                    message.id || message.mailId;
 
-				cc: Array.isArray(fullMail.cc)
-					? fullMail.cc
-					: [],
+                // Find matching message from the sent-mail list/thread.
+                const matchingListMessage = (
+                    listMail.messages || []
+                ).find(
+                    (item) =>
+                        String(item.id || item.mailId) ===
+                        String(messageId)
+                );
 
-				bcc: Array.isArray(fullMail.bcc)
-					? fullMail.bcc
-					: [],
+                const senderEmail =
+                    resolveSenderEmail(message, matchingListMessage) ||
+                    resolveSenderEmail(message, listMail);
 
-				tags: Array.isArray(fullMail.tags)
-					? fullMail.tags.map((tag) =>
-						String(tag).startsWith("#")
-							? String(tag).substring(1)
-							: String(tag)
-					)
-					: [],
+                return {
+                    ...(matchingListMessage || {}),
+                    ...message,
+                    id: message.id || message.mailId,
+                    mailId: message.mailId || message.id,
+                    senderEmail,
+                    from: senderEmail,
+                };
+            });
+        } else if (
+            Array.isArray(listMail.messages) &&
+            listMail.messages.length > 0
+        ) {
+            normalizedMessages = listMail.messages.map((message) => {
+                const senderEmail =
+                    resolveSenderEmail(message, fullMail) ||
+                    resolveSenderEmail(message, listMail);
 
-				attachments: Array.isArray(fullMail.attachments)
-					? fullMail.attachments
-					: [],
+                return {
+                    ...message,
+                    senderEmail,
+                    from: senderEmail,
+                };
+            });
+        } else {
+            const senderEmail =
+                resolveSenderEmail(fullMail, listMail) ||
+                resolveSenderEmail(listMail);
 
-				repositoryDocuments:
-					Array.isArray(fullMail.repositoryDocuments)
-						? fullMail.repositoryDocuments
-						: [],
+            normalizedMessages = [
+                {
+                    ...listMail,
+                    ...fullMail,
+                    id: fullMail.id || fullMail.mailId || mailId,
+                    mailId: fullMail.mailId || fullMail.id || mailId,
+                    senderEmail,
+                    from: senderEmail,
+                },
+            ];
+        }
 
-				linkedDocuments:
-					Array.isArray(fullMail.linkedDocuments)
-						? fullMail.linkedDocuments
-						: [],
+        // Normalize the selected mail and its thread.
+        const completeMail = {
+            ...listMail,
+            ...fullMail,
 
-				requiredResponse:
-					fullMail.requiredResponse ?? false,
+            id: fullMail.id || fullMail.mailId || mailId,
+            mailId: fullMail.mailId || fullMail.id || mailId,
 
-				responseDate:
-					fullMail.targetResponseDate ||
-					fullMail.responseDate ||
-					null,
+            senderEmail:
+                resolveSenderEmail(fullMail, listMail) ||
+                resolveSenderEmail(listMail),
 
-				priority:
-					fullMail.priority ||
-					mail.priority ||
-					"NORMAL",
+            from:
+                resolveSenderEmail(fullMail, listMail) ||
+                resolveSenderEmail(listMail),
 
-				referenceId:
-					fullMail.referenceId ||
-					mail.referenceId ||
-					"",
+            to: Array.isArray(fullMail.to)
+                ? fullMail.to
+                : listMail.to || [],
 
-				category:
-					fullMail.category ||
-					mail.category ||
-					"",
+            cc: Array.isArray(fullMail.cc)
+                ? fullMail.cc
+                : listMail.cc || [],
 
-				messages:
-					Array.isArray(fullMail.messages) &&
-						fullMail.messages.length > 0
-						? fullMail.messages
-						: [fullMail],
-			};
+            bcc: Array.isArray(fullMail.bcc)
+                ? fullMail.bcc
+                : listMail.bcc || [],
 
-			setSelectedMail(completeMail);
-			setShowPreview(true);
+            attachments: Array.isArray(fullMail.attachments)
+                ? fullMail.attachments
+                : listMail.attachments || [],
 
-			closeActionComposer();
+            repositoryDocuments: Array.isArray(
+                fullMail.repositoryDocuments
+            )
+                ? fullMail.repositoryDocuments
+                : listMail.repositoryDocuments || [],
 
-		} catch (error) {
-			console.error(
-				"Failed to open sent mail:",
-				error
-			);
+            linkedDocuments: Array.isArray(fullMail.linkedDocuments)
+                ? fullMail.linkedDocuments
+                : listMail.linkedDocuments || [],
 
-			alert(
-				error?.message ||
-				"Failed to load sent mail details."
-			);
-		} finally {
-			setLoading(false);
-		}
-	};
+            tags: Array.isArray(fullMail.tags)
+                ? fullMail.tags
+                : listMail.tags || [],
+
+            threadId:
+                fullMail.threadId ??
+                listMail.threadId ??
+                fullMail.id ??
+                mailId,
+
+            parentMailId:
+                fullMail.parentMailId ??
+                listMail.parentMailId ??
+                null,
+
+            requiredResponse:
+                fullMail.requiredResponse ??
+                listMail.requiredResponse ??
+                false,
+
+            responseDate:
+                fullMail.targetResponseDate ??
+                fullMail.responseDate ??
+                listMail.targetResponseDate ??
+                listMail.responseDate ??
+                null,
+
+            priority:
+                fullMail.priority ||
+                listMail.priority ||
+                "NORMAL",
+
+            referenceId:
+                fullMail.referenceId ||
+                listMail.referenceId ||
+                "",
+
+            category:
+                fullMail.category ||
+                listMail.category ||
+                "",
+
+            messages: normalizedMessages,
+        };
+
+        console.log("Complete selected mail:", completeMail);
+
+        console.log(
+            "Thread sender emails:",
+            completeMail.messages.map((message) => ({
+                id: message.id,
+                senderEmail: message.senderEmail,
+                from: message.from,
+            }))
+        );
+
+        setSelectedMail(completeMail);
+        setShowPreview(true);
+
+        if (typeof closeActionComposer === "function") {
+            closeActionComposer();
+        }
+    } catch (error) {
+        console.error("Error opening sent mail:", error);
+    }
+};
 
 	const openAttachment = async (file) => {
 		const attachmentId =
@@ -2621,7 +2693,7 @@ export default function SentMail() {
 								return (
 									<tr key={thread.threadId || thread.id}
 										onClick={() => openMail(thread)}
-										style={{cursor: "pointer"}}
+										style={{ cursor: "pointer" }}
 									>
 
 										{/* TO */}
@@ -2633,13 +2705,13 @@ export default function SentMail() {
 											<div className={styles.subjectCell}>
 												<span>{thread.subject || "(No Subject)"}</span>
 												{thread.messageCount > 1 && (
-														<span style={{fontSize: "11px",opacity: 0.65}}>
-															({thread.messageCount
-															}{" "}
-															messages)
-														</span>
+													<span style={{ fontSize: "11px", opacity: 0.65 }}>
+														({thread.messageCount
+														}{" "}
+														messages)
+													</span>
 
-													)}
+												)}
 
 												{hasAttachment && (
 													<Paperclip
@@ -3267,8 +3339,8 @@ export default function SentMail() {
 									);
 								}
 							)}
-							
-							
+
+
 
 
 							{/* =====================================================
@@ -3356,24 +3428,6 @@ export default function SentMail() {
 										}
 										placeholder="Write your message..."
 									/>
-
-
-									{quotedBody && (
-										<div className={styles.quotedMail}>
-
-											<div className={styles.quotedHeader}>
-												On {quotedDate}, {quotedSender} wrote:
-											</div>
-
-											<div
-												className={styles.quotedContent}
-												dangerouslySetInnerHTML={{
-													__html: quotedBody
-												}}
-											/>
-
-										</div>
-									)}
 
 
 									<div className={styles.composerFooter}>

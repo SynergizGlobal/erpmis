@@ -124,6 +124,9 @@ public class ReactForwardController {
         "/general-status",
         "/execution-status",
         "/execution-status/**",
+        
+        "/executionStatus",
+        "/executionStatus/**",
 
         "/add-execution-status",
         "/add-execution-status/**",

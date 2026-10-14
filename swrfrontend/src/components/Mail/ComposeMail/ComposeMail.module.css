@@ -390,6 +390,78 @@
 }
 
 
+.recipientInputWrapper {
+    position: relative;
+    width: 100%;
+}
+
+.recipientSuggestions {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    max-height: 260px;
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid #d9dee7;
+    border-radius: 8px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
+
+.recipientSuggestion {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 12px;
+    border: 0;
+    background: #fff;
+    text-align: left;
+    cursor: pointer;
+}
+
+.recipientSuggestion:hover {
+    background: #f1f5f9;
+}
+
+.recipientAvatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: #e2e8f0;
+    color: #334155;
+    font-weight: 600;
+}
+
+.recipientDetails {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.recipientDetails strong {
+    color: #1f2937;
+    font-size: 13px;
+}
+
+.recipientDetails small {
+    color: #64748b;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.recipientSuggestionEmpty {
+    padding: 14px;
+    color: #64748b;
+    font-size: 13px;
+}
+
 /* ===========================
    ATTACHMENT LIST
 =========================== */

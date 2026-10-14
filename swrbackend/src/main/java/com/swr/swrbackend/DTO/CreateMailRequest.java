@@ -42,5 +42,7 @@ public class CreateMailRequest {
 	private List<Long> repositoryDocumentIds = new ArrayList<>();
 
 	private List<Long> linkedDocumentIds = new ArrayList<>();
+	
+	private String correspondenceLetterNo;
 
 }

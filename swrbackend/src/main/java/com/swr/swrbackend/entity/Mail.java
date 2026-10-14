@@ -89,6 +89,9 @@ public class Mail {
     
     @Column(name = "thread_id")
     private Long threadId;
+    
+    @Column(name = "correspondence_letter_no", length = 150)
+    private String correspondenceLetterNo;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "mail_action", length = 20)
