@@ -23,4 +23,8 @@ public interface UserService {
 
 	 List<User> getWorkInspectionRepresentatives();
 
+	 List<User> getMaterialInspectionRepresentatives();
+
+	 List<User> getQualityOrSafetyInspectionRepresentatives();
+
 }

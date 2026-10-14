@@ -196,6 +196,18 @@ public class UserServiceImpl implements UserService{
 			// TODO Auto-generated method stub
 			return userRepository.findWorkInspectionRepresentatives();
 		}
+		
+		@Override
+		public List<User> getMaterialInspectionRepresentatives() {
+			// TODO Auto-generated method stub
+			return userRepository.findMaterialInspectionRepresentatives();
+		}
+		
+		@Override
+		public List<User> getQualityOrSafetyInspectionRepresentatives() {
+			// TODO Auto-generated method stub
+			return userRepository.findQualityOrSafetyInspectionRepresentatives();
+		}
 	    
 //	    @Override
 //		public Optional<User> findById(String userId) {

@@ -5,13 +5,7 @@ import { API_BASE_URL } from "../../../config";
 import api from "../../../api/axiosInstance";
 
 
-// rfi_enclosure_master columns: id, action, encloser_name, check_list_title,
-// rfi_category. Chip label prefers check_list_title, falls back to
-// encloser_name (check_list_title is NULL for every current row in that
-// table, per the master data sample).
-// Contractor-rep API responses have been observed with several different
-// key names depending on backend/version -- same tolerant lookup used on
-// the Work RFI page.
+
 function getRepId(r) {
     const id = r.userId ?? r.user_id ?? r.id ?? r.repId ?? r.rep_id ??
         r.representativeId ?? r.representative_id ?? r.contractorRepresentativeId;
@@ -68,9 +62,7 @@ function getMinInspectionDate(typeOfRfi) {
     return `${yyyy}-${mm}-${dd}`;
 }
 
-// inspection_sub_category rows -- ASSUMPTION: subCategoryId/subCategoryName
-// are the real column names (only item_id_fk/category_id_fk were confirmed).
-// Tolerant fallbacks included in case the real names differ slightly.
+
 function getMaterialId(m) {
     const id = m.subCategoryId ?? m.sub_category_id ?? m.id;
     return id === undefined || id === null ? "" : String(id);
@@ -164,21 +156,16 @@ export default function CreateMaterialRfi() {
 
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
-    // Following the same convention confirmed for Work RFI
-    // (/swrpmis/rfi/work?workrfiid=X) -- adjust if this page's real route
-    // uses a different param name.
+
     const editingRfiId = searchParams.get("materialrfiid");
     const [isEditMode] = useState(!!editingRfiId);
 
     const [projects, setProjects] = useState([]);
     const [contracts, setContracts] = useState([]);
     const [items, setItems] = useState([]);
-    const [inspectionTypes, setInspectionTypes] = useState([]);
     const [contractorReps, setContractorReps] = useState([]);
 
-    // Materials for the selected Item (inspection_sub_category, filtered to
-    // the "Materials check" category) -- a multi-select, driving the table
-    // below (one row per selected material).
+
     const [materialOptions, setMaterialOptions] = useState([]);
     const [selectedMaterials, setSelectedMaterials] = useState([]);
     const [materialRows, setMaterialRows] = useState([]);
@@ -194,10 +181,7 @@ export default function CreateMaterialRfi() {
 
     const [locatingUser, setLocatingUser] = useState(false);
 
-    // NOTE: dateOfSubmission added to initial state (defaults to today) --
-    // previously missing here, so the disabled input's value was never
-    // actually part of `form`, and it silently dropped out of the payload
-    // on save.
+
     const [form, setForm] = useState({
         project: "",
         contract: "",
@@ -243,7 +227,6 @@ export default function CreateMaterialRfi() {
         ])
             .then(([itms, insTypes]) => {
                 setItems(Array.isArray(itms) ? itms : []);
-                setInspectionTypes(Array.isArray(insTypes) ? insTypes : []);
             })
             .catch(err => {
                 console.error("Error loading Material RFI dropdown data:", err);
@@ -338,7 +321,7 @@ export default function CreateMaterialRfi() {
 
     // Contractor representatives, same endpoint/pattern as Work RFI.
     useEffect(() => {
-        api.get(`${API_BASE_URL}/api/work-representatives`, { withCredentials: true })
+        api.get(`${API_BASE_URL}/api/material-representatives`, { withCredentials: true })
             .then(res => {
                 const list = Array.isArray(res.data) ? res.data : (res.data?.data || []);
                 setContractorReps(list);
@@ -386,7 +369,17 @@ export default function CreateMaterialRfi() {
                 const enclosureIds = (rfi.enclosuresList
                     ?? (rfi.enclosures ? rfi.enclosures.split(",") : [])).map(String);
 
-                // materials_rfi child rows only carry a numeric material id
+                // The DTO's materialIds field is the selected-material ID list,
+                // just like rfiDescriptionList is the selected-description ID list.
+                // Support either a JSON array or a comma-separated value in edit responses.
+                const materialIdsFromDto = Array.isArray(rfi.materialIds)
+                    ? rfi.materialIds.map(String)
+                    : typeof rfi.materialIds === "string"
+                        ? rfi.materialIds.split(",").map(id => id.trim()).filter(Boolean)
+                        : [];
+
+                // Keep compatibility with existing records/responses where materialIds
+                // is not returned yet: derive selected IDs from materialsRfiList.
                 // + inspectionQuantity (no unit column exists on that table,
                 // and no item association -- so unit can't be restored, and
                 // the material's real name can't be resolved until
@@ -396,16 +389,28 @@ export default function CreateMaterialRfi() {
                 // real name once materialOptions loads, while preserving
                 // the quantity set here.
                 const savedMaterials = Array.isArray(rfi.materialsRfiList) ? rfi.materialsRfiList : [];
-                const materialIds = savedMaterials.map(m => String(m.materialName));
-                setSelectedMaterials(materialIds);
+                const childMaterialIds = savedMaterials.map(m => String(m.materialName));
+                const selectedMaterialIds = materialIdsFromDto.length > 0
+                    ? materialIdsFromDto
+                    : childMaterialIds;
+
+                setSelectedMaterials(selectedMaterialIds);
+                const savedRowsByMaterialId = Object.fromEntries(
+                    savedMaterials.map(m => [String(m.materialName), m])
+                );
                 setMaterialRows(
-                    savedMaterials.map(m => ({
-                        id: String(m.materialName),
-                        materialName: `Material #${m.materialName}`,
-                        quantity: m.inspectionQuantity !== null && m.inspectionQuantity !== undefined
-                            ? String(m.inspectionQuantity) : "",
-                        unit: "",
-                    }))
+                    selectedMaterialIds.map(materialId => {
+                        const saved = savedRowsByMaterialId[materialId];
+                        return {
+                            id: materialId,
+                            materialName: saved
+                                ? `Material #${saved.materialName}`
+                                : `Material #${materialId}`,
+                            quantity: saved?.inspectionQuantity !== null && saved?.inspectionQuantity !== undefined
+                                ? String(saved.inspectionQuantity) : "",
+                            unit: "",
+                        };
+                    })
                 );
 
                 setForm(prev => ({
@@ -415,8 +420,8 @@ export default function CreateMaterialRfi() {
                     item: rfi.item ?? "",
                     batchNo: rfi.batchLotNo ?? "",
                     location: rfi.location ?? "",
-					action: "", 
-                    typeOfRfi: rfi.typeOfRfi ?? "",
+					action: rfi.action ?? "Create",
+					typeOfRfi: rfi.typeOfRFI ?? "",
                     inspectionDate: rfi.dateOfInspection ?? "",
                     inspectionTime: rfi.timeOfInspection ?? "",
                     contractorRepresentative: rfi.userIdOfRepresentative ?? "",
@@ -547,10 +552,7 @@ export default function CreateMaterialRfi() {
         );
     };
 
-    const handleLocationBlur = () => {
-        // Standard blur -- the value is already committed via onChange.
-        // Placeholder for future validation if a specific format is required.
-    };
+
 
     const resetForm = () => {
         setForm({
@@ -644,25 +646,21 @@ export default function CreateMaterialRfi() {
             alert("Please enter a Description.");
             return;
         }
-        const missingQty = materialRows.find(row => !row.quantity || String(row.quantity).trim() === "");
-        if (missingQty) {
-            alert(`Please enter Inspection Quantity for "${missingQty.materialName}".`);
-            return;
         }
-
-        }
+		
+		
+		const missingQty = materialRows.find(row => !row.quantity || String(row.quantity).trim() === "");
+		if (missingQty) {
+		    alert(`Please enter Inspection Quantity for "${missingQty.materialName}".`);
+		    return;
+		}
 
         const payload = {
             ...form,
-            // RFI_DTO's fields are named dateOfInspection/timeOfInspection
-            // (matching Work RFI's form field names), but this form's own
-            // state uses inspectionDate/inspectionTime -- add the correctly
-            // named keys explicitly so Jackson actually binds them, instead
-            // of silently dropping the mismatched ones via
-            // @JsonIgnoreProperties(ignoreUnknown = true).
             dateOfInspection: form.inspectionDate,
             timeOfInspection: form.inspectionTime,
             materials: materialRows,
+            materialIds: selectedMaterials,
             rfiDescriptions: selectedRfiDescriptions,
             enclosures: selectedEnclosures,
         };
@@ -762,59 +760,78 @@ export default function CreateMaterialRfi() {
                         </select>
                     </div>
 
-                    <div className="form-field">
-                        <label>Item<span className={styles.required}>*</span></label>
-                        <select
-                            name="item"
-                            value={form.item}
-                            onChange={handleChange}
-                            disabled={loadingOptions || isEditMode}
-                        >
-                            <option value="">Select</option>
-                            {items.map(it => (
-                                <option key={it.itemId ?? it.item_id} value={it.itemId ?? it.item_id}>
-                                    {it.itemName ?? it.item_name} {it.itemCode ? `(${it.itemCode})` : ""}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-
-                    <div className="form-field">
-                        <label>Material<span className={styles.required}>*</span></label>
-                        <TagMultiSelect
-                            options={materialOptions.map(m => ({
-                                key: getMaterialId(m),
-                                label: getMaterialLabel(m),
-                            }))}
-                            selectedKeys={selectedMaterials}
-                            onToggle={handleMaterialToggle}
-                            onClearAll={clearAllMaterials}
-                            placeholder="Select material(s)..."
-                            disabled={!form.item || isEditMode}
-                            emptyLabel={!form.item ? "Select an Item first" : "No materials available"}
-                        />
-                    </div>
-
-                    <div className="form-field">
-                        <label>Batch/Lot No.<span className={styles.required}>*</span></label>
-                        <input
-                            name="batchNo"
-                            value={form.batchNo}
-                            onChange={handleChange}
-                            disabled={isEditMode}
-                        />
-                    </div>
+					<div className="form-field">
+					    <label>
+					        Item<span className={styles.required}>*</span>
+					    </label>
+					    <select
+					        name="item"
+					        value={form.item}
+					        onChange={handleChange}
+					        disabled={loadingOptions || (isEditMode && !isUpdateAction)}
+					    >
+					        <option value="">Select</option>
+					        {items.map(it => (
+					            <option
+					                key={it.itemId ?? it.item_id}
+					                value={it.itemId ?? it.item_id}
+					            >
+					                {it.itemName ?? it.item_name}{" "}
+					                {it.itemCode ? `(${it.itemCode})` : ""}
+					            </option>
+					        ))}
+					    </select>
+					</div>
 
 					<div className="form-field">
 					    <label>
-					        Location {locatingUser && <span style={{ fontSize: 11, color: "#6b7280" }}>(locating...)</span>}
+					        Material<span className={styles.required}>*</span>
+					    </label>
+					    <TagMultiSelect
+					        options={materialOptions.map(m => ({
+					            key: getMaterialId(m),
+					            label: getMaterialLabel(m),
+					        }))}
+					        selectedKeys={selectedMaterials}
+					        onToggle={handleMaterialToggle}
+					        onClearAll={clearAllMaterials}
+					        placeholder="Select material(s)..."
+					        disabled={!form.item || (isEditMode && !isUpdateAction)}
+					        emptyLabel={
+					            !form.item
+					                ? "Select an Item first"
+					                : "No materials available"
+					        }
+					    />
+					</div>
+
+					<div className="form-field">
+					    <label>
+					        Batch/Lot No.<span className={styles.required}>*</span>
+					    </label>
+					    <input
+					        name="batchNo"
+					        value={form.batchNo}
+					        onChange={handleChange}
+					        disabled={isEditMode && !isUpdateAction}
+					    />
+					</div>
+
+					<div className="form-field">
+					    <label>
+					        Location{" "}
+					        {locatingUser && (
+					            <span style={{ fontSize: 11, color: "#6b7280" }}>
+					                (locating...)
+					            </span>
+					        )}
 					    </label>
 					    <input
 					        name="location"
 					        value={form.location}
 					        onChange={handleChange}
 					        placeholder="Location"
-					        disabled={isEditMode}
+					        disabled={isEditMode && !isUpdateAction}
 					    />
 					</div>
 
@@ -842,7 +859,7 @@ export default function CreateMaterialRfi() {
 										        className="form-control"
 										        value={form.typeOfRfi}
 										        onChange={e => handleChange("typeOfRfi", e.target.value)}
-										        disabled={isEditMode}
+										        disabled={isEditMode && !isRescheduleAction}
 										    >
 										        <option value="">Select...</option>
 										        <option value="Regular RFI">Regular RFI</option>
@@ -964,12 +981,14 @@ export default function CreateMaterialRfi() {
                 <div className={`dataTable table-responsive ${styles.tableWrapper}`}>
                     <table className="table table-bordered align-middle">
                         <thead>
-                            <tr>
-                                <th style={{ width: "80px" }}>S.No.</th>
-                                <th style={{ width: "600px" }}>Material</th>
-                                <th style={{ minWidth: "100px" }}>Inspection Quantity<span className={styles.required}>*</span></th>
-                                <th style={{ minWidth: "100px" }}>Unit</th>
-                            </tr>
+						<tr>
+						            <th style={{ width: "80px" }}>S.No.</th>
+						            <th style={{ width: "60%" }}>Material</th>
+						            <th style={{ width: "30%", minWidth: "180px" }}>
+						                Inspection Quantity
+						                <span className={styles.required}>*</span>
+						            </th>
+						        </tr>
                         </thead>
                         <tbody>	
                             {materialRows.length === 0 && (
@@ -989,18 +1008,10 @@ export default function CreateMaterialRfi() {
                                             className={styles.qtyInput}
                                             value={row.quantity}
                                             onChange={e => handleQtyChange(row.id, e.target.value)}
-                                            disabled={isEditMode}
+                                            disabled={isEditMode && !isUpdateAction}
                                         />
                                     </td>
-                                    <td>
-                                        <input
-                                            type="text"
-                                            className={styles.unitInput}
-                                            value={row.unit}
-                                            onChange={e => handleUnitChange(row.id, e.target.value)}
-                                            disabled={isEditMode}
-                                        />
-                                    </td>
+
                                 </tr>
                             ))}
                         </tbody>

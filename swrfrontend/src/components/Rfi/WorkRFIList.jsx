@@ -140,6 +140,11 @@
 	    const [entriesPerPage, setEntriesPerPage] = useState(5);
 	    const [currentPage, setCurrentPage] = useState(1);
 	    const [searchTerm, setSearchTerm] = useState("");
+
+    const [showDeletePopup, setShowDeletePopup] = useState(false);
+    const [deleteReason, setDeleteReason] = useState("");
+    const [selectedDeleteRow, setSelectedDeleteRow] = useState(null);
+    const [deleteLoading, setDeleteLoading] = useState(false);
 	
 		const fetchRfis = () => {
 		    setLoading(true);
@@ -202,18 +207,334 @@
 	        navigate(`/rfi/create-work?workrfiid=${id}`);
 	    };
 	
-	    const handleDelete = (id) => {
-	        if (!window.confirm("Are you sure you want to delete this RFI?")) return;
-	        api
-	            .delete(`${API_BASE_URL}/rfi/api/workRfi/${id}`, { withCredentials: true })
-	            .then(() => fetchRfis())
-	            .catch(err => {
-	                console.error("Error deleting Work RFI:", err);
-	                alert("Failed to delete RFI.");
-	            });
-	    };
+	    const handleDelete = (rowObj) => {
+        setSelectedDeleteRow(rowObj);
+        setDeleteReason("");
+        setShowDeletePopup(true);
+    };
+
+    const closeDeletePopup = () => {
+        setShowDeletePopup(false);
+        setDeleteReason("");
+        setSelectedDeleteRow(null);
+    };
+
+    const confirmDelete = async () => {
+        if (!deleteReason.trim()) {
+            alert("Please enter reason for delete");
+            return;
+        }
+
+        try {
+            setDeleteLoading(true);
+
+            const deleteId = selectedDeleteRow?.id ?? selectedDeleteRow?.rfiId;
+            if (deleteId === undefined || deleteId === null) {
+                alert("Unable to identify the selected RFI.");
+                return;
+            }
+
+            const res = await fetch(`${API_BASE_URL}/rfi/delete`, {
+                method: "DELETE",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    id: deleteId,
+                    description: deleteReason,
+                }),
+            });
+
+            const msg = await res.text();
+            if (!res.ok) {
+                alert(msg || "Delete failed");
+                return;
+            }
+
+            alert(msg || "RFI deleted successfully.");
+            closeDeletePopup();
+            fetchRfis();
+        } catch (err) {
+            console.error("Error deleting Work RFI:", err);
+            alert("Something went wrong! Please try after some time.");
+        } finally {
+            setDeleteLoading(false);
+        }
+    };
 	
-	    const columns = [
+	    const deleteModalContent = (
+    <div
+        onClick={closeDeletePopup}
+        style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(15, 23, 42, 0.60)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "20px",
+            zIndex: 9999,
+            backdropFilter: "blur(3px)",
+        }}
+    >
+        <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+                width: "100%",
+                maxWidth: "600px",
+                backgroundColor: "#ffffff",
+                borderRadius: "14px",
+                padding: "26px",
+                boxSizing: "border-box",
+                boxShadow: "0 20px 60px rgba(0, 0, 0, 0.25)",
+                border: "1px solid #e5e7eb",
+            }}
+        >
+            {/* Popup heading */}
+            <div
+                style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "12px",
+                    marginBottom: "20px",
+                }}
+            >
+                <div
+                    style={{
+                        width: "42px",
+                        height: "42px",
+                        borderRadius: "50%",
+                        backgroundColor: "#fee2e2",
+                        color: "#b91c1c",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontSize: "22px",
+                        fontWeight: 700,
+                        flexShrink: 0,
+                    }}
+                >
+                    !
+                </div>
+
+                <div>
+                    <h2
+                        style={{
+                            margin: 0,
+                            fontSize: "20px",
+                            fontWeight: 700,
+                            color: "#111827",
+                        }}
+                    >
+                        Delete RFI
+                    </h2>
+
+                    <p
+                        style={{
+                            margin: "5px 0 0",
+                            fontSize: "13px",
+                            color: "#6b7280",
+                            lineHeight: 1.5,
+                        }}
+                    >
+                        Please provide a reason before deleting this RFI.
+                    </p>
+                </div>
+            </div>
+
+            {/* Reason textarea */}
+            <label
+                htmlFor="workDeleteReason"
+                style={{
+                    display: "block",
+                    marginBottom: "8px",
+                    fontSize: "13px",
+                    fontWeight: 600,
+                    color: "#374151",
+                }}
+            >
+                Reason for deletion <span style={{ color: "#dc2626" }}>*</span>
+            </label>
+
+            <textarea
+                id="workDeleteReason"
+                value={deleteReason}
+                onChange={(e) => setDeleteReason(e.target.value)}
+                rows={4}
+                maxLength={500}
+                placeholder="Enter the reason for deleting this RFI..."
+                disabled={deleteLoading}
+                style={{
+                    display: "block",
+                    width: "100%",
+                    minHeight: "110px",
+                    padding: "12px 14px",
+                    boxSizing: "border-box",
+                    border: "1px solid #d1d5db",
+                    borderRadius: "8px",
+                    backgroundColor: deleteLoading ? "#f3f4f6" : "#ffffff",
+                    color: "#111827",
+                    fontSize: "14px",
+                    lineHeight: 1.6,
+                    outline: "none",
+                    resize: "vertical",
+                    fontFamily: "inherit",
+                    transition: "border-color 0.2s, box-shadow 0.2s",
+                    cursor: deleteLoading ? "not-allowed" : "text",
+                }}
+                onFocus={(e) => {
+                    e.target.style.borderColor = "#4f46e5";
+                    e.target.style.boxShadow = "0 0 0 3px rgba(79, 70, 229, 0.12)";
+                }}
+                onBlur={(e) => {
+                    e.target.style.borderColor = "#d1d5db";
+                    e.target.style.boxShadow = "none";
+                }}
+            />
+
+            <div
+                style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: "12px",
+                    marginTop: "8px",
+                    fontSize: "12px",
+                    color: "#9ca3af",
+                }}
+            >
+                <span>Required field</span>
+                <span>{deleteReason.length}/500</span>
+            </div>
+
+            {/* Action buttons */}
+            <div
+                style={{
+                    display: "flex",
+                    justifyContent: "flex-end",
+                    alignItems: "center",
+                    gap: "10px",
+                    marginTop: "24px",
+                    paddingTop: "18px",
+                    borderTop: "1px solid #f3f4f6",
+                }}
+            >
+                {/* Close button */}
+                <button
+                    type="button"
+                    onClick={closeDeletePopup}
+                    disabled={deleteLoading}
+                    style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minWidth: "95px",
+                        padding: "10px 18px",
+                        border: "1px solid #d1d5db",
+                        borderRadius: "8px",
+                        backgroundColor: "#ffffff",
+                        color: "#374151",
+                        fontSize: "13px",
+                        fontWeight: 600,
+                        cursor: deleteLoading ? "not-allowed" : "pointer",
+                        opacity: deleteLoading ? 0.6 : 1,
+                        transition: "background-color 0.2s, border-color 0.2s",
+                    }}
+                    onMouseEnter={(e) => {
+                        if (!deleteLoading) {
+                            e.currentTarget.style.backgroundColor = "#f3f4f6";
+                            e.currentTarget.style.borderColor = "#9ca3af";
+                        }
+                    }}
+                    onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = "#ffffff";
+                        e.currentTarget.style.borderColor = "#d1d5db";
+                    }}
+                >
+                    Close
+                </button>
+
+                {/* Confirm Delete button */}
+                <button
+                    type="button"
+                    onClick={confirmDelete}
+                    disabled={deleteLoading || !deleteReason.trim()}
+                    style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "8px",
+                        minWidth: "135px",
+                        padding: "10px 18px",
+                        border: "1px solid transparent",
+                        borderRadius: "8px",
+                        backgroundColor:
+                            deleteLoading || !deleteReason.trim()
+                                ? "#fca5a5"
+                                : "#dc2626",
+                        color: "#ffffff",
+                        fontSize: "13px",
+                        fontWeight: 700,
+                        cursor:
+                            deleteLoading || !deleteReason.trim()
+                                ? "not-allowed"
+                                : "pointer",
+                        boxShadow:
+                            deleteLoading || !deleteReason.trim()
+                                ? "none"
+                                : "0 2px 5px rgba(220, 38, 38, 0.2)",
+                        transition: "background-color 0.2s, box-shadow 0.2s",
+                    }}
+                    onMouseEnter={(e) => {
+                        if (!deleteLoading && deleteReason.trim()) {
+                            e.currentTarget.style.backgroundColor = "#b91c1c";
+                            e.currentTarget.style.boxShadow =
+                                "0 4px 10px rgba(220, 38, 38, 0.25)";
+                        }
+                    }}
+                    onMouseLeave={(e) => {
+                        if (!deleteLoading && deleteReason.trim()) {
+                            e.currentTarget.style.backgroundColor = "#dc2626";
+                            e.currentTarget.style.boxShadow =
+                                "0 2px 5px rgba(220, 38, 38, 0.2)";
+                        }
+                    }}
+                >
+                    {deleteLoading ? (
+                        <>
+                            <span
+                                style={{
+                                    width: "13px",
+                                    height: "13px",
+                                    border: "2px solid rgba(255,255,255,0.4)",
+                                    borderTopColor: "#ffffff",
+                                    borderRadius: "50%",
+                                    display: "inline-block",
+                                    animation: "deleteSpin 0.7s linear infinite",
+                                }}
+                            />
+                            Deleting...
+                        </>
+                    ) : (
+                        "Confirm Delete"
+                    )}
+                </button>
+            </div>
+        </div>
+
+        {/* Inline spinner animation */}
+        <style>
+            {`
+                @keyframes deleteSpin {
+                    to {
+                        transform: rotate(360deg);
+                    }
+                }
+            `}
+        </style>
+    </div>
+);
+
+    const columns = [
 	        "RFI ID", "Project", "Structure", "Element", 
 	        "Assigned Contractor", "Assigned Employer's Engineer",
 	        "Raised Date", "Scheduled On", "Contractor Submitted On", "Status", "Actions",
@@ -590,7 +911,7 @@
 							                    </button>
 
 							                    <button
-							                        onClick={() => handleDelete(item.id)}
+							                        onClick={() => handleDelete(item)}
 							                        style={{
 							                            background: "#fef2f2",
 							                            color: "#b91c1c",
@@ -674,6 +995,8 @@
 	                    </div>
 	                </div>
 	            </div>
+	        {showDeletePopup && deleteModalContent}
+
 	        </div>
 	    );
 	}

@@ -266,7 +266,7 @@ export default function WorkRFI() {
         selectedActivities: [],
         rfiDescription: "",
         selectedRfiDescriptions: [],
-        rfiRequired: "",
+        rfiRequired: "Yes",
         action: "Create",
         typeOfRfi: "",
         contractorRepresentative: "",
@@ -1743,6 +1743,16 @@ const validateActivityMeasurements = () => {
 							        disabled
 							    />
 							</div>
+							
+							<div className={styles.formField}>
+							    <label>Date of Inspection <Required /></label>
+							    <input
+							        type="date"
+							        value={form.dateOfInspection}
+							        min={getMinInspectionDate(form.typeOfRfi)}
+							        onChange={e => handleChange("dateOfInspection", e.target.value)}
+							    />
+							</div>
 
                                 <div className={styles.formField}>
                                     <label>Time of Inspection <Required /></label>
@@ -1753,15 +1763,7 @@ const validateActivityMeasurements = () => {
                                     />
                                 </div>
 
-                                <div className={styles.formField}>
-                                    <label>Date of Inspection <Required /></label>
-                                    <input
-                                        type="date"
-                                        value={form.dateOfInspection}
-                                        min={getMinInspectionDate(form.typeOfRfi)}
-                                        onChange={e => handleChange("dateOfInspection", e.target.value)}
-                                    />
-                                </div>
+
                             </div>
                         </>
                     )}

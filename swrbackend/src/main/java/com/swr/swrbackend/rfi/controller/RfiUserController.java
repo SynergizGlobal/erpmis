@@ -61,6 +61,21 @@ public class RfiUserController {
 	    return ResponseEntity.ok(userService.getWorkInspectionRepresentatives());
 	}
 	
+	@GetMapping("/material-representatives")
+	public ResponseEntity<List<User>> getMaterialRepresentatives() {
+	    return ResponseEntity.ok(userService.getMaterialInspectionRepresentatives());
+	}
+	
+	
+	@GetMapping("/quality-safety-representatives")
+	public ResponseEntity<List<User>> getQualityOrSafetyRepresentatives() {
+	    return ResponseEntity.ok(userService.getQualityOrSafetyInspectionRepresentatives());
+	}
+	
+	
+	
+	
+	
 	@GetMapping("/profile/{userId}")
 	public ResponseEntity<?> getUserProfile(@PathVariable String userId) {
 	    UserProfileDTO dto = userService.getUserProfile(userId);

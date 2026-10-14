@@ -199,18 +199,23 @@
 .toggleField {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 16px;
     margin-bottom: 14px;
+    width: 100%;
 }
 
 .toggleLabel {
     font-size: 13px;
     font-weight: 600;
     color: #33404a;
+    margin: 0;
 }
 
 .toggleGroup {
     display: flex;
+    align-items: center;
+    justify-content: center;
     gap: 16px;
 }
 
@@ -221,6 +226,7 @@
     font-size: 13px;
     color: #33404a;
     cursor: pointer;
+    margin: 0;
 }
 
 .radioOption input {

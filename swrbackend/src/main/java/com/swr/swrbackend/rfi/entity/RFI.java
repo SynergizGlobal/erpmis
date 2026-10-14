@@ -73,7 +73,10 @@ public class RFI {
 	private String reasonForDelete;
 	
 	@Column(name = "item")
-	private Integer item;   
+	private Integer item;
+	
+	@Column(name = "material", length = 1000)
+	private String material;
 	
 	@Column(name = "inspection_type")
 	private Integer inspectionType;
@@ -287,6 +290,13 @@ public class RFI {
     public void setRfiDescriptionList(List<String> rfiDescriptionList) {
         this.rfiDescription = (rfiDescriptionList != null && !rfiDescriptionList.isEmpty())
                 ? String.join(",", rfiDescriptionList)
+                : null;
+    }
+    
+    
+    public void setMaterial(List<String> materialIds) {
+        this.material = (materialIds != null && !materialIds.isEmpty())
+                ? String.join(",", materialIds)
                 : null;
     }
     

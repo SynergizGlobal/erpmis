@@ -1226,10 +1226,14 @@ public class ProgressApprovalDaoImpl implements ProgressApprovalDao{
 					
 					boolean history_flag = formsHistoryDao.saveValidityFormHistory(formHistory);
 				}
-				if(failureCount > 0 && !StringUtils.isEmpty(successMessage)) {
-					successMessage = successMessage + "And "+failureCount+" activities failed to approve";
-				}else if(failureCount > 0){
-					successMessage = successMessage + failureCount+" activities failed to approve";
+				if (failureCount > 0 && !StringUtils.isEmpty(successMessage)) {
+				    successMessage = successMessage
+				            + " And " + failureCount
+				            + " activities did not meet the acceptance criteria for approval.";
+				} else if (failureCount > 0) {
+				    successMessage = successMessage
+				            + failureCount
+				            + " activities did not meet the acceptance criteria for approval.";
 				}
 				
 				aObj.setMessage_flag(true);

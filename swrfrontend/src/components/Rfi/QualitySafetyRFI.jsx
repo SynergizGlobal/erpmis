@@ -245,6 +245,10 @@ export default function QualitySafetyRFI() {
 
     const [saving, setSaving] = useState(false);
 
+    const isUpdateAction = isEditMode && form.action === "Update";
+    const isReassignAction = isEditMode && form.action === "Reassign";
+    const isRescheduleAction = isEditMode && form.action === "Reschedule";
+
     const loadInitialData = () => {
         api.post(`${API_BASE_URL}/newActivitiesUpdate`, {}, { withCredentials: true })
             .then(res => {
@@ -261,7 +265,7 @@ export default function QualitySafetyRFI() {
     useEffect(() => {
         loadInitialData();
 
-        api.get(`${API_BASE_URL}/api/work-representatives`, { withCredentials: true })
+        api.get(`${API_BASE_URL}/api/quality-safety-representatives`, { withCredentials: true })
             .then(res => {
                 const list = Array.isArray(res.data) ? res.data : (res.data?.data || []);
                 setContractorReps(list);
@@ -319,12 +323,73 @@ export default function QualitySafetyRFI() {
             .catch(() => setStructures([]));
     }, [form.contract, form.structureType]);
 
+	// Enclosures are filtered by category and selected RFI descriptions.
 	useEffect(() => {
-	    fetch(`${API_BASE_URL}/rfi/api/enclosures?rfiCategory=QUALITY_OR_SAFETY`, { credentials: "include" })
-	        .then(r => r.json())
-	        .then(data => setEnclosures(Array.isArray(data) ? data : []))
-	        .catch(() => setEnclosures([]));
-	}, []);
+	    const selectedDescriptionTexts = selectedRfiDescriptions
+	        .map(id => {
+	            const idx = rfiDescriptions.findIndex(
+	                (d, i) => getRfiDescriptionId(d, i) === String(id)
+	            );
+
+	            if (idx < 0) return "";
+
+	            const d = rfiDescriptions[idx];
+
+	            return String(
+	                d.rfiDescription ??
+	                d.rfi_description ??
+	                d.description ??
+	                d.name ??
+	                ""
+	            ).trim();
+	        })
+	        .filter(Boolean);
+
+	    if (selectedDescriptionTexts.length === 0) {
+	        setEnclosures([]);
+	        setSelectedEnclosures([]);
+	        return;
+	    }
+
+	    const params = new URLSearchParams();
+	    params.set("rfiCategory", "QUALITY_OR_SAFETY");
+
+	    selectedDescriptionTexts.forEach(description => {
+	        params.append("rfiDescription", description);
+	    });
+
+	    fetch(`${API_BASE_URL}/rfi/api/enclosures?${params.toString()}`, {
+	        credentials: "include"
+	    })
+	        .then(async response => {
+	            if (!response.ok) {
+	                const message = await response.text().catch(() => "");
+	                throw new Error(`HTTP ${response.status}: ${message}`);
+	            }
+
+	            return response.json();
+	        })
+	        .then(data => {
+	            const list = Array.isArray(data) ? data : [];
+
+	            setEnclosures(list);
+
+	            // Retain only selected enclosures returned by the filtered API.
+	            setSelectedEnclosures(prev =>
+	                prev.filter(id =>
+	                    list.some(e => getEnclosureId(e) === String(id))
+	                )
+	            );
+	        })
+	        .catch(err => {
+	            console.error(
+	                "Error loading Quality/Safety enclosures:",
+	                err
+	            );
+	            setEnclosures([]);
+	            setSelectedEnclosures([]);
+	        });
+	}, [selectedRfiDescriptions, rfiDescriptions]);
 
 
 	useEffect(() => {
@@ -440,7 +505,30 @@ export default function QualitySafetyRFI() {
     };
 
     const handleCreate = async () => {
-        if (!form.project || !form.contract) {
+        // In edit mode, validate only fields relevant to the selected action.
+        if (isEditMode) {
+            if (!form.action || form.action === "Create") {
+                alert("Please select Action.");
+                return;
+            }
+            if (isUpdateAction &&
+                (selectedRfiDescriptions.length === 0 ||
+                 selectedEnclosures.length === 0 ||
+                 !form.description.trim())) {
+                alert("For Update, select RFI Description and Enclosures and enter Description.");
+                return;
+            }
+            if (isReassignAction && !form.contractorRepresentative) {
+                alert("Please select Contractor's Representative.");
+                return;
+            }
+            if (isRescheduleAction &&
+                (!form.typeOfRfi || !form.dateOfInspection || !form.timeOfInspection)) {
+                alert("For Reschedule, select Type of RFI, Date of Inspection and Time of Inspection.");
+                return;
+            }
+        } else {
+            if (!form.project || !form.contract) {
             alert("Please select Project and Contract");
             return;
         }
@@ -460,6 +548,8 @@ export default function QualitySafetyRFI() {
             alert("Please select at least one Enclosure.");
             return;
         }
+        }
+
         const selectedId   = selectedRfiDescriptions[0];
         const selectedDesc = rfiDescriptions.find(
             d => getRfiDescriptionId(d, rfiDescriptions.indexOf(d)) === selectedId
@@ -531,6 +621,7 @@ export default function QualitySafetyRFI() {
                             className="form-control"
                             value={form.project}
                             onChange={e => handleChange("project", e.target.value)}
+                            disabled={isEditMode}
                         >
                             <option value="">Select...</option>
                             {projects.map(p => (
@@ -547,6 +638,7 @@ export default function QualitySafetyRFI() {
                             className="form-control"
                             value={form.contract}
                             onChange={e => handleChange("contract", e.target.value)}
+                            disabled={isEditMode}
                         >
                             <option value="">Select...</option>
                             {contracts.map(c => (
@@ -563,7 +655,7 @@ export default function QualitySafetyRFI() {
                             className="form-control"
                             value={form.structureType}
                             onChange={e => handleChange("structureType", e.target.value)}
-                            disabled={!form.contract}
+                            disabled={isEditMode || !form.contract}
                         >
                             <option value="">Select...</option>
                             {structureTypes.map(t => (
@@ -581,7 +673,7 @@ export default function QualitySafetyRFI() {
                             className="form-control"
                             value={form.structure}
                             onChange={e => handleChange("structure", e.target.value)}
-                            disabled={!form.structureType}
+                            disabled={isEditMode || !form.structureType}
                         >
                             <option value="">Select Structure...</option>
 							{structures.map(s => (
@@ -602,6 +694,7 @@ export default function QualitySafetyRFI() {
 				        }))}
 				        selectedKeys={selectedRfiDescriptions}
 				        onToggle={handleRfiDescriptionToggle}
+                        disabled={isEditMode && !isUpdateAction}
 				        onClearAll={clearAllRfiDescriptions}
 				        placeholder="Select RFI description(s)..."
 				        emptyLabel="No descriptions available"
@@ -617,6 +710,7 @@ export default function QualitySafetyRFI() {
 				        }))}
 				        selectedKeys={selectedEnclosures}
 				        onToggle={handleEnclosureToggle}
+                        disabled={isEditMode && !isUpdateAction}
 				        onClearAll={clearAllEnclosures}
 				        placeholder="Select enclosures..."
 				        emptyLabel={enclosures.length === 0 ? "No enclosures available." : "All enclosures selected"}
@@ -646,6 +740,7 @@ export default function QualitySafetyRFI() {
                             className="form-control"
                             value={form.typeOfRfi}
                             onChange={e => handleChange("typeOfRfi", e.target.value)}
+                            disabled={isEditMode && !isRescheduleAction}
                         >
                             <option value="">Select...</option>
                             <option value="Regular RFI">Regular RFI</option>
@@ -659,6 +754,7 @@ export default function QualitySafetyRFI() {
                             className="form-control"
                             value={form.contractorRepresentative}
                             onChange={e => handleChange("contractorRepresentative", e.target.value)}
+                            disabled={isEditMode && !isReassignAction}
                         >
                             <option value="">Select Representative...</option>
                             {contractorReps.map((r, idx) => (
@@ -693,10 +789,11 @@ export default function QualitySafetyRFI() {
 
 				    <input
 				        type="date"
-				        name="inspectionDate"
-				        value={form.inspectionDate}
+				        name="dateOfInspection"
+				        value={form.dateOfInspection}
 				        min={getMinInspectionDate(form.typeOfRfi)}
-				        onChange={handleChange}
+				        onChange={e => handleChange("dateOfInspection", e.target.value)}
+                        disabled={isEditMode && !isRescheduleAction}
 				    />
 				</div>
 					
@@ -709,6 +806,7 @@ export default function QualitySafetyRFI() {
 					        type="time"
 					        value={form.timeOfInspection}
 					        onChange={e => handleChange("timeOfInspection", e.target.value)}
+                        disabled={isEditMode && !isRescheduleAction}
 					    />
 					</div>
 
@@ -726,6 +824,7 @@ export default function QualitySafetyRFI() {
                         placeholder="Add Description"
                         value={form.description}
                         onChange={e => handleChange("description", e.target.value)}
+                        disabled={isEditMode && !isUpdateAction}
                         rows={3}
                     />
                 </div>

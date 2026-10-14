@@ -51,6 +51,7 @@ public class RFI_DTO {
 	private String structureId;   
 	
 	private String item;
+	private List<String> materialIds;
 	private String batchNo;
 
 
