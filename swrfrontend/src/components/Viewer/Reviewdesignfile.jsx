@@ -268,7 +268,9 @@ export default function ReviewDesignFile() {
         setDesignId(parsedDesignId);   // ← store for fetchSubmitterEmail later
         console.log("Design ID:", parsedDesignId, "Filename:", actualFilename);
 
-        const fileRes = await fetch(`/design/${encodeURIComponent(actualFilename)}`);
+		const fileRes = await fetch(
+		  `${API_BASE_URL}/DESIGN_STATUS_FILES/${encodeURIComponent(filename)}`
+		);
         if (!fileRes.ok) throw new Error("File not found in design folder");
         const fileBlob = await fileRes.blob();
         const file = new File([fileBlob], actualFilename);
