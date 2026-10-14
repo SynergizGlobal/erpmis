@@ -746,32 +746,29 @@ public class DesignRepository implements IDesignRepo {
 		            designId = String.valueOf(keyHolder.getKey().intValue());
 		            obj.setDesign_id(designId);
 
-		            // ✅ Save Drawing Status uploaded files (same logic as updateDesign)
+		            // ✅ Save Drawing Status uploaded files
 		            MultipartFile[] statusFiles = obj.getStatusFiles();
 		            if (statusFiles != null) {
-		                final String statusDir = designFolderPath + "/DESIGN_STATUS_FILES/";
-		                ensureDirectoryExists(statusDir);
+		            	ensureDirectoryExists(designFolderPath + "/DESIGN_STATUS_FILES/");  
 		                String[] uploadFiles = new String[statusFiles.length];
 		                for (int i = 0; i < statusFiles.length; i++) {
 		                    MultipartFile file = statusFiles[i];
-		                    String oldFile = (obj.getUpload_files() != null && obj.getUpload_files().length > i) ? obj.getUpload_files()[i] : null;
-
-		                    System.out.println("🔍 [update] statusFiles[" + i + "] name=" + (file != null ? file.getOriginalFilename() : "null")
-		                            + " isEmpty=" + (file != null ? file.isEmpty() : true) + " oldFile=" + oldFile);
-
+		                    System.out.println("🔍 statusFiles[" + i + "] name=" + (file != null ? file.getOriginalFilename() : "null")
+		                            + " size=" + (file != null ? file.getSize() : -1)
+		                            + " isEmpty=" + (file != null ? file.isEmpty() : true));
 		                    if (file != null && !file.isEmpty()) {
 		                        String originalName = file.getOriginalFilename();
-		                        String newFileName = obj.getDesign_id() + "_" + originalName;
+		                        String today = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
+		                        String newFileName = designId + "_" + originalName;
 		                        try {
-		                            FileUploads.singleFileSaving(file, statusDir, newFileName);
-		                            uploadFiles[i] = newFileName;
-		                            System.out.println("✅ [update] saved " + statusDir + newFileName);
-		                        } catch (Exception fileEx) {
+		                        	FileUploads.singleFileSaving(file, designFolderPath + "/DESIGN_STATUS_FILES/", newFileName);
+		                            uploadFiles[i] = newFileName;		                           
+		                        } catch (Exception fileEx) {		                           
 		                            fileEx.printStackTrace();
-		                            uploadFiles[i] = oldFile;
+		                            uploadFiles[i] = null;
 		                        }
 		                    } else {
-		                        uploadFiles[i] = oldFile;
+		                        uploadFiles[i] = null;
 		                    }
 		                }
 		                obj.setUpload_files(uploadFiles);
@@ -1219,25 +1216,26 @@ public class DesignRepository implements IDesignRepo {
 						
 						MultipartFile[] statusFiles = obj.getStatusFiles();
 						if (statusFiles != null) {
-						    ensureDirectoryExists(CommonConstants.DESIGN_STATUS_FILE_SAVING_PATH);  
+						    final String statusDir = designFolderPath + "/DESIGN_STATUS_FILES/";
+						    ensureDirectoryExists(statusDir);
 						    String[] uploadFiles = new String[statusFiles.length];
 						    for (int i = 0; i < statusFiles.length; i++) {
 						        MultipartFile file = statusFiles[i];
 						        String oldFile = (obj.getUpload_files() != null && obj.getUpload_files().length > i) ? obj.getUpload_files()[i] : null;
 
 						        System.out.println("🔍 [update] statusFiles[" + i + "] name=" + (file != null ? file.getOriginalFilename() : "null")
-						                + " isEmpty=" + (file != null ? file.isEmpty() : true) + " oldFile=" + oldFile);   // ← added
+						                + " isEmpty=" + (file != null ? file.isEmpty() : true) + " oldFile=" + oldFile);
 
 						        if (file != null && !file.isEmpty()) {
 						            String originalName = file.getOriginalFilename();
-						            String today = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
 						            String newFileName = obj.getDesign_id() + "_" + originalName;
 						            try {
-						                FileUploads.singleFileSaving(file, CommonConstants.DESIGN_STATUS_FILE_SAVING_PATH, newFileName);
-						                uploadFiles[i] = newFileName;					              
-						            } catch (Exception fileEx) {						               
+						                FileUploads.singleFileSaving(file, statusDir, newFileName);
+						                uploadFiles[i] = newFileName;
+						                System.out.println("✅ [update] saved " + statusDir + newFileName);
+						            } catch (Exception fileEx) {
 						                fileEx.printStackTrace();
-						                uploadFiles[i] = oldFile;   
+						                uploadFiles[i] = oldFile;
 						            }
 						        } else {
 						            uploadFiles[i] = oldFile;
