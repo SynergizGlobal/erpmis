@@ -1,5 +1,7 @@
 package com.swr.swrbackend.rfi.dto;
 
+import java.math.BigDecimal;
+
 public interface RfiDTO {
 
     Long getId();
@@ -91,4 +93,12 @@ public interface RfiDTO {
     String getContractorName();
     
     String getContractorSubmittedOn();
+    
+    String getFddTestPitNos();
+
+    BigDecimal getFieldCompactionPercentage();
+
+    String getManpowerDeployment();
+
+    String getMpDeploymentDetails();
 }

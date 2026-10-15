@@ -72,6 +72,11 @@ public interface RFIRepository extends JpaRepository<RFI, Long> {
 		   rd.rfi_description AS "rfiDescription",
 		   r.description AS description,
 		   COALESCE(ico.chainage, ie.chainage) AS chainage,
+		   
+			r.fdd_test_pit_nos AS "fddTestPitNos",
+			r.field_compaction_percentage AS "fieldCompactionPercentage",
+			r.manpower_deployment AS "manpowerDeployment",
+			r.mp_deployment_details AS "mpDeploymentDetails",
 		
 		   ico.location AS "conLocation",
 		   ie.location AS "engineerLocation",
@@ -865,6 +870,20 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 	            MAX(it.item_name) AS item,
 
 	            MAX(material_data.sub_category) AS material,
+	            
+	            MAX(r.rfi_required) AS rfiRequired,
+	            
+	            				/* 36 */
+				MAX(r.fdd_test_pit_nos) AS "fddTestPitNos",
+				
+				/* 37 */
+				MAX(r.field_compaction_percentage) AS "fieldCompactionPercentage",
+				
+				/* 38 */
+				MAX(r.manpower_deployment) AS "manpowerDeployment",
+				
+				/* 39 */
+				MAX(r.mp_deployment_details) AS "mpDeploymentDetails",
 
 		        MAX(rep.user_name)
 		            AS "contractorRepresentative",
@@ -1259,7 +1278,23 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 	            MAX(r.layer) AS layer,
 
 	            /* 35 */
-	            MAX(ico.chainage) AS chainage,
+	            MAX(ico.chainage) AS chainage,	            
+	            
+				/* 36 */
+				
+				MAX(r.rfi_required) AS rfiRequired,
+				
+				
+				MAX(r.fdd_test_pit_nos) AS "fddTestPitNos",
+				
+				/* 37 */
+				MAX(r.field_compaction_percentage) AS "fieldCompactionPercentage",
+				
+				/* 38 */
+				MAX(r.manpower_deployment) AS "manpowerDeployment",
+				
+				/* 39 */
+				MAX(r.mp_deployment_details) AS "mpDeploymentDetails",
 
 	            /* 36 */
 	            MAX(v.action) AS "validationStatus",

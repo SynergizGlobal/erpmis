@@ -1,5 +1,6 @@
 package com.swr.swrbackend.rfi.dto;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import lombok.Data;
@@ -30,6 +31,16 @@ public class RfiReportDTO {
     
     private String item;
     private String material;
+    
+    private String rfiRequired;
+    
+
+	// Only for Structure Type is Earth work orBlanketing then getting these info
+	// from the user.
+	private String fddTestPitNos;
+	private BigDecimal fieldCompactionPercentage;
+	private String manpowerDeployment;
+	private String mpDeploymentDetails;
 
     private String contractorRepresentative;
     private String clientRepresentative;
@@ -81,6 +92,11 @@ public class RfiReportDTO {
             String enclosures,
             String item,
             String material,
+            String rfiRequired,
+        	String fddTestPitNos,
+        	BigDecimal fieldCompactionPercentage,
+        	String manpowerDeployment,
+        	String mpDeploymentDetails,
             String contractorRepresentative,
             String clientRepresentative,
             String descriptionByContractor,
@@ -121,6 +137,14 @@ public class RfiReportDTO {
 
         this.item = item;
         this.material = material;
+        
+        this.rfiRequired = rfiRequired;
+        
+        this.fddTestPitNos = fddTestPitNos;
+        this.fieldCompactionPercentage = fieldCompactionPercentage;
+        this.manpowerDeployment = manpowerDeployment;
+        this.mpDeploymentDetails = mpDeploymentDetails;
+        
         this.contractorRepresentative = contractorRepresentative;
         this.clientRepresentative = clientRepresentative;
 

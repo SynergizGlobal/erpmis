@@ -1,5 +1,6 @@
 package com.swr.swrbackend.rfi.entity;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -253,6 +254,20 @@ public class RFI {
     
     @Column(name = "inspection_mode")
     private String inspectionMode;
+    
+    
+    
+    @Column(name = "fdd_test_pit_nos", length = 255)
+    private String fddTestPitNos;
+
+    @Column(name = "field_compaction_percentage", precision = 5, scale = 2)
+    private BigDecimal fieldCompactionPercentage;
+
+    @Column(name = "manpower_deployment", columnDefinition = "TEXT")
+    private String manpowerDeployment;
+
+    @Column(name = "mp_deployment_details", columnDefinition = "TEXT")
+    private String mpDeploymentDetails;
     
     
 

@@ -2180,6 +2180,96 @@ const generatePDF = async (
                     y
                 ) + 8;
         }
+		
+		
+		
+		/* =====================================================
+		   ADDITIONAL INSPECTION DETAILS
+		   PRINT BEFORE MEASUREMENT DETAILS
+		   ===================================================== */
+
+		const inspectionDetailRows = [
+		    ["FDD Test Pit Nos.", inspection.fddTestPitNos],
+		    ["Field Compaction Percentage (%)", inspection.fieldCompactionPercentage],
+		    ["Manpower Deployment", inspection.manpowerDeployment],
+		    ["M&P Deployment Details", inspection.mpDeploymentDetails]
+		].filter(([, value]) =>
+		    value !== null &&
+		    value !== undefined &&
+		    String(value).trim() !== ""
+		);
+
+		const showInspectionDetails =
+		    isWork &&
+		    isEarthworkOrBlanketing &&
+		    String(inspection.rfiRequired ?? "")
+		        .trim()
+		        .toLowerCase() === "yes";
+
+		if (
+		    showInspectionDetails &&
+		    inspectionDetailRows.length > 0
+		) {
+		    ensureSpace(35);
+
+		    doc.setFont(undefined, "bold");
+		    doc.setFontSize(12);
+
+		    doc.text(
+		        `${inspection.structureType || "Additional"} Inspection Details`,
+		        pageWidth / 2,
+		        y,
+		        { align: "center" }
+		    );
+
+		    y += 5;
+
+		    autoTable(doc, {
+		        startY: y,
+
+		        head: [[
+		            "Field",
+		            "Details"
+		        ]],
+
+		        body: inspectionDetailRows.map(([label, value]) => [
+		            safe(label),
+		            safe(value)
+		        ]),
+
+		        styles: {
+		            fontSize: 9,
+		            cellPadding: 3,
+		            valign: "top",
+		            overflow: "linebreak"
+		        },
+
+		        headStyles: {
+		            fillColor: [0, 102, 153],
+		            textColor: 255
+		        },
+
+		        theme: "grid",
+
+		        margin: {
+		            left: margin,
+		            right: margin
+		        },
+
+		        columnStyles: {
+		            0: {
+		                cellWidth: 60
+		            },
+		            1: {
+		                cellWidth: "auto"
+		            }
+		        }
+		    });
+
+		    y = (doc.lastAutoTable?.finalY || y) + 8;
+		}
+		
+		
 
 
         /* =====================================================
@@ -4731,6 +4821,57 @@ const generatePDF = async (
 
 								        </div>
 								)}
+								
+								
+								{(() => {
+								    const details = selectedInspection || {};
+
+								    const showInspectionDetails =
+								        details.rfiCategory === "WORK" &&
+								        String(details.rfiRequired || "").trim().toLowerCase() === "yes" &&
+								        ["earthwork", "blanketing"].includes(
+								            String(details.structureType || "").trim().toLowerCase()
+								        );
+
+								    const inspectionRows = [
+								        ["FDD Test Pit Nos.", details.fddTestPitNos],
+								        ["Field Compaction Percentage (%)", details.fieldCompactionPercentage],
+								        ["Manpower Deployment", details.manpowerDeployment],
+								        ["M&P Deployment Details", details.mpDeploymentDetails]
+								    ].filter(([, value]) =>
+								        value !== null &&
+								        value !== undefined &&
+								        String(value).trim() !== ""
+								    );
+
+								    return showInspectionDetails && inspectionRows.length > 0 && (
+								        <div className="previewTable-section">
+								            <h3>
+								                {details.structureType} Inspection Details
+								            </h3>
+
+								            <div className="measurements-table-prev">
+								                <table>
+								                    <thead>
+								                        <tr>
+								                            <th>Field</th>
+								                            <th>Details</th>
+								                        </tr>
+								                    </thead>
+
+								                    <tbody>
+								                        {inspectionRows.map(([label, value]) => (
+								                            <tr key={label}>
+								                                <td>{label}</td>
+								                                <td>{String(value)}</td>
+								                            </tr>
+								                        ))}
+								                    </tbody>
+								                </table>
+								            </div>
+								        </div>
+								    );
+								})()}
 
 								{Array.isArray(Measurement) && Measurement.length > 0 && (
 								    <div className="previewTable-section">

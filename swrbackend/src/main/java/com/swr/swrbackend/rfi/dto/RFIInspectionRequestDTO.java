@@ -1,4 +1,5 @@
 package com.swr.swrbackend.rfi.dto;
+import java.math.BigDecimal;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -47,6 +48,12 @@ public class RFIInspectionRequestDTO {
     private List<String> supportingDescriptions; // descriptions
     private List<String> supportingFiles;
     private String inspectionMode;
+    
+ // Only for Structure Type is Earth work orBlanketing then getting these info from the user.    
+    private String fddTestPitNos;
+    private BigDecimal fieldCompactionPercentage;
+    private String manpowerDeployment;
+    private String mpDeploymentDetails;
 
 
 

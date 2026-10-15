@@ -497,6 +497,22 @@ public class InspectionServiceImpl implements InspectionService {
 	            measurementsRepository.saveAll(measurementEntities);
 	        }
 	    }
+	    
+	    
+		
+		
+		 // Save additional inspection fields only for Earthwork or Blanketing
+	    String structureType = rfi.getStructureType();
+
+	    if (structureType != null &&
+	            (structureType.equalsIgnoreCase("earthwork")
+	                    || structureType.equalsIgnoreCase("blanketing"))) {
+
+	        rfi.setFddTestPitNos(dto.getFddTestPitNos());
+	        rfi.setFieldCompactionPercentage(dto.getFieldCompactionPercentage());
+	        rfi.setManpowerDeployment(dto.getManpowerDeployment());
+	        rfi.setMpDeploymentDetails(dto.getMpDeploymentDetails());
+	    }
 
 	    // ====================================================
 	    // WORK STATUS
@@ -1262,6 +1278,20 @@ public class InspectionServiceImpl implements InspectionService {
          );
 
      }
+     
+     
+	 // Save additional inspection fields only for Earthwork or Blanketing
+	    String structureType = rfi.getStructureType();
+
+	    if (structureType != null &&
+	            (structureType.equalsIgnoreCase("earthwork")
+	                    || structureType.equalsIgnoreCase("blanketing"))) {
+
+	        rfi.setFddTestPitNos(dto.getFddTestPitNos());
+	        rfi.setFieldCompactionPercentage(dto.getFieldCompactionPercentage());
+	        rfi.setManpowerDeployment(dto.getManpowerDeployment());
+	        rfi.setMpDeploymentDetails(dto.getMpDeploymentDetails());
+	    }
 
         // ====================================================
 
@@ -1304,474 +1334,7 @@ public class InspectionServiceImpl implements InspectionService {
 	
 
 
-	
-//	@Transactional
-//	public InspectionSubmitResult finalizeInspection(
-//	        RFIInspectionRequestDTO dto,
-//	        MultipartFile selfie,
-//	        MultipartFile testDocument,
-//	        List<MultipartFile> supportingFiles,
-//	        String deptFk,
-//	        String userName,
-//	        String userId) throws Exception {
-//
-//	    RFI rfi = rfiRepository.findById(dto.getRfiId())
-//	            .orElseThrow(() ->
-//	                    new RuntimeException(
-//	                            "RFI not found with ID: " + dto.getRfiId()
-//	                    )
-//	            );
-//
-//	    RFIInspectionDetails inspection;
-//	    RFIInspectionDetails conInspection;
-//
-//	    String deptFkPar =
-//	            (deptFk != null && deptFk.equalsIgnoreCase("Engg"))
-//	                    ? "Engg"
-//	                    : "CON";
-//
-//	    // ====================================================
-//	    // GET INSPECTION
-//	    // ====================================================
-//
-//	    if (dto.getInspectionId() == null) {
-//
-//	        inspection = inspectionRepository
-//	                .findByRfiAndUploadedBy(rfi, deptFkPar)
-//	                .orElse(new RFIInspectionDetails());
-//
-//	        inspection.setRfi(rfi);
-//
-//	    } else {
-//
-//	        inspection = inspectionRepository
-//	                .findById(dto.getInspectionId())
-//	                .orElseThrow(() ->
-//	                        new RuntimeException(
-//	                                "Inspection not found with ID: "
-//	                                        + dto.getInspectionId()
-//	                        )
-//	                );
-//	    }
-//
-//	    // ====================================================
-//	    // GET CONTRACTOR INSPECTION
-//	    // ====================================================
-//
-//	    conInspection = inspectionRepository
-//	            .findByRfiAndUploadedBy(rfi, "CON")
-//	            .orElse(new RFIInspectionDetails());
-//
-//	    // ====================================================
-//	    // SET UPLOADED BY
-//	    // ====================================================
-//
-//	    if ("Engg".equalsIgnoreCase(deptFk)) {
-//	        inspection.setUploadedBy("Engg");
-//	    } else {
-//	        inspection.setUploadedBy("CON");
-//	    }
-//
-//	    // ====================================================
-//	    // BASIC INSPECTION DETAILS
-//	    // ====================================================
-//
-//	    inspection.setDateOfInspection(LocalDate.now());
-//	    inspection.setTimeOfInspection(LocalTime.now());
-//
-//	    if (dto.getInspectionMode() != null) {
-//	        rfi.setInspectionMode(dto.getInspectionMode());
-//	    }
-//
-//	    if (dto.getLocation() != null) {
-//	        inspection.setLocation(dto.getLocation());
-//	    }
-//
-//	    if (dto.getChainage() != null) {
-//	        inspection.setChainage(dto.getChainage());
-//	    }
-//
-//	    if (dto.getInspectionStatus() != null) {
-//	        inspection.setInspectionStatus(
-//	                dto.getInspectionStatus()
-//	        );
-//	    }
-//
-//	    if (dto.getTestInsiteLab() != null) {
-//	        inspection.setTestInsiteLab(
-//	                dto.getTestInsiteLab()
-//	        );
-//	    }
-//
-//	    if (dto.getEngineerRemarks() != null) {
-//	        inspection.setEngineerRemarks(
-//	                dto.getEngineerRemarks()
-//	        );
-//	    }
-//
-//	    if (dto.getDescriptionEnclosure() != null) {
-//	        inspection.setDescriptionEnclosure(
-//	                dto.getDescriptionEnclosure()
-//	        );
-//	    }
-//
-//	    // ====================================================
-//	    // SELFIE
-//	    // ====================================================
-//
-//	    if (selfie != null && !selfie.isEmpty()) {
-//	        inspection.setSelfiePath(
-//	                saveFile(selfie)
-//	        );
-//	    }
-//
-//	    // ====================================================
-//	    // TEST DOCUMENT
-//	    // ====================================================
-//
-//	    if (testDocument != null && !testDocument.isEmpty()) {
-//
-//	        inspection.setTestSiteDocuments(
-//	                saveFileTestReport(
-//	                        dto.getRfiId(),
-//	                        dto.getInspectionStatus(),
-//	                        testDocument
-//	                )
-//	        );
-//	    }
-//
-//	    // ====================================================
-//	    // SUPPORTING DOCUMENTS
-//	    // ====================================================
-//
-//	    if (
-//	            supportingFiles != null
-//	                    &&
-//	            !supportingFiles.isEmpty()
-//	                    &&
-//	            dto.getSupportingDescriptions() != null
-//	    ) {
-//
-//	        List<SupportingDoc> existingDocs =
-//	                new ArrayList<>();
-//
-//	        // Load existing documents
-//	        if (
-//	                inspection.getSupportingDocuments() != null
-//	                        &&
-//	                !inspection.getSupportingDocuments().isEmpty()
-//	        ) {
-//
-//	            ObjectMapper mapper =
-//	                    new ObjectMapper();
-//
-//	            existingDocs = new ArrayList<>(
-//	                    Arrays.asList(
-//	                            mapper.readValue(
-//	                                    inspection.getSupportingDocuments(),
-//	                                    SupportingDoc[].class
-//	                            )
-//	                    )
-//	            );
-//	        }
-//
-//	        // Save new files
-//	        for (int i = 0; i < supportingFiles.size(); i++) {
-//
-//	            MultipartFile file =
-//	                    supportingFiles.get(i);
-//
-//	            String description =
-//	                    dto.getSupportingDescriptions().get(i);
-//
-//	            String savedPath =
-//	                    saveSupportingFile(
-//	                            dto.getRfiId(),
-//	                            file
-//	                    );
-//
-//	            existingDocs.add(
-//	                    new SupportingDoc(
-//	                            savedPath,
-//	                            description
-//	                    )
-//	            );
-//	        }
-//
-//	        // Save updated JSON
-//	        ObjectMapper mapper =
-//	                new ObjectMapper();
-//
-//	        inspection.setSupportingDocuments(
-//	                mapper.writeValueAsString(
-//	                        existingDocs
-//	                )
-//	        );
-//
-//	        inspection.setDocumentsDescription(
-//	                existingDocs.stream()
-//	                        .map(
-//	                                SupportingDoc::getDocumentsDescription
-//	                        )
-//	                        .collect(
-//	                                Collectors.joining(",")
-//	                        )
-//	        );
-//	    }
-//
-//
-//	 // ====================================================
-//	 // MEASUREMENTS
-//	 // ====================================================
-//
-//	 List<Measurements> measurementEntities = new ArrayList<>();
-//
-//	 if (
-//	         "CON".equalsIgnoreCase(deptFk)
-//	                 &&
-//	         dto.getMeasurements() != null
-//	 ) {
-//
-//	     // ====================================================
-//	     // DELETE EXISTING MEASUREMENTS FOR THIS RFI
-//	     // ====================================================
-//
-//	     measurementsRepository.deleteByRfiId(
-//	             dto.getRfiId()
-//	     );
-//
-//	     // ====================================================
-//	     // CREATE CURRENT MEASUREMENTS
-//	     // ====================================================
-//
-//	     for (MeasurementDTO mDto : dto.getMeasurements()) {
-//
-//	         if (mDto == null) {
-//	             continue;
-//	         }
-//
-//	         Measurements measurement = new Measurements();
-//
-//	         // ====================================================
-//	         // RFI RELATION
-//	         // ====================================================
-//
-//	         measurement.setRfi(rfi);
-//
-//	         // ====================================================
-//	         // ACTIVITY DETAILS
-//	         // ====================================================
-//
-//	         measurement.setActivityIdFk(
-//	                 mDto.getActivityIdFk()
-//	         );
-//
-//	         measurement.setActivityName(
-//	                 mDto.getActivityName()
-//	         );
-//
-//	         // ====================================================
-//	         // MEASUREMENT DETAILS
-//	         // ====================================================
-//
-//	         measurement.setMeasurementType(
-//	                 mDto.getMeasurementType()
-//	         );
-//
-//	         measurement.setLength(
-//	                 mDto.getL()
-//	         );
-//
-//	         measurement.setBreadth(
-//	                 mDto.getB()
-//	         );
-//
-//	         measurement.setHeight(
-//	                 mDto.getH()
-//	         );
-//
-//	         measurement.setWeight(
-//	                 mDto.getWeight()
-//	         );
-//
-//	         measurement.setUnits(
-//	                 mDto.getUnits()
-//	         );
-//
-//	         measurement.setNoOfItems(
-//	                 mDto.getNo()
-//	         );
-//
-//	         measurement.setTotalQty(
-//	                 mDto.getTotalQty()
-//	         );
-//
-//	         measurementEntities.add(measurement);
-//	     }
-//	 }
-//	    
-//	    
-//
-//	    // ====================================================
-//	    // WORK STATUS
-//	    // ====================================================
-//
-//	    inspection.setWorkStatus(
-//	            InspectionWorkFlowStatus.SUBMITTED
-//	    );
-//
-//	    if (userName != null && !userName.isEmpty()) {
-//	        inspection.setSubmittedBy(userName);
-//	    }
-//
-//	    // ====================================================
-//	    // ENGINEER SUBMISSION
-//	    // ====================================================
-//
-//	    if ("Engg".equalsIgnoreCase(deptFk)) {
-//
-//	        if (
-//	                dto.getInspectionStatus() != null
-//	                        &&
-//	                dto.getInspectionStatus()
-//	                        .toString()
-//	                        .equalsIgnoreCase("Rejected")
-//	        ) {
-//
-//	            rfi.setEngineerSubmittedOn(
-//	                    LocalDateTime.now()
-//	            );
-//
-//	            rfi.setStatus(
-//	                    EnumRfiStatus.INSPECTION_DONE
-//	            );
-//
-//	        } else if (
-//	                dto.getInspectionStatus() != null
-//	                        &&
-//	                dto.getInspectionStatus()
-//	                        .toString()
-//	                        .equalsIgnoreCase(
-//	                                "Returned_For_Rectification"
-//	                        )
-//	        ) {
-//
-//	            rfi.setStatus(
-//	                    EnumRfiStatus.UNDER_CON_RECTIFICATION
-//	            );
-//
-//	            rfi.setEStatus(
-//	                    ESignStatus.CON_PENDING
-//	            );
-//
-//	            conInspection.setRectifyMessage(
-//	                    dto.getEngineerRemarks()
-//	            );
-//
-//	            conInspection.setWorkStatus(
-//	                    InspectionWorkFlowStatus.draft
-//	            );
-//
-//	            inspection.setWorkStatus(
-//	                    InspectionWorkFlowStatus.draft
-//	            );
-//
-//	            inspectionRepository.save(
-//	                    conInspection
-//	            );
-//
-//	        } else {
-//
-//	            if (
-//	                    rfi.getRfiRequired() != null
-//	                            &&
-//	                    rfi.getRfiRequired()
-//	                            .equalsIgnoreCase("No")
-//	            ) {
-//
-//	                rfi.setStatus(
-//	                        EnumRfiStatus.INSPECTION_DONE
-//	                );
-//
-//	            } else {
-//
-//	                rfi.setStatus(
-//	                        EnumRfiStatus.INSPECTED_BY_AE
-//	                );
-//	            }
-//
-//	            rfi.setEngineerSubmittedOn(
-//	                    LocalDateTime.now()
-//	            );
-//
-//	            // ====================================================
-//	            // ADD P6 ACTIVITY PROGRESS
-//	            //
-//	            // Measurements were entered by CON.
-//	            // Engineer only triggers the P6 progress update.
-//	            // ====================================================
-//
-//	            inspectionRepository.addP6ActivityProgress(
-//	                    rfi.getDateOfSubmission(),
-//	                    LocalDateTime.now(),
-//	                    userId,
-//	                    rfi.getId()
-//	            );
-//	        }
-//
-//	    }
-//
-//	    // ====================================================
-//	    // CONTRACTOR SUBMISSION
-//	    // ====================================================
-//
-//	    else {
-//
-//	        rfi.setContractorSubmittedOn(
-//	                LocalDateTime.now()
-//	        );
-//
-//	        rfi.setStatus(
-//	                EnumRfiStatus.INSPECTED_BY_CON
-//	        );
-//	    }
-//
-//	    // ====================================================
-//	    // SAVE INSPECTION
-//	    // ====================================================
-//
-//	    inspectionRepository.save(
-//	            inspection
-//	    );
-//
-//	 // ====================================================
-//	 // SAVE MEASUREMENTS ONLY FOR CON
-//	 // ====================================================
-//
-//	 if (
-//	         "CON".equalsIgnoreCase(deptFk)
-//	                 &&
-//	         !measurementEntities.isEmpty()
-//	 ) {
-//	     measurementsRepository.saveAll(
-//	             measurementEntities
-//	     );
-//	 }
-//
-//	    // ====================================================
-//	    // SAVE RFI
-//	    // ====================================================
-//
-//	    rfiRepository.save(rfi);
-//
-//	    // ====================================================
-//	    // RESULT
-//	    // ====================================================
-//
-//	    return "Engg".equalsIgnoreCase(deptFk)
-//	            ? InspectionSubmitResult.ENGINEER_SUCCESS
-//	            : InspectionSubmitResult.CONTRACTOR_SUCCESS;
-//	}
+
 	
 	
 
