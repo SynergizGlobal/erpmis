@@ -1,11 +1,18 @@
 package com.swr.swrbackend.controller;
 
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.math.BigInteger;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.docx4j.wml.BooleanDefaultTrue;
 import org.docx4j.wml.Br;
@@ -73,6 +80,7 @@ import org.docx4j.openpackaging.parts.WordprocessingML.MainDocumentPart;
 import org.docx4j.relationships.Relationship;
 import org.docx4j.utils.BufferUtil;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -105,6 +113,9 @@ public class IssuesReportController {
 
     @Autowired
     private IssuesReportService issueService;
+    
+    @Value("${storage.base.path}")
+    private String storageBasePath;
     
     
     @PostMapping(
@@ -1034,7 +1045,6 @@ public class IssuesReportController {
 	
 	@PostMapping("/generate-issues-summary-report")
 	public ResponseEntity<byte[]> generateIssuesSummaryReport(@RequestBody Issue obj) {
-
 	    try {
 	        String currentDate = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
 
@@ -1061,7 +1071,6 @@ public class IssuesReportController {
 	        @PathVariable("workId") String workId) {
 
 	    try {
-
 	        Issue obj = new Issue();
 	        obj.setWork_id_fk(workId);
 
@@ -1085,10 +1094,9 @@ public class IssuesReportController {
 	    }
 	}
 
-	
 	private byte[] buildIssuesSummaryReport(String currentDate, Issue obj) throws Exception {
 
-		SimpleDateFormat df = new SimpleDateFormat("dd-MM-yyyy hh:mm aa");
+	    SimpleDateFormat df = new SimpleDateFormat("dd-MM-yyyy hh:mm aa");
 	    String reportCreatedDate = df.format(new Date());
 
 	    List<Issue> issuesCounts = issueService.getIssuesSummaryData(obj);
@@ -1101,7 +1109,58 @@ public class IssuesReportController {
 	    MainDocumentPart mp = wordMLPackage.getMainDocumentPart();
 	    ObjectFactory factory = Context.getWmlObjectFactory();
 
-	    String imagePath = CommonConstants2.DOCX_LOGO + "/report_logo_mrvc.png";
+	    // Get the configured Storage directory
+	    Path imageDirectory = Paths.get(
+	            storageBasePath,
+	            "resources",
+	            "images"
+	    ).toAbsolutePath().normalize();
+
+	    // First, try the expected logo filename
+	    Path logoPath = imageDirectory.resolve("report_logo_swrpmis.png");
+
+	    // If the expected file does not exist, search for another image
+	    if (!Files.isRegularFile(logoPath)) {
+	        if (Files.isDirectory(imageDirectory)) {
+	            try (Stream<Path> files = Files.list(imageDirectory)) {
+	                logoPath = files
+	                        .filter(Files::isRegularFile)
+	                        .filter(path -> {
+	                            String name = path.getFileName()
+	                                    .toString().toLowerCase(Locale.ROOT);
+	                            return name.endsWith(".png")
+	                                    || name.endsWith(".jpg")
+	                                    || name.endsWith(".jpeg")
+	                                    || name.endsWith(".gif")
+	                                    || name.endsWith(".bmp");
+	                        })
+	                        .findFirst()
+	                        .orElse(null);
+	            }
+	        } else {
+	            logoPath = null;
+	        }
+	    }
+
+	    // Stop with a useful error if no image is available
+	    if (logoPath == null || !Files.isRegularFile(logoPath)) {
+	        String directoryContents = "Directory does not exist.";
+
+	        if (Files.isDirectory(imageDirectory)) {
+	            try (Stream<Path> files = Files.list(imageDirectory)) {
+	                directoryContents = files
+	                        .map(path -> path.getFileName().toString())
+	                        .collect(Collectors.joining(", "));
+	            }
+	        }
+
+	        throw new FileNotFoundException(
+	                "No logo image found in: " + imageDirectory
+	                        + ". Files found: " + directoryContents
+	        );
+	    }
+
+	    String imagePath = logoPath.toString();
 
 	    String headerTextMiddle = "Project Issues Summary";
 	    String headerTextRight = reportCreatedDate;
@@ -1133,5 +1192,4 @@ public class IssuesReportController {
 	        return bos.toByteArray();
 	    }
 	}
-
 }

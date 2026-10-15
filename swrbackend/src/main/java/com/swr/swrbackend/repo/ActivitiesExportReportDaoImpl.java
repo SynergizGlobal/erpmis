@@ -271,57 +271,221 @@ public class ActivitiesExportReportDaoImpl implements ActivitiesExportReportDao{
 		return obj;
 	}
 
+//	@Override
+//	public List<StripChart> generateTPCStatusReport(StripChart obj) throws Exception {
+//		List<StripChart> objsList = null;
+//		try {
+//			String qry = "select contract_short_name,structure,progress,Status,FORMAT(progress_date,'dd-MM-yyyy') as progress_date from( " + 
+//					"SELECT c.contract_short_name,structure,cast((round(cast((isnull(SUM((completed * weightage)*100 / scope) / SUM(weightage),0)) as decimal(10,2)),0)) as int) AS progress,  " + 
+//					"					case when SUM((completed*weightage)*100 / scope) / SUM(weightage)=100 then 'Completed' when SUM((completed * weightage)*100 / scope) / SUM(weightage)<100 and SUM((completed *  weightage)*100 / scope) / SUM(weightage)*100>0 then 'In Progress' else 'Not Started' end as Status,   " + 
+//					"					case when SUM((completed*weightage)*100 / scope) / SUM(weightage)=100 then max(a.actual_finish) else max(a.expected_finish) end as progress_date   " + 
+//					"					FROM activities_view a   " + 
+//					"					LEFT join contract c on c.contract_id=a.contract_id   " + 
+////					"					where a.contract_id like 'P04W04EN%' and structure not in('Badlapur (Deck)') and structure not in('Khar Road (New FOB)')  " + 
+//					"					 " + 
+//					"					GROUP BY c.contract_short_name,structure) as a  " + 
+//					"					 " + 
+//					"					GROUP BY contract_short_name,structure,progress,Status,progress_date " + 
+//					"					order by contract_short_name,status ";
+//			
+//
+//			objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<StripChart>(StripChart.class));
+//			
+//		}catch(Exception e){ 
+//			throw new Exception(e);
+//		}
+//		return objsList;
+//	}
+
+	
+	
 	@Override
 	public List<StripChart> generateTPCStatusReport(StripChart obj) throws Exception {
-		List<StripChart> objsList = null;
-		try {
-			String qry = "select contract_short_name,structure,progress,Status,FORMAT(progress_date,'dd-MM-yyyy') as progress_date from( " + 
-					"SELECT c.contract_short_name,structure,cast((round(cast((isnull(SUM((completed * weightage)*100 / scope) / SUM(weightage),0)) as decimal(10,2)),0)) as int) AS progress,  " + 
-					"					case when SUM((completed*weightage)*100 / scope) / SUM(weightage)=100 then 'Completed' when SUM((completed * weightage)*100 / scope) / SUM(weightage)<100 and SUM((completed *  weightage)*100 / scope) / SUM(weightage)*100>0 then 'In Progress' else 'Not Started' end as Status,   " + 
-					"					case when SUM((completed*weightage)*100 / scope) / SUM(weightage)=100 then max(a.actual_finish) else max(a.expected_finish) end as progress_date   " + 
-					"					FROM activities_view a   " + 
-					"					LEFT join contract c on c.contract_id=a.contract_id   " + 
-//					"					where a.contract_id like 'P04W04EN%' and structure not in('Badlapur (Deck)') and structure not in('Khar Road (New FOB)')  " + 
-					"					 " + 
-					"					GROUP BY c.contract_short_name,structure) as a  " + 
-					"					 " + 
-					"					GROUP BY contract_short_name,structure,progress,Status,progress_date " + 
-					"					order by contract_short_name,status ";
-			
 
-			objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<StripChart>(StripChart.class));
-			
-		}catch(Exception e){ 
-			throw new Exception(e);
-		}
-		return objsList;
+	    List<StripChart> objsList = null;
+
+	    try {
+
+	        String qry =
+	            "SELECT " +
+	            "    contract_short_name, " +
+	            "    structure, " +
+	            "    progress, " +
+	            "    status, " +
+	            "    TO_CHAR(progress_date, 'DD-MM-YYYY') AS progress_date " +
+	            "FROM ( " +
+	            "    SELECT " +
+	            "        c.contract_short_name, " +
+	            "        a.structure, " +
+
+	            "        CAST(ROUND(COALESCE( " +
+	            "            SUM((a.completed * a.weightage) * 100.0 / " +
+	            "                NULLIF(a.scope, 0)) " +
+	            "            / NULLIF(SUM(a.weightage), 0), " +
+	            "            0 " +
+	            "        ), 0) AS INTEGER) AS progress, " +
+
+	            "        CASE " +
+	            "            WHEN SUM((a.completed * a.weightage) * 100.0 / " +
+	            "                     NULLIF(a.scope, 0)) " +
+	            "                 / NULLIF(SUM(a.weightage), 0) = 100 " +
+	            "                THEN 'Completed' " +
+
+	            "            WHEN SUM((a.completed * a.weightage) * 100.0 / " +
+	            "                     NULLIF(a.scope, 0)) " +
+	            "                 / NULLIF(SUM(a.weightage), 0) < 100 " +
+	            "             AND SUM((a.completed * a.weightage) * 100.0 / " +
+	            "                     NULLIF(a.scope, 0)) " +
+	            "                 / NULLIF(SUM(a.weightage), 0) > 0 " +
+	            "                THEN 'In Progress' " +
+
+	            "            ELSE 'Not Started' " +
+	            "        END AS status, " +
+
+	            "        CASE " +
+	            "            WHEN SUM((a.completed * a.weightage) * 100.0 / " +
+	            "                     NULLIF(a.scope, 0)) " +
+	            "                 / NULLIF(SUM(a.weightage), 0) = 100 " +
+	            "                THEN MAX(a.actual_finish) " +
+	            "            ELSE MAX(a.expected_finish) " +
+	            "        END AS progress_date " +
+
+	            "    FROM activities_view a " +
+	            "    LEFT JOIN contract c " +
+	            "        ON c.contract_id = a.contract_id " +
+
+	            "    GROUP BY c.contract_short_name, a.structure " +
+	            ") AS report " +
+
+	            "ORDER BY contract_short_name, status";
+
+	        objsList = jdbcTemplate.query(
+	            qry,
+	            new BeanPropertyRowMapper<StripChart>(StripChart.class)
+	        );
+
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    }
+
+	    return objsList;
 	}
-
+	
+//	@Override
+//	public List<StripChart> getDivisionList(StripChart obj) throws Exception {
+//		List<StripChart> objsList = null;
+//		try {
+//			String qry = "				select Division,sum(StructureCount) as 'WorkScope',sum(CompletedCount) as Completed,sum(StructureCount)-sum(CompletedCount) as 'Balance',sum(wip) as wip from(    " + 
+//					"				SELECT  contract_short_name  as 'Division',    " + 
+//					"				count(structure) as StructureCount,case when Status='Completed' then count(Status) else 0 end AS 'CompletedCount',case when Status='In Progress' then count(Status) else 0 end AS wip    " + 
+//					"				from(    " + 
+//					"				SELECT substring(c.contract_short_name,CHARINDEX('(',c.contract_short_name),CHARINDEX(')',c.contract_short_name)-CHARINDEX('(',c.contract_short_name)+1) as contract_short_name,structure,round(cast((isnull(SUM((completed * weightage)*100 / scope) / SUM(weightage),0)) as decimal(10,2)),2) AS progress,      " + 
+//					"				case when SUM((completed * weightage)*100 / scope) / SUM(weightage)=100 then 'Completed' when SUM((completed * weightage)*100 / scope) / SUM(weightage)<100 and SUM((completed * weightage)*100 / scope) / SUM(weightage)*100>0 then 'In Progress' else 'Not Started' end as Status,      " + 
+//					"				case when SUM((completed * weightage)*100 / scope) / SUM(weightage)=100 then Max(actual_finish) else Max(expected_finish) end as progress_date " + 
+//					"				FROM activities_view a      " + 
+//					"				LEFT join contract c on c.contract_id=a.contract_id      " + 
+////					"				where a.contract_id like 'P04W04EN%' and structure not in('Badlapur (Deck)') and structure not in('Khar Road (New FOB)')    " + 
+//					" 				GROUP BY c.contract_short_name,structure) as a "+
+//					"				group by contract_short_name,Status) as b    " + 
+//					"				group by b.Division ";
+//			
+//			objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<StripChart>(StripChart.class));
+//			
+//		}catch(Exception e){ 
+//			throw new Exception(e);
+//		}
+//		return objsList;
+//	}
+	
+	
+	
 	@Override
 	public List<StripChart> getDivisionList(StripChart obj) throws Exception {
-		List<StripChart> objsList = null;
-		try {
-			String qry = "				select Division,sum(StructureCount) as 'WorkScope',sum(CompletedCount) as Completed,sum(StructureCount)-sum(CompletedCount) as 'Balance',sum(wip) as wip from(    " + 
-					"				SELECT  contract_short_name  as 'Division',    " + 
-					"				count(structure) as StructureCount,case when Status='Completed' then count(Status) else 0 end AS 'CompletedCount',case when Status='In Progress' then count(Status) else 0 end AS wip    " + 
-					"				from(    " + 
-					"				SELECT substring(c.contract_short_name,CHARINDEX('(',c.contract_short_name),CHARINDEX(')',c.contract_short_name)-CHARINDEX('(',c.contract_short_name)+1) as contract_short_name,structure,round(cast((isnull(SUM((completed * weightage)*100 / scope) / SUM(weightage),0)) as decimal(10,2)),2) AS progress,      " + 
-					"				case when SUM((completed * weightage)*100 / scope) / SUM(weightage)=100 then 'Completed' when SUM((completed * weightage)*100 / scope) / SUM(weightage)<100 and SUM((completed * weightage)*100 / scope) / SUM(weightage)*100>0 then 'In Progress' else 'Not Started' end as Status,      " + 
-					"				case when SUM((completed * weightage)*100 / scope) / SUM(weightage)=100 then Max(actual_finish) else Max(expected_finish) end as progress_date " + 
-					"				FROM activities_view a      " + 
-					"				LEFT join contract c on c.contract_id=a.contract_id      " + 
-//					"				where a.contract_id like 'P04W04EN%' and structure not in('Badlapur (Deck)') and structure not in('Khar Road (New FOB)')    " + 
-					" 				GROUP BY c.contract_short_name,structure) as a "+
-					"				group by contract_short_name,Status) as b    " + 
-					"				group by b.Division ";
-			
-			objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<StripChart>(StripChart.class));
-			
-		}catch(Exception e){ 
-			throw new Exception(e);
-		}
-		return objsList;
+	    List<StripChart> objsList = null;
+
+	    try {
+	        String qry =
+	            "SELECT " +
+	            "    b.division AS \"Division\", " +
+	            "    SUM(b.structure_count) AS \"WorkScope\", " +
+	            "    SUM(b.completed_count) AS \"Completed\", " +
+	            "    SUM(b.structure_count) - SUM(b.completed_count) AS \"Balance\", " +
+	            "    SUM(b.wip) AS \"wip\" " +
+	            "FROM ( " +
+	            "    SELECT " +
+	            "        a.contract_short_name AS division, " +
+	            "        COUNT(a.structure) AS structure_count, " +
+	            "        CASE " +
+	            "            WHEN a.status = 'Completed' THEN COUNT(a.status) " +
+	            "            ELSE 0 " +
+	            "        END AS completed_count, " +
+	            "        CASE " +
+	            "            WHEN a.status = 'In Progress' THEN COUNT(a.status) " +
+	            "            ELSE 0 " +
+	            "        END AS wip " +
+	            "    FROM ( " +
+	            "        SELECT " +
+	            "            SUBSTRING( " +
+	            "                c.contract_short_name " +
+	            "                FROM POSITION('(' IN c.contract_short_name) " +
+	            "                FOR POSITION(')' IN c.contract_short_name) " +
+	            "                    - POSITION('(' IN c.contract_short_name) + 1 " +
+	            "            ) AS contract_short_name, " +
+	            "            av.structure, " +
+	            "            ROUND( " +
+	            "                COALESCE( " +
+	            "                    SUM(av.completed * av.weightage * 100.0 " +
+	            "                        / NULLIF(av.scope, 0)) " +
+	            "                    / NULLIF(SUM(av.weightage), 0), " +
+	            "                    0 " +
+	            "                )::numeric, " +
+	            "                2 " +
+	            "            ) AS progress, " +
+	            "            CASE " +
+	            "                WHEN SUM(av.completed * av.weightage * 100.0 " +
+	            "                         / NULLIF(av.scope, 0)) " +
+	            "                     / NULLIF(SUM(av.weightage), 0) = 100 " +
+	            "                    THEN 'Completed' " +
+	            "                WHEN SUM(av.completed * av.weightage * 100.0 " +
+	            "                         / NULLIF(av.scope, 0)) " +
+	            "                     / NULLIF(SUM(av.weightage), 0) < 100 " +
+	            "                 AND SUM(av.completed * av.weightage * 100.0 " +
+	            "                         / NULLIF(av.scope, 0)) " +
+	            "                     / NULLIF(SUM(av.weightage), 0) > 0 " +
+	            "                    THEN 'In Progress' " +
+	            "                ELSE 'Not Started' " +
+	            "            END AS status, " +
+	            "            CASE " +
+	            "                WHEN SUM(av.completed * av.weightage * 100.0 " +
+	            "                         / NULLIF(av.scope, 0)) " +
+	            "                     / NULLIF(SUM(av.weightage), 0) = 100 " +
+	            "                    THEN MAX(av.actual_finish) " +
+	            "                ELSE MAX(av.expected_finish) " +
+	            "            END AS progress_date " +
+	            "        FROM activities_view av " +
+	            "        LEFT JOIN contract c " +
+	            "            ON c.contract_id = av.contract_id " +
+	            "        WHERE POSITION('(' IN c.contract_short_name) > 0 " +
+	            "          AND POSITION(')' IN c.contract_short_name) > " +
+	            "              POSITION('(' IN c.contract_short_name) " +
+	            "        GROUP BY c.contract_short_name, av.structure " +
+	            "    ) a " +
+	            "    GROUP BY a.contract_short_name, a.status " +
+	            ") b " +
+	            "GROUP BY b.division";
+
+	        objsList = jdbcTemplate.query(
+	            qry,
+	            new BeanPropertyRowMapper<StripChart>(StripChart.class)
+	        );
+
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    }
+
+	    return objsList;
 	}
+	
 
 	@Override
 	public List<StripChart> generateMCDOProgressReport(StripChart obj) throws Exception {
@@ -389,91 +553,175 @@ public class ActivitiesExportReportDaoImpl implements ActivitiesExportReportDao{
 		return objsList;
 	}
 
+	
 	@Override
 	public List<StripChart> generateTPCStructureList(StripChart obj) throws Exception {
-		List<StripChart> objsList = null;
-		try {
-			String qry = "select structure,sum(CStructureCount) as 'CScope',sum(CCompletedCount) as CCompleted,sum(CStructureCount)-sum(CCompletedCount) as 'CBalance',sum(CWIP) as CWIP, " + 
-					"sum(WStructureCount) as 'WScope',sum(WCompletedCount) as 'WCompleted',sum(WStructureCount)-sum(WCompletedCount) as 'WBalance',sum(WWIP) as WWIP from( " + 
-					"select replace(replace(contract_short_name,'(',''),')','') as contract_short_name,replace(replace(structure,'(',''),')','') as structure,cprogress,wprogress,CStatus,WStatus, " + 
-					" " + 
-					"case when contract_short_name like '%CR%' and CStatus='Completed' then count(CStatus) else 0 end AS 'CCompletedCount',case when contract_short_name like '%CR%' and CStatus='In Progress' then count(CStatus) else 0 end AS 'CWIP',  " + 
-					"case when contract_short_name like '%WR%' and WStatus='Completed' then count(WStatus) else 0 end AS 'WCompletedCount',case when contract_short_name like '%WR%' and WStatus='In Progress' then count(WStatus) else 0 end AS 'WWIP'  " + 
-					",case when contract_short_name like '%CR%' THEN count(Cstructure) else 0 end as CStructureCount " + 
-					",case when contract_short_name like '%WR%' THEN count(Wstructure) else 0 end as WStructureCount " + 
-					" " + 
-					" " + 
-					"from( " + 
-					" " + 
-					"select  substring(c.contract_short_name,CHARINDEX('(',c.contract_short_name),CHARINDEX(')',c.contract_short_name)-CHARINDEX('(',c.contract_short_name)+1) as contract_short_name,substring(structure,LEN(structure) - CHARINDEX('(',REVERSE(structure)), LEN(structure) - CHARINDEX(')',REVERSE(structure)))   as structure, " + 
-					" " + 
-					"case when c.contract_short_name like '%CR%' then round(cast((isnull(SUM((completed * weightage)*100 / scope) / SUM(weightage),0)) as decimal(10,2)),2) else 0 end AS cprogress, " + 
-					"case when c.contract_short_name like '%WR%' then round(cast((isnull(SUM((completed * weightage)*100 / scope) / SUM(weightage),0)) as decimal(10,2)),2) else 0 end AS wprogress, " + 
-					"case when c.contract_short_name like '%CR%' and SUM((completed * weightage)*100 / scope) / SUM(weightage)=100 then 'Completed' when SUM((completed * weightage)*100 / scope) / SUM(weightage)<100 and SUM((completed * weightage)*100 / scope) / SUM(weightage)*100>0 then 'In Progress' else 'Not Started' end as CStatus, " + 
-					"case when c.contract_short_name like '%WR%' and SUM((completed * weightage)*100 / scope) / SUM(weightage)=100 then 'Completed' when SUM((completed * weightage)*100 / scope) / SUM(weightage)<100 and SUM((completed * weightage)*100 / scope) / SUM(weightage)*100>0 then 'In Progress' else 'Not Started' end as WStatus " + 
-					",case when c.contract_short_name like '%CR%' then count(structure) else 0 end as Cstructure " + 
-					",case when c.contract_short_name like '%WR%' then count(structure) else 0 end as Wstructure " + 
-					" " + 
-					"FROM activities_view a     " + 
-					"LEFT join contract c on c.contract_id=a.contract_id     " + 
-//					"where a.contract_id like 'P04W04EN%' and structure not in('Badlapur (Deck)') and structure not in('Khar Road (New FOB)')  " + 
-					"and substring(structure,CHARINDEX('(',structure),CHARINDEX(')',structure)-CHARINDEX('(',structure)+1)!=''  group by contract_short_name,structure) as m " + 
-					" " + 
-					" " + 
-					"group by m.contract_short_name,m.structure,m.cprogress,m.wprogress,m.CStatus,m.WStatus,M.Cstructure,M.Wstructure) AS l " + 
-					" " + 
-					"group by structure ";
-			
-			objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<StripChart>(StripChart.class));
-			
-		}catch(Exception e){ 
-			throw new Exception(e);
-		}
-		return objsList;
+	    List<StripChart> objsList = null;
+
+	    try {
+	        String qry =
+	            "WITH activity_progress AS ( " +
+	            "    SELECT " +
+	            "        c.contract_short_name, " +
+	            "        REGEXP_REPLACE( " +
+	            "            SUBSTRING(c.contract_short_name FROM '\\\\([^)]*\\\\)'), " +
+	            "            '[()]', '', 'g' " +
+	            "        ) AS division, " +
+	            "        REGEXP_REPLACE( " +
+	            "            SUBSTRING(a.structure FROM '\\\\([^()]*\\\\)$'), " +
+	            "            '[()]', '', 'g' " +
+	            "        ) AS structure, " +
+	            "        COALESCE( " +
+	            "            SUM(a.completed * a.weightage * 100.0 " +
+	            "                / NULLIF(a.scope, 0)) " +
+	            "            / NULLIF(SUM(a.weightage), 0), " +
+	            "            0 " +
+	            "        ) AS progress " +
+	            "    FROM activities_view a " +
+	            "    LEFT JOIN contract c " +
+	            "        ON c.contract_id = a.contract_id " +
+	            "    WHERE a.structure IS NOT NULL " +
+	            "      AND a.structure ~ '\\\\([^()]*\\\\)' " +
+	            "      AND c.contract_short_name IS NOT NULL " +
+	            "    GROUP BY c.contract_short_name, a.structure " +
+	            "), " +
+	            "structure_counts AS ( " +
+	            "    SELECT " +
+	            "        division, " +
+	            "        structure, " +
+	            "        CASE " +
+	            "            WHEN contract_short_name LIKE '%CR%' THEN 1 " +
+	            "            ELSE 0 " +
+	            "        END AS c_structure_count, " +
+	            "        CASE " +
+	            "            WHEN contract_short_name LIKE '%CR%' " +
+	            "             AND progress >= 100 THEN 1 " +
+	            "            ELSE 0 " +
+	            "        END AS c_completed_count, " +
+	            "        CASE " +
+	            "            WHEN contract_short_name LIKE '%CR%' " +
+	            "             AND progress > 0 AND progress < 100 THEN 1 " +
+	            "            ELSE 0 " +
+	            "        END AS c_wip, " +
+	            "        CASE " +
+	            "            WHEN contract_short_name LIKE '%WR%' THEN 1 " +
+	            "            ELSE 0 " +
+	            "        END AS w_structure_count, " +
+	            "        CASE " +
+	            "            WHEN contract_short_name LIKE '%WR%' " +
+	            "             AND progress >= 100 THEN 1 " +
+	            "            ELSE 0 " +
+	            "        END AS w_completed_count, " +
+	            "        CASE " +
+	            "            WHEN contract_short_name LIKE '%WR%' " +
+	            "             AND progress > 0 AND progress < 100 THEN 1 " +
+	            "            ELSE 0 " +
+	            "        END AS w_wip " +
+	            "    FROM activity_progress " +
+	            ") " +
+	            "SELECT " +
+	            "    structure AS structure, " +
+	            "    SUM(c_structure_count) AS \"CScope\", " +
+	            "    SUM(c_completed_count) AS \"CCompleted\", " +
+	            "    SUM(c_structure_count) - SUM(c_completed_count) AS \"CBalance\", " +
+	            "    SUM(c_wip) AS \"CWIP\", " +
+	            "    SUM(w_structure_count) AS \"WScope\", " +
+	            "    SUM(w_completed_count) AS \"WCompleted\", " +
+	            "    SUM(w_structure_count) - SUM(w_completed_count) AS \"WBalance\", " +
+	            "    SUM(w_wip) AS \"WWIP\" " +
+	            "FROM structure_counts " +
+	            "GROUP BY structure " +
+	            "ORDER BY structure";
+
+	        objsList = jdbcTemplate.query(
+	            qry,
+	            new BeanPropertyRowMapper<StripChart>(StripChart.class)
+	        );
+
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    }
+
+	    return objsList;
 	}
 
+
+	
 	@Override
 	public List<StripChart> generateTPCStructureCumList(StripChart obj) throws Exception {
-		List<StripChart> objsList = null;
-		try {
-			String qry = "select structure,sum(CStructureCount+WStructureCount) as 'Scope',sum(CCompletedCount+WCompletedCount) as Completed,sum(CStructureCount+WStructureCount)-sum(CCompletedCount+WCompletedCount) as 'Balance',sum(CWIP+WWIP) as WIP from( " + 
-					"select replace(replace(contract_short_name,'(',''),')','') as contract_short_name,replace(replace(structure,'(',''),')','') as structure,cprogress,wprogress,CStatus,WStatus, " + 
-					" " + 
-					"case when contract_short_name like '%CR%' and CStatus='Completed' then count(CStatus) else 0 end AS 'CCompletedCount',case when contract_short_name like '%CR%' and CStatus='In Progress' then count(CStatus) else 0 end AS 'CWIP',  " + 
-					"case when contract_short_name like '%WR%' and WStatus='Completed' then count(WStatus) else 0 end AS 'WCompletedCount',case when contract_short_name like '%WR%' and WStatus='In Progress' then count(WStatus) else 0 end AS 'WWIP'  " + 
-					",case when contract_short_name like '%CR%' THEN count(Cstructure) else 0 end as CStructureCount " + 
-					",case when contract_short_name like '%WR%' THEN count(Wstructure) else 0 end as WStructureCount " + 
-					" " + 
-					" " + 
-					"from( " + 
-					" " + 
-					"select  substring(c.contract_short_name,CHARINDEX('(',c.contract_short_name),CHARINDEX(')',c.contract_short_name)-CHARINDEX('(',c.contract_short_name)+1) as contract_short_name,substring(structure,LEN(structure) - CHARINDEX('(',REVERSE(structure)), LEN(structure) - CHARINDEX(')',REVERSE(structure)))   as structure, " + 
-					" " + 
-					"case when c.contract_short_name like '%CR%' then round(cast((isnull(SUM((completed * weightage)*100 / scope) / SUM(weightage),0)) as decimal(10,2)),2) else 0 end AS cprogress, " + 
-					"case when c.contract_short_name like '%WR%' then round(cast((isnull(SUM((completed * weightage)*100 / scope) / SUM(weightage),0)) as decimal(10,2)),2) else 0 end AS wprogress, " + 
-					"case when c.contract_short_name like '%CR%' and SUM((completed * weightage)*100 / scope) / SUM(weightage)=100 then 'Completed' when SUM((completed * weightage)*100 / scope) / SUM(weightage)<100 and SUM((completed * weightage)*100 / scope) / SUM(weightage)*100>0 then 'In Progress' else 'Not Started' end as CStatus, " + 
-					"case when c.contract_short_name like '%WR%' and SUM((completed * weightage)*100 / scope) / SUM(weightage)=100 then 'Completed' when SUM((completed * weightage)*100 / scope) / SUM(weightage)<100 and SUM((completed * weightage)*100 / scope) / SUM(weightage)*100>0 then 'In Progress' else 'Not Started' end as WStatus " + 
-					",case when c.contract_short_name like '%CR%' then count(structure) else 0 end as Cstructure " + 
-					",case when c.contract_short_name like '%WR%' then count(structure) else 0 end as Wstructure " + 
-					" " + 
-					"FROM activities_view a     " + 
-					"LEFT join contract c on c.contract_id=a.contract_id     " + 
-//					"where a.contract_id like 'P04W04EN%' and structure not in('Badlapur (Deck)') and structure not in('Khar Road (New FOB)')  " + 
-					"and substring(structure,CHARINDEX('(',structure),CHARINDEX(')',structure)-CHARINDEX('(',structure)+1)!=''  group by contract_short_name,structure) as m " + 
-					" " + 
-					" " + 
-					"group by m.contract_short_name,m.structure,m.cprogress,m.wprogress,m.CStatus,m.WStatus,M.Cstructure,M.Wstructure) as l " + 
-					" " + 
-					"group by structure ";
-			
-			objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<StripChart>(StripChart.class));
-			
-		}catch(Exception e){ 
-			throw new Exception(e);
-		}
-		return objsList;
-	}
+	    List<StripChart> objsList = null;
 
+	    try {
+	        String qry =
+	            "WITH activity_progress AS ( " +
+	            "    SELECT " +
+	            "        c.contract_short_name, " +
+	            "        REGEXP_REPLACE( " +
+	            "            SUBSTRING(c.contract_short_name FROM '\\\\([^)]*\\\\)'), " +
+	            "            '[()]', '', 'g' " +
+	            "        ) AS division, " +
+	            "        REGEXP_REPLACE( " +
+	            "            SUBSTRING(a.structure FROM '\\\\([^()]*\\\\)$'), " +
+	            "            '[()]', '', 'g' " +
+	            "        ) AS structure, " +
+	            "        COALESCE( " +
+	            "            SUM(a.completed * a.weightage * 100.0 " +
+	            "                / NULLIF(a.scope, 0)) " +
+	            "            / NULLIF(SUM(a.weightage), 0), " +
+	            "            0 " +
+	            "        ) AS progress " +
+	            "    FROM activities_view a " +
+	            "    LEFT JOIN contract c " +
+	            "        ON c.contract_id = a.contract_id " +
+	            "    WHERE a.structure IS NOT NULL " +
+	            "      AND a.structure ~ '\\\\([^()]*\\\\)' " +
+	            "      AND c.contract_short_name IS NOT NULL " +
+	            "    GROUP BY c.contract_short_name, a.structure " +
+	            "), " +
+	            "structure_counts AS ( " +
+	            "    SELECT " +
+	            "        structure, " +
+	            "        CASE WHEN contract_short_name LIKE '%CR%' " +
+	            "             THEN 1 ELSE 0 END AS c_structure_count, " +
+	            "        CASE WHEN contract_short_name LIKE '%CR%' " +
+	            "               AND progress >= 100 " +
+	            "             THEN 1 ELSE 0 END AS c_completed_count, " +
+	            "        CASE WHEN contract_short_name LIKE '%CR%' " +
+	            "               AND progress > 0 AND progress < 100 " +
+	            "             THEN 1 ELSE 0 END AS c_wip, " +
+	            "        CASE WHEN contract_short_name LIKE '%WR%' " +
+	            "             THEN 1 ELSE 0 END AS w_structure_count, " +
+	            "        CASE WHEN contract_short_name LIKE '%WR%' " +
+	            "               AND progress >= 100 " +
+	            "             THEN 1 ELSE 0 END AS w_completed_count, " +
+	            "        CASE WHEN contract_short_name LIKE '%WR%' " +
+	            "               AND progress > 0 AND progress < 100 " +
+	            "             THEN 1 ELSE 0 END AS w_wip " +
+	            "    FROM activity_progress " +
+	            ") " +
+	            "SELECT " +
+	            "    structure AS structure, " +
+	            "    SUM(c_structure_count + w_structure_count) AS \"Scope\", " +
+	            "    SUM(c_completed_count + w_completed_count) AS \"Completed\", " +
+	            "    SUM(c_structure_count + w_structure_count) " +
+	            "        - SUM(c_completed_count + w_completed_count) AS \"Balance\", " +
+	            "    SUM(c_wip + w_wip) AS \"WIP\" " +
+	            "FROM structure_counts " +
+	            "GROUP BY structure " +
+	            "ORDER BY structure";
+
+	        objsList = jdbcTemplate.query(
+	            qry,
+	            new BeanPropertyRowMapper<StripChart>(StripChart.class)
+	        );
+
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    }
+
+	    return objsList;
+	}
+	
 	@Override
 	public List<StripChart> getWorksListForSelectedProject(StripChart obj) throws Exception {
 		List<StripChart> objsList = null;
@@ -530,121 +778,144 @@ public class ActivitiesExportReportDaoImpl implements ActivitiesExportReportDao{
 	}
 	
 
+	
 	@Override
 	public List<StripChart> generateStationImprovementsReport(StripChart obj) throws Exception {
 	    List<StripChart> objsList = null;
-	    try {
-	        String qry = "SELECT  " + 
-	        		"	CASE " + 
-	        		"      WHEN c.contract_short_name LIKE '%(CR)%' THEN 'CR' " + 
-	        		"      WHEN c.contract_short_name LIKE '%(WR)%' THEN 'WR' " + 
-	        		"      WHEN c.contract_short_name LIKE '%(HBR)%' THEN 'HBR' " + 
-	        		"      ELSE c.contract_short_name " + 
-	        		"     END AS contract_short_name, " + 
-	        		"    a.structure_type AS structure, " + 
-	        		"	round(cast((isnull(SUM((completed * weightage)*100 / scope) / SUM(weightage),0)) as decimal(10,2)),2) progress, " + 
-	        		"    CASE  " + 
-	        		"        WHEN SUM(a.completed * a.weightage) * 100.0 / NULLIF(SUM(a.scope * a.weightage), 0) = 100 THEN 'Completed' " + 
-	        		"        WHEN SUM(a.completed * a.weightage) * 100.0 / NULLIF(SUM(a.scope * a.weightage), 0) > 0 THEN 'In Progress' " + 
-	        		"        ELSE 'Not Started' " + 
-	        		"    END AS status, " + 
-	        		"    FORMAT( " + 
-	        		"        CASE  " + 
-	        		"            WHEN SUM(a.completed * a.weightage) * 100.0 / NULLIF(SUM(a.scope * a.weightage), 0) = 100 THEN MAX(a.actual_finish) " + 
-	        		"            ELSE MAX(a.expected_finish) " + 
-	        		"        END, 'dd-MM-yyyy' " + 
-	        		"    ) AS progress_date " + 
-	        		"FROM  " + 
-	        		"    activities_view a " + 
-	        		"LEFT JOIN  " + 
-	        		"    contract c ON c.contract_id = a.contract_id  " + 
-//	        		"WHERE  " + 
-//	        		"     a.contract_id like '%P05W06EN%' " + 
-//	        		"    AND (c.contract_short_name LIKE '%(CR)%'  " + 
-//	        		"         OR c.contract_short_name LIKE '%(WR)%'  " + 
-//	        		"         OR c.contract_short_name LIKE '%(HBR)%')  and a.contract_id in('P05W06EN03','P05W06EN05','P05W06EN10','P05W06EN02','P05W06EN07','P05W06EN08','P05W06EN09') " + 
-	        		"GROUP BY  " + 
-	        		"    CASE " + 
-	        		"        WHEN c.contract_short_name LIKE '%(CR)%' THEN 'CR' " + 
-	        		"        WHEN c.contract_short_name LIKE '%(WR)%' THEN 'WR' " + 
-	        		"        WHEN c.contract_short_name LIKE '%(HBR)%' THEN 'HBR' " + 
-	        		"        ELSE c.contract_short_name " + 
-	        		"    END, " + 
-	        		"    a.structure_type " + 
-	        		"ORDER BY  " + 
-	        		"    CASE " + 
-	        		"      WHEN c.contract_short_name LIKE '%(CR)%' THEN 'CR' " + 
-	        		"      WHEN c.contract_short_name LIKE '%(WR)%' THEN 'WR' " + 
-	        		"      WHEN c.contract_short_name LIKE '%(HBR)%' THEN 'HBR' " + 
-	        		"      ELSE c.contract_short_name " + 
-	        		"     END,status";
 
-	        objsList = jdbcTemplate.query(qry, new BeanPropertyRowMapper<>(StripChart.class));
+	    try {
+	        String qry =
+	            "SELECT " +
+	            "    CASE " +
+	            "        WHEN c.contract_short_name LIKE '%(CR)%' THEN 'CR' " +
+	            "        WHEN c.contract_short_name LIKE '%(WR)%' THEN 'WR' " +
+	            "        WHEN c.contract_short_name LIKE '%(HBR)%' THEN 'HBR' " +
+	            "        ELSE c.contract_short_name " +
+	            "    END AS contract_short_name, " +
+	            "    a.structure_type AS structure, " +
+	            "    ROUND(COALESCE( " +
+	            "        SUM(a.completed * a.weightage) * 100.0 " +
+	            "        / NULLIF(SUM(a.scope * a.weightage), 0), " +
+	            "        0 " +
+	            "    )::numeric, 2) AS progress, " +
+	            "    CASE " +
+	            "        WHEN SUM(a.completed * a.weightage) * 100.0 " +
+	            "             / NULLIF(SUM(a.scope * a.weightage), 0) = 100 " +
+	            "            THEN 'Completed' " +
+	            "        WHEN SUM(a.completed * a.weightage) * 100.0 " +
+	            "             / NULLIF(SUM(a.scope * a.weightage), 0) > 0 " +
+	            "            THEN 'In Progress' " +
+	            "        ELSE 'Not Started' " +
+	            "    END AS status, " +
+	            "    TO_CHAR( " +
+	            "        CASE " +
+	            "            WHEN SUM(a.completed * a.weightage) * 100.0 " +
+	            "                 / NULLIF(SUM(a.scope * a.weightage), 0) = 100 " +
+	            "                THEN MAX(a.actual_finish) " +
+	            "            ELSE MAX(a.expected_finish) " +
+	            "        END, " +
+	            "        'DD-MM-YYYY' " +
+	            "    ) AS progress_date " +
+	            "FROM activities_view a " +
+	            "LEFT JOIN contract c " +
+	            "    ON c.contract_id = a.contract_id " +
+	            "GROUP BY " +
+	            "    CASE " +
+	            "        WHEN c.contract_short_name LIKE '%(CR)%' THEN 'CR' " +
+	            "        WHEN c.contract_short_name LIKE '%(WR)%' THEN 'WR' " +
+	            "        WHEN c.contract_short_name LIKE '%(HBR)%' THEN 'HBR' " +
+	            "        ELSE c.contract_short_name " +
+	            "    END, " +
+	            "    a.structure_type " +
+	            "ORDER BY contract_short_name, status";
+
+	        objsList = jdbcTemplate.query(
+	            qry,
+	            new BeanPropertyRowMapper<StripChart>(StripChart.class)
+	        );
 
 	    } catch (Exception e) {
 	        throw new Exception(e);
 	    }
+
 	    return objsList;
 	}
 
+
+	
 	@Override
 	public List<StripChart> getStationImprovementDivisionList(StripChart obj) throws Exception {
-		List<StripChart> objsList = null;
-		try {
-			String qry = "SELECT  " + 
-					"    CASE  " + 
-					"        WHEN Division = '(CR)' THEN 'Station-CR' " + 
-					"        WHEN Division = '(HBR)' THEN 'Station-HBR' " + 
-					"        WHEN Division = '(WR)' THEN 'Station-WR' " + 
-					"        ELSE Division " + 
-					"    END AS 'Division', " + 
-					"    SUM(StructureCount) AS 'WorkScope', " + 
-					"    SUM(CompletedCount) AS Completed, " + 
-					"    SUM(StructureCount) - SUM(CompletedCount) AS 'Balance', " + 
-					"    SUM(wip) AS wip  " + 
-					"FROM ( " + 
-					"    SELECT   " + 
-					"        contract_short_name AS 'Division',      " + 
-					"        COUNT(structure) AS StructureCount, " + 
-					"        CASE WHEN Status = 'Completed' THEN COUNT(Status) ELSE 0 END AS 'CompletedCount', " + 
-					"        CASE WHEN Status = 'In Progress' THEN COUNT(Status) ELSE 0 END AS wip      " + 
-					"    FROM (      " + 
-					"        SELECT  " + 
-					"            substring(c.contract_short_name, CHARINDEX('(', c.contract_short_name), CHARINDEX(')', c.contract_short_name) - CHARINDEX('(', c.contract_short_name) + 1) AS contract_short_name, " + 
-					"           structure_type as structure, " + 
-					"            round(cast((isnull(SUM((completed * weightage) * 100 / scope) / SUM(weightage), 0)) AS decimal(10, 2)), 2) AS progress,       " + 
-					"            CASE  " + 
-					"                WHEN SUM((completed * weightage) * 100 / scope) / SUM(weightage) = 100 THEN 'Completed'  " + 
-					"                WHEN SUM((completed * weightage) * 100 / scope) / SUM(weightage) < 100 AND SUM((completed * weightage) * 100 / scope) / SUM(weightage) * 100 > 0 THEN 'In Progress'  " + 
-					"                ELSE 'Not Started'  " + 
-					"            END AS Status,        " + 
-					"            CASE  " + 
-					"                WHEN SUM((completed * weightage) * 100 / scope) / SUM(weightage) = 100 THEN MAX(actual_finish)  " + 
-					"                ELSE MAX(expected_finish)  " + 
-					"            END AS progress_date   " + 
-					"        FROM activities_view a        " + 
-					"        LEFT JOIN contract c ON c.contract_id = a.contract_id       " + 
-//					"        WHERE a.contract_id LIKE 'P05W06EN%'  " + 
-//					"          AND structure NOT IN ('Badlapur (Deck)', 'Khar Road (New FOB)')  " + 
-					"        GROUP BY c.contract_short_name, structure_type " + 
-					"    ) AS a      " + 
-					"    GROUP BY contract_short_name, Status " + 
-					") AS b      " + 
-					"GROUP BY  " + 
-					"    CASE  " + 
-					"        WHEN Division = '(CR)' THEN 'Station-CR' " + 
-					"        WHEN Division = '(HBR)' THEN 'Station-HBR' " + 
-					"        WHEN Division = '(WR)' THEN 'Station-WR' " + 
-					"        ELSE Division " + 
-					"    END";
-			
-			objsList = jdbcTemplate.query( qry, new BeanPropertyRowMapper<StripChart>(StripChart.class));
-			
-		}catch(Exception e){ 
-			throw new Exception(e);
-		}
-		return objsList;
-	}	
-	
+	    List<StripChart> objsList = null;
+
+	    try {
+	        String qry =
+	            "WITH structure_progress AS ( " +
+	            "    SELECT " +
+	            "        SUBSTRING(c.contract_short_name FROM '\\\\([^)]*\\\\)') AS division, " +
+	            "        a.structure_type AS structure, " +
+	            "        COALESCE( " +
+	            "            SUM(a.completed * a.weightage) * 100.0 " +
+	            "            / NULLIF(SUM(a.scope * a.weightage), 0), " +
+	            "            0 " +
+	            "        ) AS progress " +
+	            "    FROM activities_view a " +
+	            "    LEFT JOIN contract c " +
+	            "        ON c.contract_id = a.contract_id " +
+	            "    WHERE c.contract_short_name IS NOT NULL " +
+	            "    GROUP BY c.contract_short_name, a.structure_type " +
+	            "), " +
+	            "structure_status AS ( " +
+	            "    SELECT " +
+	            "        division, " +
+	            "        structure, " +
+	            "        CASE " +
+	            "            WHEN progress >= 100 THEN 'Completed' " +
+	            "            WHEN progress > 0 THEN 'In Progress' " +
+	            "            ELSE 'Not Started' " +
+	            "        END AS status " +
+	            "    FROM structure_progress " +
+	            "), " +
+	            "division_totals AS ( " +
+	            "    SELECT " +
+	            "        division, " +
+	            "        COUNT(structure) AS structure_count, " +
+	            "        COUNT(*) FILTER (WHERE status = 'Completed') AS completed_count, " +
+	            "        COUNT(*) FILTER (WHERE status = 'In Progress') AS wip " +
+	            "    FROM structure_status " +
+	            "    GROUP BY division " +
+	            ") " +
+	            "SELECT " +
+	            "    CASE " +
+	            "        WHEN division = '(CR)' THEN 'Station-CR' " +
+	            "        WHEN division = '(HBR)' THEN 'Station-HBR' " +
+	            "        WHEN division = '(WR)' THEN 'Station-WR' " +
+	            "        ELSE division " +
+	            "    END AS \"Division\", " +
+	            "    SUM(structure_count) AS \"WorkScope\", " +
+	            "    SUM(completed_count) AS \"Completed\", " +
+	            "    SUM(structure_count) - SUM(completed_count) AS \"Balance\", " +
+	            "    SUM(wip) AS wip " +
+	            "FROM division_totals " +
+	            "GROUP BY " +
+	            "    CASE " +
+	            "        WHEN division = '(CR)' THEN 'Station-CR' " +
+	            "        WHEN division = '(HBR)' THEN 'Station-HBR' " +
+	            "        WHEN division = '(WR)' THEN 'Station-WR' " +
+	            "        ELSE division " +
+	            "    END " +
+	            "ORDER BY \"Division\"";
+
+	        objsList = jdbcTemplate.query(
+	            qry,
+	            new BeanPropertyRowMapper<StripChart>(StripChart.class)
+	        );
+
+	    } catch (Exception e) {
+	        throw new Exception(e);
+	    }
+
+	    return objsList;
+	}
+
 	
 }
