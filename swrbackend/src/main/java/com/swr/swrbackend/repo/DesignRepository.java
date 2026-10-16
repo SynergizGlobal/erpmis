@@ -191,7 +191,8 @@ public class DesignRepository implements IDesignRepo {
 				String qry ="select design_id,d.project_id_fk,d.structure_id_fk,c.contract_name,c.contract_short_name,d.contract_id_fk,d.department_id_fk,d.consultant_contract_id_fk,d.proof_consultant_contract_id_fk,d.hod,d.dy_hod," +
 				        "d.prepared_by_id_fk,d.structure_type_fk,d.drawing_type_fk,d.contractor_drawing_no,d.mrvc_drawing_no,d.division_drawing_no" +
 				        ",d.hq_drawing_no,d.drawing_title"
-				        +",TO_CHAR(d.gfc_released,'DD-MM-YYYY') AS gfc_released,d.remarks,d.modified_by,TO_CHAR(d.modified_date,'DD-MM-YYYY') as modified_date,d.design_seq_id,\"3pvc\" as threepvc   "
+				        +",TO_CHAR(d.gfc_released,'DD-MM-YYYY') AS gfc_released,d.remarks,d.modified_by,TO_CHAR(d.modified_date,'DD-MM-YYYY') as modified_date,d.design_seq_id,\"3pvc\" as threepvc, "
+				        + "(SELECT s.structure_name FROM structure s WHERE s.structure_id::text = d.structure_id_fk::text LIMIT 1) AS structure_name "
 				        + "from design d "
 				        +"LEFT OUTER JOIN contract c ON d.contract_id_fk = c.contract_id "
 				        +"LEFT OUTER JOIN project p  ON d.project_id_fk  =  p.project_id "
@@ -612,7 +613,8 @@ public class DesignRepository implements IDesignRepo {
 		                "d.prepared_by_id_fk,d.structure_type_fk,d.drawing_type_fk,d.contractor_drawing_no," +
 		                "d.mrvc_drawing_no,d.division_drawing_no,d.hq_drawing_no,d.drawing_title," +
 		                "TO_CHAR(d.gfc_released,'DD-MM-YYYY') AS gfc_released," +
-		                "d.remarks,d.component,d.design_seq_id,\"3pvc\" as threepvc " +
+		                "d.remarks,d.component,d.design_seq_id,\"3pvc\" as threepvc, " +
+		                "(SELECT s.structure_name FROM structure s WHERE s.structure_id::text = d.structure_id_fk::text LIMIT 1) AS structure_name " +
 		                "from design d " +
 		                "LEFT OUTER JOIN contract c ON d.contract_id_fk = c.contract_id " +
 		                "LEFT OUTER JOIN project p ON d.project_id_fk = p.project_id " +
@@ -3056,29 +3058,39 @@ public class DesignRepository implements IDesignRepo {
 			return objsList;
 		}
 	
+		
 		@Override
 		public List<Design> getStructureTypesforDesign(Design obj) throws Exception {
-		    List<Design> objsList = null;
 		    try {
-		        String qry = "SELECT DISTINCT s.structure_type_fk " +
-		                     "FROM p6_activities p " +
-		                     "INNER JOIN structure s ON s.structure_id = p.structure_id_fk " +
-		                     "WHERE s.structure_type_fk IS NOT NULL ";
+		        StringBuilder qry = new StringBuilder(
+		              "SELECT DISTINCT s.structure_type_fk AS structure_type_fk "
+		            + "FROM structure s "
+		            + "INNER JOIN structure_contract_responsible_people cp "
+		            + "    ON cp.structure_id_fk = s.structure_id "
+		            + "WHERE cp.contract_id_fk IS NOT NULL "
+		            + "  AND s.structure_type_fk IS NOT NULL "
+		            + "  AND COALESCE(s.status, '') <> 'Inactive' ");
 
 		        List<Object> params = new ArrayList<>();
 
-		        if (obj != null && !StringUtils.isEmpty(obj.getContract_id_fk())) {
-		            qry += " AND p.contract_id_fk = ? ";
+		        if (obj != null && org.springframework.util.StringUtils.hasText(obj.getProject_id_fk())) {
+		            qry.append(" AND s.project_id_fk = ? ");
+		            params.add(obj.getProject_id_fk());
+		        }
+		        if (obj != null && org.springframework.util.StringUtils.hasText(obj.getContract_id_fk())) {
+		            qry.append(" AND cp.contract_id_fk = ? ");
 		            params.add(obj.getContract_id_fk());
 		        }
 
-		        qry += " ORDER BY s.structure_type_fk";
+		        qry.append(" ORDER BY s.structure_type_fk");
 
-		        objsList = jdbcTemplate.query(qry, params.toArray(), new BeanPropertyRowMapper<Design>(Design.class));
+		        return jdbcTemplate.query(qry.toString(), params.toArray(),
+		                new BeanPropertyRowMapper<Design>(Design.class));
+
 		    } catch (Exception e) {
-		        throw new Exception(e);
+		        e.printStackTrace();
+		        throw new Exception("Error fetching structure types", e);
 		    }
-		    return objsList;
 		}
 	
 		@Override

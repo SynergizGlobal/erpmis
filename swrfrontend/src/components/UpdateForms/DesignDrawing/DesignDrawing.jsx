@@ -597,7 +597,7 @@ export default function DesignDrawing() {
 										<tr key={dd.design_seq_id ?? index}>
 											<td>{dd.design_seq_id}</td>
 											<td>{dd.structure_type_fk}</td>
-											<td>{dd.structure_id_fk}</td>
+											<td>{dd.structure_name || dd.structure_id_fk}</td>
 											<td>{dd.drawing_title}</td>
 											<td>{dd.drawing_type_fk}</td>
 											<td>{dd.mrvc_drawing_no}</td>
