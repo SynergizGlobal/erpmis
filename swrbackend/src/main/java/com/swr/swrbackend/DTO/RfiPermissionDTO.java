@@ -22,6 +22,7 @@ public class RfiPermissionDTO {
     private boolean canInspect;
     private boolean canVerify;
     private boolean canValidate;
+    private String validateType;
     private boolean canView;
 
     // getters/setters - needed for JdbcTemplate's BeanPropertyRowMapper
@@ -52,6 +53,9 @@ public class RfiPermissionDTO {
 
     public boolean isCanValidate() { return canValidate; }
     public void setCanValidate(boolean canValidate) { this.canValidate = canValidate; }
+    
+    public String getValidateType() { return validateType; }
+    public void setValidateType(String validateType) { this.validateType = validateType; }
 
     public boolean isCanView() { return canView; }
     public void setCanView(boolean canView) { this.canView = canView; }

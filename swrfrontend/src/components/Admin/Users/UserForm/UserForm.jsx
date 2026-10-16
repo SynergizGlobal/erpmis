@@ -19,6 +19,14 @@ export default function UserForm() {
     const isEdit = Boolean(state?.user) || Boolean(userId);
 	const [rfiPermissions, setRfiPermissions] = useState([]);
 
+	
+	const validatorTypes = [
+	  { value: "PM", label: "PM" },
+	  { value: "DY_CE", label: "Dy. CE" },
+	  { value: "TL", label: "TL" },
+	  { value: "SSE", label: "SSE" },
+	  { value: "AXEN", label: "AXEN" },
+	];
     
     const [dropdownOptions, setDropdownOptions] = useState({
         roles: [],
@@ -51,6 +59,8 @@ export default function UserForm() {
     const [imageError, setImageError] = useState("");
     const fileInputRef = useRef(null);
     const [existingImageUrl, setExistingImageUrl] = useState("");
+	
+	const validatorRefs = useRef({});
 
     const {
         register,
@@ -91,6 +101,7 @@ export default function UserForm() {
 		      inspect: false,
 		      verify: false,
 		      validate: false,
+		      validate_type: "",
 		      view: false,
 		    },
 		    work: {
@@ -98,6 +109,7 @@ export default function UserForm() {
 		      inspect: false,
 		      verify: false,
 		      validate: false,
+		      validate_type: "",
 		      view: false,
 		    },
 		    quality: {
@@ -105,6 +117,7 @@ export default function UserForm() {
 		      inspect: false,
 		      verify: false,
 		      validate: false,
+		      validate_type: "",
 		      view: false,
 		    }
 		  },
@@ -790,13 +803,26 @@ export default function UserForm() {
 
       if (response.data) {
         const structureOptions = response.data.map(structure => ({
-          value: structure.structure_id_fk,
-          label: structure.structure
+          value: structure.structure_id_fk ?? structure.structure_id ?? structure.id,
+          label:
+            structure.structure_name ??
+            structure.structure ??
+            structure.structureName ??
+            structure.name ??
+            String(structure.structure_id_fk ?? structure.structure_id ?? structure.id ?? "")
         }));
 
-        const currentRows = [...getValues("executionMonitoringRows")];
-        currentRows[rowIndex].availableStructures = structureOptions;
-        setValue("executionMonitoringRows", currentRows);
+        const currentRows = [...(getValues("executionMonitoringRows") || [])];
+        const currentRow = currentRows[rowIndex];
+        if (currentRow) {
+          currentRow.availableStructures = structureOptions;
+          // In edit mode, selected values may initially have IDs as labels.
+          // Replace them with the matching option objects returned by the API.
+          currentRow.structures = (currentRow.structures || []).map(selected =>
+            structureOptions.find(option => String(option.value) === String(selected.value)) || selected
+          );
+          setValue("executionMonitoringRows", currentRows, { shouldDirty: false });
+        }
       } else {
         const currentRows = [...getValues("executionMonitoringRows")];
         currentRows[rowIndex].availableStructures = [];
@@ -1041,6 +1067,10 @@ export default function UserForm() {
 	              `rfiPermissions.${type}.validate`,
 	              truthy(row.can_validate ?? row.canValidate)
 	          );
+	          setValue(
+	              `rfiPermissions.${type}.validate_type`,
+	              row.validate_type ?? row.validateType ?? ""
+	          );
 
 	          setValue(
 	              `rfiPermissions.${type}.view`,
@@ -1058,8 +1088,8 @@ export default function UserForm() {
           const executiveRows = userData.executivesList.map(executive => ({
             contract_id: freshContractOptions.find(opt => opt.value === executive.contract_id_fk) || null,
             structures: (executive.structureExecutivesList || []).map(se => ({
-              value: se.structure_id_fk,
-              label: se.structure_name || se.structure_id_fk
+              value: se.structure_id_fk ?? se.structure_id ?? se.id,
+              label: se.structure_name || se.structure || se.structureName || se.name || String(se.structure_id_fk ?? se.structure_id ?? se.id ?? "")
             })),
             availableStructures: []
           }));
@@ -1107,6 +1137,10 @@ export default function UserForm() {
           const raw = dbKeys.map((k) => row[k]).find((v) => v !== undefined);
           setValue(`rfiPermissions.${type}.${formField}`, truthy(raw));
         });
+        setValue(
+          `rfiPermissions.${type}.validate_type`,
+          row.validate_type ?? row.validateType ?? ""
+        );
       });
     }
 
@@ -1310,9 +1344,42 @@ export default function UserForm() {
     
     return permissionsToSend;
   };
+  
+  
+  
+  
+  const validateRfiValidatorTypes = () => {
+    const permissions = getValues("rfiPermissions");
+
+    for (const key of ["material", "work", "quality"]) {
+      if (
+        permissions?.[key]?.validate &&
+        !permissions?.[key]?.validate_type
+      ) {
+        const validator = validatorRefs.current[key];
+
+        if (validator) {
+          validator.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+          });
+
+          setTimeout(() => {
+            validator.focus();
+          }, 100);
+        }
+
+        return false;
+      }
+    }
+
+    return true;
+  };
 
   const onSubmit = async (data) => {
     try {
+		
+	
       const isFormValid = await validateForm();
       
       if (!isFormValid) {
@@ -1324,6 +1391,10 @@ export default function UserForm() {
         alert("Please fix PMIS key issues before submitting.");
         return;
       }
+	  
+	  if (!validateRfiValidatorTypes()) {
+	    return;
+	  }
 
       setLoading(true);
 
@@ -1366,6 +1437,7 @@ export default function UserForm() {
 		        formData.append(`rfiPermissions[${rfiType}][inspect]`, permission.inspect);
 		        formData.append(`rfiPermissions[${rfiType}][verify]`, permission.verify);
 		        formData.append(`rfiPermissions[${rfiType}][validate]`, permission.validate);
+		        formData.append(`rfiPermissions[${rfiType}][validate_type]`, permission.validate_type || "");
 		        formData.append(`rfiPermissions[${rfiType}][view]`, permission.view);
 
 		        const contracts =
@@ -1470,6 +1542,10 @@ export default function UserForm() {
 		        formData.append(
 		            "rfi_validate",
 		            permission.validate ? "Y" : "N"
+		        );
+		        formData.append(
+		            "rfi_validate_type",
+		            permission.validate_type || ""
 		        );
 
 		        formData.append(
@@ -1871,72 +1947,147 @@ export default function UserForm() {
 			    RFI
 			  </label>
 			</div>
+
+			
+			
+			
+			{/* ============================ RFI PERMISSIONS ============================ */}
+
 			{enabledModules.includes("RFI") && (
+			  <div className={styles.permissionCard}>
+			    <h3>RFI Permissions</h3>
 
-			<div className={styles.permissionCard}>
+			    <table className="table table-bordered">
+			      <thead>
+			        <tr>
+			          <th>RFI Item</th>
+			          <th>Create</th>
+			          <th>Inspect</th>
+			          <th>Verify</th>
+			          <th>Validate</th>
+			          <th>View</th>
+			        </tr>
+			      </thead>
 
-			<h3>RFI Permissions</h3>
+			      <tbody>
+			        {[
+			          { key: "material", label: "Material RFI" },
+			          { key: "work", label: "Work RFI" },
+			          { key: "quality", label: "Quality / Safety RFI" },
+			        ].map((item) => (
+			          <tr key={item.key}>
+			            <td>{item.label}</td>
 
-			<table className="table table-bordered">
+			            {["create", "inspect", "verify", "validate", "view"].map(
+			              (permission) => (
+			                <td key={permission}>
+			                  <Controller
+			                    control={control}
+			                    name={`rfiPermissions.${item.key}.${permission}`}
+			                    render={({ field }) => (
+			                      <div
+			                        style={{
+			                          display: "flex",
+			                          flexDirection: permission === "validate" ? "row" : "column",
+			                          alignItems: "center",
+				                          justifyContent: "center",
+				                          whiteSpace: "nowrap",
+			                          gap: "8px",
+			                        }}
+			                      >
+			                        <input
+			                          type="checkbox"
+			                          checked={!!field.value}
+			                          onChange={(e) => {
+			                            const checked = e.target.checked;
 
-			<thead>
-			<tr>
-			    <th>RFI Item</th>
-			    <th>Create</th>
-			    <th>Inspect</th>
-			    <th>Verify</th>
-			    <th>Validate</th>
-			    <th>View</th>
-			</tr>
-			</thead>
+			                            field.onChange(checked);
 
-			<tbody>
+			                            // Clear validator type when Validate is disabled
+			                            if (
+			                              permission === "validate" &&
+			                              !checked
+			                            ) {
+			                              setValue(
+			                                `rfiPermissions.${item.key}.validate_type`,
+			                                "",
+			                                { shouldDirty: true }
+			                              );
+			                            }
+			                          }}
+			                          disabled={isDisabled(item.key, permission)}
+			                        />
 
-			{[
-			   { key:"material", label:"Material RFI"},
-			   { key:"work", label:"Work RFI"},
-			   { key:"quality", label:"Quality / Safety RFI"}
-			].map(item => (
+			                        {permission === "validate" && field.value && (
+			                          <Controller
+			                            control={control}
+			                            name={`rfiPermissions.${item.key}.validate_type`}
+			                            rules={{
+			                              validate: (value) =>
+			                                !watch(
+			                                  `rfiPermissions.${item.key}.validate`
+			                                ) ||
+			                                !!value ||
+			                                "Please select a validator type",
+			                            }}
+			                            render={({ field: validatorField, fieldState }) => (
+			                              <div style={{ width: "max-content", minWidth: "130px" }}>
+										  <select
+										    ref={(el) => {
+										      validatorRefs.current[item.key] = el;
+										      validatorField.ref(el);
+										    }}
+										    name={validatorField.name}
+										    value={validatorField.value || ""}
+										    onChange={validatorField.onChange}
+										    onBlur={validatorField.onBlur}
+										    disabled={isDisabled(item.key, permission)}
+										    style={{
+										      width: "max-content",
+										      minWidth: "130px",
+										      padding: "5px 24px 5px 8px",
+										      border: fieldState.error
+										        ? "1px solid red"
+										        : "1px solid #ccc",
+										      borderRadius: "4px",
+										      whiteSpace: "nowrap",
+										    }}
+										    aria-label={`${item.label} validator type`}
+										  >
+										    <option value="">Select type</option>
 
-			<tr key={item.key}>
-
-			   <td>{item.label}</td>
-
-			   {["create","inspect","verify","validate","view"].map(permission => (
-
-			      <td key={permission}>
-
-				  <Controller
-				      control={control}
-				      name={`rfiPermissions.${item.key}.${permission}`}
-				      render={({ field }) => (
-				          <input
-				              type="checkbox"
-				              checked={!!field.value}
-				              onChange={(e) => field.onChange(e.target.checked)}
-				              disabled={isDisabled(item.key, permission)}
-				          />
-				      )}
-				  />
-
-			      </td>
-
-			   ))}
-
-
-
-
-			</tr>
-
-			))}
-
-			</tbody>
-
-			</table>
-
-			</div>
-
+										    {validatorTypes.map((type) => (
+										      <option key={type.value} value={type.value}>
+										        {type.label}
+										      </option>
+										    ))}
+										  </select>
+			                                {fieldState.error && (
+			                                  <small style={{ color: "red" }}>
+			                                    {fieldState.error.message}
+			                                  </small>
+			                                )}
+			                              </div>
+			                            )}
+			                          />
+			                        )}
+			                      </div>
+			                    )}
+			                  />
+			                </td>
+			              )
+			            )}
+			          </tr>
+			        ))}
+			      </tbody>
+			    </table>
+			  </div>
 			)}
+			
+			
+			
+			
+			
             {/* ============================ MODULE PERMISSION SECTIONS ============================ */}
             <div className={styles.tablesContainer}>
               {/* Contracts Permission */}

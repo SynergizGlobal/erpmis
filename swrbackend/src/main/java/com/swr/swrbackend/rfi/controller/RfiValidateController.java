@@ -32,6 +32,7 @@ import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiDetailsDTO;
 import com.swr.swrbackend.rfi.dto.RfiValidateDTO;
+import com.swr.swrbackend.rfi.dto.RfiValidatorDTO;
 import com.swr.swrbackend.rfi.dto.ValidationFilterRequestDto;
 import com.swr.swrbackend.rfi.service.RfiValidationService;
 
@@ -45,82 +46,6 @@ public class RfiValidateController {
 
 	private final RfiValidationService rfiValidationService;
 
-
-	@PostMapping(value = "/validate")
-	public ResponseEntity<String> validateRfis(@ModelAttribute RfiValidateDTO dto, HttpSession session) {
-
-		String userId = (String) session.getAttribute("userId");
-		String userName = (String) session.getAttribute("userName");
-		System.out.println("UserId: " + userId);
-		System.out.println("UserId: " + userId);
-		System.out.println("UserName: " + userName);
-		System.out.println("UserName: " + userName);
-
-		if ((userId == null || userId.isEmpty()) || (userName == null || userName.isEmpty())) {
-			return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-					.body("Login Session has Expired (or) UserId or UserName Not Found!");
-		}
-		dto.setValidatedByUserId(userId);
-		dto.setValidatedByUserName(userName);
-		boolean success = rfiValidationService.validateRfi(dto);
-		if (!success) {
-			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Failed to validate RFI.");
-
-		} else {
-			return ResponseEntity.ok("RFI validated successfully.");
-		}
-	}
-
-	
-	
-	@PostMapping("/send-for-validation/{rfiId}")
-	public ResponseEntity<String> sendForValidation(@PathVariable Long rfiId, HttpSession session) {
-	    try {
-	        String designation = (String) session.getAttribute("designation");
-	        String deptFk = (String) session.getAttribute("departmentFk");
-	        
-	        System.out.println("Dwsingation:   "+designation);
-	        System.out.println("Dwsingation:   "+designation);
-	        System.out.println("Dwsingation:   "+designation);
-	        System.out.println("Dwsingation:   "+designation);
-
-	        System.out.println();
-	        System.out.println();
-	        System.out.println();
-	        System.out.println();
-
-	        System.out.println("Dwsingation:   "+deptFk);
-	        System.out.println("Dwsingation:   "+deptFk);
-	        System.out.println("Dwsingation:   "+deptFk);
-	        System.out.println("Dwsingation:   "+deptFk);
-
-	        System.out.println();
-	        System.out.println();
-	        System.out.println();
-	        System.out.println();
-
-	        EnumValidation validationAuth =
-	                (deptFk != null && designation != null
-	                        && deptFk.equalsIgnoreCase("Engg")
-	                        && designation.equalsIgnoreCase("Project Engineer"))
-	                ? EnumValidation.EnggAuthority
-	                : EnumValidation.DyHod;
-	        
-	    	
-	        String result = rfiValidationService.sendRfiForValidation(rfiId, validationAuth );
-
-	        if ("RFI sent for validation successfully.".equals(result)) {
-	            return ResponseEntity.ok(result); 
-	        } else {
-	            return ResponseEntity.badRequest().body(result); 
-	        }
-	    }  catch (Exception ex) {
-	        return ResponseEntity.badRequest().body("Failed to send RFI for validation. Please try again.");
-	    }
-	}
-
-    
-	
 
 	@PostMapping("/getRfiValidations")
 	public ResponseEntity<List<GetRfiDTO>> showRfiIdsForValidations(
@@ -305,8 +230,85 @@ public class RfiValidateController {
 	}
 	
 	
+	@GetMapping("/get-validators-list")
+	public ResponseEntity<List<RfiValidatorDTO>> getValidatorsList(
+	        @RequestParam String contractId,
+	        @RequestParam String rfiCategory,
+	        @RequestParam Long rfiId) {
+
+	    List<RfiValidatorDTO> validators =
+	            rfiValidationService.getValidatorsList(
+	                    contractId,
+	                    rfiCategory,
+	                    rfiId
+	            );
+
+	    return ResponseEntity.ok(validators);
+	}
 	
 	
+	
+	@PostMapping("/send-for-validation/{rfiId}")
+	public ResponseEntity<String> sendForValidation(
+	        @PathVariable Long rfiId,
+	        @RequestParam String sentToUserId,
+	        @RequestParam(required = false) String sentToUserName,
+	        @RequestParam String validationType) {
+
+	    try {
+	        if (sentToUserId.trim().isEmpty()) {
+	            return ResponseEntity.badRequest()
+	                    .body("Please select a validator.");
+	        }
+
+	        if (validationType.trim().isEmpty()) {
+	            return ResponseEntity.badRequest()
+	                    .body("Please select a validation type.");
+	        }
+
+	        String result = rfiValidationService.sendRfiForValidation(
+	                rfiId,
+	                sentToUserId,
+	                sentToUserName,
+	                validationType
+	        );
+
+	        if ("RFI sent for validation successfully.".equals(result)) {
+	            return ResponseEntity.ok(result);
+	        }
+
+	        return ResponseEntity.badRequest().body(result);
+
+	    } catch (Exception ex) {
+	        ex.printStackTrace();
+
+	        return ResponseEntity.internalServerError()
+	                .body("Failed to send RFI for validation. Please try again.");
+	    }
+	}
+	
+	
+	@PostMapping(value = "/validate")
+	public ResponseEntity<String> validateRfis(@ModelAttribute RfiValidateDTO dto, HttpSession session) {
+
+		String userId = (String) session.getAttribute("userId");
+		String userName = (String) session.getAttribute("userName");
+
+
+		if ((userId == null || userId.isEmpty()) || (userName == null || userName.isEmpty())) {
+			return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+					.body("Login Session has Expired, Please login.");
+		}
+		dto.setValidatedByUserId(userId);
+		dto.setValidatedByUserName(userName);
+		boolean success = rfiValidationService.validateRfi(dto);
+		if (!success) {
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Failed to validate RFI.");
+
+		} else {
+			return ResponseEntity.ok("RFI validated successfully.");
+		}
+	}
 
 
 }

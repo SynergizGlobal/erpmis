@@ -44,6 +44,14 @@ const Inspection = () => {
 	const [engineerOptions, setEngineerOptions] = useState([]);
 	const [selectedRfiForAssign, setSelectedRfiForAssign] = useState(null);
 
+	// Send-for-validation popup state
+	const [showValidationPopup, setShowValidationPopup] = useState(false);
+	const [validationOptions, setValidationOptions] = useState([]);
+	const [selectedValidator, setSelectedValidator] = useState(null);
+	const [isFetchingValidators, setIsFetchingValidators] = useState(false);
+	const [isSending, setIsSending] = useState(false);
+	const [selectedRfiForValidation, setSelectedRfiForValidation] = useState(null);
+
 	const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
 	const [isUploadingTestRep, setIsUploadingTestRep] = useState(false);
 	
@@ -2143,7 +2151,94 @@ const fetchEngineersForRfiCategory = async (rfiCategory) => {
 	
 	
 
-const handleSelectPerson = (e) => {
+const openSendValidationPopup = async (rfi) => {
+		setSelectedRfiForValidation(rfi);
+		setSelectedValidator(null);
+		setValidationOptions([]);
+		setShowValidationPopup(true);
+
+		const contractId =
+			rfi?.contractId ??
+			rfi?.contract_id ??
+			rfi?.contractFk ??
+			rfi?.contractIdFk ??
+			rfi?.contract?.contractId ??
+			formState.contractId;
+
+		if (!contractId) {
+			alert("Contract ID is missing for this RFI. Check the RFI details API response or select a contract filter.");
+			setShowValidationPopup(false);
+			return;
+		}
+		if (!rfi?.rfiCategory || !rfi?.id) {
+			alert("RFI category or RFI ID is missing.");
+			setShowValidationPopup(false);
+			return;
+		}
+
+		try {
+			setIsFetchingValidators(true);
+			const params = new URLSearchParams({
+				contractId: String(contractId),
+				rfiCategory: String(rfi.rfiCategory),
+				rfiId: String(rfi.id)
+			});
+			const response = await fetch(
+				`${API_BASE_URL}/api/validation/get-validators-list?${params.toString()}`,
+				{ method: "GET", credentials: "include" }
+			);
+			const contentType = response.headers.get("Content-Type") || "";
+			const result = contentType.includes("application/json")
+				? await response.json()
+				: await response.text();
+			if (!response.ok) {
+				throw new Error(typeof result === "string" ? result : result?.message || "Failed to load validators.");
+			}
+			setValidationOptions(Array.isArray(result) ? result : []);
+			if (!Array.isArray(result) || result.length === 0) alert("No validators are available for this RFI.");
+		} catch (error) {
+			console.error("Failed to fetch validators:", error);
+			alert(error?.message || "Failed to load validators.");
+			setShowValidationPopup(false);
+		} finally {
+			setIsFetchingValidators(false);
+		}
+	};
+
+	const handleSendForValidation = async () => {
+		if (isSending) return;
+		if (!selectedRfiForValidation?.id) return alert("Please select an RFI.");
+		if (!selectedValidator?.userId || !selectedValidator?.validateType) return alert("Please select a validator and validation type.");
+
+		try {
+			setIsSending(true);
+			const params = new URLSearchParams({
+				sentToUserId: String(selectedValidator.userId),
+				sentToUserName: String(selectedValidator.userName || ""),
+				validationType: String(selectedValidator.validateType)
+			});
+			const response = await fetch(
+				`${API_BASE_URL}/api/validation/send-for-validation/${selectedRfiForValidation.id}?${params.toString()}`,
+				{ method: "POST", credentials: "include" }
+			);
+			const message = await response.text();
+			if (!response.ok) throw new Error(message || "Failed to send RFI for validation.");
+
+			alert(message || "RFI sent for validation successfully.");
+			setShowValidationPopup(false);
+			setSelectedValidator(null);
+			setSelectedRfiForValidation(null);
+			await fetchRfiDetails();
+			navigate('/rfi/validation');
+		} catch (error) {
+			console.error("Send for validation failed:", error);
+			alert(error?.message || "Something went wrong while sending RFI for validation.");
+		} finally {
+			setIsSending(false);
+		}
+	};
+
+	const handleSelectPerson = (e) => {
 
     const userId = e.target.value;
 
@@ -2564,40 +2659,7 @@ const handleSelectPerson = (e) => {
 								{(deptFK === 'engg' || userRole === 'it admin') &&
 									row.original.status === 'INSPECTED_BY_AE' &&
 									row.original.approvalStatus?.toLowerCase() === 'accepted' && (
-										<button
-											onClick={() => {
-												setConfirmPopupData({
-													message: "Are you sure you want to send this RFI for validation?",
-													rfiId: row.original.id,
-													onConfirm: (id) => {
-														fetch(`${API_BASE_URL}/api/validation/send-for-validation/${id}`, {
-															method: "POST",
-															headers: { "Content-Type": "application/json" },
-															credentials: "include"
-														})
-															.then(async (res) => {
-																const text = await res.text();
-																console.log("?? API response status:", res.status, "body:", text);
-
-																if (!res.ok) {
-																	alert(text);
-																} else {
-																	alert(text);
-																	await fetchRfiDetails();
-																	navigate('/rfi/validation');
-																}
-																setConfirmPopupData(null);
-																
-															})
-															.catch((err) => {
-																console.error("? API error:", err);
-																alert("?? Something went wrong while sending RFI.");
-																setConfirmPopupData(null);
-															});
-													},
-												});
-											}}
-										>
+										<button onClick={() => openSendValidationPopup(row.original)}>
 											Send for Validation
 										</button>
 									)}
@@ -3453,13 +3515,55 @@ const handleSelectPerson = (e) => {
 				</div>
 				{confirmPopupData && (
 					<div className="popup">
-						<h3>Send for Validation</h3>
+						<h3>Confirmation</h3>
 						<p>{confirmPopupData.message}</p>
 						<div className="popup-actions">
 							<div className='sendForValidation-popup-btn'>
 								<button onClick={() => setConfirmPopupData(null)}>Cancel</button>
 								<button onClick={() => confirmPopupData.onConfirm(confirmPopupData.rfiId)}>
 									Yes
+								</button>
+							</div>
+						</div>
+					</div>
+				)}
+
+				{showValidationPopup && (
+					<div className="popup-overlay" onClick={() => !isSending && setShowValidationPopup(false)}>
+						<div className="popup" onClick={(e) => e.stopPropagation()}>
+							<h3>Send for Validation</h3>
+							<p>Select the validator and validation type.</p>
+							{isFetchingValidators ? (
+								<p style={{ textAlign: "center", marginBottom: "10px", color: "#007A7A", fontWeight: "600" }}>
+									<i className="fa fa-spinner fa-spin"></i>{" "}Loading validators...
+								</p>
+							) : (
+								<select
+									value={selectedValidator ? `${selectedValidator.userId}::${selectedValidator.validateType}` : ""}
+									onChange={(e) => {
+										const selected = validationOptions.find(
+											(item) => `${item.userId}::${item.validateType}` === e.target.value
+										);
+										setSelectedValidator(selected || null);
+									}}
+									disabled={isSending || validationOptions.length === 0}
+								>
+									<option value="">Select validator</option>
+									{validationOptions.map((validator, index) => (
+										<option key={`${validator.userId}-${validator.validateType}-${index}`} value={`${validator.userId}::${validator.validateType}`}>
+											{validator.userName} - {validator.validateType}
+										</option>
+									))}
+								</select>
+							)}
+							<div className="popup-buttons">
+								<button type="button" disabled={isSending} onClick={() => {
+									setShowValidationPopup(false);
+									setSelectedValidator(null);
+									setSelectedRfiForValidation(null);
+								}}>Cancel</button>
+								<button type="button" disabled={isFetchingValidators || isSending || !selectedValidator} onClick={handleSendForValidation}>
+									{isSending ? (<><i className="fa fa-spinner fa-spin"></i>{" "}Sending...</>) : "Send for Validation"}
 								</button>
 							</div>
 						</div>

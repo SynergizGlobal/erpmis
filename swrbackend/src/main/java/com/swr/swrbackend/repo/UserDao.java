@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import com.swr.swrbackend.DTO.Contract;
@@ -1527,7 +1528,9 @@ public class UserDao implements IUserDao {
 	    });
 	}
 
+
 	@Override
+	@Transactional
 	public void saveRfiPermissions(
 	        String userId,
 	        String[] rfiTypes,
@@ -1535,12 +1538,14 @@ public class UserDao implements IUserDao {
 	        String[] rfiInspect,
 	        String[] rfiVerify,
 	        String[] rfiValidate,
+	        String[] rfiValidateType,
 	        String[] rfiView,
-	        String[] rfiContractScope) throws Exception {
+	        String[] rfiContractScope
+	) throws Exception {
 
-	    // Delete existing RFI permissions
 	    String deleteSql =
-	            "DELETE FROM user_permissions WHERE user_id = ? AND module_name = 'RFI'";
+	            "DELETE FROM user_permissions " +
+	            "WHERE user_id = ? AND module_name = 'RFI'";
 
 	    jdbcTemplate.update(deleteSql, userId);
 
@@ -1550,16 +1555,10 @@ public class UserDao implements IUserDao {
 
 	    String insertSql =
 	            "INSERT INTO user_permissions (" +
-	            "user_id," +
-	            "module_name," +
-	            "permission_type," +
-	            "contract_id," +
-	            "can_create," +
-	            "can_inspect," +
-	            "can_verify," +
-	            "can_validate," +
-	            "can_view" +
-	            ") VALUES (?,?,?,?,?,?,?,?,?)";
+	            "user_id, module_name, permission_type, contract_id, " +
+	            "can_create, can_inspect, can_verify, can_validate, " +
+	            "validate_type, can_view" +
+	            ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
 	    List<Object[]> batchArgs = new ArrayList<>();
 
@@ -1568,32 +1567,45 @@ public class UserDao implements IUserDao {
 	        String permissionType = rfiTypes[i];
 
 	        String contractId = null;
-	        if (rfiContractScope != null && rfiContractScope.length > i) {
+	        if (rfiContractScope != null &&
+	                rfiContractScope.length > i) {
 	            contractId = rfiContractScope[i];
 	        }
 
-	        // FIX: read the value AT THIS ROW'S INDEX, not a name-based lookup
 	        boolean canCreate = isYes(rfiCreate, i);
 	        boolean canInspect = isYes(rfiInspect, i);
 	        boolean canVerify = isYes(rfiVerify, i);
 	        boolean canValidate = isYes(rfiValidate, i);
 	        boolean canView = isYes(rfiView, i);
 
-	        batchArgs.add(new Object[]{
+	        String validateType = null;
+
+	        if (canValidate &&
+	                rfiValidateType != null &&
+	                rfiValidateType.length > i &&
+	                rfiValidateType[i] != null &&
+	                !rfiValidateType[i].trim().isEmpty()) {
+
+	            validateType = rfiValidateType[i].trim();
+	        }
+
+	        batchArgs.add(new Object[] {
 	                userId,
-	                "RFI",            
-	                permissionType,  
+	                "RFI",
+	                permissionType,
 	                contractId,
 	                canCreate,
 	                canInspect,
 	                canVerify,
 	                canValidate,
+	                validateType,
 	                canView
 	        });
 	    }
 
 	    jdbcTemplate.batchUpdate(insertSql, batchArgs);
 	}
+	
 
 	private boolean isYes(String[] arr, int i) {
 	    if (arr == null || i >= arr.length || arr[i] == null) return false;
@@ -1630,6 +1642,7 @@ public class UserDao implements IUserDao {
 	            "       can_inspect, " +
 	            "       can_verify, " +
 	            "       can_validate, " +
+	            "       validate_type, " +
 	            "       can_view " +
 	            "FROM user_permissions " +
 	            "WHERE user_id = :user_id " +

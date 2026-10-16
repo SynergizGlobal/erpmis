@@ -1,6 +1,10 @@
 package com.swr.swrbackend.rfi.serviceImpl;
 
+import java.io.File;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -12,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -52,6 +57,7 @@ import com.swr.swrbackend.rfi.dto.RfiFilterRequestDto;
 import com.swr.swrbackend.rfi.dto.RfiInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
 import com.swr.swrbackend.rfi.dto.RfiListRfiCategoryBased;
+import com.swr.swrbackend.rfi.dto.RfiValidationHistoryDTO;
 import com.swr.swrbackend.rfi.dto.StructureFilterDto;
 import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
 import com.swr.swrbackend.rfi.dto.TaskCodeRequestDto;
@@ -61,7 +67,7 @@ import com.swr.swrbackend.rfi.entity.MaterialsRfi;
 import com.swr.swrbackend.rfi.entity.Measurements;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.entity.RfiDescription;
-import com.swr.swrbackend.rfi.entity.WorksRfiActivity;
+import com.swr.swrbackend.rfi.entity.RfiValidation;
 import com.swr.swrbackend.rfi.repository.AssignExecutiveLogRepository;
 import com.swr.swrbackend.rfi.repository.MeasurementsRepository;
 import com.swr.swrbackend.rfi.repository.RFIInspectionDetailsRepository;
@@ -74,18 +80,11 @@ import com.swr.swrbackend.rfi.repository.RfiLoginRepository;
 import com.swr.swrbackend.rfi.repository.RfiP6ActivityRepository;
 import com.swr.swrbackend.rfi.repository.RfiProjectRepository;
 import com.swr.swrbackend.rfi.repository.RfiStructureRepository;
+import com.swr.swrbackend.rfi.repository.RfiValidationRepository;
 import com.swr.swrbackend.rfi.service.NoRfiInspectionPdfService;
 import com.swr.swrbackend.rfi.service.RFIService;
 
 import lombok.RequiredArgsConstructor;
-
-
-import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 
 
 
@@ -116,6 +115,8 @@ public class RFIServiceImpl implements RFIService {
 	private final RfiContractorRepository contractorRepo;
 	
 	private final RFIInspectionDetailsRepository inspectionRepository;
+	
+	private final RfiValidationRepository rfiValidationRepository;
 	
     private static final Pattern LAYER_PATTERN = Pattern.compile("^Layer\\s+(\\d+)$", Pattern.CASE_INSENSITIVE);
 
@@ -518,63 +519,79 @@ public class RFIServiceImpl implements RFIService {
 	
 	
 	
-	@Override
-	@Transactional(readOnly = true)
-	public RfiInspectionDetailsDTO getRfiInspectionDetails(Long id) {
 
-	    List<RfiDTO> rfiResults =
-	            rfiRepository.findRfiDetailsNative(id);
+@Override
+@Transactional(readOnly = true)
+public RfiInspectionDetailsDTO getRfiInspectionDetails(Long id) {
 
-	    if (rfiResults == null || rfiResults.isEmpty()) {
-	        return null;
-	    }
+    List<RfiDTO> rfiResults =
+            rfiRepository.findRfiDetailsNative(id);
 
-	    RfiDTO rfi = rfiResults.get(0);
+    if (rfiResults == null || rfiResults.isEmpty()) {
+        return null;
+    }
 
-	    List<DescriptionEnclosureDTO> enclosures =
-	            rfiDescriptionRepository
-	                    .findDescriptionEnclosures(id);
+    RfiDTO rfi = rfiResults.get(0);
 
-	    List<MeasurementDTO> measurements =
-	            measurementsRepository
-	                    .findMeasurement(id);
+    List<DescriptionEnclosureDTO> enclosures =
+            rfiDescriptionRepository.findDescriptionEnclosures(id);
 
-	    List<RfiAttachmentDTO> attachments =
-	            rfiAttachmentRepository
-	                    .findAttachments(id);
+    List<MeasurementDTO> measurements =
+            measurementsRepository.findMeasurement(id);
 
-	    List<MaterialInspectionDetailsDTO> materialDetails = null;
-	    List<WorkInspectionDetailsDTO> workDetails = null;
+    List<RfiAttachmentDTO> attachments =
+            rfiAttachmentRepository.findAttachments(id);
 
-	    if (rfi.getRfiCategory() != null) {
+    List<MaterialInspectionDetailsDTO> materialDetails = null;
+    List<WorkInspectionDetailsDTO> workDetails = null;
 
-	        if ("MATERIAL".equalsIgnoreCase(
-	                rfi.getRfiCategory()
-	        )) {
+    if (rfi.getRfiCategory() != null) {
 
-	            materialDetails =
-	                    rfiRepository
-	                            .findMaterialInspectionDetails(id);
+        if ("MATERIAL".equalsIgnoreCase(rfi.getRfiCategory())) {
 
-	        } else if ("WORK".equalsIgnoreCase(
-	                rfi.getRfiCategory()
-	        )) {
+            materialDetails =
+                    rfiRepository.findMaterialInspectionDetails(id);
 
-	            workDetails =
-	                    rfiRepository
-	                            .findWorkInspectionDetails(id);
-	        }
-	    }
+        } else if ("WORK".equalsIgnoreCase(rfi.getRfiCategory())) {
 
-	    return new RfiInspectionDetailsDTO(
-	            rfi,
-	            enclosures,
-	            measurements,
-	            attachments,
-	            materialDetails,
-	            workDetails
-	    );
-	}
+            workDetails =
+                    rfiRepository.findWorkInspectionDetails(id);
+        }
+    }
+
+ // Load completed validation history.
+    List<Object[]> validationRecords =
+            rfiValidationRepository
+                    .findCompletedValidationHistoryForInspection(id);
+
+    List<RfiValidationHistoryDTO> validationList = new ArrayList<>();
+
+    if (validationRecords != null) {
+        for (Object[] row : validationRecords) {
+
+            validationList.add(new RfiValidationHistoryDTO(
+                    null, // id is not selected by the query
+                    row[0] != null ? row[0].toString() : "", // validationType
+                    row[1] != null ? row[1].toString() : "", // validatorName
+                    row[2] != null ? row[2].toString() : "Pending", // status
+                    row[3] != null ? row[3].toString() : "", // validatedOn
+                    row[4] != null ? row[4].toString() : "", // remarks
+                    row[5] != null ? row[5].toString() : ""  // comment
+            ));
+        }
+    }
+
+    return new RfiInspectionDetailsDTO(
+            rfi,
+            enclosures,
+            measurements,
+            attachments,
+            materialDetails,
+            workDetails,
+            validationList
+    );
+}
+
 	
 	
 	

@@ -9,6 +9,7 @@ import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiDetailsDTO;
 import com.swr.swrbackend.rfi.dto.RfiValidateDTO;
+import com.swr.swrbackend.rfi.dto.RfiValidatorDTO;
 import com.swr.swrbackend.rfi.dto.ValidationFilterRequestDto;
 
 public interface RfiValidationService {
@@ -24,9 +25,7 @@ public interface RfiValidationService {
 
 	boolean validateRfi(RfiValidateDTO dto);
 
-	String sendRfiForValidation(Long rfiId, EnumValidation validationAuth);
 
-	RfiDetailsDTO getRfiPreview(Long rfiId);
 	
 	List<ProjectFilterDto> getValidationProjectFilter(
 	        String userRole,
@@ -51,5 +50,18 @@ public interface RfiValidationService {
 	        String department,
 	        ValidationFilterRequestDto request);
 	
+
+		List<RfiValidatorDTO> getValidatorsList(
+		        String contractId,
+		        String rfiCategory,
+		        Long rfiId);
+	
+		
+		String sendRfiForValidation(
+		        Long rfiId,
+		        String sentToUserId,
+		        String sentToUserName,
+		        String validationType);
+		RfiDetailsDTO getRfiPreview(Long rfiId);
 	
 }

@@ -55,6 +55,21 @@ public class RfiValidation {
 	@Column(name = "validation_authority")
 	private EnumValidation validationAuthority;
 	
+	
+	@Column(name = "sent_to_user_id", length = 100)
+	private String sentToUserId;
+
+	@Column(name = "sent_to_user_name", length = 255)
+	private String sentToUserName;
+
+	@Column(name = "validation_type", length = 50)
+	private String validationType;
+
+	@Column(name = "is_validation_completed", nullable = false)
+	private Boolean isValidationCompleted = false;
+	
+	
+	
 	@Column(name = "validated_by_user_id")
 	private String validatedByUserId;
 	

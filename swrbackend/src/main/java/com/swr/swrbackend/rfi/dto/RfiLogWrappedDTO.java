@@ -19,4 +19,7 @@ public class RfiLogWrappedDTO {
 
     // WORK category
     private List<WorkInspectionDetailsDTO> workDetails;
+    
+    // Completed validation history for website and mobile app
+    private List<RfiValidationHistoryDTO> validationList;
 }

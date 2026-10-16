@@ -33,6 +33,7 @@ import com.swr.swrbackend.rfi.dto.RfiDetailsLogDTO;
 import com.swr.swrbackend.rfi.dto.RfiLogDTO;
 import com.swr.swrbackend.rfi.dto.RfiLogFilterRequestDto;
 import com.swr.swrbackend.rfi.dto.RfiLogWrappedDTO;
+import com.swr.swrbackend.rfi.dto.RfiValidationHistoryDTO;
 import com.swr.swrbackend.rfi.dto.StructureFilterDto;
 import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
 import com.swr.swrbackend.rfi.dto.WorkInspectionDetailsDTO;
@@ -43,6 +44,7 @@ import com.swr.swrbackend.rfi.repository.RFIRepository;
 import com.swr.swrbackend.rfi.repository.RfiContractRepository;
 import com.swr.swrbackend.rfi.repository.RfiContractorRepository;
 import com.swr.swrbackend.rfi.repository.RfiSwrUserRepository;
+import com.swr.swrbackend.rfi.repository.RfiValidationRepository;
 import com.swr.swrbackend.rfi.service.InspectionService;
 import com.swr.swrbackend.rfi.service.RFIService;
 import com.swr.swrbackend.rfi.service.RfiLogService;
@@ -64,6 +66,8 @@ public class RfiLogServiceImpl implements RfiLogService {
 	private final RfiContractRepository contractRepository;
 	private final RfiContractorRepository contractorRepo;
 	private final RFIService rfiService;
+	private final RfiValidationRepository rfiValidationRepository;
+
 	   @Value("${rfi.pdf.storage-path}")
 	    private String pdfStoragePath;
 	   
@@ -1265,9 +1269,32 @@ public class RfiLogServiceImpl implements RfiLogService {
 
 	    List<EnclosureDTO> enclosures =
 	            enclosureRepository.findEnclosuresByRfiId(rfiId);
+	    
+	    
+	    // Load completed validation history.
+	    List<Object[]> validationRecords =
+	            rfiValidationRepository
+	                    .findCompletedValidationHistoryForInspection(rfiId);
+
+	    List<RfiValidationHistoryDTO> validationList = new ArrayList<>();
+
+	    if (validationRecords != null) {
+	        for (Object[] row : validationRecords) {
+
+	            validationList.add(new RfiValidationHistoryDTO(
+	                    null, // id is not selected by the query
+	                    row[0] != null ? row[0].toString() : "", // validationType
+	                    row[1] != null ? row[1].toString() : "", // validatorName
+	                    row[2] != null ? row[2].toString() : "Pending", // status
+	                    row[3] != null ? row[3].toString() : "", // validatedOn
+	                    row[4] != null ? row[4].toString() : "", // remarks
+	                    row[5] != null ? row[5].toString() : ""  // comment
+	            ));
+	        }
+	    }
 
 	    return new RfiLogWrappedDTO(report, checklist, enclosures, measurementDetails,materialDetails,
-	            workDetails);
+	            workDetails,validationList);
 	}
 
 	

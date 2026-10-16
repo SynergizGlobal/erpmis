@@ -194,6 +194,7 @@ public class UserService implements IUserService {
 	public List<User> getContractors() throws Exception {
 		return userDoaService.getContractors();
 	}
+
 	@Override
 	public void saveRfiPermissions(
 	        String userId,
@@ -202,19 +203,24 @@ public class UserService implements IUserService {
 	        String[] rfiInspect,
 	        String[] rfiVerify,
 	        String[] rfiValidate,
+	        String[] rfiValidateType,
 	        String[] rfiView,
-	        String[] rfiContractScope) throws Exception {
+	        String[] rfiContractScope
+	) throws Exception {
 
-		userDoaService.saveRfiPermissions(
+	    userDoaService.saveRfiPermissions(
 	            userId,
 	            rfiTypes,
 	            rfiCreate,
 	            rfiInspect,
 	            rfiVerify,
 	            rfiValidate,
+	            rfiValidateType,
 	            rfiView,
-	            rfiContractScope);
+	            rfiContractScope
+	    );
 	}
+	
 	@Override
 	public List<RfiPermissionDTO> getRfiPermissions(String user_id) {
 		return userDoaService.getRfiPermissions(user_id);

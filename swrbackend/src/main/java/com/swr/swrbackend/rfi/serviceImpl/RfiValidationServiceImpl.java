@@ -3,21 +3,17 @@ package com.swr.swrbackend.rfi.serviceImpl;
 import java.awt.Color;
 import java.io.File;
 import java.io.IOException;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDFont;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -31,16 +27,25 @@ import com.swr.swrbackend.rfi.dto.ChecklistItemDTO;
 import com.swr.swrbackend.rfi.dto.ChecklistTableDataDTO;
 import com.swr.swrbackend.rfi.dto.ChecklistsDTO;
 import com.swr.swrbackend.rfi.dto.ContractFilterDto;
+import com.swr.swrbackend.rfi.dto.DescriptionEnclosureDTO;
 import com.swr.swrbackend.rfi.dto.EnclosureDTO;
 import com.swr.swrbackend.rfi.dto.GetRfiDTO;
 import com.swr.swrbackend.rfi.dto.MaterialInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.dto.MeasurementDTO;
 import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
+import com.swr.swrbackend.rfi.dto.RfiAttachmentDTO;
 import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
+import com.swr.swrbackend.rfi.dto.RfiChecklistItemDTO;
+import com.swr.swrbackend.rfi.dto.RfiChecklistItemProjection;
+import com.swr.swrbackend.rfi.dto.RfiDTO;
 import com.swr.swrbackend.rfi.dto.RfiDetailsDTO;
+import com.swr.swrbackend.rfi.dto.RfiEnclosureChecklistDTO;
+import com.swr.swrbackend.rfi.dto.RfiInspectionDetailDTO;
 import com.swr.swrbackend.rfi.dto.RfiReportDTO;
 import com.swr.swrbackend.rfi.dto.RfiStatusProjection;
 import com.swr.swrbackend.rfi.dto.RfiValidateDTO;
+import com.swr.swrbackend.rfi.dto.RfiValidationHistoryDTO;
+import com.swr.swrbackend.rfi.dto.RfiValidatorDTO;
 import com.swr.swrbackend.rfi.dto.ValidationFilterRequestDto;
 import com.swr.swrbackend.rfi.dto.WorkInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.entity.RFI;
@@ -49,17 +54,18 @@ import com.swr.swrbackend.rfi.entity.RfiValidation;
 import com.swr.swrbackend.rfi.repository.ChecklistDescriptionRepository;
 import com.swr.swrbackend.rfi.repository.MeasurementsRepository;
 import com.swr.swrbackend.rfi.repository.RFIEnclosureRepository;
+import com.swr.swrbackend.rfi.repository.RFIInspectionChecklistRepository;
 import com.swr.swrbackend.rfi.repository.RFIInspectionDetailsRepository;
 import com.swr.swrbackend.rfi.repository.RFIRepository;
+import com.swr.swrbackend.rfi.repository.RfiAttachmentRepository;
 import com.swr.swrbackend.rfi.repository.RfiContractRepository;
+import com.swr.swrbackend.rfi.repository.RfiDescriptionRepository;
 import com.swr.swrbackend.rfi.repository.RfiValidationRepository;
 import com.swr.swrbackend.rfi.service.RfiValidationService;
-import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import com.swr.swrbackend.rfi.service.ValidationPdfGenerationService;
+
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 
 
 
@@ -74,7 +80,12 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	private final MeasurementsRepository measurementsRepository;
 	private final RFIInspectionDetailsRepository inspRepo;
 	private final RfiContractRepository contractRepository;
+	private final ValidationPdfGenerationService validationPdfGenerationService;
+	private final RfiDescriptionRepository rfiDescriptionRepository;
 
+	private final RfiAttachmentRepository rfiAttachmentRepository;
+	
+	private final RFIInspectionChecklistRepository rfiChecklistItemRepository;
 	
     @Value("${rfi.pdf.storage-path}")
     private String pdfStoragePath;
@@ -295,62 +306,33 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	    List<ChecklistsDTO> checklist =
 	            new ArrayList<>(groupedChecklist.values());
 	    List<EnclosureDTO> enclosures = enclosureRepository.findEnclosuresByRfiId(rfiId);
+	    
+	    // Load completed validation history.
+	    List<Object[]> validationRecords =
+	            rfiValidationRepository
+	                    .findCompletedValidationHistoryForInspection(rfiId);
+
+	    List<RfiValidationHistoryDTO> validationList = new ArrayList<>();
+
+	    if (validationRecords != null) {
+	        for (Object[] row : validationRecords) {
+
+	            validationList.add(new RfiValidationHistoryDTO(
+	                    null, // id is not selected by the query
+	                    row[0] != null ? row[0].toString() : "", // validationType
+	                    row[1] != null ? row[1].toString() : "", // validatorName
+	                    row[2] != null ? row[2].toString() : "Pending", // status
+	                    row[3] != null ? row[3].toString() : "", // validatedOn
+	                    row[4] != null ? row[4].toString() : "", // remarks
+	                    row[5] != null ? row[5].toString() : ""  // comment
+	            ));
+	        }
+	    }
 
 		return new RfiDetailsDTO(report, checklist, enclosures, measurementDetails,materialDetails,
-	            workDetails);
+	            workDetails,validationList);
 	}
 
-	@Override
-	@Transactional
-	public String sendRfiForValidation(Long rfiId, EnumValidation validationAuth) {
-		Optional<RfiStatusProjection> rfiProjOpt = rfiRepository.findStatusById(rfiId);
-
-		if (rfiProjOpt.isEmpty()) {
-			return "RFI not found.";
-		}
-		RfiStatusProjection rfi = rfiProjOpt.get();
-//		System.out.println("RFI ID: " + rfi.getId() + ", Status: " + rfi.getStatus() + ", Approval Status: "
-//				+ rfi.getApprovalStatus());
-
-		if (EnumRfiStatus.VALIDATION_PENDING.name().equalsIgnoreCase(rfi.getStatus())) {
-			return "RFI has already been sent for validation.";
-		}
-
-		if (EnumRfiStatus.INSPECTION_DONE.name().equalsIgnoreCase(rfi.getStatus())) {
-			return "RFI has already been Closed.";
-		}
-
-		if (!EnumRfiStatus.INSPECTED_BY_AE.name().equalsIgnoreCase(rfi.getStatus())) {
-			return "RFI has not been inspected yet by the engineer.";
-		}
-
-		if (rfi.getApprovalStatus() == null) {
-			return "Inspection Approval Status By Engineer is Pending...";
-		}
-
-		if (!"Accepted".equalsIgnoreCase(rfi.getApprovalStatus())) {
-			return "Inspection was rejected  by the engineer.";
-		}
-
-		RFI fullRfi = rfiRepository.findById(rfi.getId()).orElseThrow(() -> new RuntimeException("RFI not found"));
-
-		fullRfi.setStatus(EnumRfiStatus.VALIDATION_PENDING);
-
-		RfiValidation validation = new RfiValidation();
-		validation.setRfi(fullRfi);
-		validation.setValidationAuthority(validationAuth);
-		validation.setSentForValidationAt(LocalDateTime.now());
-
-		if (fullRfi.getRfiValidations() == null) {
-			fullRfi.setRfiValidations(new ArrayList<>());
-		}
-
-		fullRfi.getRfiValidations().add(validation);
-
-		rfiRepository.save(fullRfi);
-
-		return "RFI sent for validation successfully.";
-	}
 	
 	
 	private List<String> wrapText(String text, float maxWidth, PDFont font, float fontSize) throws IOException {
@@ -397,541 +379,34 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 
 
 
-	
-    @Override
-    @Transactional
-    public boolean validateRfi(RfiValidateDTO dto) {
 
-        // =========================================================
-        // VALIDATE IDs FIRST
-        // =========================================================
-
-        Optional<RFI> rfiOpt =
-                rfiRepository.findById(dto.getLong_rfi_id());
-
-        Optional<RfiValidation> valOpt =
-                rfiValidationRepository.findById(
-                        dto.getLong_rfi_validate_id()
-                );
-
-        Optional<RFIInspectionDetails> inspOpt =
-                inspRepo.findByRfiIdAndUploadedBy(
-                        dto.getLong_rfi_id(),
-                        "Engg"
-                );
-
-        if (rfiOpt.isEmpty() || valOpt.isEmpty()) {
-
-            throw new RuntimeException(
-                    "Invalid RFI or Validation ID."
-            );
-        }
-
-
-        // =========================================================
-        // GET ENTITIES
-        // =========================================================
-
-        RFI rfi = rfiOpt.get();
-
-        RFIInspectionDetails inspection =
-                inspOpt.orElse(new RFIInspectionDetails());
-
-        RfiValidation validation =
-                valOpt.get();
-
-
-        // =========================================================
-        // VALIDATE STATUS
-        // =========================================================
-
-        EnumValidation status =
-                dto.getAction();
-
-        if (status == null) {
-
-            throw new RuntimeException(
-                    "Validation action cannot be null."
-            );
-        }
-
-
-        // =========================================================
-        // RETURNED FOR CLARIFICATION
-        // =========================================================
-
-        if (status.equals(
-                EnumValidation.Returned_For_Clarification
-        )) {
-
-            rfi.setStatus(
-                    EnumRfiStatus.UNDER_ENGG_RECTIFICATION
-            );
-
-            rfi.setEStatus(
-                    ESignStatus.CON_SUCCESS
-            );
-
-            inspection.setWorkStatus(
-                    InspectionWorkFlowStatus.draft
-            );
-
-            inspection.setRectifyMessage(
-                    dto.getComment()
-            );
-
-            inspRepo.save(inspection);
-
-        } else {
-
-            // =====================================================
-            // APPROVED / REJECTED
-            // =====================================================
-
-            rfi.setStatus(
-                    EnumRfiStatus.INSPECTION_DONE
-            );
-        }
-
-
-        // =========================================================
-        // SAVE VALIDATION DETAILS
-        // =========================================================
-
-        validation.setRemarks(
-                dto.getRemarks()
-        );
-
-        validation.setEnumValidation(
-                dto.getAction()
-        );
-
-        validation.setComment(
-                dto.getComment()
-        );
-
-        validation.setValidatedByUserId(
-                dto.getValidatedByUserId()
-        );
-
-        validation.setValidatedByUserName(
-                dto.getValidatedByUserName()
-        );
-
-        validation.setValidatedOn(
-                LocalDateTime.now()
-        );
-
-        rfiRepository.save(rfi);
-
-        rfiValidationRepository.save(validation);
-
-
-        // =========================================================
-        // DO NOT STAMP PDF FOR CLARIFICATION
-        // =========================================================
-
-        if (status.equals(
-                EnumValidation.Returned_For_Clarification
-        )) {
-
-            return true;
-        }
-
-
-        // =========================================================
-        // STAMP VALIDATION DETAILS INTO PDF
-        // =========================================================
-
-        try {
-
-            String txnId =
-                    rfi.getTxn_id();
-
-            String eSignedFilePath =
-                    rfi.getESignedFilePath();
-
-
-            if (eSignedFilePath == null ||
-                eSignedFilePath.isBlank()) {
-
-                throw new RuntimeException(
-                        "E-signed PDF path is empty."
-                );
-            }
-
-
-            File pdfFile =
-                    new File(
-                            pdfStoragePath,
-                            eSignedFilePath
-                    );
-
-
-            if (!pdfFile.exists()) {
-
-                throw new RuntimeException(
-                        "Final PDF not found for stamping: "
-                        + pdfFile.getAbsolutePath()
-                );
-            }
-
-
-            // =====================================================
-            // TEMP FILE
-            // =====================================================
-
-            File tempPdfFile =
-                    new File(
-                            pdfFile.getParentFile(),
-                            pdfFile.getName()
-                                    .replace(
-                                            ".pdf",
-                                            "_validation_temp.pdf"
-                                    )
-                    );
-
-
-            // =====================================================
-            // LOAD PDF - PDFBOX 3.0.5
-            // =====================================================
-
-            try (PDDocument document =
-                         Loader.loadPDF(pdfFile)) {
-
-
-                System.out.println(
-                        "PDF pages before stamping: "
-                        + document.getNumberOfPages()
-                );
-
-
-                // =================================================
-                // PAGE INDEX
-                // =================================================
-                // getPage(0) = first page
-                // getPage(1) = second page
-                //
-                // Your existing code uses getPage(1),
-                // so validation is intentionally being printed
-                // on the SECOND page.
-                // =================================================
-
-                if (document.getNumberOfPages() < 2) {
-
-                    throw new RuntimeException(
-                            "PDF does not contain a second page."
-                    );
-                }
-
-
-                PDPage page =
-                        document.getPage(1);
-
-
-                // =================================================
-                // COORDINATES
-                // =================================================
-
-                Map<String, float[]> coords =
-                        new HashMap<>();
-
-                coords.put(
-                        "Approved",
-                        new float[]{53, 758}
-                );
-
-                coords.put(
-                        "Rejected",
-                        new float[]{403, 758}
-                );
-
-                coords.put(
-                        "Remarks",
-                        new float[]{100, 736}
-                );
-
-                coords.put(
-                        "Comment",
-                        new float[]{55, 690}
-                );
-
-                coords.put(
-                        "ValidatedBy",
-                        new float[]{115, 587}
-                );
-
-                coords.put(
-                        "ValidatedOn",
-                        new float[]{470, 587}
-                );
-
-
-                // =================================================
-                // PDFBOX 3.0.5 FONTS
-                // =================================================
-
-                PDFont normalFont =
-                        new PDType1Font(
-                                Standard14Fonts.FontName.HELVETICA
-                        );
-
-                PDFont boldFont =
-                        new PDType1Font(
-                                Standard14Fonts.FontName.HELVETICA_BOLD
-                        );
-
-
-                // =================================================
-                // APPEND TO EXISTING CONTENT
-                // =================================================
-                //
-                // resetContext = true is important when the
-                // existing PDF has graphics transformations.
-                // =================================================
-
-                try (PDPageContentStream content =
-                             new PDPageContentStream(
-                                     document,
-                                     page,
-                                     PDPageContentStream.AppendMode.APPEND,
-                                     true,
-                                     true
-                             )) {
-
-
-                    // =================================================
-                    // APPROVED / REJECTED TICK
-                    // =================================================
-
-                    if (status.equals(
-                            EnumValidation.APPROVED
-                    )) {
-
-                        float[] pos =
-                                coords.get("Approved");
-
-                        drawTickMark(
-                                content,
-                                pos[0],
-                                pos[1]
-                        );
-
-                    } else if (status.equals(
-                            EnumValidation.REJECTED
-                    )) {
-
-                        float[] pos =
-                                coords.get("Rejected");
-
-                        drawTickMark(
-                                content,
-                                pos[0],
-                                pos[1]
-                        );
-                    }
-
-
-                    // =================================================
-                    // REMARKS
-                    // =================================================
-
-                    if (dto.getRemarks() != null &&
-                        !dto.getRemarks().isBlank()) {
-
-                        float[] pos =
-                                coords.get("Remarks");
-
-                        content.beginText();
-
-                        content.setFont(
-                                boldFont,
-                                10
-                        );
-
-                        content.newLineAtOffset(
-                                pos[0],
-                                pos[1]
-                        );
-
-                        content.showText(
-                                sanitizePdfText(
-                                        dto.getRemarks()
-                                )
-                        );
-
-                        content.endText();
-                    }
-
-
-                    // =================================================
-                    // COMMENT
-                    // =================================================
-
-                    if (dto.getComment() != null &&
-                        !dto.getComment().isBlank()) {
-
-                        float[] pos =
-                                coords.get("Comment");
-
-                        float startX =
-                                pos[0];
-
-                        float startY =
-                                pos[1];
-
-                        float lineHeight =
-                                12;
-
-                        float maxWidth =
-                                460;
-
-
-                        List<String> lines =
-                                wrapText(
-                                        dto.getComment(),
-                                        maxWidth,
-                                        normalFont,
-                                        10
-                                );
-
-
-                        content.setFont(
-                                normalFont,
-                                10
-                        );
-
-
-                        for (String line : lines) {
-
-                            content.beginText();
-
-                            content.newLineAtOffset(
-                                    startX,
-                                    startY
-                            );
-
-                            content.showText(
-                                    sanitizePdfText(line)
-                            );
-
-                            content.endText();
-
-                            startY -= lineHeight;
-                        }
-                    }
-
-
-                    // =================================================
-                    // VALIDATED BY
-                    // =================================================
-
-                    float[] vb =
-                            coords.get("ValidatedBy");
-
-                    content.beginText();
-
-                    content.setFont(
-                            normalFont,
-                            10
-                    );
-
-                    content.newLineAtOffset(
-                            vb[0],
-                            vb[1]
-                    );
-
-                    content.showText(
-                            sanitizePdfText(
-                                    dto.getValidatedByUserName()
-                            )
-                    );
-
-                    content.endText();
-
-
-                    // =================================================
-                    // VALIDATED ON
-                    // =================================================
-
-                    float[] vo =
-                            coords.get("ValidatedOn");
-
-                    content.beginText();
-
-                    content.setFont(
-                            normalFont,
-                            10
-                    );
-
-                    content.newLineAtOffset(
-                            vo[0],
-                            vo[1]
-                    );
-
-                    content.showText(
-                            LocalDate.now().toString()
-                    );
-
-                    content.endText();
-                }
-
-
-                // =====================================================
-                // SAVE TO TEMP FILE
-                // =====================================================
-
-                document.save(tempPdfFile);
-            }
-
-
-            // =========================================================
-            // VERIFY TEMP PDF
-            // =========================================================
-
-            if (!tempPdfFile.exists() ||
-                tempPdfFile.length() == 0) {
-
-                throw new RuntimeException(
-                        "Temporary validation PDF was not created."
-                );
-            }
-
-
-            // =========================================================
-            // REPLACE ORIGINAL PDF
-            // =========================================================
-
-            Files.move(
-                    tempPdfFile.toPath(),
-                    pdfFile.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING
-            );
-
-
-            System.out.println(
-                    "Validation successfully stamped into PDF: "
-                    + pdfFile.getAbsolutePath()
-            );
-
-
-        } catch (Exception e) {
-
-            e.printStackTrace();
-
-            return false;
-        }
-
-
-        // =========================================================
-        // EMAIL
-        // =========================================================
-
-        // emailService.sendValidationMail(rfi, validation);
-
-
-        return true;
-    }
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
 
 	
 	
@@ -1140,6 +615,445 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 
 	    return Collections.emptyList();
 	}
+	
+	
+	@Override
+	public List<RfiValidatorDTO> getValidatorsList(
+	        String contractId,
+	        String rfiCategory,
+	        Long rfiId) {
+
+	    if (contractId == null || contractId.trim().isEmpty()) {
+	        throw new IllegalArgumentException("Contract ID is required");
+	    }
+
+	    if (rfiCategory == null || rfiCategory.trim().isEmpty()) {
+	        throw new IllegalArgumentException("RFI category is required");
+	    }
+
+	    if (rfiId == null) {
+	        throw new IllegalArgumentException("RFI ID is required");
+	    }
+
+	    String permissionType;
+
+	    switch (rfiCategory.trim().toUpperCase()) {
+	        case "WORK":
+	            permissionType = "work";
+	            break;
+
+	        case "QUALITY_OR_SAFETY":
+	            permissionType = "quality";
+	            break;
+
+	        case "MATERIAL":
+	            permissionType = "material";
+	            break;
+
+	        default:
+	            throw new IllegalArgumentException(
+	                    "Invalid RFI category: " + rfiCategory
+	            );
+	    }
+
+	    List<Object[]> rows =
+	            rfiValidationRepository.getValidatorsList(
+	                    contractId.trim(),
+	                    permissionType,
+	                    rfiId
+	            );
+
+	    return rows.stream()
+	            .map(row -> new RfiValidatorDTO(
+	                    row[0] != null ? row[0].toString() : null,
+	                    row[1] != null ? row[1].toString() : null,
+	                    row[2] != null ? row[2].toString() : null
+	            ))
+	            .collect(Collectors.toList());
+	}
+	
+	
+	@Override
+	@Transactional
+	public String sendRfiForValidation(
+	        Long rfiId,
+	        String sentToUserId,
+	        String sentToUserName,
+	        String validationType) {
+
+	    if (sentToUserId == null || sentToUserId.trim().isEmpty()) {
+	        return "Please select a validator.";
+	    }
+
+	    if (validationType == null || validationType.trim().isEmpty()) {
+	        return "Please select a validation type.";
+	    }
+
+	    Optional<RfiStatusProjection> rfiProjOpt =
+	            rfiRepository.findStatusById(rfiId);
+
+	    if (rfiProjOpt.isEmpty()) {
+	        return "RFI not found.";
+	    }
+
+	    RfiStatusProjection rfi = rfiProjOpt.get();
+
+	    if (EnumRfiStatus.VALIDATION_PENDING.name()
+	            .equalsIgnoreCase(rfi.getStatus())) {
+	        return "RFI has already been sent for validation.";
+	    }
+
+	    if (EnumRfiStatus.INSPECTION_DONE.name()
+	            .equalsIgnoreCase(rfi.getStatus())) {
+	        return "RFI has already been Closed.";
+	    }
+
+	    if (!EnumRfiStatus.INSPECTED_BY_AE.name()
+	            .equalsIgnoreCase(rfi.getStatus())) {
+	        return "RFI has not been inspected yet by the engineer.";
+	    }
+
+	    if (rfi.getApprovalStatus() == null) {
+	        return "Inspection Approval Status By Engineer is Pending...";
+	    }
+
+	    if (!"Accepted".equalsIgnoreCase(rfi.getApprovalStatus())) {
+	        return "Inspection was rejected by the engineer.";
+	    }
+
+	    RFI fullRfi = rfiRepository.findById(rfiId)
+	            .orElseThrow(() -> new RuntimeException("RFI not found"));
+
+	    RfiValidation validation = new RfiValidation();
+
+	    validation.setRfi(fullRfi);
+	    validation.setSentToUserId(sentToUserId.trim());
+
+	    validation.setSentToUserName(
+	            sentToUserName != null && !sentToUserName.trim().isEmpty()
+	                    ? sentToUserName.trim()
+	                    : null
+	    );
+
+	    validation.setValidationType(validationType.trim().toUpperCase());
+	    validation.setSentForValidationAt(LocalDateTime.now());
+	    validation.setIsValidationCompleted(false);
+	    validation.setEnumValidation(null);
+
+	    if (fullRfi.getRfiValidations() == null) {
+	        fullRfi.setRfiValidations(new ArrayList<>());
+	    }
+
+	    fullRfi.getRfiValidations().add(validation);
+	    fullRfi.setStatus(EnumRfiStatus.VALIDATION_PENDING);
+
+	    rfiRepository.save(fullRfi);
+
+	    return "RFI sent for validation successfully.";
+	}
+	
+	
+	
+	
+
+
+
+	public RfiInspectionDetailDTO getRfiInspectionDetails(Long id) {
+
+	    List<RfiDTO> rfiResults =
+	            rfiRepository.findRfiDetailsNative(id);
+
+	    if (rfiResults == null || rfiResults.isEmpty()) {
+	        return null;
+	    }
+
+	    RfiDTO rfi = rfiResults.get(0);
+
+	    // Enclosures
+	    List<DescriptionEnclosureDTO> enclosures =
+	            rfiDescriptionRepository.findDescriptionEnclosures(id);
+
+	    // Measurements
+	    List<MeasurementDTO> measurements =
+	            measurementsRepository.findMeasurement(id);
+
+	    // Attachments
+	    List<RfiAttachmentDTO> attachments =
+	            rfiAttachmentRepository.findAttachments(id);
+
+	    // Material / work details
+	    List<MaterialInspectionDetailsDTO> materialDetails = null;
+	    List<WorkInspectionDetailsDTO> workDetails = null;
+
+	    if (rfi.getRfiCategory() != null) {
+
+	        if ("MATERIAL".equalsIgnoreCase(rfi.getRfiCategory())) {
+
+	            materialDetails =
+	                    rfiRepository.findMaterialInspectionDetails(id);
+
+	        } else if ("WORK".equalsIgnoreCase(rfi.getRfiCategory())) {
+
+	            workDetails =
+	                    rfiRepository.findWorkInspectionDetails(id);
+	        }
+	    }
+
+	    // Load checklist rows, including checklist_description.checklist_description.
+	    List<RfiChecklistItemProjection> checklistRows =
+	            rfiChecklistItemRepository.findChecklistRowsForPdf(id);
+
+	    Map<String, RfiEnclosureChecklistDTO> grouped =
+	            new LinkedHashMap<>();
+
+	    if (checklistRows != null) {
+
+	        for (RfiChecklistItemProjection row : checklistRows) {
+
+	            if (row == null) {
+	                continue;
+	            }
+
+	            String descriptionId =
+	                    row.getRfiDescriptionIdFk() == null
+	                            ? ""
+	                            : row.getRfiDescriptionIdFk().trim();
+
+	            String enclosureId =
+	                    row.getEnclosureIdFk() == null
+	                            ? ""
+	                            : row.getEnclosureIdFk().trim();
+
+	            // Each description/enclosure combination gets its own table.
+	            String key = descriptionId + "|" + enclosureId;
+
+	            RfiEnclosureChecklistDTO group =
+	                    grouped.computeIfAbsent(
+	                            key,
+	                            ignored -> new RfiEnclosureChecklistDTO(
+	                                    descriptionId,
+	                                    enclosureId,
+	                                    row.getRfiDescription(),
+	                                    row.getEnclosure(),
+	                                    new ArrayList<>()
+	                            )
+	                    );
+
+	            String description = row.getDescription() == null
+	                    ? ""
+	                    : row.getDescription().trim();
+
+	            // Preserve rows containing a description even if status/remarks are blank.
+	            group.getChecklist().add(
+	                    new RfiChecklistItemDTO(
+	                            row.getId(),
+	                            description,
+	                            row.getContractorStatus(),
+	                            row.getEngineerStatus(),
+	                            row.getContractorRemark(),
+	                            row.getAeRemark()
+	                    )
+	            );
+	        }
+	    }
+
+	    return new RfiInspectionDetailDTO(
+	            rfi,
+	            enclosures,
+	            measurements,
+	            attachments,
+	            materialDetails,
+	            workDetails,
+	            new ArrayList<>(grouped.values())
+	    );
+	}
+	
+	
+	
+	@Override
+	@Transactional
+	public boolean validateRfi(RfiValidateDTO dto) {
+
+	    if (dto == null
+	            || dto.getLong_rfi_id() == null
+	            || dto.getLong_rfi_validate_id() == null) {
+
+	        throw new IllegalArgumentException(
+	                "RFI ID and validation ID are required."
+	        );
+	    }
+
+	    if (dto.getAction() == null) {
+	        throw new IllegalArgumentException(
+	                "Validation action cannot be null."
+	        );
+	    }
+
+	    // Load RFI.
+	    RFI rfi = rfiRepository
+	            .findById(dto.getLong_rfi_id())
+	            .orElseThrow(
+	                    () -> new IllegalArgumentException("Invalid RFI ID.")
+	            );
+
+	    // Load the existing validation record.
+	    RfiValidation validation = rfiValidationRepository
+	            .findById(dto.getLong_rfi_validate_id())
+	            .orElseThrow(
+	                    () -> new IllegalArgumentException("Invalid validation ID.")
+	            );
+
+	    if (validation.getRfi() != null
+	            && !validation.getRfi().getId().equals(rfi.getId())) {
+
+	        throw new IllegalArgumentException(
+	                "The validation record does not belong to this RFI."
+	        );
+	    }
+
+	    EnumValidation status = dto.getAction();
+
+	    boolean returnedForClarification =
+	            status == EnumValidation.Returned_For_Clarification;
+
+	    // Find the engineer's inspection record.
+	    RFIInspectionDetails inspection = inspRepo
+	            .findByRfiIdAndUploadedBy(
+	                    dto.getLong_rfi_id(),
+	                    "Engg"
+	            )
+	            .orElse(null);
+
+	    // Update RFI and inspection status.
+	    if (returnedForClarification) {
+
+	        rfi.setStatus(
+	                EnumRfiStatus.UNDER_ENGG_RECTIFICATION
+	        );
+
+	        rfi.setEStatus(
+	                ESignStatus.CON_SUCCESS
+	        );
+
+	        if (inspection != null) {
+
+	            inspection.setWorkStatus(
+	                    InspectionWorkFlowStatus.draft
+	            );
+
+	            inspection.setRectifyMessage(
+	                    dto.getComment()
+	            );
+
+	            inspRepo.save(inspection);
+	        }
+
+	    } else {
+
+	        rfi.setStatus(
+	                EnumRfiStatus.INSPECTED_BY_AE
+	        );
+	    }
+
+	    // Update the existing validation record.
+	    validation.setRemarks(dto.getRemarks());
+	    validation.setEnumValidation(status);
+	    validation.setComment(dto.getComment());
+
+	    validation.setValidatedByUserId(
+	            dto.getValidatedByUserId()
+	    );
+
+	    validation.setValidatedByUserName(
+	            dto.getValidatedByUserName()
+	    );
+
+	    validation.setValidatedOn(
+	            LocalDateTime.now()
+	    );
+
+	    validation.setIsValidationCompleted(
+	            !returnedForClarification
+	    );
+
+	    rfiRepository.save(rfi);
+	    rfiValidationRepository.saveAndFlush(validation);
+
+	    // Keep your existing email/push-notification block here.
+
+	    // Do not rebuild the PDF when returning for clarification.
+	    if (returnedForClarification) {
+	        return true;
+	    }
+
+	    // Locate the existing inspection PDF.
+	    String signedPdfName = rfi.getESignedFilePath();
+
+	    if (signedPdfName == null || signedPdfName.isBlank()) {
+	        throw new IllegalStateException(
+	                "E-signed inspection PDF path is empty."
+	        );
+	    }
+
+	    File signedPdf = new File(
+	            pdfStoragePath,
+	            signedPdfName
+	    );
+
+	    if (!signedPdf.isFile()) {
+	        throw new IllegalStateException(
+	                "Inspection PDF was not found: "
+	                        + signedPdf.getAbsolutePath()
+	        );
+	    }
+
+	    // Load inspection details and grouped checklist rows.
+	    RfiInspectionDetailDTO inspectionDetails =
+	            getRfiInspectionDetails(rfi.getId());
+
+	    if (inspectionDetails == null) {
+	        throw new IllegalStateException(
+	                "RFI inspection details could not be loaded."
+	        );
+	    }
+
+	    // Load completed validation history in chronological order.
+	    List<RfiValidation> completedHistory =
+	            rfiValidationRepository
+	                    .findByRfi_IdAndIsValidationCompletedTrueOrderByValidatedOnAsc(
+	                            rfi.getId()
+	                    );
+
+	    // Rebuild the PDF with the current validation as the final row.
+	    validationPdfGenerationService.rebuildPdf(
+	            signedPdf,
+	            inspectionDetails,
+	            completedHistory,
+	            validation
+	    );
+
+	    return true;
+	}
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
 
 
 }

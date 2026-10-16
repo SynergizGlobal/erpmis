@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.swr.swrbackend.rfi.dto.EnclosureChecklistDescriptionProjection;
+import com.swr.swrbackend.rfi.dto.RfiChecklistItemProjection;
 import com.swr.swrbackend.rfi.entity.ChecklistDescription;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.entity.RFIChecklistItem;
@@ -73,5 +74,27 @@ public interface RFIInspectionChecklistRepository extends JpaRepository<RFICheck
     	findAllChecklistDescriptionByEnclosureMastersId(
     	        @Param("id") Long id
     	);
+    
+    
+    @Query(value =
+            "SELECT " +
+            " ci.id AS id, " +
+            " COALESCE(cd.checklist_description, '') AS description, " +
+            " COALESCE(ci.con_status, '') AS \"contractorStatus\", " +
+            " COALESCE(ci.ae_status, '') AS \"engineerStatus\", " +
+            " COALESCE(ci.contractor_remark, '') AS \"contractorRemark\", " +
+            " COALESCE(ci.ae_remark, '') AS \"aeRemark\", " +
+            " COALESCE(CAST(ci.rfi_description_id_fk AS TEXT), '') AS \"rfiDescriptionIdFk\", " +
+            " COALESCE(CAST(ci.enclosure_id_fk AS TEXT), '') AS \"enclosureIdFk\", " +
+            " COALESCE(ci.rfi_description, '') AS \"rfiDescription\", " +
+            " COALESCE(ci.enclosure_name, '') AS enclosure " +
+            "FROM rfi_checklist_item ci " +
+            "LEFT JOIN checklist_description cd ON cd.id = ci.chk_des_id " +
+            "WHERE ci.rfi_id_fk = :rfiId " +
+            "ORDER BY ci.rfi_description_id_fk, ci.enclosure_id_fk, ci.id",
+            nativeQuery = true)
+    List<RfiChecklistItemProjection> findChecklistRowsForPdf(
+            @Param("rfiId") Long rfiId
+    );
     
 }

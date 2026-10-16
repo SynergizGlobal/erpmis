@@ -1,3 +1,4 @@
+
 package com.swr.swrbackend.rfi.dto;
 
 import lombok.AllArgsConstructor;
@@ -24,4 +25,7 @@ public class RfiInspectionDetailsDTO {
 
     // WORK category
     private List<WorkInspectionDetailsDTO> workDetails;
+
+    // Completed validation history for website and mobile app
+    private List<RfiValidationHistoryDTO> validationList;
 }

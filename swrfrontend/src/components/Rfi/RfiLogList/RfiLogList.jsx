@@ -25,6 +25,7 @@ export default function RfiLogList() {
     const [Measurement, setMeasurement] = useState([]);
 	const [workDetails, setWorkDetails] = useState([]);
 	const [materialDetails, setMaterialDetails] = useState([]);
+    const [validationList, setValidationList] = useState([]);
 
 
     const [isDataLoading, setIsDataLoading] = useState(false);
@@ -842,7 +843,8 @@ const handlePrint = async () => {
             enclosures,
             Measurement,
             workDetails,
-            materialDetails
+            materialDetails,
+            validationList
         );
 
         if (!result || !result.blob) {
@@ -974,7 +976,8 @@ const generatePDF = async (
     enclosures,
     measurements,
     workDetails,
-    materialDetails
+    materialDetails,
+    validationHistory = []
 ) => {
 
     const doc = new jsPDF({
@@ -2594,175 +2597,71 @@ const generatePDF = async (
 
 
         /* =====================================================
-           VALIDATION STATUS
+           VALIDATION HISTORY
         ===================================================== */
 
-        y += 8;
+        const historyForPdf = Array.isArray(validationHistory)
+            ? validationHistory
+            : [];
 
-        ensureSpace(45);
+        ensureSpace(25);
 
-
-        doc.setFont(
-            undefined,
-            "bold"
-        );
-
+        doc.setFont(undefined, "bold");
         doc.setFontSize(11);
+        doc.text("RFI Validation Details:", margin, y);
+        y += 4;
 
-        doc.text(
-            "Validation Status & Remarks:",
-            margin,
-            y
-        );
+        autoTable(doc, {
+            startY: y,
+            head: [[
+                "No.",
+                "Validation Type",
+                "Validated By",
+                "Status",
+                "Validated On",
+                "Remarks",
+                "Comment"
+            ]],
+            body: historyForPdf.length > 0
+                ? historyForPdf.map((item, index) => [
+                    index + 1,
+                    safe(item.validationType),
+                    safe(item.validatorName),
+                    safe(item.status).replace(/_/g, " "),
+                    safe(item.validatedOn),
+                    safe(item.remarks),
+                    safe(item.comment)
+                ])
+                : [["---", "---", "---", "---", "---", "No validation history found", "---"]],
+            theme: "grid",
+            styles: {
+                fontSize: 7,
+                cellPadding: 2,
+                valign: "top",
+                overflow: "linebreak"
+            },
+            headStyles: {
+                fillColor: [0, 102, 153],
+                textColor: 255,
+                fontStyle: "bold"
+            },
+            margin: {
+                left: margin,
+                right: margin,
+                bottom: bottomMargin
+            },
+            columnStyles: {
+                0: { cellWidth: 9 },
+                1: { cellWidth: 25 },
+                2: { cellWidth: 27 },
+                3: { cellWidth: 20 },
+                4: { cellWidth: 24 },
+                5: { cellWidth: 35 },
+                6: { cellWidth: "auto" }
+            }
+        });
 
-
-        y += lineHeight;
-
-
-        doc.setFont(
-            undefined,
-            "bold"
-        );
-
-        doc.setFontSize(11);
-
-        doc.text(
-            "Status:",
-            margin + 10,
-            y
-        );
-
-
-        doc.setFont(
-            undefined,
-            "normal"
-        );
-
-        doc.setFontSize(11);
-
-        doc.text(
-            safe(
-                inspection.validationStatus
-            ),
-            margin + 30,
-            y
-        );
-
-
-        y += lineHeight;
-
-
-        doc.setFont(
-            undefined,
-            "bold"
-        );
-
-        doc.setFontSize(11);
-
-        doc.text(
-            "Remarks:",
-            margin + 10,
-            y
-        );
-
-
-        doc.setFont(
-            undefined,
-            "normal"
-        );
-
-        doc.setFontSize(11);
-
-
-        const remarksText =
-            safe(
-                inspection.remarks
-            );
-
-        const remarksWrapped =
-            doc.splitTextToSize(
-                remarksText,
-                pageWidth -
-                    margin -
-                    (margin + 30)
-            );
-
-
-        ensureSpace(
-            remarksWrapped.length * 5 +
-            lineHeight
-        );
-
-
-        doc.text(
-            remarksWrapped,
-            margin + 30,
-            y
-        );
-
-
-        y +=
-            remarksWrapped.length * 5;
-
-        y += 2;
-
-
-        doc.setFont(
-            undefined,
-            "bold"
-        );
-
-        doc.setFontSize(11);
-
-        doc.text(
-            "Comment:",
-            margin + 10,
-            y
-        );
-
-
-        doc.setFont(
-            undefined,
-            "normal"
-        );
-
-        doc.setFontSize(9);
-
-
-        const commentText =
-            safe(
-                inspection.validationComments
-            );
-
-
-        const maxWidth =
-            pageWidth -
-            margin -
-            (margin + 30);
-
-
-        const wrappedText =
-            doc.splitTextToSize(
-                commentText,
-                maxWidth
-            );
-
-
-        ensureSpace(
-            wrappedText.length * 5 +
-            5
-        );
-
-
-        doc.text(
-            wrappedText,
-            margin + 30,
-            y
-        );
-
-
-        y +=
-            wrappedText.length * 5;
+        y = (doc.lastAutoTable?.finalY || y) + 8;
 
 
         /* =====================================================
@@ -3648,6 +3547,9 @@ const generatePDF = async (
                 setMeasurement(data.measurementDetails);
 				setWorkDetails(data.workDetails || []);
 				setMaterialDetails(data.materialDetails || []);
+                setValidationList(
+                    Array.isArray(data.validationList) ? data.validationList : []
+                );
             })
             .catch((err) => console.error(err));
     };
@@ -4996,12 +4898,39 @@ const generatePDF = async (
 
 
                                 <div className='previewTable-section'>
-                                    <h3>Validation Status & Remarks</h3>
-                                    <p><strong> Status:</strong> {selectedInspection.validationStatus || '---'}</p>
-                                    <p><strong>Remarks:</strong> {selectedInspection.remarks || '---'}</p>
-                                    {selectedInspection.validationComments !== null &&
-                                        <p><strong>Comments:</strong> {selectedInspection.validationComments || '---'}</p>}
-
+                                    <h3>RFI Validation Details</h3>
+                                    {validationList.length > 0 ? (
+                                        <div style={{ overflowX: "auto" }}>
+                                            <table className="measurements-table-prev">
+                                                <thead>
+                                                    <tr>
+                                                        <th>No.</th>
+                                                        <th>Validation Type</th>
+                                                        <th>Validated By</th>
+                                                        <th>Status</th>
+                                                        <th>Validated On</th>
+                                                        <th>Remarks</th>
+                                                        <th>Comment</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {validationList.map((item, index) => (
+                                                        <tr key={item.id ?? index}>
+                                                            <td>{index + 1}</td>
+                                                            <td>{item.validationType || "---"}</td>
+                                                            <td>{item.validatorName || "---"}</td>
+                                                            <td>{String(item.status || "---").replace(/_/g, " ")}</td>
+                                                            <td>{item.validatedOn || "---"}</td>
+                                                            <td style={{ whiteSpace: "pre-wrap" }}>{item.remarks || "---"}</td>
+                                                            <td style={{ whiteSpace: "pre-wrap" }}>{item.comment || "---"}</td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    ) : (
+                                        <p>No validation history found.</p>
+                                    )}
                                 </div>
 
                                 <div className="inspection-comparison-preview">

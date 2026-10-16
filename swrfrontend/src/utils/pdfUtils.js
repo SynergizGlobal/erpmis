@@ -1074,49 +1074,94 @@ export async function generateInspectionPdf(rfiData) {
 
     let y = 50;
 
-    /* ================= HEADER ================= */
-    doc.setFont("helvetica", "bold").setFontSize(12);
-    doc.text("Part - III : Validation (OPTIONAL)", 40, y);
 
-    y += 25;
+    /* ================= VALIDATION HISTORY ================= */
 
-    /* ================= APPROVAL CHECKBOXES ================= */
-    doc.setFont("helvetica", "normal").setFontSize(10);
+    const validationList = Array.isArray(rfiData.validationList)
+        ? rfiData.validationList
+        : [];
 
-    doc.rect(50, y, 12, 12);   // Approved
-    doc.rect(400, y, 12, 12);  // Rejected
+    if (validationList.length > 0) {
+        doc.setFont("helvetica", "bold").setFontSize(11);
+        doc.text("Validation History:", 40, y);
 
-    doc.text("Approved", 70, y + 10);
-    doc.text("Rejected", 420, y + 10);
+        const validationRows = validationList.map((item, index) => {
+            const rawDate = item?.validatedOn || item?.sentForValidationAt || "";
+            let formattedDate = rawDate ? String(rawDate) : "";
 
-    y += 30;
+            // Keep dates already formatted by the backend as DD-MM-YYYY HH:mm:ss.
+            if (formattedDate && !/^\d{2}-\d{2}-\d{4}/.test(formattedDate)) {
+                const parsedDate = new Date(formattedDate);
+                formattedDate = Number.isNaN(parsedDate.getTime())
+                    ? String(rawDate)
+                    : parsedDate.toLocaleString("en-GB", {
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit",
+                        hour12: false
+                    }).replace(",", "");
+            }
 
-    /* ================= VALIDATION INFO ================= */
-    doc.setFont("helvetica", "bold").setFontSize(10);
-    doc.text("Remarks:", 50, y);
-    y += 20;
+            const remarksAndComment = [
+                item?.remarks ? `Remarks: ${item.remarks}` : "",
+                item?.comment ? `Comment: ${item.comment}` : ""
+            ].filter(Boolean).join("\n");
 
-    /* ================= COMMENT SECTION ================= */
-    doc.text("Comment:", 50, y);
-    y += 15;
+            return [
+                index + 1,
+                item?.validationType || "",
+                item?.validatorName || item?.validatedByUserName || "",
+                String(item?.status || "").replaceAll("_", " "),
+                formattedDate,
+                remarksAndComment
+            ];
+        });
 
-    // Comment box sized for ~500 chars
-    const commentBoxHeight = 95;
-    doc.rect(50, y, 500, commentBoxHeight);
+        autoTable(doc, {
+            startY: y + 8,
+            head: [[
+                "No.",
+                "Validation Type",
+                "Validated By",
+                "Status",
+                "Validated On",
+                "Remarks / Comment"
+            ]],
+            body: validationRows,
+            margin: { left: 40, right: 40, bottom: 45 },
+            styles: {
+                font: "helvetica",
+                fontSize: 7,
+                cellPadding: 3,
+                overflow: "linebreak",
+                valign: "top",
+                lineColor: [190, 190, 190],
+                lineWidth: 0.25,
+                textColor: [0, 0, 0]
+            },
+            headStyles: {
+                fillColor: [220, 220, 220],
+                textColor: [0, 0, 0],
+                fontStyle: "bold"
+            },
+            columnStyles: {
+                0: { cellWidth: 25, halign: "center" },
+                1: { cellWidth: 75 },
+                2: { cellWidth: 85 },
+                3: { cellWidth: 65 },
+                4: { cellWidth: 90 },
+                5: { cellWidth: "auto" }
+            },
+            theme: "grid",
+            rowPageBreak: "avoid"
+        });
 
-    y += commentBoxHeight + 20;
-
-
-    doc.text("Validated By:", 50, y);
-    doc.text("Validated On:", 400, y);
-
-    y += 12; // small space below text
-
-    // Divider line inside border (same left/right margin as border padding)
-    doc.line(30, y, 570, y);
-
-    y += 15; // space before next section
-
+        // Start the Enclosures section after the validation table.
+        y = (doc.lastAutoTable?.finalY || y + 20) + 20;
+    }
 
     /* ================= ENCLOSURES ================= */
 

@@ -80,15 +80,17 @@ public interface IUserService {
 
 	 List<User> getContractors() throws Exception;
 
-	    void saveRfiPermissions(
-	            String userId,
-	            String[] rfiTypes,
-	            String[] rfiCreate,
-	            String[] rfiInspect,
-	            String[] rfiVerify,
-	            String[] rfiValidate,
-	            String[] rfiView,
-	            String[] rfiContractScope) throws Exception;
+	 void saveRfiPermissions(
+		        String userId,
+		        String[] rfiTypes,
+		        String[] rfiCreate,
+		        String[] rfiInspect,
+		        String[] rfiVerify,
+		        String[] rfiValidate,
+		        String[] rfiValidateType,
+		        String[] rfiView,
+		        String[] rfiContractScope
+		) throws Exception;
 
 		List<RfiPermissionDTO> getRfiPermissions(String user_id);
 		

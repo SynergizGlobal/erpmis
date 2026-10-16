@@ -194,6 +194,11 @@ export default function InspectionForm() {
 	const [manpowerDeployment, setManpowerDeployment] = useState("");
 	const [mpDeploymentDetails, setMpDeploymentDetails] = useState("");
 	
+	
+	const [validationList, setValidationList] = useState([]);
+	
+	
+	
 	const showInspectionDetails =
 	    rfiData?.rfiCategory === "WORK" &&
 	    ["earthwork", "blanketing"].includes(
@@ -1200,11 +1205,11 @@ export default function InspectionForm() {
 
 
 
-                // ========================================================
-                // SET RFI DATA
-                // ========================================================
-
-                setRfiData(rfi);
+				setValidationList(
+				    Array.isArray(data.validationList)
+				        ? data.validationList
+				        : []
+				);
 
                 // ========================================================
                 // EARTHWORK / BLANKETING DETAILS
@@ -5830,7 +5835,10 @@ export default function InspectionForm() {
                         "",
 
                     images:
-                        images
+                        images,
+						validationList: Array.isArray(validationList)
+						    ? validationList
+						    : [],
                 };
 
 

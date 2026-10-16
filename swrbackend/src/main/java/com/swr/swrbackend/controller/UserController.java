@@ -342,6 +342,8 @@ public class UserController {
 	        @RequestParam(value = "rfi_create", required = false) String[] rfiCreate,
 	        @RequestParam(value = "rfi_inspect", required = false) String[] rfiInspect,
 	        @RequestParam(value = "rfi_verify", required = false) String[] rfiVerify,
+	        @RequestParam(value = "rfi_validate_type", required = false)
+	        String[] rfiValidateType,
 	        @RequestParam(value = "rfi_validate", required = false) String[] rfiValidate,
 	        @RequestParam(value = "rfi_view", required = false) String[] rfiView,
 	        @RequestParam(value = "rfi_contract_scope", required = false) String[] rfiContractScope) {
@@ -369,15 +371,17 @@ public class UserController {
 	        if (!StringUtils.isEmpty(userId)) {
 
 	            // Save RFI Permissions
-	            userService.saveRfiPermissions(
-	                    userId,
-	                    rfiTypes,
-	                    rfiCreate,
-	                    rfiInspect,
-	                    rfiVerify,
-	                    rfiValidate,
-	                    rfiView,
-	                    rfiContractScope);
+	        	userService.saveRfiPermissions(
+	        	        userId,
+	        	        rfiTypes,
+	        	        rfiCreate,
+	        	        rfiInspect,
+	        	        rfiVerify,
+	        	        rfiValidate,
+	        	        rfiValidateType,
+	        	        rfiView,
+	        	        rfiContractScope
+	        	);
 
 	            // Save Image
 	            if (file != null && !file.isEmpty()) {
@@ -469,6 +473,8 @@ public class UserController {
 	        @RequestParam(value = "rfi_inspect", required = false) String[] rfiInspect,
 	        @RequestParam(value = "rfi_verify", required = false) String[] rfiVerify,
 	        @RequestParam(value = "rfi_validate", required = false) String[] rfiValidate,
+	        @RequestParam(value = "rfi_validate_type", required = false)
+	        String[] rfiValidateType,
 	        @RequestParam(value = "rfi_view", required = false) String[] rfiView,
 	        @RequestParam(value = "rfi_contract_scope", required = false) String[] rfiContractScope) {
 
@@ -494,15 +500,17 @@ public class UserController {
 	        if (flag) {
 
 	            // FIX: save RFI permissions on update too, same call addUser makes
-	            userService.saveRfiPermissions(
-	                    obj.getUser_id(),
-	                    rfiTypes,
-	                    rfiCreate,
-	                    rfiInspect,
-	                    rfiVerify,
-	                    rfiValidate,
-	                    rfiView,
-	                    rfiContractScope);
+	        	userService.saveRfiPermissions(
+	        			obj.getUser_id(),
+	        			rfiTypes,
+	        	        rfiCreate,
+	        	        rfiInspect,
+	        	        rfiVerify,
+	        	        rfiValidate,
+	        	        rfiValidateType,
+	        	        rfiView,
+	        	        rfiContractScope
+	        	);
 
 	            if (null != file && !file.isEmpty()) {
 	                String fileName = file.getOriginalFilename();
