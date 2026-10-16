@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 import Select from "react-select";
-import { useNavigate, useLocation, Outlet, useHref } from "react-router-dom";
+import { useNavigate, useLocation, Outlet } from "react-router-dom";
 import api from "../../../../api/axiosInstance";
 import styles from './DesignDrawingForm.module.css';
 import { API_BASE_URL } from "../../../../config";
@@ -487,14 +487,10 @@ export default function DesignDrawingForm() {
 	    return CAD_EXTENSIONS.includes(ext);
 	};
 
-	const viewerBase = useHref("/3dviewer");          
-		const handleReviewClick = (fileName) => {
-		    window.open(`${viewerBase}?filename=${encodeURIComponent(fileName)}`, "_blank");
-		};
-/*	const handleReviewClick = (fileName) => {
+	const handleReviewClick = (fileName) => {
 	    navigate(`/3dviewer?filename=${encodeURIComponent(fileName)}`);
 	};
-*/
+
 	const normalizeSelectFields = (data, fields) => {
 		fields.forEach((field) => {
 			if (data[field] && typeof data[field] === "object") {
@@ -1814,14 +1810,14 @@ export default function DesignDrawingForm() {
 															    <p>{watch(`drawingStatusFields.${index}.uploadFiles`)[0].name}</p>
 															) : watch(`drawingStatusFields.${index}.uploadFileNames`) ? (
 															    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-																<a
-																    href={`${API_BASE_URL}/design/view-status-file?name=${encodeURIComponent(watch(`drawingStatusFields.${index}.uploadFileNames`))}`}
-																    target="_blank"
-																    rel="noopener noreferrer"
-																    style={{ color: "blue", textDecoration: "underline" }}
-																>
-																    {watch(`drawingStatusFields.${index}.uploadFileNames`)}
-																</a>
+															        <a
+															            href={`${API_BASE_URL}/DESIGN_STATUS_FILES/${watch(`drawingStatusFields.${index}.uploadFileNames`)}`}
+															            target="_blank"
+															            rel="noopener noreferrer"
+															            style={{ color: "blue", textDecoration: "underline" }}
+															        >
+															            {watch(`drawingStatusFields.${index}.uploadFileNames`)}
+															        </a>
 																	{isCadFile(watch(`drawingStatusFields.${index}.uploadFileNames`)) &&
 																	 String(watch(`drawingStatusFields.${index}.submitted_to_official`)) === String(getLoggedInUserId()) && (
 																	    <button
