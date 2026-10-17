@@ -825,55 +825,59 @@ public class MailController {
 	}
 	
 
-@GetMapping("/recipients/search")
-public ResponseEntity<?> searchRecipients(
-        @RequestParam("q") String query,
-        HttpSession session) {
+	@GetMapping("/recipients/search")
+	public ResponseEntity<?> searchRecipients(
+	        @RequestParam("q") String query,
+	        HttpSession session) {
 
-    String loggedInUserId = (String) session.getAttribute("userId");
+	    String loggedInUserId = (String) session.getAttribute("userId");
 
-    if (loggedInUserId == null || loggedInUserId.trim().isEmpty()) {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body("User session expired. Please login again.");
-    }
+	    if (loggedInUserId == null || loggedInUserId.trim().isEmpty()) {
+	        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+	                .body("User session expired. Please login again.");
+	    }
 
-    if (query == null || query.trim().length() < 2) {
-        return ResponseEntity.ok(List.of());
-    }
+	    if (query == null || query.trim().length() < 2) {
+	        return ResponseEntity.ok(List.of());
+	    }
 
-    String searchText = query.trim().toLowerCase();
+	    String searchText = query.trim().toLowerCase();
 
-    List<Map<String, String>> results = loginRepository.findAll()
-            .stream()
-            .filter(user -> {
-                String username = user.getUserName();
-                String email = user.getEmailId();
+	    List<Map<String, String>> results = loginRepository.findAll()
+	            .stream()
+	            .filter(user -> {
+	                String username = user.getUserName();
+	                String userId = user.getUserId();
+	                String email = user.getEmailId();
 
-                return (username != null
-                        && username.toLowerCase().contains(searchText))
-                    || (email != null
-                        && email.toLowerCase().contains(searchText));
-            })
-            // Prevent the same user appearing more than once.
-            .collect(Collectors.toMap(
-                    User::getUserId,
-                    user -> user,
-                    (existing, duplicate) -> existing,
-                    LinkedHashMap::new
-            ))
-            .values()
-            .stream()
-            .limit(10)
-            .map(user -> {
-                Map<String, String> item = new HashMap<>();
-                item.put("userId", user.getUserId());
-                item.put("username", user.getUserName());
-                item.put("emailId", user.getEmailId());
-                return item;
-            })
-            .collect(Collectors.toList());
+	                return (username != null
+	                        && username.toLowerCase().contains(searchText))
+	                    || (userId != null
+	                        && userId.toLowerCase().contains(searchText))
+	                    || (email != null
+	                        && email.toLowerCase().contains(searchText));
+	            })
+	            .collect(Collectors.toMap(
+	                    User::getUserId,
+	                    user -> user,
+	                    (existing, duplicate) -> existing,
+	                    LinkedHashMap::new
+	            ))
+	            .values()
+	            .stream()
+	            .limit(10)
+	            .map(user -> {
+	                Map<String, String> item = new HashMap<>();
 
-    return ResponseEntity.ok(results);
-}
+	                item.put("userId", user.getUserId());
+	                item.put("username", user.getUserName());
+	                item.put("emailId", user.getEmailId());
+
+	                return item;
+	            })
+	            .collect(Collectors.toList());
+
+	    return ResponseEntity.ok(results);
+	}
 
 }
