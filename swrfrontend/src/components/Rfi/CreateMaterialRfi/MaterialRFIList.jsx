@@ -76,42 +76,71 @@ function StatusBadge({ status }) {
 
 function exportToCsv(rows, materialNameMap, itemNameMap) {
     const headers = [
-        "RFI ID", "Project", "Item", "Material", "Batch/Lot No.", "Location",
-        "Assigned Contractor", "Raised Date", "Scheduled On",
-        "Contractor Submitted On", "Status",
+        "RFI ID",
+        "Project",
+        "Item",
+        "Material",
+        "Batch/Lot No.",
+        "Location",
+        "Assigned Contractor",
+        "Raised Date",
+        "Scheduled On",
+        "Contractor Submitted On",
+        "Status",
     ];
-    const csvRows = rows.map(item => [
-        item.rfi_Id ?? "",
-        item.project ?? "",
-        itemNameMap[item.item] ?? item.item ?? "",
-        item.materialName ?? getMaterialsText(item, materialNameMap) ?? "",
+
+    const csvRows = rows.map((item) => [
+        item.rfiId ?? item.rfi_Id ?? "",
+        item.projectName ?? item.project ?? "",
+        item.item != null
+            ? itemNameMap?.[item.item] ?? item.item
+            : "",
+        item.materialName ??
+            item.material ??
+            getMaterialsText(item, materialNameMap) ??
+            "",
         item.batchLotNo ?? "",
         item.location ?? "",
         item.nameOfRepresentative ?? "",
-        formatDate(item.createdAt),
-        formatDateTime(item.dateOfInspection),
-        formatDate(item.contractor_submitted_date),
-        item.status ?? "",
+        item.dateOfSubmission ?? item.createdAt ?? "",
+        [
+            item.dateOfInspection ?? "",
+            item.timeOfInspection ?? "",
+        ].filter(Boolean).join(" "),
+        item.contractorSubmittedOn ??
+            item.contractor_submitted_date ??
+            "",
+        item.rfiStatus ?? item.status ?? "",
     ]);
 
-    const escapeCell = cell => {
-        const str = String(cell ?? "");
-        return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    const escapeCell = (value) => {
+        const str = String(value ?? "");
+        return /[",\r\n]/.test(str)
+            ? `"${str.replace(/"/g, '""')}"`
+            : str;
     };
 
-    const csvContent = [headers, ...csvRows]
-        .map(row => row.map(escapeCell).join(","))
-        .join("\n");
+    const csvContent =
+        "\uFEFF" +
+        [headers, ...csvRows]
+            .map((row) => row.map(escapeCell).join(","))
+            .join("\r\n");
 
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([csvContent], {
+        type: "text/csv;charset=utf-8;",
+    });
+
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
+
     link.href = url;
-    link.setAttribute("download", `material-rfi-list-${formatDate(new Date())}.csv`);
+    link.download = `material-rfi-list-${formatDate(new Date())}.csv`;
+
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export default function MaterialRFIList() {
@@ -147,13 +176,7 @@ export default function MaterialRFIList() {
         api
             .get(`${API_BASE_URL}/rfi/api/materialRfi/list`, { withCredentials: true })
             .then(res => {
-                // Temporary diagnostic log -- check the browser console after
-                // saving a new RFI: does it appear in this array? If the
-                // array is non-empty but missing your new record, the issue
-                // is server-side filtering (e.g. rfiCategory not actually
-                // set to MATERIAL on save). If the array is empty entirely,
-                // check whether /rfi/api/materialRfi/list itself is even
-                // hitting the right data.
+
                 console.log("Material RFI list response:", res.data);
                 const list = Array.isArray(res.data) ? res.data : [];
                 setRfis(list);
@@ -205,20 +228,45 @@ export default function MaterialRFIList() {
         fetchRfis();
     }, []);
 
-    const filtered = rfis.filter(item => {
-        const term = searchTerm.toLowerCase();
-        if (!term) return true;
-        return (
-            item.rfi_Id?.toLowerCase().includes(term) ||
-            item.project?.toLowerCase().includes(term) ||
-            String(itemNameMap[item.item] ?? item.item ?? "").toLowerCase().includes(term) ||
-            getMaterialsText(item, materialNameMap)?.toLowerCase().includes(term) ||
-            item.batchLotNo?.toLowerCase().includes(term) ||
-            item.location?.toLowerCase().includes(term) ||
-            item.nameOfRepresentative?.toLowerCase().includes(term) ||
-            item.status?.toLowerCase().includes(term)
-        );
-    });
+	const filtered = rfis.filter((item) => {
+	    const term = searchTerm.trim().toLowerCase();
+
+	    if (!term) return true;
+
+	    // Search every field in the API response
+	    return Object.entries(item).some(([key, value]) => {
+	        if (value === null || value === undefined) return false;
+
+	        // Convert arrays and objects into searchable text
+	        const searchableValue =
+	            typeof value === "object"
+	                ? JSON.stringify(value)
+	                : String(value);
+
+	        if (searchableValue.toLowerCase().includes(term)) {
+	            return true;
+	        }
+
+	        // Also search resolved names for item and material IDs
+	        if (
+	            key === "item" &&
+	            String(itemNameMap[value] ?? "").toLowerCase().includes(term)
+	        ) {
+	            return true;
+	        }
+
+	        if (
+	            key === "material" &&
+	            getMaterialsText(item, materialNameMap)
+	                ?.toLowerCase()
+	                .includes(term)
+	        ) {
+	            return true;
+	        }
+
+	        return false;
+	    });
+	});
 
     const totalPages = Math.max(1, Math.ceil(filtered.length / entriesPerPage));
     const startIndex = (currentPage - 1) * entriesPerPage;
@@ -601,10 +649,29 @@ const deleteModalContent = (
                     marginBottom: 22,
                 }}
             >
-                <div>
-                    <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: "#111827", letterSpacing: -0.3 }}>
-                        Material RFI
-                    </h2>
+			<div
+			    style={{
+			        width: "100%",
+			        display: "flex",
+			        justifyContent: "center",
+			        alignItems: "center",
+			        marginBottom: 22,
+			    }}
+			>
+			    <h2
+			        style={{
+			            margin: 0,
+			            width: "100%",
+			            fontSize: 22,
+			            fontWeight: 800,
+			            color: "#111827",
+			            letterSpacing: -0.3,
+			            textAlign: "center",
+			            textTransform: "uppercase",
+			        }}
+			    >
+				    Material RFI
+				</h2>
                     <p style={{ margin: "4px 0 0", fontSize: 13, color: "#6b7280" }}>
                         {filtered.length} {filtered.length === 1 ? "record" : "records"} total
                     </p>

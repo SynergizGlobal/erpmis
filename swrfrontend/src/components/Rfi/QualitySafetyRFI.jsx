@@ -228,6 +228,9 @@ export default function QualitySafetyRFI() {
 
     const [enclosures, setEnclosures] = useState([]);
     const [selectedEnclosures, setSelectedEnclosures] = useState([]);
+	
+	const [rfiIdentifier, setRfiIdentifier] = useState("");
+
 
     const [form, setForm] = useState({
         project: "",
@@ -423,6 +426,8 @@ export default function QualitySafetyRFI() {
                 const rfi = res.data;
                 if (!rfi) return;
 
+				setRfiIdentifier(rfi.rfi_Id ?? rfi.rfi_id ?? rfi.rfiId ?? "");
+
                 const enclosureIds = rfi.enclosuresList
                     ?? (rfi.enclosures ? rfi.enclosures.split(",") : []);
 
@@ -597,18 +602,21 @@ export default function QualitySafetyRFI() {
         }
     };
 
-    const handleCancel = () => {
-        resetForm();
-    };
+	const handleCancel = () => {
+	    //resetForm();
+		navigate(-1);
+	};
 
     return (
         <div className="card">
 
-            <div className="formHeading">
-                <h2 className="center-align">
-                    {isEditMode ? "Edit Quality/Safety RFI" : "Quality/Safety RFI"}
-                </h2>
-            </div>
+		<div className="formHeading">
+		    <h2 className="center-align">
+		        {isEditMode
+		            ? `Edit Quality/Safety RFI (${rfiIdentifier})`
+		            : "Quality/Safety RFI"}
+		    </h2>
+		</div>
 
             <div className="innerPage">
 
@@ -829,23 +837,26 @@ export default function QualitySafetyRFI() {
                     />
                 </div>
 
-                {/* ── Actions ── */}
-                <div className={styles.actionsRow}>
-                    <button
-                        className={styles.btnCreate}
-                        onClick={handleCreate}
-                        disabled={saving}
-                    >
-                        {saving ? (isEditMode ? "Saving..." : "Creating...") : (isEditMode ? "Update" : "Create")}
-                    </button>
-                    <button
-                        className={styles.btnCancel}
-                        onClick={handleCancel}
-                        disabled={saving}
-                    >
-                        Cancel
-                    </button>
-                </div>
+				{/* ── Actions ── */}
+				<div className="form-post-buttons">
+				    <button
+				        className="btn btn-primary"
+				        onClick={handleCreate}
+				        disabled={saving}
+				    >
+				        {saving
+				            ? (isEditMode ? "Saving..." : "Creating...")
+				            : (isEditMode ? "Save Changes" : "Create")}
+				    </button>
+
+				    <button
+				        className="btn btn-white"
+				        onClick={handleCancel}
+				        disabled={saving}
+				    >
+				        Cancel
+				    </button>
+				</div>
             </div>
         </div>
     );

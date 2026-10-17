@@ -180,6 +180,7 @@ export default function CreateMaterialRfi() {
     const [selectedEnclosures, setSelectedEnclosures] = useState([]);
 
     const [locatingUser, setLocatingUser] = useState(false);
+	const [rfiIdentifier, setRfiIdentifier] = useState("");
 
 
     const [form, setForm] = useState({
@@ -363,6 +364,9 @@ export default function CreateMaterialRfi() {
             .then(res => {
                 const rfi = res.data;
                 if (!rfi) return;
+				
+				setRfiIdentifier(rfi.rfi_Id ?? rfi.rfi_id ?? rfi.rfiId ?? "");
+
 
                 const rfiDescriptionIds = (rfi.rfiDescriptionList
                     ?? (rfi.rfiDescription ? rfi.rfiDescription.split(",") : [])).map(String);
@@ -710,11 +714,13 @@ export default function CreateMaterialRfi() {
     return (
         <div className="card">
 
-            <div className="formHeading">
-                <h2 className="center-align">
-                    {isEditMode ? "Edit Material RFI" : "Material RFI"}
-                </h2>
-            </div>
+		<div className="formHeading">
+		    <h2 className="center-align">
+		        {isEditMode
+		            ? `Edit Material RFI (${rfiIdentifier})`
+		            : "Material RFI"}
+		    </h2>
+		</div>
 
             <div className="innerPage">
 

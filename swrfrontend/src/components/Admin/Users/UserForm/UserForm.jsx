@@ -347,7 +347,7 @@ export default function UserForm() {
 
       if (!watchRfi || !userDataLoaded) return;
 
-      const types = ["material", "work", "quality"];
+      const types = ["material", "work", "quality_or_safety"];
 
       types.forEach(type => {
 
@@ -1045,7 +1045,7 @@ export default function UserForm() {
 	              ""
 	          ).toLowerCase();
 
-	          if (!["material","work","quality"].includes(type))
+	          if (!["material","work","quality_or_safety"].includes(type))
 	              return;
 
 	          setValue(
@@ -1131,7 +1131,7 @@ export default function UserForm() {
       userData.rfiPermissionsList.forEach((row) => {
         const rawType = row.permission_type ?? row.permissionType ?? "";
         const type = String(rawType).toLowerCase();
-        if (!["material", "work", "quality"].includes(type)) return;
+        if (!["material", "work", "quality_or_safety"].includes(type)) return;
 
         Object.entries(rfiFieldMap).forEach(([formField, dbKeys]) => {
           const raw = dbKeys.map((k) => row[k]).find((v) => v !== undefined);
@@ -1351,7 +1351,7 @@ export default function UserForm() {
   const validateRfiValidatorTypes = () => {
     const permissions = getValues("rfiPermissions");
 
-    for (const key of ["material", "work", "quality"]) {
+    for (const key of ["material", "work", "quality_or_safety"]) {
       if (
         permissions?.[key]?.validate &&
         !permissions?.[key]?.validate_type
@@ -1973,7 +1973,7 @@ export default function UserForm() {
 			        {[
 			          { key: "material", label: "Material RFI" },
 			          { key: "work", label: "Work RFI" },
-			          { key: "quality", label: "Quality / Safety RFI" },
+			          { key: "quality_or_safety", label: "Quality / Safety RFI" },
 			        ].map((item) => (
 			          <tr key={item.key}>
 			            <td>{item.label}</td>

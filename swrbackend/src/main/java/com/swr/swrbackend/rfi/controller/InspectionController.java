@@ -1464,7 +1464,7 @@ public class InspectionController {
 	            case "QUALITY_OR_SAFETY":
 	            case "QUALITY":
 	            case "SAFETY":
-	                permissionType = "quality";
+	                permissionType = "quality_or_safety";
 	                break;
 
 	            case "MATERIAL":

@@ -33,6 +33,7 @@ import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiDetailsDTO;
 import com.swr.swrbackend.rfi.dto.RfiValidateDTO;
 import com.swr.swrbackend.rfi.dto.RfiValidatorDTO;
+import com.swr.swrbackend.rfi.dto.ValidationAccessResponseDto;
 import com.swr.swrbackend.rfi.dto.ValidationFilterRequestDto;
 import com.swr.swrbackend.rfi.service.RfiValidationService;
 
@@ -45,6 +46,31 @@ import lombok.RequiredArgsConstructor;
 public class RfiValidateController {
 
 	private final RfiValidationService rfiValidationService;
+	
+	
+	
+	
+	@GetMapping("/getValidationAccess")
+	public ResponseEntity<ValidationAccessResponseDto> getValidationAccess(
+	        HttpSession session) {
+
+	    String userRole =
+	            (String) session.getAttribute("userRoleNameFk");
+
+	    String userType =
+	            (String) session.getAttribute("userTypeFk");
+
+	    String userId =
+	            (String) session.getAttribute("userId");
+
+	    if (userId == null || userId.trim().isEmpty()) {
+	        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+	    }
+
+	    return ResponseEntity.ok(
+	            rfiValidationService.getValidationAccess(
+	                    userRole, userType, userId));
+	}
 
 
 	@PostMapping("/getRfiValidations")

@@ -20,12 +20,7 @@ export default function Validation() {
     const [selectedInspection, setSelectedInspection] = useState(null);
 
     const [message, setMessage] = useState('');
-    const userRole = localStorage.getItem("userRoleNameFk")?.toLowerCase();
-    const userType = localStorage.getItem("userTypeFk")?.toLowerCase();
-    const designation = localStorage.getItem("designation")?.toLowerCase();
-    const department = localStorage.getItem("departmentFk")?.toLowerCase();
-    const isITAdmin = userRole === 'it admin';
-    const isDyHOD = userType === "dyhod";
+
 
     const [editModeList, setEditModeList] = useState([]);
     const [checklistItems, setChecklistItems] = useState([]);
@@ -39,11 +34,25 @@ export default function Validation() {
     const [statusList, setStatusList] = useState([]);
     const [commentsList, setCommentList] = useState({});
     const [submittingList, setSubmittingList] = useState({});
+	
+	
+//	const userRole = localStorage.getItem("userRoleNameFk")?.toLowerCase();
+//	const userType = localStorage.getItem("userTypeFk")?.toLowerCase();
+//	const designation = localStorage.getItem("designation")?.toLowerCase();
+//	const department = localStorage.getItem("departmentFk")?.toLowerCase();
+//	const isITAdmin = userRole === 'it admin';
+//	const isDyHOD = userType === "dyhod";
 
     const [rfiCategoryOptions, setRfiCategoryOptions] = useState([]);
     const [projectOptions, setProjectOptions] = useState([]);
     const [contractOptions, setContractOptions] = useState([]);
 
+	const [isValidator, setIsValidator] = useState(false);
+	
+
+	const canValidate = isValidator;
+	const isReadOnlyUser = !isValidator;
+	
     const [formState, setFormState] = useState({
         rfiCategory: "",
         projectId: "",
@@ -61,8 +70,31 @@ export default function Validation() {
 
 
 
-    const canValidate = isITAdmin || isDyHOD;
-    const isReadOnlyUser = !canValidate;
+
+	useEffect(() => {
+	    const fetchValidationAccess = async () => {
+	        try {
+	            const response = await fetch(
+	                `${API_BASE_URL}/api/validation/getValidationAccess`,
+	                { credentials: "include" }
+	            );
+
+	            if (!response.ok) {
+	                setIsValidator(false);
+	                return;
+	            }
+
+	            const data = await response.json();
+	            setIsValidator(data.validator === true);
+	        } catch (error) {
+	            console.error("Failed to fetch validation access:", error);
+	            setIsValidator(false);
+	        }
+	    };
+
+	    fetchValidationAccess();
+	}, []);
+
 
 
     const handleCommentChange = (rowIndex, value) => {

@@ -94,39 +94,61 @@ function RfiDescriptionCell({ value }) {
     );
 }
 
+
 function exportToCsv(rows) {
     const headers = [
-        "RFI ID", "Project", "Structure Type",
-        "Raised Date", "Scheduled On", "Status",
+        "RFI ID",
+        "Category",
+        "Project",
+        "Structure Type",
+        "Raised Date",
+        "Scheduled On",
+        "Status",
     ];
-    const csvRows = rows.map(item => [
-        item.rfi_Id ?? "",
-        item.project ?? "",
+
+    const csvRows = rows.map((item) => [
+        item.rfiId ?? item.rfi_Id ?? "",
+        item.rfiCategory ?? "",
+        item.projectName ?? item.project ?? "",
         item.structureType ?? "",
-        formatDate(item.createdAt),
-        formatDateTime(item.dateOfInspection),
-        item.status ?? "",
+        item.dateOfSubmission ?? formatDate(item.createdAt),
+        [
+            item.dateOfInspection ?? "",
+            item.timeOfInspection ?? "",
+        ].filter(Boolean).join(" "),
+        item.rfiStatus ?? item.status ?? "",
     ]);
 
-    const escapeCell = cell => {
+    const escapeCell = (cell) => {
         const str = String(cell ?? "");
-        return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+        return /[",\r\n]/.test(str)
+            ? `"${str.replace(/"/g, '""')}"`
+            : str;
     };
 
-    const csvContent = [headers, ...csvRows]
-        .map(row => row.map(escapeCell).join(","))
-        .join("\n");
+    const csvContent =
+        "\uFEFF" +
+        [headers, ...csvRows]
+            .map((row) => row.map(escapeCell).join(","))
+            .join("\r\n");
 
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([csvContent], {
+        type: "text/csv;charset=utf-8;",
+    });
+
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
+
     link.href = url;
-    link.setAttribute("download", `quality-safety-rfi-list-${formatDate(new Date())}.csv`);
+    link.download = `quality-safety-rfi-list-${formatDate(new Date())}.csv`;
+
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
 
 // NOTE: RFICategoryController currently only has a "qualityRfi" endpoint
 // group (RfiCategory.QUALITY) -- there is no separate "safetyRfi" group.
@@ -149,46 +171,52 @@ export default function QualitySafetyRFIList() {
     const [selectedDeleteRow, setSelectedDeleteRow] = useState(null);
     const [deleteLoading, setDeleteLoading] = useState(false);
 
-    const fetchRfis = () => {
-        setLoading(true);
-        setError("");
-        // Fetch both categories in parallel and merge -- this page shows
-        // combined Quality + Safety RFIs.
-        Promise.all([
-            api.get(`${API_BASE_URL}/rfi/api/qualityRfi/list`, { withCredentials: true }).then(res => res.data).catch(() => []),
-            api.get(`${API_BASE_URL}/rfi/api/safetyRfi/list`, { withCredentials: true }).then(res => res.data).catch(() => []),
-        ])
-            .then(([quality, safety]) => {
-                const merged = [
-                    ...(Array.isArray(quality) ? quality : []),
-                    ...(Array.isArray(safety) ? safety : []),
-                ];
-                setRfis(merged);
-            })
-            .catch(err => {
-                console.error("Error fetching Quality/Safety RFI list:", err);
-                setError("Could not load Quality/Safety RFIs. Please try again.");
-                setRfis([]);
-            })
-            .finally(() => setLoading(false));
-    };
+	const fetchRfis = () => {
+	    setLoading(true);
+	    setError("");
+
+	    api
+	        .get(`${API_BASE_URL}/rfi/api/quality-safety/list`, {
+	            withCredentials: true,
+	        })
+	        .then((res) => {
+	            console.log("Quality/Safety RFI list response:", res.data);
+
+	            const list = Array.isArray(res.data) ? res.data : [];
+	            setRfis(list);
+	        })
+	        .catch((err) => {
+	            console.error("Error fetching Quality/Safety RFI list:", err);
+	            setError("Could not load Quality/Safety RFIs. Please try again.");
+	            setRfis([]);
+	        })
+	        .finally(() => setLoading(false));
+	};
 
     useEffect(() => {
         fetchRfis();
     }, []);
 
-    const filtered = rfis.filter(item => {
-        const term = searchTerm.toLowerCase();
-        if (!term) return true;
-        return (
-            item.rfi_Id?.toLowerCase().includes(term) ||
-            item.project?.toLowerCase().includes(term) ||
-            item.structureType?.toLowerCase().includes(term) ||
-            item.rfiDescription?.toLowerCase().includes(term) ||
-            item.nameOfRepresentative?.toLowerCase().includes(term) ||
-            item.status?.toLowerCase().includes(term)
-        );
-    });
+	const filtered = rfis.filter((item) => {
+	    const term = searchTerm.trim().toLowerCase();
+
+	    if (!term) return true;
+
+	    return Object.entries(item).some(([key, value]) => {
+	        if (value === null || value === undefined) return false;
+
+	        const searchableValue =
+	            typeof value === "object"
+	                ? JSON.stringify(value)
+	                : String(value);
+
+	        if (searchableValue.toLowerCase().includes(term)) {
+	            return true;
+	        }
+
+	        return false;
+	    });
+	});
 
     const totalPages = Math.max(1, Math.ceil(filtered.length / entriesPerPage));
     const startIndex = (currentPage - 1) * entriesPerPage;
@@ -549,10 +577,29 @@ const deleteModalContent = (
                     marginBottom: 22,
                 }}
             >
-                <div>
-                    <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: "#111827", letterSpacing: -0.3 }}>
-                        Quality/Safety RFI
-                    </h2>
+			<div
+			    style={{
+			        width: "100%",
+			        display: "flex",
+			        justifyContent: "center",
+			        alignItems: "center",
+			        marginBottom: 22,
+			    }}
+			>
+			    <h2
+			        style={{
+			            margin: 0,
+			            width: "100%",
+			            fontSize: 22,
+			            fontWeight: 800,
+			            color: "#111827",
+			            letterSpacing: -0.3,
+			            textAlign: "center",
+			            textTransform: "uppercase",
+			        }}
+			    >
+				    Quality/Safety RFI
+				</h2>
                     <p style={{ margin: "4px 0 0", fontSize: 13, color: "#6b7280" }}>
                         {filtered.length} {filtered.length === 1 ? "record" : "records"} total
                     </p>

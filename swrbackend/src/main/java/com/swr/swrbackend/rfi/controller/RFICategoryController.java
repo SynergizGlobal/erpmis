@@ -268,7 +268,7 @@ public class RFICategoryController {
         }
     }
 
-    @GetMapping("/qualityRfi/list")
+    @GetMapping("/quality-safety/list")
     public ResponseEntity<?> listQuality(
             HttpSession session) {
 

@@ -2,7 +2,6 @@ package com.swr.swrbackend.rfi.service;
 
 import java.util.List;
 
-import com.swr.swrbackend.rfi.constants.EnumValidation;
 import com.swr.swrbackend.rfi.dto.ContractFilterDto;
 import com.swr.swrbackend.rfi.dto.GetRfiDTO;
 import com.swr.swrbackend.rfi.dto.ProjectFilterDto;
@@ -10,9 +9,16 @@ import com.swr.swrbackend.rfi.dto.RfiCategoryFilterDto;
 import com.swr.swrbackend.rfi.dto.RfiDetailsDTO;
 import com.swr.swrbackend.rfi.dto.RfiValidateDTO;
 import com.swr.swrbackend.rfi.dto.RfiValidatorDTO;
+import com.swr.swrbackend.rfi.dto.ValidationAccessResponseDto;
 import com.swr.swrbackend.rfi.dto.ValidationFilterRequestDto;
 
 public interface RfiValidationService {
+	
+	
+	public ValidationAccessResponseDto getValidationAccess(
+	        String userRole,
+	        String userType,
+	        String userId);
 
 	List<GetRfiDTO> showValidations(
 	        String userRole,
