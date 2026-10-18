@@ -65,6 +65,22 @@ public interface RFIRepository extends JpaRepository<RFI, Long> {
 		List<RfiMenuPermissionProjection> findRfiMenuPermissions(
 		        @Param("userId") String userId);
 	
+	@Query(value = """
+		    SELECT EXISTS (
+		        SELECT 1
+		        FROM user_permissions up
+		        WHERE LOWER(TRIM(up.user_id)) = LOWER(TRIM(:userId))
+		          AND UPPER(TRIM(up.module_name)) = 'RFI'
+		          AND UPPER(TRIM(up.permission_type)) =
+		              UPPER(TRIM(:rfiCategory))
+		          AND up.can_create = TRUE
+		    )
+		    """, nativeQuery = true)
+		boolean hasCreatePermissionForCategory(
+		        @Param("userId") String userId,
+		        @Param("rfiCategory") String rfiCategory
+		);
+	
 	
 	// ============================================================
 	// GETTING ASSIGNED CONTRACT IDS: DATA ADMIN / HOD

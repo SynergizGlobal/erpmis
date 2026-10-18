@@ -152,6 +152,11 @@ public interface RFIService {
 	List<RfiDescriptionDTO> getRfiTypeDescriptionsByActivity(List<String> activity, String rfitype);
 
 	List<ContractInfoProjection> getContractorRepresentatives();
+	
+    boolean canCreateRfi(
+            String userId,
+            String rfiCategory
+    );
 
 
 	RFI create(RFI_DTO  rfi, RfiCategory category);

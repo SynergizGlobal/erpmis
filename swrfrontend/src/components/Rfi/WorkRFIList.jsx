@@ -170,6 +170,58 @@ function exportToCsv(rows) {
     const [selectedDeleteRow, setSelectedDeleteRow] = useState(null);
     const [deleteLoading, setDeleteLoading] = useState(false);
 	
+	
+	const [canCreateWork, setCanCreateWork] = useState(false);
+	
+	const checkCreatePermission = async (category, setPermission) => {
+	    try {
+	        const response = await api.get(
+	            `${API_BASE_URL}/rfi/api/can-create`,
+	            {
+	                params: {
+	                    rfiCategory: category
+	                },
+	                withCredentials: true
+	            }
+	        );
+
+	        setPermission(response.data?.canCreate === true);
+	    } catch (error) {
+	        setPermission(false);
+	        console.error(
+	            `${category} create permission check failed:`,
+	            error
+	        );
+	    }
+	};
+
+
+
+	const checkWorkCreatePermission = () =>
+	    checkCreatePermission("WORK", setCanCreateWork);
+	
+	useEffect(() => {
+	    checkWorkCreatePermission();
+	}, []);
+	
+	
+	const addButtonStyle = {
+	    display: "flex",
+	    alignItems: "center",
+	    gap: 7,
+	    background: "linear-gradient(135deg, #4338ca, #4f46e5)",
+	    color: "#fff",
+	    border: "none",
+	    borderRadius: 8,
+	    padding: "9px 18px",
+	    fontWeight: 700,
+	    fontSize: 13.5,
+	    cursor: "pointer",
+	    boxShadow: "0 2px 6px rgba(67,56,202,0.3)"
+	};
+	
+	
+	
 		const fetchRfis = () => {
 		    setLoading(true);
 		    setError("");
@@ -626,25 +678,16 @@ function exportToCsv(rows) {
 	                    >
 	                        <span style={{ fontSize: 15 }}>⬇</span> Export
 	                    </button>
-	                    <button
-	                        onClick={() => navigate("/rfi/create-work")}
-	                        style={{
-	                            display: "flex",
-	                            alignItems: "center",
-	                            gap: 7,
-	                            background: "linear-gradient(135deg, #4338ca, #4f46e5)",
-	                            color: "#fff",
-	                            border: "none",
-	                            borderRadius: 8,
-	                            padding: "9px 18px",
-	                            fontWeight: 700,
-	                            fontSize: 13.5,
-	                            cursor: "pointer",
-	                            boxShadow: "0 2px 6px rgba(67,56,202,0.3)",
-	                        }}
-	                    >
-	                        <span style={{ fontSize: 16, lineHeight: 1 }}>+</span> Add
-	                    </button>
+						{canCreateWork && (
+						    <button
+						        type="button"
+						        onClick={() => navigate("/rfi/create-work")}
+						        style={addButtonStyle}
+						    >
+						        <span style={{ fontSize: 16, lineHeight: 1 }}>+</span>
+						        Add
+						    </button>
+						)}
 	                </div>
 	            </div>
 	

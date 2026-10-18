@@ -155,6 +155,56 @@ export default function MaterialRFIList() {
     const [searchTerm, setSearchTerm] = useState("");
     const [materialNameMap, setMaterialNameMap] = useState({});
     const [itemNameMap, setItemNameMap] = useState({});
+	
+	const [canCreateMaterial, setCanCreateMaterial] = useState(false);
+
+	
+	
+	const checkCreatePermission = async (category, setPermission) => {
+	    try {
+	        const response = await api.get(
+	            `${API_BASE_URL}/rfi/api/can-create`,
+	            {
+	                params: {
+	                    rfiCategory: category
+	                },
+	                withCredentials: true
+	            }
+	        );
+
+	        setPermission(response.data?.canCreate === true);
+	    } catch (error) {
+	        setPermission(false);
+	        console.error(
+	            `${category} create permission check failed:`,
+	            error
+	        );
+	    }
+	};
+
+	const checkMaterialCreatePermission = () =>
+	    checkCreatePermission("MATERIAL", setCanCreateMaterial);
+
+
+	const addButtonStyle = {
+	    display: "flex",
+	    alignItems: "center",
+	    gap: 7,
+	    background: "linear-gradient(135deg, #4338ca, #4f46e5)",
+	    color: "#fff",
+	    border: "none",
+	    borderRadius: 8,
+	    padding: "9px 18px",
+	    fontWeight: 700,
+	    fontSize: 13.5,
+	    cursor: "pointer",
+	    boxShadow: "0 2px 6px rgba(67,56,202,0.3)"
+	};
+	
+	
+	useEffect(() => {
+	    checkMaterialCreatePermission();
+	}, []);
 
     useEffect(() => {
         api.get(`${API_BASE_URL}/rfi/api/inspectionItems`, { withCredentials: true })
@@ -276,12 +326,6 @@ export default function MaterialRFIList() {
     const handleEdit = (id) => {
         navigate(`/rfi/create-material?materialrfiid=${id}`);
     };
-
- 
-	
-	
-	
-	
 	
 	const [showDeletePopup, setShowDeletePopup] = useState(false);
 	const [deleteReason, setDeleteReason] = useState("");
@@ -697,25 +741,16 @@ const deleteModalContent = (
                     >
                         <span style={{ fontSize: 15 }}>⬇</span> Export
                     </button>
-                    <button
-                        onClick={() => navigate("/rfi/create-material")}
-                        style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 7,
-                            background: "linear-gradient(135deg, #4338ca, #4f46e5)",
-                            color: "#fff",
-                            border: "none",
-                            borderRadius: 8,
-                            padding: "9px 18px",
-                            fontWeight: 700,
-                            fontSize: 13.5,
-                            cursor: "pointer",
-                            boxShadow: "0 2px 6px rgba(67,56,202,0.3)",
-                        }}
-                    >
-                        <span style={{ fontSize: 16, lineHeight: 1 }}>+</span> Add
-                    </button>
+					{canCreateMaterial && (
+					    <button
+					        type="button"
+					        onClick={() => navigate("/rfi/create-material")}
+					        style={addButtonStyle}
+					    >
+					        <span style={{ fontSize: 16, lineHeight: 1 }}>+</span>
+					        Add
+					    </button>
+					)}
                 </div>
             </div>
 

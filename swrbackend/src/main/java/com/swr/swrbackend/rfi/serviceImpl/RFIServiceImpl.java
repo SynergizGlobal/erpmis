@@ -130,6 +130,11 @@ public class RFIServiceImpl implements RFIService {
     
     
 			
+    
+    
+    
+
+    
 			@Transactional(readOnly = true)
 			public RfiMenuAccessDto getRfiMenuAccess(
 			        String userRole,
@@ -470,6 +475,31 @@ public class RFIServiceImpl implements RFIService {
 			        default:
 			            return normalized;
 			    }
+			}
+			
+			
+			
+			@Override
+			public boolean canCreateRfi(String userId, String rfiCategory) {
+
+			    if (userId == null || userId.isBlank()
+			            || rfiCategory == null || rfiCategory.isBlank()) {
+			        return false;
+			    }
+
+			    String category = rfiCategory.trim().toUpperCase();
+
+			    if (!category.equals("MATERIAL")
+			            && !category.equals("WORK")
+			            && !category.equals("QUALITY_OR_SAFETY")) {
+			        return false;
+			    }
+
+
+			    return rfiRepository.hasCreatePermissionForCategory(
+			            userId.trim(),
+			            category
+			    );
 			}
 
     
