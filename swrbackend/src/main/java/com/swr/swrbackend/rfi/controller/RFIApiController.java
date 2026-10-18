@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -29,7 +30,6 @@ import org.springframework.web.bind.annotation.SessionAttribute;
 
 import com.swr.swrbackend.entity.User;
 import com.swr.swrbackend.rfi.constants.EnumRfiStatus;
-import com.swr.swrbackend.rfi.dto.AllowedContractDTO;
 import com.swr.swrbackend.rfi.dto.AssignPersonDTO;
 import com.swr.swrbackend.rfi.dto.BulkSubmissionResult;
 import com.swr.swrbackend.rfi.dto.ContractDesignationEngineersDTO;
@@ -49,6 +49,7 @@ import com.swr.swrbackend.rfi.dto.RfiDescriptionDTO;
 import com.swr.swrbackend.rfi.dto.RfiFilterRequestDto;
 import com.swr.swrbackend.rfi.dto.RfiInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
+import com.swr.swrbackend.rfi.dto.RfiMenuAccessDto;
 import com.swr.swrbackend.rfi.dto.StructureFilterDto;
 import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
 import com.swr.swrbackend.rfi.entity.RFI;
@@ -75,26 +76,41 @@ public class RFIApiController {
 
 	private final RFIRepository rfiRepository;
 
-	@Autowired
-	private RfiContractorRepository contractorRepo;
+	private final RfiContractorRepository contractorRepo;
+			
+	private final RfiLoginRepository loginRepo;
 	
-	@Autowired
-	private RfiContractExecutiveRepository contractExecutiveRepo;
+	private final LoginService loginService;
 	
-	@Autowired
-	private RfiContractRepository contractRepo;
-	
-	@Autowired
-	private RfiLoginRepository loginRepo;
-	
-	@Autowired
-	private LoginService loginService;
-	
-	@Autowired
-	private RFIEnclosureService rfiEnclosureService;	
+	private final RFIEnclosureService rfiEnclosureService;	
 	
 
 	private static final Logger logger = LoggerFactory.getLogger(RFIApiController.class);
+	
+	
+	
+	
+	
+	
+	
+	@GetMapping("/menu-access")
+	public ResponseEntity<RfiMenuAccessDto> getRfiMenuAccess(
+	        @RequestParam String userRole,
+	        @RequestParam String userType,
+	        @RequestParam String userId) {
+
+	    RfiMenuAccessDto access =
+	            rfiService.getRfiMenuAccess(
+	                    userRole,
+	                    userType,
+	                    userId
+	            );
+
+	    return ResponseEntity.ok(access);
+	}
+	
+	
+	
 
 	@PostMapping("/create")
 	public ResponseEntity<String> createRFI(@RequestBody RFI_DTO dto, HttpSession session) {
@@ -296,7 +312,6 @@ public class RFIApiController {
 	    String userName = (String) session.getAttribute("userName");
 	    String userRole = (String) session.getAttribute("userRoleNameFk");
 	    String userType = (String) session.getAttribute("userTypeFk");
-	    String userDepartment = (String) session.getAttribute("departmentFk");
 
 	    if (userName == null || userId == null
 	            || (userRole == null && userType == null)) {
@@ -304,58 +319,185 @@ public class RFIApiController {
 	    }
 
 	    boolean isAdmin =
-	            userRole != null && userRole.equalsIgnoreCase("IT Admin");
+	            userRole != null &&
+	            (userRole.equalsIgnoreCase("IT Admin")
+	             || userRole.equalsIgnoreCase("Super User"));
 
 	    boolean isDataAdmin =
-	            userRole != null && userRole.equalsIgnoreCase("Data Admin");
-
-	    boolean isSuperUser =
-	            userRole != null && userRole.equalsIgnoreCase("Super User");
-
-	    boolean isDyHod =
-	            userType != null && userType.equalsIgnoreCase("DyHOD");
-
-	    String accessType;
+	            (userRole != null &&
+	             userRole.equalsIgnoreCase("Data Admin"))
+	            || (userType != null &&
+	                (userType.equalsIgnoreCase("HOD")
+	                 || userType.equalsIgnoreCase("DyHOD")));
 
 	    List<String> contracts = Collections.emptyList();
+	    String accessType;
 
-	    if (isAdmin || isDataAdmin || isSuperUser) {
+	    if (isAdmin) {
+	        // All eligible inspections
 	        accessType = "ADMIN";
-	    } else if (isDyHod) {
-	        accessType = "DYHOD";
-	    } else if (userRole != null
-	            && userRole.equalsIgnoreCase("Contractor")) {
 
-	        contracts = getAllowedContractsforContractor(userId);
+	    } else if (isDataAdmin) {
+	        // All categories, restricted to assigned contracts
+	        contracts = rfiRepository
+	                .findAssignedContractIds(userId);
 
 	        if (contracts == null || contracts.isEmpty()) {
 	            return ResponseEntity.ok(0L);
 	        }
 
-	        accessType = "CONTRACTOR";
-
-	    } else if (userDepartment != null
-	            && userDepartment.equalsIgnoreCase("Engg")) {
-
-	        accessType = "ENGINEER";
-
-	    } else if (userRole != null
-	            && userRole.equalsIgnoreCase("Regular User")) {
-
-	        accessType = "REPRESENTATIVE";
+	        accessType = "DATA_ADMIN";
 
 	    } else {
-	        accessType = "CREATED_BY";
+	        // Permissions determine visibility per RFI category
+	        accessType = "PERMISSION";
 	    }
 
-	    long inspectionCount = rfiService.countFilteredInspections(
+	    if (contracts == null || contracts.isEmpty()) {
+	        contracts = Collections.singletonList("__NO_MATCH__");
+	    }
+
+	    long count = rfiService.countFilteredInspections(
 	            accessType,
 	            userId,
 	            contracts
 	    );
 
-	    return ResponseEntity.ok(inspectionCount);
+	    return ResponseEntity.ok(count);
 	}
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	/*
+	 * Replace the existing getRfiStatusCounts method with this method and helper.
+	 * Required existing fields: rfiRepository.
+	 * This is a controller-method snippet; keep it inside your existing controller class.
+	 */
+	@GetMapping("/status-counts")
+	public ResponseEntity<Map<String, Long>> getRfiStatusCounts(HttpSession session) {
+	    String userId = (String) session.getAttribute("userId");
+	    String userName = (String) session.getAttribute("userName");
+	    String userRole = (String) session.getAttribute("userRoleNameFk");
+	    String userType = (String) session.getAttribute("userTypeFk");
+
+	    if (userId == null || userId.isBlank()
+	            || userName == null
+	            || (userRole == null && userType == null)) {
+	        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+	    }
+
+	    Map<String, Long> counts = new LinkedHashMap<>();
+	    counts.put("SUBMITTED", 0L);
+	    counts.put("RESCHEDULED", 0L);
+	    counts.put("APPROVED", 0L);
+	    counts.put("REJECTED", 0L);
+	    counts.put("CLOSED", 0L);
+	    counts.put("PENDING", 0L);
+
+	    String accessType;
+	    List<String> contracts = Collections.singletonList("__NO_CONTRACT__");
+
+	    boolean isAdmin = "IT Admin".equalsIgnoreCase(userRole)
+	            || "Super User".equalsIgnoreCase(userRole);
+	    boolean isDataAdmin = "Data Admin".equalsIgnoreCase(userRole)
+	            || "HOD".equalsIgnoreCase(userType)
+	            || "DyHOD".equalsIgnoreCase(userType);
+
+	    if (isAdmin) {
+	        accessType = "ADMIN";
+	    } else if (isDataAdmin) {
+	        accessType = "DATA_ADMIN";
+	        List<String> assignedContracts = rfiRepository.findAssignedContractIds(userId);
+	        if (assignedContracts == null || assignedContracts.isEmpty()) {
+	            return ResponseEntity.ok(counts);
+	        }
+	        contracts = assignedContracts;
+	    } else {
+	        RfiCategoryPermissionDto permissions =
+	                rfiRepository.findInspectionPagePermissions(userId);
+
+	        boolean canCreate = permissions != null && permissions.isCanCreate();
+	        boolean canInspect = permissions != null && permissions.isCanInspect();
+	        boolean canVerify = permissions != null && permissions.isCanVerify();
+	        boolean canValidate = permissions != null && permissions.isCanValidate();
+	        boolean canView = permissions != null && permissions.isCanView();
+
+	        if (!canCreate && !canInspect && !canVerify && !canValidate && !canView) {
+	            return ResponseEntity.ok(counts);
+	        }
+	        accessType = "PERMISSION";
+	    }
+
+	    List<String> submittedStatuses = Arrays.asList(
+	            EnumRfiStatus.INSPECTED_BY_CON.name(),
+	            EnumRfiStatus.UNDER_ENGG_RECTIFICATION.name()
+	    );
+
+	    List<String> pendingStatuses;
+	    
+	    boolean omitContractorInspectionOngoing =
+	            "DyHOD".equalsIgnoreCase(userType)
+	            || "HOD".equalsIgnoreCase(userType)
+	            || "Contractor".equalsIgnoreCase(userRole)
+	            || "Engg".equalsIgnoreCase((String) session.getAttribute("departmentFk"));
+
+	    if (omitContractorInspectionOngoing) {
+	        pendingStatuses = Arrays.asList(
+	                EnumRfiStatus.CREATED.name(),
+	                EnumRfiStatus.UPDATED.name(),
+	                EnumRfiStatus.REASSIGNED.name(),
+	                EnumRfiStatus.UNDER_CON_RECTIFICATION.name()
+	        );
+	    } else {
+	        pendingStatuses = Arrays.asList(
+	                EnumRfiStatus.CREATED.name(),
+	                EnumRfiStatus.UPDATED.name(),
+	                EnumRfiStatus.REASSIGNED.name(),
+	                EnumRfiStatus.CON_INSP_ONGOING.name(),
+	                EnumRfiStatus.UNDER_CON_RECTIFICATION.name()
+	        );
+	    }
+
+	    counts.put("SUBMITTED", rfiRepository.countStatusCountsByAccess(
+	            accessType, userId, contracts, "STATUS", String.join(",", submittedStatuses)));
+	    counts.put("RESCHEDULED", rfiRepository.countStatusCountsByAccess(
+	            accessType, userId, contracts, "STATUS", EnumRfiStatus.RESCHEDULED.name()));
+	    counts.put("PENDING", rfiRepository.countStatusCountsByAccess(
+	            accessType, userId, contracts, "STATUS", String.join(",", pendingStatuses)));
+
+	    // Use the same accepted/rejected definitions as the ADMIN count queries,
+	    // but apply the current user's access scope inside the shared repository query.
+	    counts.put("APPROVED", rfiRepository.countStatusCountsByAccess(
+	            accessType, userId, contracts, "APPROVED", ""));
+	    counts.put("REJECTED", rfiRepository.countStatusCountsByAccess(
+	            accessType, userId, contracts, "REJECTED", ""));
+	    counts.put("CLOSED", rfiRepository.countStatusCountsByAccess(
+	            accessType, userId, contracts, "CLOSED", ""));
+
+	    return ResponseEntity.ok(counts);
+	}
+
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
 	
 	
 	@GetMapping("/rfi-details/{id}")
@@ -517,181 +659,12 @@ String folderPath =
 }	
 	
 
-	@GetMapping("/status-counts")
-	public ResponseEntity<Map<String, Long>> getRfiStatusCounts(HttpSession session) {
-		String userId = (String) session.getAttribute("userId");
-		String userName = (String) session.getAttribute("userName");
-		String userRole = (String) session.getAttribute("userRoleNameFk");
-		String userType = (String) session.getAttribute("userTypeFk");
-		String userDepartment = (String) session.getAttribute("departmentFk");
 
-		if (userName == null || (userRole == null && userType == null)) {
-			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-		}
-
-		boolean isSuperUser = userRole != null && userRole.equalsIgnoreCase("Super User");
-		boolean isAdmin = "IT Admin".equalsIgnoreCase(userRole);
-		boolean isDyHOD = "DyHOD".equalsIgnoreCase(userType);
-		boolean isContractor = "Contractor".equalsIgnoreCase(userRole);
-		boolean isRegular = "Regular User".equalsIgnoreCase(userRole);
-		boolean isEngineer = "Engg".equalsIgnoreCase(userDepartment);
-		boolean isDataAdmin = "Data Admin".equalsIgnoreCase(userRole);
-
-		Map<String, Long> counts = new HashMap<>();
-
-		if (isAdmin || isDataAdmin ||  isSuperUser) {
-
-		    // ✅ Admin, DyHOD, Contractor → ALL RFIs
-			counts.put("SUBMITTED", rfiRepository.countByStatusIn(
-					    Arrays.asList(
-					      EnumRfiStatus.INSPECTED_BY_CON,
-					      EnumRfiStatus.UNDER_ENGG_RECTIFICATION)));	
-			counts.put("RESCHEDULED", rfiRepository.countByStatus(EnumRfiStatus.RESCHEDULED));
-		    counts.put("APPROVED", rfiRepository.countAcceptedInspections());
-		    counts.put("REJECTED", rfiRepository.countRejectedInspections());
-		    counts.put("CLOSED", rfiRepository.countClosedInspections());
-
-		    List<EnumRfiStatus> pendingStatuses = Arrays.asList(
-		            EnumRfiStatus.CREATED,
-		            EnumRfiStatus.UPDATED,
-		            EnumRfiStatus.REASSIGNED,
-		            EnumRfiStatus.CON_INSP_ONGOING,
-		            EnumRfiStatus.UNDER_CON_RECTIFICATION
-		    );
-		    counts.put("PENDING", rfiRepository.countByStatuses(pendingStatuses));
-
-		}
-		
-		
-		else if (isDyHOD) {
-
-			counts.put("SUBMITTED", rfiRepository.countByStatusesAndDyHodUserId(
-				    Arrays.asList(
-				            EnumRfiStatus.INSPECTED_BY_CON.name(),
-				            EnumRfiStatus.UNDER_ENGG_RECTIFICATION.name()
-				        ),
-				        userId));
-			counts.put("RESCHEDULED", rfiRepository.countByStatusAndDyHodUserId(EnumRfiStatus.RESCHEDULED.name(), userName));
-		    counts.put("APPROVED", rfiRepository.countAcceptedInspectionsByDyHod(userId));
-		    counts.put("REJECTED", rfiRepository.countRejectedInspectionsByDyHod(userId));
-		    counts.put("CLOSED", rfiRepository.countClosedInspectionsByDyHOd(userId));
-
-		    List<String> pendingStatuses = Arrays.asList(
-		            EnumRfiStatus.CREATED.name(),
-		            EnumRfiStatus.UPDATED.name(),
-		            EnumRfiStatus.REASSIGNED.name(),
-		            EnumRfiStatus.UNDER_CON_RECTIFICATION.name()
-		    );
-
-		    counts.put("PENDING",
-		            rfiRepository.countByStatusesAndDyHodUserId(
-		                    pendingStatuses,
-		                    userId));
-		
-
-		}
-		
-		
-		else if (isContractor) {
-
-		    List<String> contracts = getAllowedContractsforContractor(userId);
-
-		    if (contracts == null || contracts.isEmpty()) {
-		        counts.put("SUBMITTED", 0L);
-		        counts.put("RESCHEDULED", 0L);
-		        counts.put("APPROVED", 0L);
-		        counts.put("REJECTED", 0L);
-		        counts.put("CLOSED", 0L);
-		        counts.put("PENDING", 0L);
-
-		        return ResponseEntity.ok(counts);
-		    }
-
-		    counts.put("SUBMITTED",
-		            rfiRepository.countByStatusesAndContracts(
-		                    Arrays.asList(
-		                            EnumRfiStatus.INSPECTED_BY_CON,
-		                            EnumRfiStatus.UNDER_ENGG_RECTIFICATION
-		                    ),
-		                    contracts));
-
-		    counts.put("RESCHEDULED",
-		            rfiRepository.countByStatusAndContracts(
-		                    EnumRfiStatus.RESCHEDULED,
-		                    contracts));
-
-		    counts.put("APPROVED",
-		            rfiRepository.countAcceptedInspectionsByContracts(
-		                    contracts));
-
-		    counts.put("REJECTED",
-		            rfiRepository.countRejectedInspectionsByContracts(
-		                    contracts));
-
-		    counts.put("CLOSED",
-		            rfiRepository.countClosedInspectionsByContracts(
-		                    contracts));
-
-		    List<EnumRfiStatus> pendingStatuses = Arrays.asList(
-		            EnumRfiStatus.CREATED,
-		            EnumRfiStatus.UPDATED,
-		            EnumRfiStatus.REASSIGNED,
-		            EnumRfiStatus.UNDER_CON_RECTIFICATION
-		    );
-
-		    counts.put("PENDING",
-		            rfiRepository.countByStatusesAndContracts(
-		                    pendingStatuses,
-		                    contracts));
-		}	
-		
-
-		else if (isEngineer) {
-
-			counts.put("SUB	MITTED", rfiRepository.countByStatusesAndAssignedPersonUserId(
-				    Arrays.asList(
-				            EnumRfiStatus.INSPECTED_BY_CON.name(),
-				            EnumRfiStatus.UNDER_ENGG_RECTIFICATION.name()
-				        ),
-				        userId));
-			counts.put("RESCHEDULED", rfiRepository.countByStatusAndAssignedPersonUserId(EnumRfiStatus.RESCHEDULED.name(), userName));
-		    counts.put("APPROVED", rfiRepository.countAcceptedInspectionsByAssignedTo(userId));
-		    counts.put("REJECTED", rfiRepository.countRejectedInspectionsByAssignedTo(userId));
-		    counts.put("CLOSED", rfiRepository.countClosedInspectionsByAssignedTo(userId));
-
-		    List<String> pendingStatuses = Arrays.asList(
-		            EnumRfiStatus.CREATED.name(),
-		            EnumRfiStatus.UPDATED.name(),
-		            EnumRfiStatus.REASSIGNED.name(),
-		            EnumRfiStatus.UNDER_CON_RECTIFICATION.name()
-		    );
-
-		    counts.put("PENDING",
-		            rfiRepository.countByStatusesAndAssignedPersonUserId(
-		                    pendingStatuses,
-		                    userId));
-		
-
-		}
-		else if (isRegular) {
-
-			counts.put("SUBMITTED", rfiRepository.countByStatusesByRegularUser(
-					Arrays.asList(EnumRfiStatus.INSPECTED_BY_CON.name(), EnumRfiStatus.UNDER_ENGG_RECTIFICATION.name()),
-					userId));
-			counts.put("RESCHEDULED", rfiRepository.countByStatusByRegularUser(EnumRfiStatus.RESCHEDULED, userId));
-			counts.put("APPROVED", rfiRepository.countAcceptedInspectionsByRegularUser(userId));
-			counts.put("REJECTED", rfiRepository.countRejectedInspectionsByRegularUser(userId));
-			counts.put("CLOSED", rfiRepository.countClosedInspectionsByRegularUser(userId));
-
-			List<String> pendingStatuses = Arrays.asList(EnumRfiStatus.CREATED.name(), EnumRfiStatus.UPDATED.name(),
-					EnumRfiStatus.REASSIGNED.name(), EnumRfiStatus.CON_INSP_ONGOING.name(),
-					EnumRfiStatus.UNDER_CON_RECTIFICATION.name());
-
-			counts.put("PENDING", rfiRepository.countByStatusesByRegularUser(pendingStatuses, userId));
-
-		}
-		return ResponseEntity.ok(counts);
-	}
+	
+	
+	
+	
+	
 
 	@PostMapping("/close/rfi/{rfiId}")
 	public ResponseEntity<String> closeRfi(@PathVariable Long rfiId) {
@@ -717,233 +690,72 @@ String folderPath =
 	
 	
 	
-//	@PostMapping("/rfi-details")
-//	public ResponseEntity<List<RfiListDTO>> getRfisBasedOnRole(
-//	        @RequestBody RfiFilterRequestDto request,
-//	        HttpSession session) {
-//
-//	    String userName =
-//	            (String) session.getAttribute("userName");
-//
-//	    String userRole =
-//	            (String) session.getAttribute("userRoleNameFk");
-//
-//	    String userType =
-//	            (String) session.getAttribute("userTypeFk");
-//
-//	    String userDepartment =
-//	            (String) session.getAttribute("departmentFk");
-//
-//	    String userId =
-//	            (String) session.getAttribute("userId");
-//
-//
-//	    if (userName == null || userId == null) {
-//	        return ResponseEntity
-//	                .status(HttpStatus.UNAUTHORIZED)
-//	                .build();
-//	    }
-//
-//
-//	    boolean isAdmin =
-//	            "IT Admin".equalsIgnoreCase(userRole)
-//	            || "Data Admin".equalsIgnoreCase(userRole)
-//	            || "Super User".equalsIgnoreCase(userRole);
-//
-//
-//	    boolean isDyHOD =
-//	            "DyHOD".equalsIgnoreCase(userType);
-//
-//
-//	    String accessType;
-//
-//
-//	    if (isAdmin) {
-//
-//	        accessType = "ADMIN";
-//
-//	    } else if (isDyHOD) {
-//
-//	        accessType = "DYHOD";
-//
-//	    } else if ("Contractor".equalsIgnoreCase(userRole)) {
-//
-//	        accessType = "CONTRACTOR";
-//
-//	    } else if ("Engg".equalsIgnoreCase(userDepartment)) {
-//
-//	        accessType = "ENGINEER";
-//
-//	    } else if ("Regular User".equalsIgnoreCase(userRole)) {
-//
-//	        accessType = "REPRESENTATIVE";
-//
-//	    } else {
-//
-//	        accessType = "CREATED_BY";
-//	    }
-//
-//
-//	    List<String> contracts =
-//	            Collections.emptyList();
-//
-//
-//	    if ("CONTRACTOR".equals(accessType)) {
-//
-//	        contracts = Optional
-//	                .ofNullable(
-//	                        getAllowedContractsforContractor(userId)
-//	                )
-//	                .orElse(Collections.emptyList());
-//
-//	        if (contracts.isEmpty()) {
-//	            return ResponseEntity.ok(
-//	                    Collections.emptyList()
-//	            );
-//	        }
-//	    }
-//
-//
-//	    return ResponseEntity.ok(
-//	            rfiService.getFilteredRFIs(
-//	                    request,
-//	                    accessType,
-//	                    userId,
-//	                    contracts
-//	            )
-//	    );
-//	}
 
-	
-	
-	
+
 	@PostMapping("/rfi-details")
 	public ResponseEntity<List<RfiListDTO>> getRfisBasedOnRole(
 	        @RequestBody RfiFilterRequestDto request,
 	        HttpSession session) {
 
-	    String userName =
-	            (String) session.getAttribute("userName");
-
-	    String userRole =
-	            (String) session.getAttribute("userRoleNameFk");
-
-	    String userType =
-	            (String) session.getAttribute("userTypeFk");
-
-	    String userDepartment =
-	            (String) session.getAttribute("departmentFk");
-
-	    String userId =
-	            (String) session.getAttribute("userId");
+	    String userName = (String) session.getAttribute("userName");
+	    String userRole = (String) session.getAttribute("userRoleNameFk");
+	    String userType = (String) session.getAttribute("userTypeFk");
+	    String userId = (String) session.getAttribute("userId");
 
 	    if (userName == null || userId == null) {
-	        return ResponseEntity
-	                .status(HttpStatus.UNAUTHORIZED)
-	                .build();
+	        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
 	    }
 
-	    // Admin access
 	    boolean isAdmin =
-	            "IT Admin".equalsIgnoreCase(userRole)
-	            || "Data Admin".equalsIgnoreCase(userRole)
-	            || "Super User".equalsIgnoreCase(userRole);
+	            userRole != null &&
+	            ("IT Admin".equalsIgnoreCase(userRole)
+	             || "Super User".equalsIgnoreCase(userRole));
+
+	    boolean isDataAdmin =
+	            (userRole != null &&
+	             "Data Admin".equalsIgnoreCase(userRole))
+	            || (userType != null &&
+	                ("HOD".equalsIgnoreCase(userType)
+	                 || "DyHOD".equalsIgnoreCase(userType)));
 
 	    String accessType;
-
-	    if (isAdmin) {
-
-	        accessType = "ADMIN";
-
-	    } else {
-
-	        // Fetch aggregated permissions across all RFI categories
-	        RfiCategoryPermissionDto permissions =
-	                rfiRepository.findInspectionPagePermissions(userId);
-
-	        if (permissions == null) {
-	            return ResponseEntity.ok(Collections.emptyList());
-	        }
-
-	        boolean canCreate = permissions.isCanCreate();
-	        boolean canInspect = permissions.isCanInspect();
-	        boolean canVerify = permissions.isCanVerify();
-	        boolean canValidate = permissions.isCanValidate();
-	        boolean canView = permissions.isCanView();
-
-	        // No permissions in any RFI category
-	        if (!canCreate
-	                && !canInspect
-	                && !canVerify
-	                && !canValidate
-	                && !canView) {
-
-	            return ResponseEntity.ok(Collections.emptyList());
-	        }
-
-	        // Determine access type from permissions
-	        if (canCreate) {
-
-	            accessType = "CONTRACTOR";
-
-	        } else if (canInspect) {
-
-	            accessType = "REPRESENTATIVE";
-
-	        } else if (canVerify) {
-
-	            accessType = "ENGINEER";
-
-	        } else if (canValidate) {
-
-	            accessType = "DYHOD";
-
-	        } else if (canView) {
-
-	            if ("DyHOD".equalsIgnoreCase(userType)) {
-
-	                accessType = "DYHOD";
-
-	            } else if ("Contractor".equalsIgnoreCase(userRole)) {
-
-	                accessType = "CONTRACTOR";
-
-	            } else if ("Engg".equalsIgnoreCase(userDepartment)) {
-
-	                accessType = "ENGINEER";
-
-	            } else if ("Contractor Rep".equalsIgnoreCase(userType)) {
-
-	                accessType = "REPRESENTATIVE";
-
-	            } else {
-
-	                accessType = "CREATED_BY";
-	            }
-
-	        } else {
-
-	            return ResponseEntity.ok(Collections.emptyList());
-	        }
-	    }
-
-	    // Get contracts for contractor access
 	    List<String> contracts = Collections.emptyList();
 
-	    if ("CONTRACTOR".equals(accessType)) {
+	    if (isAdmin) {
+	        accessType = "ADMIN";
 
-	        contracts = Optional
-	                .ofNullable(
-	                        getAllowedContractsforContractor(userId)
-	                )
-	                .orElse(Collections.emptyList());
+	    } else if (isDataAdmin) {
+	        accessType = "DATA_ADMIN";
+
+	        contracts = Optional.ofNullable(
+	                rfiRepository.findAssignedContractIds(userId)
+	        ).orElse(Collections.emptyList());
 
 	        if (contracts.isEmpty()) {
 	            return ResponseEntity.ok(Collections.emptyList());
 	        }
+
+	    } else {
+	        RfiCategoryPermissionDto permissions =
+	                rfiRepository.findInspectionPagePermissions(userId);
+
+	        if (permissions == null
+	                || (!permissions.isCanCreate()
+	                    && !permissions.isCanInspect()
+	                    && !permissions.isCanVerify()
+	                    && !permissions.isCanValidate()
+	                    && !permissions.isCanView())) {
+	            return ResponseEntity.ok(Collections.emptyList());
+	        }
+
+	        // Category-specific permissions are checked in the SQL query.
+	        accessType = "PERMISSION";
 	    }
 
-	    // Filter using the resolved access type
+	    if (contracts == null || contracts.isEmpty()) {
+	        contracts = Collections.singletonList("__NO_MATCH__");
+	    }
+
 	    return ResponseEntity.ok(
 	            rfiService.getFilteredRFIs(
 	                    request,
@@ -953,6 +765,14 @@ String folderPath =
 	            )
 	    );
 	}
+	
+	
+	
+	
+	
+	
+	
+	
 	
 	
 //Filter Controller inspection.jsx and created rfi and update rfi and rfiLog.jsx
@@ -1146,6 +966,9 @@ String folderPath =
 	            rfiService.getQualitySafetyFilter(request)
 	    );
 	}
+	
+	
+	
 
 
 

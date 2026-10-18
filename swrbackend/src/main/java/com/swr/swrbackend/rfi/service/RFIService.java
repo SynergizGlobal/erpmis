@@ -26,11 +26,19 @@ import com.swr.swrbackend.rfi.dto.RfiFilterRequestDto;
 import com.swr.swrbackend.rfi.dto.RfiInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
 import com.swr.swrbackend.rfi.dto.RfiListRfiCategoryBased;
+import com.swr.swrbackend.rfi.dto.RfiMenuAccessDto;
 import com.swr.swrbackend.rfi.dto.StructureFilterDto;
 import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
 import com.swr.swrbackend.rfi.entity.RFI;
 
 public interface RFIService {
+	
+	public RfiMenuAccessDto getRfiMenuAccess(
+	        String userRole,
+	        String userType,
+	        String userId);
+	
+	
 	RFI createRFI(RFI_DTO dto, String userName,  String userId, String emailId);
 	
 	List<ProjectDTO> getProjects(String userId, String ContractorId, String Dept);

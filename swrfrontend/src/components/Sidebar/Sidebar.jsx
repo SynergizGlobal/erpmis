@@ -12,7 +12,7 @@ import styles from "./Sidebar.module.css";
 // import adminIcon from "../../assets/images/icons/admin.svg";
 // import rfiIcon from "../../assets/images/icons/rfiIcon.svg";
 import { API_BASE_URL } from "../../config";
-
+import axios from "axios";
 export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 
   const [modulesOpen, setModulesOpen] = useState(false);
@@ -109,6 +109,67 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
       alert('Error redirecting to RFI: ' + error.message);
     }
   };
+  
+  
+  
+  
+  const [rfiMenuAccess, setRfiMenuAccess] = useState(null);
+  const [rfiMenuLoading, setRfiMenuLoading] = useState(true);
+
+  const userType = localStorage.getItem("userTypeFk");
+  const userId = localStorage.getItem("userId");
+
+  useEffect(() => {
+      let cancelled = false;
+
+      const fetchRfiMenuAccess = async () => {
+          setRfiMenuLoading(true);
+
+          try {
+              const response = await axios.get(
+                  `${API_BASE_URL}/rfi/menu-access`,
+                  {
+                      params: {
+                          userRole,
+                          userType,
+                          userId
+                      }
+                  }
+              );
+
+              if (!cancelled) {
+                  setRfiMenuAccess(response.data);
+              }
+          } catch (error) {
+              console.error(
+                  "Failed to load RFI menu access:",
+                  error
+              );
+
+              if (!cancelled) {
+                  setRfiMenuAccess(null);
+              }
+          } finally {
+              if (!cancelled) {
+                  setRfiMenuLoading(false);
+              }
+          }
+      };
+
+      if (userId && userRole) {
+          fetchRfiMenuAccess();
+      } else {
+          setRfiMenuAccess(null);
+          setRfiMenuLoading(false);
+      }
+
+      return () => {
+          cancelled = true;
+      };
+  }, [userRole, userType, userId]);
+  
+  
+  
   return (
     <aside
       ref={sidebarRef}
@@ -287,78 +348,123 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
         
 
 		{/* RFI */}
-		<li>
-		  <div
-		    className={styles.dropdownHeader}
-		    onClick={() => setRfiOpen(!rfiOpen)}
-		  >
-		    <span className={styles.navIcon}>📋</span>
-		    <div className={styles.navName}>RFI</div>
-		    <span className={styles.arrow}>
-		      {rfiOpen ? "▲" : "▼"}
-		    </span>
-		  </div>
+		{!rfiMenuLoading && rfiMenuAccess && (
+		    (
+		        rfiMenuAccess.showHome ||
+		        rfiMenuAccess.showMaterialRfi ||
+		        rfiMenuAccess.showWorkRfi ||
+		        rfiMenuAccess.showQualitySafetyRfi ||
+		        rfiMenuAccess.showInspection ||
+		        rfiMenuAccess.showValidation ||
+		        rfiMenuAccess.showRfiLog ||
+		        rfiMenuAccess.showAssignExecutive ||
+		        rfiMenuAccess.showReferenceForms
+		    ) && (
+		        <li>
+		            <div
+		                className={styles.dropdownHeader}
+		                onClick={() => setRfiOpen(!rfiOpen)}
+		            >
+		                <span className={styles.navIcon}>📋</span>
 
-		  {rfiOpen && (
-		    <ul className={styles.submenu}>
+		                <div className={styles.navName}>RFI</div>
 
-		      <li>
-		        <NavLink to="/rfi/home">
-		          Home
-		        </NavLink>
-		      </li>
+		                <span className={styles.arrow}>
+		                    {rfiOpen ? "▲" : "▼"}
+		                </span>
+		            </div>
 
-		      <li>
-		        <NavLink to="/rfi/material-list">
-		          Create Material RFI
-		        </NavLink>
-		      </li>
+		            {rfiOpen && (
+		                <ul className={styles.submenu}>
 
-		      <li>
-		        <NavLink to="/rfi/work-list">
-		          Create Work RFI
-		        </NavLink>
-		      </li>
+		                    {/* Home */}
+		                    {rfiMenuAccess.showHome && (
+		                        <li>
+		                            <NavLink to="/rfi/home">
+		                                Home
+		                            </NavLink>
+		                        </li>
+		                    )}
 
-		      <li>
-		        <NavLink to="/rfi/quality-safety-list">
-		          Create Quality/Safety RFI
-		        </NavLink>
-		      </li>
+		                    {/* Create Material RFI */}
+		                    {rfiMenuAccess.showMaterialRfi && (
+		                        <li>
+		                            <NavLink to="/rfi/material-list">
+		                                Material RFI
+		                            </NavLink>
+		                        </li>
+		                    )}
 
-		      <li>
-		        <NavLink to="/rfi/inspection">
-		          Inspection
-		        </NavLink>
-		      </li>
+		                    {/* Create Work RFI */}
+		                    {rfiMenuAccess.showWorkRfi && (
+		                        <li>
+		                            <NavLink to="/rfi/work-list">
+		                                Work RFI
+		                            </NavLink>
+		                        </li>
+		                    )}
 
-		      <li>
-		        <NavLink to="/rfi/validation">
-		          Validation
-		        </NavLink>
-		      </li>
+		                    {/* Create Quality/Safety RFI */}
+		                    {rfiMenuAccess.showQualitySafetyRfi && (
+		                        <li>
+		                            <NavLink to="/rfi/quality-safety-list">
+		                                Quality/Safety RFI
+		                            </NavLink>
+		                        </li>
+		                    )}
 
-		      <li>
-		        <NavLink to="/rfi/log">
-		          RFI Log
-		        </NavLink>
-		      </li>
+		                    {/* Inspection */}
+		                    {rfiMenuAccess.showInspection && (
+		                        <li>
+		                            <NavLink to="/rfi/inspection">
+		                                Inspection
+		                            </NavLink>
+		                        </li>
+		                    )}
 
-		      <li>
-		        <NavLink to="/rfi/assign-executive">
-		          Assign Executive
-		        </NavLink>
-		      </li>
+		                    {/* Validation */}
+		                    {rfiMenuAccess.showValidation && (
+		                        <li>
+		                            <NavLink to="/rfi/validation">
+		                                Validation
+		                            </NavLink>
+		                        </li>
+		                    )}
 
-		      <li>
-		        <NavLink to="/rfi/reference-forms">
-		          Reference Forms
-		        </NavLink>
-		      </li>
+		                    {/* RFI Log */}
+		                    {rfiMenuAccess.showRfiLog && (
+		                        <li>
+		                            <NavLink to="/rfi/log">
+		                                RFI Log
+		                            </NavLink>
+		                        </li>
+		                    )}
 
-		    </ul>
-		  )}
-		</li>
+		                    {/* Admin-only menus */}
+		                    {rfiMenuAccess.showAssignExecutive && (
+		                        <li>
+		                            <NavLink to="/rfi/assign-executive">
+		                                Assign Executive
+		                            </NavLink>
+		                        </li>
+		                    )}
+
+		                    {rfiMenuAccess.showReferenceForms && (
+		                        <li>
+		                            <NavLink to="/rfi/reference-forms">
+		                                Reference Forms
+		                            </NavLink>
+		                        </li>
+		                    )}
+
+		                </ul>
+		            )}
+		        </li>
+		    )
+		)}
+		
+		
+		
 
     {/* Mail */}
 		<li>
