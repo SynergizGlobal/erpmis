@@ -26,8 +26,46 @@ const InspectionReferenceForm = () => {
 	const [thirdTableData, setThirdTableData] = useState([]);
 	const [thirdCurrentPage, setThirdCurrentPage] = useState(1);
 	const [thirdEditInputs, setThirdEditInputs] = useState({});
+	const [materialOptions, setMaterialOptions] = useState([]);
+	const [loadingMaterials, setLoadingMaterials] = useState(false);
 	const [thirdPageIndex, setThirdPageIndex] = useState(0);
 	const [thirdSearchInput, setThirdSearchInput] = useState('');
+
+	// Fetch all material subcategories for the Material RFI dropdown.
+	useEffect(() => {
+		
+		if (selectedOption !== "third") {
+		    return;
+		}
+		
+	    const fetchAllMaterials = async () => {
+	        setLoadingMaterials(true);
+	        try {
+	            const response = await fetch(
+	                `${API_BASE_URL}/rfi/api/all-materials`,
+	                { credentials: "include" }
+	            );
+	            if (!response.ok) {
+	                throw new Error(
+	                    `Failed to fetch materials (HTTP ${response.status})`
+	                );
+	            }
+	            const data = await response.json();
+	            setMaterialOptions(
+	                (Array.isArray(data) ? data : []).map((item) => ({
+	                    value: String(item.subCategoryId),
+	                    label: item.subCategoryName
+	                }))
+	            );
+	        } catch (error) {
+	            console.error("Error fetching all materials:", error);
+	            setMaterialOptions([]);
+	        } finally {
+	            setLoadingMaterials(false);
+	        }
+	    };
+	    fetchAllMaterials();
+	}, [selectedOption, API_BASE_URL]);
 	
 	
 	const [isEnclosureLoading, setIsEnclosureLoading] =
@@ -1021,6 +1059,7 @@ const InspectionReferenceForm = () => {
 				sr_no: prev.length + 1,
 				rfiCategory: "",
 				activity: "",
+				material: "",
 				rfiDescription: "",
 				enclosures: [],
 				enclosureNames: "",
@@ -1109,6 +1148,11 @@ const InspectionReferenceForm = () => {
 
 	                        activity:
 	                            item.activity || "",
+
+	                        material:
+	                            item.material == null && item.materialId == null
+	                                ? ""
+	                                : String(item.material ?? item.materialId),
 
 	                        rfiDescription:
 	                            item.rfiDescription || "",
@@ -1290,6 +1334,13 @@ const InspectionReferenceForm = () => {
 	            row.activity || ""
 	        ).toLowerCase();
 
+	        const material = String(
+	            materialOptions.find(
+	                (option) =>
+	                    String(option.value) === String(row.material ?? "")
+	            )?.label || row.material || ""
+	        ).toLowerCase();
+
 	        const rfiDescription = String(
 	            row.rfiDescription || ""
 	        ).toLowerCase();
@@ -1305,6 +1356,7 @@ const InspectionReferenceForm = () => {
 	        return (
 	            category.includes(lowerFilter) ||
 	            activity.includes(lowerFilter) ||
+	            material.includes(lowerFilter) ||
 	            rfiDescription.includes(lowerFilter) ||
 	            enclosureNames.includes(lowerFilter) ||
 	            description.includes(lowerFilter)
@@ -1351,7 +1403,7 @@ const InspectionReferenceForm = () => {
 	// Third Table
 	const { paginated: thirdPaginated, totalPages: thirdTotalPages, totalRows: thirdTotalRows } = useMemo(
 		() => paginateAndFilter(thirdTableData, thirdSearchInput, thirdPageIndex, pageSize),
-		[thirdTableData, thirdSearchInput, thirdPageIndex, pageSize]
+		[thirdTableData, thirdSearchInput, thirdPageIndex, pageSize, materialOptions]
 	);
 	
 	
@@ -1756,6 +1808,21 @@ const InspectionReferenceForm = () => {
 	    }
 
 
+	    if (category === "MATERIAL") {
+	        const material =
+	            String(
+	                thirdEditInputs[rowData?.sr_no]?.material ??
+	                rowData?.material ??
+	                ""
+	            ).trim();
+
+	        if (!material) {
+	            alert("Please select a Material.");
+	            return false;
+	        }
+	    }
+
+
 	    // ========================================================
 	    // MATERIAL / QUALITY & SAFETY
 	    //
@@ -1894,6 +1961,15 @@ const handleThirdSubmit = async (rowData) => {
         // DESCRIPTION
         // ====================================================
 
+        const material =
+            category === "MATERIAL"
+                ? String(
+                      thirdEditInputs[rowData.sr_no]?.material ??
+                      rowData.material ??
+                      ""
+                  ).trim()
+                : "";
+
         const rfiDescription =
             String(
                 rowData.rfiDescription ?? ""
@@ -1940,6 +2016,8 @@ const handleThirdSubmit = async (rowData) => {
 
             activity,
 
+            material: material || null,
+
             rfiDescription,
 
             enclosures:
@@ -1967,6 +2045,8 @@ const handleThirdSubmit = async (rowData) => {
                         "Content-Type":
                             "application/json"
                     },
+
+                    credentials: "include",
 
                     body:
                         JSON.stringify(
@@ -2005,6 +2085,11 @@ const handleThirdSubmit = async (rowData) => {
                                       activity:
                                           saved.activity ??
                                           activity,
+
+                                      material:
+                                          saved.material == null
+                                              ? material
+                                              : String(saved.material),
 
                                       rfiDescription:
                                           saved.rfiDescription ??
@@ -2113,6 +2198,15 @@ const handleThirdEdit = async (rowData) => {
                 ).trim()
                 : "";
 
+        const material =
+            category === "MATERIAL"
+                ? String(
+                      thirdEditInputs[rowData.sr_no]?.material ??
+                      rowData.material ??
+                      ""
+                  ).trim()
+                : "";
+
         const rfiDescription =
             String(
                 rowData.rfiDescription ?? ""
@@ -2138,6 +2232,7 @@ const handleThirdEdit = async (rowData) => {
                     ...rowData,
                     rfiCategory: category,
                     activity,
+                    material,
                     rfiDescription,
                     enclosures: enclosureIds
                 },
@@ -2168,6 +2263,7 @@ const handleThirdEdit = async (rowData) => {
         const payload = {
             rfiCategory: category,
             activity,
+            material: material || null,
             rfiDescription,
             enclosures: enclosureIds.join(",")
         };
@@ -2179,6 +2275,7 @@ const handleThirdEdit = async (rowData) => {
                 headers: {
                     "Content-Type": "application/json"
                 },
+                credentials: "include",
                 body: JSON.stringify(payload)
             }
         );
@@ -2277,6 +2374,13 @@ const handleThirdEdit = async (rowData) => {
             activity:
                 category === "WORK"
                     ? activity
+                    : "",
+
+            material:
+                category === "MATERIAL"
+                    ? (updated?.material == null
+                        ? material
+                        : String(updated.material))
                     : "",
 
             rfiDescription,
@@ -2392,6 +2496,11 @@ const handleThirdAction = async (sr_no) => {
 
             activity:
                 rowData.activity || "",
+
+            material:
+                rowData.material == null
+                    ? ""
+                    : String(rowData.material),
 
             rfiDescription:
                 rowData.rfiDescription || "",
@@ -2551,11 +2660,12 @@ const handleThirdCancelEdit = (sr_no) => {
 
 	                                          enclosures: [],
 
+	                                          material: "",
+
 	                                          activity:
-	                                              category ===
-	                                              "QUALITY_OR_SAFETY"
-	                                                  ? ""
-	                                                  : item.activity
+	                                              category === "WORK"
+	                                                  ? item.activity
+	                                                  : ""
 	                                      }
 	                                    : item
 	                            )
@@ -2575,10 +2685,14 @@ const handleThirdCancelEdit = (sr_no) => {
 	                            []
 	                        );
 
-	                        if (
-	                            category ===
-	                            "QUALITY_OR_SAFETY"
-	                        ) {
+	                        // Clear material when the category changes.
+	                        handleThirdInputChange(
+	                            sr_no,
+	                            "material",
+	                            ""
+	                        );
+
+	                        if (category !== "WORK") {
 	                            handleThirdInputChange(
 	                                sr_no,
 	                                "activity",
@@ -2678,6 +2792,98 @@ const handleThirdCancelEdit = (sr_no) => {
 		            );
 		        }
 		        return activity || "";
+		    }
+		},
+
+		{
+		    Header: "Material",
+		    accessor: "material",
+
+		    Cell: ({ row }) => {
+		        const {
+		            sr_no,
+		            material,
+		            rfiCategory,
+		            isEditing,
+		            isNew
+		        } = row.original;
+
+		        if (rfiCategory !== "MATERIAL") {
+		            return (
+		                <input
+		                    type="text"
+		                    value=""
+		                    disabled
+		                    placeholder="N/A"
+		                    className="form-control"
+		                />
+		            );
+		        }
+
+		        if (isEditing || isNew) {
+		            const selectedMaterial =
+		                thirdEditInputs[sr_no]?.material ??
+		                material ??
+		                "";
+
+		            return (
+		                <select
+		                    className="form-select"
+		                    value={
+		                        selectedMaterial == null
+		                            ? ""
+		                            : String(selectedMaterial)
+		                    }
+		                    disabled={loadingMaterials}
+		                    onChange={(e) =>
+		                        handleThirdInputChange(
+		                            sr_no,
+		                            "material",
+		                            e.target.value
+		                        )
+		                    }
+		                >
+		                    <option value="">
+		                        {loadingMaterials
+		                            ? "Loading materials..."
+		                            : "Select Material"}
+		                    </option>
+
+		                    {materialOptions.map((option) => {
+		                        const isSelectedInAnotherRow =
+		                            thirdTableData.some((otherRow) => {
+		                                return (
+		                                    otherRow.sr_no !== sr_no &&
+		                                    otherRow.rfiCategory === "MATERIAL" &&
+		                                    String(otherRow.material ?? "") ===
+		                                        String(option.value) &&
+		                                    String(otherRow.material ?? "") !== ""
+		                                );
+		                            });
+
+		                        return (
+		                            <option
+		                                key={option.value}
+		                                value={String(option.value)}
+		                                disabled={isSelectedInAnotherRow}
+		                            >
+		                                {option.label}
+		                                {isSelectedInAnotherRow
+		                                    ? " (Already Selected)"
+		                                    : ""}
+		                            </option>
+		                        );
+		                    })}
+		                </select>
+		            );
+		        }
+
+		        const selectedOption = materialOptions.find(
+		            (option) =>
+		                String(option.value) === String(material ?? "")
+		        );
+
+		        return selectedOption?.label ?? "";
 		    }
 		},
 	    {

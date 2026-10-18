@@ -24,12 +24,26 @@ public interface RfiDescriptionRepository extends  JpaRepository<RfiDescription,
 		    """, nativeQuery = true)
 		List<RfiDescription> findByActivityAndRfiType(
 		        @Param("activities") List<String> activities,
-		        @Param("rfiCategory") String rfiType);	
+		        @Param("rfiCategory") String rfiType
+		);
+
+
+		@Query(value = """
+		    SELECT *
+		    FROM rfi_description
+		    WHERE material_id_fk = :materialId
+		      AND rfi_category = CAST(:rfiCategory AS rfi_category_enum)
+		    """, nativeQuery = true)
+		List<RfiDescription> findByMaterialIdAndRfiType(
+		        @Param("materialId") Long materialId,
+		        @Param("rfiCategory") String rfiType
+		);
 	
 	@Query(value = """
 	        SELECT
 	            rd.id AS id,
 	            rd.activity AS activity,
+	            rd.material_id_fk AS  material,
 	            rd.rfi_description AS rfiDescription,
 	            rd.enclosure_id_fks AS enclosureIds,
 
@@ -74,8 +88,29 @@ public interface RfiDescriptionRepository extends  JpaRepository<RfiDescription,
 	        """, nativeQuery = true)
 	List<Object[]> findReferenceFormData();
 
-        @Query(value = "SELECT * FROM rfi_description WHERE rfi_category::text = :rfiCategory", nativeQuery = true)
-        List<RfiDescription> findByRfiCategory(@Param("rfiCategory") String rfiCategory);
+
+        
+        
+        @Query(value = """
+        	    SELECT *
+        	    FROM rfi_description
+        	    WHERE rfi_category::text = :rfiCategory
+        	    """, nativeQuery = true)
+        	List<RfiDescription> findByRfiCategory(
+        	        @Param("rfiCategory") String rfiCategory
+        	);
+
+
+        	@Query(value = """
+        	    SELECT *
+        	    FROM rfi_description
+        	    WHERE rfi_category::text = :rfiCategory
+        	      AND material_id_fk = :materialId
+        	    """, nativeQuery = true)
+        	List<RfiDescription> findByRfiCategoryAndMaterialId(
+        	        @Param("rfiCategory") String rfiCategory,
+        	        @Param("materialId") Long materialId
+        	);
         
         
         @Query(value = """

@@ -150,8 +150,12 @@ public interface RFIService {
 	        RfiFilterRequestDto request);
 
 
-	List<RfiDescriptionDTO> getRfiTypeDescriptionsByActivity(List<String> activity, String rfitype);
-
+	List<RfiDescriptionDTO> getRfiTypeDescriptionsByActivity(
+	        List<String> activity,
+	        String rfiType,
+	        Long materialId
+	);
+	
 	List<ContractInfoProjection> getContractorRepresentatives();
 	
     boolean canCreateRfi(
@@ -178,10 +182,18 @@ public interface RFIService {
     Map<String, Integer> getLayerRangeForStructureType(String structureType);
 
     List<InspectionItemProjection> getInspectionItems();
+    
+    List<InspectionSubCategoryProjection> getAllMaterials();
+    
     List<InspectionSubCategoryProjection> getMaterialsByItemId(Integer itemId);
+    
     List<InspectionTypeProjection> getInspectionTypes();
 
-	List<RfiDescriptionDTO> getRfiDescriptionsByCategory(String rfiCategory);
+    List<RfiDescriptionDTO> getRfiDescriptionsByCategory(
+            String rfiCategory,
+            Long materialId
+    );
+    
 	List<InspectionSubCategoryProjection> getMaterialsByIds(List<Integer> ids);
 
 	Map<String, Object> getScopeForChainageActivity(String structureType, String chainageFrom, String chainageTo, Integer layer);

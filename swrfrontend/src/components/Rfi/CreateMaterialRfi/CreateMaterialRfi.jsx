@@ -275,49 +275,101 @@ export default function CreateMaterialRfi() {
             });
     }, [form.item]);
 
-    // Enclosures are filtered by BOTH category and selected RFI descriptions.
-    // The backend query expects rfiDescription values (description text), not IDs.
-    useEffect(() => {
-        const selectedDescriptionTexts = selectedRfiDescriptions
-            .map(id => {
-                const idx = rfiDescriptions.findIndex((d, i) => getRfiDescriptionId(d, i) === String(id));
-                if (idx < 0) return "";
-                const d = rfiDescriptions[idx];
-                return String(d.rfiDescription ?? d.rfi_description ?? d.description ?? d.name ?? "").trim();
-            })
-            .filter(Boolean);
 
-        if (selectedDescriptionTexts.length === 0) {
-            setEnclosures([]);
-            setSelectedEnclosures([]);
-            return;
-        }
+	useEffect(() => {
+	    const selectedDescriptionTexts = selectedRfiDescriptions
+	        .map((id) => {
+	            const idx = rfiDescriptions.findIndex(
+	                (d, i) => getRfiDescriptionId(d, i) === String(id)
+	            );
 
-        const params = new URLSearchParams();
-        params.set("rfiCategory", "MATERIAL");
-        selectedDescriptionTexts.forEach(description => params.append("rfiDescription", description));
+	            if (idx < 0) return "";
 
-        fetch(`${API_BASE_URL}/rfi/api/enclosures?${params.toString()}`, { credentials: "include" })
-            .then(async response => {
-                if (!response.ok) {
-                    const message = await response.text().catch(() => "");
-                    throw new Error(`HTTP ${response.status}: ${message}`);
-                }
-                return response.json();
-            })
-            .then(data => {
-                const list = Array.isArray(data) ? data : [];
-                setEnclosures(list);
-                setSelectedEnclosures(prev => prev.filter(id =>
-                    list.some(e => getEnclosureId(e) === String(id))
-                ));
-            })
-            .catch(err => {
-                console.error("Error loading Material RFI enclosures:", err);
-                setEnclosures([]);
-                setSelectedEnclosures([]);
-            });
-    }, [selectedRfiDescriptions, rfiDescriptions]);
+	            const d = rfiDescriptions[idx];
+
+	            return String(
+	                d.rfiDescription ??
+	                d.rfi_description ??
+	                d.description ??
+	                d.name ??
+	                ""
+	            ).trim();
+	        })
+	        .filter(Boolean);
+
+	    // IMPORTANT:
+	    // During edit mode, descriptions may still be loading.
+	    // Do not clear saved enclosure selections while waiting.
+	    if (selectedDescriptionTexts.length === 0) {
+	        if (
+	            selectedRfiDescriptions.length > 0 &&
+	            rfiDescriptions.length === 0
+	        ) {
+	            return;
+	        }
+
+	        setEnclosures([]);
+	        setSelectedEnclosures([]);
+	        return;
+	    }
+
+	    const params = new URLSearchParams();
+	    params.set("rfiCategory", "MATERIAL");
+
+	    selectedDescriptionTexts.forEach((description) => {
+	        params.append("rfiDescription", description);
+	    });
+
+	    let cancelled = false;
+
+	    fetch(
+	        `${API_BASE_URL}/rfi/api/enclosures?${params.toString()}`,
+	        { credentials: "include" }
+	    )
+	        .then(async (response) => {
+	            if (!response.ok) {
+	                const message = await response.text().catch(() => "");
+	                throw new Error(`HTTP ${response.status}: ${message}`);
+	            }
+
+	            return response.json();
+	        })
+	        .then((data) => {
+	            if (cancelled) return;
+
+	            const list = Array.isArray(data) ? data : [];
+
+	            setEnclosures(list);
+
+	            // Preserve saved selections that exist in the loaded options.
+	            setSelectedEnclosures((prev) =>
+	                prev.filter((id) =>
+	                    list.some(
+	                        (e) => getEnclosureId(e) === String(id)
+	                    )
+	                )
+	            );
+	        })
+	        .catch((err) => {
+	            if (cancelled) return;
+
+	            console.error(
+	                "Error loading Material RFI enclosures:",
+	                err
+	            );
+
+	            setEnclosures([]);
+	        });
+
+	    return () => {
+	        cancelled = true;
+	    };
+	}, [
+	    selectedRfiDescriptions,
+	    rfiDescriptions,
+	    API_BASE_URL
+	]);
+
 
     // Contractor representatives, same endpoint/pattern as Work RFI.
 
@@ -347,28 +399,68 @@ export default function CreateMaterialRfi() {
     // RFI Description is scoped purely by category (all Material RFI
     // descriptions), independent of which material is selected -- fetched
     // once on mount, not tied to selectedMaterials.
-    useEffect(() => {
-        fetch(`${API_BASE_URL}/rfi/api/rfi-descriptions-by-category?rfiCategory=MATERIAL`, { credentials: "include" })
-            .then(r => {
-                if (!r.ok) {
-                    return r.text().then(text => {
-                        throw new Error(`HTTP ${r.status}: ${text}`);
-                    });
-                }
-                return r.json();
-            })
-            .then(data => {
-                // Temporary diagnostic log -- check the browser console:
-                // does this print real description objects, an empty array,
-                // or nothing at all (meaning the fetch itself failed)?
-                console.log("Material RFI descriptions response:", data);
-                setRfiDescriptions(Array.isArray(data) ? data : []);
-            })
-            .catch(err => {
-                console.error("Error loading Material RFI descriptions:", err);
-                setRfiDescriptions([]);
-            });
-    }, []);
+	useEffect(() => {
+	    if (!selectedMaterials || selectedMaterials.length === 0) {
+	        setRfiDescriptions([]);
+	        return;
+	    }
+
+	    const fetchDescriptions = async () => {
+	        try {
+	            const allDescriptions = await Promise.all(
+	                selectedMaterials.map(async (materialId) => {
+	                    const params = new URLSearchParams({
+	                        rfiCategory: "MATERIAL",
+	                        materialId: String(materialId),
+	                    });
+
+	                    const response = await fetch(
+	                        `${API_BASE_URL}/rfi/api/rfi-descriptions-by-category?${params.toString()}`,
+	                        {
+	                            credentials: "include",
+	                        }
+	                    );
+
+	                    if (!response.ok) {
+	                        const text = await response.text();
+	                        throw new Error(
+	                            `HTTP ${response.status}: ${text}`
+	                        );
+	                    }
+
+	                    return response.json();
+	                })
+	            );
+
+	            // Combine results and remove duplicate description IDs
+	            const uniqueDescriptions = Array.from(
+	                new Map(
+	                    allDescriptions
+	                        .flat()
+	                        .map((description) => [
+	                            description.id,
+	                            description,
+	                        ])
+	                ).values()
+	            );
+
+	            console.log(
+	                "Material RFI descriptions response:",
+	                uniqueDescriptions
+	            );
+
+	            setRfiDescriptions(uniqueDescriptions);
+	        } catch (error) {
+	            console.error(
+	                "Error loading Material RFI descriptions:",
+	                error
+	            );
+	            setRfiDescriptions([]);
+	        }
+	    };
+
+	    fetchDescriptions();
+	}, [API_BASE_URL, selectedMaterials]);
 
     // Edit mode: fetch the existing RFI and pre-fill the form.
     useEffect(() => {
@@ -384,28 +476,31 @@ export default function CreateMaterialRfi() {
 
                 const rfiDescriptionIds = (rfi.rfiDescriptionList
                     ?? (rfi.rfiDescription ? rfi.rfiDescription.split(",") : [])).map(String);
-                const enclosureIds = (rfi.enclosuresList
-                    ?? (rfi.enclosures ? rfi.enclosures.split(",") : [])).map(String);
 
-                // The DTO's materialIds field is the selected-material ID list,
-                // just like rfiDescriptionList is the selected-description ID list.
-                // Support either a JSON array or a comma-separated value in edit responses.
+					// Prefill enclosure IDs
+					const rawEnclosures =
+					    rfi.enclosuresList ??
+					    rfi.enclosures ??
+					    [];
+
+					const enclosureIds = (
+					    Array.isArray(rawEnclosures)
+					        ? rawEnclosures
+					        : String(rawEnclosures).split(",")
+					)
+					    .map((id) => String(id).trim())
+					    .filter(Boolean);
+
+					console.log("Enclosure IDs from API:", enclosureIds);
+					setSelectedEnclosures(enclosureIds);
+
                 const materialIdsFromDto = Array.isArray(rfi.materialIds)
                     ? rfi.materialIds.map(String)
                     : typeof rfi.materialIds === "string"
                         ? rfi.materialIds.split(",").map(id => id.trim()).filter(Boolean)
                         : [];
 
-                // Keep compatibility with existing records/responses where materialIds
-                // is not returned yet: derive selected IDs from materialsRfiList.
-                // + inspectionQuantity (no unit column exists on that table,
-                // and no item association -- so unit can't be restored, and
-                // the material's real name can't be resolved until
-                // form.item is set below and the materialsByItem fetch
-                // populates materialOptions). Set a placeholder name now;
-                // the "keep table rows in sync" effect upgrades it to the
-                // real name once materialOptions loads, while preserving
-                // the quantity set here.
+
                 const savedMaterials = Array.isArray(rfi.materialsRfiList) ? rfi.materialsRfiList : [];
                 const childMaterialIds = savedMaterials.map(m => String(m.materialName));
                 const selectedMaterialIds = materialIdsFromDto.length > 0
@@ -805,14 +900,16 @@ export default function CreateMaterialRfi() {
 
 					<div className="form-field">
 					    <label>
-					        Material<span className={styles.required}>*</span>
+					        Material
+					        <span className={styles.required}>*</span>
 					    </label>
+
 					    <TagMultiSelect
-					        options={materialOptions.map(m => ({
-					            key: getMaterialId(m),
+					        options={materialOptions.map((m) => ({
+					            key: String(getMaterialId(m)),
 					            label: getMaterialLabel(m),
 					        }))}
-					        selectedKeys={selectedMaterials}
+					        selectedKeys={selectedMaterials.map(String)}
 					        onToggle={handleMaterialToggle}
 					        onClearAll={clearAllMaterials}
 					        placeholder="Select material(s)..."
@@ -974,21 +1071,29 @@ export default function CreateMaterialRfi() {
                         />
                     </div>
 
-                    <div className="form-field">
-                        <label>Enclosures<span className={styles.required}>*</span></label>
-                        <TagMultiSelect
-                            options={enclosures.map(e => ({
-                                key: getEnclosureId(e),
-                                label: getEnclosureLabel(e),
-                            }))}
-                            selectedKeys={selectedEnclosures}
-                            onToggle={handleEnclosureToggle}
-                            onClearAll={clearAllEnclosures}
-                            disabled={isEditMode && !isUpdateAction}
-                            placeholder="Select enclosures..."
-                            emptyLabel={enclosures.length === 0 ? "No enclosures available." : "All enclosures selected"}
-                        />
-                    </div>
+					<div className="form-field">
+					    <label>
+					        Enclosures
+					        <span className={styles.required}>*</span>
+					    </label>
+
+					    <TagMultiSelect
+					        options={enclosures.map((e) => ({
+					            key: String(getEnclosureId(e)),
+					            label: getEnclosureLabel(e),
+					        }))}
+					        selectedKeys={(selectedEnclosures || []).map(String)}
+					        onToggle={handleEnclosureToggle}
+					        onClearAll={clearAllEnclosures}
+					        disabled={isEditMode && !isUpdateAction}
+					        placeholder="Select enclosures..."
+					        emptyLabel={
+					            enclosures.length === 0
+					                ? "No enclosures available."
+					                : "All enclosures selected"
+					        }
+					    />
+					</div>
 
                 </div>
                 <div className="form-row">

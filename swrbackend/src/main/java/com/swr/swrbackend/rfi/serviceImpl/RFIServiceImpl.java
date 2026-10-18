@@ -721,11 +721,52 @@ public class RFIServiceImpl implements RFIService {
 	}
 	
 	@Override
-	public List<RfiDescriptionDTO> getRfiTypeDescriptionsByActivity(List<String> activity, String rfiType) {
-	    List<RfiDescription> descriptions = rfiDescriptionRepository.findByActivityAndRfiType(activity, rfiType);
+	public List<RfiDescriptionDTO> getRfiTypeDescriptionsByActivity(
+	        List<String> activity,
+	        String rfiType,
+	        Long materialId) {
+
+	    List<RfiDescription> descriptions;
+
+	    if ("MATERIAL".equalsIgnoreCase(rfiType)) {
+
+	        // Material RFI: fetch descriptions by selected material ID
+	        if (materialId == null) {
+	            return Collections.emptyList();
+	        }
+
+	        descriptions =
+	                rfiDescriptionRepository.findByMaterialIdAndRfiType(
+	                        materialId,
+	                        rfiType
+	                );
+
+	    } else {
+
+	        // Other RFI categories: retain activity-based filtering
+	        if (activity == null || activity.isEmpty()) {
+	            return Collections.emptyList();
+	        }
+
+	        descriptions =
+	                rfiDescriptionRepository.findByActivityAndRfiType(
+	                        activity,
+	                        rfiType
+	                );
+	    }
+
 	    return descriptions.stream()
-	            .map(desc -> new RfiDescriptionDTO(desc.getId(), desc.getRfiDescription(), desc.getPmisCalc(),
-	                    Arrays.stream(desc.getEnclosures().split(",")).map(String::trim).collect(Collectors.toList())))
+	            .map(desc -> new RfiDescriptionDTO(
+	                    desc.getId(),
+	                    desc.getRfiDescription(),
+	                    desc.getPmisCalc(),
+	                    desc.getEnclosures() == null
+	                            || desc.getEnclosures().isBlank()
+	                            ? Collections.emptyList()
+	                            : Arrays.stream(desc.getEnclosures().split(","))
+	                                    .map(String::trim)
+	                                    .collect(Collectors.toList())
+	            ))
 	            .collect(Collectors.toList());
 	}
 	
@@ -2691,22 +2732,52 @@ public List<RfiListRfiCategoryBased> getRfiCategoryBasedList(
 	
 	
 	
-	
-	
-	
-	
-	
-	
- 
-    
-    @Override
-    public List<RfiDescriptionDTO> getRfiDescriptionsByCategory(String rfiCategory) {
-        List<RfiDescription> descriptions = rfiDescriptionRepository.findByRfiCategory(rfiCategory);
-        return descriptions.stream()
-                .map(desc -> new RfiDescriptionDTO(desc.getId(), desc.getRfiDescription(), desc.getPmisCalc(),
-                        Arrays.stream(desc.getEnclosures().split(",")).map(String::trim).collect(Collectors.toList())))
-                .collect(Collectors.toList());
-    }   
+				
+				
+				
+				
+				
+				
+			 
+			    
+			@Override
+			public List<RfiDescriptionDTO> getRfiDescriptionsByCategory(
+			        String rfiCategory,
+			        Long materialId) {
+			
+			    List<RfiDescription> descriptions;
+			
+			    if ("MATERIAL".equalsIgnoreCase(rfiCategory)) {
+			
+			        if (materialId == null) {
+			            return Collections.emptyList();
+			        }
+			
+			        descriptions =
+			                rfiDescriptionRepository.findByRfiCategoryAndMaterialId(
+			                        rfiCategory,
+			                        materialId
+			                );
+			
+			    } else {
+			        descriptions =
+			                rfiDescriptionRepository.findByRfiCategory(rfiCategory);
+			    }
+			
+			    return descriptions.stream()
+			            .map(desc -> new RfiDescriptionDTO(
+			                    desc.getId(),
+			                    desc.getRfiDescription(),
+			                    desc.getPmisCalc(),
+			                    desc.getEnclosures() == null
+			                            || desc.getEnclosures().isBlank()
+			                            ? Collections.emptyList()
+			                            : Arrays.stream(desc.getEnclosures().split(","))
+			                                    .map(String::trim)
+			                                    .collect(Collectors.toList())
+			            ))
+			            .collect(Collectors.toList());
+			}
     
     private String buildRfiId(RfiCategory category, RFI rfi) {
         String prefix;
@@ -2841,6 +2912,12 @@ public List<RfiListRfiCategoryBased> getRfiCategoryBasedList(
     @Override
     public List<InspectionItemProjection> getInspectionItems() {
         return rfiRepository.findAllItems();
+    }
+    
+    @Override
+    @Transactional(readOnly = true)
+    public List<InspectionSubCategoryProjection> getAllMaterials() {
+        return rfiRepository.findAllMaterials();
     }
 
     @Override

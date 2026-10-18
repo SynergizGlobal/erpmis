@@ -39,35 +39,43 @@ public class RfiDescriptionServiceImpl implements RfiDescriptionService {
                             ? row[1].toString()
                             : null;
 
-            String rfiDescription =
-                    row[2] != null
-                            ? row[2].toString()
-                            : null;
+         // Material ID
+            Integer material = null;
 
-            String enclosureIds =
+            if (row[2] != null) {
+                material = Integer.valueOf(row[2].toString().trim());
+            }
+
+            String rfiDescription =
                     row[3] != null
                             ? row[3].toString()
                             : null;
 
-            String enclosures =
+            String enclosureIds =
                     row[4] != null
                             ? row[4].toString()
                             : null;
 
-            String rfiCategory =
+            String enclosures =
                     row[5] != null
                             ? row[5].toString()
                             : null;
 
-            Boolean canDelete =
+            String rfiCategory =
                     row[6] != null
-                            ? (Boolean) row[6]
+                            ? row[6].toString()
+                            : null;
+
+            Boolean canDelete =
+                    row[7] != null
+                            ? (Boolean) row[7]
                             : true;
 
             response.add(
                     new RfiDescriptionResponseDto(
                             id,
                             activity,
+                            material,          // NEW
                             rfiDescription,
                             enclosureIds,
                             enclosures,

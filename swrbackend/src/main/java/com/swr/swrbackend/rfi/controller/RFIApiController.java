@@ -225,11 +225,16 @@ public class RFIApiController {
 
 	@GetMapping("/rfi-type-descriptions")
 	public ResponseEntity<List<RfiDescriptionDTO>> getRfiTypeDescriptions(
-	        @RequestParam List<String> activity,
-	        @RequestParam String rfitype) {
+	        @RequestParam(required = false) List<String> activity,
+	        @RequestParam String rfitype,
+	        @RequestParam(required = false) Long materialId) {
 
 	    List<RfiDescriptionDTO> descriptions =
-	            rfiService.getRfiTypeDescriptionsByActivity(activity, rfitype);
+	            rfiService.getRfiTypeDescriptionsByActivity(
+	                    activity,
+	                    rfitype,
+	                    materialId
+	            );
 
 	    return ResponseEntity.ok(descriptions);
 	}

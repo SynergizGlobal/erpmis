@@ -6258,6 +6258,20 @@ List<QualitySafetyFilterDto> getRfiLogQualitySafetyFilter(
 	        @Param("fromChainage") Double fromChainage,
 	        @Param("toChainage") Double toChainage);
 	
+	
+	
+	@Query(value =
+	        "SELECT DISTINCT " +
+	        "    isc.insp_sub_category_id AS subCategoryId, " +
+	        "    isc.sub_category AS subCategoryName " +
+	        "FROM inspection_sub_category isc " +
+	        "INNER JOIN inspection_category ic " +
+	        "    ON ic.insp_category_id = isc.category_id_fk " +
+	        "WHERE LOWER(TRIM(ic.category)) = LOWER('Materials check') " +
+	        "ORDER BY isc.sub_category",
+	        nativeQuery = true)
+	List<InspectionSubCategoryProjection> findAllMaterials();
+	
  
 
  @Query(value = "SELECT insp_sub_category_id AS subCategoryId, sub_category AS subCategoryName " +

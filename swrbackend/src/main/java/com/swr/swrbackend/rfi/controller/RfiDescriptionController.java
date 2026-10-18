@@ -54,6 +54,7 @@ public class RfiDescriptionController {
     public RfiDescription update(@PathVariable int id, @RequestBody RfiDescription rfiDetails) {
         return repository.findById(id).map(rfi -> {
             rfi.setActivity(rfiDetails.getActivity());
+            rfi.setMaterial(rfiDetails.getMaterial()); 
             rfi.setRfiDescription(rfiDetails.getRfiDescription());
             rfi.setEnclosures(rfiDetails.getEnclosures());
             return repository.save(rfi);

@@ -15,8 +15,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import com.swr.swrbackend.rfi.constants.RfiCategory;
+import com.swr.swrbackend.rfi.dto.InspectionSubCategoryProjection;
 import com.swr.swrbackend.rfi.dto.RFI_DTO;
 import com.swr.swrbackend.rfi.dto.UserDTO;
 import com.swr.swrbackend.rfi.entity.RFI;
@@ -142,6 +142,17 @@ public class RFICategoryController {
             return ResponseEntity.status(500).body("Error while fetching items: " + e.getMessage());
         }
     }
+    
+    
+    @GetMapping("/all-materials")
+    public ResponseEntity<List<InspectionSubCategoryProjection>> getAllMaterials() {
+        return ResponseEntity.ok(
+                rfiService.getAllMaterials()
+        );
+    }
+    
+    
+    
 
     @GetMapping("/materialsByItem")
     public ResponseEntity<?> getMaterialsByItem(@RequestParam("itemId") Integer itemId) {
@@ -154,14 +165,23 @@ public class RFICategoryController {
     }
     
     @GetMapping("/rfi-descriptions-by-category")
-    public ResponseEntity<?> getRfiDescriptionsByCategory(@RequestParam("rfiCategory") String rfiCategory) {
+    public ResponseEntity<?> getRfiDescriptionsByCategory(
+            @RequestParam("rfiCategory") String rfiCategory,
+            @RequestParam(value = "materialId", required = false) Long materialId) {
+
         try {
-            return ResponseEntity.ok(rfiService.getRfiDescriptionsByCategory(rfiCategory));
+            return ResponseEntity.ok(
+                    rfiService.getRfiDescriptionsByCategory(
+                            rfiCategory,
+                            materialId
+                    )
+            );
         } catch (Exception e) {
             e.printStackTrace();
-            return ResponseEntity.status(500).body("Error while fetching RFI descriptions: " + e.getMessage());
+            return ResponseEntity.status(500)
+                    .body("Error while fetching RFI descriptions: " + e.getMessage());
         }
-    }   
+    } 
     
     @GetMapping("/inspectionTypes")
     public ResponseEntity<?> getInspectionTypes() {
