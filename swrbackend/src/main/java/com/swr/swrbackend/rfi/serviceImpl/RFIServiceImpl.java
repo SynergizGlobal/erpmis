@@ -64,6 +64,7 @@ import com.swr.swrbackend.rfi.dto.RfiValidationHistoryDTO;
 import com.swr.swrbackend.rfi.dto.StructureFilterDto;
 import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
 import com.swr.swrbackend.rfi.dto.TaskCodeRequestDto;
+import com.swr.swrbackend.rfi.dto.UserDTO;
 import com.swr.swrbackend.rfi.dto.WorkInspectionDetailsDTO;
 import com.swr.swrbackend.rfi.entity.AssignExecutiveLog;
 import com.swr.swrbackend.rfi.entity.MaterialsRfi;
@@ -126,12 +127,6 @@ public class RFIServiceImpl implements RFIService {
 	
     @Value("${rfi.pdf.storage-path}")
     private String pdfStoragePath;
-    
-    
-    
-			
-    
-    
     
 
     
@@ -2869,24 +2864,36 @@ public List<RfiListRfiCategoryBased> getRfiCategoryBasedList(
     @Override
     @Transactional(readOnly = true)
     public List<EngineerUserDTO> getEngineersForRfiCategory(
-            String rfiCategory) {
+            String rfiCategory,
+            String contractId) {
+
+        if (rfiCategory == null || rfiCategory.isBlank()) {
+            throw new IllegalArgumentException(
+                    "RFI category is required"
+            );
+        }
+
+        if (contractId == null || contractId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Contract ID is required"
+            );
+        }
 
         String permissionType;
 
-        if ("WORK".equalsIgnoreCase(rfiCategory)) {
+        if ("WORK".equalsIgnoreCase(rfiCategory.trim())) {
 
             permissionType = "work";
 
-        } else if ("QUALITY_OR_SAFETY".equalsIgnoreCase(rfiCategory)) {
+        } else if ("QUALITY_OR_SAFETY".equalsIgnoreCase(rfiCategory.trim())) {
 
-            permissionType = "quality";
+            permissionType = "quality_or_safety";
 
-        } else if ("MATERIAL".equalsIgnoreCase(rfiCategory)) {
+        } else if ("MATERIAL".equalsIgnoreCase(rfiCategory.trim())) {
 
             permissionType = "material";
 
         } else {
-
             throw new IllegalArgumentException(
                     "Invalid RFI category: " + rfiCategory
             );
@@ -2894,7 +2901,8 @@ public List<RfiListRfiCategoryBased> getRfiCategoryBasedList(
 
         List<Object[]> users =
                 rfiRepository.findRfiVerifyingEngineers(
-                        permissionType
+                        permissionType,
+                        contractId.trim()
                 );
 
         return users.stream()
@@ -3344,6 +3352,40 @@ public List<RfiListRfiCategoryBased> getRfiCategoryBasedList(
      }
 
      return result;
+ }
+ 
+ 
+ @Override
+ public List<UserDTO> getWorkInspectionRepresentatives(String contractId) {
+     return rfiRepository.findWorkInspectionRepresentatives(contractId)
+             .stream()
+             .map(row -> new UserDTO(
+                     row[0] != null ? row[0].toString() : null,
+                     row[1] != null ? row[1].toString() : null
+             ))
+             .toList();
+ }
+
+ @Override
+ public List<UserDTO> getMaterialInspectionRepresentatives(String contractId) {
+     return rfiRepository.findMaterialInspectionRepresentatives(contractId)
+             .stream()
+             .map(row -> new UserDTO(
+                     row[0] != null ? row[0].toString() : null,
+                     row[1] != null ? row[1].toString() : null
+             ))
+             .toList();
+ }
+
+ @Override
+ public List<UserDTO> getQualityOrSafetyInspectionRepresentatives(String contractId) {
+     return rfiRepository.findQualityOrSafetyInspectionRepresentatives(contractId)
+             .stream()
+             .map(row -> new UserDTO(
+                     row[0] != null ? row[0].toString() : null,
+                     row[1] != null ? row[1].toString() : null
+             ))
+             .toList();
  }
  
  

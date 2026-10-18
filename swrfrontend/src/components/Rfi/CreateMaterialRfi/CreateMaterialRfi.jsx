@@ -7,17 +7,11 @@ import api from "../../../api/axiosInstance";
 
 
 function getRepId(r) {
-    const id = r.userId ?? r.user_id ?? r.id ?? r.repId ?? r.rep_id ??
-        r.representativeId ?? r.representative_id ?? r.contractorRepresentativeId;
-    return id === undefined || id === null ? "" : String(id);
+    return r?.userId == null ? "" : String(r.userId);
 }
 
 function getRepName(r) {
-    return (
-        r.userName ?? r.user_name ?? r.name ?? r.repName ?? r.rep_name ??
-        r.representativeName ?? r.representative_name ?? r.contractorRepresentativeName ??
-        getRepId(r)
-    );
+    return r?.userName ?? getRepId(r);
 }
 
 function getEnclosureId(e) {
@@ -163,9 +157,8 @@ export default function CreateMaterialRfi() {
     const [projects, setProjects] = useState([]);
     const [contracts, setContracts] = useState([]);
     const [items, setItems] = useState([]);
-    const [contractorReps, setContractorReps] = useState([]);
-
-
+	const [materialReps, setMaterialReps] = useState([]);
+	
     const [materialOptions, setMaterialOptions] = useState([]);
     const [selectedMaterials, setSelectedMaterials] = useState([]);
     const [materialRows, setMaterialRows] = useState([]);
@@ -182,6 +175,8 @@ export default function CreateMaterialRfi() {
     const [locatingUser, setLocatingUser] = useState(false);
 	const [rfiIdentifier, setRfiIdentifier] = useState("");
 
+	
+	const [selectedContractId, setSelectedContractId] = useState("");
 
     const [form, setForm] = useState({
         project: "",
@@ -203,6 +198,10 @@ export default function CreateMaterialRfi() {
     const isUpdateAction = isEditMode && form.action === "Update";
     const isReassignAction = isEditMode && form.action === "Reassign";
     const isRescheduleAction = isEditMode && form.action === "Reschedule";
+	
+	useEffect(() => {
+	    setSelectedContractId(form.contract || "");
+	}, [form.contract]);
 
 
     const loadInitialData = () => {
@@ -321,14 +320,29 @@ export default function CreateMaterialRfi() {
     }, [selectedRfiDescriptions, rfiDescriptions]);
 
     // Contractor representatives, same endpoint/pattern as Work RFI.
-    useEffect(() => {
-        api.get(`${API_BASE_URL}/api/material-representatives`, { withCredentials: true })
-            .then(res => {
-                const list = Array.isArray(res.data) ? res.data : (res.data?.data || []);
-                setContractorReps(list);
-            })
-            .catch(() => setContractorReps([]));
-    }, []);
+
+	useEffect(() => {
+	    if (!selectedContractId) {
+	        setMaterialReps([]);
+	        return;
+	    }
+
+	    api.get(`${API_BASE_URL}/rfi/api/material-representatives`, {
+	        params: { contractId: selectedContractId },
+	        withCredentials: true
+	    })
+	        .then(res => {
+	            const list = Array.isArray(res.data)
+	                ? res.data
+	                : (res.data?.data || []);
+
+	            setMaterialReps(list);
+	        })
+	        .catch(error => {
+	            console.error("Failed to load material representatives:", error);
+	            setMaterialReps([]);
+	        });
+	}, [selectedContractId]);
 
     // RFI Description is scoped purely by category (all Material RFI
     // descriptions), independent of which material is selected -- fetched
@@ -874,16 +888,24 @@ export default function CreateMaterialRfi() {
 										</div>
 										
 										<div className="form-field">
-										    <label>Name of Contractor's Representative <span className={styles.required}>*</span></label>
+										    <label>
+										        Name of Contractor's Representative
+										        <span className={styles.required}>*</span>
+										    </label>
+
 										    <select
 										        name="contractorRepresentative"
 										        value={form.contractorRepresentative}
 										        onChange={handleChange}
-										        disabled={isEditMode && !isReassignAction}
+										        disabled={!form.contract || (isEditMode && !isReassignAction)}
 										    >
 										        <option value="">Select Representative...</option>
-										        {contractorReps.map((r, idx) => (
-										            <option key={getRepId(r) || `rep-${idx}`} value={getRepId(r)}>
+
+										        {materialReps.map((r, idx) => (
+										            <option
+										                key={getRepId(r) || `rep-${idx}`}
+										                value={getRepId(r)}
+										            >
 										                {getRepName(r)}
 										            </option>
 										        ))}

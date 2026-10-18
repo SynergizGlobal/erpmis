@@ -54,26 +54,7 @@ public class RfiUserController {
         return userRepository.findAll().stream()
             .map(user -> new UserDTO(user.getUserId(), user.getUserName()))
             .collect(Collectors.toList());
-    }
-	
-	@GetMapping("/work-representatives")
-	public ResponseEntity<List<User>> getWorkRepresentatives() {
-	    return ResponseEntity.ok(userService.getWorkInspectionRepresentatives());
-	}
-	
-	@GetMapping("/material-representatives")
-	public ResponseEntity<List<User>> getMaterialRepresentatives() {
-	    return ResponseEntity.ok(userService.getMaterialInspectionRepresentatives());
-	}
-	
-	
-	@GetMapping("/quality-safety-representatives")
-	public ResponseEntity<List<User>> getQualityOrSafetyRepresentatives() {
-	    return ResponseEntity.ok(userService.getQualityOrSafetyInspectionRepresentatives());
-	}
-	
-	
-	
+    }	
 	
 	
 	@GetMapping("/profile/{userId}")

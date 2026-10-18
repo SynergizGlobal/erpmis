@@ -24,18 +24,13 @@ function findByName(list, name, keys) {
 }
 
 function getRepId(r) {
-    const id = r.userId ?? r.user_id ?? r.id ?? r.repId ?? r.rep_id ??
-        r.representativeId ?? r.representative_id ?? r.contractorRepresentativeId;
-    return id === undefined || id === null ? "" : String(id);
+    return r?.userId == null ? "" : String(r.userId);
 }
 
 function getRepName(r) {
-    return (
-        r.userName ?? r.user_name ?? r.name ?? r.repName ?? r.rep_name ??
-        r.representativeName ?? r.representative_name ?? r.contractorRepresentativeName ??
-        getRepId(r)
-    );
+    return r?.userName ?? getRepId(r);
 }
+
 function getEnclosureId(e) {
     const id = e.id ?? e.enclosureId ?? e.enclosure_id ?? e.encloserId ?? e.encloser_id;
     return id === undefined || id === null ? "" : String(id);
@@ -252,7 +247,7 @@ export default function WorkRFI() {
     const [layerMin, setLayerMin] = useState(1);
     const [layerMax, setLayerMax] = useState(0);
     const [layerLoading, setLayerLoading] = useState(false);
-
+	const [selectedContractId, setSelectedContractId] = useState("");
     const [form, setForm] = useState({
         project: "",
         contract: "",
@@ -300,6 +295,11 @@ export default function WorkRFI() {
         if (ctx) hadContext.current = true;
         return ctx;
     });
+	
+	
+	useEffect(() => {
+	    setSelectedContractId(form.contract || "");
+	}, [form.contract]);
 
     const isSearchWork = norm(form.structureType) === SEARCH_WORK_LABEL;
     const showsAdditionalChainage = CHAINAGE_ADDITIONAL_STRUCTURE_TYPES.includes(norm(form.structureType));
@@ -356,23 +356,27 @@ export default function WorkRFI() {
 	}, [form.rfiRequired]);
 
 	useEffect(() => {
-	    loadInitialData();
+	    if (!selectedContractId) {
+	        setContractorReps([]);
+	        return;
+	    }
 
-	    api.get(`${API_BASE_URL}/api/work-representatives`, { withCredentials: true })
+	    api.get(`${API_BASE_URL}/rfi/api/work-representatives`, {
+	        params: { contractId: selectedContractId },
+	        withCredentials: true
+	    })
 	        .then(res => {
-	            const list = Array.isArray(res.data) ? res.data : (res.data?.data || []);
-	            if (list.length && !getRepId(list[0])) {
-	                console.warn(
-	                    "work-representatives response has no recognizable id field (checked userId, user_id, id, repId, representativeId...). Raw item:",
-	                    list[0]
-	                );
-	            }
+	            const list = Array.isArray(res.data)
+	                ? res.data
+	                : (res.data?.data || []);
+
 	            setContractorReps(list);
 	        })
-	        .catch(() => setContractorReps([]));
-
-
-	}, []);
+	        .catch(error => {
+	            console.error("Failed to load work representatives:", error);
+	            setContractorReps([]);
+	        });
+	}, [selectedContractId]);
 	
 	useEffect(() => {
 

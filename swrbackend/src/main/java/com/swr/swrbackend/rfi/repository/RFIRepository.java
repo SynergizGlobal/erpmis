@@ -6279,23 +6279,24 @@ List<QualitySafetyFilterDto> getRfiLogQualitySafetyFilter(
  Optional<RFI> findByIdAndRfiCategoryWithActivities(@Param("id") Long id, @Param("category") RfiCategory category);
  
  
- @Query(value = """
-	        SELECT
-	            u.user_id,
-	            u.user_name,
-	            d.department_name
-	        FROM user_permissions up
-	        LEFT JOIN "user" u
-	            ON up.user_id = u.user_id
-	        LEFT JOIN department d
-	            ON u.department_fk = d.department
-	        WHERE up.module_name = 'RFI'
-	          AND up.can_verify = true
-	          AND up.permission_type = :permissionType
-	        ORDER BY u.user_name
-	        """, nativeQuery = true)
+ @Query(value =
+	        "SELECT DISTINCT u.user_id, u.user_name, d.department_name " +
+	        "FROM user_permissions up " +
+	        "INNER JOIN \"user\" u " +
+	        "    ON u.user_id = up.user_id " +
+	        "LEFT JOIN department d " +
+	        "    ON d.department = u.department_fk " +
+	        "INNER JOIN contract_executive ce " +
+	        "    ON ce.executive_user_id_fk = u.user_id " +
+	        "WHERE up.module_name = 'RFI' " +
+	        "  AND up.can_verify = TRUE " +
+	        "  AND LOWER(up.permission_type) = LOWER(:permissionType) " +
+	        "  AND ce.contract_id_fk = :contractId " +
+	        "ORDER BY u.user_name",
+	        nativeQuery = true)
 	List<Object[]> findRfiVerifyingEngineers(
-	        @Param("permissionType") String permissionType
+	        @Param("permissionType") String permissionType,
+	        @Param("contractId") String contractId
 	);
 	
 
@@ -6452,6 +6453,54 @@ List<QualitySafetyFilterDto> getRfiLogQualitySafetyFilter(
 );
 
     
-    
+			@Query(value =
+			        "SELECT DISTINCT u.user_id, u.user_name " +
+			        "FROM user_permissions up " +
+			        "INNER JOIN \"user\" u " +
+			        "    ON u.user_id = up.user_id " +
+			        "INNER JOIN contract_executive ce " +
+			        "    ON ce.executive_user_id_fk = u.user_id " +
+			        "WHERE LOWER(up.permission_type) = 'work' " +
+			        "  AND up.can_inspect = TRUE " +
+			        "  AND ce.contract_id_fk = :contractId " +
+			        "ORDER BY u.user_name",
+			        nativeQuery = true)
+			List<Object[]> findWorkInspectionRepresentatives(
+			        @Param("contractId") String contractId
+			);
+
+
+			@Query(value =
+			        "SELECT DISTINCT u.user_id, u.user_name " +
+			        "FROM user_permissions up " +
+			        "INNER JOIN \"user\" u " +
+			        "    ON u.user_id = up.user_id " +
+			        "INNER JOIN contract_executive ce " +
+			        "    ON ce.executive_user_id_fk = u.user_id " +
+			        "WHERE LOWER(up.permission_type) = 'material' " +
+			        "  AND up.can_inspect = TRUE " +
+			        "  AND ce.contract_id_fk = :contractId " +
+			        "ORDER BY u.user_name",
+			        nativeQuery = true)
+			List<Object[]> findMaterialInspectionRepresentatives(
+			        @Param("contractId") String contractId
+			);
+
+
+			@Query(value =
+			        "SELECT DISTINCT u.user_id, u.user_name " +
+			        "FROM user_permissions up " +
+			        "INNER JOIN \"user\" u " +
+			        "    ON u.user_id = up.user_id " +
+			        "INNER JOIN contract_executive ce " +
+			        "    ON ce.executive_user_id_fk = u.user_id " +
+			        "WHERE LOWER(up.permission_type) = 'quality' " +
+			        "  AND up.can_inspect = TRUE " +
+			        "  AND ce.contract_id_fk = :contractId " +
+			        "ORDER BY u.user_name",
+			        nativeQuery = true)
+			List<Object[]> findQualityOrSafetyInspectionRepresentatives(
+			        @Param("contractId") String contractId
+			);
  
 }

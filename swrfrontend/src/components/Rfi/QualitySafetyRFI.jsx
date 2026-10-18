@@ -41,19 +41,12 @@ function resolveStructureId(structures, selectedLabel) {
     return realId !== undefined && realId !== null && realId !== "" ? String(realId) : null;
 }
 
-// Same tolerant contractor-rep field mapping as Work RFI.
 function getRepId(r) {
-    const id = r.userId ?? r.user_id ?? r.id ?? r.repId ?? r.rep_id ??
-        r.representativeId ?? r.representative_id ?? r.contractorRepresentativeId;
-    return id === undefined || id === null ? "" : String(id);
+    return r?.userId == null ? "" : String(r.userId);
 }
 
 function getRepName(r) {
-    return (
-        r.userName ?? r.user_name ?? r.name ?? r.repName ?? r.rep_name ??
-        r.representativeName ?? r.representative_name ?? r.contractorRepresentativeName ??
-        getRepId(r)
-    );
+    return r?.userName ?? getRepId(r);
 }
 
 
@@ -214,14 +207,8 @@ export default function QualitySafetyRFI() {
     const [contracts, setContracts] = useState([]);
     const [structureTypes, setStructureTypes] = useState([]);
     const [structures, setStructures] = useState([]);
-    const [contractorReps, setContractorReps] = useState([]);
-	
-
-    // RFI Description is literally two fixed options -- Quality or Safety --
-    // and picking one directly determines the RfiCategory this RFI is
-    // submitted under. Not fetched from any endpoint; the two values are
-    // hardcoded, same way Work RFI's Type of RFI options are hardcoded
-    // rather than fetched.
+	const [qualitySafetyReps, setQualitySafetyReps] = useState([]);
+	const [selectedContractId, setSelectedContractId] = useState("");
     const [selectedRfiDescriptions, setSelectedRfiDescriptions] = useState([]);
 	
 	const [rfiDescriptions, setRfiDescriptions] = useState([]);
@@ -251,6 +238,13 @@ export default function QualitySafetyRFI() {
     const isUpdateAction = isEditMode && form.action === "Update";
     const isReassignAction = isEditMode && form.action === "Reassign";
     const isRescheduleAction = isEditMode && form.action === "Reschedule";
+	
+	
+	
+	
+	useEffect(() => {
+	    setSelectedContractId(form.contract || "");
+	}, [form.contract]);
 
     const loadInitialData = () => {
         api.post(`${API_BASE_URL}/newActivitiesUpdate`, {}, { withCredentials: true })
@@ -265,16 +259,29 @@ export default function QualitySafetyRFI() {
             });
     };
 
-    useEffect(() => {
-        loadInitialData();
 
-        api.get(`${API_BASE_URL}/api/quality-safety-representatives`, { withCredentials: true })
-            .then(res => {
-                const list = Array.isArray(res.data) ? res.data : (res.data?.data || []);
-                setContractorReps(list);
-            })
-            .catch(() => setContractorReps([]));
-    }, []);
+	useEffect(() => {
+	    if (!selectedContractId) {
+	        setQualitySafetyReps([]);
+	        return;
+	    }
+
+	    api.get(`${API_BASE_URL}/rfi/api/quality-safety-representatives`, {
+	        params: { contractId: selectedContractId },
+	        withCredentials: true
+	    })
+	        .then(res => {
+	            const list = Array.isArray(res.data)
+	                ? res.data
+	                : (res.data?.data || []);
+
+	            setQualitySafetyReps(list);
+	        })
+	        .catch(error => {
+	            console.error("Failed to load quality/safety representatives:", error);
+	            setQualitySafetyReps([]);
+	        });
+	}, [selectedContractId]);
 
     // Contract list is scoped to the selected Project -- same cascading
     // pattern as Work RFI.
@@ -765,7 +772,7 @@ export default function QualitySafetyRFI() {
                             disabled={isEditMode && !isReassignAction}
                         >
                             <option value="">Select Representative...</option>
-                            {contractorReps.map((r, idx) => (
+                            {qualitySafetyReps.map((r, idx) => (
                                 <option key={getRepId(r) || `rep-${idx}`} value={getRepId(r)}>
                                     {getRepName(r)}
                                 </option>

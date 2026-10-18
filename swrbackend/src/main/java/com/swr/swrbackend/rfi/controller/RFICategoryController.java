@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,17 +18,19 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.swr.swrbackend.rfi.constants.RfiCategory;
 import com.swr.swrbackend.rfi.dto.RFI_DTO;
+import com.swr.swrbackend.rfi.dto.UserDTO;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.service.RFIService;
 
 import jakarta.servlet.http.HttpSession;
+import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping("/rfi/api")
+@RequiredArgsConstructor
 public class RFICategoryController {
 
-    @Autowired
-    private RFIService rfiService;
+    private final RFIService rfiService;
     
     
     @GetMapping("/can-create")
@@ -389,5 +390,35 @@ public class RFICategoryController {
             e.printStackTrace();
             return ResponseEntity.status(500).body("Error while updating Quality RFI: " + e.getMessage());
         }
+    }
+    
+
+    
+
+    @GetMapping("/work-representatives")
+    public ResponseEntity<List<UserDTO>> getWorkRepresentatives(
+            @RequestParam("contractId") String contractId) {
+
+        return ResponseEntity.ok(
+                rfiService.getWorkInspectionRepresentatives(contractId)
+        );
+    }
+
+    @GetMapping("/material-representatives")
+    public ResponseEntity<List<UserDTO>> getMaterialRepresentatives(
+            @RequestParam("contractId") String contractId) {
+
+        return ResponseEntity.ok(
+                rfiService.getMaterialInspectionRepresentatives(contractId)
+        );
+    }
+
+    @GetMapping("/quality-safety-representatives")
+    public ResponseEntity<List<UserDTO>> getQualityOrSafetyRepresentatives(
+            @RequestParam("contractId") String contractId) {
+
+        return ResponseEntity.ok(
+                rfiService.getQualityOrSafetyInspectionRepresentatives(contractId)
+        );
     }
 }

@@ -2085,174 +2085,164 @@ const handleNoRfiBulkSubmission = async () => {
 	    }
 	}, [selectedRfiForAssign]);
 	
-const fetchEngineersForRfiCategory = async (rfiCategory) => {
-
-    if (!rfiCategory) {
-        console.error("No rfiCategory provided to fetch engineers");
-        setEngineerOptions([]);
-        return;
-    }
-
-    try {
-
-        setIsFetchingEngineers(true);
-
-        const response = await fetch(
-            `${API_BASE_URL}/rfi/engineer-names?rfiCategory=${encodeURIComponent(
-                rfiCategory
-            )}`,
-            {
-                credentials: "include"
-            }
-        );
-
-        console.log(
-            "Response OK?",
-            response.ok,
-            "Status:",
-            response.status
-        );
-
-        const contentType =
-            response.headers.get("Content-Type");
-
-        const body =
-            contentType &&
-            contentType.includes("application/json")
-                ? await response.json()
-                : await response.text();
-
-        if (!response.ok) {
-
-            console.error("Backend error:", body);
-
-            throw new Error(
-                `Failed to fetch engineers for ${rfiCategory}`
-            );
-        }
-
-        console.log("Engineers:", body);
-
-        setEngineerOptions(
-            Array.isArray(body) ? body : []
-        );
-
-    } catch (err) {
-
-        console.error("Fetch error:", err);
-        setEngineerOptions([]);
-
-    } finally {
-
-        setIsFetchingEngineers(false);
-    }
-};
-	
+		const fetchEngineersForRfiCategory = async (
+		    rfiCategory,
+		    contractId
+		) => {
+		    if (!rfiCategory || !contractId) {
+		        console.error("RFI category or contract ID is missing");
+		
+		        setEngineerOptions([]);
+		        return;
+		    }
+		
+		    try {
+		        setIsFetchingEngineers(true);
+		
+		        const params = new URLSearchParams({
+		            rfiCategory,
+		            contractId: String(contractId)
+		        });
+		
+		        const response = await fetch(
+		            `${API_BASE_URL}/rfi/engineer-names?${params.toString()}`,
+		            {
+		                credentials: "include"
+		            }
+		        );
+		
+		        const contentType = response.headers.get("Content-Type");
+		
+		        const body =
+		            contentType && contentType.includes("application/json")
+		                ? await response.json()
+		                : await response.text();
+		
+		        if (!response.ok) {
+		            console.error("Backend error:", body);
+		
+		            throw new Error(
+		                `Failed to fetch engineers for ${rfiCategory}`
+		            );
+		        }
+		
+		        setEngineerOptions(
+		            Array.isArray(body) ? body : []
+		        );
+		
+		    } catch (err) {
+		        console.error("Fetch engineers error:", err);
+		        setEngineerOptions([]);
+		
+		    } finally {
+		        setIsFetchingEngineers(false);
+		    }
+		};
 	
 	
 
-const openSendValidationPopup = async (rfi) => {
-		setSelectedRfiForValidation(rfi);
-		setSelectedValidator(null);
-		setValidationOptions([]);
-		setShowValidationPopup(true);
-
-		const contractId =
-			rfi?.contractId ??
-			rfi?.contract_id ??
-			rfi?.contractFk ??
-			rfi?.contractIdFk ??
-			rfi?.contract?.contractId ??
-			formState.contractId;
-
-		if (!contractId) {
-			alert("Contract ID is missing for this RFI. Check the RFI details API response or select a contract filter.");
-			setShowValidationPopup(false);
-			return;
-		}
-		if (!rfi?.rfiCategory || !rfi?.id) {
-			alert("RFI category or RFI ID is missing.");
-			setShowValidationPopup(false);
-			return;
-		}
-
-		try {
-			setIsFetchingValidators(true);
-			const params = new URLSearchParams({
-				contractId: String(contractId),
-				rfiCategory: String(rfi.rfiCategory),
-				rfiId: String(rfi.id)
-			});
-			const response = await fetch(
-				`${API_BASE_URL}/api/validation/get-validators-list?${params.toString()}`,
-				{ method: "GET", credentials: "include" }
-			);
-			const contentType = response.headers.get("Content-Type") || "";
-			const result = contentType.includes("application/json")
-				? await response.json()
-				: await response.text();
-			if (!response.ok) {
-				throw new Error(typeof result === "string" ? result : result?.message || "Failed to load validators.");
-			}
-			setValidationOptions(Array.isArray(result) ? result : []);
-			if (!Array.isArray(result) || result.length === 0) alert("No validators are available for this RFI.");
-		} catch (error) {
-			console.error("Failed to fetch validators:", error);
-			alert(error?.message || "Failed to load validators.");
-			setShowValidationPopup(false);
-		} finally {
-			setIsFetchingValidators(false);
-		}
-	};
-
-	const handleSendForValidation = async () => {
-		if (isSending) return;
-		if (!selectedRfiForValidation?.id) return alert("Please select an RFI.");
-		if (!selectedValidator?.userId || !selectedValidator?.validateType) return alert("Please select a validator and validation type.");
-
-		try {
-			setIsSending(true);
-			const params = new URLSearchParams({
-				sentToUserId: String(selectedValidator.userId),
-				sentToUserName: String(selectedValidator.userName || ""),
-				validationType: String(selectedValidator.validateType)
-			});
-			const response = await fetch(
-				`${API_BASE_URL}/api/validation/send-for-validation/${selectedRfiForValidation.id}?${params.toString()}`,
-				{ method: "POST", credentials: "include" }
-			);
-			const message = await response.text();
-			if (!response.ok) throw new Error(message || "Failed to send RFI for validation.");
-
-			alert(message || "RFI sent for validation successfully.");
-			setShowValidationPopup(false);
-			setSelectedValidator(null);
-			setSelectedRfiForValidation(null);
-			await fetchRfiDetails();
-			navigate('/rfi/validation');
-		} catch (error) {
-			console.error("Send for validation failed:", error);
-			alert(error?.message || "Something went wrong while sending RFI for validation.");
-		} finally {
-			setIsSending(false);
-		}
-	};
-
-	const handleSelectPerson = (e) => {
-
-    const userId = e.target.value;
-
-    if (!userId) {
-        setSelectedPerson(null);
-        return;
-    }
-
-    const person = engineerOptions.find(
-        item => String(item.userId) === String(userId)
-    );
-
-    setSelectedPerson(person || null);
-};
+		const openSendValidationPopup = async (rfi) => {
+				setSelectedRfiForValidation(rfi);
+				setSelectedValidator(null);
+				setValidationOptions([]);
+				setShowValidationPopup(true);
+		
+				const contractId =
+					rfi?.contractId ??
+					rfi?.contract_id ??
+					rfi?.contractFk ??
+					rfi?.contractIdFk ??
+					rfi?.contract?.contractId ??
+					formState.contractId;
+		
+				if (!contractId) {
+					alert("Contract ID is missing for this RFI. Check the RFI details API response or select a contract filter.");
+					setShowValidationPopup(false);
+					return;
+				}
+				if (!rfi?.rfiCategory || !rfi?.id) {
+					alert("RFI category or RFI ID is missing.");
+					setShowValidationPopup(false);
+					return;
+				}
+		
+				try {
+					setIsFetchingValidators(true);
+					const params = new URLSearchParams({
+						contractId: String(contractId),
+						rfiCategory: String(rfi.rfiCategory),
+						rfiId: String(rfi.id)
+					});
+					const response = await fetch(
+						`${API_BASE_URL}/api/validation/get-validators-list?${params.toString()}`,
+						{ method: "GET", credentials: "include" }
+					);
+					const contentType = response.headers.get("Content-Type") || "";
+					const result = contentType.includes("application/json")
+						? await response.json()
+						: await response.text();
+					if (!response.ok) {
+						throw new Error(typeof result === "string" ? result : result?.message || "Failed to load validators.");
+					}
+					setValidationOptions(Array.isArray(result) ? result : []);
+					if (!Array.isArray(result) || result.length === 0) alert("No validators are available for this RFI.");
+				} catch (error) {
+					console.error("Failed to fetch validators:", error);
+					alert(error?.message || "Failed to load validators.");
+					setShowValidationPopup(false);
+				} finally {
+					setIsFetchingValidators(false);
+				}
+			};
+		
+			const handleSendForValidation = async () => {
+				if (isSending) return;
+				if (!selectedRfiForValidation?.id) return alert("Please select an RFI.");
+				if (!selectedValidator?.userId || !selectedValidator?.validateType) return alert("Please select a validator and validation type.");
+		
+				try {
+					setIsSending(true);
+					const params = new URLSearchParams({
+						sentToUserId: String(selectedValidator.userId),
+						sentToUserName: String(selectedValidator.userName || ""),
+						validationType: String(selectedValidator.validateType)
+					});
+					const response = await fetch(
+						`${API_BASE_URL}/api/validation/send-for-validation/${selectedRfiForValidation.id}?${params.toString()}`,
+						{ method: "POST", credentials: "include" }
+					);
+					const message = await response.text();
+					if (!response.ok) throw new Error(message || "Failed to send RFI for validation.");
+		
+					alert(message || "RFI sent for validation successfully.");
+					setShowValidationPopup(false);
+					setSelectedValidator(null);
+					setSelectedRfiForValidation(null);
+					await fetchRfiDetails();
+					navigate('/rfi/validation');
+				} catch (error) {
+					console.error("Send for validation failed:", error);
+					alert(error?.message || "Something went wrong while sending RFI for validation.");
+				} finally {
+					setIsSending(false);
+				}
+			};
+		
+			const handleSelectPerson = (e) => {
+		
+		    const userId = e.target.value;
+		
+		    if (!userId) {
+		        setSelectedPerson(null);
+		        return;
+		    }
+		
+		    const person = engineerOptions.find(
+		        item => String(item.userId) === String(userId)
+		    );
+		
+		    setSelectedPerson(person || null);
+		};
 	
 	
 
@@ -2664,22 +2654,26 @@ const openSendValidationPopup = async (rfi) => {
 										</button>
 									)}
 
-								{accessToAssignExecutive  &&
-									changeExecutiveAllowedStatuses.includes(row.original.status) && (
-										<div>
-											<button
-												onClick={() => {
-													setSelectedRfiForAssign(row.original);
-													setShowAssignPopup(true);
-													fetchEngineersForRfiCategory(row.original.rfiCategory);
-												}}
-											>
-												{assignedPersons[row.original.id]
-													? "Change Executive"
-													: "Assign Executive"}
-											</button>
-										</div>
-									)}
+									{accessToAssignExecutive &&
+									    changeExecutiveAllowedStatuses.includes(row.original.status) && (
+									        <div>
+									            <button
+									                onClick={() => {
+									                    setSelectedRfiForAssign(row.original);
+									                    setShowAssignPopup(true);
+
+									                    fetchEngineersForRfiCategory(
+									                        row.original.rfiCategory,
+									                        row.original.contractId
+									                    );
+									                }}
+									            >
+									                {assignedPersons[row.original.id]
+									                    ? "Change Executive"
+									                    : "Assign Executive"}
+									            </button>
+									        </div>
+									    )}
 
 
 

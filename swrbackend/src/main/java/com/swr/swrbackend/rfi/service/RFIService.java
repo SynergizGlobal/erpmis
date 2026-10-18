@@ -29,6 +29,7 @@ import com.swr.swrbackend.rfi.dto.RfiListRfiCategoryBased;
 import com.swr.swrbackend.rfi.dto.RfiMenuAccessDto;
 import com.swr.swrbackend.rfi.dto.StructureFilterDto;
 import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
+import com.swr.swrbackend.rfi.dto.UserDTO;
 import com.swr.swrbackend.rfi.entity.RFI;
 
 public interface RFIService {
@@ -185,8 +186,16 @@ public interface RFIService {
 
 	Map<String, Object> getScopeForChainageActivity(String structureType, String chainageFrom, String chainageTo, Integer layer);
     
-	List<EngineerUserDTO> getEngineersForRfiCategory(String rfiCategory);
-
+	List<EngineerUserDTO> getEngineersForRfiCategory(
+	        String rfiCategory,
+	        String contractId
+	);
 	BulkSubmissionResult processBulkSubmission(String Submitter);
+	
+	List<UserDTO> getWorkInspectionRepresentatives(String contractId);
+
+	List<UserDTO> getMaterialInspectionRepresentatives(String contractId);
+
+	List<UserDTO> getQualityOrSafetyInspectionRepresentatives(String contractId);
 
 }

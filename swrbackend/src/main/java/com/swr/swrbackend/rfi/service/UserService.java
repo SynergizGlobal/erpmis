@@ -21,10 +21,4 @@ public interface UserService {
 	 
 	 public Optional<User> findById(String userId);
 
-	 List<User> getWorkInspectionRepresentatives();
-
-	 List<User> getMaterialInspectionRepresentatives();
-
-	 List<User> getQualityOrSafetyInspectionRepresentatives();
-
 }
