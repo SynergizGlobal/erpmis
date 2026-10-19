@@ -1336,11 +1336,19 @@ const validateActivityMeasurements = () => {
                 alert(measurementError);
                 return;
             }
-            const unresolvedIdRow = activityRows.find(row => !/^\\d+$/.test(String(row.id)));
-            if (unresolvedIdRow) {
-                alert(`Still loading activity details for "${unresolvedIdRow.activity}" -- please wait a moment and try again.`);
-                return;
-            }
+			const unresolvedIdRow = activityRows.find(
+			    row => !/^\d+$/.test(String(row.id))
+			);
+
+			if (unresolvedIdRow) {
+			    console.error("Invalid activity ID:", unresolvedIdRow);
+
+			    alert(
+			        `Activity ID is not resolved for "${unresolvedIdRow.activity}". ` +
+			        "Please reload the activity selection and try again."
+			    );
+			    return;
+			}
             if (!form.rfiRequired) {
                 alert("Please select whether RFI is Required.");
                 return;
