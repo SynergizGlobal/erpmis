@@ -9,1056 +9,1058 @@ import { MdOutlineDeleteSweep } from 'react-icons/md';
 import styles from "./LandAcquisitionProcessForm.module.css";
 
 export default function LandAcquisitionProcessForm() {
-  const { id } = useParams();
-  const isEditMode = !!id;
-  const navigate = useNavigate();
+	const { id } = useParams();
+	const isEditMode = !!id;
+	const navigate = useNavigate();
 
-  // popup state
-  const [activeLandPopup, setActiveLandPopup] = useState(null);
-  // { sectionIndex: 0, type: "PRIVATE" | "GOVT" | "FOREST" }
+	// popup state
+	const [activeLandPopup, setActiveLandPopup] = useState(null);
+	// { sectionIndex: 0, type: "PRIVATE" | "GOVT" | "FOREST" }
 
-  // per-section land data stored as arrays of objects
-  const [sectionLandData, setSectionLandData] = useState({});
-  // key: `${sectionIndex}_${type}`, value: array of row objects
+	// per-section land data stored as arrays of objects
+	const [sectionLandData, setSectionLandData] = useState({});
+	// key: `${sectionIndex}_${type}`, value: array of row objects
 
-  const [projects, setProjects] = useState([]);
-  const [laId, setLaId] = useState("");
+	const [projects, setProjects] = useState([]);
+	const [laId, setLaId] = useState("");
 
-  const {
-    register,
-    handleSubmit,
-    control,
-    setValue,
-    reset,
-    watch,
-    formState: { errors, isSubmitting }
-  } = useForm({
-    defaultValues: {
-      sections: [{ section: "", tdc: "", length: "", stationStart: "", stationEnd: "" }],
-    },
-  });
+	const {
+		register,
+		handleSubmit,
+		control,
+		setValue,
+		reset,
+		watch,
+		formState: { errors, isSubmitting }
+	} = useForm({
+		defaultValues: {
+			sections: [{ section: "", tdc: "", length: "", stationStart: "", stationEnd: "" }],
+		},
+	});
 
-  const sectionArr = useFieldArray({ control, name: "sections" });
+	const sectionArr = useFieldArray({ control, name: "sections" });
 
-  useEffect(() => { loadProjects(); }, []);
+	useEffect(() => { loadProjects(); }, []);
 
-  const loadProjects = async () => {
-    const res = await api.get(`${API_BASE_URL}/land-acquisition/land-acquisition-process`);
-    setProjects(
-      res.data.projectsList.map((p) => ({
-        value: p.project_id,
-        label: `${p.project_id} - ${p.project_name}`,
-      }))
-    );
-  };
-  
-  // Indian Railway Act stages
-  const IRA_STAGES = [
-    { stage: "20A", df: "issuance20a", sf: "status20a", rf: "remarks20a" },
-    { stage: "20B", df: "issuance20b", sf: "status20b", rf: "remarks20b" },
-    { stage: "20C", df: "issuance20c", sf: "status20c", rf: "remarks20c" },
-    { stage: "20D", df: "issuance20d", sf: "status20d", rf: "remarks20d" },
-    { stage: "20E", df: "issuance20e", sf: "status20e", rf: "remarks20e" },
-    { stage: "20F", df: "issuance20f", sf: "status20f", rf: "remarks20f" },
-    { stage: "20H", df: "issuance20h", sf: "status20h", rf: "remarks20h" },
-  ];
+	const loadProjects = async () => {
+		const res = await api.get(`${API_BASE_URL}/land-acquisition/land-acquisition-process`);
+		setProjects(
+			res.data.projectsList.map((p) => ({
+				value: p.project_id,
+				label: `${p.project_id} - ${p.project_name}`,
+			}))
+		);
+	};
 
-  // RFCTLARR Act, 2013 stages
-  const RFCTLARR_STAGES = [
-    { stage: "11", df: "stage11Date", sf: "stage11Status", rf: "stage11Remarks" },
-    { stage: "15", df: "stage15Date", sf: "stage15Status", rf: "stage15Remarks" },
-    { stage: "19", df: "stage19Date", sf: "stage19Status", rf: "stage19Remarks" },
-    { stage: "21", df: "stage21Date", sf: "stage21Status", rf: "stage21Remarks" },
-    { stage: "23", df: "stage23Date", sf: "stage23Status", rf: "stage23Remarks" },
-    { stage: "25", df: "stage25Date", sf: "stage25Status", rf: "stage25Remarks" },
-  ];
-  
-  const [stageStatusOptions, setStageStatusOptions] = useState([]);
+	// Indian Railway Act stages
+	const IRA_STAGES = [
+		{ stage: "20A", df: "issuance20a", sf: "status20a", rf: "remarks20a" },
+		{ stage: "20B", df: "issuance20b", sf: "status20b", rf: "remarks20b" },
+		{ stage: "20C", df: "issuance20c", sf: "status20c", rf: "remarks20c" },
+		{ stage: "20D", df: "issuance20d", sf: "status20d", rf: "remarks20d" },
+		{ stage: "20E", df: "issuance20e", sf: "status20e", rf: "remarks20e" },
+		{ stage: "20F", df: "issuance20f", sf: "status20f", rf: "remarks20f" },
+		{ stage: "20H", df: "issuance20h", sf: "status20h", rf: "remarks20h" },
+	];
 
-  useEffect(() => {
-    const fetchStageStatusList = async () => {
-      try {
-        const res = await api.get(
-          `${API_BASE_URL}/land-acquisition/form/ajax/getStatusList`,
-          { withCredentials: true }
-        );
-        const options = (res.data || [])
-          .filter(s => s.status)
-          .map(s => ({ value: s.status, label: s.status }));
-        setStageStatusOptions(options);
-      } catch (err) {
-        console.error("Stage status list error:", err);
-      }
-    };
-    fetchStageStatusList();
-  }, []);
+	// RFCTLARR Act, 2013 stages
+	const RFCTLARR_STAGES = [
+		{ stage: "11", df: "stage11Date", sf: "stage11Status", rf: "stage11Remarks" },
+		{ stage: "15", df: "stage15Date", sf: "stage15Status", rf: "stage15Remarks" },
+		{ stage: "19", df: "stage19Date", sf: "stage19Status", rf: "stage19Remarks" },
+		{ stage: "21", df: "stage21Date", sf: "stage21Status", rf: "stage21Remarks" },
+		{ stage: "23", df: "stage23Date", sf: "stage23Status", rf: "stage23Remarks" },
+		{ stage: "25", df: "stage25Date", sf: "stage25Status", rf: "stage25Remarks" },
+	];
 
-  const loadedIdRef = useRef(null);
+	const [stageStatusOptions, setStageStatusOptions] = useState([]);
 
-  useEffect(() => {
-    if (projects.length && id && loadedIdRef.current !== id) {
-      loadedIdRef.current = id;
-      loadEdit();
-    }
-  }, [projects, id]);
-  
-  const loadEdit = async () => {
-    if (!id) return;
-	console.log("loadEdit() called at", new Date().toISOString()); // ← ADD THIS
-    try {
-      const res = await api.get(
-        `${API_BASE_URL}/land-acquisition/get-land-acquisition-process/${id}`
-      );
-      const data = res.data.LADetails;
-      setLaId(data?.lapId || "");
+	useEffect(() => {
+		const fetchStageStatusList = async () => {
+			try {
+				const res = await api.get(
+					`${API_BASE_URL}/land-acquisition/form/ajax/getStatusList`,
+					{ withCredentials: true }
+				);
+				const options = (res.data || [])
+					.filter(s => s.status)
+					.map(s => ({ value: s.status, label: s.status }));
+				setStageStatusOptions(options);
+			} catch (err) {
+				console.error("Stage status list error:", err);
+			}
+		};
+		fetchStageStatusList();
+	}, []);
 
-      // Rebuild unique sections from all land types
-      const allLands = [
-        ...(data.privateLands || []).map(l => ({ ...l, _type: "PRIVATE" })),
-        ...(data.governmentLands || []).map(l => ({ ...l, _type: "GOVT" })),
-        ...(data.forestLands || []).map(l => ({ ...l, _type: "FOREST" })),
-      ];
+	const loadedIdRef = useRef(null);
 
-      const sectionMap = {};
-      allLands.forEach(l => {
-        const key = l.section || "";
-        if (!sectionMap[key]) {
-          sectionMap[key] = {
-            section: l.section || "",
-            tdc: l.sectionTdc || "",
-            length: l.sectionLengthKm || "",
-            stationStart: l.stationStart || "",
-            stationEnd: l.stationEnd || "",
-			fromProject: true,
-          };
-        }
-      });
+	useEffect(() => {
+		if (projects.length && id && loadedIdRef.current !== id) {
+			loadedIdRef.current = id;
+			loadEdit();
+		}
+	}, [projects, id]);
 
-      const builtSections = Object.values(sectionMap);
+	const loadEdit = async () => {
+		if (!id) return;
+		console.log("loadEdit() called at", new Date().toISOString()); // ← ADD THIS
+		try {
+			const res = await api.get(
+				`${API_BASE_URL}/land-acquisition/get-land-acquisition-process/${id}`
+			);
+			const data = res.data.LADetails;
+			setLaId(data?.lapId || "");
 
-      // Rebuild sectionLandData keyed by section index + type
-      const landMap = {};
-      builtSections.forEach((sec, i) => {
-        landMap[`${i}_PRIVATE`] = (data.privateLands || [])
-          .filter(l => (l.section || "") === (sec.section || ""));
-        landMap[`${i}_GOVT`] = (data.governmentLands || [])
-          .filter(l => (l.section || "") === (sec.section || ""));
-        landMap[`${i}_FOREST`] = (data.forestLands || [])
-          .filter(l => (l.section || "") === (sec.section || ""));
-      });
+			// Rebuild unique sections from all land types
+			const allLands = [
+				...(data.privateLands || []).map(l => ({ ...l, _type: "PRIVATE" })),
+				...(data.governmentLands || []).map(l => ({ ...l, _type: "GOVT" })),
+				...(data.forestLands || []).map(l => ({ ...l, _type: "FOREST" })),
+			];
 
-      setSectionLandData(landMap);
+			const sectionMap = {};
+			allLands.forEach(l => {
+				const key = l.section || "";
+				if (!sectionMap[key]) {
+					sectionMap[key] = {
+						section: l.section || "",
+						tdc: l.sectionTdc || "",
+						length: l.sectionLengthKm || "",
+						stationStart: l.stationStart || "",
+						stationEnd: l.stationEnd || "",
+						fromProject: true,
+					};
+				}
+			});
 
-	  reset({
-	    ...data,
-	    project: projects.find(p => p.value === data.projectId),
-	    sections: builtSections.length > 0
-	      ? builtSections
-	      : [{ section: "", tdc: "", length: "", stationStart: "", stationEnd: "" }],
-	  });
-	  console.log("builtSections:", builtSections);
-	  console.log("sectionMap:", sectionMap);
+			const builtSections = Object.values(sectionMap);
 
-    } catch (err) {
-      console.error("API Error:", err);
-    }
-  };
-  useEffect(() => {
-    if (projects.length && id) loadEdit();
-  }, [id, projects.length]);
+			// Rebuild sectionLandData keyed by section index + type
+			const landMap = {};
+			builtSections.forEach((sec, i) => {
+				landMap[`${i}_PRIVATE`] = (data.privateLands || [])
+					.filter(l => (l.section || "") === (sec.section || ""));
+				landMap[`${i}_GOVT`] = (data.governmentLands || [])
+					.filter(l => (l.section || "") === (sec.section || ""));
+				landMap[`${i}_FOREST`] = (data.forestLands || [])
+					.filter(l => (l.section || "") === (sec.section || ""));
+			});
 
-  const handleProjectChange = async (selected) => {
-    if (!selected?.value) return;
-    try {
-      const res = await api.get(
-        `${API_BASE_URL}/land-acquisition/ajax/check-project-exists`,
-        { params: { projectId: selected.value } }
-      );
-      if (res.data === true || res.data === "true") {
-        alert("Record already exists for this project");
-        setValue("project", null);
-        return;
-      }
+			setSectionLandData(landMap);
 
-      if (!isEditMode) {
-        setSectionLandData({});         
-        await loadBlockSections(selected.value);
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
+			reset({
+				...data,
+				project: projects.find(p => p.value === data.projectId),
+				sections: builtSections.length > 0
+					? builtSections
+					: [{ section: "", tdc: "", length: "", stationStart: "", stationEnd: "" }],
+			});
+			console.log("builtSections:", builtSections);
+			console.log("sectionMap:", sectionMap);
 
-  // returns true if sections table is still at its untouched default state
-  const isSectionsDefault = () => {
-    const current = watch("sections") || [];
-    if (current.length !== 1) return false;
-    const row = current[0];
-    return (
-      !row.section && !row.tdc && !row.length &&
-      !row.stationStart && !row.stationEnd
-    );
-  };
+		} catch (err) {
+			console.error("API Error:", err);
+		}
+	};
+	useEffect(() => {
+		if (projects.length && id) loadEdit();
+	}, [id, projects.length]);
+
+	const handleProjectChange = async (selected) => {
+		if (!selected?.value) return;
+		try {
+			const res = await api.get(
+				`${API_BASE_URL}/land-acquisition/ajax/check-project-exists`,
+				{ params: { projectId: selected.value } }
+			);
+			if (res.data === true || res.data === "true") {
+				alert("Record already exists for this project");
+				setValue("project", null);
+				return;
+			}
+
+			if (!isEditMode) {
+				setSectionLandData({});
+				await loadBlockSections(selected.value);
+			}
+		} catch (err) {
+			console.error(err);
+		}
+	};
+
+	// returns true if sections table is still at its untouched default state
+	const isSectionsDefault = () => {
+		const current = watch("sections") || [];
+		if (current.length !== 1) return false;
+		const row = current[0];
+		return (
+			!row.section && !row.tdc && !row.length &&
+			!row.stationStart && !row.stationEnd
+		);
+	};
 
 
-  const loadBlockSections = async (projectId) => {
-    try {
-      const res = await api.get(
-        `${API_BASE_URL}/land-acquisition/get-block-sections/${projectId}`
-      );
-      const blockSections = res.data?.blockSections || [];
+	const loadBlockSections = async (projectId) => {
+		try {
+			const res = await api.get(
+				`${API_BASE_URL}/land-acquisition/get-block-sections/${projectId}`
+			);
+			const blockSections = res.data?.blockSections || [];
 
-      if (blockSections.length > 0) {
-        const mapped = blockSections.map((bs) => ({
-          section: bs.section || "",
-          tdc: bs.tdc || "",
-          length: "",
-          stationStart: bs.from_chainage ?? "",
-          stationEnd: bs.to_chainage ?? "",
-          fromProject: true,   // ← new flag, needed for issue 2 below
-        }));
-        sectionArr.replace(mapped);
-      } else {
-        sectionArr.replace([
-          { section: "", tdc: "", length: "", stationStart: "", stationEnd: "", fromProject: false }
-        ]);
-      }
-    } catch (err) {
-      console.error("Error loading block sections:", err);
-    }
-  };
+			if (blockSections.length > 0) {
+				const mapped = blockSections.map((bs) => ({
+					section: bs.section || "",
+					tdc: bs.tdc || "",
+					length: "",
+					stationStart: bs.from_chainage ?? "",
+					stationEnd: bs.to_chainage ?? "",
+					fromProject: true,   // ← new flag, needed for issue 2 below
+				}));
+				sectionArr.replace(mapped);
+			} else {
+				sectionArr.replace([
+					{ section: "", tdc: "", length: "", stationStart: "", stationEnd: "", fromProject: false }
+				]);
+			}
+		} catch (err) {
+			console.error("Error loading block sections:", err);
+		}
+	};
 
-  // get land rows for a section+type
-  const getLandRows = (sectionIndex, type) => {
-    const key = `${sectionIndex}_${type}`;
-    return sectionLandData[key] || [];
-  };
+	// get land rows for a section+type
+	const getLandRows = (sectionIndex, type) => {
+		const key = `${sectionIndex}_${type}`;
+		return sectionLandData[key] || [];
+	};
 
-  // update land rows for a section+type
-  const setLandRows = (sectionIndex, type, rows) => {
-    const key = `${sectionIndex}_${type}`;
-    setSectionLandData(prev => ({ ...prev, [key]: rows }));
-  };
+	// update land rows for a section+type
+	const setLandRows = (sectionIndex, type, rows) => {
+		const key = `${sectionIndex}_${type}`;
+		setSectionLandData(prev => ({ ...prev, [key]: rows }));
+	};
 
-  const addLandRow = (sectionIndex, type) => {
-    const rows = getLandRows(sectionIndex, type);
-    setLandRows(sectionIndex, type, [...rows, {}]);
-  };
+	const addLandRow = (sectionIndex, type) => {
+		const rows = getLandRows(sectionIndex, type);
+		setLandRows(sectionIndex, type, [...rows, {}]);
+	};
 
-  const removeLandRow = (sectionIndex, type, rowIndex) => {
-    const rows = getLandRows(sectionIndex, type);
-    setLandRows(sectionIndex, type, rows.filter((_, i) => i !== rowIndex));
-  };
+	const removeLandRow = (sectionIndex, type, rowIndex) => {
+		const rows = getLandRows(sectionIndex, type);
+		setLandRows(sectionIndex, type, rows.filter((_, i) => i !== rowIndex));
+	};
 
-  const updateLandRow = (sectionIndex, type, rowIndex, field, value) => {
-    const rows = getLandRows(sectionIndex, type);
-    const updated = rows.map((r, i) => i === rowIndex ? { ...r, [field]: value } : r);
-    setLandRows(sectionIndex, type, updated);
-  };
+	const updateLandRow = (sectionIndex, type, rowIndex, field, value) => {
+		const rows = getLandRows(sectionIndex, type);
+		const updated = rows.map((r, i) => i === rowIndex ? { ...r, [field]: value } : r);
+		setLandRows(sectionIndex, type, updated);
+	};
 
-  const onSubmit = async (data) => {
-    // collect all land data
-    const allPrivate = [], allGovt = [], allForest = [];
-    (data.sections || []).forEach((sec, i) => {
-      const sectionInfo = {
-        section: sec.section,
-        sectionTdc: sec.tdc,
-        sectionLengthKm: sec.length,
-        stationStart: sec.stationStart,
-        stationEnd: sec.stationEnd,
-      };
-	  getLandRows(i, "PRIVATE").forEach(r => {
-	    const { _showDetails, ...cleanRow } = r;
-	    // only push if at least one field has data
-	    const hasData = Object.values(cleanRow).some(v => v !== null && v !== "" && v !== undefined);
-	    if (hasData) allPrivate.push({ ...cleanRow, ...sectionInfo });
-	  });
+	const onSubmit = async (data) => {
+		// collect all land data
+		const allPrivate = [], allGovt = [], allForest = [];
+		(data.sections || []).forEach((sec, i) => {
+			const sectionInfo = {
+				section: sec.section,
+				sectionTdc: sec.tdc,
+				sectionLengthKm: sec.length,
+				stationStart: sec.stationStart,
+				stationEnd: sec.stationEnd,
+			};
+			getLandRows(i, "PRIVATE").forEach(r => {
+				const { _showDetails, ...cleanRow } = r;
+				// only push if at least one field has data
+				const hasData = Object.values(cleanRow).some(v => v !== null && v !== "" && v !== undefined);
+				if (hasData) allPrivate.push({ ...cleanRow, ...sectionInfo });
+			});
 
-	  getLandRows(i, "GOVT").forEach(r => {
-	    const { _showDetails, ...cleanRow } = r;
-	    const hasData = Object.values(cleanRow).some(v => v !== null && v !== "" && v !== undefined);
-	    if (hasData) allGovt.push({ ...cleanRow, ...sectionInfo });
-	  });
+			getLandRows(i, "GOVT").forEach(r => {
+				const { _showDetails, ...cleanRow } = r;
+				const hasData = Object.values(cleanRow).some(v => v !== null && v !== "" && v !== undefined);
+				if (hasData) allGovt.push({ ...cleanRow, ...sectionInfo });
+			});
 
-	  getLandRows(i, "FOREST").forEach(r => {
-	    const { _showDetails, ...cleanRow } = r;
-	    const hasData = Object.values(cleanRow).some(v => v !== null && v !== "" && v !== undefined);
-	    if (hasData) allForest.push({ ...cleanRow, ...sectionInfo });
-	  });
-    });
+			getLandRows(i, "FOREST").forEach(r => {
+				const { _showDetails, ...cleanRow } = r;
+				const hasData = Object.values(cleanRow).some(v => v !== null && v !== "" && v !== undefined);
+				if (hasData) allForest.push({ ...cleanRow, ...sectionInfo });
+			});
+		});
 
-    if (!allPrivate.length && !allGovt.length && !allForest.length) {
-      alert("Enter at least one land record");
-      return;
-    }
+		if (!allPrivate.length && !allGovt.length && !allForest.length) {
+			alert("Enter at least one land record");
+			return;
+		}
 
-    const formData = new FormData();
-    formData.append("projectId", data.project?.value);
-    formData.append("submissionOfProposalToGM", data.submissionOfProposalToGM || "");
-    formData.append("approvalOfGM", data.approvalOfGM || "");
-    formData.append("draftLetterToConForApprovalRP", data.draftLetterToConForApprovalRP || "");
-    formData.append("dateOfApprovalOfConstructionRP", data.dateOfApprovalOfConstructionRP || "");
-    formData.append("dateOfUploadingOfGazetteNotificationRP", data.dateOfUploadingOfGazetteNotificationRP || "");
-    formData.append("publicationInGazetteRP", data.publicationInGazetteRP || "");
-    formData.append("privateLandsJson", JSON.stringify(allPrivate));
-    formData.append("governmentLandsJson", JSON.stringify(allGovt));
-    formData.append("forestLandsJson", JSON.stringify(allForest));
+		const formData = new FormData();
+		formData.append("projectId", data.project?.value);
+		formData.append("submissionOfProposalToGM", data.submissionOfProposalToGM || "");
+		formData.append("approvalOfGM", data.approvalOfGM || "");
+		formData.append("draftLetterToConForApprovalRP", data.draftLetterToConForApprovalRP || "");
+		formData.append("dateOfApprovalOfConstructionRP", data.dateOfApprovalOfConstructionRP || "");
+		formData.append("dateOfUploadingOfGazetteNotificationRP", data.dateOfUploadingOfGazetteNotificationRP || "");
+		formData.append("publicationInGazetteRP", data.publicationInGazetteRP || "");
+		formData.append("privateLandsJson", JSON.stringify(allPrivate));
+		formData.append("governmentLandsJson", JSON.stringify(allGovt));
+		formData.append("forestLandsJson", JSON.stringify(allForest));
 
-    try {
-      if (id) {
-        formData.append("id", id);
-        formData.append("laId", laId);
-      }
-      const res = await api.post(
-        `${API_BASE_URL}/land-acquisition/save-laProcess-details`,
-        formData
-      );
-      if (res.status === 200) {
-        alert(id ? "Updated Successfully" : "Saved Successfully");
-        navigate("/updateforms/landacquisitionprocess");
-      }
-    } catch (e) {
-      console.error(e);
-      alert("Error saving data");
-    }
-  };
+		try {
+			if (id) {
+				formData.append("id", id);
+				formData.append("laId", laId);
+			}
+			const res = await api.post(
+				`${API_BASE_URL}/land-acquisition/save-laProcess-details`,
+				formData
+			);
+			if (res.status === 200) {
+				alert(id ? "Updated Successfully" : "Saved Successfully");
+				navigate("/updateforms/landacquisitionprocess");
+			}
+		} catch (e) {
+			console.error(e);
+			alert("Error saving data");
+		}
+	};
 
-  // current popup land rows (for rendering inside modal)
-  const popupRows = activeLandPopup
-    ? getLandRows(activeLandPopup.sectionIndex, activeLandPopup.type)
-    : [];
+	// current popup land rows (for rendering inside modal)
+	const popupRows = activeLandPopup
+		? getLandRows(activeLandPopup.sectionIndex, activeLandPopup.type)
+		: [];
 
-  const currentSections = watch("sections") || [];
-  
+	const currentSections = watch("sections") || [];
 
-  return (
-    <div className={`${styles.container} container-padding`}>
-      <div className="card">
-        <div className="formHeading">
-          <h2 className="center-align ps-relative">
-            {id ? "Update" : "Add"} Land Acquisition Process
-          </h2>
-        </div>
 
-        <div className="innerPage">
-          <form onSubmit={handleSubmit(onSubmit)}>
+	return (
+		<div className={`${styles.container} container-padding`}>
+			<div className="card">
+				<div className="formHeading">
+					<h2 className="center-align ps-relative">
+						{id ? "Update" : "Add"} Land Acquisition Process
+					</h2>
+				</div>
 
-            {/* PROJECT */}
-            <div style={{ width: "600px" }}>
-              <label>Project Name <span className="red">*</span></label>
-              <Controller
-                name="project"
-                control={control}
-                rules={{ required: "Project is required" }}
-                render={({ field }) => (
-                  <Select
-                    {...field}
-                    options={projects}
-                    placeholder="Select Project"
-                    isDisabled={isEditMode}
-                    isClearable
-                    onChange={(selected) => {
-                      field.onChange(selected);
-                      handleProjectChange(selected);
-                    }}
-                  />
-                )}
-              />
-              {errors.project && <span className="red">{errors.project.message}</span>}
-            </div>
+				<div className="innerPage">
+					<form onSubmit={handleSubmit(onSubmit)}>
 
-            {/* DECLARATION */}
-            <h6 className="d-flex justify-content-center mt-1 mb-2">
-              Declaration of Special Railway Project
-            </h6>
-            <div className="form-row">
-              <div className="form-field"><label>Submission of Proposal to GM</label><input type="date" {...register("submissionOfProposalToGM")} /></div>
-              <div className="form-field"><label>Approval of GM</label><input type="date" {...register("approvalOfGM")} /></div>
-              <div className="form-field"><label>Draft Letter to CE/Con</label><input type="date" {...register("draftLetterToConForApprovalRP")} /></div>
-              <div className="form-field"><label>Date of Approval of Construction</label><input type="date" {...register("dateOfApprovalOfConstructionRP")} /></div>
-              <div className="form-field"><label>Uploading of Gazette Notification</label><input type="date" {...register("dateOfUploadingOfGazetteNotificationRP")} /></div>
-              <div className="form-field"><label>Publication in Gazette</label><input type="date" {...register("publicationInGazetteRP")} /></div>
-            </div>
-
-            {/* LAND DETAILS TABLE */}
-            <h6 className="d-flex justify-content-center mt-2 mb-1">Land Details</h6>
-            <div className="row mt-1 mb-2">
-              <div className="table-responsive dataTable">
-                <table className="table table-bordered align-middle">
-                  <thead className="table-light">
-                    <tr>
-                      <th>Section</th>
-                      <th>Section TDC</th>
-                      <th>Section Length (Km)</th>
-                      <th>Section Start</th>
-                      <th>Section End</th>
-                      <th>Types of Land</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sectionArr.fields.map((f, i) => (
-                      <tr key={f.id}>
-					  <td>
-					    <input
-					      className="form-control"
-					      {...register(`sections.${i}.section`)}
-					      placeholder="Section"
-					      readOnly={f.fromProject}
-					      title={f.fromProject ? "Auto-filled from project. Edit in the Project form to change." : ""}
-					      style={f.fromProject ? { backgroundColor: "#f0f0f0", cursor: "not-allowed" } : undefined}
-					    />
-					  </td>
-					  <td><input type="date" className="form-control" {...register(`sections.${i}.tdc`)} /></td>
-					  <td><input className="form-control" {...register(`sections.${i}.length`)} placeholder="Enter Length" /></td>
-					  <td>
-					    <input
-					      className="form-control"
-					      {...register(`sections.${i}.stationStart`)}
-					      placeholder="Start"
-					      readOnly={f.fromProject}
-					      title={f.fromProject ? "Auto-filled from project. Edit in the Project form to change." : ""}
-					      style={f.fromProject ? { backgroundColor: "#f0f0f0", cursor: "not-allowed" } : undefined}
-					    />
-					  </td>
-					  <td>
-					    <input
-					      className="form-control"
-					      {...register(`sections.${i}.stationEnd`)}
-					      placeholder="End"
-					      readOnly={f.fromProject}
-					      title={f.fromProject ? "Auto-filled from project. Edit in the Project form to change." : ""}
-					      style={f.fromProject ? { backgroundColor: "#f0f0f0", cursor: "not-allowed" } : undefined}
-					    />
-					  </td>
-						<td>
-						  {(() => {
-						    const hasAnyLandData =
-						      getLandRows(i, "PRIVATE").length > 0 ||
-						      getLandRows(i, "GOVT").length > 0 ||
-						      getLandRows(i, "FOREST").length > 0;
-						    return (
-						      <div className={styles.landTypeBtns} style={{ alignItems: "center" }}>
-						        <button
-						          type="button"
-						          className="btn btn-primary"
-						          style={{
-						            width: "100px",
-						            opacity: hasAnyLandData && getLandRows(i, "PRIVATE").length === 0 ? 0.4 : 1,
-						          }}
-						          onClick={() => {
-						            if (getLandRows(i, "PRIVATE").length === 0) addLandRow(i, "PRIVATE");
-						            setActiveLandPopup({ sectionIndex: i, type: "PRIVATE" });
-						          }}
-						        >
-						          Private
-						        </button>
-						        <button
-						          type="button"
-						          className="btn btn-primary"
-						          style={{
-						            width: "100px",
-						            opacity: hasAnyLandData && getLandRows(i, "GOVT").length === 0 ? 0.4 : 1,
-						          }}
-						          onClick={() => {
-						            if (getLandRows(i, "GOVT").length === 0) addLandRow(i, "GOVT");
-						            setActiveLandPopup({ sectionIndex: i, type: "GOVT" });
-						          }}
-						        >
-						          Government
-						        </button>
-						        <button
-						          type="button"
-						          className="btn btn-primary"
-						          style={{
-						            width: "100px",
-						            opacity: hasAnyLandData && getLandRows(i, "FOREST").length === 0 ? 0.4 : 1,
-						          }}
-						          onClick={() => {
-						            if (getLandRows(i, "FOREST").length === 0) addLandRow(i, "FOREST");
-						            setActiveLandPopup({ sectionIndex: i, type: "FOREST" });
-						          }}
-						        >
-						          Forest
-						        </button>
-						      </div>
-						    );
-						  })()}
-						</td>
-                        <td className="text-center">
-                          <button
-                            type="button"
-                            className="btn btn-outline-danger"
-                            onClick={() => sectionArr.remove(i)}
-                          >
-                            <MdOutlineDeleteSweep size="22" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="d-flex align-center justify-content-center mt-1">
-                <button
-                  type="button"
-                  className="btn-2 btn-green"
-                  onClick={() => sectionArr.append({ section: "", tdc: "", length: "", stationStart: "", stationEnd: "", fromProject: false })}
-                >
-                  <BiListPlus size={24} />
-                </button>
-              </div>
-            </div>
-
-            {/* FORM BUTTONS */}
-            <div className="form-post-buttons">
-              <button className="btn btn-primary" type="submit" disabled={isSubmitting}>
-                {isSubmitting ? (id ? "Updating..." : "Submitting...") : (id ? "Update" : "Submit")}
-              </button>
-              <button className="btn btn-white" type="button" onClick={() => navigate(-1)}>
-                Cancel
-              </button>
-            </div>
-
-          </form>
-        </div>
-      </div>
-
-	  {activeLandPopup && (
-	    <div className={styles.popupOverlay}>
-	      <div className={styles.popupBox}>
-
-	        <div className={styles.popupHeader}>
-	          <span>{activeLandPopup.type === "PRIVATE" ? "PRIVATE" :
-	                 activeLandPopup.type === "GOVT" ? "GOVERNMENT" : "FOREST"} LAND</span>
-	          <button className={styles.popupCloseBtn} onClick={() => setActiveLandPopup(null)}>×</button>
-	        </div>
-
-			<div className={styles.popupSectionBar}>
-			  <span>Section: <b>{currentSections[activeLandPopup.sectionIndex]?.section}</b></span>
-			  <span>TDC: <b>{currentSections[activeLandPopup.sectionIndex]?.tdc}</b></span>
-			  <span>Section Length(Km): <b>{currentSections[activeLandPopup.sectionIndex]?.length}</b></span>
-			  <span>Section Start: <b>{currentSections[activeLandPopup.sectionIndex]?.stationStart}</b></span>
-			  <span>Section End: <b>{currentSections[activeLandPopup.sectionIndex]?.stationEnd}</b></span>
-			</div>
-			
-	        <div className={styles.popupBody}>
-	          <div className={styles.tableScrollWrapper}>
-
-	            {/* PRIVATE */}
-	            {activeLandPopup.type === "PRIVATE" && (
-	              <table className={styles.popupTable}>
-	                <thead>
-	                  <tr>
-	                    <th>State</th><th>Sub-Division</th><th>District</th>
-	                    <th>Taluka</th><th>Village</th><th>Collector</th>
-	                    <th>Area Required (ha)</th><th>Area Acquired (ha)</th>
-	                    <th>Length Required (km)</th><th>Length Acquired (km)</th>
-	                    <th>Details</th>
-	                  </tr>
-	                </thead>
-	                <tbody>
-	                  {popupRows.map((row, ri) => (
-	                    <>
-	                      <tr key={`main-${ri}`}>
-	                        {["state","subDivision","district","taluka","village","collector"].map(f => (
-	                          <td key={f}>
-	                            <input value={row[f] || ""}
-	                              onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, f, e.target.value)} />
-	                          </td>
-	                        ))}
-	                        {["areaRequired","areaAcquired","lengthRequiredKm","lengthAcquired"].map(f => (
-	                          <td key={f}>
-	                            <input type="number" step="0.01" value={row[f] || ""}
-	                              onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, f, e.target.value)} />
-	                          </td>
-	                        ))}
-	                        <td>
-	                          <button
-	                            type="button"
-	                            className={`${styles.showDetailsBtn} ${row._showDetails ? styles.active : ""}`}
-	                            onClick={() => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, "_showDetails", !row._showDetails)}
-	                          >
-	                            {row._showDetails ? "Hide Details" : "Show Details"}
-	                          </button>
-	                        </td>
-	                      </tr>
-
-	                      {row._showDetails && (
-	                        <tr key={`detail-${ri}`} className={styles.detailsRow}>
-	                          <td colSpan={11}>
-
-	                            {/* BASIC DETAILS */}
-	                            <div className={styles.detailsBlock}>
-	                              <div className={styles.detailsBlockTitle}>Basic Details</div>
-	                              <div className={styles.detailsGrid5}>
-	                                {[
-	                                  { label: "Chainage From", field: "chainageFrom" },
-	                                  { label: "Chainage To", field: "chainageTo" },
-	                                  { label: "Proposal Sub Length", field: "proposalSubmissionLength" },
-	                                  { label: "Proposal Sub Area", field: "proposalSubmissionArea" },
-	                                  { label: "Survey Numbers", field: "surveyNumbers" },
-	                                ].map(({ label, field }) => (
-	                                  <div key={field} className={styles.detailsField}>
-	                                    <label>{label}</label>
-	                                    <input value={row[field] || ""}
-	                                      onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, field, e.target.value)} />
-	                                  </div>
-	                                ))}
-	                              </div>
-	                            </div>
-
-	                            {/* CALA DETAILS */}
-	                            <div className={styles.detailsBlock}>
-	                              <div className={styles.detailsBlockTitle}>CALA Details</div>
-	                              <div className={styles.detailsGrid3}>
-	                                {[
-	                                  { label: "Name", field: "calaName" },
-	                                  { label: "Designation", field: "calaDesignation" },
-	                                  { label: "Appointment Date", field: "calaAppointmentDate", type: "date" },
-	                                ].map(({ label, field, type }) => (
-	                                  <div key={field} className={styles.detailsField}>
-	                                    <label>{label}</label>
-	                                    <input type={type || "text"} value={row[field] || ""}
-	                                      onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, field, e.target.value)} />
-	                                  </div>
-	                                ))}
-	                              </div>
-	                            </div>
-
-								{/* STAGES DETAILS — heading, then act radios, then table */}
-								<div className={styles.detailsBlock}>
-								  <div className={styles.detailsBlockTitle}>Stages Details</div>
-
-								  {/* Act radio buttons — directly under the heading */}
-								  <div
-								    className="d-flex justify-content-center align-items-center"
-								    style={{ gap: "40px", padding: "6px 0" }}
-								  >
-								    <label
-								      style={{
-								        cursor: "pointer",
-								        display: "inline-flex",
-								        alignItems: "center",
-								        gap: "6px",
-								        whiteSpace: "nowrap",
-								      }}
-								    >
-										<input
-										  type="radio"
-										  name={`act-type-${ri}`}
-										  checked={(row.privateActType || "IRA") === "IRA"}
-										  onChange={() => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, "privateActType", "IRA")}
-										/>
-										Indian Railway Act
-								    </label>
-								    <label
-								      style={{
-								        cursor: "pointer",
-								        display: "inline-flex",
-								        alignItems: "center",
-								        gap: "6px",
-								        whiteSpace: "nowrap",
-								      }}
-								    >
-									<input
-									  type="radio"
-									  name={`act-type-${ri}`}
-									  checked={row.privateActType === "RFCTLARR"}
-									  onChange={() => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, "privateActType", "RFCTLARR")}
+						{/* PROJECT */}
+						<div style={{ width: "600px" }}>
+							<label>Project Name <span className="red">*</span></label>
+							<Controller
+								name="project"
+								control={control}
+								rules={{ required: "Project is required" }}
+								render={({ field }) => (
+									<Select
+										{...field}
+										options={projects}
+										placeholder="Select Project"
+										isDisabled={isEditMode}
+										isClearable
+										onChange={(selected) => {
+											field.onChange(selected);
+											handleProjectChange(selected);
+										}}
 									/>
-									RFCTLARR Act, 2013
-								    </label>
-								  </div>
+								)}
+							/>
+							{errors.project && <span className="red">{errors.project.message}</span>}
+						</div>
 
-								  {/* Stages table — switches based on selected act */}
-								  <table className={styles.stagesTable}>
-								    <thead>
-								      <tr>
-								        <th>Stage</th>
-								        <th>Date</th>
-								        <th>Status</th>
-								        <th>Remarks</th>
-								      </tr>
-								    </thead>
-								    <tbody>
-								     {(row.privateActType === "RFCTLARR" ? RFCTLARR_STAGES : IRA_STAGES).map(({ stage, df, sf, rf }) => (
-								        <tr key={stage}>
-								          <td>{stage}</td>
-								          <td>
-								            <input
-								              type="date"
-								              value={row[df] || ""}
-								              onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, df, e.target.value)}
-								            />
-								          </td>
-								          <td>
-								            <select
-								              value={row[sf] || ""}
-								              onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, sf, e.target.value)}
-								            >
-								              <option value="">Select</option>
-								              {stageStatusOptions.map(o => (
-								                <option key={o.value} value={o.value}>{o.label}</option>
-								              ))}
-								            </select>
-								          </td>
-								          <td>
-								            <input
-								              value={row[rf] || ""}
-								              placeholder="Remarks"
-								              onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, rf, e.target.value)}
-								            />
-								          </td>
-								        </tr>
-								      ))}
+						{/* DECLARATION */}
+						<h6 className="d-flex justify-content-center mt-1 mb-2">
+							Declaration of Special Railway Project
+						</h6>
+						<div className="form-row">
+							<div className="form-field"><label>Submission of Proposal to GM</label><input type="date" {...register("submissionOfProposalToGM")} /></div>
+							<div className="form-field"><label>Approval of GM</label><input type="date" {...register("approvalOfGM")} /></div>
+							<div className="form-field"><label>Draft Letter to CE/Con</label><input type="date" {...register("draftLetterToConForApprovalRP")} /></div>
+							<div className="form-field"><label>Date of Approval of Construction</label><input type="date" {...register("dateOfApprovalOfConstructionRP")} /></div>
+							<div className="form-field"><label>Uploading of Gazette Notification</label><input type="date" {...register("dateOfUploadingOfGazetteNotificationRP")} /></div>
+							<div className="form-field"><label>Publication in Gazette</label><input type="date" {...register("publicationInGazetteRP")} /></div>
+						</div>
 
-								      {/* Final Handover — constant regardless of act */}
-								      <tr key="finalHandover">
-								        <td>Final Handover</td>
-								        <td>
-								          <input
-								            type="date"
-								            value={row.finalHandoverDate || ""}
-								            onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, "finalHandoverDate", e.target.value)}
-								          />
-								        </td>
-								        <td>
-								          <select
-								            value={row.statusFinalHandover || ""}
-								            onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, "statusFinalHandover", e.target.value)}
-								          >
-								            <option value="">Select</option>
-								            {stageStatusOptions.map(o => (
-								              <option key={o.value} value={o.value}>{o.label}</option>
-								            ))}
-								          </select>
-								        </td>
-								        <td>
-								          <input
-								            value={row.remarksFinalHandover || ""}
-								            placeholder="Remarks"
-								            onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, "remarksFinalHandover", e.target.value)}
-								          />
-								        </td>
-								      </tr>
-								    </tbody>
-								  </table>
-								</div>
+						{/* LAND DETAILS TABLE */}
+						<h6 className="d-flex justify-content-center mt-2 mb-1">Land Details</h6>
+						<div className="row mt-1 mb-2">
+							<div className="table-responsive dataTable">
+								<table className="table table-bordered align-middle">
+									<thead className="table-light">
+										<tr>
+											<th>Section</th>
+											<th>Section TDC</th>
+											<th>Section Length (Km)</th>
+											<th>Section Start</th>
+											<th>Section End</th>
+											<th>Types of Land</th>
+											<th>Action</th>
+										</tr>
+									</thead>
+									<tbody>
+										{sectionArr.fields.map((f, i) => (
+											<tr key={f.id}>
+												<td>
+													<input
+														className="form-control"
+														{...register(`sections.${i}.section`)}
+														placeholder="Section"
+														readOnly={f.fromProject}
+														title={f.fromProject ? "Auto-filled from project. Edit in the Project form to change." : ""}
+														style={f.fromProject ? { backgroundColor: "#f0f0f0", cursor: "not-allowed" } : undefined}
+													/>
+												</td>
+												<td><input type="date" className="form-control" {...register(`sections.${i}.tdc`)} /></td>
+												<td><input className="form-control" {...register(`sections.${i}.length`)} placeholder="Enter Length" onKeyDown={(e) => {
+													if (e.key === '-') e.preventDefault();
+												}} /></td>
+												<td>
+													<input
+														className="form-control"
+														{...register(`sections.${i}.stationStart`)}
+														placeholder="Start"
+														readOnly={f.fromProject}
+														title={f.fromProject ? "Auto-filled from project. Edit in the Project form to change." : ""}
+														style={f.fromProject ? { backgroundColor: "#f0f0f0", cursor: "not-allowed" } : undefined}
+													/>
+												</td>
+												<td>
+													<input
+														className="form-control"
+														{...register(`sections.${i}.stationEnd`)}
+														placeholder="End"
+														readOnly={f.fromProject}
+														title={f.fromProject ? "Auto-filled from project. Edit in the Project form to change." : ""}
+														style={f.fromProject ? { backgroundColor: "#f0f0f0", cursor: "not-allowed" } : undefined}
+													/>
+												</td>
+												<td>
+													{(() => {
+														const hasAnyLandData =
+															getLandRows(i, "PRIVATE").length > 0 ||
+															getLandRows(i, "GOVT").length > 0 ||
+															getLandRows(i, "FOREST").length > 0;
+														return (
+															<div className={styles.landTypeBtns} style={{ alignItems: "center" }}>
+																<button
+																	type="button"
+																	className="btn btn-primary"
+																	style={{
+																		width: "100px",
+																		opacity: hasAnyLandData && getLandRows(i, "PRIVATE").length === 0 ? 0.4 : 1,
+																	}}
+																	onClick={() => {
+																		if (getLandRows(i, "PRIVATE").length === 0) addLandRow(i, "PRIVATE");
+																		setActiveLandPopup({ sectionIndex: i, type: "PRIVATE" });
+																	}}
+																>
+																	Private
+																</button>
+																<button
+																	type="button"
+																	className="btn btn-primary"
+																	style={{
+																		width: "100px",
+																		opacity: hasAnyLandData && getLandRows(i, "GOVT").length === 0 ? 0.4 : 1,
+																	}}
+																	onClick={() => {
+																		if (getLandRows(i, "GOVT").length === 0) addLandRow(i, "GOVT");
+																		setActiveLandPopup({ sectionIndex: i, type: "GOVT" });
+																	}}
+																>
+																	Government
+																</button>
+																<button
+																	type="button"
+																	className="btn btn-primary"
+																	style={{
+																		width: "100px",
+																		opacity: hasAnyLandData && getLandRows(i, "FOREST").length === 0 ? 0.4 : 1,
+																	}}
+																	onClick={() => {
+																		if (getLandRows(i, "FOREST").length === 0) addLandRow(i, "FOREST");
+																		setActiveLandPopup({ sectionIndex: i, type: "FOREST" });
+																	}}
+																>
+																	Forest
+																</button>
+															</div>
+														);
+													})()}
+												</td>
+												<td className="text-center">
+													<button
+														type="button"
+														className="btn btn-outline-danger"
+														onClick={() => sectionArr.remove(i)}
+													>
+														<MdOutlineDeleteSweep size="22" />
+													</button>
+												</td>
+											</tr>
+										))}
+									</tbody>
+								</table>
+							</div>
 
-	                          </td>
-	                        </tr>
-	                      )}
-	                    </>
-	                  ))}
-	                </tbody>
-	              </table>
-	            )}
-				{/* ===== GOVT TABLE ===== */}
-				{activeLandPopup.type === "GOVT" && (
-				  <table className={styles.popupTable}>
-				    <thead>
-				      <tr>
-				        <th>State</th>
-				        <th>Sub-Division</th>
-				        <th>District</th>
-				        <th>Taluka</th>
-				        <th>Village</th>
-				        <th>Collector</th>
-				        <th>Area Required (ha)</th>
-				        <th>Area Acquired (ha)</th>
-				        <th>Length Required (km)</th>
-				        <th>Length Acquired (km)</th>
-				        <th>Details</th>
-				      </tr>
-				    </thead>
-				    <tbody>
-				      {popupRows.map((row, ri) => (
-				        <>
-				          {/* MAIN ROW */}
-				          <tr key={`govt-main-${ri}`}>
-				            {["state","subDivision","district","taluka","village","collector"].map(f => (
-				              <td key={f}>
-				                <input value={row[f] || ""}
-				                  onChange={e => updateLandRow(activeLandPopup.sectionIndex, "GOVT", ri, f, e.target.value)} />
-				              </td>
-				            ))}
-				            {["areaRequired","areaAcquired","lengthRequiredKm","lengthAcquired"].map(f => (
-				              <td key={f}>
-				                <input type="number" step="0.01" value={row[f] || ""}
-				                  onChange={e => updateLandRow(activeLandPopup.sectionIndex, "GOVT", ri, f, e.target.value)} />
-				              </td>
-				            ))}
-				            <td>
-				              <button
-				                type="button"
-				                className={`${styles.showDetailsBtn} ${row._showDetails ? styles.active : ""}`}
-				                onClick={() => updateLandRow(activeLandPopup.sectionIndex, "GOVT", ri, "_showDetails", !row._showDetails)}
-				              >
-				                {row._showDetails ? "Hide Details" : "Show Details"}
-				              </button>
-				            </td>
-				          </tr>
+							<div className="d-flex align-center justify-content-center mt-1">
+								<button
+									type="button"
+									className="btn-2 btn-green"
+									onClick={() => sectionArr.append({ section: "", tdc: "", length: "", stationStart: "", stationEnd: "", fromProject: false })}
+								>
+									<BiListPlus size={24} />
+								</button>
+							</div>
+						</div>
 
-				          {/* DETAILS ROW */}
-				          {row._showDetails && (
-				            <tr key={`govt-detail-${ri}`} className={styles.detailsRow}>
-				              <td colSpan={11}>
+						{/* FORM BUTTONS */}
+						<div className="form-post-buttons">
+							<button className="btn btn-primary" type="submit" disabled={isSubmitting}>
+								{isSubmitting ? (id ? "Updating..." : "Submitting...") : (id ? "Update" : "Submit")}
+							</button>
+							<button className="btn btn-white" type="button" onClick={() => navigate(-1)}>
+								Cancel
+							</button>
+						</div>
 
-				                {/* BASIC DETAILS */}
-				                <div className={styles.detailsBlock}>
-				                  <div className={styles.detailsBlockTitle}>Basic Details</div>
-				                  <div className={styles.detailsGrid5}>
-				                    {[
-				                      { label: "Chainage From", field: "chainageFrom" },
-				                      { label: "Chainage To", field: "chainageTo" },
-				                      { label: "Proposal Sub Length", field: "proposalSubmissionLength" },
-				                      { label: "Proposal Sub Area", field: "proposalSubmissionArea" },
-				                      { label: "Survey Numbers", field: "surveyNumbers" },
-				                    ].map(({ label, field }) => (
-				                      <div key={field} className={styles.detailsField}>
-				                        <label>{label}</label>
-				                        <input value={row[field] || ""}
-				                          onChange={e => updateLandRow(activeLandPopup.sectionIndex, "GOVT", ri, field, e.target.value)} />
-				                      </div>
-				                    ))}
-				                  </div>
-				                </div>
+					</form>
+				</div>
+			</div>
 
-				                {/* CALA DETAILS */}
-				                <div className={styles.detailsBlock}>
-				                  <div className={styles.detailsBlockTitle}>CALA Details</div>
-				                  <div className={styles.detailsGrid3}>
-				                    {[
-				                      { label: "Name", field: "calaName" },
-				                      { label: "Designation", field: "calaDesignation" },
-				                      { label: "Appointment Date", field: "calaAppointmentDate", type: "date" },
-				                    ].map(({ label, field, type }) => (
-				                      <div key={field} className={styles.detailsField}>
-				                        <label>{label}</label>
-				                        <input type={type || "text"} value={row[field] || ""}
-				                          onChange={e => updateLandRow(activeLandPopup.sectionIndex, "GOVT", ri, field, e.target.value)} />
-				                      </div>
-				                    ))}
-				                  </div>
-				                </div>
+			{activeLandPopup && (
+				<div className={styles.popupOverlay}>
+					<div className={styles.popupBox}>
 
-				                {/* STAGES DETAILS - GOVT specific */}
-				                <div className={styles.detailsBlock}>
-				                  <div className={styles.detailsBlockTitle}>Stages Details</div>
-				                  <table className={styles.stagesTable}>
-				                    <thead>
-				                      <tr>
-				                        <th colSpan={2} style={{ textAlign: "center" }}>STAGES DETAILS</th>
-				                        <th colSpan={2} style={{ textAlign: "center" }}>PAYMENT DETAILS</th>
-				                      </tr>
-				                      <tr>
-				                        <th>Stage</th>
-				                        <th>Date</th>
-				                        <th>Type</th>
-				                        <th>Amount</th>
-				                      </tr>
-				                    </thead>
-				                    <tbody>
-				                      {[
-				                        { stage: "Proposal Submission", dateField: "proposalSubmission", amountLabel: null, amountField: null },
-				                        { stage: "NOC", dateField: "noc", amountLabel: null, amountField: null },
-				                        { stage: "Payment", dateField: "paymentDate", amountLabel: "Payment Amount", amountField: "payment" },
-				                        { stage: "Valuation", dateField: "valuationDate", amountLabel: "Amount Demanded", amountField: "amountDemanded" },
-				                        { stage: "Transfer", dateField: "landTransfer", amountLabel: null, amountField: null },
-				                      ].map(({ stage, dateField, amountLabel, amountField }, si) => (
-				                        <tr key={si}>
-				                          <td>{stage}</td>
-				                          <td>
-				                            <input type="date" value={row[dateField] || ""}
-				                              onChange={e => updateLandRow(activeLandPopup.sectionIndex, "GOVT", ri, dateField, e.target.value)} />
-				                          </td>
-				                          <td>{amountLabel || ""}</td>
-				                          <td>
-				                            {amountField && (
-				                              <input type="number" step="0.01" value={row[amountField] || ""}
-				                                onChange={e => updateLandRow(activeLandPopup.sectionIndex, "GOVT", ri, amountField, e.target.value)} />
-				                            )}
-				                          </td>
-				                        </tr>
-				                      ))}
-				                    </tbody>
-				                  </table>
-				                </div>
+						<div className={styles.popupHeader}>
+							<span>{activeLandPopup.type === "PRIVATE" ? "PRIVATE" :
+								activeLandPopup.type === "GOVT" ? "GOVERNMENT" : "FOREST"} LAND</span>
+							<button className={styles.popupCloseBtn} onClick={() => setActiveLandPopup(null)}>×</button>
+						</div>
 
-				              </td>
-				            </tr>
-				          )}
-				        </>
-				      ))}
-				    </tbody>
-				  </table>
-				)}
+						<div className={styles.popupSectionBar}>
+							<span>Section: <b>{currentSections[activeLandPopup.sectionIndex]?.section}</b></span>
+							<span>TDC: <b>{currentSections[activeLandPopup.sectionIndex]?.tdc}</b></span>
+							<span>Section Length(Km): <b>{currentSections[activeLandPopup.sectionIndex]?.length}</b></span>
+							<span>Section Start: <b>{currentSections[activeLandPopup.sectionIndex]?.stationStart}</b></span>
+							<span>Section End: <b>{currentSections[activeLandPopup.sectionIndex]?.stationEnd}</b></span>
+						</div>
+
+						<div className={styles.popupBody}>
+							<div className={styles.tableScrollWrapper}>
+
+								{/* PRIVATE */}
+								{activeLandPopup.type === "PRIVATE" && (
+									<table className={styles.popupTable}>
+										<thead>
+											<tr>
+												<th>State</th><th>Sub-Division</th><th>District</th>
+												<th>Taluka</th><th>Village</th><th>Collector</th>
+												<th>Area Required (ha)</th><th>Area Acquired (ha)</th>
+												<th>Length Required (km)</th><th>Length Acquired (km)</th>
+												<th>Details</th>
+											</tr>
+										</thead>
+										<tbody>
+											{popupRows.map((row, ri) => (
+												<>
+													<tr key={`main-${ri}`}>
+														{["state", "subDivision", "district", "taluka", "village", "collector"].map(f => (
+															<td key={f}>
+																<input value={row[f] || ""}
+																	onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, f, e.target.value)} />
+															</td>
+														))}
+														{["areaRequired", "areaAcquired", "lengthRequiredKm", "lengthAcquired"].map(f => (
+															<td key={f}>
+																<input type="number" step="0.01" value={row[f] || ""}
+																	onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, f, e.target.value)} />
+															</td>
+														))}
+														<td>
+															<button
+																type="button"
+																className={`${styles.showDetailsBtn} ${row._showDetails ? styles.active : ""}`}
+																onClick={() => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, "_showDetails", !row._showDetails)}
+															>
+																{row._showDetails ? "Hide Details" : "Show Details"}
+															</button>
+														</td>
+													</tr>
+
+													{row._showDetails && (
+														<tr key={`detail-${ri}`} className={styles.detailsRow}>
+															<td colSpan={11}>
+
+																{/* BASIC DETAILS */}
+																<div className={styles.detailsBlock}>
+																	<div className={styles.detailsBlockTitle}>Basic Details</div>
+																	<div className={styles.detailsGrid5}>
+																		{[
+																			{ label: "Chainage From", field: "chainageFrom" },
+																			{ label: "Chainage To", field: "chainageTo" },
+																			{ label: "Proposal Sub Length", field: "proposalSubmissionLength" },
+																			{ label: "Proposal Sub Area", field: "proposalSubmissionArea" },
+																			{ label: "Survey Numbers", field: "surveyNumbers" },
+																		].map(({ label, field }) => (
+																			<div key={field} className={styles.detailsField}>
+																				<label>{label}</label>
+																				<input value={row[field] || ""}
+																					onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, field, e.target.value)} />
+																			</div>
+																		))}
+																	</div>
+																</div>
+
+																{/* CALA DETAILS */}
+																<div className={styles.detailsBlock}>
+																	<div className={styles.detailsBlockTitle}>CALA Details</div>
+																	<div className={styles.detailsGrid3}>
+																		{[
+																			{ label: "Name", field: "calaName" },
+																			{ label: "Designation", field: "calaDesignation" },
+																			{ label: "Appointment Date", field: "calaAppointmentDate", type: "date" },
+																		].map(({ label, field, type }) => (
+																			<div key={field} className={styles.detailsField}>
+																				<label>{label}</label>
+																				<input type={type || "text"} value={row[field] || ""}
+																					onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, field, e.target.value)} />
+																			</div>
+																		))}
+																	</div>
+																</div>
+
+																{/* STAGES DETAILS — heading, then act radios, then table */}
+																<div className={styles.detailsBlock}>
+																	<div className={styles.detailsBlockTitle}>Stages Details</div>
+
+																	{/* Act radio buttons — directly under the heading */}
+																	<div
+																		className="d-flex justify-content-center align-items-center"
+																		style={{ gap: "40px", padding: "6px 0" }}
+																	>
+																		<label
+																			style={{
+																				cursor: "pointer",
+																				display: "inline-flex",
+																				alignItems: "center",
+																				gap: "6px",
+																				whiteSpace: "nowrap",
+																			}}
+																		>
+																			<input
+																				type="radio"
+																				name={`act-type-${ri}`}
+																				checked={(row.privateActType || "IRA") === "IRA"}
+																				onChange={() => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, "privateActType", "IRA")}
+																			/>
+																			Indian Railway Act
+																		</label>
+																		<label
+																			style={{
+																				cursor: "pointer",
+																				display: "inline-flex",
+																				alignItems: "center",
+																				gap: "6px",
+																				whiteSpace: "nowrap",
+																			}}
+																		>
+																			<input
+																				type="radio"
+																				name={`act-type-${ri}`}
+																				checked={row.privateActType === "RFCTLARR"}
+																				onChange={() => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, "privateActType", "RFCTLARR")}
+																			/>
+																			RFCTLARR Act, 2013
+																		</label>
+																	</div>
+
+																	{/* Stages table — switches based on selected act */}
+																	<table className={styles.stagesTable}>
+																		<thead>
+																			<tr>
+																				<th>Stage</th>
+																				<th>Date</th>
+																				<th>Status</th>
+																				<th>Remarks</th>
+																			</tr>
+																		</thead>
+																		<tbody>
+																			{(row.privateActType === "RFCTLARR" ? RFCTLARR_STAGES : IRA_STAGES).map(({ stage, df, sf, rf }) => (
+																				<tr key={stage}>
+																					<td>{stage}</td>
+																					<td>
+																						<input
+																							type="date"
+																							value={row[df] || ""}
+																							onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, df, e.target.value)}
+																						/>
+																					</td>
+																					<td>
+																						<select
+																							value={row[sf] || ""}
+																							onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, sf, e.target.value)}
+																						>
+																							<option value="">Select</option>
+																							{stageStatusOptions.map(o => (
+																								<option key={o.value} value={o.value}>{o.label}</option>
+																							))}
+																						</select>
+																					</td>
+																					<td>
+																						<input
+																							value={row[rf] || ""}
+																							placeholder="Remarks"
+																							onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, rf, e.target.value)}
+																						/>
+																					</td>
+																				</tr>
+																			))}
+
+																			{/* Final Handover — constant regardless of act */}
+																			<tr key="finalHandover">
+																				<td>Final Handover</td>
+																				<td>
+																					<input
+																						type="date"
+																						value={row.finalHandoverDate || ""}
+																						onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, "finalHandoverDate", e.target.value)}
+																					/>
+																				</td>
+																				<td>
+																					<select
+																						value={row.statusFinalHandover || ""}
+																						onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, "statusFinalHandover", e.target.value)}
+																					>
+																						<option value="">Select</option>
+																						{stageStatusOptions.map(o => (
+																							<option key={o.value} value={o.value}>{o.label}</option>
+																						))}
+																					</select>
+																				</td>
+																				<td>
+																					<input
+																						value={row.remarksFinalHandover || ""}
+																						placeholder="Remarks"
+																						onChange={e => updateLandRow(activeLandPopup.sectionIndex, "PRIVATE", ri, "remarksFinalHandover", e.target.value)}
+																					/>
+																				</td>
+																			</tr>
+																		</tbody>
+																	</table>
+																</div>
+
+															</td>
+														</tr>
+													)}
+												</>
+											))}
+										</tbody>
+									</table>
+								)}
+								{/* ===== GOVT TABLE ===== */}
+								{activeLandPopup.type === "GOVT" && (
+									<table className={styles.popupTable}>
+										<thead>
+											<tr>
+												<th>State</th>
+												<th>Sub-Division</th>
+												<th>District</th>
+												<th>Taluka</th>
+												<th>Village</th>
+												<th>Collector</th>
+												<th>Area Required (ha)</th>
+												<th>Area Acquired (ha)</th>
+												<th>Length Required (km)</th>
+												<th>Length Acquired (km)</th>
+												<th>Details</th>
+											</tr>
+										</thead>
+										<tbody>
+											{popupRows.map((row, ri) => (
+												<>
+													{/* MAIN ROW */}
+													<tr key={`govt-main-${ri}`}>
+														{["state", "subDivision", "district", "taluka", "village", "collector"].map(f => (
+															<td key={f}>
+																<input value={row[f] || ""}
+																	onChange={e => updateLandRow(activeLandPopup.sectionIndex, "GOVT", ri, f, e.target.value)} />
+															</td>
+														))}
+														{["areaRequired", "areaAcquired", "lengthRequiredKm", "lengthAcquired"].map(f => (
+															<td key={f}>
+																<input type="number" step="0.01" value={row[f] || ""}
+																	onChange={e => updateLandRow(activeLandPopup.sectionIndex, "GOVT", ri, f, e.target.value)} />
+															</td>
+														))}
+														<td>
+															<button
+																type="button"
+																className={`${styles.showDetailsBtn} ${row._showDetails ? styles.active : ""}`}
+																onClick={() => updateLandRow(activeLandPopup.sectionIndex, "GOVT", ri, "_showDetails", !row._showDetails)}
+															>
+																{row._showDetails ? "Hide Details" : "Show Details"}
+															</button>
+														</td>
+													</tr>
+
+													{/* DETAILS ROW */}
+													{row._showDetails && (
+														<tr key={`govt-detail-${ri}`} className={styles.detailsRow}>
+															<td colSpan={11}>
+
+																{/* BASIC DETAILS */}
+																<div className={styles.detailsBlock}>
+																	<div className={styles.detailsBlockTitle}>Basic Details</div>
+																	<div className={styles.detailsGrid5}>
+																		{[
+																			{ label: "Chainage From", field: "chainageFrom" },
+																			{ label: "Chainage To", field: "chainageTo" },
+																			{ label: "Proposal Sub Length", field: "proposalSubmissionLength" },
+																			{ label: "Proposal Sub Area", field: "proposalSubmissionArea" },
+																			{ label: "Survey Numbers", field: "surveyNumbers" },
+																		].map(({ label, field }) => (
+																			<div key={field} className={styles.detailsField}>
+																				<label>{label}</label>
+																				<input value={row[field] || ""}
+																					onChange={e => updateLandRow(activeLandPopup.sectionIndex, "GOVT", ri, field, e.target.value)} />
+																			</div>
+																		))}
+																	</div>
+																</div>
+
+																{/* CALA DETAILS */}
+																<div className={styles.detailsBlock}>
+																	<div className={styles.detailsBlockTitle}>CALA Details</div>
+																	<div className={styles.detailsGrid3}>
+																		{[
+																			{ label: "Name", field: "calaName" },
+																			{ label: "Designation", field: "calaDesignation" },
+																			{ label: "Appointment Date", field: "calaAppointmentDate", type: "date" },
+																		].map(({ label, field, type }) => (
+																			<div key={field} className={styles.detailsField}>
+																				<label>{label}</label>
+																				<input type={type || "text"} value={row[field] || ""}
+																					onChange={e => updateLandRow(activeLandPopup.sectionIndex, "GOVT", ri, field, e.target.value)} />
+																			</div>
+																		))}
+																	</div>
+																</div>
+
+																{/* STAGES DETAILS - GOVT specific */}
+																<div className={styles.detailsBlock}>
+																	<div className={styles.detailsBlockTitle}>Stages Details</div>
+																	<table className={styles.stagesTable}>
+																		<thead>
+																			<tr>
+																				<th colSpan={2} style={{ textAlign: "center" }}>STAGES DETAILS</th>
+																				<th colSpan={2} style={{ textAlign: "center" }}>PAYMENT DETAILS</th>
+																			</tr>
+																			<tr>
+																				<th>Stage</th>
+																				<th>Date</th>
+																				<th>Type</th>
+																				<th>Amount</th>
+																			</tr>
+																		</thead>
+																		<tbody>
+																			{[
+																				{ stage: "Proposal Submission", dateField: "proposalSubmission", amountLabel: null, amountField: null },
+																				{ stage: "NOC", dateField: "noc", amountLabel: null, amountField: null },
+																				{ stage: "Payment", dateField: "paymentDate", amountLabel: "Payment Amount", amountField: "payment" },
+																				{ stage: "Valuation", dateField: "valuationDate", amountLabel: "Amount Demanded", amountField: "amountDemanded" },
+																				{ stage: "Transfer", dateField: "landTransfer", amountLabel: null, amountField: null },
+																			].map(({ stage, dateField, amountLabel, amountField }, si) => (
+																				<tr key={si}>
+																					<td>{stage}</td>
+																					<td>
+																						<input type="date" value={row[dateField] || ""}
+																							onChange={e => updateLandRow(activeLandPopup.sectionIndex, "GOVT", ri, dateField, e.target.value)} />
+																					</td>
+																					<td>{amountLabel || ""}</td>
+																					<td>
+																						{amountField && (
+																							<input type="number" step="0.01" value={row[amountField] || ""}
+																								onChange={e => updateLandRow(activeLandPopup.sectionIndex, "GOVT", ri, amountField, e.target.value)} />
+																						)}
+																					</td>
+																				</tr>
+																			))}
+																		</tbody>
+																	</table>
+																</div>
+
+															</td>
+														</tr>
+													)}
+												</>
+											))}
+										</tbody>
+									</table>
+								)}
 
 
-				{/* ===== FOREST TABLE ===== */}
-				{activeLandPopup.type === "FOREST" && (
-				  <table className={styles.popupTable}>
-				    <thead>
-				      <tr>
-				        <th>State</th>
-				        <th>Sub-Division</th>
-				        <th>District</th>
-				        <th>Taluka</th>
-				        <th>Village</th>
-				        <th>Collector</th>
-				        <th>Area Required (ha)</th>
-				        <th>Area Acquired (ha)</th>
-				        <th>Length Required (km)</th>
-				        <th>Length Acquired (km)</th>
-				        <th>Details</th>
-				      </tr>
-				    </thead>
-				    <tbody>
-				      {popupRows.map((row, ri) => (
-				        <>
-				          {/* MAIN ROW */}
-				          <tr key={`forest-main-${ri}`}>
-				            {["state","subDivision","district","taluka","village","collector"].map(f => (
-				              <td key={f}>
-				                <input value={row[f] || ""}
-				                  onChange={e => updateLandRow(activeLandPopup.sectionIndex, "FOREST", ri, f, e.target.value)} />
-				              </td>
-				            ))}
-				            {["areaRequired","areaAcquired","lengthRequiredKm","lengthAcquired"].map(f => (
-				              <td key={f}>
-				                <input type="number" step="0.01" value={row[f] || ""}
-				                  onChange={e => updateLandRow(activeLandPopup.sectionIndex, "FOREST", ri, f, e.target.value)} />
-				              </td>
-				            ))}
-				            <td>
-				              <button
-				                type="button"
-				                className={`${styles.showDetailsBtn} ${row._showDetails ? styles.active : ""}`}
-				                onClick={() => updateLandRow(activeLandPopup.sectionIndex, "FOREST", ri, "_showDetails", !row._showDetails)}
-				              >
-				                {row._showDetails ? "Hide Details" : "Show Details"}
-				              </button>
-				            </td>
-				          </tr>
+								{/* ===== FOREST TABLE ===== */}
+								{activeLandPopup.type === "FOREST" && (
+									<table className={styles.popupTable}>
+										<thead>
+											<tr>
+												<th>State</th>
+												<th>Sub-Division</th>
+												<th>District</th>
+												<th>Taluka</th>
+												<th>Village</th>
+												<th>Collector</th>
+												<th>Area Required (ha)</th>
+												<th>Area Acquired (ha)</th>
+												<th>Length Required (km)</th>
+												<th>Length Acquired (km)</th>
+												<th>Details</th>
+											</tr>
+										</thead>
+										<tbody>
+											{popupRows.map((row, ri) => (
+												<>
+													{/* MAIN ROW */}
+													<tr key={`forest-main-${ri}`}>
+														{["state", "subDivision", "district", "taluka", "village", "collector"].map(f => (
+															<td key={f}>
+																<input value={row[f] || ""}
+																	onChange={e => updateLandRow(activeLandPopup.sectionIndex, "FOREST", ri, f, e.target.value)} />
+															</td>
+														))}
+														{["areaRequired", "areaAcquired", "lengthRequiredKm", "lengthAcquired"].map(f => (
+															<td key={f}>
+																<input type="number" step="0.01" value={row[f] || ""}
+																	onChange={e => updateLandRow(activeLandPopup.sectionIndex, "FOREST", ri, f, e.target.value)} />
+															</td>
+														))}
+														<td>
+															<button
+																type="button"
+																className={`${styles.showDetailsBtn} ${row._showDetails ? styles.active : ""}`}
+																onClick={() => updateLandRow(activeLandPopup.sectionIndex, "FOREST", ri, "_showDetails", !row._showDetails)}
+															>
+																{row._showDetails ? "Hide Details" : "Show Details"}
+															</button>
+														</td>
+													</tr>
 
-				          {/* DETAILS ROW */}
-				          {row._showDetails && (
-				            <tr key={`forest-detail-${ri}`} className={styles.detailsRow}>
-				              <td colSpan={11}>
+													{/* DETAILS ROW */}
+													{row._showDetails && (
+														<tr key={`forest-detail-${ri}`} className={styles.detailsRow}>
+															<td colSpan={11}>
 
-				                {/* BASIC DETAILS */}
-				                <div className={styles.detailsBlock}>
-				                  <div className={styles.detailsBlockTitle}>Basic Details</div>
-				                  <div className={styles.detailsGrid5}>
-				                    {[
-				                      { label: "Chainage From", field: "chainageFrom" },
-				                      { label: "Chainage To", field: "chainageTo" },
-				                      { label: "Proposal Sub Length", field: "proposalSubmissionLength" },
-				                      { label: "Proposal Sub Area", field: "proposalSubmissionArea" },
-				                      { label: "Survey Numbers", field: "surveyNumbers" },
-				                    ].map(({ label, field }) => (
-				                      <div key={field} className={styles.detailsField}>
-				                        <label>{label}</label>
-				                        <input value={row[field] || ""}
-				                          onChange={e => updateLandRow(activeLandPopup.sectionIndex, "FOREST", ri, field, e.target.value)} />
-				                      </div>
-				                    ))}
-				                  </div>
-				                </div>
+																{/* BASIC DETAILS */}
+																<div className={styles.detailsBlock}>
+																	<div className={styles.detailsBlockTitle}>Basic Details</div>
+																	<div className={styles.detailsGrid5}>
+																		{[
+																			{ label: "Chainage From", field: "chainageFrom" },
+																			{ label: "Chainage To", field: "chainageTo" },
+																			{ label: "Proposal Sub Length", field: "proposalSubmissionLength" },
+																			{ label: "Proposal Sub Area", field: "proposalSubmissionArea" },
+																			{ label: "Survey Numbers", field: "surveyNumbers" },
+																		].map(({ label, field }) => (
+																			<div key={field} className={styles.detailsField}>
+																				<label>{label}</label>
+																				<input value={row[field] || ""}
+																					onChange={e => updateLandRow(activeLandPopup.sectionIndex, "FOREST", ri, field, e.target.value)} />
+																			</div>
+																		))}
+																	</div>
+																</div>
 
-				                {/* CALA DETAILS */}
-				                <div className={styles.detailsBlock}>
-				                  <div className={styles.detailsBlockTitle}>CALA Details</div>
-				                  <div className={styles.detailsGrid3}>
-				                    {[
-				                      { label: "Name", field: "calaName" },
-				                      { label: "Designation", field: "calaDesignation" },
-				                      { label: "Appointment Date", field: "calaAppointmentDate", type: "date" },
-				                    ].map(({ label, field, type }) => (
-				                      <div key={field} className={styles.detailsField}>
-				                        <label>{label}</label>
-				                        <input type={type || "text"} value={row[field] || ""}
-				                          onChange={e => updateLandRow(activeLandPopup.sectionIndex, "FOREST", ri, field, e.target.value)} />
-				                      </div>
-				                    ))}
-				                  </div>
-				                </div>
+																{/* CALA DETAILS */}
+																<div className={styles.detailsBlock}>
+																	<div className={styles.detailsBlockTitle}>CALA Details</div>
+																	<div className={styles.detailsGrid3}>
+																		{[
+																			{ label: "Name", field: "calaName" },
+																			{ label: "Designation", field: "calaDesignation" },
+																			{ label: "Appointment Date", field: "calaAppointmentDate", type: "date" },
+																		].map(({ label, field, type }) => (
+																			<div key={field} className={styles.detailsField}>
+																				<label>{label}</label>
+																				<input type={type || "text"} value={row[field] || ""}
+																					onChange={e => updateLandRow(activeLandPopup.sectionIndex, "FOREST", ri, field, e.target.value)} />
+																			</div>
+																		))}
+																	</div>
+																</div>
 
-				                {/* STAGES DETAILS - FOREST specific */}
-				                <div className={styles.detailsBlock}>
-				                  <div className={styles.detailsBlockTitle}>Stages Details</div>
-				                  <table className={styles.stagesTable}>
-				                    <thead>
-				                      <tr>
-				                        <th colSpan={2} style={{ textAlign: "center" }}>STAGES DETAILS</th>
-				                        <th colSpan={2} style={{ textAlign: "center" }}>PAYMENT DETAILS</th>
-				                      </tr>
-				                      <tr>
-				                        <th>Stage</th>
-				                        <th>Date</th>
-				                        <th>Type</th>
-				                        <th>Amount</th>
-				                      </tr>
-				                    </thead>
-				                    <tbody>
-				                      {[
-				                        { stage: "Proposal Submission", dateField: "submissionOfProposal", amountLabel: null,               amountField: null },
-				                        { stage: "Verification",        dateField: "physicalVerification",  amountLabel: null,               amountField: null },
-				                        { stage: "Clearance",           dateField: "firstStageClearance",   amountLabel: null,               amountField: null },
-				                        { stage: "Payment",             dateField: "paymentDate",           amountLabel: "Payment Amount",   amountField: "payment" },
-				                        { stage: "Valuation",           dateField: null,                    amountLabel: "Valuation Amount", amountField: "valuation" },
-				                        { stage: "Possession",          dateField: "possession",            amountLabel: null,               amountField: null },
-				                      ].map(({ stage, dateField, amountLabel, amountField }, si) => (
-				                        <tr key={si}>
-				                          <td>{stage}</td>
-				                          <td>
-				                            {dateField && (
-				                              <input type="date" value={row[dateField] || ""}
-				                                onChange={e => updateLandRow(activeLandPopup.sectionIndex, "FOREST", ri, dateField, e.target.value)} />
-				                            )}
-				                          </td>
-				                          <td>{amountLabel || ""}</td>
-				                          <td>
-				                            {amountField && (
-				                              <input type="number" step="0.01" value={row[amountField] || ""}
-				                                onChange={e => updateLandRow(activeLandPopup.sectionIndex, "FOREST", ri, amountField, e.target.value)} />
-				                            )}
-				                          </td>
-				                        </tr>
-				                      ))}
-				                    </tbody>
-				                  </table>
-				                </div>
+																{/* STAGES DETAILS - FOREST specific */}
+																<div className={styles.detailsBlock}>
+																	<div className={styles.detailsBlockTitle}>Stages Details</div>
+																	<table className={styles.stagesTable}>
+																		<thead>
+																			<tr>
+																				<th colSpan={2} style={{ textAlign: "center" }}>STAGES DETAILS</th>
+																				<th colSpan={2} style={{ textAlign: "center" }}>PAYMENT DETAILS</th>
+																			</tr>
+																			<tr>
+																				<th>Stage</th>
+																				<th>Date</th>
+																				<th>Type</th>
+																				<th>Amount</th>
+																			</tr>
+																		</thead>
+																		<tbody>
+																			{[
+																				{ stage: "Proposal Submission", dateField: "submissionOfProposal", amountLabel: null, amountField: null },
+																				{ stage: "Verification", dateField: "physicalVerification", amountLabel: null, amountField: null },
+																				{ stage: "Clearance", dateField: "firstStageClearance", amountLabel: null, amountField: null },
+																				{ stage: "Payment", dateField: "paymentDate", amountLabel: "Payment Amount", amountField: "payment" },
+																				{ stage: "Valuation", dateField: null, amountLabel: "Valuation Amount", amountField: "valuation" },
+																				{ stage: "Possession", dateField: "possession", amountLabel: null, amountField: null },
+																			].map(({ stage, dateField, amountLabel, amountField }, si) => (
+																				<tr key={si}>
+																					<td>{stage}</td>
+																					<td>
+																						{dateField && (
+																							<input type="date" value={row[dateField] || ""}
+																								onChange={e => updateLandRow(activeLandPopup.sectionIndex, "FOREST", ri, dateField, e.target.value)} />
+																						)}
+																					</td>
+																					<td>{amountLabel || ""}</td>
+																					<td>
+																						{amountField && (
+																							<input type="number" step="0.01" value={row[amountField] || ""}
+																								onChange={e => updateLandRow(activeLandPopup.sectionIndex, "FOREST", ri, amountField, e.target.value)} />
+																						)}
+																					</td>
+																				</tr>
+																			))}
+																		</tbody>
+																	</table>
+																</div>
 
-				              </td>
-				            </tr>
-				          )}
-				        </>
-				      ))}
-				    </tbody>
-				  </table>
-				)}
+															</td>
+														</tr>
+													)}
+												</>
+											))}
+										</tbody>
+									</table>
+								)}
 
-	          </div>
+							</div>
 
-	          <div className="d-flex justify-content-center mt-2">
-	            <button type="button" className="btn-2 btn-green"
-	              onClick={() => addLandRow(activeLandPopup.sectionIndex, activeLandPopup.type)}>
-	              <BiListPlus size={24} />
-	            </button>
-	          </div>
-	        </div>
+							<div className="d-flex justify-content-center mt-2">
+								<button type="button" className="btn-2 btn-green"
+									onClick={() => addLandRow(activeLandPopup.sectionIndex, activeLandPopup.type)}>
+									<BiListPlus size={24} />
+								</button>
+							</div>
+						</div>
 
-	        <div className={styles.popupFooter}>
-	          <button type="button" className={styles.popupAddBtn} onClick={() => setActiveLandPopup(null)}>ADD</button>
-	          <button type="button" className={styles.popupCancelBtn} onClick={() => setActiveLandPopup(null)}>CANCEL</button>
-	        </div>
+						<div className={styles.popupFooter}>
+							<button type="button" className={styles.popupAddBtn} onClick={() => setActiveLandPopup(null)}>ADD</button>
+							<button type="button" className={styles.popupCancelBtn} onClick={() => setActiveLandPopup(null)}>CANCEL</button>
+						</div>
 
-	      </div>
-	    </div>
-	  )}
-    </div>
-  );
+					</div>
+				</div>
+			)}
+		</div>
+	);
 }
