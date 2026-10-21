@@ -104,6 +104,7 @@ public class ContractorRepository implements IContractorRepository {
             throw new Exception(e);
         }
     }
+    
 
     // ─────────────────────────────────────────────
     // PRIVATE HELPERS
