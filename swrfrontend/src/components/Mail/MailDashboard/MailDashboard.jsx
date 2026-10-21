@@ -38,6 +38,8 @@ export default function MailDashboard() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [selectedMail, setSelectedMail] = useState(null);
+    const [pageSize, setPageSize] = useState(10);
+    const [currentPage, setCurrentPage] = useState(1);
 
     const [summary, setSummary] = useState({
       totalMail: 0,
@@ -197,6 +199,25 @@ export default function MailDashboard() {
           ).length
       };
   }, [filteredMails]);
+
+  const totalRecords = filteredMails.length;
+
+  const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
+
+  const paginatedMails = useMemo(() => {
+      const startIndex = (currentPage - 1) * pageSize;
+
+      return filteredMails.slice(startIndex, startIndex + pageSize);
+  }, [filteredMails, currentPage, pageSize]);
+
+  const startRecord =
+      totalRecords === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+
+  const endRecord = Math.min(currentPage * pageSize, totalRecords);
+
+  useEffect(() => {
+      setCurrentPage(1);
+  }, [appliedFilters, pageSize]);
 
   const contracts = useMemo(() => {
       const values = mails.flatMap(mail => [
@@ -541,9 +562,9 @@ export default function MailDashboard() {
                                   </td>
                               </tr>
                           ) : (
-                              filteredMails.map((mail, index) => (
+                              paginatedMails.map((mail, index) => (
                                   <tr key={mail.id}>
-                                    <td>{index + 1}</td>
+                                    <td>{startRecord + index}</td>
                                     <td>{mail.contract}</td>
                                     <td>{mail.contractor}</td>
                                     <td>
@@ -667,19 +688,59 @@ export default function MailDashboard() {
                         </tbody>
                     </table>
                 </div>
-
+      
                 <div className={styles.tableFooter}>
                     <span>
-                        Showing {filteredMails.length ? 1 : 0} to{" "}
-                        {filteredMails.length} of {filteredMails.length} records
+                        Showing {startRecord} to {endRecord} of {totalRecords} records
                     </span>
+
                     <span className={styles.pageControls}>
-                        <span>10</span>
-                        <button type="button" disabled>‹</button>
-                        <button type="button" className={styles.currentPage}>1</button>
-                        <button type="button" disabled>›</button>
+                        <select
+                            aria-label="Records per page"
+                            value={pageSize}
+                            onChange={e => {
+                                setPageSize(Number(e.target.value));
+                                setCurrentPage(1);
+                            }}
+                        >
+                            <option value={5}>5</option>
+                            <option value={10}>10</option>
+                            <option value={20}>20</option>
+                            <option value={50}>50</option>
+                            <option value={100}>100</option>
+                        </select>
+
+                        <button
+                            type="button"
+                            onClick={() => setCurrentPage(page => Math.max(1, page - 1))}
+                            disabled={currentPage === 1}
+                            aria-label="Previous page"
+                        >
+                            ‹
+                        </button>
+
+                        <button
+                            type="button"
+                            className={styles.currentPage}
+                            aria-current="page"
+                            disabled
+                        >
+                            {currentPage}
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() =>
+                                setCurrentPage(page => Math.min(totalPages, page + 1))
+                            }
+                            disabled={currentPage >= totalPages}
+                            aria-label="Next page"
+                        >
+                            ›
+                        </button>
                     </span>
                 </div>
+
             </section>
 
             {/* VIEW DETAILS MODAL */}

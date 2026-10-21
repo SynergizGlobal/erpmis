@@ -555,6 +555,24 @@
     cursor: pointer;
 }
 
+.pageControls select {
+    min-width: 40px;
+    width: auto;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid #dbe5f1;
+    border-radius: 6px;
+    background: #fff;
+    color: #12345b;
+    font: inherit;
+    cursor: pointer;
+}
+
+.pageControls button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 /* Responsive layout */
 
 @media (max-width: 1450px) {
