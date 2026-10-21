@@ -1,5 +1,8 @@
 package com.swr.swrbackend.controller;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,6 +40,7 @@ import com.swr.swrbackend.entity.MailRecipient;
 import com.swr.swrbackend.entity.User;
 import com.swr.swrbackend.repo.LoginRepository;
 import com.swr.swrbackend.repo.MailAttachmentRepository;
+import com.swr.swrbackend.repo.MailRecipientRepository;
 import com.swr.swrbackend.service.MailService;
 import com.swr.swrbackend.DTO.SentMailDTO;
 import com.swr.swrbackend.DTO.StarredMailDTO;
@@ -62,6 +66,9 @@ public class MailController {
 	
 	@Autowired
 	private LoginRepository loginRepository;
+
+	@Autowired
+	private MailRecipientRepository mailRecipientRepository;
 
 	// Save Draft
 	@PostMapping(value = "/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -287,6 +294,215 @@ public class MailController {
 					.body("Failed to get inbox: " + e.getMessage());
 		}
 	}
+
+	
+	@GetMapping("/dashboard")
+	public ResponseEntity<?> getMailDashboard(HttpSession session) {
+		try {
+			String userId = (String) session.getAttribute("userId");
+
+			if (userId == null || userId.trim().isEmpty()) {
+				return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+						.body("Session expired. Please log in again.");
+			}
+
+			List<InboxMailDTO> inbox = mailService.getInbox(userId);
+			List<SentMailDTO> sent = mailService.getSentMails(userId);
+
+			List<Map<String, Object>> rows = new ArrayList<>();
+			LocalDate today = LocalDate.now();
+
+			// SENT MAILS
+			for (SentMailDTO mail : sent) {
+				List<MailRecipient> recipients =
+						mailRecipientRepository.findByMailId(mail.getId());
+
+				boolean replied = recipients.stream()
+						.anyMatch(r -> Boolean.TRUE.equals(r.getReplied()));
+
+				LocalDateTime replyTime = recipients.stream()
+						.map(MailRecipient::getRepliedAt)
+						.filter(value -> value != null)
+						.max(LocalDateTime::compareTo)
+						.orElse(null);
+
+				String dueDate = dashboardDate(mail.getTargetResponseDate());
+				String status = dashboardStatus(
+						mail.getRequiredResponse(), replied, dueDate, today);
+
+				List<String> to = mail.getTo() != null
+						? mail.getTo()
+						: new ArrayList<>();
+
+				String recipientNames = to.isEmpty()
+						? "—"
+						: String.join(", ", to);
+
+				Map<String, Object> row = new HashMap<>();
+				row.put("id", mail.getId());
+				row.put("mailId", mail.getId());
+				row.put("mailType", "SENT");
+				row.put("contract", dashboardText(mail.getCategory()));
+				row.put("contractor", recipientNames);
+				row.put("mailNo", dashboardText(mail.getReferenceId(),
+						"#MAIL-" + mail.getId()));
+				row.put("reference", dashboardText(mail.getReferenceId()));
+				row.put("subject", dashboardText(mail.getSubject()));
+				row.put("date", dashboardDate(
+						mail.getSentAt() != null
+								? mail.getSentAt()
+								: mail.getCreatedAt()));
+				row.put("replyRequired",
+						Boolean.TRUE.equals(mail.getRequiredResponse()) ? "Yes" : "No");
+				row.put("dueDate", dueDate);
+				row.put("person", recipientNames);
+				row.put("designation", "");
+				row.put("replied", replied ? "Yes"
+						: Boolean.TRUE.equals(mail.getRequiredResponse()) ? "No" : "—");
+				row.put("replyMailNo", "—");
+				row.put("replyReference", "");
+				row.put("replyDate", replyTime != null
+						? replyTime.toLocalDate().toString() : "");
+				row.put("status", status);
+
+				rows.add(row);
+			}
+
+			// INBOX MAILS
+			for (InboxMailDTO mail : inbox) {
+				boolean replied = mail.isReplied();
+				String dueDate = dashboardDate(mail.getTargetResponseDate());
+
+				String status = dashboardStatus(
+						mail.getRequiredResponse(), replied, dueDate, today);
+
+				Long mailId = mail.getMailId() != null
+						? mail.getMailId()
+						: mail.getId();
+
+				Map<String, Object> row = new HashMap<>();
+				row.put("id", mailId);
+				row.put("mailId", mailId);
+				row.put("mailType", "INBOX");
+				row.put("contract", dashboardText(mail.getCategory()));
+				row.put("contractor", dashboardText(mail.getSenderEmail(),
+						mail.getSenderId()));
+				row.put("mailNo", dashboardText(mail.getReferenceId(),
+						"#MAIL-" + mailId));
+				row.put("reference", dashboardText(mail.getReferenceId()));
+				row.put("subject", dashboardText(mail.getSubject()));
+				row.put("date", dashboardDate(
+						mail.getSentAt() != null
+								? mail.getSentAt()
+								: mail.getCreatedAt()));
+				row.put("replyRequired",
+						Boolean.TRUE.equals(mail.getRequiredResponse()) ? "Yes" : "No");
+				row.put("dueDate", dueDate);
+				row.put("person", "Current user");
+				row.put("designation", "");
+				row.put("replied", replied ? "Yes"
+						: Boolean.TRUE.equals(mail.getRequiredResponse()) ? "No" : "—");
+				row.put("replyMailNo", "—");
+				row.put("replyReference", "");
+				row.put("replyDate", mail.getRepliedAt() != null
+						? mail.getRepliedAt().toLocalDate().toString() : "");
+				row.put("status", status);
+
+				rows.add(row);
+			}
+
+			rows.sort((a, b) -> String.valueOf(b.get("date"))
+					.compareTo(String.valueOf(a.get("date"))));
+
+			long required = rows.stream()
+					.filter(r -> "Yes".equals(r.get("replyRequired")))
+					.count();
+
+			long repliedCount = rows.stream()
+					.filter(r -> "Replied".equals(r.get("status")))
+					.count();
+
+			long pendingToReply = rows.stream()
+					.filter(r -> "INBOX".equals(r.get("mailType")))
+					.filter(r -> "Pending".equals(r.get("status"))
+							|| "Overdue".equals(r.get("status")))
+					.count();
+
+			long pendingWithOthers = rows.stream()
+					.filter(r -> "SENT".equals(r.get("mailType")))
+					.filter(r -> "Pending".equals(r.get("status"))
+							|| "Overdue".equals(r.get("status")))
+					.count();
+
+			long overdue = rows.stream()
+					.filter(r -> "Overdue".equals(r.get("status")))
+					.count();
+
+			Map<String, Object> summary = new HashMap<>();
+			summary.put("totalMail", rows.size());
+			summary.put("replyRequired", required);
+			summary.put("replied", repliedCount);
+			summary.put("pendingToReply", pendingToReply);
+			summary.put("pendingWithOthers", pendingWithOthers);
+			summary.put("overdueMails", overdue);
+
+			Map<String, Object> response = new HashMap<>();
+			response.put("summary", summary);
+			response.put("rows", rows);
+
+			return ResponseEntity.ok(response);
+
+		} catch (Exception e) {
+			e.printStackTrace();
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body("Failed to load mail dashboard: " + e.getMessage());
+		}
+	}
+
+	private String dashboardDate(Object value) {
+		if (value == null) {
+			return "";
+		}
+
+		String text = value.toString();
+		return text.length() >= 10 ? text.substring(0, 10) : text;
+	}
+
+	private String dashboardText(String value) {
+		return dashboardText(value, "—");
+	}
+
+	private String dashboardText(String value, String fallback) {
+		return value == null || value.trim().isEmpty() ? fallback : value;
+	}
+
+	private String dashboardStatus(
+			Boolean requiredResponse,
+			boolean replied,
+			String dueDate,
+			LocalDate today) {
+
+		if (!Boolean.TRUE.equals(requiredResponse)) {
+			return "No Reply Required";
+		}
+
+		if (replied) {
+			return "Replied";
+		}
+
+		if (!dueDate.isEmpty()) {
+			try {
+				if (LocalDate.parse(dueDate).isBefore(today)) {
+					return "Overdue";
+				}
+			} catch (Exception ignored) {
+				// Ignore malformed dates; treat them as pending.
+			}
+		}
+
+		return "Pending";
+	}
+
 
 	@GetMapping("/{mailId}")
 	public ResponseEntity<MailDetailsDTO> getMail(@PathVariable Long mailId) {

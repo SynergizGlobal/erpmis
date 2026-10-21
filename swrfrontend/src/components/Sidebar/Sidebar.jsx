@@ -472,7 +472,7 @@ export default function Sidebar({ sidebarOpen, setSidebarOpen, sidebarRef }) {
 		    className={styles.dropdownHeader}
 		    onClick={() => setMailOpen(!mailOpen)}
 		  > */}
-        <NavLink to="mail/inbox">
+        <NavLink to="mail/maildashboard">
           <span className={styles.navIcon}>✉️</span>
           <div className={styles.navName}>Mail</div>
           {/* <span className={styles.arrow}>

@@ -1,3 +1,4 @@
+import MailDashboard from "./components/Mail/MailDashboard/MailDashboard";
 import MailRepository from "./components/Mail/MailRepository/MailRepository";
 import MailRepositoryPicker from "./components/Mail/MailRepositoryPicker/MailRepositoryPicker";
 import Repository from "./components/Mail/Repository/Repository";
@@ -249,24 +250,22 @@ import ContractStatus from "./components/Modules/ContractStatus";
 import Issues from "./components/Modules/Issues";*/
 
 // ... all your imports remain the same ...
-function IdleLogoutWatcher({ isAuthenticated }) {
-	useIdleLogout(15, isAuthenticated);
-	return null;
+function IdleLogoutWatcher({
+  isAuthenticated
+}) {
+  useIdleLogout(15, isAuthenticated);
+  return null;
 }
 function App() {
-	const [message, setMessage] = useState("Loading...");
-	const isAuthenticated = localStorage.getItem("token");
-	useEffect(() => {
-		fetch(`${API_BASE_URL}/api/test`)
-			.then((res) => {
-				if (!res.ok) throw new Error("Network error");
-				return res.text();
-			})
-			.then((data) => setMessage(data))
-			.catch(() => setMessage("❌ Could not connect to backend"));
-	}, []);
-	return (
-		<PageTitleProvider>
+  const [message, setMessage] = useState("Loading...");
+  const isAuthenticated = localStorage.getItem("token");
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/api/test`).then(res => {
+      if (!res.ok) throw new Error("Network error");
+      return res.text();
+    }).then(data => setMessage(data)).catch(() => setMessage("❌ Could not connect to backend"));
+  }, []);
+  return <PageTitleProvider>
 			<BrowserRouter basename="/swrpmis">
 				<IdleLogoutWatcher isAuthenticated={!!isAuthenticated} />
 				<QueryClientProvider client={queryClient}>
@@ -274,20 +273,8 @@ function App() {
 						<Route path="/login" element={<Login />} />
 						<Route path="/forgot-password" element={<ForgotPassword />} />
 
-						<Route
-							path="/"
-							element={
-								isAuthenticated ? (
-									<Navigate to="/home" />
-								) : (
-									<Navigate to="/login" />
-								)
-							}
-						/>
-						<Route
-							path="/"
-							element={isAuthenticated ? <Layout /> : <Navigate to="/login" />}
-						>
+						<Route path="/" element={isAuthenticated ? <Navigate to="/home" /> : <Navigate to="/login" />} />
+						<Route path="/" element={isAuthenticated ? <Layout /> : <Navigate to="/login" />}>
 							<Route path="home" element={<Home />} />
 							<Route path="footer" element={<Footer />} />
 							<Route path="sidebar" element={<Sidebar />} />
@@ -304,54 +291,18 @@ function App() {
 							<Route path="/bridges" element={<BridgeList />} />
 							<Route path="/bridge-viewer" element={<BridgeViewer />} />
 
-							<Route
-								path="work-overview-dashboard"
-								element={<WorkOverviewDashboard />}
-							/>
-							<Route
-								path="project-overview-dashboard"
-								element={<ProjectOverviewDashboard />}
-							/>
-							<Route
-								path="execution-overview-dashboard"
-								element={<ExecutionOverviewDashboard />}
-							/>
-							<Route
-								path="execution-overview-dashboard-contractlevel"
-								element={<ExecutionOverviewDashboardContractLevel />}
-							/>
-							<Route
-								path="contract-overview-dashboard"
-								element={<ContractOverviewDashboard />}
-							/>
-							<Route
-								path="progress-table-dashboard"
-								element={<ProgressTableDashboard />}
-							/>
-							<Route
-								path="site-photos-by-project-level/:projectId"
-								element={<SitePhotosByProjectLevel />}
-							/>
-							<Route
-								path="timeline-schedule-dashboard"
-								element={<TimelineScheduleDashboard />}
-							/>
-							<Route
-								path="issues-overview-dashboard"
-								element={<IssuesDashboard />}
-							/>
-							<Route
-								path="monthwise-progress-dashboard"
-								element={<MonthwiseProgress />}
-							/>
-							<Route
-								path="monthwise-plan-dashboard"
-								element={<MonthwisePlan />}
-							/>
-							<Route
-								path="daily-progress-dashboard"
-								element={<DailyProgress />}
-							/>
+							<Route path="work-overview-dashboard" element={<WorkOverviewDashboard />} />
+							<Route path="project-overview-dashboard" element={<ProjectOverviewDashboard />} />
+							<Route path="execution-overview-dashboard" element={<ExecutionOverviewDashboard />} />
+							<Route path="execution-overview-dashboard-contractlevel" element={<ExecutionOverviewDashboardContractLevel />} />
+							<Route path="contract-overview-dashboard" element={<ContractOverviewDashboard />} />
+							<Route path="progress-table-dashboard" element={<ProgressTableDashboard />} />
+							<Route path="site-photos-by-project-level/:projectId" element={<SitePhotosByProjectLevel />} />
+							<Route path="timeline-schedule-dashboard" element={<TimelineScheduleDashboard />} />
+							<Route path="issues-overview-dashboard" element={<IssuesDashboard />} />
+							<Route path="monthwise-progress-dashboard" element={<MonthwiseProgress />} />
+							<Route path="monthwise-plan-dashboard" element={<MonthwisePlan />} />
+							<Route path="daily-progress-dashboard" element={<DailyProgress />} />
 							<Route path="gis-map-dashboard" element={<GISMap />} />
 							<Route path="site-photos-dashboard" element={<SitePhotos />} />
 
@@ -366,7 +317,7 @@ function App() {
 							
 							
 
-                            {		/*RFI URLS Start  */	}
+                            {/*RFI URLS Start  */}
 							
                             <Route path="/rfi/home" element={<RfiHome />} />
 							
@@ -397,10 +348,10 @@ function App() {
                             <Route path="/rfi/assign-executive" element={<AssignExecutive />} />
 
 							
-							<Route path = "/rfi/reference-forms" element = {<InspectionReferenceForm />}/>
+							<Route path="/rfi/reference-forms" element={<InspectionReferenceForm />} />
 
 
-                            {	/*RFI URLS END */	}
+                            {/*RFI URLS END */}
 
 							
 
@@ -414,32 +365,17 @@ function App() {
 								</Route>
 
 								<Route path="land-acquisition" element={<LandAcquisition />}>
-									<Route
-										path="landacquisitionform"
-										element={<LandAcquisitionForm />}
-									/>
+									<Route path="landacquisitionform" element={<LandAcquisitionForm />} />
 								</Route>
 
-								<Route
-									path="landacquisitionprocess"
-									element={<LandAcquisitionProcess />}
-								/>
+								<Route path="landacquisitionprocess" element={<LandAcquisitionProcess />} />
 
-								<Route
-									path="landacquisitionprocess/landacquisitionprocessform"
-									element={<LandAcquisitionProcessForm />}
-								/>
+								<Route path="landacquisitionprocess/landacquisitionprocessform" element={<LandAcquisitionProcessForm />} />
 
-								<Route
-									path="landacquisitionprocess/landacquisitionprocessform/:id"
-									element={<LandAcquisitionProcessForm />}
-								/>
+								<Route path="landacquisitionprocess/landacquisitionprocessform/:id" element={<LandAcquisitionProcessForm />} />
 
 								<Route path="design" element={<DesignDrawing />}>
-									<Route
-										path="add-design-form"
-										element={<DesignDrawingForm />}
-									/>
+									<Route path="add-design-form" element={<DesignDrawingForm />} />
 								</Route>
 
 								<Route path="ganttbarchart" element={<GanttBarChart />} />
@@ -449,55 +385,31 @@ function App() {
 								</Route>
 
 								<Route path="utilityshifting" element={<UtilityShifting />}>
-									<Route
-										path="add-utility-shifting"
-										element={<UtilityShiftingForm />}
-									/>
+									<Route path="add-utility-shifting" element={<UtilityShiftingForm />} />
 								</Route>
 
 								<Route path="structure-form" element={<UpdateStructure />}>
-									<Route
-										path="get-structure-form"
-										element={<UpdateStructureForm />}
-									/>
+									<Route path="get-structure-form" element={<UpdateStructureForm />} />
 								</Route>
 
 								<Route path="contractor" element={<Contractor />}>
-									<Route
-										path="add-contractor-form"
-										element={<ContractorForm />}
-									/>
+									<Route path="add-contractor-form" element={<ContractorForm />} />
 								</Route>
 
 								<Route path="structure" element={<AddStructure />}>
-									<Route
-										path="addstructureform"
-										element={<AddStructureForm />}
-									/>
+									<Route path="addstructureform" element={<AddStructureForm />} />
 								</Route>
 
 								<Route path="p6-new-data" element={<P6NewData />} />
-								<Route
-									path="new-activities-update"
-									element={<NewActivitiesUpdate />}
-								/>
+								<Route path="new-activities-update" element={<NewActivitiesUpdate />} />
 								<Route path="modify-actuals" element={<ModifyActuals />} />
-								<Route
-									path="progress-approval-page"
-									element={<ValidateData />}
-								/>
+								<Route path="progress-approval-page" element={<ValidateData />} />
 								<Route path="issues" element={<Issues />}>
 									<Route path="issuesform" element={<IssuesForm />} />
 								</Route>
-								<Route
-									path="issues/issuesform/:issue_id"
-									element={<IssuesForm />}
-								></Route>
+								<Route path="issues/issuesform/:issue_id" element={<IssuesForm />}></Route>
 								<Route path="dms" element={<Dms />}>
-									<Route
-										index
-										element={<Navigate to="correspondence" replace />}
-									/>
+									<Route index element={<Navigate to="correspondence" replace />} />
 									<Route path="correspondence" element={<Correspondence />} />
 									<Route path="dms-documents" element={<DmsDocuments />} />
 									<Route path="folders" element={<Folders />} />
@@ -505,14 +417,8 @@ function App() {
 								</Route>
 
 								<Route path="materialreceipts" element={<MaterialReceipts />}>
-									<Route
-										path="materialreceiptsform"
-										element={<MaterialReceiptsForm />}
-									/>
-									<Route
-										path="materialreceiptsform/:id"
-										element={<MaterialReceiptsForm />}
-									/>
+									<Route path="materialreceiptsform" element={<MaterialReceiptsForm />} />
+									<Route path="materialreceiptsform/:id" element={<MaterialReceiptsForm />} />
 								</Route>
 
 								<Route path="dmstable" element={<DmsTable />} />
@@ -520,14 +426,8 @@ function App() {
 									<Route path="safetyform" element={<SafetyForm />} />
 								</Route>
 
-								<Route
-									path="qualitytestregister"
-									element={<QualityTestRegister />}
-								/>
-								<Route
-									path="quality-obligations"
-									element={<QualityObligationsPage />}
-								/>
+								<Route path="qualitytestregister" element={<QualityTestRegister />} />
+								<Route path="quality-obligations" element={<QualityObligationsPage />} />
 
 								<Route path="test-generation-simulator" element={<TestGenerationEngineSimulatorPage />} />
 								<Route path="structure-reference-master" element={<StructureReferenceMaster />} />
@@ -540,93 +440,30 @@ function App() {
 							<Route path="letter-view" element={<LetterViewPage />} />
 							<Route path="works" element={<Works />} />
 
-							<Route
-								path="execution-overview/:projectId"
-								element={<ExecutionOverview />}
-							/>
-							<Route
-								path="timeline-schedule/:projectId"
-								element={<TimelineSchedule />}
-							/>
-							<Route
-								path="progress-chart/:projectId"
-								element={<ProgressChart />}
-							/>
-							<Route
-								path="progress-table/:projectId"
-								element={<ProgressTable />}
-							/>
-							<Route
-								path="project-weightages/:projectId"
-								element={<ProjectWeightages />}
-							/>
-							<Route
-								path="contracts-overview/:projectId"
-								element={<ContractsOverview />}
-							/>
-							<Route
-								path="in-progress/:projectId"
-								element={<ContractsOverviewInProgress />}
-							/>
-							<Route
-								path="completed/:projectId"
-								element={<ContractsOverviewCompleted />}
-							/>
-							<Route
-								path="land-acquisition/:projectId"
-								element={<LandAcquisitionDashboard />}
-							/>
-							<Route
-								path="land-strip-chart/:projectId"
-								element={<LandAcquisitionStripChart />}
-							/>
-							<Route
-								path="land-details/:projectId"
-								element={<LandAcquisitionDetails />}
-							/>
-							<Route
-								path="planned-vs-actual/:projectId"
-								element={<PlannedVsActual />}
-							/>
+							<Route path="execution-overview/:projectId" element={<ExecutionOverview />} />
+							<Route path="timeline-schedule/:projectId" element={<TimelineSchedule />} />
+							<Route path="progress-chart/:projectId" element={<ProgressChart />} />
+							<Route path="progress-table/:projectId" element={<ProgressTable />} />
+							<Route path="project-weightages/:projectId" element={<ProjectWeightages />} />
+							<Route path="contracts-overview/:projectId" element={<ContractsOverview />} />
+							<Route path="in-progress/:projectId" element={<ContractsOverviewInProgress />} />
+							<Route path="completed/:projectId" element={<ContractsOverviewCompleted />} />
+							<Route path="land-acquisition/:projectId" element={<LandAcquisitionDashboard />} />
+							<Route path="land-strip-chart/:projectId" element={<LandAcquisitionStripChart />} />
+							<Route path="land-details/:projectId" element={<LandAcquisitionDetails />} />
+							<Route path="planned-vs-actual/:projectId" element={<PlannedVsActual />} />
 							<Route path="issues/:projectId" element={<IssuesOverview />} />
-							<Route
-								path="issue-pending/:projectId"
-								element={<IssuesPendingDashboard />}
-							/>
-							<Route
-								path="utility-shifting/:projectId"
-								element={<UtilityShiftingDashboard />}
-							/>
-							<Route
-								path="utility-strip-chart/:projectId"
-								element={<UtilityShiftingStripChart />}
-							/>
-							<Route
-								path="utility-shifting-details/:projectId"
-								element={<UtilityShiftingDetails />}
-							/>
-							<Route
-								path="utility-shifting-map/:projectId"
-								element={<UtilityShiftingMap />}
-							/>
-							<Route
-								path="execution-strip-chart/:projectId"
-								element={<ExecutionStripChart />}
-							/>
+							<Route path="issue-pending/:projectId" element={<IssuesPendingDashboard />} />
+							<Route path="utility-shifting/:projectId" element={<UtilityShiftingDashboard />} />
+							<Route path="utility-strip-chart/:projectId" element={<UtilityShiftingStripChart />} />
+							<Route path="utility-shifting-details/:projectId" element={<UtilityShiftingDetails />} />
+							<Route path="utility-shifting-map/:projectId" element={<UtilityShiftingMap />} />
+							<Route path="execution-strip-chart/:projectId" element={<ExecutionStripChart />} />
 							<Route path="design/:projectId" element={<Design />} />
-							<Route
-								path="daily-progress-by-project-level/:projectId"
-								element={<DailyProgressByProjectLevel />}
-							/>
+							<Route path="daily-progress-by-project-level/:projectId" element={<DailyProgressByProjectLevel />} />
 
-							<Route
-								path="modules/fortnight-meeting"
-								element={<FortnightMeeting />}
-							/>
-							<Route
-								path="modules/drawing-status"
-								element={<DrawingStatus />}
-							/>
+							<Route path="modules/fortnight-meeting" element={<FortnightMeeting />} />
+							<Route path="modules/drawing-status" element={<DrawingStatus />} />
 
 							{/* <Route path="modules/project-performance" element={<ProjectPerformance />} /> */}
 							{/* <Route path="modules/timeline-schedule" element={<TimelineSchedule />} /> */}
@@ -639,10 +476,7 @@ function App() {
 							{/* <Route path="modules/issues" element={<Issues />} /> */}
 							<Route path="documents" element={<Documents />}>
 								<Route path="codes-and-manuals" element={<CodesAndManuals />} />
-								<Route
-									path="policiesandcirculars"
-									element={<PoliciesAndCirculars />}
-								/>
+								<Route path="policiesandcirculars" element={<PoliciesAndCirculars />} />
 							</Route>
 
 							<Route path="admin" element={<Admin />}>
@@ -656,16 +490,10 @@ function App() {
 								<Route path="access-forms" element={<Forms />}>
 									<Route path="formsform" element={<FormsForm />} />
 								</Route>
-								<Route
-									path="dashboards-menu-submenu"
-									element={<DashboardsMenuSubMenu />}
-								/>
+								<Route path="dashboards-menu-submenu" element={<DashboardsMenuSubMenu />} />
 								<Route path="custom-report" element={<CustomReport />} />
 								<Route path="template-upload" element={<TemplateUpload />} />
-								<Route
-									path="delete-activities"
-									element={<DeleteActivities />}
-								/>
+								<Route path="delete-activities" element={<DeleteActivities />} />
 
 								<Route path="access-reports" element={<ReportsAccess />} />
 								<Route path="get-report" element={<ReportsAccessForm />} />
@@ -676,6 +504,8 @@ function App() {
 							<Route path="mailsidebar" element={<MailSidebar />} />
 							<Route path="mailtopbar" element={<MailTopbar />} />
 							<Route path="mail" element={<Mail />}>
+							 	<Route index element={<Navigate to="maildashboard" replace />} />
+								<Route path="maildashboard" element={<MailDashboard />} />
 								<Route path="inbox" element={<Inbox />} />
 								<Route path="composemail" element={<ComposeMail />} />
 								<Route path="sentmail" element={<SentMail />} />
@@ -689,10 +519,7 @@ function App() {
 								<Route path="mailrepository" element={<MailRepository />} />
 							</Route>
 
-							<Route
-								path="bank-guarantee-type"
-								element={<BankGuaranteeType />}
-							/>
+							<Route path="bank-guarantee-type" element={<BankGuaranteeType />} />
 							<Route path="dashboard-type" element={<DashboardType />} />
 
 							<Route path="user-type" element={<UserType />} />
@@ -701,15 +528,9 @@ function App() {
 							<Route path="yesOrNoStatus" element={<YesOrNoStatus />} />
 							<Route path="structureType" element={<StructureType />} />
 							<Route path="contractFileType" element={<ContractFileType />} />
-							<Route
-								path="contractorSpecialization"
-								element={<ContractorSpecialization />}
-							/>
+							<Route path="contractorSpecialization" element={<ContractorSpecialization />} />
 							<Route path="contractType" element={<ContractType />} />
-							<Route
-								path="contractExecutives"
-								element={<ContractExecutives />}
-							/>
+							<Route path="contractExecutives" element={<ContractExecutives />} />
 							<Route path="insuranceType" element={<InsuranceType />} />
 							<Route path="inspectionitems" element={<InspectionItems />} />
 							<Route path="testcategory" element={<TestCategory />} />
@@ -719,14 +540,8 @@ function App() {
 							<Route path="revisionStatus" element={<RevisionStatus />} />
 							<Route path="bankName" element={<BankName />} />
 							<Route path="utilityCategory" element={<UtilityCategory />} />
-							<Route
-								path="documentsMaster"
-								element={<InspectionDocumentsMaster />}
-							/>
-							<Route
-								path="materialMaster"
-								element={<InspectionMaterialMaster />}
-							/>
+							<Route path="documentsMaster" element={<InspectionDocumentsMaster />} />
+							<Route path="materialMaster" element={<InspectionMaterialMaster />} />
 							<Route path="safetycategory" element={<SafetyCategory />} />
 							<Route path="safetyimpact" element={<SafetyImpact />} />
 							<Route path="safetyrootcause" element={<SafetyRootCause />} />
@@ -757,43 +572,19 @@ function App() {
 							<Route path="rdso-digital-library" element={<RdsoDigitalLibrary />} />
 							<Route path="rdso-revision-monitor" element={<RdsoRevisionMonitor />} />
 
-							<Route
-								path="utilityExecutionagency"
-								element={<UtilityExecutionAgency />}
-							/>
-							<Route
-								path="utilityRequirementstage"
-								element={<UtilityRequirementStage />}
-							/>
+							<Route path="utilityExecutionagency" element={<UtilityExecutionAgency />} />
+							<Route path="utilityRequirementstage" element={<UtilityRequirementStage />} />
 							<Route path="utilityStatus" element={<UtilityStatus />} />
 							<Route path="utilityTypes" element={<UtilityTypes />} />
-							<Route
-								path="utilityShiftingfiletyp"
-								element={<UtilityShiftingFileTyp />}
-							/>
-							<Route
-								path="utilityShiftingexecutives"
-								element={<UtilityShiftingExecutives />}
-							/>
+							<Route path="utilityShiftingfiletyp" element={<UtilityShiftingFileTyp />} />
+							<Route path="utilityShiftingexecutives" element={<UtilityShiftingExecutives />} />
 
-							<Route
-								path="utilityExecutionagency"
-								element={<UtilityExecutionAgency />}
-							/>
-							<Route
-								path="utilityRequirementstage"
-								element={<UtilityRequirementStage />}
-							/>
+							<Route path="utilityExecutionagency" element={<UtilityExecutionAgency />} />
+							<Route path="utilityRequirementstage" element={<UtilityRequirementStage />} />
 							<Route path="utilityStatus" element={<UtilityStatus />} />
 							<Route path="utilityTypes" element={<UtilityTypes />} />
-							<Route
-								path="utilityShiftingfiletyp"
-								element={<UtilityShiftingFileTyp />}
-							/>
-							<Route
-								path="utilityShiftingexecutives"
-								element={<UtilityShiftingExecutives />}
-							/>
+							<Route path="utilityShiftingfiletyp" element={<UtilityShiftingFileTyp />} />
+							<Route path="utilityShiftingexecutives" element={<UtilityShiftingExecutives />} />
 
 
 							<Route path="asBuiltStatus" element={<AsBuiltStatus />} />
@@ -802,42 +593,21 @@ function App() {
 							<Route path="designStage" element={<Stage />} />
 							<Route path="submittedBy" element={<SubmittedBy />} />
 							<Route path="designFileType" element={<DesignFileType />} />
-							<Route
-								path="purposeOfSubmission"
-								element={<PurposeOfSubmission />}
-							/>
+							<Route path="purposeOfSubmission" element={<PurposeOfSubmission />} />
 							<Route path="designExecutives" element={<DesignExecutives />} />
-							<Route
-								path="designapprovalmatrix"
-								element={<DesignApprovalMatrix />}
-							/>
+							<Route path="designapprovalmatrix" element={<DesignApprovalMatrix />} />
 							<Route path="approvalMatrix" element={<ApprovalMatrix />} />
-							<Route
-								path="organizationdepartment"
-								element={<OrganizationDepartment />}
-							/>
+							<Route path="organizationdepartment" element={<OrganizationDepartment />} />
 
 							<Route path="issueFileType" element={<IssueFileType />} />
 							<Route path="issuePriority" element={<IssuePriority />} />
-							<Route
-								path="issueOtherOrganisation"
-								element={<IssueOtherOrganisation />}
-							/>
+							<Route path="issueOtherOrganisation" element={<IssueOtherOrganisation />} />
 							<Route path="issueStatus" element={<IssueStatus />} />
-							<Route
-								path="issueContractCategory"
-								element={<IssueContractCategory />}
-							/>
+							<Route path="issueContractCategory" element={<IssueContractCategory />} />
 							<Route path="issueCategory" element={<IssueCategory />} />
-							<Route
-								path="issueCategoryTitle"
-								element={<IssueCategoryTitle />}
-							/>
+							<Route path="issueCategoryTitle" element={<IssueCategoryTitle />} />
 
-							<Route
-								path="laExecutives"
-								element={<LandAcquisitionExecutives />}
-							/>
+							<Route path="laExecutives" element={<LandAcquisitionExecutives />} />
 							<Route path="laLandStatus" element={<LALandStatus />} />
 							<Route path="laStatus" element={<LAStatus />} />
 							<Route path="laFileType" element={<LAFileType />} />
@@ -848,41 +618,17 @@ function App() {
 							<Route path="modules" element={<Modules />} />
 
 							<Route path="reports" element={<Reports />} />
-							<Route
-								path="/reports/contracts/:reportNo"
-								element={<ContractReport />}
-							/>
-							<Route
-								path="activitiesexportreport"
-								element={<ActivitiesExportReport />}
-							/>
+							<Route path="/reports/contracts/:reportNo" element={<ContractReport />} />
+							<Route path="activitiesexportreport" element={<ActivitiesExportReport />} />
 							<Route path="issues" element={<Issues />} />
-							<Route
-								path="pendingissuesreport"
-								element={<PendingIssuesReport />}
-							/>
-							<Route
-								path="issuesdetailsreport"
-								element={<IssuesDetailsReport />}
-							/>
-							<Route
-								path="landacquisitionreport"
-								element={<LandAcquisitionReport />}
-							/>
+							<Route path="pendingissuesreport" element={<PendingIssuesReport />} />
+							<Route path="issuesdetailsreport" element={<IssuesDetailsReport />} />
+							<Route path="landacquisitionreport" element={<LandAcquisitionReport />} />
 
 
-							<Route
-								path="/reports/insurance-contractual-letters"
-								element={<InsuranceContractualLetters />}
-							/>
-							<Route
-								path="/reports/BG-Contractual-Letters"
-								element={<BGContractualLetters />}
-							/>
-							<Route
-								path="/reports/doc-contractual-letters"
-								element={<DateofCompletionLetters />}
-							/>
+							<Route path="/reports/insurance-contractual-letters" element={<InsuranceContractualLetters />} />
+							<Route path="/reports/BG-Contractual-Letters" element={<BGContractualLetters />} />
+							<Route path="/reports/doc-contractual-letters" element={<DateofCompletionLetters />} />
 							<Route path="department" element={<Department />} />
 							<Route path="projectType" element={<ProjectType />} />
 							<Route path="railway" element={<Railway />} />
@@ -892,18 +638,9 @@ function App() {
 							<Route path="formationActivity" element={<FormationActivity />} />
 							<Route path="utility-report" element={<UtilityReport />} />
 
-							<Route
-								path="/reports/insurance-contractual-letters"
-								element={<InsuranceContractualLetters />}
-							/>
-							<Route
-								path="/reports/BG-Contractual-Letters"
-								element={<BGContractualLetters />}
-							/>
-							<Route
-								path="/reports/doc-contractual-letters"
-								element={<DateofCompletionLetters />}
-							/>
+							<Route path="/reports/insurance-contractual-letters" element={<InsuranceContractualLetters />} />
+							<Route path="/reports/BG-Contractual-Letters" element={<BGContractualLetters />} />
+							<Route path="/reports/doc-contractual-letters" element={<DateofCompletionLetters />} />
 							<Route path="department" element={<Department />} />
 							<Route path="projectType" element={<ProjectType />} />
 							<Route path="railway" element={<Railway />} />
@@ -915,38 +652,21 @@ function App() {
 
 							<Route path="/rfi-item-form" element={<RfiItem />} />
 							<Route path="/rfi-material-form" element={<RfiMaterial />} />
-							<Route
-								path="/rfi-inspection-reference-form"
-								element={<InspectionReferenceForm />}
-							/>
+							<Route path="/rfi-inspection-reference-form" element={<InspectionReferenceForm />} />
 
-							<Route
-								path="/mail/compose"
-								element={<ComposeMail />}
-							/>
+							<Route path="/mail/compose" element={<ComposeMail />} />
 
-							<Route
-								path="/mail/compose/:mailId"
-								element={<ComposeMail />}
-							/>
+							<Route path="/mail/compose/:mailId" element={<ComposeMail />} />
 						</Route>
-						<Route
-							path="*"
-							element={
-								<div
-									style={{
-										textAlign: "center",
-										marginTop: "20%"
-									}}
-								>
+						<Route path="*" element={<div style={{
+            textAlign: "center",
+            marginTop: "20%"
+          }}>
 									<h2>{message}</h2>
-								</div>
-							}
-						/>
+								</div>} />
 					</Routes>
 				</QueryClientProvider>
 			</BrowserRouter>
-		</PageTitleProvider>
-	);
+		</PageTitleProvider>;
 }
 export default App;

@@ -4,6 +4,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 
 import {
   Mail,
+  LayoutDashboard,
   Send,
   FileText,
   Trash2,
@@ -455,6 +456,19 @@ const fetchMailCounts = async () => {
         <div className={styles.sectionTitle}>
           MAILBOX
         </div>
+
+        {/* DASHBOARD */}
+        <NavLink
+          to="/mail/maildashboard"
+          className={({ isActive }) =>
+            `${styles.menuItem} ${isActive ? styles.active : ""}`
+          }
+        >
+          <div className={styles.left}>
+            <LayoutDashboard size={18} />
+            <span>Dashboard</span>
+          </div>
+        </NavLink>
 
         {/* INBOX */}
 
