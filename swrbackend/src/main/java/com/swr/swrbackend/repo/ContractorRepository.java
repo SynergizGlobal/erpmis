@@ -55,7 +55,7 @@ public class ContractorRepository implements IContractorRepository {
     @Override
     public List<String> getContractorSpecializations() throws Exception {
         try {
-            String qry = "SELECT approval_authority FROM approval_authority ORDER BY approval_authority";
+            String qry = "SELECT contractor_specialization FROM contractor_specialization ORDER BY contractor_specialization";
             return jdbcTemplate.queryForList(qry, String.class);
         } catch (Exception e) {
             e.printStackTrace();
