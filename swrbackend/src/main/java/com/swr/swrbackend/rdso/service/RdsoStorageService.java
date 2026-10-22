@@ -5,10 +5,12 @@ import java.nio.file.Paths;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.security.MessageDigest;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpHeaders;
@@ -33,7 +35,12 @@ public class RdsoStorageService {
 			}
 			Resource resource = new UrlResource(requested.toUri());
 			if (!resource.exists() || !resource.isReadable()) {
-				return ResponseEntity.notFound().build();
+				// Readable message instead of the browser's bare "page can't be found".
+				String msg = "The file \"" + file.getOriginalFileName() + "\" is recorded in the RDSO library but is not "
+						+ "present in this server's RDSO storage. It was most likely downloaded by a crawler running "
+						+ "on another server; it will appear here once this server's crawler downloads it.";
+				return ResponseEntity.status(404).contentType(MediaType.TEXT_PLAIN)
+						.body(new ByteArrayResource(msg.getBytes(StandardCharsets.UTF_8)));
 			}
 			MediaType type = MediaType.APPLICATION_OCTET_STREAM;
 			if (file.getContentType() != null) {
@@ -49,6 +56,14 @@ public class RdsoStorageService {
 		} catch (IOException e) {
 			throw new IllegalStateException("Unable to read RDSO file", e);
 		}
+	}
+
+	/** Whether this file's bytes are actually present in this server's storage. */
+	public boolean isStored(RdsoFile file) {
+		if (file.getStoredRelativePath() == null)
+			return false;
+		Path p = root.resolve(file.getStoredRelativePath()).normalize();
+		return p.startsWith(root) && Files.isRegularFile(p);
 	}
 
 	public StoredUpload storeUpload(Long drawingId, MultipartFile upload) {

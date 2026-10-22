@@ -61,11 +61,19 @@ public class RdsoLibraryService {
 				.collect(Collectors.toList());
 	}
 
-	/** Row shape: [drawingId, currentSize, currentFileId, currentCount, totalCount, latestCurrentDownloadedAt]. */
-	private record FileAgg(Long size, Long fileId, long currentCount, long totalCount, Instant downloadedAt) {
-		/** Current if a live file exists, Archived if only superseded files remain, else none. */
-		String status() {
-			return currentCount > 0 ? "Current" : totalCount > 0 ? "Archived" : null;
+	/** Row shape: [drawingId, currentSize, currentFileId, currentCount, archivedCount, latestCurrentDownloadedAt]. */
+	private record FileAgg(Long size, Long fileId, long currentCount, long archivedCount, Instant downloadedAt) {
+		/**
+		 * These two are independent, not either/or: a drawing whose file was
+		 * just superseded by a newer revision has a current file AND an
+		 * archived (older) one at the same time.
+		 */
+		boolean hasCurrent() {
+			return currentCount > 0;
+		}
+
+		boolean hasArchived() {
+			return archivedCount > 0;
 		}
 	}
 
@@ -98,10 +106,11 @@ public class RdsoLibraryService {
 
 	private RdsoDrawingDto toDrawingDto(RdsoDrawing d, FileAgg agg) {
 		var sh = d.getSubhead();
-		boolean hasCurrent = agg != null && agg.currentCount() > 0;
+		boolean hasCurrent = agg != null && agg.hasCurrent();
+		boolean hasArchived = agg != null && agg.hasArchived();
 		return new RdsoDrawingDto(d.getId(), sh.getId(), sh.getName(), d.getDrawingKey(), d.getName(),
 				d.getDescription(), d.getSourceUrl(), hasCurrent ? agg.size() : null,
-				hasCurrent ? agg.fileId() : null, agg == null ? null : agg.status());
+				hasCurrent ? agg.fileId() : null, hasCurrent, hasArchived);
 	}
 
 	/**
@@ -143,7 +152,12 @@ public class RdsoLibraryService {
 
 		List<RdsoDrawing> matched = all.stream().filter(d -> {
 			FileAgg a = agg.get(d.getId());
-			if (st != null && !st.equalsIgnoreCase(String.valueOf(a == null ? null : a.status())))
+			// "Current" and "Archived" are independent facts, not either/or -
+			// a drawing with a current file that was just superseded also has
+			// an archived one, and must match both filters.
+			if ("Current".equalsIgnoreCase(st) && (a == null || !a.hasCurrent()))
+				return false;
+			if ("Archived".equalsIgnoreCase(st) && (a == null || !a.hasArchived()))
 				return false;
 			if (since != null && (a == null || a.downloadedAt() == null || a.downloadedAt().isBefore(since)))
 				return false;
@@ -156,10 +170,11 @@ public class RdsoLibraryService {
 				files.countByArchivedTrue());
 	}
 
-	public List<RdsoFileDto> listCurrentFiles(Long drawingId) {
-		return files.findByDrawingIdAndCurrentTrueOrderByOriginalFileName(drawingId).stream()
+	/** Current and archived files of a drawing, so superseded revisions stay viewable. */
+	public List<RdsoFileDto> listFiles(Long drawingId) {
+		return files.findByDrawingIdOrderByCurrentDescDownloadedAtDesc(drawingId).stream()
 				.map(f -> new RdsoFileDto(f.getId(), drawingId, f.getOriginalFileName(), f.getContentType(),
-						f.getFileSize(), f.isCurrent()))
+						f.getFileSize(), f.isCurrent(), f.getDownloadedAt(), storage.isStored(f)))
 				.collect(Collectors.toList());
 	}
 
@@ -205,7 +220,7 @@ public class RdsoLibraryService {
 		audit.record(userId, "document_create", "drawing", String.valueOf(drawing.getId()),
 				Map.of("drawingKey", drawing.getDrawingKey()));
 		return new RdsoDrawingDto(drawing.getId(), subhead.getId(), subhead.getName(), drawing.getDrawingKey(),
-				drawing.getName(), drawing.getDescription(), drawing.getSourceUrl(), null, null, null);
+				drawing.getName(), drawing.getDescription(), drawing.getSourceUrl(), null, null, false, false);
 	}
 
 	@Transactional
@@ -232,7 +247,7 @@ public class RdsoLibraryService {
 		file.setLastCheckedAt(stored.storedAt());
 		file = files.save(file);
 		return new RdsoDrawingDto(result.id(), result.subheadId(), result.subheadName(), result.drawingKey(),
-				result.name(), result.description(), result.sourceUrl(), stored.size(), file.getId(), "Current");
+				result.name(), result.description(), result.sourceUrl(), stored.size(), file.getId(), true, false);
 	}
 
 	@Transactional

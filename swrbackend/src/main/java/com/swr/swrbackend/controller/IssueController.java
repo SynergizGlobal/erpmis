@@ -256,6 +256,18 @@ public class IssueController {
 		return objsList;
 	}
 	
+	@PostMapping(value = "/ajax/getStructureTypeListForIssue")
+	public List<Issue> getStructureTypeListForIssue(@RequestBody Issue obj) {
+		List<Issue> objsList = null;
+		try {
+			objsList = issueService.getStructureTypeListForIssue(obj);
+		}catch (Exception e) {
+			e.printStackTrace();
+			logger.error("getStructureTypeListForIssue : " + e.getMessage());
+		}
+		return objsList;
+	}
+
 	@PostMapping(value = "/ajax/getStructureListForIssue")
 	public List<Issue> getStructureListForIssue(@RequestBody Issue obj) {
 		List<Issue> objsList = null;

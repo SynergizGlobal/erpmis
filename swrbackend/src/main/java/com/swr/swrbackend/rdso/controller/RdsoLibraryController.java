@@ -66,7 +66,7 @@ public class RdsoLibraryController {
 	@GetMapping("/drawings/{id}/files")
 	public List<RdsoFileDto> files(@PathVariable Long id, HttpSession s) {
 		auth.requireAuthenticated(s);
-		return library.listCurrentFiles(id);
+		return library.listFiles(id);
 	}
 
 	@GetMapping("/drawings/{drawingId}/posts")

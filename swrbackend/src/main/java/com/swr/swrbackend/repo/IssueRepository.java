@@ -1246,62 +1246,135 @@ public class IssueRepository implements IIssueRepo {
 		return objsList;
 	}
 
+	/**
+	 * Structure types for a contract. Built from the same base as the Structure
+	 * list (structures that have P6 activities under the contract), so every type
+	 * offered has at least one structure under it.
+	 */
 	@Override
-	public List<Issue> getStructureListForIssue(Issue obj) throws Exception {
-		System.out.println("IssueRepository.getStructureListForIssue()");
+	public List<Issue> getStructureTypeListForIssue(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getStructureTypeListForIssue()");
 		List<Issue> objsList = null;
 		try {
-			String qry = "select distinct structure from p6_activities a "
-					+ "left join structure s on s.structure_id=a.structure_id_fk  ";
-			int arraSize = 0;
-			if (!StringUtils.isEmpty(obj.getContract_id_fk())) {
-				qry = qry + "where a.contract_id_fk = ? ";
-				arraSize++;
+			if (StringUtils.isEmpty(obj.getContract_id_fk())) {
+				return List.of();
 			}
-			Object[] pValues = new Object[arraSize];
-			int i = 0;
-			if (!StringUtils.isEmpty(obj.getContract_id_fk())) {
-				pValues[i++] = obj.getContract_id_fk();
-			}
-			objsList = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<Issue>(Issue.class));
+			String qry = "select distinct st.structure_type from p6_activities a "
+					+ "join structure s on s.structure_id = a.structure_id_fk "
+					+ "join structure_type st on st.structure_type = s.structure_type_fk "
+					+ "where a.contract_id_fk = ? order by st.structure_type";
+			objsList = jdbcTemplate.query(qry, new Object[] { obj.getContract_id_fk() },
+					new BeanPropertyRowMapper<Issue>(Issue.class));
 		} catch (Exception e) {
 			throw new Exception(e);
 		}
 		return objsList;
 	}
 
+	/** Structures for a contract, optionally narrowed to one structure type. Returns id + name (names repeat). */
+	@Override
+	public List<Issue> getStructureListForIssue(Issue obj) throws Exception {
+		System.out.println("IssueRepository.getStructureListForIssue()");
+		List<Issue> objsList = null;
+		try {
+			if (StringUtils.isEmpty(obj.getContract_id_fk())) {
+				return List.of();
+			}
+			String qry = "select distinct s.structure_id, s.structure, s.structure_type_fk as structure_type "
+					+ "from p6_activities a join structure s on s.structure_id = a.structure_id_fk "
+					+ "where a.contract_id_fk = ? ";
+			List<Object> pValues = new java.util.ArrayList<>();
+			pValues.add(obj.getContract_id_fk());
+			if (!StringUtils.isEmpty(obj.getStructure_type())) {
+				qry = qry + "and s.structure_type_fk = ? ";
+				pValues.add(obj.getStructure_type());
+			}
+			qry = qry + "order by s.structure, s.structure_id";
+			objsList = jdbcTemplate.query(qry, pValues.toArray(), new BeanPropertyRowMapper<Issue>(Issue.class));
+		} catch (Exception e) {
+			throw new Exception(e);
+		}
+		return objsList;
+	}
+
+	/** Components of the selected structures (by id) under a contract, each tagged with its structure. */
 	@Override
 	public List<Issue> getComponentListForIssue(Issue obj) throws Exception {
 		System.out.println("IssueRepository.getComponentListForIssue()");
 		List<Issue> objsList = null;
 		try {
-			String qry = "select distinct component from p6_activities a "
-					+ "left join structure s on s.structure_id=a.structure_id_fk  where 0=0 ";
-			int arraSize = 0;
-			if (!StringUtils.isEmpty(obj.getContract_id_fk())) {
-				qry = qry + "and a.contract_id_fk = ? ";
-				arraSize++;
+			List<Integer> structureIds = toStructureIds(obj.getStructure_ids());
+			if (StringUtils.isEmpty(obj.getContract_id_fk()) || structureIds.isEmpty()) {
+				return List.of();
 			}
-			if (!StringUtils.isEmpty(obj.getStructure())) {
-				qry = qry + "and structure = ? ";
-				arraSize++;
-			}
-
-			Object[] pValues = new Object[arraSize];
-			int i = 0;
-			if (!StringUtils.isEmpty(obj.getContract_id_fk())) {
-				pValues[i++] = obj.getContract_id_fk();
-			}
-
-			if (!StringUtils.isEmpty(obj.getStructure())) {
-				pValues[i++] = obj.getStructure();
-			}
-
-			objsList = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<Issue>(Issue.class));
+			String placeholders = String.join(",", java.util.Collections.nCopies(structureIds.size(), "?"));
+			String qry = "select distinct a.structure_id_fk as structure_id, s.structure, a.component "
+					+ "from p6_activities a join structure s on s.structure_id = a.structure_id_fk "
+					+ "where a.contract_id_fk = ? and a.structure_id_fk in (" + placeholders + ") "
+					+ "and a.component is not null and a.component <> '' "
+					+ "order by s.structure, a.component";
+			List<Object> pValues = new java.util.ArrayList<>();
+			pValues.add(obj.getContract_id_fk());
+			pValues.addAll(structureIds);
+			objsList = jdbcTemplate.query(qry, pValues.toArray(), new BeanPropertyRowMapper<Issue>(Issue.class));
 		} catch (Exception e) {
 			throw new Exception(e);
 		}
 		return objsList;
+	}
+
+	/** Numeric structure ids only - anything else is dropped, so it never reaches the SQL. */
+	private static List<Integer> toStructureIds(String[] ids) {
+		List<Integer> out = new java.util.ArrayList<>();
+		if (ids == null)
+			return out;
+		for (String id : ids) {
+			if (id != null && id.trim().matches("\\d+") && !out.contains(Integer.valueOf(id.trim())))
+				out.add(Integer.valueOf(id.trim()));
+		}
+		return out;
+	}
+
+	/**
+	 * Replaces the issue's selected structures/components (issue_structure /
+	 * issue_component) with what the form sent in structure_ids_json /
+	 * components_json. A component is kept only if its structure is among the
+	 * selected structures.
+	 */
+	private void saveIssueStructures(Issue obj, NamedParameterJdbcTemplate template) throws Exception {
+		com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+		String[] ids = StringUtils.isEmpty(obj.getStructure_ids_json()) ? new String[0]
+				: mapper.readValue(obj.getStructure_ids_json(), String[].class);
+		List<Integer> structureIds = toStructureIds(ids);
+
+		List<java.util.Map<String, String>> components = StringUtils.isEmpty(obj.getComponents_json())
+				? List.of()
+				: mapper.readValue(obj.getComponents_json(),
+						new com.fasterxml.jackson.core.type.TypeReference<List<java.util.Map<String, String>>>() {
+						});
+
+		MapSqlParameterSource issueParam = new MapSqlParameterSource("issue_id", Integer.parseInt(obj.getIssue_id()));
+		template.update("DELETE FROM issue_component WHERE issue_id_fk = :issue_id", issueParam);
+		template.update("DELETE FROM issue_structure WHERE issue_id_fk = :issue_id", issueParam);
+
+		for (Integer structureId : structureIds) {
+			template.update(
+					"INSERT INTO issue_structure (issue_id_fk, structure_id_fk, created_date) "
+							+ "VALUES (:issue_id, :structure_id, CURRENT_TIMESTAMP) ON CONFLICT DO NOTHING",
+					new MapSqlParameterSource("issue_id", Integer.parseInt(obj.getIssue_id()))
+							.addValue("structure_id", structureId));
+		}
+		for (java.util.Map<String, String> c : components) {
+			List<Integer> sid = toStructureIds(new String[] { c.get("structure_id") });
+			String component = c.get("component");
+			if (sid.isEmpty() || !structureIds.contains(sid.get(0)) || StringUtils.isEmpty(component))
+				continue;
+			template.update(
+					"INSERT INTO issue_component (issue_id_fk, structure_id_fk, component, created_date) "
+							+ "VALUES (:issue_id, :structure_id, :component, CURRENT_TIMESTAMP) ON CONFLICT DO NOTHING",
+					new MapSqlParameterSource("issue_id", Integer.parseInt(obj.getIssue_id()))
+							.addValue("structure_id", sid.get(0)).addValue("component", component));
+		}
 	}
 
 	@Override
@@ -1344,7 +1417,10 @@ public class IssueRepository implements IIssueRepo {
 					            description,
 					            la_id,
 					            structure,
-					            component
+					            component,
+					            structure_type,
+					            impacted_chainage_from,
+					            impacted_chainage_to
 					        )
 					        VALUES (
 					            :contract_id_fk,
@@ -1372,7 +1448,10 @@ public class IssueRepository implements IIssueRepo {
 					            :description,
 					            :la_id,
 					            :structure,
-					            :component
+					            :component,
+					NULLIF(TRIM(:structure_type), ''),
+					CAST(NULLIF(TRIM(:impacted_chainage_from), '') AS NUMERIC),
+					CAST(NULLIF(TRIM(:impacted_chainage_to), '') AS NUMERIC)
 					        )
 					        RETURNING issue_id
 					        """;
@@ -1387,6 +1466,8 @@ public class IssueRepository implements IIssueRepo {
 
 			obj.setIssue_id(String.valueOf(issueId));
 			flag = true;
+
+			saveIssueStructures(obj, template);
 
 			// ================= Save Files =================
 
@@ -2586,7 +2667,10 @@ public class IssueRepository implements IIssueRepo {
 					    i.structure,
 					    i.component,
 					    i.modified_by,
-					    TO_CHAR(i.modified_date,'DD-MM-YYYY') AS modified_date
+					    TO_CHAR(i.modified_date,'DD-MM-YYYY') AS modified_date,
+					    i.structure_type,
+					    i.impacted_chainage_from,
+					    i.impacted_chainage_to
 					FROM issue i
 					LEFT JOIN "user" u2 ON i.responsible_person = u2.user_id
 					LEFT JOIN "user" u3 ON i.escalated_to = u3.user_id
@@ -2622,6 +2706,20 @@ public class IssueRepository implements IIssueRepo {
 				if (objsList != null && !objsList.isEmpty()) {
 					iObj.setIssueFilesList(objsList);
 				}
+
+				// ================= Selected Structures / Components =================
+
+				iObj.setIssueStructuresList(jdbcTemplate.query(
+						"SELECT ist.structure_id_fk AS structure_id, s.structure, s.structure_type_fk AS structure_type "
+								+ "FROM issue_structure ist JOIN structure s ON s.structure_id = ist.structure_id_fk "
+								+ "WHERE ist.issue_id_fk = ? ORDER BY s.structure",
+						new Object[] { Integer.parseInt(obj.getIssue_id()) }, new BeanPropertyRowMapper<>(Issue.class)));
+
+				iObj.setIssueComponentsList(jdbcTemplate.query(
+						"SELECT ic.structure_id_fk AS structure_id, s.structure, ic.component "
+								+ "FROM issue_component ic JOIN structure s ON s.structure_id = ic.structure_id_fk "
+								+ "WHERE ic.issue_id_fk = ? ORDER BY s.structure, ic.component",
+						new Object[] { Integer.parseInt(obj.getIssue_id()) }, new BeanPropertyRowMapper<>(Issue.class)));
 
 				// ================= Attachments String =================
 
@@ -2721,13 +2819,19 @@ public class IssueRepository implements IIssueRepo {
 					    modified_by = :created_by_user_id_fk,
 					    modified_date = CURRENT_TIMESTAMP,
 					    structure = :structure,
-					    component = :component
+					    component = :component,
+					    structure_type = NULLIF(TRIM(:structure_type), ''),
+					    impacted_chainage_from = CAST(NULLIF(TRIM(:impacted_chainage_from), '') AS NUMERIC),
+					    impacted_chainage_to = CAST(NULLIF(TRIM(:impacted_chainage_to), '') AS NUMERIC)
 					WHERE issue_id = CAST(:issue_id AS INTEGER)
 					""";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
 			int count = template.update(qry, paramSource);
 			if (count > 0) {
 				flag = true;
+
+				// Before the attachments block below, so a failure there can't skip it.
+				saveIssueStructures(obj, template);
 
 				int arraySize = 0;
 				if (!StringUtils.isEmpty(obj.getIssueFileNames()) && obj.getIssueFileNames().length > 0) {
@@ -2791,7 +2895,7 @@ public class IssueRepository implements IIssueRepo {
 						    file_name = :file_name,
 						    issue_id_fk = CAST(:issue_id AS INTEGER),
 						    issue_file_type_fk = :issue_file_type_fk
-						WHERE id = :issue_id::INTEGER
+						WHERE id = :issue_file_id::INTEGER
 						""";
 				boolean newFileAdded = false;
 				for (int i = 0; i < arraySize; i++) {
@@ -2834,7 +2938,10 @@ public class IssueRepository implements IIssueRepo {
 
 							fileObj.setIssue_file_type_fk(obj.getIssue_file_types()[i]);
 						}
-						fileObj.setIssue_file_id(String.valueOf(Integer.parseInt(issue_file_id)));
+						// New attachment rows have no id yet - they go to the insert below.
+						if (!StringUtils.isEmpty(issue_file_id)) {
+							fileObj.setIssue_file_id(String.valueOf(Integer.parseInt(issue_file_id)));
+						}
 						fileObj.setIssue_id(obj.getIssue_id());
 						paramSource = new BeanPropertySqlParameterSource(fileObj);
 						if (!StringUtils.isEmpty(issue_file_id)) {

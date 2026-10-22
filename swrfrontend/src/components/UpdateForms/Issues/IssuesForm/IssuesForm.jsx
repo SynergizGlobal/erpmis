@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useForm, Controller, useFieldArray } from "react-hook-form";
 import Select from "react-select";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
@@ -8,6 +8,13 @@ import { API_BASE_URL } from "../../../../config";
 import { MdOutlineDeleteSweep } from 'react-icons/md';
 import { BiListPlus } from 'react-icons/bi';
 import { RiAttachment2 } from 'react-icons/ri';
+
+// A component is identified by its structure + name (the same name exists under many structures).
+const componentKey = (structureId, component) => `${structureId}|${component}`;
+const parseComponentKey = (key) => {
+	const i = key.indexOf("|");
+	return { structure_id: key.slice(0, i), component: key.slice(i + 1) };
+};
 
 export default function IssuesForm() {
 
@@ -19,6 +26,7 @@ export default function IssuesForm() {
 	const [issueDetails, setissueDetails] = useState(null);
 	const [projectOptions, setProjectOptions] = useState([]);
 	const [contractOptions, setContractOptions] = useState([]);
+	const [structureTypeOptions, setStructureTypeOptions] = useState([]);
 	const [structureOptions, setStructureOptions] = useState([]);
 	const [componentOptions, setComponentOptions] = useState([]);
 	const [issueCategoryOptions, setIssueCategoryOptions] = useState([]);
@@ -42,6 +50,7 @@ export default function IssuesForm() {
 		control,
 		handleSubmit,
 		setValue,
+		getValues,
 		reset,
 		watch,
 		formState: { errors },
@@ -49,8 +58,11 @@ export default function IssuesForm() {
 		defaultValues: {
 			project_id_fk: "",
 			contract_id_fk: "",
-			structure: "",
-			component: "",
+			structure_type: "",
+			structure_ids: [],
+			component_keys: [],
+			impacted_chainage_from: "",
+			impacted_chainage_to: "",
 			category_fk: "",
 			title: "",
 			priority_fk: "",
@@ -79,7 +91,10 @@ export default function IssuesForm() {
 	const selectedProject = watch("project_id_fk");
 	const selectedContract = watch("contract_id_fk");
 	const selectedCategory = watch("category_fk");
-	const selectedStructure = watch("structure");
+	const selectedStructureType = watch("structure_type");
+	const selectedStructureIds = watch("structure_ids");
+	// Stable dependency for the component effect (watch can hand back a new array each render).
+	const selectedStructureIdsKey = (selectedStructureIds || []).join(",");
 
 
 	const {
@@ -169,8 +184,11 @@ export default function IssuesForm() {
 			//  ONLY BASE DROPDOWNS
 			project_id_fk: d.project_id_fk || "",
 			contract_id_fk: d.contract_id_fk || "",
-			structure: d.structure || "",
-			component: d.component || "",
+			structure_type: d.structure_type || "",
+			structure_ids: (d.issueStructuresList || []).map((s) => String(s.structure_id)),
+			component_keys: (d.issueComponentsList || []).map((c) => componentKey(c.structure_id, c.component)),
+			impacted_chainage_from: d.impacted_chainage_from ?? "",
+			impacted_chainage_to: d.impacted_chainage_to ?? "",
 			category_fk: d.category_fk || "",
 			priority_fk: d.priority_fk || "",
 			status_fk: d.status_fk || "",
@@ -296,54 +314,89 @@ export default function IssuesForm() {
 
 
 
-	useEffect(() => {
+	// Structure Type -> Structure -> Component cascade. Each list drops selections
+	// that are no longer in it; a sequence number ignores out-of-order responses.
+	const structureTypeReq = useRef(0);
+	const structureReq = useRef(0);
+	const componentReq = useRef(0);
 
-		if (!selectedContract) {
-			return;
-		}
-		fetch(`${API_BASE_URL}/issue/ajax/getStructureListForIssue`, {
+	const postJson = (path, body) =>
+		fetch(`${API_BASE_URL}${path}`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ contract_id_fk: selectedContract }),
-			credentials: "include"
-		})
-			.then(res => res.json())
-			.then(data => {
-				setStructureOptions(
-					data?.map(s => ({
-						value: s.structure,
-						label: `${s.structure} `
-					})) || []
-				);
+			body: JSON.stringify(body),
+			credentials: "include",
+		}).then((res) => res.json());
+
+	useEffect(() => {
+		const req = ++structureTypeReq.current;
+		if (!selectedContract) {
+			setStructureTypeOptions([]);
+			return;
+		}
+		postJson("/issue/ajax/getStructureTypeListForIssue", { contract_id_fk: selectedContract })
+			.then((data) => {
+				if (req !== structureTypeReq.current) return;
+				const options = (data || []).map((t) => ({ value: t.structure_type, label: t.structure_type }));
+				setStructureTypeOptions(options);
+				const current = getValues("structure_type");
+				if (current && !options.some((o) => o.value === current)) setValue("structure_type", "");
 			})
-			.catch(err => console.error("Failed to load Issue form data:", err));
+			.catch((err) => console.error("Failed to load structure types:", err));
 	}, [selectedContract]);
 
-
 	useEffect(() => {
-
-
-		if (!selectedContract && !selectedStructure) {
+		const req = ++structureReq.current;
+		if (!selectedContract) {
+			setStructureOptions([]);
 			return;
 		}
-
-		fetch(`${API_BASE_URL}/issue/ajax/getComponentListForIssue`, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ contract_id_fk: selectedContract, structure: selectedStructure }),
-			credentials: "include"
+		postJson("/issue/ajax/getStructureListForIssue", {
+			contract_id_fk: selectedContract,
+			structure_type: selectedStructureType || "",
 		})
-			.then(res => res.json())
-			.then(data => {
-				setComponentOptions(
-					data?.map(c => ({
-						value: c.component,
-						label: c.component
-					})) || []
-				);
+			.then((data) => {
+				if (req !== structureReq.current) return;
+				const rows = data || [];
+				// The same name can exist twice under one contract - add the id to tell them apart.
+				const counts = rows.reduce((m, r) => ({ ...m, [r.structure]: (m[r.structure] || 0) + 1 }), {});
+				const options = rows.map((r) => ({
+					value: String(r.structure_id),
+					label: counts[r.structure] > 1 ? `${r.structure} (ID ${r.structure_id})` : r.structure,
+				}));
+				setStructureOptions(options);
+				const valid = new Set(options.map((o) => o.value));
+				const current = getValues("structure_ids") || [];
+				const kept = current.filter((id) => valid.has(id));
+				if (kept.length !== current.length) setValue("structure_ids", kept);
 			})
-			.catch(err => console.error("Failed to load Issue form data:", err));
-	}, [selectedContract, selectedStructure]);
+			.catch((err) => console.error("Failed to load structures:", err));
+	}, [selectedContract, selectedStructureType]);
+
+	useEffect(() => {
+		const req = ++componentReq.current;
+		const ids = selectedStructureIdsKey ? selectedStructureIdsKey.split(",") : [];
+		if (!selectedContract || ids.length === 0) {
+			setComponentOptions([]);
+			if ((getValues("component_keys") || []).length) setValue("component_keys", []);
+			return;
+		}
+		postJson("/issue/ajax/getComponentListForIssue", { contract_id_fk: selectedContract, structure_ids: ids })
+			.then((data) => {
+				if (req !== componentReq.current) return;
+				const rows = data || [];
+				const options = rows.map((r) => ({
+					value: componentKey(r.structure_id, r.component),
+					label: ids.length > 1 ? `${r.structure} - ${r.component}` : r.component,
+				}));
+				setComponentOptions(options);
+				const valid = new Set(options.map((o) => o.value));
+				const current = getValues("component_keys") || [];
+				const kept = current.filter((k) => valid.has(k));
+				if (kept.length !== current.length) setValue("component_keys", kept);
+			})
+			.catch((err) => console.error("Failed to load components:", err));
+	}, [selectedContract, selectedStructureIdsKey]);
 
 
 	useEffect(() => {
@@ -373,12 +426,6 @@ export default function IssuesForm() {
 				);
 
 
-				setStructureOptions(
-					data.structures?.map(s => ({
-						value: s.structure,
-						label: s.structure
-					})) || []
-				);
 
 				// 4. Issue Priority List
 				setIssuePriorityOptions(
@@ -459,13 +506,6 @@ export default function IssuesForm() {
 
 
 
-				// 15. Components
-				setComponentOptions(
-					data.components?.map(c => ({
-						value: c.component,
-						label: c.component
-					})) || []
-				);
 
 				if (Array.isArray(data.actionTakens) && data.actionTakens.length > 0) {
 					const cleaned = data.actionTakens.map((f) => ({
@@ -507,8 +547,11 @@ export default function IssuesForm() {
 
 			formData.append("contract_id_fk", data.contract_id_fk || "");
 			formData.append("project_id_fk", data.project_id_fk || "");
-			formData.append("structure", data.structure || "");
-			formData.append("component", data.component || "");
+			formData.append("structure_type", data.structure_type || "");
+			formData.append("structure_ids_json", JSON.stringify(data.structure_ids || []));
+			formData.append("components_json", JSON.stringify((data.component_keys || []).map(parseComponentKey)));
+			formData.append("impacted_chainage_from", data.impacted_chainage_from ?? "");
+			formData.append("impacted_chainage_to", data.impacted_chainage_to ?? "");
 			formData.append("category_fk", data.category_fk || "");
 			formData.append("title", data.title);
 			formData.append("priority_fk", data.priority_fk || "");
@@ -593,7 +636,27 @@ export default function IssuesForm() {
 				return;
 			}
 
-			alert(isEdit ? msg : "Issue Added Successfully!");
+			if (isEdit) {
+				// update-issue answers HTTP 200 with {"success": "..."} or {"error": "..."}.
+				let result = null;
+				try {
+					result = JSON.parse(msg);
+				} catch {
+					// not JSON - handled below
+				}
+				if (!result || result.error) {
+					alert(result?.error || "Failed to update Issue!");
+					return; // stay on the form so the user can retry
+				}
+				alert(result.success);
+			} else {
+				// add-issue answers HTTP 200 with true/false.
+				if (msg.trim() !== "true") {
+					alert("Failed to add Issue!");
+					return; // stay on the form so the user can fix and retry
+				}
+				alert("Issue Added Successfully!");
+			}
 			navigate("/updateforms/issues");
 
 		} catch (err) {
@@ -713,53 +776,62 @@ export default function IssuesForm() {
 							</div>
 
 							<div className="form-field">
+								<label>Structure Type</label>
+								<Controller
+									name="structure_type"
+									control={control}
+									render={({ field }) => (
+										<Select
+											options={structureTypeOptions}
+											classNamePrefix="react-select"
+											placeholder={selectedContract ? "Select value" : "Select Contract first"}
+											isSearchable
+											isClearable
+											isDisabled={!selectedContract}
+											value={structureTypeOptions.find((opt) => opt.value === field.value) || null}
+											onChange={(opt) => field.onChange(opt?.value || "")}
+										/>
+									)}
+								/>
+							</div>
+							<div className="form-field">
 								<label>Structure</label>
 								<Controller
-									name="structure"
+									name="structure_ids"
 									control={control}
-									render={({ field }) => {
-										const selectedOption =
-											structureOptions.find(opt => opt.value === field.value) || null;
-
-										return (
-											<Select
-												{...field}
-												options={structureOptions}
-												classNamePrefix="react-select"
-												placeholder="Select value"
-												isSearchable
-												isClearable
-												value={selectedOption}
-												onChange={(opt) => {
-													field.onChange(opt?.value || "");
-												}}
-											/>
-										);
-									}}
+									render={({ field }) => (
+										<Select
+											isMulti
+											closeMenuOnSelect={false}
+											options={structureOptions}
+											classNamePrefix="react-select"
+											placeholder={selectedContract ? "Select value(s)" : "Select Contract first"}
+											isSearchable
+											isDisabled={!selectedContract}
+											value={structureOptions.filter((opt) => (field.value || []).includes(opt.value))}
+											onChange={(opts) => field.onChange((opts || []).map((o) => o.value))}
+										/>
+									)}
 								/>
 							</div>
 							<div className="form-field">
 								<label>Component</label>
 								<Controller
-									name="component"
+									name="component_keys"
 									control={control}
-									render={({ field }) => {
-										const selectedOption =
-											componentOptions.find(opt => opt.value === field.value) || null;
-
-										return (
-											<Select
-												{...field}
-												options={componentOptions}
-												classNamePrefix="react-select"
-												placeholder="Select value"
-												isSearchable
-												isClearable
-												value={selectedOption}
-												onChange={(opt) => field.onChange(opt?.value || "")}
-											/>
-										);
-									}}
+									render={({ field }) => (
+										<Select
+											isMulti
+											closeMenuOnSelect={false}
+											options={componentOptions}
+											classNamePrefix="react-select"
+											placeholder={(selectedStructureIds || []).length ? "Select value(s)" : "Select Structure first"}
+											isSearchable
+											isDisabled={!(selectedStructureIds || []).length}
+											value={componentOptions.filter((opt) => (field.value || []).includes(opt.value))}
+											onChange={(opts) => field.onChange((opts || []).map((o) => o.value))}
+										/>
+									)}
 								/>
 							</div>
 							<div className="form-field">
@@ -855,6 +927,42 @@ export default function IssuesForm() {
 								/>
 								{errors.priority_fk && (
 									<span className="red">{errors.priority_fk.message}</span>
+								)}
+							</div>
+							<div className="form-field">
+								<label>Impacted Chainage From</label>
+								<input
+									{...register("impacted_chainage_from", {
+										validate: (v) => v === "" || v == null || Number(v) >= 0 || "Chainage cannot be negative",
+									})}
+									type="number"
+									step="0.01"
+									min="0"
+									placeholder="e.g. 111150.00"
+								/>
+								{errors.impacted_chainage_from && (
+									<span className="red">{errors.impacted_chainage_from.message}</span>
+								)}
+							</div>
+							<div className="form-field">
+								<label>Impacted Chainage To</label>
+								<input
+									{...register("impacted_chainage_to", {
+										validate: (v) => {
+											if (v === "" || v == null) return true;
+											if (Number(v) < 0) return "Chainage cannot be negative";
+											const from = getValues("impacted_chainage_from");
+											return from === "" || from == null || Number(from) <= Number(v)
+												|| "Chainage To must be greater than or equal to Chainage From";
+										},
+									})}
+									type="number"
+									step="0.01"
+									min="0"
+									placeholder="e.g. 112500.00"
+								/>
+								{errors.impacted_chainage_to && (
+									<span className="red">{errors.impacted_chainage_to.message}</span>
 								)}
 							</div>
 

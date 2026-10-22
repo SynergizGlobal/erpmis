@@ -50,6 +50,8 @@ public interface IIssueRepo {
 
 	List<Issue> getComponents(Issue obj) throws Exception;
 
+	List<Issue> getStructureTypeListForIssue(Issue obj) throws Exception;
+
 	List<Issue> getStructureListForIssue(Issue obj) throws Exception;
 
 	List<Issue> getComponentListForIssue(Issue obj) throws Exception;

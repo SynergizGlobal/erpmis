@@ -148,6 +148,11 @@ public class IssueService implements IIssueService {
 	}
 
 	@Override
+	public List<Issue> getStructureTypeListForIssue(Issue obj) throws Exception {
+		return issueRepo.getStructureTypeListForIssue(obj);
+	}
+
+	@Override
 	public List<Issue> getStructureListForIssue(Issue obj) throws Exception {
 		// TODO Auto-generated method stub
 		return issueRepo.getStructureListForIssue(obj);

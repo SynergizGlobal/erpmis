@@ -3,6 +3,7 @@ import {
   ChevronDown, ChevronRight, Download, Eye, Folder, FolderOpen, Mail,
   MessageSquare, RefreshCw, Search, X,
 } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
 import api from "../../api/axiosInstance";
 import { API_BASE_URL } from "../../config";
 import styles from "./RdsoDigitalLibrary.module.css";
@@ -29,6 +30,7 @@ function formatDateTime(value) {
 }
 
 const fileUrl = (id, action) => `${API_BASE_URL}/api/rdso/files/${id}/${action}`;
+const failedFilesUrl = (runId) => `${API_BASE_URL}/api/rdso/admin/crawl/runs/${runId}/failed-files`;
 
 const RUN_PHASE_LABELS = {
   CATALOG: "crawling catalog",
@@ -117,9 +119,9 @@ export default function RdsoDigitalLibrary() {
   const [logsText, setLogsText] = useState("");
   const [logsLoading, setLogsLoading] = useState(false);
 
-  const showNotice = (message) => {
+  const showNotice = (message, ms = 3000) => {
     setNotice(message);
-    window.setTimeout(() => setNotice(""), 3000);
+    window.setTimeout(() => setNotice(""), ms);
   };
 
   useEffect(() => {
@@ -192,6 +194,18 @@ export default function RdsoDigitalLibrary() {
       setPostsLoading(false);
     }
   };
+
+  // Opened from the Revision Monitor's "View" icon: go straight to that drawing.
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const drawing = location.state?.openDrawing;
+    if (drawing?.id) {
+      selectDrawing(drawing);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state]);
 
   const backToLibrary = () => {
     setSelectedDrawing(null);
@@ -308,6 +322,29 @@ export default function RdsoDigitalLibrary() {
     }
   };
 
+  // Fetched (not a plain link) so an empty CSV or a log-rebuilt one can be explained.
+  const downloadFailedFiles = async (id) => {
+    try {
+      const res = await api.get(failedFilesUrl(id), { responseType: "blob" });
+      const source = res.headers?.["x-failed-files-source"];
+      if (source === "none" || !res.data || res.data.size === 0) {
+        showNotice(`No failed-files list for run #${id} is stored on this server.`, 5000);
+        return;
+      }
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `failed-files-run-${id}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      if (source === "log") {
+        showNotice("The full CSV is on the server that ran this crawl - this list is rebuilt from the run log and may be partial.", 7000);
+      }
+    } catch {
+      showNotice("Could not download the failed files CSV.");
+    }
+  };
+
   const filteredDrawings = useMemo(() => {
     let list = searchMode ? searchResults : drawings;
     if (!searchMode) {
@@ -317,7 +354,8 @@ export default function RdsoDigitalLibrary() {
           `${d.name} ${d.description || ""}`.toLowerCase().includes(term));
       }
     }
-    if (filterStatus) list = list.filter((d) => (d.status || "") === filterStatus);
+    if (filterStatus === "Current") list = list.filter((d) => d.hasCurrentFile);
+    if (filterStatus === "Archived") list = list.filter((d) => d.hasArchivedFile);
     return list;
   }, [drawings, search, searchMode, searchResults, filterStatus]);
 
@@ -580,11 +618,12 @@ export default function RdsoDigitalLibrary() {
                             <td>{drawing.revision || "—"}</td>
                             <td>{formatDateTime(drawing.revisionDate)}</td>
                             <td>
-                              {drawing.status === "Current" ? (
-                                <span className={styles.status}>Current</span>
-                              ) : drawing.status === "Archived" ? (
-                                <span className={styles.statusArchived}>Archived</span>
-                              ) : "—"}
+                              {!drawing.hasCurrentFile && !drawing.hasArchivedFile ? "—" : (
+                                <>
+                                  {drawing.hasCurrentFile && <span className={styles.status}>Current</span>}
+                                  {drawing.hasArchivedFile && <span className={styles.statusArchived}>Archived</span>}
+                                </>
+                              )}
                             </td>
                             <td>{formatFileSize(drawing.fileSize)}</td>
                             <td>
@@ -683,9 +722,10 @@ export default function RdsoDigitalLibrary() {
                 <table>
                   <thead>
                     <tr>
-                      <th style={{ width: "40%" }}>File Name</th>
-                      <th style={{ width: "15%" }}>Type</th>
-                      <th style={{ width: "100px" }}>Size</th>
+                      <th style={{ width: "36%" }}>File Name</th>
+                      <th style={{ width: "13%" }}>Type</th>
+                      <th style={{ width: "90px" }}>Size</th>
+                      <th style={{ width: "140px" }}>Downloaded</th>
                       <th style={{ width: "100px" }}>Status</th>
                       <th style={{ width: "110px" }}>Action</th>
                     </tr>
@@ -693,38 +733,52 @@ export default function RdsoDigitalLibrary() {
                   <tbody>
                     {drawingFiles.map((file) => (
                       <tr key={file.id}>
-                        <td>{file.originalFileName}</td>
+                        <td>
+                          {file.originalFileName}
+                          {file.available === false && (
+                            <div className={styles.fileMissing}>Not in this server's storage</div>
+                          )}
+                        </td>
                         <td>{file.contentType || "—"}</td>
                         <td>{formatFileSize(file.fileSize)}</td>
+                        <td>{formatDateTime(file.downloadedAt)}</td>
                         <td>
                           <span className={file.current ? styles.status : styles.statusArchived}>
                             {file.current ? "Current" : "Archived"}
                           </span>
                         </td>
                         <td className={styles.actionsCell}>
-                          <a
-                            className={styles.iconButton}
-                            href={fileUrl(file.id, "view")}
-                            target="_blank"
-                            rel="noreferrer"
-                            title="View"
-                          >
-                            <Eye size={16} />
-                          </a>
-                          <a
-                            className={styles.iconButton}
-                            href={fileUrl(file.id, "download")}
-                            title="Download"
-                          >
-                            <Download size={16} />
-                          </a>
-                          <button
-                            className={styles.iconButton}
-                            title="Send via mail"
-                            onClick={() => openMail(file)}
-                          >
-                            <Mail size={16} />
-                          </button>
+                          {file.available === false ? (
+                            <span className={styles.iconDisabled} title="This file is not present in this server's RDSO storage">
+                              <Eye size={16} /> <Download size={16} /> <Mail size={16} />
+                            </span>
+                          ) : (
+                            <>
+                              <a
+                                className={styles.iconButton}
+                                href={fileUrl(file.id, "view")}
+                                target="_blank"
+                                rel="noreferrer"
+                                title="View"
+                              >
+                                <Eye size={16} />
+                              </a>
+                              <a
+                                className={styles.iconButton}
+                                href={fileUrl(file.id, "download")}
+                                title="Download"
+                              >
+                                <Download size={16} />
+                              </a>
+                              <button
+                                className={styles.iconButton}
+                                title="Send via mail"
+                                onClick={() => openMail(file)}
+                              >
+                                <Mail size={16} />
+                              </button>
+                            </>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -811,7 +865,7 @@ export default function RdsoDigitalLibrary() {
 
       {runsModalOpen && (
         <div className={styles.modalShade} onClick={() => setRunsModalOpen(false)}>
-          <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+          <div className={`${styles.modal} ${styles.runsModal}`} onClick={(e) => e.stopPropagation()}>
             <button className={styles.close} onClick={() => setRunsModalOpen(false)}><X size={18} /></button>
             <h2>Crawler run status</h2>
             {runsLoading && <div className={styles.emptyState}>Loading...</div>}
@@ -823,17 +877,27 @@ export default function RdsoDigitalLibrary() {
                 {runs.map((run) => (
                   <div className={styles.runRow} key={run.id}>
                     <div className={styles.runHead}>
-                      <div>
+                      <div className={styles.runInfo}>
                         <b>Run #{run.id}</b> &mdash; {runStatusLabel(run)}
-                        <div className={styles.commentDate}>
-                          Queued {formatDateTime(run.queuedAt)} &middot; Started {formatDateTime(run.startedAt)}
-                          &middot; Finished {formatDateTime(run.finishedAt)}
+                        <div className={styles.runDates}>
+                          <span>Queued {formatDateTime(run.queuedAt)}</span>
+                          <span>Started {formatDateTime(run.startedAt)}</span>
+                          <span>Finished {formatDateTime(run.finishedAt)}</span>
                         </div>
                       </div>
                       <div className={styles.runHeadActions}>
                         <button className={styles.viewLogsBtn} onClick={() => viewLogs(run.id)}>
                           View logs
                         </button>
+                        {(run.failedFiles ?? 0) > 0 && (
+                          <button
+                            className={styles.viewLogsBtn}
+                            onClick={() => downloadFailedFiles(run.id)}
+                            title="Download a CSV of every file that permanently failed in this run (drawing, URL, reason)"
+                          >
+                            Failed files CSV
+                          </button>
+                        )}
                         {run.status === "RUNNING" && (
                           <button
                             className={styles.reset}

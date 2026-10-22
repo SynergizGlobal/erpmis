@@ -2,6 +2,8 @@ package com.swr.swrbackend.rdso.controller;
 
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.ResponseEntity;
@@ -75,9 +77,40 @@ public class RdsoAdminController {
 	@GetMapping("/crawl/runs/{id}/failed-files")
 	public ResponseEntity<String> failedFiles(@PathVariable Long id, HttpSession s) {
 		auth.requireItAdmin(s);
+		String csv = crawler.getFailedFilesCsv(id);
+		String source = "file";
+		if (csv.isBlank()) {
+			// The per-run CSV lives on the disk of whichever server ran the crawl;
+			// when it isn't here, rebuild what we can from the run's log tail.
+			csv = failedFilesFromLog(crawler.get(id).getLogTail());
+			source = csv.isBlank() ? "none" : "log";
+		}
 		return ResponseEntity.ok().contentType(MediaType.parseMediaType("text/csv"))
 				.header("Content-Disposition", "attachment; filename=\"failed-files-run-" + id + ".csv\"")
-				.body(crawler.getFailedFilesCsv(id));
+				.header("X-Failed-Files-Source", source)
+				.header("Access-Control-Expose-Headers", "X-Failed-Files-Source")
+				.body(csv);
+	}
+
+	private static final Pattern FAILED_LINE = Pattern.compile("^(\\S+ \\S+) IST File failed (\\S+): (.*)$");
+
+	/** Same columns as the per-run CSV; drawing id/key aren't in the log line, so they stay blank. */
+	private static String failedFilesFromLog(String logTail) {
+		if (logTail == null || logTail.isBlank())
+			return "";
+		StringBuilder out = new StringBuilder();
+		for (String line : logTail.split("\\R")) {
+			Matcher m = FAILED_LINE.matcher(line);
+			if (m.matches())
+				out.append(m.group(1)).append(",,,").append(csv(m.group(2))).append(',').append(csv(m.group(3)))
+						.append(System.lineSeparator());
+		}
+		return out.length() == 0 ? ""
+				: "timestamp,drawing_id,drawing_key,url,reason" + System.lineSeparator() + out;
+	}
+
+	private static String csv(String value) {
+		return "\"" + value.replace("\"", "\"\"") + "\"";
 	}
 
 	@PostMapping("/import-catalog")

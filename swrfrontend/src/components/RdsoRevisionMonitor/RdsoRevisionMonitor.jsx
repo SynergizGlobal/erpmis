@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, ChevronRight, Download, Eye, Archive, Search } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import api from "../../api/axiosInstance";
 import { API_BASE_URL } from "../../config";
 import styles from "./RdsoRevisionMonitor.module.css";
@@ -30,6 +31,7 @@ function pageNumbers(current, total) {
 const fileUrl = (id, action) => `${API_BASE_URL}/api/rdso/files/${id}/${action}`;
 
 export default function RdsoRevisionMonitor() {
+  const navigate = useNavigate();
   const [categories, setCategories] = useState([]);
 
   const [q, setQ] = useState("");
@@ -200,24 +202,29 @@ export default function RdsoRevisionMonitor() {
                       <td>{d.revision || "—"}</td>
                       <td>—</td>
                       <td>
-                        {d.status === "Current" ? (
-                          <span className={styles.status}>Current</span>
-                        ) : d.status ? (
-                          <span className={styles.statusArchived}>{d.status}</span>
-                        ) : "—"}
+                        {!d.hasCurrentFile && !d.hasArchivedFile ? "—" : (
+                          <>
+                            {d.hasCurrentFile && <span className={styles.status}>Current</span>}
+                            {d.hasArchivedFile && <span className={styles.statusArchived}>Archived</span>}
+                          </>
+                        )}
                       </td>
                       <td>{formatFileSize(d.fileSize)}</td>
                       <td className={styles.actionsCell}>
-                        {d.fileId ? (
-                          <>
-                            <a className={styles.iconButton} href={fileUrl(d.fileId, "view")} target="_blank" rel="noreferrer" title="View file">
-                              <Eye size={16} />
-                            </a>
-                            <a className={styles.iconButton} href={fileUrl(d.fileId, "download")} title="Download file">
-                              <Download size={16} />
-                            </a>
-                          </>
-                        ) : "—"}
+                        {/* Same as the Digital Library: open the drawing, which lists its current and archived files. */}
+                        <button
+                          className={styles.iconButton}
+                          title="Open drawing"
+                          aria-label="Open drawing"
+                          onClick={() => navigate("/rdso-digital-library", { state: { openDrawing: d } })}
+                        >
+                          <Eye size={16} />
+                        </button>
+                        {d.fileId && (
+                          <a className={styles.iconButton} href={fileUrl(d.fileId, "download")} title="Download file">
+                            <Download size={16} />
+                          </a>
+                        )}
                       </td>
                     </tr>
                   ))}
