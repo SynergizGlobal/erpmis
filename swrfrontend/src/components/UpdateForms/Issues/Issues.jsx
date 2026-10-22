@@ -36,6 +36,7 @@ export default function Issues({}) {
 	  department: [],
 	  category: [],
 	  status: [],
+	  organization: [],
 	});
 
 	const [filterOptions, setFilterOptions] = useState({
@@ -44,6 +45,7 @@ export default function Issues({}) {
 	  department: [],
 	  category: [],
 	  status: [],
+	  organization: [],
 	});
 	
 	const sanitizeParam = (v) => {
@@ -193,8 +195,23 @@ export default function Issues({}) {
 	};
 	
 	
+	// Responsible Organization options = Contractor Specialization list (not tied to other filters).
+	const loadOrganizationOptions = async () => {
+	  try {
+	    const res = await api.post(`${API_BASE_URL}/issue/ajax/getResponsibleOrganizationListFilterInIssue`);
+	    const data = res.data || [];
+	    setFilterOptions((prev) => ({
+	      ...prev,
+	      organization: data.map((v) => ({ value: v.other_organization, label: v.other_organization })),
+	    }));
+	  } catch (e) {
+	    console.error("loadOrganizationOptions error", e);
+	  }
+	};
+
 	useEffect(() => {
 	  loadContractOptions(); // once
+	  loadOrganizationOptions();
 	}, [location]);
 
 	// useEffect(() => {
@@ -269,6 +286,7 @@ export default function Issues({}) {
 	        category_fk: sanitizeParam(filters.category),
 	        status_fk: sanitizeParam(filters.status),
 	        hod: sanitizeParam(filters.hod),
+	        other_organization: sanitizeParam(filters.organization),
 	      };
 
 	      const res = await api.post(
@@ -307,7 +325,7 @@ export default function Issues({}) {
 	useEffect(() => {
 	  // Whenever filters change due to user action, fetch issues (do not overwrite page)
 	  fetchIssues(false);
-	}, [filters.contract, filters.hod, filters.department, filters.category, filters.status]);
+	}, [filters.contract, filters.hod, filters.department, filters.category, filters.status, filters.organization]);
 
 	// SEARCH + PAGINATION derived lists
 	const filteredIssues = issues.filter((c) => {
@@ -335,7 +353,7 @@ export default function Issues({}) {
 
 
 	const clearAllFiltersAndSearch = () => {
-	  setFilters({ contract: [], hod: [], department: [], category: [], status: [] });
+	  setFilters({ contract: [], hod: [], department: [], category: [], status: [], organization: [] });
 	  setSearch("");
 	  localStorage.setItem("issueFilters", "");
 	  localStorage.setItem("issuesPageNo", "0");
@@ -362,6 +380,7 @@ export default function Issues({}) {
 	  document.getElementById("exportDepartment").value = filters.department || "";
 	  document.getElementById("exportCategory").value   = filters.category   || "";
 	  document.getElementById("exportStatus").value     = filters.status     || "";
+	  document.getElementById("exportOrganization").value = filters.organization || "";
 	  document.getElementById("exportSearch").value     = search             || "";
 
 	  form.submit();
@@ -442,6 +461,7 @@ export default function Issues({}) {
 	  <input type="hidden" id="exportDepartment" name="department_fk" />
 	  <input type="hidden" id="exportCategory"   name="category_fk" />
 	  <input type="hidden" id="exportStatus"     name="status_fk" />
+	  <input type="hidden" id="exportOrganization" name="other_organization" />
 	  <input type="hidden" id="exportSearch"     name="search" />
 	</form>
 
@@ -474,6 +494,7 @@ export default function Issues({}) {
 							      department: "Department",
 							      category: "Category",
 							      status: "Status",
+							      organization: "Organization", // Responsible Organization; short so the row stays on one line
 							    };
 
 							    // React-select needs the selected value object

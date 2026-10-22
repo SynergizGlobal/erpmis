@@ -143,7 +143,6 @@ export default function IssuesForm() {
 			contractOptions.length &&
 			issueCategoryOptions.length &&
 			issuePriorityOptions.length &&
-			responsibleOrganisationOptions.length &&
 			otherResponsibleOrganisationOptions.length &&
 			escalatedToOptions.length &&
 			issueFileTypesOptions.length;
@@ -1049,44 +1048,6 @@ export default function IssuesForm() {
 							<div className="form-field">
 								<label>
 									Responsible Organization (Pending with) <span className="red">*</span>
-								</label>
-
-								<Controller
-									name="zonal_railway_fk"
-									control={control}
-									rules={{ required: "Responsible Organization is required" }}
-									render={({ field }) => {
-										const selectedOption =
-											responsibleOrganisationOptions.find(
-												(opt) => opt.value === field.value
-											) || null;
-
-										return (
-											<Select
-												{...field}
-												options={responsibleOrganisationOptions}
-												classNamePrefix="react-select"
-												placeholder="Select value"
-												isSearchable
-												isClearable
-												value={selectedOption}
-
-												onChange={(selected) => {
-													field.onChange(selected?.value || "");
-												}}
-											/>
-										);
-									}}
-								/>
-
-								{errors.zonal_railway_fk && (
-									<span className="red">{errors.zonal_railway_fk.message}</span>
-								)}
-							</div>
-
-							<div className="form-field">
-								<label>
-									Other Responsible Organization (Pending with) <span className="red">*</span>
 								</label>
 
 								<Controller

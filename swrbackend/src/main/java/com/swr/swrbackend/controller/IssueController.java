@@ -178,6 +178,19 @@ public class IssueController {
 		return objList;
 	}
 	
+	/** Options for the list page's Responsible Organization filter (Contractor Specialization list). */
+	@PostMapping(value = "/ajax/getResponsibleOrganizationListFilterInIssue")
+	public List<Issue> getResponsibleOrganizationListFilterInIssue() {
+		List<Issue> objList = null;
+		try {
+			objList = issueService.getOtherOrganizationsList();
+		} catch (Exception e) {
+			e.printStackTrace();
+			logger.error("getResponsibleOrganizationListFilterInIssue : " + e.getMessage());
+		}
+		return objList;
+	}
+
 	@PostMapping(value = "/ajax/getIssuesList")
 	public List<Issue> getIssuesList(@RequestBody Issue obj,HttpSession session) {
 		List<Issue> issues = null;

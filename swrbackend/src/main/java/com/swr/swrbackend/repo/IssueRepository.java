@@ -881,6 +881,20 @@ public class IssueRepository implements IIssueRepo {
 				qry += " and c.contract_department IN (" + formatted + ")";
 			}
 
+			// Responsible Organization filter (multi-select, comma-separated), passed as parameters.
+			List<String> responsibleOrgs = new java.util.ArrayList<>();
+			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getOther_organization())) {
+				for (String v : obj.getOther_organization().split(",")) {
+					if (!v.trim().isEmpty())
+						responsibleOrgs.add(v.trim());
+				}
+			}
+			if (!responsibleOrgs.isEmpty()) {
+				qry += " and i.other_organization IN ("
+						+ String.join(",", java.util.Collections.nCopies(responsibleOrgs.size(), "?")) + ")";
+				arrSize += responsibleOrgs.size();
+			}
+
 			if (!StringUtils.isEmpty(obj) && !CommonConstants.USER_TYPE_MANAGEMENT.equals(obj.getUser_type())
 					&& !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())) {
 				qry = qry
@@ -901,6 +915,9 @@ public class IssueRepository implements IIssueRepo {
 			int i = 0;
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				pValues[i++] = obj.getProject_id_fk();
+			}
+			for (String org : responsibleOrgs) {
+				pValues[i++] = org;
 			}
 			// if (!StringUtils.isEmpty(obj) &&
 			// !StringUtils.isEmpty(obj.getContract_id_fk())) {
@@ -1179,7 +1196,10 @@ public class IssueRepository implements IIssueRepo {
 		System.out.println("IssueRepository.getOtherOrganizationsList()");
 		List<Issue> objsList = null;
 		try {
-			String qry = "SELECT issue_other_organization as other_organization from issue_other_organization";
+			// "Responsible Organization (Pending with)" uses the Contractor Specialization
+			// list (Reference Forms -> Contracts), not issue_other_organization.
+			String qry = "SELECT contractor_specialization as other_organization from contractor_specialization "
+					+ "order by contractor_specialization";
 			objsList = jdbcTemplate.query(qry, new BeanPropertyRowMapper<Issue>(Issue.class));
 		} catch (Exception e) {
 			throw new Exception(e);

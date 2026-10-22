@@ -29,6 +29,18 @@
   border-radius: 6px;
 }
 
+/* Six filters share this row - keep each placeholder/value and the Clear Filter
+   button on one line (long text is cut with "…"; the full text shows in the open menu). */
+.filterRow :global(.react-select__placeholder),
+.filterRow :global(.react-select__single-value) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.filterRow button {
+  white-space: nowrap;
+}
+
 .filterRow select {
   padding: 6px;
   border-radius: 4px;
