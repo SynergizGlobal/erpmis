@@ -40,6 +40,7 @@ export default function MailDashboard() {
     const [selectedMail, setSelectedMail] = useState(null);
     const [pageSize, setPageSize] = useState(10);
     const [currentPage, setCurrentPage] = useState(1);
+    const [activeCardFilter, setActiveCardFilter] = useState("All");
 
     const [summary, setSummary] = useState({
       totalMail: 0,
@@ -170,6 +171,51 @@ export default function MailDashboard() {
         });
     }, [mails, appliedFilters]);
 
+    
+    const tableMails = useMemo(() => {
+        switch (activeCardFilter) {
+            case "Reply Required":
+                return filteredMails.filter(
+                    mail => mail.replyRequired === "Yes"
+                );
+
+            case "Replied":
+                return filteredMails.filter(
+                    mail => mail.status === "Replied"
+                );
+
+            case "Pending to Reply":
+                return filteredMails.filter(
+                    mail =>
+                        mail.mailType === "INBOX" &&
+                        (mail.status === "Pending" || mail.status === "Overdue")
+                );
+
+            case "Pending with Others":
+                return filteredMails.filter(
+                    mail =>
+                        mail.mailType === "SENT" &&
+                        (mail.status === "Pending" || mail.status === "Overdue")
+                );
+
+            case "Overdue Mails":
+                return filteredMails.filter(
+                    mail => mail.status === "Overdue"
+                );
+
+            default:
+                return filteredMails;
+        }
+    }, [filteredMails, activeCardFilter]);
+
+    const handleSummaryCardClick = label => {
+        setActiveCardFilter(current =>
+            current === label ? "All" : label
+        );
+        setCurrentPage(1);
+    };
+
+
 
   const filteredSummary = useMemo(() => {
       const pending = mail =>
@@ -200,15 +246,15 @@ export default function MailDashboard() {
       };
   }, [filteredMails]);
 
-  const totalRecords = filteredMails.length;
+  const totalRecords = tableMails.length;
 
   const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
 
   const paginatedMails = useMemo(() => {
       const startIndex = (currentPage - 1) * pageSize;
 
-      return filteredMails.slice(startIndex, startIndex + pageSize);
-  }, [filteredMails, currentPage, pageSize]);
+      return tableMails.slice(startIndex, startIndex + pageSize);
+  }, [tableMails, currentPage, pageSize]);
 
   const startRecord =
       totalRecords === 0 ? 0 : (currentPage - 1) * pageSize + 1;
@@ -217,7 +263,7 @@ export default function MailDashboard() {
 
   useEffect(() => {
       setCurrentPage(1);
-  }, [appliedFilters, pageSize]);
+  }, [appliedFilters, pageSize, activeCardFilter]);
 
   const contracts = useMemo(() => {
       const values = mails.flatMap(mail => [
@@ -303,7 +349,7 @@ export default function MailDashboard() {
             "Reply Mail No.", "Reply Reference", "Reply Date", "Status"
         ];
 
-        const rows = filteredMails.map((mail, index) => [
+        const rows = tableMails.map((mail, index) => [
             index + 1,
             mail.contract,
             mail.contractor,
@@ -464,26 +510,55 @@ export default function MailDashboard() {
                 </div>
             </section>
 
+            
             {/* SUMMARY CARDS */}
             <section className={styles.summaryGrid}>
                 {summaryCards.map(({ label, value, icon: Icon, tone }) => (
-                    <article className={styles.summaryCard} key={label}>
+                    <button
+                        type="button"
+                        key={label}
+                        className={`${styles.summaryCard} ${
+                            activeCardFilter === label ? styles.summaryCardActive : ""
+                        }`}
+                        onClick={() => handleSummaryCardClick(label)}
+                        aria-pressed={activeCardFilter === label}
+                        title={`Show ${label.toLowerCase()} in the register`}
+                    >
                         <div className={`${styles.summaryIcon} ${styles[tone]}`}>
                             <Icon size={29} strokeWidth={2.2} />
                         </div>
+
                         <div className={styles.summaryText}>
                             <span>{label}</span>
-                            <strong className={
-                                label === "Overdue Mails"
-                                    ? styles.overdueValue
-                                    : ""
-                            }>
+                            <strong
+                                className={
+                                    label === "Overdue Mails"
+                                        ? styles.overdueValue
+                                        : ""
+                                }
+                            >
                                 {value}
                             </strong>
                         </div>
-                    </article>
+                    </button>
                 ))}
             </section>
+
+            {activeCardFilter !== "All" && (
+                <div className={styles.activeFilterNotice}>
+                    Showing: <strong>{activeCardFilter}</strong>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setActiveCardFilter("All");
+                            setCurrentPage(1);
+                        }}
+                    >
+                        Clear card filter <X size={14} />
+                    </button>
+                </div>
+            )}
+
 
             {/* REGISTER */}
             <section className={styles.register}>
@@ -555,7 +630,7 @@ export default function MailDashboard() {
                                       Loading correspondence...
                                   </td>
                               </tr>
-                          ) : filteredMails.length === 0 ? (
+                          ) : tableMails.length === 0 ? (
                               <tr>
                                   <td colSpan="12" className={styles.emptyState}>
                                       No correspondence matches the selected filters.

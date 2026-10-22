@@ -573,6 +573,65 @@
     cursor: not-allowed;
 }
 
+
+.summaryCard {
+    width: 100%;
+    border: 1px solid #e4edf6;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.2s ease;
+}
+
+.summaryCard:hover {
+    border-color: #9fc5f0;
+    box-shadow: 0 3px 12px #123b7010;
+    transform: translateY(-1px);
+}
+
+.summaryCard:focus-visible {
+    outline: 3px solid #7db7ff;
+    outline-offset: 2px;
+}
+
+.summaryCardActive {
+    border: 2px solid #2379d5;
+    background: #f0f7ff;
+    box-shadow: 0 0 0 2px #2379d514;
+}
+
+.activeFilterNotice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 12px;
+    padding: 10px 14px;
+    border: 1px solid #d7e8fa;
+    border-radius: 7px;
+    background: #f0f7ff;
+    color: #173c6b;
+    font-size: 13px;
+}
+
+.activeFilterNotice button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 9px;
+    border: 1px solid #c8ddf5;
+    border-radius: 5px;
+    background: #fff;
+    color: #174b85;
+    cursor: pointer;
+}
+
+
+
+
 /* Responsive layout */
 
 @media (max-width: 1450px) {
@@ -619,6 +678,7 @@
         height: 52px;
     }
 }
+
 
 @media (max-width: 600px) {
     .dashboard {
@@ -692,5 +752,10 @@
 
     .detailsGrid dd {
         padding-top: 3px;
+    }
+
+    .activeFilterNotice {
+        align-items: flex-start;
+        flex-direction: column;
     }
 }

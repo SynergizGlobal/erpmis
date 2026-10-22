@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -905,43 +906,52 @@ public class MailController {
 	// OPEN / DOWNLOAD MAIL ATTACHMENT
 	// =========================================================
 
+	
 	@GetMapping("/attachment/{attachmentId}/download")
-	public ResponseEntity<?> getAttachment(@PathVariable Long attachmentId) {
+	public ResponseEntity<?> getAttachment(
+			@PathVariable Long attachmentId) {
 
 		try {
-
-			MailAttachment attachment = mailAttachmentRepository.findById(attachmentId)
-					.orElseThrow(() -> new RuntimeException("Attachment not found: " + attachmentId));
+			MailAttachment attachment = mailAttachmentRepository
+					.findById(attachmentId)
+					.orElseThrow(() -> new RuntimeException(
+							"Attachment not found: " + attachmentId
+					));
 
 			Resource resource = mailService.getAttachment(attachmentId);
 
 			String fileName = attachment.getFileName();
 
 			if (fileName == null || fileName.trim().isEmpty()) {
-
 				fileName = "attachment";
 			}
 
 			String contentType = attachment.getFileType();
 
 			if (contentType == null || contentType.trim().isEmpty()) {
-
 				contentType = MediaType.APPLICATION_OCTET_STREAM_VALUE;
 			}
 
-			String encodedFileName = URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("+", "%20");
+			String encodedFileName = URLEncoder
+					.encode(fileName, StandardCharsets.UTF_8)
+					.replace("+", "%20");
 
-			return ResponseEntity.ok().contentType(MediaType.parseMediaType(contentType))
-					.header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename*=UTF-8''" + encodedFileName)
+			return ResponseEntity.ok()
+					.contentType(MediaType.parseMediaType(contentType))
+					.header(
+							HttpHeaders.CONTENT_DISPOSITION,
+							"attachment; filename*=UTF-8''" + encodedFileName
+					)
 					.body(resource);
 
 		} catch (Exception e) {
-
 			e.printStackTrace();
 
-			return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Attachment not found: " + e.getMessage());
+			return ResponseEntity.status(HttpStatus.NOT_FOUND)
+					.body("Attachment not found: " + e.getMessage());
 		}
 	}
+
 
 	// =========================================================
 	// PREVIEW MAIL ATTACHMENT

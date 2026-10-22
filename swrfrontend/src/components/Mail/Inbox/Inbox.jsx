@@ -122,46 +122,49 @@ export default function Inbox() {
 			file?.attachmentId ??
 			file?.fileId;
 
-		if (!attachmentId) {
-			alert("Attachment ID is missing.");
+		if (attachmentId == null) {
+			setPreviewAttachment(file);
+			setPreviewUrl(null);
+			setPreviewError("Attachment ID is missing.");
+			setPreviewLoading(false);
 			return;
 		}
 
+		if (previewUrl) {
+			URL.revokeObjectURL(previewUrl);
+		}
+
+		setPreviewAttachment(file);
+		setPreviewUrl(null);
+		setPreviewError("");
+		setPreviewLoading(true);
+
 		try {
-			// Remove previous preview URL
-			if (previewUrl) {
-				URL.revokeObjectURL(previewUrl);
-			}
-
-			setPreviewLoading(true);
-			setPreviewError("");
-			setPreviewAttachment(file);
-			setPreviewUrl(null);
-
 			const response = await fetch(
 				`${API_BASE_URL}/api/mail/attachment/${attachmentId}`,
 				{
 					method: "GET",
 					credentials: "include",
+					headers: {
+						Accept: "*/*",
+					},
 				}
 			);
 
 			if (!response.ok) {
 				const errorText = await response.text();
 				throw new Error(
-					errorText || "Unable to load attachment"
+					errorText || `Unable to load attachment (${response.status})`
 				);
 			}
 
 			const blob = await response.blob();
-
 			const url = URL.createObjectURL(blob);
 
 			setPreviewUrl(url);
-		} catch (error) {
-
+		} catch (err) {
 			setPreviewError(
-				error?.message || "Unable to preview attachment."
+				err.message || "Unable to preview attachment."
 			);
 		} finally {
 			setPreviewLoading(false);
@@ -1492,22 +1495,41 @@ export default function Inbox() {
 			// ATTACHMENTS ARRAY
 			// -------------------------------------------------------
 
+			
+
 			let attachments =
 				getValue(mail, [
 					"attachments",
 					"mailAttachments",
 					"attachmentList",
+					"mailAttachmentList",
 				]) ||
 				getValue(recipient, [
 					"attachments",
 					"mailAttachments",
 					"attachmentList",
+					"mailAttachmentList",
 				]) ||
 				[];
 
 			if (!Array.isArray(attachments)) {
 				attachments = [];
 			}
+
+			attachments = attachments.map((file) => ({
+				...file,
+				id: file.id ?? file.attachmentId ?? file.fileId,
+				fileName:
+					file.fileName ??
+					file.filename ??
+					file.name ??
+					"Attachment",
+				mimeType:
+					file.mimeType ??
+					file.fileType ??
+					file.contentType ??
+					"",
+			}));
 
 			// -------------------------------------------------------
 			// REPOSITORY DOCUMENT IDS
@@ -1925,17 +1947,50 @@ export default function Inbox() {
 
 			// The thread endpoint returns Mail entities, whose database
 			// primary key is the actual mail ID.
+
+			const existingMessages = mail.messages || [];
+
+			const existingMessagesById = new Map(
+				existingMessages.map((message) => [
+					String(message.id ?? message.mailId),
+					message,
+				])
+			);
+
 			const normalizedMessages = threadMessages
-				.map((message) => ({
-					...message,
-					mailId: message.mailId ?? message.id,
-					from:
-						message.from ??
-						message.senderEmail ??
-						message.emailId ??
-						message.senderId ??
-						"Unknown sender",
-				}))
+				.map((message) => {
+					const messageId = message.id ?? message.mailId;
+
+					const existingMessage = existingMessagesById.get(
+						String(messageId)
+					);
+
+					// Prefer attachment data returned by the thread API.
+					// If it is missing, preserve the existing inbox data.
+					const attachments =
+						Array.isArray(message.attachments) &&
+						message.attachments.length > 0
+							? message.attachments
+							: existingMessage?.attachments || [];
+
+					return {
+						...existingMessage,
+						...message,
+
+						id: messageId,
+						mailId: messageId,
+
+						from:
+							message.from ??
+							message.senderEmail ??
+							message.emailId ??
+							message.senderId ??
+							existingMessage?.from ??
+							"Unknown sender",
+
+						attachments,
+					};
+				})
 				.sort((a, b) => {
 					const dateA = new Date(
 						a.sentAt ?? a.createdAt ?? 0
@@ -3377,10 +3432,23 @@ export default function Inbox() {
 												<div className={styles.attachments}>
 													{message.attachments.map((file, fileIndex) => (
 														<div
-															key={file.id || fileIndex}
+															key={file.id ?? file.attachmentId ?? file.fileId ?? fileIndex}
 															className={styles.attachmentCard}
-															onClick={() => openAttachment(file)}
-															title="Click to view"
+															onClick={(event) => {
+																event.preventDefault();
+																event.stopPropagation();
+																openAttachment(file);
+															}}
+															title="Click to view attachment"
+															role="button"
+															tabIndex={0}
+															onKeyDown={(event) => {
+																if (event.key === "Enter" || event.key === " ") {
+																	event.preventDefault();
+																	event.stopPropagation();
+																	openAttachment(file);
+																}
+															}}
 														>
 															<div className={styles.fileIcon}>
 																📄
@@ -3399,6 +3467,7 @@ export default function Inbox() {
 																	className={styles.downloadButton}
 																	title="Download"
 																	onClick={(event) => {
+																		event.preventDefault();
 																		event.stopPropagation();
 																		downloadAttachment(file);
 																	}}
