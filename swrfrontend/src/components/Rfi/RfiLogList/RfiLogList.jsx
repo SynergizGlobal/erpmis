@@ -3608,8 +3608,12 @@ const generatePDF = async (
 
         { Header: 'RFI ID', accessor: 'rfiId' },
         { Header: 'RFI Raised Date', accessor: 'dateRaised' },
-        { Header: 'ID Of Structure', accessor: 'structure' },
-        { Header: 'RFI Description', accessor: 'rfiDescription' },
+		{
+		  Header: 'ID Of Structure',
+		  accessor: 'structure',
+		  Cell: ({ value }) => value || 'N/A',
+		},
+		{ Header: 'RFI Description', accessor: 'rfiDescription' },
         {
             Header: 'RFI Sent To',
             columns: [

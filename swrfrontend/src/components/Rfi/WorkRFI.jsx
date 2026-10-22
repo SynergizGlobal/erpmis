@@ -247,7 +247,7 @@ export default function WorkRFI() {
     const [layerMin, setLayerMin] = useState(1);
     const [layerMax, setLayerMax] = useState(0);
     const [layerLoading, setLayerLoading] = useState(false);
-	const [selectedContractId, setSelectedContractId] = useState("");
+    const [selectedContractId, setSelectedContractId] = useState("");
     const [form, setForm] = useState({
         project: "",
         contract: "",
@@ -266,7 +266,7 @@ export default function WorkRFI() {
         action: "Create",
         typeOfRfi: "",
         contractorRepresentative: "",
-		progressDate: "",
+        progressDate: "",
         dateOfSubmission: "",
         timeOfInspection: "",
         dateOfInspection: "",
@@ -295,11 +295,11 @@ export default function WorkRFI() {
         if (ctx) hadContext.current = true;
         return ctx;
     });
-	
-	
-	useEffect(() => {
-	    setSelectedContractId(form.contract || "");
-	}, [form.contract]);
+
+
+    useEffect(() => {
+        setSelectedContractId(form.contract || "");
+    }, [form.contract]);
 
     const isSearchWork = norm(form.structureType) === SEARCH_WORK_LABEL;
     const showsAdditionalChainage = CHAINAGE_ADDITIONAL_STRUCTURE_TYPES.includes(norm(form.structureType));
@@ -346,232 +346,232 @@ export default function WorkRFI() {
     // field's displayed value is actually persisted in form state (and thus
     // sent to the backend on save) instead of only existing as a render-time
     // fallback that was never written back into `form`.
-	useEffect(() => {
-	    if (form.rfiRequired !== "Yes") return;
-	    setForm(prev =>
-	        prev.dateOfSubmission
-	            ? prev
-	            : { ...prev, dateOfSubmission: new Date().toISOString().split("T")[0] }
-	    );
-	}, [form.rfiRequired]);
+    useEffect(() => {
+        if (form.rfiRequired !== "Yes") return;
+        setForm(prev =>
+            prev.dateOfSubmission
+                ? prev
+                : { ...prev, dateOfSubmission: new Date().toISOString().split("T")[0] }
+        );
+    }, [form.rfiRequired]);
 
-	useEffect(() => {
-	    if (!selectedContractId) {
-	        setContractorReps([]);
-	        return;
-	    }
+    useEffect(() => {
+        if (!selectedContractId) {
+            setContractorReps([]);
+            return;
+        }
 
-	    api.get(`${API_BASE_URL}/rfi/api/work-representatives`, {
-	        params: { contractId: selectedContractId },
-	        withCredentials: true
-	    })
-	        .then(res => {
-	            const list = Array.isArray(res.data)
-	                ? res.data
-	                : (res.data?.data || []);
+        api.get(`${API_BASE_URL}/rfi/api/work-representatives`, {
+            params: { contractId: selectedContractId },
+            withCredentials: true
+        })
+            .then(res => {
+                const list = Array.isArray(res.data)
+                    ? res.data
+                    : (res.data?.data || []);
 
-	            setContractorReps(list);
-	        })
-	        .catch(error => {
-	            console.error("Failed to load work representatives:", error);
-	            setContractorReps([]);
-	        });
-	}, [selectedContractId]);
-	
-	useEffect(() => {
+                setContractorReps(list);
+            })
+            .catch(error => {
+                console.error("Failed to load work representatives:", error);
+                setContractorReps([]);
+            });
+    }, [selectedContractId]);
 
-	    if (!form.selectedRfiDescriptions.length) {
-	        setEnclosures([]);
-	        return;
-	    }
+    useEffect(() => {
 
-	    const selectedRfiDescriptionNames = form.selectedRfiDescriptions
-	        .map(idStr => {
-	            const match = rfiDescriptions.find((d, idx) => getRfiDescriptionId(d, idx) === idStr);
-	            return match ? (match.rfiDescription ?? match.description ?? match.name) : null;
-	        })
-	        .filter(Boolean);
+        if (!form.selectedRfiDescriptions.length) {
+            setEnclosures([]);
+            return;
+        }
 
-	    if (!selectedRfiDescriptionNames.length) {
-	        setEnclosures([]);
-	        return;
-	    }
+        const selectedRfiDescriptionNames = form.selectedRfiDescriptions
+            .map(idStr => {
+                const match = rfiDescriptions.find((d, idx) => getRfiDescriptionId(d, idx) === idStr);
+                return match ? (match.rfiDescription ?? match.description ?? match.name) : null;
+            })
+            .filter(Boolean);
 
-	    api.get(`${API_BASE_URL}/rfi/api/enclosures`, {
-	        params: {
-	            rfiCategory: "WORK",
-	            rfiDescription: selectedRfiDescriptionNames,
-	        },
-	        paramsSerializer: params =>
-	            Object.entries(params)
-	                .flatMap(([key, value]) =>
-	                    Array.isArray(value)
-	                        ? value.map(v => `${key}=${encodeURIComponent(v)}`)
-	                        : `${key}=${encodeURIComponent(value)}`
-	                )
-	                .join("&"),
-	        withCredentials: true,
-	    })
-	        .then(res =>
-	            setEnclosures(
-	                Array.isArray(res.data)
-	                    ? res.data
-	                    : (res.data?.data || [])
-	            )
-	        )
-	        .catch(() => setEnclosures([]));
+        if (!selectedRfiDescriptionNames.length) {
+            setEnclosures([]);
+            return;
+        }
 
-	}, [form.selectedRfiDescriptions, rfiDescriptions]);
+        api.get(`${API_BASE_URL}/rfi/api/enclosures`, {
+            params: {
+                rfiCategory: "WORK",
+                rfiDescription: selectedRfiDescriptionNames,
+            },
+            paramsSerializer: params =>
+                Object.entries(params)
+                    .flatMap(([key, value]) =>
+                        Array.isArray(value)
+                            ? value.map(v => `${key}=${encodeURIComponent(v)}`)
+                            : `${key}=${encodeURIComponent(value)}`
+                    )
+                    .join("&"),
+            withCredentials: true,
+        })
+            .then(res =>
+                setEnclosures(
+                    Array.isArray(res.data)
+                        ? res.data
+                        : (res.data?.data || [])
+                )
+            )
+            .catch(() => setEnclosures([]));
+
+    }, [form.selectedRfiDescriptions, rfiDescriptions]);
 
 
-	useEffect(() => {
+    useEffect(() => {
 
-	    if (!editingRfiId) return;
+        if (!editingRfiId) return;
 
-	    api.get(
-	        `${API_BASE_URL}/rfi/api/workRfi/${editingRfiId}`,
-	        { withCredentials: true }
-	    )
-	        .then(res => {
+        api.get(
+            `${API_BASE_URL}/rfi/api/workRfi/${editingRfiId}`,
+            { withCredentials: true }
+        )
+            .then(res => {
 
-	            const rfi = res.data;
+                const rfi = res.data;
 
-	            if (!rfi) return;
+                if (!rfi) return;
                 setRfiIdentifier(rfi.rfi_Id ?? rfi.rfi_id ?? rfi.rfiId ?? "");
 
-	            const activityIds = rfi.activityList
-	                ?? (rfi.activity
-	                    ? rfi.activity.split(",")
-	                    : []);
+                const activityIds = rfi.activityList
+                    ?? (rfi.activity
+                        ? rfi.activity.split(",")
+                        : []);
 
-	            const rfiDescriptionIds = rfi.rfiDescriptionList
-	                ?? (rfi.rfiDescription
-	                    ? rfi.rfiDescription.split(",")
-	                    : []);
+                const rfiDescriptionIds = rfi.rfiDescriptionList
+                    ?? (rfi.rfiDescription
+                        ? rfi.rfiDescription.split(",")
+                        : []);
 
-	            const enclosureIds = rfi.enclosuresList
-	                ?? (rfi.enclosures
-	                    ? rfi.enclosures.split(",")
-	                    : []);
+                const enclosureIds = rfi.enclosuresList
+                    ?? (rfi.enclosures
+                        ? rfi.enclosures.split(",")
+                        : []);
 
-	            /*
-	             * NEW FLOW
-	             * Load activity-wise measurement rows.
-	             *
-	             * One measurement row = one selected activity.
-	             */
-	            const measurementRows = Array.isArray(rfi.measurements)
-	                ? rfi.measurements.map(measurement => ({
-	                    
-	                    id: String(measurement.activityIdFk),
+                /*
+                 * NEW FLOW
+                 * Load activity-wise measurement rows.
+                 *
+                 * One measurement row = one selected activity.
+                 */
+                const measurementRows = Array.isArray(rfi.measurements)
+                    ? rfi.measurements.map(measurement => ({
 
-	                    activity: measurement.activityName ?? "",
+                        id: String(measurement.activityIdFk),
 
-	                    type: measurement.measurementType ?? "",
+                        activity: measurement.activityName ?? "",
 
-	                    units: measurement.units ?? "",
+                        type: measurement.measurementType ?? "",
 
-	                    L: measurement.length ?? "",
+                        units: measurement.units ?? "",
 
-	                    B: measurement.breadth ?? "",
+                        L: measurement.length ?? "",
 
-	                    H: measurement.height ?? "",
+                        B: measurement.breadth ?? "",
 
-	                    weight: measurement.weight ?? "",
+                        H: measurement.height ?? "",
 
-	                    No: measurement.noOfItems ?? "",
+                        weight: measurement.weight ?? "",
 
-	                    total: measurement.totalQty ?? "",
+                        No: measurement.noOfItems ?? "",
 
-	                }))
-	                : [];
+                        total: measurement.totalQty ?? "",
 
-	            suppressClearRef.current = true;
+                    }))
+                    : [];
 
-	            setPendingActivityRows(measurementRows);
+                suppressClearRef.current = true;
 
-	            setForm(prev => ({
+                setPendingActivityRows(measurementRows);
 
-	                ...prev,
+                setForm(prev => ({
 
-	                project: rfi.project ?? "",
+                    ...prev,
 
-	                contract: rfi.contractId ?? "",
+                    project: rfi.project ?? "",
 
-	                structureType: rfi.structureType ?? "",
+                    contract: rfi.contractId ?? "",
 
-	                structure: rfi.structure ?? "",
+                    structureType: rfi.structureType ?? "",
 
-	                component: rfi.component ?? "",
+                    structure: rfi.structure ?? "",
 
-	                element: rfi.element ?? "",
+                    component: rfi.component ?? "",
 
-	                chainageFrom: rfi.chainageFrom ?? "",
+                    element: rfi.element ?? "",
 
-	                chainageTo: rfi.chainageTo ?? "",
+                    chainageFrom: rfi.chainageFrom ?? "",
 
-	                layer: rfi.layer ?? "",
+                    chainageTo: rfi.chainageTo ?? "",
 
-	                selectedActivities: activityIds.map(String),
+                    layer: rfi.layer ?? "",
 
-	                selectedRfiDescriptions: rfiDescriptionIds.map(String),
+                    selectedActivities: activityIds.map(String),
 
-	                selectedEnclosures: enclosureIds.map(String),
+                    selectedRfiDescriptions: rfiDescriptionIds.map(String),
 
-	                rfiRequired: rfi.rfiRequired ?? "",
+                    selectedEnclosures: enclosureIds.map(String),
 
-	                action: isEditMode
-                    ? (["Update", "Reassign", "Reschedule", "Rescheduled"].includes(rfi.action)
-                        ? (rfi.action === "Rescheduled" ? "Reschedule" : rfi.action)
-                        : "Update")
-                    : (rfi.action ?? "Create"),
+                    rfiRequired: rfi.rfiRequired ?? "",
 
-	                typeOfRfi: rfi.typeOfRFI ?? "",
+                    action: isEditMode
+                        ? (["Update", "Reassign", "Reschedule", "Rescheduled"].includes(rfi.action)
+                            ? (rfi.action === "Rescheduled" ? "Reschedule" : rfi.action)
+                            : "Update")
+                        : (rfi.action ?? "Create"),
 
-	                contractorRepresentative:
-	                    rfi.userIdOfRepresentative ?? "",
+                    typeOfRfi: rfi.typeOfRFI ?? "",
 
-	                dateOfSubmission:
-	                    rfi.dateOfSubmission ?? "",
+                    contractorRepresentative:
+                        rfi.userIdOfRepresentative ?? "",
 
-	                progressDate:
-	                    rfi.rfiRequired?.toLowerCase() === "no"
-	                        ? (rfi.dateOfSubmission ?? "")
-	                        : "",
+                    dateOfSubmission:
+                        rfi.dateOfSubmission ?? "",
 
-	                timeOfInspection:
-	                    rfi.timeOfInspection ?? "",
+                    progressDate:
+                        rfi.rfiRequired?.toLowerCase() === "no"
+                            ? (rfi.dateOfSubmission ?? "")
+                            : "",
 
-	                dateOfInspection:
-	                    rfi.dateOfInspection ?? "",
+                    timeOfInspection:
+                        rfi.timeOfInspection ?? "",
 
-	                boqItemRequired:
-	                    rfi.boqItem ? "Yes" : "No",
+                    dateOfInspection:
+                        rfi.dateOfInspection ?? "",
 
-	                boqItem:
-	                    rfi.boqItem ?? "",
+                    boqItemRequired:
+                        rfi.boqItem ? "Yes" : "No",
 
-	                description:
-	                    rfi.description ?? "",
+                    boqItem:
+                        rfi.boqItem ?? "",
 
-	            }));
+                    description:
+                        rfi.description ?? "",
 
-	            setEditLoaded(true);
-	        })
+                }));
 
-	        .catch(err => {
+                setEditLoaded(true);
+            })
 
-	            console.error(
-	                "Error loading Work RFI for edit:",
-	                err
-	            );
+            .catch(err => {
 
-	            alert(
-	                "Could not load this RFI for editing."
-	            );
-	        });
+                console.error(
+                    "Error loading Work RFI for edit:",
+                    err
+                );
 
-	}, [editingRfiId]);
+                alert(
+                    "Could not load this RFI for editing."
+                );
+            });
+
+    }, [editingRfiId]);
 
     const loadInitialData = () => {
         api.post(`${API_BASE_URL}/newActivitiesUpdate`, {}, { withCredentials: true })
@@ -737,156 +737,123 @@ export default function WorkRFI() {
         setActivityRows([]);
         setForm(prev => ({ ...prev, selectedActivities: [], activity: "", selectedRfiDescriptions: [], rfiDescription: "" }));
     }, [form.contract, form.structure, form.component, form.element, form.chainageFrom, form.chainageTo, form.layer, isSearchWork]);
-	
-	
-//    useEffect(() => {
-//        if (!pendingActivityRows || !pendingActivityRows.length) return;
-//        if (!form.contract || !form.structureType || !form.structure || !form.component) return;
-//
-//        const payload = {
-//            contract_id_fk: form.contract,
-//            structure_type_fk: form.structureType,
-//            strip_chart_structure_id_fk: form.structure,
-//            strip_chart_component: form.component,
-//            strip_chart_component_id: form.element || null,
-//        };
-//
-//        api.post(`${API_BASE_URL}/ajax/getP6ActivityScopeDetails`, payload, { withCredentials: true })
-//            .then(res => {
-//                const list = Array.isArray(res.data) ? res.data : [];
-//                const rows = pendingActivityRows.map(saved => {
-//                    const match = list.find(
-//                        a => String(a.strip_chart_activity_id) === String(saved.activity)
-//                    );
-//                    return {
-//                        key: String(saved.activity),
-//                        id: String(saved.activity),
-//                        activity: match ? match.strip_chart_activity_name : `Activity #${saved.activity}`,
-//                        unit: saved.unit ?? match?.unit ?? "",
-//                        scope: saved.scope !== null && saved.scope !== undefined ? String(saved.scope) : "",
-//                        completed: saved.completedTillDate !== null && saved.completedTillDate !== undefined ? String(saved.completedTillDate) : "",
-//                        inspectionQty: saved.inspectionQty !== null && saved.inspectionQty !== undefined ? String(saved.inspectionQty) : "",
-//                    };
-//                });
-//                setActivityRows(rows);
-//                setPendingActivityRows(null);
-//            })
-//            .catch(err => {
-//                console.error("Error resolving saved activity names for edit:", err);
-//            });
-//    }, [pendingActivityRows, form.contract, form.structureType, form.structure, form.component, form.element]);
 
 
-//	const fetchScopeDetailsForActivity = (activityObj, rowKey) => {
-//	    const payload = {
-//	        contract_id_fk: form.contract,
-//	        structure_type_fk: form.structureType,
-//	        strip_chart_structure_id_fk: form.structure,
-//	        strip_chart_component: form.component,
-//	        strip_chart_component_id: form.element || null,
-//	        strip_chart_activity_name: activityObj.strip_chart_activity_name,
-//	    };
-//
-//	    api.post(`${API_BASE_URL}/ajax/getP6ActivityScopeDetails`, payload, { withCredentials: true })
-//	        .then(res => {
-//	            const list = Array.isArray(res.data) ? res.data : [];
-//	            const match = list[0];
-//	            if (!match) return;
-//	            const realActivityId = match.strip_chart_activity_id ?? match.strip_chart_activity_id_fk;
-//	            setActivityRows(prev =>
-//	                prev.map(row =>
-//	                    row.key === rowKey
-//	                        ? {
-//	                              ...row,
-//	                              id: realActivityId || row.id,
-//	                              unit: match.unit ?? row.unit,
-//	                              scope: match.scope ?? row.scope,
-//	                              completed: match.completed ?? row.completed,
-//	                          }
-//	                        : row
-//	                )
-//	            );
-//	        })
-//	        .catch(err => {
-//	            console.error("Error loading P6 activity scope details for", activityObj.strip_chart_activity_name, err);
-//	        });
-//	};
 
 
 
 
     useEffect(() => {
-        if (!pendingActivityRows || !pendingActivityRows.length || !activities.length) return;
+        if (!pendingActivityRows || !pendingActivityRows.length || !activities.length) {
+            return;
+        }
+
         const rows = pendingActivityRows.map(saved => {
-            const savedId = String(saved.activityId ?? saved.activity_id ?? saved.activity ?? saved.id ?? "");
-            const activityObj = activities.find((a, idx) => getActivityKey(a, idx) === savedId);
-            return createMeasurementRow(savedId, activityObj, saved);
+            const savedId = String(
+                saved.activityId ??
+                saved.activity_id ??
+                saved.activity ??
+                saved.id ??
+                ""
+            );
+
+            // First match by ID.
+            let activityObj = activities.find(
+                (a, idx) => getActivityKey(a, idx) === savedId
+            );
+
+            // Fallback to activity name if the saved ID doesn't match.
+            if (!activityObj) {
+                const savedName = saved.activity ?? saved.activityName ?? "";
+
+                activityObj = activities.find(
+                    a =>
+                        norm(a.strip_chart_activity_name) === norm(savedName)
+                );
+            }
+
+            // Use the activity API's ID as the consistent row key and ID.
+            const activityKey = activityObj
+                ? getActivityKey(activityObj, activities.indexOf(activityObj))
+                : savedId;
+
+            return createMeasurementRow(
+                activityKey,
+                activityObj,
+                {
+                    ...saved,
+                    id: activityKey,
+                }
+            );
         });
+
         setActivityRows(rows);
         setPendingActivityRows(null);
     }, [pendingActivityRows, activities]);
 
-	useEffect(() => {
-	    if (!form.selectedActivities.length) {
-	        setRfiDescriptions([]);
-	        return;
-	    }
 
-	    const selectedActivityNames = form.selectedActivities
-	        .map(idStr => {
-	            const match = activities.find((a, idx) => getActivityKey(a, idx) === idStr);
-	            return match ? match.strip_chart_activity_name : null;
-	        })
-	        .filter(Boolean);
 
-	    if (!selectedActivityNames.length) {
+    useEffect(() => {
+        if (!form.selectedActivities.length) {
+            setRfiDescriptions([]);
+            return;
+        }
+
+        const selectedActivityNames = form.selectedActivities
+            .map(idStr => {
+                const match = activities.find((a, idx) => getActivityKey(a, idx) === idStr);
+                return match ? match.strip_chart_activity_name : null;
+            })
+            .filter(Boolean);
+
+        if (!selectedActivityNames.length) {
             // The activity list may still be loading in edit mode. Keep the
             // current description options until activity IDs can be resolved.
-	        return;
-	    }
+            return;
+        }
 
-	    api.get(
-	        `${API_BASE_URL}/rfi/rfi-type-descriptions`,
-	        {
-	            params: { activity: selectedActivityNames,rfitype: "WORK" },
-	            paramsSerializer: params =>
-	                Object.entries(params)
-	                    .flatMap(([key, value]) =>
-	                        Array.isArray(value)
-	                            ? value.map(v => `${key}=${encodeURIComponent(v)}`)
-	                            : `${key}=${encodeURIComponent(value)}`
-	                    )
-	                    .join("&"),
-	            withCredentials: true,
-	        }
-	    )
-	        .then(res => {
-            const fetchedDescriptions = Array.isArray(res.data) ? res.data : [];
+        api.get(
+            `${API_BASE_URL}/rfi/rfi-type-descriptions`,
+            {
+                params: { activity: selectedActivityNames, rfitype: "WORK" },
+                paramsSerializer: params =>
+                    Object.entries(params)
+                        .flatMap(([key, value]) =>
+                            Array.isArray(value)
+                                ? value.map(v => `${key}=${encodeURIComponent(v)}`)
+                                : `${key}=${encodeURIComponent(value)}`
+                        )
+                        .join("&"),
+                withCredentials: true,
+            }
+        )
+            .then(res => {
+                const fetchedDescriptions = Array.isArray(res.data) ? res.data : [];
 
-            // Preserve selected description tags while the activity selection changes.
-            setRfiDescriptions(prev => {
-                const selectedIds = new Set(form.selectedRfiDescriptions.map(String));
-                const retainedSelected = prev.filter((description, idx) =>
-                    selectedIds.has(getRfiDescriptionId(description, idx))
-                );
+                // Preserve selected description tags while the activity selection changes.
+                setRfiDescriptions(prev => {
+                    const selectedIds = new Set(form.selectedRfiDescriptions.map(String));
+                    const retainedSelected = prev.filter((description, idx) =>
+                        selectedIds.has(getRfiDescriptionId(description, idx))
+                    );
 
-                const merged = [...fetchedDescriptions];
-                const fetchedIds = new Set(
-                    fetchedDescriptions.map((description, idx) =>
-                        getRfiDescriptionId(description, idx)
-                    )
-                );
+                    const merged = [...fetchedDescriptions];
+                    const fetchedIds = new Set(
+                        fetchedDescriptions.map((description, idx) =>
+                            getRfiDescriptionId(description, idx)
+                        )
+                    );
 
-                retainedSelected.forEach(description => {
-                    const id = getRfiDescriptionId(description, 0);
-                    if (!fetchedIds.has(id)) merged.push(description);
+                    retainedSelected.forEach(description => {
+                        const id = getRfiDescriptionId(description, 0);
+                        if (!fetchedIds.has(id)) merged.push(description);
+                    });
+
+                    return merged;
                 });
-
-                return merged;
-            });
-        })
-	        .catch(err => console.error("Failed to load RFI descriptions:", err));
-	}, [form.selectedActivities, activities]);
+            })
+            .catch(err => console.error("Failed to load RFI descriptions:", err));
+    }, [form.selectedActivities, activities]);
 
 
 
@@ -1048,149 +1015,189 @@ export default function WorkRFI() {
         }
     };
 
-	const handleRfiDescriptionCheck = (idStr) => {
-	    setForm(prev => {
-	        const already = prev.selectedRfiDescriptions.includes(idStr);
-	        const nextSelected = already
-	            ? prev.selectedRfiDescriptions.filter(id => id !== idStr)
-	            : [...prev.selectedRfiDescriptions, idStr];
-	        return { ...prev, selectedRfiDescriptions: nextSelected };
-	    });
-	};
+    const handleRfiDescriptionCheck = (idStr) => {
+        setForm(prev => {
+            const already = prev.selectedRfiDescriptions.includes(idStr);
+            const nextSelected = already
+                ? prev.selectedRfiDescriptions.filter(id => id !== idStr)
+                : [...prev.selectedRfiDescriptions, idStr];
+            return { ...prev, selectedRfiDescriptions: nextSelected };
+        });
+    };
 
 
 
-	const createMeasurementRow = (idStr, activityObj, existing = {}) => ({
-    key: String(idStr),
-    id: String(
-        existing.id ?? existing.activityId ?? existing.activity_id ??
-        activityObj?.strip_chart_activity_id ?? activityObj?.activity_id ??
-        activityObj?.activityId ?? activityObj?.p6_activity_id ?? activityObj?.id ?? idStr
-    ),
-    activity: existing.activity ?? existing.activityName ?? activityObj?.strip_chart_activity_name ?? `Activity #${idStr}`,
-    type: existing.type ?? existing.measurementType ?? "",
-    units: existing.units ?? "",
-    L: existing.L ?? existing.length ?? "",
-    B: existing.B ?? existing.breadth ?? "",
-    H: existing.H ?? existing.height ?? "",
-    weight: existing.weight ?? "",
-    No: existing.No ?? existing.no ?? "",
-    total: existing.total ?? existing.totalQty ?? "",
-});
-
-const calculateMeasurementTotal = (row) => {
-    const num = parseFloat(row.No) || 0;
-    const length = parseFloat(row.L) || 0;
-    const breadth = parseFloat(row.B) || 0;
-    const height = parseFloat(row.H) || 0;
-    const weight = parseFloat(row.weight) || 0;
-    switch (row.type) {
-        case "Area": return length * breadth * num;
-        case "Length": return length * num;
-        case "Volume": return length * breadth * height * num;
-        case "Number": return num;
-        case "Weight": return weight;
-        default: return "";
-    }
-};
-
-const handleActivityCheck = (idStr) => {
-    setForm(prev => {
-        const already = prev.selectedActivities.includes(idStr);
-        const nextSelected = already
-            ? prev.selectedActivities.filter(id => id !== idStr)
-            : [...prev.selectedActivities, idStr];
-        return {
-            ...prev,
-            selectedActivities: nextSelected,
-            activity: nextSelected.length ? nextSelected[nextSelected.length - 1] : "",
-            // Do not clear selected RFI descriptions when activities change.
-        };
+    const createMeasurementRow = (idStr, activityObj, existing = {}) => ({
+        key: String(idStr),
+        id: String(
+            existing.id ?? existing.activityId ?? existing.activity_id ??
+            activityObj?.strip_chart_activity_id ?? activityObj?.activity_id ??
+            activityObj?.activityId ?? activityObj?.p6_activity_id ?? activityObj?.id ?? idStr
+        ),
+        activity: existing.activity ?? existing.activityName ?? activityObj?.strip_chart_activity_name ?? `Activity #${idStr}`,
+        type: existing.type ?? existing.measurementType ?? "",
+        units: existing.units ?? "",
+        L: existing.L ?? existing.length ?? "",
+        B: existing.B ?? existing.breadth ?? "",
+        H: existing.H ?? existing.height ?? "",
+        weight: existing.weight ?? "",
+        No: existing.No ?? existing.no ?? "",
+        total: existing.total ?? existing.totalQty ?? "",
     });
 
-    setActivityRows(prev => {
-        const alreadyInTable = prev.some(row => row.key === String(idStr));
-        if (alreadyInTable) return prev.filter(row => row.key !== String(idStr));
-        const activityObj = activities.find((a, idx) => getActivityKey(a, idx) === String(idStr));
-        if (!activityObj) return prev;
-        return [...prev, createMeasurementRow(String(idStr), activityObj)];
-    });
-};
-
-const handleMeasurementChange = (rowKey, field, value) => {
-    setActivityRows(prev => prev.map(row => {
-        if (row.key !== String(rowKey)) return row;
-        if (field === "type") {
-            return { ...row, type: value, units: "", L: "", B: "", H: "", weight: "", No: "", total: "" };
-        }
-        const updated = { ...row, [field]: value };
-        updated.total = calculateMeasurementTotal(updated);
-        return updated;
-    }));
-};
-
-const removeActivityRow = (rowKey) => {
-    const idStr = String(rowKey);
-    setActivityRows(prev => prev.filter(row => row.key !== idStr));
-    setForm(prev => ({
-        ...prev,
-        selectedActivities: prev.selectedActivities.filter(id => String(id) !== idStr),
-    }));
-};
-
-const clearAllActivities = () => {
-    setForm(prev => ({ ...prev, selectedActivities: [], activity: "", selectedRfiDescriptions: [], rfiDescription: "" }));
-    setActivityRows([]);
-};
-
-
-const clearAllRfiDescriptions = () => {
-    setForm(prev => ({ ...prev, selectedRfiDescriptions: [], rfiDescription: "" }));
-};
-
-
-const validateActivityMeasurements = () => {
-    for (const row of activityRows) {
-        if (!row.type) return `Please select Type of Measurement for "${row.activity}".`;
-        const isValidNumber = value => value !== null && value !== "" && !Number.isNaN(Number(value));
-        if (!row.units) return `Please select Units for "${row.activity}".`;
+    const calculateMeasurementTotal = (row) => {
+        const num = parseFloat(row.No) || 0;
+        const length = parseFloat(row.L) || 0;
+        const breadth = parseFloat(row.B) || 0;
+        const height = parseFloat(row.H) || 0;
+        const weight = parseFloat(row.weight) || 0;
         switch (row.type) {
-            case "Number":
-                if (!isValidNumber(row.No)) return `Please enter No. for "${row.activity}".`;
-                break;
-            case "Length":
-                if (!isValidNumber(row.L) || !isValidNumber(row.No)) return `Please enter Length and No. for "${row.activity}".`;
-                break;
-            case "Area":
-                if (!isValidNumber(row.L) || !isValidNumber(row.B) || !isValidNumber(row.No)) return `Please enter Length, Breadth and No. for "${row.activity}".`;
-                break;
-            case "Volume":
-                if (!isValidNumber(row.L) || !isValidNumber(row.B) || !isValidNumber(row.H) || !isValidNumber(row.No)) return `Please enter Length, Breadth, Height and No. for "${row.activity}".`;
-                break;
-            case "Weight":
-                if (!isValidNumber(row.weight)) return `Please enter Weight for "${row.activity}".`;
-                break;
-            default:
-                return `Invalid measurement type for "${row.activity}".`;
+            case "Area": return length * breadth * num;
+            case "Length": return length * num;
+            case "Volume": return length * breadth * height * num;
+            case "Number": return num;
+            case "Weight": return weight;
+            default: return "";
         }
-    }
-    return null;
-};
+    };
+
+    const handleActivityCheck = (idStr) => {
+        const activityId = String(idStr);
+
+        const alreadySelected = form.selectedActivities.some(
+            id => String(id) === activityId
+        );
+
+        if (alreadySelected) {
+            // Deselect: remove the selection and its measurement row.
+            setForm(prev => ({
+                ...prev,
+                selectedActivities: prev.selectedActivities.filter(
+                    id => String(id) !== activityId
+                ),
+                activity: "",
+            }));
+
+            setActivityRows(prev =>
+                prev.filter(
+                    row =>
+                        String(row.key) !== activityId &&
+                        String(row.id) !== activityId
+                )
+            );
+
+            return;
+        }
+
+        // Select: add the activity and create a row only if one doesn't exist.
+        const activityObj = activities.find(
+            (a, idx) => getActivityKey(a, idx) === activityId
+        );
+
+        if (!activityObj) {
+            console.warn("Activity not found for ID:", activityId);
+            return;
+        }
+
+        setForm(prev => ({
+            ...prev,
+            selectedActivities: [
+                ...prev.selectedActivities.map(String),
+                activityId,
+            ],
+            activity: activityId,
+        }));
+
+        setActivityRows(prev => {
+            const alreadyExists = prev.some(
+                row =>
+                    String(row.key) === activityId ||
+                    String(row.id) === activityId
+            );
+
+            if (alreadyExists) return prev;
+
+            return [
+                ...prev,
+                createMeasurementRow(activityId, activityObj),
+            ];
+        });
+    };
+
+    const handleMeasurementChange = (rowKey, field, value) => {
+        setActivityRows(prev => prev.map(row => {
+            if (row.key !== String(rowKey)) return row;
+            if (field === "type") {
+                return { ...row, type: value, units: "", L: "", B: "", H: "", weight: "", No: "", total: "" };
+            }
+            const updated = { ...row, [field]: value };
+            updated.total = calculateMeasurementTotal(updated);
+            return updated;
+        }));
+    };
+
+    const removeActivityRow = (rowKey) => {
+        const idStr = String(rowKey);
+        setActivityRows(prev => prev.filter(row => row.key !== idStr));
+        setForm(prev => ({
+            ...prev,
+            selectedActivities: prev.selectedActivities.filter(id => String(id) !== idStr),
+        }));
+    };
+
+    const clearAllActivities = () => {
+        setForm(prev => ({ ...prev, selectedActivities: [], activity: "", selectedRfiDescriptions: [], rfiDescription: "" }));
+        setActivityRows([]);
+    };
 
 
-	const handleEnclosureCheck = (idStr) => {
-	    setForm(prev => {
-	        const already = prev.selectedEnclosures.includes(idStr);
-	        const nextSelected = already
-	            ? prev.selectedEnclosures.filter(id => id !== idStr)
-	            : [...prev.selectedEnclosures, idStr];
-	        return { ...prev, selectedEnclosures: nextSelected };
-	    });
-	};
+    const clearAllRfiDescriptions = () => {
+        setForm(prev => ({ ...prev, selectedRfiDescriptions: [], rfiDescription: "" }));
+    };
 
-	const clearAllEnclosures = () => {
-	    setForm(prev => ({ ...prev, selectedEnclosures: [] }));
-	};
+
+    const validateActivityMeasurements = () => {
+        for (const row of activityRows) {
+            if (!row.type) return `Please select Type of Measurement for "${row.activity}".`;
+            const isValidNumber = value => value !== null && value !== "" && !Number.isNaN(Number(value));
+            if (!row.units) return `Please select Units for "${row.activity}".`;
+            switch (row.type) {
+                case "Number":
+                    if (!isValidNumber(row.No)) return `Please enter No. for "${row.activity}".`;
+                    break;
+                case "Length":
+                    if (!isValidNumber(row.L) || !isValidNumber(row.No)) return `Please enter Length and No. for "${row.activity}".`;
+                    break;
+                case "Area":
+                    if (!isValidNumber(row.L) || !isValidNumber(row.B) || !isValidNumber(row.No)) return `Please enter Length, Breadth and No. for "${row.activity}".`;
+                    break;
+                case "Volume":
+                    if (!isValidNumber(row.L) || !isValidNumber(row.B) || !isValidNumber(row.H) || !isValidNumber(row.No)) return `Please enter Length, Breadth, Height and No. for "${row.activity}".`;
+                    break;
+                case "Weight":
+                    if (!isValidNumber(row.weight)) return `Please enter Weight for "${row.activity}".`;
+                    break;
+                default:
+                    return `Invalid measurement type for "${row.activity}".`;
+            }
+        }
+        return null;
+    };
+
+
+    const handleEnclosureCheck = (idStr) => {
+        setForm(prev => {
+            const already = prev.selectedEnclosures.includes(idStr);
+            const nextSelected = already
+                ? prev.selectedEnclosures.filter(id => id !== idStr)
+                : [...prev.selectedEnclosures, idStr];
+            return { ...prev, selectedEnclosures: nextSelected };
+        });
+    };
+
+    const clearAllEnclosures = () => {
+        setForm(prev => ({ ...prev, selectedEnclosures: [] }));
+    };
 
     const resetForm = () => {
         setForm({
@@ -1205,14 +1212,14 @@ const validateActivityMeasurements = () => {
             layer: "",
             activity: "",
             selectedActivities: [],
-			selectedRfiDescriptions: [],
+            selectedRfiDescriptions: [],
             rfiDescription: "",
             rfiRequired: "",
             action: "Create",
             typeOfRfi: "",
             contractorRepresentative: "",
             dateOfSubmission: "",
-			progressDate: "",
+            progressDate: "",
             timeOfInspection: "",
             dateOfInspection: "",
             boqItemRequired: "",
@@ -1336,19 +1343,19 @@ const validateActivityMeasurements = () => {
                 alert(measurementError);
                 return;
             }
-			const unresolvedIdRow = activityRows.find(
-			    row => !/^\d+$/.test(String(row.id))
-			);
+            const unresolvedIdRow = activityRows.find(
+                row => !/^\d+$/.test(String(row.id))
+            );
 
-			if (unresolvedIdRow) {
-			    console.error("Invalid activity ID:", unresolvedIdRow);
+            if (unresolvedIdRow) {
+                console.error("Invalid activity ID:", unresolvedIdRow);
 
-			    alert(
-			        `Activity ID is not resolved for "${unresolvedIdRow.activity}". ` +
-			        "Please reload the activity selection and try again."
-			    );
-			    return;
-			}
+                alert(
+                    `Activity ID is not resolved for "${unresolvedIdRow.activity}". ` +
+                    "Please reload the activity selection and try again."
+                );
+                return;
+            }
             if (!form.rfiRequired) {
                 alert("Please select whether RFI is Required.");
                 return;
@@ -1459,23 +1466,23 @@ const validateActivityMeasurements = () => {
         }
     };
 
-	const handleCancel = () => {
-	    //resetForm();
-		navigate(-1);
-	};
+    const handleCancel = () => {
+        //resetForm();
+        navigate(-1);
+    };
 
-	function getActivityKey(a, idx) {
-	    const candidate = a.strip_chart_activity_id ?? a.activity_id ?? a.activityId ?? a.p6_activity_id ?? a.id;
-	    if (candidate === undefined || candidate === null || candidate === "") {
-	        // eslint-disable-next-line no-console
-	        console.warn(
-	            "Activity object has no recognizable id field (checked activity_id, activityId, p6_activity_id, id). Falling back to array index — checkbox selection will break if this list re-sorts. Raw object:",
-	            a
-	        );
-	        return `idx-${idx}`;
-	    }
-	    return String(candidate);
-	}
+    function getActivityKey(a, idx) {
+        const candidate = a.strip_chart_activity_id ?? a.activity_id ?? a.activityId ?? a.p6_activity_id ?? a.id;
+        if (candidate === undefined || candidate === null || candidate === "") {
+            // eslint-disable-next-line no-console
+            console.warn(
+                "Activity object has no recognizable id field (checked activity_id, activityId, p6_activity_id, id). Falling back to array index — checkbox selection will break if this list re-sorts. Raw object:",
+                a
+            );
+            return `idx-${idx}`;
+        }
+        return String(candidate);
+    }
 
 
     return (
@@ -1584,21 +1591,21 @@ const validateActivityMeasurements = () => {
                                 </select>
                             </div>
 
-							<div className={styles.formField}>
-							    <label>Element <Required /></label>
-							    <select
-							        value={form.element}
-							        onChange={e => handleChange("element", e.target.value)}
-							        disabled={!form.component}
-							    >
-							        <option value="">Select Element...</option>
-							        {elements.map(el => (
-							            <option key={el.strip_chart_component_id} value={el.strip_chart_component_id}>
-							                {el.strip_chart_component_id}
-							            </option>
-							        ))}
-							    </select>
-							</div>
+                            <div className={styles.formField}>
+                                <label>Element <Required /></label>
+                                <select
+                                    value={form.element}
+                                    onChange={e => handleChange("element", e.target.value)}
+                                    disabled={!form.component}
+                                >
+                                    <option value="">Select Element...</option>
+                                    {elements.map(el => (
+                                        <option key={el.strip_chart_component_id} value={el.strip_chart_component_id}>
+                                            {el.strip_chart_component_id}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
                         </div>
                     )}
 
@@ -1639,8 +1646,8 @@ const validateActivityMeasurements = () => {
                                         {layerLoading
                                             ? "Loading layers..."
                                             : layerMax < layerMin
-                                            ? "No layers found for this Structure Type"
-                                            : "Select Layer..."}
+                                                ? "No layers found for this Structure Type"
+                                                : "Select Layer..."}
                                     </option>
                                     {Array.from(
                                         { length: Math.max(0, layerMax - layerMin + 1) },
@@ -1664,15 +1671,15 @@ const validateActivityMeasurements = () => {
 
                     {isSearchWork && (
                         <div className={`${styles.formRow} ${styles.searchWorkRow}`}>                            <div className={styles.formField}>
-                                <label>Chainage From <Required /></label>
-                                <input
-                                    type="text"
-                                    placeholder="e.g. 12+500"
-                                    value={form.chainageFrom}
-                                    onChange={e => handleChange("chainageFrom", e.target.value)}
-                                    disabled={isEditMode || !form.structureType}
-                                />
-                            </div>
+                            <label>Chainage From <Required /></label>
+                            <input
+                                type="text"
+                                placeholder="e.g. 12+500"
+                                value={form.chainageFrom}
+                                onChange={e => handleChange("chainageFrom", e.target.value)}
+                                disabled={isEditMode || !form.structureType}
+                            />
+                        </div>
 
                             <div className={styles.formField}>
                                 <label>Chainage To <Required /></label>
@@ -1729,24 +1736,24 @@ const validateActivityMeasurements = () => {
                                 emptyLabel="No descriptions available"
                             />
                         </div>
-						
-						{form.rfiRequired?.toLowerCase() === "no" && (
-						       <div className={styles.formField}>
-						           <label>Progress Date <Required /></label>
 
-						           <input
-						               type="date"
-						               value={form.progressDate || ""}
-						               max={new Date().toISOString().split("T")[0]}
-						               onChange={e =>
-						                   handleChange("progressDate", e.target.value)
-						               }
-						           
-                                           disabled={isEditMode && form.rfiRequired !== "No"}
-/>
-						       </div>
-						   )}
-					</div>
+                        {form.rfiRequired?.toLowerCase() === "no" && (
+                            <div className={styles.formField}>
+                                <label>Progress Date <Required /></label>
+
+                                <input
+                                    type="date"
+                                    value={form.progressDate || ""}
+                                    max={new Date().toISOString().split("T")[0]}
+                                    onChange={e =>
+                                        handleChange("progressDate", e.target.value)
+                                    }
+
+                                    disabled={isEditMode && form.rfiRequired !== "No"}
+                                />
+                            </div>
+                        )}
+                    </div>
                 </section>
 
                 <section className={styles.sectionBlock}>
@@ -1806,44 +1813,44 @@ const validateActivityMeasurements = () => {
                                     </select>
                                 </div>
 
-								<div className={styles.formField}>
-								    <label>Name of Contractor's Representative <Required /></label>
-								    <select
-								        value={form.contractorRepresentative}
-								        onChange={e => handleChange("contractorRepresentative", e.target.value)}
+                                <div className={styles.formField}>
+                                    <label>Name of Contractor's Representative <Required /></label>
+                                    <select
+                                        value={form.contractorRepresentative}
+                                        onChange={e => handleChange("contractorRepresentative", e.target.value)}
                                         disabled={isEditMode && !isReassignAction}
-								    >
-								        <option value="">Select Representative...</option>
-								        {contractorReps.map((r, idx) => (
-								            <option key={getRepId(r) || `rep-${idx}`} value={getRepId(r)}>
-								                {getRepName(r)}
-								            </option>
-								        ))}
-								    </select>
-								</div>
+                                    >
+                                        <option value="">Select Representative...</option>
+                                        {contractorReps.map((r, idx) => (
+                                            <option key={getRepId(r) || `rep-${idx}`} value={getRepId(r)}>
+                                                {getRepName(r)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
                             </div>
 
                             <div className={styles.formRow}>
-							<div className={styles.formField}>
-							    <label>Date of Submission of RFI <Required /></label>
-							    <input
-							        type="date"
-							        value={form.dateOfSubmission}
-							        onChange={e => handleChange("dateOfSubmission", e.target.value)}
-							        disabled
-							    />
-							</div>
-							
-							<div className={styles.formField}>
-							    <label>Date of Inspection <Required /></label>
-							    <input
-							        type="date"
-							        value={form.dateOfInspection}
-							        min={getMinInspectionDate(form.typeOfRfi)}
-							        onChange={e => handleChange("dateOfInspection", e.target.value)}
+                                <div className={styles.formField}>
+                                    <label>Date of Submission of RFI <Required /></label>
+                                    <input
+                                        type="date"
+                                        value={form.dateOfSubmission}
+                                        onChange={e => handleChange("dateOfSubmission", e.target.value)}
+                                        disabled
+                                    />
+                                </div>
+
+                                <div className={styles.formField}>
+                                    <label>Date of Inspection <Required /></label>
+                                    <input
+                                        type="date"
+                                        value={form.dateOfInspection}
+                                        min={getMinInspectionDate(form.typeOfRfi)}
+                                        onChange={e => handleChange("dateOfInspection", e.target.value)}
                                         disabled={isEditMode && !isRescheduleAction}
-							    />
-							</div>
+                                    />
+                                </div>
 
                                 <div className={styles.formField}>
                                     <label>Time of Inspection <Required /></label>
@@ -1861,271 +1868,271 @@ const validateActivityMeasurements = () => {
                     )}
                 </section>
 
-				<section className={styles.sectionBlock}>
-				    {form.rfiRequired === "Yes" && (
-				        <div className={styles.formField}>
-				            <label>Enclosures <Required /></label>
-				            <TagMultiSelect
-				                options={enclosures.map(e => ({
-				                    key: getEnclosureId(e),
-				                    label: getEnclosureLabel(e),
-				                }))}
-				                selectedKeys={form.selectedEnclosures}
-				                onToggle={handleEnclosureCheck}
+                <section className={styles.sectionBlock}>
+                    {form.rfiRequired === "Yes" && (
+                        <div className={styles.formField}>
+                            <label>Enclosures <Required /></label>
+                            <TagMultiSelect
+                                options={enclosures.map(e => ({
+                                    key: getEnclosureId(e),
+                                    label: getEnclosureLabel(e),
+                                }))}
+                                selectedKeys={form.selectedEnclosures}
+                                onToggle={handleEnclosureCheck}
                                 disabled={!isEnclosureEditable}
-				                onClearAll={clearAllEnclosures}
-				                placeholder="Select enclosures..."
-				                emptyLabel={enclosures.length === 0 ? "No enclosures available." : "All enclosures selected"}
-				            />
-				        </div>
-				    )}
+                                onClearAll={clearAllEnclosures}
+                                placeholder="Select enclosures..."
+                                emptyLabel={enclosures.length === 0 ? "No enclosures available." : "All enclosures selected"}
+                            />
+                        </div>
+                    )}
 
-				    <div className={styles.formField}>
-				        <label>Description</label>
-				        <textarea
-				            placeholder="Add Description"
-				            value={form.description}
-				            onChange={e => handleChange("description", e.target.value)}
-				            rows={3}
-				        />
-				    </div>
+                    <div className={styles.formField}>
+                        <label>Description</label>
+                        <textarea
+                            placeholder="Add Description"
+                            value={form.description}
+                            onChange={e => handleChange("description", e.target.value)}
+                            rows={3}
+                        />
+                    </div>
                 </section>
 
-				<section className={styles.sectionBlock}>
-				    <div className={styles.tableWrapper}>
-				        <table className={styles.activityTable}>
-				            <thead>
-				                <tr>
-				                    <th className={styles.colSNo}>S. No.</th>
-				                    <th>Activity</th>
-				                    <th>Type of Measurement</th>
-				                    <th>Units</th>
-				                    <th>Length</th>
-				                    <th>Breadth</th>
-				                    <th>Height</th>
-				                    <th>Weight</th>
-				                    <th>No.</th>
-				                    <th>Total Qty</th>
-				                    <th className={styles.colAction}></th>
-				                </tr>
-				            </thead>
+                <section className={styles.sectionBlock}>
+                    <div className={styles.tableWrapper}>
+                        <table className={styles.activityTable}>
+                            <thead>
+                                <tr>
+                                    <th className={styles.colSNo}>S. No.</th>
+                                    <th>Activity</th>
+                                    <th>Type of Measurement</th>
+                                    <th>Units</th>
+                                    <th>Length</th>
+                                    <th>Breadth</th>
+                                    <th>Height</th>
+                                    <th>Weight</th>
+                                    <th>No.</th>
+                                    <th>Total Qty</th>
+                                    <th className={styles.colAction}></th>
+                                </tr>
+                            </thead>
 
-				            <tbody>
-				                {activityRows.length === 0 && (
-				                    <tr>
-				                        <td colSpan={11} className={styles.emptyRow}>
-				                            Select one or more activities above — one measurement row will be created for each activity
-				                        </td>
-				                    </tr>
-				                )}
+                            <tbody>
+                                {activityRows.length === 0 && (
+                                    <tr>
+                                        <td colSpan={11} className={styles.emptyRow}>
+                                            Select one or more activities above — one measurement row will be created for each activity
+                                        </td>
+                                    </tr>
+                                )}
 
-				                {activityRows.map((row, idx) => {
-				                    const unitsOptions = row.type
-				                        ? [...(baseUnits[row.type] || []), ...(customUnits[row.type] || [])]
-				                        : [];
+                                {activityRows.map((row, idx) => {
+                                    const unitsOptions = row.type
+                                        ? [...(baseUnits[row.type] || []), ...(customUnits[row.type] || [])]
+                                        : [];
 
-				                    const measurementEditable =
-				                        !isEditMode || norm(form.action) === "update";
+                                    const measurementEditable =
+                                        !isEditMode || norm(form.action) === "update";
 
-				                    return (
-				                        <tr key={row.key}>
-				                            <td className={styles.colSNo}>{idx + 1}</td>
-				                            <td>{row.activity}</td>
+                                    return (
+                                        <tr key={row.key}>
+                                            <td className={styles.colSNo}>{idx + 1}</td>
+                                            <td>{row.activity}</td>
 
-				                            <td>
-				                                <select
-				                                    className={styles.qtyInput}
-				                                    value={row.type || ""}
-				                                    disabled={!measurementEditable}
-				                                    onChange={e =>
-				                                        handleMeasurementChange(row.key, "type", e.target.value)
-				                                    }
-				                                >
-				                                    <option value="">Select</option>
-				                                    <option value="Area">Area</option>
-				                                    <option value="Length">Length</option>
-				                                    <option value="Volume">Volume</option>
-				                                    <option value="Number">Number</option>
-				                                    <option value="Weight">Weight</option>
-				                                </select>
-				                            </td>
+                                            <td>
+                                                <select
+                                                    className={styles.qtyInput}
+                                                    value={row.type || ""}
+                                                    disabled={!measurementEditable}
+                                                    onChange={e =>
+                                                        handleMeasurementChange(row.key, "type", e.target.value)
+                                                    }
+                                                >
+                                                    <option value="">Select</option>
+                                                    <option value="Area">Area</option>
+                                                    <option value="Length">Length</option>
+                                                    <option value="Volume">Volume</option>
+                                                    <option value="Number">Number</option>
+                                                    <option value="Weight">Weight</option>
+                                                </select>
+                                            </td>
 
-				                            <td>
-				                                <select
-				                                    className={styles.qtyInput}
-				                                    value={row.units || ""}
-				                                    disabled={!measurementEditable || !row.type}
-				                                    onChange={e => {
-				                                        if (e.target.value === "custom") {
-				                                            const newUnit = window.prompt("Enter your custom unit:");
+                                            <td>
+                                                <select
+                                                    className={styles.qtyInput}
+                                                    value={row.units || ""}
+                                                    disabled={!measurementEditable || !row.type}
+                                                    onChange={e => {
+                                                        if (e.target.value === "custom") {
+                                                            const newUnit = window.prompt("Enter your custom unit:");
 
-				                                            if (newUnit?.trim()) {
-				                                                const unit = newUnit.trim();
+                                                            if (newUnit?.trim()) {
+                                                                const unit = newUnit.trim();
 
-				                                                handleMeasurementChange(row.key, "units", unit);
+                                                                handleMeasurementChange(row.key, "units", unit);
 
-				                                                setCustomUnits(prev => ({
-				                                                    ...prev,
-				                                                    [row.type]: [
-				                                                        ...(prev[row.type] || []),
-				                                                        unit
-				                                                    ]
-				                                                }));
-				                                            }
-				                                        } else {
-				                                            handleMeasurementChange(
-				                                                row.key,
-				                                                "units",
-				                                                e.target.value
-				                                            );
-				                                        }
-				                                    }}
-				                                >
-				                                    <option value="">Select Unit</option>
+                                                                setCustomUnits(prev => ({
+                                                                    ...prev,
+                                                                    [row.type]: [
+                                                                        ...(prev[row.type] || []),
+                                                                        unit
+                                                                    ]
+                                                                }));
+                                                            }
+                                                        } else {
+                                                            handleMeasurementChange(
+                                                                row.key,
+                                                                "units",
+                                                                e.target.value
+                                                            );
+                                                        }
+                                                    }}
+                                                >
+                                                    <option value="">Select Unit</option>
 
-				                                    {unitsOptions.map(unit => (
-				                                        <option key={unit} value={unit}>
-				                                            {unit}
-				                                        </option>
-				                                    ))}
+                                                    {unitsOptions.map(unit => (
+                                                        <option key={unit} value={unit}>
+                                                            {unit}
+                                                        </option>
+                                                    ))}
 
-				                                    <option value="custom">+ Add Custom Unit</option>
-				                                </select>
-				                            </td>
+                                                    <option value="custom">+ Add Custom Unit</option>
+                                                </select>
+                                            </td>
 
-				                            <td>
-				                                <input
-				                                    type="number"
-				                                    min="0"
-				                                    className={styles.qtyInput}
-				                                    value={row.L ?? ""}
-				                                    onChange={e =>
-				                                        handleMeasurementChange(row.key, "L", e.target.value)
-				                                    }
-				                                    disabled={
-				                                        !measurementEditable ||
-				                                        !row.type ||
-				                                        row.type === "Number" ||
-				                                        row.type === "Weight"
-				                                    }
-				                                />
-				                            </td>
+                                            <td>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    className={styles.qtyInput}
+                                                    value={row.L ?? ""}
+                                                    onChange={e =>
+                                                        handleMeasurementChange(row.key, "L", e.target.value)
+                                                    }
+                                                    disabled={
+                                                        !measurementEditable ||
+                                                        !row.type ||
+                                                        row.type === "Number" ||
+                                                        row.type === "Weight"
+                                                    }
+                                                />
+                                            </td>
 
-				                            <td>
-				                                <input
-				                                    type="number"
-				                                    min="0"
-				                                    className={styles.qtyInput}
-				                                    value={row.B ?? ""}
-				                                    onChange={e =>
-				                                        handleMeasurementChange(row.key, "B", e.target.value)
-				                                    }
-				                                    disabled={
-				                                        !measurementEditable ||
-				                                        !row.type ||
-				                                        row.type === "Length" ||
-				                                        row.type === "Number" ||
-				                                        row.type === "Weight"
-				                                    }
-				                                />
-				                            </td>
+                                            <td>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    className={styles.qtyInput}
+                                                    value={row.B ?? ""}
+                                                    onChange={e =>
+                                                        handleMeasurementChange(row.key, "B", e.target.value)
+                                                    }
+                                                    disabled={
+                                                        !measurementEditable ||
+                                                        !row.type ||
+                                                        row.type === "Length" ||
+                                                        row.type === "Number" ||
+                                                        row.type === "Weight"
+                                                    }
+                                                />
+                                            </td>
 
-				                            <td>
-				                                <input
-				                                    type="number"
-				                                    min="0"
-				                                    className={styles.qtyInput}
-				                                    value={row.H ?? ""}
-				                                    onChange={e =>
-				                                        handleMeasurementChange(row.key, "H", e.target.value)
-				                                    }
-				                                    disabled={
-				                                        !measurementEditable ||
-				                                        !row.type ||
-				                                        row.type === "Area" ||
-				                                        row.type === "Length" ||
-				                                        row.type === "Number" ||
-				                                        row.type === "Weight"
-				                                    }
-				                                />
-				                            </td>
+                                            <td>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    className={styles.qtyInput}
+                                                    value={row.H ?? ""}
+                                                    onChange={e =>
+                                                        handleMeasurementChange(row.key, "H", e.target.value)
+                                                    }
+                                                    disabled={
+                                                        !measurementEditable ||
+                                                        !row.type ||
+                                                        row.type === "Area" ||
+                                                        row.type === "Length" ||
+                                                        row.type === "Number" ||
+                                                        row.type === "Weight"
+                                                    }
+                                                />
+                                            </td>
 
-				                            <td>
-				                                <input
-				                                    type="number"
-				                                    min="0"
-				                                    className={styles.qtyInput}
-				                                    value={row.weight ?? ""}
-				                                    onChange={e =>
-				                                        handleMeasurementChange(row.key, "weight", e.target.value)
-				                                    }
-				                                    disabled={
-				                                        !measurementEditable ||
-				                                        row.type !== "Weight"
-				                                    }
-				                                />
-				                            </td>
+                                            <td>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    className={styles.qtyInput}
+                                                    value={row.weight ?? ""}
+                                                    onChange={e =>
+                                                        handleMeasurementChange(row.key, "weight", e.target.value)
+                                                    }
+                                                    disabled={
+                                                        !measurementEditable ||
+                                                        row.type !== "Weight"
+                                                    }
+                                                />
+                                            </td>
 
-				                            <td>
-				                                <input
-				                                    type="number"
-				                                    min="0"
-				                                    className={styles.qtyInput}
-				                                    value={row.No ?? ""}
-				                                    onChange={e =>
-				                                        handleMeasurementChange(row.key, "No", e.target.value)
-				                                    }
-				                                    disabled={!measurementEditable || !row.type}
-				                                />
-				                            </td>
+                                            <td>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    className={styles.qtyInput}
+                                                    value={row.No ?? ""}
+                                                    onChange={e =>
+                                                        handleMeasurementChange(row.key, "No", e.target.value)
+                                                    }
+                                                    disabled={!measurementEditable || !row.type}
+                                                />
+                                            </td>
 
-				                            <td>
-				                                <input
-				                                    type="number"
-				                                    className={styles.qtyInput}
-				                                    value={row.total ?? ""}
-				                                    readOnly
-				                                />
-				                            </td>
+                                            <td>
+                                                <input
+                                                    type="number"
+                                                    className={styles.qtyInput}
+                                                    value={row.total ?? ""}
+                                                    readOnly
+                                                />
+                                            </td>
 
-				                            <td className={styles.colAction}>
-				                                <button
-				                                    type="button"
-				                                    className={styles.removeRowBtn}
-				                                    onClick={() => removeActivityRow(row.key)}
-				                                    title="Remove row"
-				                                    disabled={!measurementEditable}
-				                                >
-				                                    ✕
-				                                </button>
-				                            </td>
-				                        </tr>
-				                    );
-				                })}
-				            </tbody>
-				        </table>
-				    </div>
-				</section>
+                                            <td className={styles.colAction}>
+                                                <button
+                                                    type="button"
+                                                    className={styles.removeRowBtn}
+                                                    onClick={() => removeActivityRow(row.key)}
+                                                    title="Remove row"
+                                                    disabled={!measurementEditable}
+                                                >
+                                                    ✕
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
 
-				<div className="form-post-buttons">
-				    <button
-				        className="btn btn-primary"
-				        onClick={handleCreate}
-				        disabled={saving}
-				    >
-				        {saving
-				            ? (isEditMode ? "Saving..." : "Creating...")
-				            : (isEditMode ? "Save Changes" : "Create")}
-				    </button>
+                <div className="form-post-buttons">
+                    <button
+                        className="btn btn-primary"
+                        onClick={handleCreate}
+                        disabled={saving}
+                    >
+                        {saving
+                            ? (isEditMode ? "Saving..." : "Creating...")
+                            : (isEditMode ? "Save Changes" : "Create")}
+                    </button>
 
-				    <button
-				        className="btn btn-white"
-				        onClick={handleCancel}
-				        disabled={saving}
-				    >
-				        Cancel
-				    </button>
-				</div>
+                    <button
+                        className="btn btn-white"
+                        onClick={handleCancel}
+                        disabled={saving}
+                    >
+                        Cancel
+                    </button>
+                </div>
 
             </div>
         </div>

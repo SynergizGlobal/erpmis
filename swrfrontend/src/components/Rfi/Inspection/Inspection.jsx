@@ -110,6 +110,7 @@ const Inspection = () => {
 		"REASSIGNED",
 		"CON_INSP_ONGOING",
 		"INSPECTED_BY_CON",
+		"AE_INSP_PENDING"
 	];
 	
 	

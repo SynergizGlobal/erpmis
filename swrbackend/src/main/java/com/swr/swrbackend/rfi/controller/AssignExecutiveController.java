@@ -47,69 +47,71 @@ public class AssignExecutiveController {
 		return ResponseEntity.ok(list);
 	}
 
-@PostMapping("/assign-executive")
-public ResponseEntity<String> assignExecutive(@RequestBody AssignExecutiveRequest request) {
-    try {
 
-        String contracts = String.join(",", request.getContract());
-        String executives = String.join(",", request.getAssignedPersonClient());
+	
+	@PostMapping("/assign-executive")
+	public ResponseEntity<String> assignExecutive(
+	        @RequestBody AssignExecutiveRequest request) {
 
-        for (String contractId : request.getContractId()) {
+	    try {
+	        String contracts = String.join(",", request.getContract());
+	        String executives = String.join(",", request.getAssignedPersonClient());
 
-            for (String structureType : request.getStructureType()) {
+	        List<String> structures = request.getStructure();
+	        List<String> structureIds = request.getStructureId();
 
-                for (String structure : request.getStructure()) {
+	        if (structures == null || structureIds == null
+	                || structures.size() != structureIds.size()) {
+	            return ResponseEntity.badRequest()
+	                    .body("Structure names and structure IDs must match.");
+	        }
 
-                    AssignExecutiveLog log = new AssignExecutiveLog();
+	        for (String contractId : request.getContractId()) {
 
-                    log.setContract(contracts);
-                    log.setContractId(contractId);
-                    log.setStructureType(structureType);
-                    log.setStructure(structure);
-                    log.setAssignedPersonClient(executives);
-                    log.setAssignedPersonDepartment(request.getDepartment());
-                    log.setAssignedPersonUserId(request.getUserId());
+	            for (String structureType : request.getStructureType()) {
 
-                    List<Long> list = assignExecutiveService.getFilteredOpenedRfiIds(
-                            structureType,
-                            structure,
-                            contractId
-                    );
+	                for (int k = 0; k < structures.size(); k++) {
 
-                    if (!list.isEmpty()) {
-                        assignExecutiveService.assignExecutives(list, request);
-                    }
+	                    String structure = structures.get(k);
+	                    String structureId = structureIds.get(k);
 
-                    assignExecutiveService.saveAssignment(log);
-                }
-            }
-        }
+	                    AssignExecutiveLog log = new AssignExecutiveLog();
 
-        return ResponseEntity.ok("Executive assigned successfully!");
+	                    log.setContract(contracts);
+	                    log.setContractId(contractId);
+	                    log.setStructureType(structureType);
+	                    log.setStructure(structure);
+	                    log.setStructureId(structureId);
 
-    } catch (Exception e) {
-        e.printStackTrace();
-        return ResponseEntity.status(500)
-                .body("Error while assigning executive: " + e.getMessage());
-    }
-}
-    
-//    @PostMapping("/assignExecutive/delete/{id}")
-//    public ResponseEntity<String> deleteAssignedExecutive(@PathVariable("id") String id) {
-//
-//		String par = id;
-//		boolean res = false;
-//
-//		if (!par.isEmpty()) {
-//			res = assignExecutiveService.deleteAssignExecutiveLog(par);
-//		}
-//		if (res) {
-//			return ResponseEntity.ok("Executives assigned deleted successfully!");
-//
-//		} else {
-//			return ResponseEntity.status(400).body("Failed to assign executive");
-//		}
-//	}
+	                    log.setAssignedPersonClient(executives);
+	                    log.setAssignedPersonDepartment(request.getDepartment());
+	                    log.setAssignedPersonUserId(request.getUserId());
+
+	                    List<Long> list =
+	                            assignExecutiveService.getFilteredOpenedRfiIds(
+	                                    structureType,
+	                                    structure,
+	                                    contractId
+	                            );
+
+	                    if (!list.isEmpty()) {
+	                        assignExecutiveService.assignExecutives(list, request);
+	                    }
+
+	                    assignExecutiveService.saveAssignment(log);
+	                }
+	            }
+	        }
+
+	        return ResponseEntity.ok("Executive assigned successfully!");
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+
+	        return ResponseEntity.status(500)
+	                .body("Error while assigning executive: " + e.getMessage());
+	    }
+	}
 
 
 

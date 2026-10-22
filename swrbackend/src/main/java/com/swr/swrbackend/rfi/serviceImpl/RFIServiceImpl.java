@@ -3077,78 +3077,60 @@ public List<RfiListRfiCategoryBased> getRfiCategoryBasedList(
              return;
          }
 
-         // ====================================================
-         // VALIDATE EACH MEASUREMENT
-         // ====================================================
+      // ====================================================
+      // VALIDATE EACH MEASUREMENT
+      // ====================================================
 
-         boolean invalidMeasurement = false;
+      boolean invalidMeasurement = false;
 
-         for (MeasurementDTO measurement : measurements) {
+      for (MeasurementDTO measurement : measurements) {
 
-             if (measurement == null) {
-                 invalidMeasurement = true;
-                 break;
-             }
+          if (measurement == null) {
+              invalidMeasurement = true;
+              break;
+          }
 
-             // Activity ID is mandatory for P6 progress
-             if (measurement.getActivityIdFk() == null) {
+          // Measurement type is mandatory
+          if (
+                  measurement.getMeasurementType() == null
+                          ||
+                  measurement.getMeasurementType().trim().isEmpty()
+          ) {
 
-                 invalidMeasurement = true;
+              invalidMeasurement = true;
 
-                 System.out.println(
-                         "Bulk RFI skipped - activity ID missing"
-                                 + " | RFI ID: " + rfiId
-                                 + " | RFI No: " + rfiNumber
-                 );
+              System.out.println(
+                      "Bulk RFI skipped - measurement type missing"
+                              + " | RFI ID: " + rfiId
+                              + " | RFI No: " + rfiNumber
+              );
 
-                 break;
-             }
+              break;
+          }
 
-             // Measurement type is mandatory
-             if (
-                     measurement.getMeasurementType() == null
-                             ||
-                     measurement.getMeasurementType()
-                             .trim()
-                             .isEmpty()
-             ) {
+          // Total quantity is mandatory
+          if (measurement.getTotalQty() == null) {
 
-                 invalidMeasurement = true;
+              invalidMeasurement = true;
 
-                 System.out.println(
-                         "Bulk RFI skipped - measurement type missing"
-                                 + " | RFI ID: " + rfiId
-                                 + " | RFI No: " + rfiNumber
-                 );
+              System.out.println(
+                      "Bulk RFI skipped - total quantity missing"
+                              + " | RFI ID: " + rfiId
+                              + " | RFI No: " + rfiNumber
+              );
 
-                 break;
-             }
+              break;
+          }
+      }
 
-             // Total quantity is mandatory
-             if (measurement.getTotalQty() == null) {
+      if (invalidMeasurement) {
 
-                 invalidMeasurement = true;
+          result.setSkippedNoMeasurement(
+                  result.getSkippedNoMeasurement() + 1
+          );
 
-                 System.out.println(
-                         "Bulk RFI skipped - total quantity missing"
-                                 + " | Activity ID: "
-                                 + measurement.getActivityIdFk()
-                                 + " | RFI ID: " + rfiId
-                                 + " | RFI No: " + rfiNumber
-                 );
-
-                 break;
-             }
-         }
-
-         if (invalidMeasurement) {
-
-             result.setSkippedNoMeasurement(
-                     result.getSkippedNoMeasurement() + 1
-             );
-
-             return;
-         }
+          return;
+      }
 
          // ====================================================
          // GET RFI ENTITY
@@ -3285,47 +3267,47 @@ public List<RfiListRfiCategoryBased> getRfiCategoryBasedList(
              );
          }
 
-      // ====================================================
-      // ADD P6 ACTIVITY PROGRESS
-      // ====================================================
-
-      String structureType = rfi.getStructureType();
-
-      if (structureType != null
-              && ("earthwork".equalsIgnoreCase(structureType.trim())
-                  || "blanketing".equalsIgnoreCase(structureType.trim()))) {
-
-          // Earthwork / Blanketing: use the separate query
-          MeasurementDTO measurement =
-                  measurements != null && !measurements.isEmpty()
-                          ? measurements.get(0)
-                          : null;
-
-          if (measurement == null || measurement.getTotalQty() == null) {
-              throw new IllegalStateException(
-                      "Measurement quantity is missing for RFI ID: "
-                              + rfi.getId()
-              );
-          }
-
-          inspectionRepository.addP6ActivityProgressForEarthWorkORBlanketing(
-                  rfi.getDateOfSubmission(),
-                  measurement.getTotalQty(),
-                  LocalDateTime.now(),
-                  userId,
-                  rfi.getId()
-          );
-
-      } else {
-
-          // Other structure types: use the existing measurements-based query
-          inspectionRepository.addP6ActivityProgress(
-                  rfi.getDateOfSubmission(),
-                  LocalDateTime.now(),
-                  userId,
-                  rfi.getId()
-          );
-      }
+//      // ====================================================
+//      // ADD P6 ACTIVITY PROGRESS
+//      // ====================================================
+//
+//      String structureType = rfi.getStructureType();
+//
+//      if (structureType != null
+//              && ("earthwork".equalsIgnoreCase(structureType.trim())
+//                  || "blanketing".equalsIgnoreCase(structureType.trim()))) {
+//
+//          // Earthwork / Blanketing: use the separate query
+//          MeasurementDTO measurement =
+//                  measurements != null && !measurements.isEmpty()
+//                          ? measurements.get(0)
+//                          : null;
+//
+//          if (measurement == null || measurement.getTotalQty() == null) {
+//              throw new IllegalStateException(
+//                      "Measurement quantity is missing for RFI ID: "
+//                              + rfi.getId()
+//              );
+//          }
+//
+//          inspectionRepository.addP6ActivityProgressForEarthWorkORBlanketing(
+//                  rfi.getDateOfSubmission(),
+//                  measurement.getTotalQty(),
+//                  LocalDateTime.now(),
+//                  userId,
+//                  rfi.getId()
+//          );
+//
+//      } else {
+//
+//          // Other structure types: use the existing measurements-based query
+//          inspectionRepository.addP6ActivityProgress(
+//                  rfi.getDateOfSubmission(),
+//                  LocalDateTime.now(),
+//                  userId,
+//                  rfi.getId()
+//          );
+//      }
 
          // ====================================================
          // SUCCESS

@@ -10,6 +10,7 @@ public class AssignExecutiveRequest {
 	private List<String> contractId;
 	private List<String> structureType;
 	private List<String> structure;
+	private List<String> structureId;
     private List<String> assignedPersonClient; 
     private String department;
     private String userId;
