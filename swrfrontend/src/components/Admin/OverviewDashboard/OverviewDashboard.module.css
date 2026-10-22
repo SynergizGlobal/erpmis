@@ -199,6 +199,12 @@
   width: 800px;
 }
 
+.dashboardModal {
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
+}
+
 .modalHeader {
   background: var(--primary-color);
   color: white;
@@ -210,6 +216,44 @@
 
 .modalBody {
   padding: 15px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.modalTableWrapper {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.modalTable {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.accessTable {
+  table-layout: fixed;
+}
+
+.accessTable th,
+.accessTable td {
+  width: 33.333%;
+  min-width: 0;
+  vertical-align: top;
+}
+
+.archiveTableWrapper {
+  max-height: clamp(160px, 30dvh, 280px);
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.archiveTable thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--primary-color);
 }
 
 .grid {

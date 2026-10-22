@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import api from "../../../api/axiosInstance";
 import Select from "react-select";
@@ -92,6 +92,9 @@ export default function OverviewDashboard() {
   const [archiveRows,   setArchiveRows]   = useState([emptyArchiveRow()]);
   const [errors,        setErrors]        = useState({});
   const [existingNames, setExistingNames] = useState([]);
+
+  const archiveScrollRef = useRef(null);
+  const shouldScrollArchiveRef = useRef(false);
 
   // ─── Filter Config State ──────────────────────────────────────────────────────
   const [filterConfigs,    setFilterConfigs]    = useState({});
@@ -268,10 +271,23 @@ export default function OverviewDashboard() {
   // ════════════════════════════════════════════════════════════════════════════
   // ARCHIVE ROW HELPERS
   // ════════════════════════════════════════════════════════════════════════════
-  const addArchiveRow    = () => setArchiveRows(prev => [...prev, emptyArchiveRow()]);
+  const addArchiveRow = () => {
+    shouldScrollArchiveRef.current = true;
+    setArchiveRows(prev => [...prev, emptyArchiveRow()]);
+  };
   const removeArchiveRow = (i) => setArchiveRows(prev => prev.filter((_, idx) => idx !== i));
   const updateArchiveRow = (i, field, val) =>
     setArchiveRows(prev => prev.map((r, idx) => idx === i ? { ...r, [field]: val } : r));
+
+  useEffect(() => {
+    if (!shouldScrollArchiveRef.current) return;
+
+    shouldScrollArchiveRef.current = false;
+    const scrollContainer = archiveScrollRef.current;
+    if (scrollContainer) {
+      scrollContainer.scrollTo({ top: scrollContainer.scrollHeight, behavior: "auto" });
+    }
+  }, [archiveRows.length]);
 
   // ════════════════════════════════════════════════════════════════════════════
   // VALIDATE
@@ -644,7 +660,7 @@ export default function OverviewDashboard() {
         {/* ADD / EDIT DASHBOARD MODAL */}
         {showModal && (
           <div className={styles.modalOverlay}>
-            <div className={styles.modal} style={{ maxWidth: 800, width: "95%" }}>
+            <div className={`${styles.modal} ${styles.dashboardModal}`} style={{ maxWidth: 800, width: "95%" }}>
 
               <div className={styles.modalHeader} style={{ backgroundColor: HEADER_COLOR, color: "#fff" }}>
                 <span>{editRow ? "Edit Module" : "Add Module"}</span>
@@ -697,73 +713,93 @@ export default function OverviewDashboard() {
                 {/* ACCESS PERMISSIONS */}
                 <div style={{ marginTop: 20 }}>
                   <h6 style={{ fontWeight: 600, textAlign: "center" }}>Left Side Menu Access Details</h6>
-                  <table className={styles.projectTable}>
-                    <thead>
-                      <tr>
-                        <th style={thStyle}>User Role</th>
-                        <th style={thStyle}>User Type</th>
-                        <th style={thStyle}>User</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td>
-                          <Select isMulti options={userRoleOptions}
-                            value={userRoleOptions.filter(o => accessRow.user_roles.includes(o.value))}
-                            onChange={sel => setAccessRow({ ...accessRow, user_roles: sel.map(s => s.value) })}
-                            placeholder="User Role" />
-                        </td>
-                        <td>
-                          <Select isMulti options={userTypeOptions}
-                            value={userTypeOptions.filter(o => accessRow.user_types.includes(o.value))}
-                            onChange={sel => setAccessRow({ ...accessRow, user_types: sel.map(s => s.value) })}
-                            placeholder="User Type" />
-                        </td>
-                        <td>
-                          <Select isMulti options={userOptions}
-                            value={userOptions.filter(o => accessRow.users.includes(o.value))}
-                            onChange={sel => setAccessRow({ ...accessRow, users: sel.map(s => s.value) })}
-                            placeholder="User" />
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
+                  <div className={styles.modalTableWrapper}>
+                    <table className={`${styles.projectTable} ${styles.modalTable} ${styles.accessTable}`}>
+                      <thead>
+                        <tr>
+                          <th style={thStyle}>User Role</th>
+                          <th style={thStyle}>User Type</th>
+                          <th style={thStyle}>User</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td>
+                            <Select isMulti options={userRoleOptions}
+                              value={userRoleOptions.filter(o => accessRow.user_roles.includes(o.value))}
+                              onChange={sel => setAccessRow({ ...accessRow, user_roles: sel.map(s => s.value) })}
+                              menuPortalTarget={document.body}
+                              menuPosition="fixed"
+                              styles={{ menuPortal: base => ({ ...base, zIndex: 10000 }) }}
+                              placeholder="User Role" />
+                          </td>
+                          <td>
+                            <Select isMulti options={userTypeOptions}
+                              value={userTypeOptions.filter(o => accessRow.user_types.includes(o.value))}
+                              onChange={sel => setAccessRow({ ...accessRow, user_types: sel.map(s => s.value) })}
+                              menuPortalTarget={document.body}
+                              menuPosition="fixed"
+                              styles={{ menuPortal: base => ({ ...base, zIndex: 10000 }) }}
+                              placeholder="User Type" />
+                          </td>
+                          <td>
+                            <Select isMulti options={userOptions}
+                              value={userOptions.filter(o => accessRow.users.includes(o.value))}
+                              onChange={sel => setAccessRow({ ...accessRow, users: sel.map(s => s.value) })}
+                              menuPortalTarget={document.body}
+                              menuPosition="fixed"
+                              styles={{ menuPortal: base => ({ ...base, zIndex: 10000 }) }}
+                              placeholder="User" />
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
 
                 {/* ARCHIVE DETAILS */}
                 <div style={{ marginTop: 20 }}>
                   <h6 style={{ fontWeight: 600, textAlign: "center" }}>Archive Details</h6>
-                  <table className={styles.projectTable}>
-                    <thead>
-                      <tr>
-                        <th style={thStyle}>Date</th>
-                        <th style={thStyle}>URL</th>
-                        <th style={thStyle}>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {archiveRows.map((row, i) => (
-                        <tr key={i}>
-                          <td>
-                            <input type="date" value={row.archive_date}
-                              onChange={e => updateArchiveRow(i, "archive_date", e.target.value)}
-                              style={{ width: "100%" }} />
-                          </td>
-                          <td>
-                            <input type="text" placeholder="Archive URL" value={row.archive_url}
-                              onChange={e => updateArchiveRow(i, "archive_url", e.target.value)}
-                              style={{ width: "100%" }} />
-                          </td>
-                          <td>
-                            <button type="button" className="btn btn-2 btn-outline-danger"
-                                    onClick={() => removeArchiveRow(i)}>
-                              <MdOutlineDeleteSweep size={20} />
-                            </button>
-                          </td>
+                  <div
+                    ref={archiveScrollRef}
+                    className={`${styles.modalTableWrapper} ${styles.archiveTableWrapper}`}
+                    role="region"
+                    aria-label="Archive details rows"
+                    tabIndex={0}
+                  >
+                    <table className={`${styles.projectTable} ${styles.modalTable} ${styles.archiveTable}`}>
+                      <thead>
+                        <tr>
+                          <th style={thStyle}>Date</th>
+                          <th style={thStyle}>URL</th>
+                          <th style={thStyle}>Action</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {archiveRows.map((row, i) => (
+                          <tr key={i}>
+                            <td>
+                              <input type="date" value={row.archive_date}
+                                onChange={e => updateArchiveRow(i, "archive_date", e.target.value)}
+                                style={{ width: "100%" }} />
+                            </td>
+                            <td>
+                              <input type="text" placeholder="Archive URL" value={row.archive_url}
+                                onChange={e => updateArchiveRow(i, "archive_url", e.target.value)}
+                                style={{ width: "100%" }} />
+                            </td>
+                            <td>
+                              <button type="button" className="btn btn-2 btn-outline-danger"
+                                      aria-label={`Remove archive row ${i + 1}`}
+                                      onClick={() => removeArchiveRow(i)}>
+                                <MdOutlineDeleteSweep size={20} />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                   <div style={{ marginTop: 8 }}>
                     <button type="button" className="btn btn-2 btn-primary" onClick={addArchiveRow}>
                       <BiListPlus size={18} /> Add Row

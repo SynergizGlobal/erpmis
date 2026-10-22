@@ -22,7 +22,7 @@
   border-radius: 4px;
 }
 
-table {
+.rfi-table-container .responsive-table {
   width: 100%;
   min-width: 1000px; /* or whatever fits your columns */
       /* margin: 20px 0; */
