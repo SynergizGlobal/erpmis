@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-
+import { useNavigate } from "react-router-dom";
 import {
 	Star,
 	Paperclip,
@@ -58,6 +58,8 @@ export default function Inbox() {
 	const [currentPage, setCurrentPage] = useState(1);
 	const itemsPerPage = 20;
 
+	const navigate = useNavigate();
+
 	const fetchLabels = async () => {
 		try {
 			const response = await fetch(
@@ -95,18 +97,32 @@ export default function Inbox() {
 	};
 
 	const getSenderEmail = (mail) => {
-		if (!mail) {
-			return "";
-		}
+		if (!mail) return "";
+
+		const candidates = [
+			mail.senderEmail,
+			mail.fromEmail,
+			mail.sender?.email,
+			mail.sender?.emailId,
+			mail.from,
+			mail.emailId,
+		];
+
+		const currentUser = String(
+			sessionStorage.getItem("emailId") ||
+			localStorage.getItem("emailId") ||
+			""
+		).trim().toLowerCase();
+
+		const emails = candidates
+			.filter((value) => typeof value === "string")
+			.map((value) => value.trim())
+			.filter((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value));
 
 		return (
-			mail.emailId ||
-			mail.senderEmail ||
-			mail.fromEmail ||
-			mail.sender?.email ||
-			mail.sender?.emailId ||
-			mail.from ||
-			""
+			emails.find(
+				(email) => email.toLowerCase() !== currentUser
+			) || emails[0] || ""
 		);
 	};
 
@@ -2092,127 +2108,157 @@ export default function Inbox() {
 		}
 	};
 
-	const handleReply = (mail) => {
+	
+	const openComposeForMailAction = (mail, mode) => {
 		if (!mail) return;
 
-		const latestMessage = getLatestMessage(mail);
-		if (!latestMessage) return;
+		const original = getLatestMessage(mail);
+		if (!original) return;
 
-		// Use the actual database mail ID, not the recipient row ID.
-		const actualMailId =
-			latestMessage.mailId ??
-			latestMessage.mailID ??
-			latestMessage.mail_id ??
-			latestMessage.id;
-
-		if (!actualMailId) {
-			setError("Mail ID is missing. Cannot reply.");
-			return;
-		}
-
-		const senderEmail = getSenderEmail(latestMessage);
-
-		if (!senderEmail) {
-			setError("Sender email is not available.");
-			return;
-		}
-
-		setActionMailId(actualMailId);
-		setActionMode("REPLY");
-		setActionTo(senderEmail);
-		setActionCc("");
-		setActionBcc("");
-
-		const subject = latestMessage.subject || "";
-
-		setActionSubject(
-			/^\s*re\s*:/i.test(subject)
-				? subject
-				: `Re: ${subject}`
-		);
-
-		setActionBody("");
-		prepareQuotedMail(latestMessage);
-	};
-
-	const handleReplyAll = (mail) => {
-
-		if (!mail) {
-			return;
-		}
-
-		const latestMessage = getLatestMessage(mail);
-
-		if (!latestMessage) {
-			return;
-		}
-
-		const actualMailId =
-			latestMessage.mailId ||
-			latestMessage.id;
-		setActionMailId(actualMailId);
-
-		const senderEmail = getSenderEmail(latestMessage);
-
+		const senderEmail = getSenderEmail(original);
 		const currentUser = String(getLoggedInUser() || "")
 			.trim()
 			.toLowerCase();
 
-		const toEmails = [];
-		const ccEmails = [];
+		const originalTo = convertEmailsToArray(original.to);
+		const originalCc = convertEmailsToArray(original.cc);
 
-		if (
-			senderEmail &&
-			senderEmail.toLowerCase() !== currentUser
-		) {
-			toEmails.push(senderEmail);
+		let to = "";
+		let cc = "";
+		let bcc = "";
+
+		if (mode === "REPLY") {
+			if (!senderEmail) {
+				setError("Sender email is not available.");
+				return;
+			}
+
+			to = senderEmail;
+		} else if (mode === "REPLY_ALL") {
+			const recipients = [
+				senderEmail,
+				...originalTo,
+			].filter((email) =>
+				email &&
+				email.toLowerCase() !== currentUser
+			);
+
+			to = [...new Set(recipients)].join(", ");
+
+			cc = [...new Set(
+				originalCc.filter((email) =>
+					email.toLowerCase() !== currentUser &&
+					!recipients.some(
+						(recipient) =>
+							recipient.toLowerCase() === email.toLowerCase()
+					)
+				)
+			)].join(", ");
 		}
 
-		convertEmailsToArray(latestMessage.to).forEach((email) => {
-			if (
-				email &&
-				email.toLowerCase() !== currentUser &&
-				!toEmails.some(
-					(existing) =>
-						existing.toLowerCase() === email.toLowerCase()
-				)
-			) {
-				toEmails.push(email);
-			}
+		const originalSubject = original.subject || "";
+		let subject = originalSubject;
+
+		if (mode === "REPLY" || mode === "REPLY_ALL") {
+			subject = /^\s*re\s*:/i.test(originalSubject)
+				? originalSubject
+				: `Re: ${originalSubject}`;
+		} else if (mode === "FORWARD") {
+			subject = /^\s*fwd\s*:/i.test(originalSubject)
+				? originalSubject
+				: `Fwd: ${originalSubject}`;
+		}
+
+		const dateValue =
+			original.sentAt ??
+			original.sentDate ??
+			original.sent_at ??
+			original.sent_on ??
+			original.createdAt ??
+			original.createdDate ??
+			original.created_at ??
+			original.created_on ??
+			original.receivedAt ??
+			original.timestamp ??
+			original.date ??
+			original.originalMail?.sentAt ??
+			original.originalMail?.createdAt ??
+			null;
+
+		const parsedDate = normalizeDateValue(dateValue);
+
+		const originalDate = parsedDate
+				? parsedDate.toLocaleString("en-IN", {
+					day: "2-digit",
+					month: "short",
+					year: "numeric",
+					hour: "2-digit",
+					minute: "2-digit",
+				})
+				: "Date unavailable";
+		// Convert common HTML email bodies to readable text for the textarea.
+		const originalBody = String(original.body || "")
+			.replace(/<br\s*\/?>/gi, "\n")
+			.replace(/<\/(p|div|li|tr)>/gi, "\n")
+			.replace(/<[^>]*>/g, "")
+			.replace(/&nbsp;/gi, " ")
+			.replace(/&amp;/gi, "&")
+			.replace(/&lt;/gi, "<")
+			.replace(/&gt;/gi, ">")
+			.replace(/&quot;/gi, '"')
+			.trim();
+
+		const quotedMessage = [
+			"",
+			"",
+			"---------- Original Message ----------",
+			`From: ${senderEmail || "Unknown sender"}`,
+			`Date: ${originalDate}`,
+			`Subject: ${originalSubject}`,
+			"",
+			originalBody,
+		].join("\n");
+
+		navigate("/mail/compose", {
+			state: {
+				composeMode: mode,
+				to,
+				cc,
+				bcc,
+				subject,
+				body: quotedMessage,
+				originalMailId:
+					original.mailId ??
+					original.mailID ??
+					original.mail_id ??
+					original.id,
+
+				threadId:
+					original.threadId ??
+					original.id,
+
+				originalAttachments: Array.isArray(original.attachments)
+					? original.attachments
+					: [],
+			},
 		});
 
-		convertEmailsToArray(latestMessage.cc).forEach((email) => {
-			if (
-				email &&
-				email.toLowerCase() !== currentUser &&
-				!ccEmails.some(
-					(existing) =>
-						existing.toLowerCase() === email.toLowerCase()
-				) &&
-				!toEmails.some(
-					(existing) =>
-						existing.toLowerCase() === email.toLowerCase()
-				)
-			) {
-				ccEmails.push(email);
-			}
-		});
-
-		setActionMode("REPLY_ALL");
-		setActionTo(toEmails.join(", "));
-		setActionCc(ccEmails.join(", "));
-		setActionBcc("");
-
-		setActionSubject(
-			latestMessage.subject?.startsWith("Re:")
-				? latestMessage.subject
-				: `Re: ${latestMessage.subject || ""}`
-		);
-
-		setActionBody("");
-
-		prepareQuotedMail(latestMessage);
+		// Close the inbox preview and any legacy inline composer state.
+		setShowPreview(false);
+		setSelectedMail(null);
+		setActionMode(null);
+		setActionMailId(null);
 	};
+
+	const handleReply = (mail) =>
+		openComposeForMailAction(mail, "REPLY");
+
+	const handleReplyAll = (mail) =>
+		openComposeForMailAction(mail, "REPLY_ALL");
+
+	const handleForward = (mail) =>
+		openComposeForMailAction(mail, "FORWARD");
+
 
 	const handleBulkMarkAsRead = async () => {
 		if (selectedMailIds.length === 0) return;
@@ -2239,53 +2285,7 @@ export default function Inbox() {
 
 		await fetchInbox();
 	};
-	// =========================================================
-	// FORWARD
-	// =========================================================
-	const handleForward = (mail) => {
-
-		if (!mail) {
-			return;
-		}
-
-		const latestMessage = getLatestMessage(mail);
-		if (!latestMessage) {
-			return;
-		}
-
-		// IMPORTANT:
-		// mailId = actual Mail table ID
-		// Do NOT use MailRecipient.id
-		const actualMailId =
-			latestMessage.mailId ||
-			latestMessage.mailID ||
-			latestMessage.mail_id ||
-			latestMessage.id;
-
-
-
-		if (!actualMailId) {
-			return;
-		}
-
-		setActionMailId(actualMailId);
-
-		setActionMode("FORWARD");
-
-		setActionTo("");
-		setActionCc("");
-		setActionBcc("");
-
-		setActionSubject(
-			latestMessage.subject?.startsWith("Fwd:")
-				? latestMessage.subject
-				: `Fwd: ${latestMessage.subject || ""}`
-		);
-
-		setActionBody("");
-
-		prepareQuotedMail(latestMessage);
-	};
+	
 	// =========================================================
 	// FORMAT DATE
 	// =========================================================
@@ -3554,148 +3554,6 @@ export default function Inbox() {
 							</button>
 
 						</div>
-
-						{/* =========================================================
-    ACTION COMPOSER
-========================================================= */}
-
-						{actionMode && (
-							<div className={styles.actionComposer}>
-								{/* HEADER */}
-								<div className={styles.actionComposerHeader}>
-									<div>
-										<h3>
-											{actionMode === "REPLY"
-												? "Reply"
-												: actionMode === "REPLY_ALL"
-													? "Reply All"
-													: "Forward"}
-										</h3>
-									</div>
-
-									<button
-										type="button"
-										className={styles.closeActionButton}
-										onClick={closeActionComposer}
-									>
-										<X size={18} />
-									</button>
-								</div>
-
-								{/* TO */}
-								<div className={styles.actionField}>
-									<label htmlFor="action-to">To</label>
-
-									<input
-										id="action-to"
-										type="text"
-										value={actionTo || ""}
-										onChange={(e) => setActionTo(e.target.value)}
-										placeholder="Enter recipient email"
-									/>
-								</div>
-
-								{/* CC */}
-								<div className={styles.actionField}>
-									<label htmlFor="action-cc">CC</label>
-
-									<input
-										id="action-cc"
-										type="text"
-										value={actionCc || ""}
-										onChange={(e) => setActionCc(e.target.value)}
-										placeholder="Enter CC email addresses"
-									/>
-								</div>
-
-								{/* BCC */}
-								<div className={styles.actionField}>
-									<label htmlFor="action-bcc">BCC</label>
-
-									<input
-										id="action-bcc"
-										type="text"
-										value={actionBcc || ""}
-										onChange={(e) => setActionBcc(e.target.value)}
-										placeholder="Enter BCC email addresses"
-									/>
-								</div>
-
-								{/* SUBJECT */}
-								<div className={styles.actionField}>
-									<label htmlFor="action-subject">Subject</label>
-
-									<input
-										id="action-subject"
-										type="text"
-										value={actionSubject || ""}
-										onChange={(e) =>
-											setActionSubject(e.target.value)
-										}
-										placeholder="Subject"
-									/>
-								</div>
-
-								{/* BODY */}
-								<div className={styles.actionField}>
-									<label htmlFor="action-body">Message</label>
-
-									<textarea
-										id="action-body"
-										value={actionBody || ""}
-										onChange={(e) =>
-											setActionBody(e.target.value)
-										}
-										placeholder="Write your reply..."
-										rows={10}
-									/>
-								</div>
-
-								{	/*{ QUOTED ORIGINAL }
-								{quotedBody && (
-									<div className={styles.quotedMail}>
-										<div className={styles.quotedHeader}>
-											On {quotedDate}, {quotedSender} wrote:
-										</div>
-
-										<div
-											className={styles.quotedBody}
-											dangerouslySetInnerHTML={{
-												__html: quotedBody,
-											}}
-										/>
-									</div>
-								)}*/}
-
-								{/* FOOTER */}
-								<div className={styles.actionComposerFooter}>
-									<button
-										type="button"
-										className={styles.cancelActionButton}
-										onClick={closeActionComposer}
-										disabled={actionSending}
-									>
-										Cancel
-									</button>
-
-									<button
-										type="button"
-										className={styles.sendActionButton}
-										onClick={handleActionSend}
-										disabled={actionSending}
-									>
-										{actionSending
-											? "Sending..."
-											: actionMode === "REPLY_ALL"
-												? "Send Reply All"
-												: actionMode === "FORWARD"
-													? "Send Forward"
-													: "Send Reply"}
-									</button>
-
-								</div>
-							</div>
-						)}
 
 
 					</div>

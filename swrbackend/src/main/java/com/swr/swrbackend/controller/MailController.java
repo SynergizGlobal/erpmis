@@ -1026,11 +1026,56 @@ public class MailController {
 	        // Fetch all messages in the thread
 	        List<Mail> messages = mailService.getThreadMessages(mailId);
 
+			List<Map<String, Object>> threadData = new ArrayList<>();
+
+			for (Mail mail : messages) {
+				Map<String, Object> messageData = new LinkedHashMap<>();
+
+				// Preserve the existing Mail entity fields.
+				ObjectMapper mapper = new ObjectMapper()
+						.registerModule(new JavaTimeModule());
+
+				Map<String, Object> mailFields = mapper.convertValue(
+						mail,
+						new com.fasterxml.jackson.core.type.TypeReference<
+								Map<String, Object>>() {}
+				);
+
+				messageData.putAll(mailFields);
+
+				// Retrieve attachments belonging to THIS message only.
+				List<MailAttachment> attachmentEntities =
+						mailAttachmentRepository.findByMailId(mail.getId());
+
+				List<Map<String, Object>> attachmentData = new ArrayList<>();
+
+				for (MailAttachment attachment : attachmentEntities) {
+					Map<String, Object> item = new LinkedHashMap<>();
+
+					item.put("id", attachment.getId());
+					item.put("attachmentId", attachment.getId());
+					item.put("fileName", attachment.getFileName());
+					item.put("fileType", attachment.getFileType());
+					item.put("fileExtension", attachment.getFileExtension());
+					item.put("fileSize", attachment.getFileSize());
+					item.put("attachmentType", attachment.getAttachmentType());
+					item.put("repositoryDocuments",
+							attachment.getRepositoryDocumentId());
+					item.put("linkedDocuments",
+							attachment.getLinkedDocumentId());
+
+					attachmentData.add(item);
+				}
+
+				messageData.put("attachments", attachmentData);
+				threadData.add(messageData);
+			}
+
 	        return ResponseEntity.ok(Map.of(
-	                "success", true,
-	                "message", "Thread messages retrieved successfully",
-	                "data", messages
-	        ));
+                "success", true,
+                "message", "Thread messages retrieved successfully",
+                "data", threadData
+        ));
 
 	    } catch (RuntimeException e) {
 	        return ResponseEntity.status(HttpStatus.NOT_FOUND)

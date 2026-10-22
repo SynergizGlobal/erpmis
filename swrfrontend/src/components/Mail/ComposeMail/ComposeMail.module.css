@@ -956,6 +956,46 @@
     margin-top:0px;
 }
 
+/* Quoted Original Email */
+.quotedOriginalMessage {
+    margin-top: 16px;
+    padding: 14px 16px;
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    color: #334155;
+    font-size: 13px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.quotedHeader {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.quotedBar {
+    width: 3px;
+    align-self: stretch;
+    min-height: 18px;
+    background-color: #2563eb;
+    border-radius: 3px;
+}
+
+.quotedBody {
+    padding-left: 12px;
+    border-left: 2px solid #cbd5e1;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
 /* ===========================
    RESPONSIVE
 =========================== */

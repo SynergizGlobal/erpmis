@@ -2,9 +2,9 @@ import React, {
 	useEffect,
 	useRef,
 	useState
-} from "react"; import { Outlet } from "react-router-dom";
+} from "react"; 
+import { Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import styles from "./ComposeMail.module.css";
-import { useNavigate, useParams } from "react-router-dom";
 
 import {
 	Calendar,
@@ -41,6 +41,10 @@ export default function ComposeMail() {
 
 	const [message, setMessage] = useState("");
 
+	const [composeMode, setComposeMode] = useState(null);
+	const [originalMailId, setOriginalMailId] = useState(null);
+	const [originalAttachments, setOriginalAttachments] = useState([]);
+
 	const [mailData, setMailData] = useState({
 		to: "",
 		cc: "",
@@ -51,7 +55,7 @@ export default function ComposeMail() {
 		category: "Inspection",
 		correspondenceLetterNo: "",
 		responseDate: "",
-		priority: "NORMAL"
+		priority: "NORMAL",
 	});
 
 	// Local computer files
@@ -75,6 +79,7 @@ export default function ComposeMail() {
 	const [recipientQuery, setRecipientQuery] = useState("");
 	const [recipientSuggestions, setRecipientSuggestions] = useState([]);
 	const [recipientLoading, setRecipientLoading] = useState(false);
+	const [quotedOriginalMessage, setQuotedOriginalMessage] = useState("");
 
 	const fileInputRef = useRef(null);
 	const localFileInputRef = useRef(null);
@@ -133,6 +138,8 @@ export default function ComposeMail() {
 	const autoCreatedDraftRef = useRef(false);
 
 	const { mailId } = useParams();
+
+	const location = useLocation();
 
 
 	useEffect(() => {
@@ -1106,7 +1113,10 @@ export default function ComposeMail() {
 
 			linkedDocumentIds: linkedDocumentIds
 				.map(id => Number(id))
-				.filter(id => Number.isFinite(id))
+				.filter(id => Number.isFinite(id)),
+
+			parentMailId: originalMailId ?? null,
+			threadId: location.state?.threadId ?? originalMailId ?? null,
 		};
 
 		console.log("MAIL REQUEST:", mailRequest);
@@ -1838,6 +1848,47 @@ export default function ComposeMail() {
 			`Message:\n${mailData.body}`
 		);
 	};
+
+	useEffect(() => {
+		const replyData = location.state;
+
+		// Do not override a draft currently being edited.
+		if (mailId || !replyData?.composeMode) {
+			return;
+		}
+
+		setComposeMode(replyData.composeMode);
+		setOriginalMailId(replyData.originalMailId ?? null);
+		setOriginalAttachments(
+			Array.isArray(replyData.originalAttachments)
+				? replyData.originalAttachments
+				: []
+		);
+
+		setQuotedOriginalMessage(replyData.body || "");
+
+		setMailData((previous) => ({
+			...previous,
+			to: replyData.to || "",
+			cc: replyData.cc || "",
+			bcc: replyData.bcc || "",
+			subject: replyData.subject || "",
+			body: "",
+		}));
+
+		setRequiredResponse(false);
+		setAttachments([]);
+		setRepositoryDocumentIds([]);
+		setLinkedDocumentIds([]);
+		setSelectedTags([]);
+
+		// Consume navigation state so refreshing the page doesn't
+		// unexpectedly prefill the same reply again.
+		navigate(location.pathname, {
+			replace: true,
+			state: null,
+		});
+	}, [location.key, mailId]);
 
 	// =====================================================
 	// RENDER
@@ -2648,6 +2699,27 @@ export default function ComposeMail() {
 				/>
 
 			</div>
+
+			{/* Message Editor */}
+				{/* Keep your existing message editor JSX above this section */}
+
+				{/* Quoted Original Email */}
+				{quotedOriginalMessage && (
+					<div className={styles.quotedOriginalMessage}>
+						<div className={styles.quotedHeader}>
+							<span className={styles.quotedBar}></span>
+							<span>Original Message</span>
+						</div>
+
+						<div className={styles.quotedBody}>
+							{quotedOriginalMessage.split("\n").map((line, index) => (
+								<div key={index}>
+									{line || "\u00A0"}
+								</div>
+							))}
+						</div>
+					</div>
+				)}
 
 			{/* =================================================
             TAGS / LABELS

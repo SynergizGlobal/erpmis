@@ -1118,143 +1118,143 @@ export default function MailLabel() {
 	// OPEN MAIL / THREAD
 	// =====================================================
 
-	const openMail = async (mail) => {
-		const mailId = getMailId(mail);
+	
+		const openMail = async (mail) => {
+			const mailId = getMailId(mail);
 
-		if (!mailId) {
-			console.error(
-				"MAIL ID NOT FOUND:",
-				mail
-			);
+			if (!mailId) {
+				console.error("Mail ID not found:", mail);
+				return;
+			}
 
-			return;
-		}
+			// Show the selected conversation immediately.
+			setSelectedMail(mail);
+			setShowPreview(true);
+			setActionMode(null);
 
-		console.log(
-			"OPEN LABEL THREAD:",
-			mailId,
-			"THREAD:",
-			getThreadId(mail)
-		);
-
-		setSelectedMail(mail);
-		setShowPreview(true);
-		setActionMode(null);
-
-		// -------------------------------------------------
-		// Mark all unread messages in thread as read
-		// -------------------------------------------------
-
-		const threadMessages =
-			Array.isArray(mail.messages)
-				? mail.messages
-				: [mail];
-
-		const unreadMessages =
-			threadMessages.filter(
-				(message) =>
-					!isMailRead(message)
-			);
-
-		for (const unreadMessage of unreadMessages) {
-			await markAsRead(unreadMessage);
-		}
-
-		// -------------------------------------------------
-		// Fetch latest mail details
-		// -------------------------------------------------
-
-		try {
-			const response = await fetch(
-				`${API_BASE_URL}/api/mail/${mailId}`,
-				{
-					method: "GET",
-					credentials: "include",
-				}
-			);
-
-			if (response.ok) {
-				const details =
-					await response.json();
-
-				console.log(
-					"MAIL DETAILS:",
-					details
+			try {
+				const response = await fetch(
+					`${API_BASE_URL}/api/mail/${mailId}/thread`,
+					{
+						method: "GET",
+						credentials: "include",
+					}
 				);
 
-				if (details) {
-
-					const normalizedDetails =
-						normalizeMail(details);
-
-					setSelectedMail((previous) => {
-						if (!previous) {
-							return normalizedDetails;
-						}
-
-						const previousMessages =
-							Array.isArray(previous.messages)
-								? previous.messages
-								: [previous];
-
-						const detailId = String(
-							getMailId(normalizedDetails)
-						);
-
-						const updatedMessages =
-							previousMessages.map((message) => {
-								const messageId = String(
-									getMailId(message)
-								);
-
-								if (messageId === detailId) {
-									return {
-										...message,
-										...normalizedDetails,
-
-										// Make sure detailed attachments
-										// are used for this message.
-										attachments:
-											normalizedDetails.attachments?.length
-												? normalizedDetails.attachments
-												: message.attachments,
-									};
-								}
-
-								return message;
-							});
-
-						// If the detailed message was not already
-						// inside the thread, add it.
-						const exists = updatedMessages.some(
-							(message) =>
-								String(getMailId(message)) === detailId
-						);
-
-						if (!exists) {
-							updatedMessages.push(
-								normalizedDetails
-							);
-						}
-
-						return {
-							...previous,
-							...normalizedDetails,
-
-							// Keep the full conversation, but replace
-							// the detailed message with its complete data.
-							messages: updatedMessages,
-						};
-					});
+				if (!response.ok) {
+					throw new Error(
+						`Thread request failed: ${response.status}`
+					);
 				}
+
+				const result = await response.json();
+
+				console.log("THREAD API RESPONSE:", result);
+
+				// Support common API response formats.
+				const rawMessages = Array.isArray(result)
+					? result
+					: Array.isArray(result?.data)
+						? result.data
+						: Array.isArray(result?.messages)
+							? result.messages
+							: Array.isArray(result?.data?.messages)
+								? result.data.messages
+								: [];
+
+				// Normalize and remove duplicate message IDs.
+				const messageMap = new Map();
+
+				rawMessages.forEach((rawMessage) => {
+					const normalized = normalizeMail(rawMessage);
+
+					if (!normalized) return;
+
+					const id = String(getMailId(normalized));
+					const existing = messageMap.get(id);
+
+					messageMap.set(id, existing
+						? {
+							...existing,
+							...normalized,
+							body:
+								getBody(normalized) ||
+								getBody(existing),
+							attachments:
+								getAttachments(normalized).length
+									? getAttachments(normalized)
+									: getAttachments(existing),
+						}
+						: normalized
+					);
+				});
+
+				let messages = Array.from(messageMap.values());
+
+				// If the thread API did not return messages, retain the
+				// selected mail rather than rendering an empty conversation.
+				if (messages.length === 0) {
+					const fallback = normalizeMail(mail);
+
+					if (fallback) {
+						messages = [fallback];
+					}
+				}
+
+				// Oldest message first, newest message last.
+				messages.sort(
+					(a, b) =>
+						getDateTimestamp(getDateValue(a)) -
+						getDateTimestamp(getDateValue(b))
+				);
+
+				const latestMessage = messages[messages.length - 1];
+
+				if (!latestMessage) {
+					console.warn("No messages returned for thread:", mailId);
+					return;
+				}
+
+				const threadId =
+					getThreadId(mail) ||
+					getThreadId(latestMessage) ||
+					String(mailId);
+
+				setSelectedMail({
+					...mail,
+					...latestMessage,
+					id: getMailId(latestMessage),
+					mailId: getMailId(latestMessage),
+					threadId,
+					messages,
+					messageCount: messages.length,
+				});
+
+				console.log(
+					"THREAD MESSAGES DISPLAYED:",
+					messages.map((message) => ({
+						id: getMailId(message),
+						subject: getSubject(message),
+						body: getBody(message),
+						attachments: getAttachments(message),
+					}))
+				);
+
+				// Mark unread messages as read.
+				for (const message of messages) {
+					if (!isMailRead(message)) {
+						await markAsRead(message);
+					}
+				}
+			} catch (error) {
+				console.error("OPEN THREAD ERROR:", error);
+
+				// Keep the existing preview available if the thread request
+				// fails, and inspect the error in the browser console.
+				setSelectedMail(mail);
 			}
-		} catch (err) {
-			console.error(
-				"MAIL DETAILS ERROR:",
-				err
-			);
-		}
-	};
+		};
+;
 
 	// =====================================================
 	// CLOSE PREVIEW

@@ -1011,6 +1011,25 @@ public class MailServiceImpl implements MailService {
 			    request.getCorrespondenceLetterNo()
 			);
 
+		// Link this message to the original conversation when replying.
+		if (request.getParentMailId() != null) {
+			Mail parentMail = mailRepository.findById(request.getParentMailId())
+				.orElseThrow(() ->
+					new RuntimeException(
+						"Original mail not found: " + request.getParentMailId()
+					)
+				);
+
+			Long rootThreadId = parentMail.getThreadId() != null
+				? parentMail.getThreadId()
+				: parentMail.getId();
+
+			mail.setParentMailId(parentMail.getId());
+			mail.setThreadId(rootThreadId);
+		} else if (request.getThreadId() != null) {
+			mail.setThreadId(request.getThreadId());
+		}
+
 		// =====================================================
 		// 3. SAVE MAIL
 		// =====================================================

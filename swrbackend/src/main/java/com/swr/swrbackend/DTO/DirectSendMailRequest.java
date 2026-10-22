@@ -44,4 +44,7 @@ public class DirectSendMailRequest {
 	    
 	    private String correspondenceLetterNo;
 
+		private Long parentMailId;
+		private Long threadId;
+
 }
