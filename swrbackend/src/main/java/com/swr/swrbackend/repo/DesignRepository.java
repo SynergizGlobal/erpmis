@@ -471,65 +471,83 @@ public class DesignRepository implements IDesignRepo {
 		    return jdbcTemplate.query(sql, new Object[]{drawingType}, new BeanPropertyRowMapper<>(Design.class));
 		}
 		
+
 		@Override
 		public List<Design> getDepartmentsByOrganization(String organization, String contract) throws Exception {
+
 		    String sql;
 		    Object[] params;
+
 		    if ("Contractor".equalsIgnoreCase(organization)) {
+
 		        sql = "SELECT DISTINCT d.department, d.department_name " +
 		              "FROM contract c " +
 		              "INNER JOIN \"user\" u ON u.organization = c.contractor_id_fk " +
 		              "INNER JOIN department d ON d.department = u.department_fk " +
 		              "WHERE c.contract_id = ? " +
 		              "ORDER BY d.department_name";
+
 		        params = new Object[]{contract};
-		    } else {
-		        // Approval authority -> organisations with that specialisation -> their users' departments
+
+		    } 
+		    else {
 		        sql = "SELECT DISTINCT d.department, d.department_name " +
 		              "FROM contractor k " +
 		              "INNER JOIN \"user\" u ON u.organization = k.contractor_id " +
 		              "INNER JOIN department d ON d.department = u.department_fk " +
-		              "WHERE LOWER(TRIM(k.contractor_specilization_fk)) = LOWER(TRIM(?)) " +
+		              "WHERE (LOWER(TRIM(k.contractor_specilization_fk)) = LOWER(TRIM(?)) " +
+		              "   OR LOWER(TRIM(k.contractor_name)) = LOWER(TRIM(?))) " +
 		              "ORDER BY d.department_name";
-		        params = new Object[]{organization};
+
+		        params = new Object[]{organization, organization};
 		    }
-		    return jdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(Design.class));
+
+		    return jdbcTemplate.query(
+		            sql,
+		            params,
+		            new BeanPropertyRowMapper<>(Design.class)
+		    );
 		}
+
 		
+
 		@Override
-		public List<Design> getOfficialsByDepartment(
-		        String department, String organization, String contractId) throws Exception {
-		    List<Design> objsList = null;
-		    try {
-		        String qry;
-		        Object[] params;
+		public List<Design> getOfficialsByDepartment(String department, String organization, String contractId) throws Exception {
 
-		        if ("Contractor".equalsIgnoreCase(organization)) {
-		            qry = "SELECT DISTINCT u.user_id, u.user_name " +
-		                  "FROM contract c " +
-		                  "INNER JOIN \"user\" u ON u.organization = c.contractor_id_fk " +
-		                  "INNER JOIN department d ON d.department = u.department_fk " +
-		                  "WHERE c.contract_id = ? AND d.department = ? " +
-		                  "ORDER BY u.user_name";
-		            params = new Object[]{contractId, department};
-		        } else {
-		            qry = "SELECT DISTINCT u.user_id, u.user_name " +
-		                  "FROM contractor k " +
-		                  "INNER JOIN \"user\" u ON u.organization = k.contractor_id " +
-		                  "INNER JOIN department d ON d.department = u.department_fk " +
-		                  "WHERE LOWER(TRIM(k.contractor_specilization_fk)) = LOWER(TRIM(?)) " +
-		                  "  AND d.department = ? " +
-		                  "ORDER BY u.user_name";
-		            params = new Object[]{organization, department};
-		        }
+		    String qry;
+		    Object[] params;
 
-		        objsList = jdbcTemplate.query(qry, params, new BeanPropertyRowMapper<>(Design.class));
-		    } catch (Exception e) {
-		        throw new Exception(e);
+		    if ("Contractor".equalsIgnoreCase(organization)) {
+
+		        qry = "SELECT DISTINCT u.user_id, u.user_name " +
+		              "FROM contract c " +
+		              "INNER JOIN \"user\" u ON u.organization = c.contractor_id_fk " +
+		              "INNER JOIN department d ON d.department = u.department_fk " +
+		              "WHERE c.contract_id = ? AND d.department = ? " +
+		              "ORDER BY u.user_name";
+
+		        params = new Object[]{contractId, department};
+
+		    } 
+		    else {
+		        qry = "SELECT DISTINCT u.user_id, u.user_name " +
+		              "FROM contractor k " +
+		              "INNER JOIN \"user\" u ON u.organization = k.contractor_id " +
+		              "INNER JOIN department d ON d.department = u.department_fk " +
+		              "WHERE (LOWER(TRIM(k.contractor_specilization_fk)) = LOWER(TRIM(?)) " +
+		              "   OR LOWER(TRIM(k.contractor_name)) = LOWER(TRIM(?))) " +
+		              "AND d.department = ? " +
+		              "ORDER BY u.user_name";
+
+		        params = new Object[]{organization, organization, department};
 		    }
-		    return objsList;
+		    return jdbcTemplate.query(
+		            qry,
+		            params,
+		            new BeanPropertyRowMapper<>(Design.class)
+		    );
 		}
-		
+
 		
 		@Override
 		public List<Design> getDepartmentList() throws Exception {
