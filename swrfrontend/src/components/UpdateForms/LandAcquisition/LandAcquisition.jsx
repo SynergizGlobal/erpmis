@@ -48,9 +48,29 @@ export default function LandAcquisition() {
   };
 
   // ✅ Handle file selection
+
   const handleFileChange = (e) => {
-    setSelectedFile(e.target.files[0]);
+    const file = e.target.files?.[0];
+
+    if (!file) {
+      setSelectedFile(null);
+      return;
+    }
+
+    const isExcelFile =
+      file.name.toLowerCase().endsWith(".xlsx") ||
+      file.name.toLowerCase().endsWith(".xls");
+
+    if (!isExcelFile) {
+      setSelectedFile(null);
+      e.target.value = "";
+      showMessage("error", "Please select an Excel file (.xlsx or .xls).");
+      return;
+    }
+
+    setSelectedFile(file);
   };
+
   
   const cleanBackendMessage = (raw) => {
     // Strip HTML and decode entities
@@ -87,10 +107,12 @@ export default function LandAcquisition() {
   const showMessage = (type, text) => setMessageModal({ show: true, type, text });
 
   // ✅ Submit upload form
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     if (!selectedFile) {
-      alert("Please select a file first!");
+      showMessage("error", "Please select an Excel file first.");
       return;
     }
 
@@ -99,48 +121,77 @@ export default function LandAcquisition() {
 
     try {
       setLoading(true);
+
       const res = await api.post(
-          `${API_BASE_URL}/land-acquisition/upload-la`,  
+        `${API_BASE_URL}/land-acquisition/upload-la`,
         formData,
         {
-          headers: { "Content-Type": "multipart/form-data" },
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
           withCredentials: true,
         }
       );
-	  
-	  console.log("FULL RESPONSE:", res);
-	  console.log("RESPONSE DATA:", res.data);
-	  console.log("SUCCESS KEY:", res.data.success);
-	  console.log("ERROR KEY:", res.data.error);
 
-	  if (res.status === 200) {
-	          if (res.data.error) {
-	            // ✅ Show backend error to user (strip HTML tags for alert)
-				const friendlyMsg = cleanBackendMessage(res.data.error);
-				showMessage("error", friendlyMsg);
+      const responseData = res.data || {};
 
-	          } else if (res.data.success) {
-	            if (res.data.success.trim() === "No records found.") {
-	              // ✅ File uploaded but nothing was saved
-	             showMessage("warning", "No records were added. Please check your file data.")
-	            } else {
-	              // ✅ Actual success
-	              alert("✅ " + res.data.success);
-	              closeModal();
-	              fetchData(1, perPage, project, typeOfLand, subCategory, village, search);
-	              fetchFilters(project, typeOfLand, subCategory, village);
-	            }
-	          }
-	        } else {
-	          showMessage("warning", "Upload failed. Please try again.")
-	        }
+      if (responseData.error) {
+        showMessage(
+          "error",
+          cleanBackendMessage(responseData.error)
+        );
+        return;
+      }
+
+      if (responseData.success) {
+        if (responseData.success.trim() === "No records found.") {
+          showMessage(
+            "warning",
+            "No records were processed. Check the workbook sheets and data rows."
+          );
+          return;
+        }
+
+        // Close upload dialog after successful processing.
+        closeModal();
+
+        // Refresh the table and filter options.
+        await Promise.all([
+          fetchData(
+            1,
+            perPage,
+            project,
+            typeOfLand,
+            subCategory,
+            village,
+            search
+          ),
+          fetchFilters(project, typeOfLand, subCategory, village),
+        ]);
+
+        showMessage("success", responseData.success);
+      } else {
+        showMessage(
+          "error",
+          "The server did not return an upload result. Please try again."
+        );
+      }
     } catch (err) {
-      console.error("❌ Upload error:", err);
-      showMessage("error", "Upload failed. Check console for details.")
+      console.error("Land Acquisition upload failed:", err);
+
+      const backendError = err.response?.data?.error;
+
+      showMessage(
+        "error",
+        backendError
+          ? cleanBackendMessage(backendError)
+          : "Upload failed. Check the backend logs and browser console for details."
+      );
     } finally {
       setLoading(false);
     }
   };
+
 
   // Filters linking
   // NOTE: assumes the LandAcquisition model field for project filtering is
@@ -691,14 +742,17 @@ export default function LandAcquisition() {
             <form onSubmit={handleSubmit} encType="multipart/form-data">
               <div className="form-group mb-3 center-align">
                 <label className="form-label fw-bold mb-2">Attachment</label>
-                <input
-                  type="file"
-                  id="laUploadFile"
-                  name="laUploadFile"
-                  onChange={handleFileChange}
-                  required
-                  className="form-control"
-                />
+
+				<input
+				  type="file"
+				  id="laUploadFile"
+				  name="laUploadFile"
+				  accept=".xlsx,.xls"
+				  onChange={handleFileChange}
+				  required
+				  className="form-control"
+				/>
+
                 {selectedFile && (
                   <p style={{ marginTop: "10px", color: "#475569" }}>
                     Selected: {selectedFile.name}

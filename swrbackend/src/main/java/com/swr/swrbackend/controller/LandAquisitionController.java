@@ -25,6 +25,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 import org.apache.log4j.Logger;
@@ -114,6 +115,9 @@ import org.apache.poi.xssf.usermodel.XSSFRow;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.web.bind.annotation.RequestMethod;
+import java.util.Collections;
+import java.util.function.BiConsumer;
+import org.apache.poi.ss.usermodel.DateUtil;
 
 import jakarta.servlet.http.HttpSession;
 
@@ -5279,6 +5283,10 @@ public class LandAquisitionController {
     private static final String SHEET_TREES   = "Land Details_Pvt_Trees";
     private static final String SHEET_FOREST  = "Land Details_Forest_Survey Nos.";
     private static final String SHEET_GOVT    = "Land Details_Govt_Survey Nos.";
+    private static final String EXP_PVT    = "Private Land";
+    private static final String EXP_TREES  = "Private Land Trees";
+    private static final String EXP_GOVT   = "Government Land";
+    private static final String EXP_FOREST = "Forest Land";
 
 	/*if (!StringUtils.isEmpty(obj.getLaUploadFile())) {
 		MultipartFile multipartFile = obj.getLaUploadFile();
@@ -5316,6 +5324,338 @@ public class LandAquisitionController {
         if (r.contains("RAILWAY") || r.contains("IRA")) return "IRA";
         return raw.trim(); // unrecognized text passes through, won't crash but won't auto-select either
     }
+    
+    private String readExportCell(XSSFCell cell, DataFormatter fmt) {
+        if (cell == null) return null;
+        String v;
+        if (cell.getCellType() == CellType.NUMERIC && DateUtil.isCellDateFormatted(cell)) {
+            v = new SimpleDateFormat("yyyy-MM-dd").format(cell.getDateCellValue());
+        } else if (cell.getCellType() == CellType.NUMERIC) {
+            double d = cell.getNumericCellValue();
+            v = (d == Math.floor(d) && !Double.isInfinite(d)) ? String.valueOf((long) d)
+                    : BigDecimal.valueOf(d).toPlainString();
+        } else {
+            v = fmt.formatCellValue(cell);
+        }
+        v = (v == null) ? null : v.trim();
+        return (v == null || v.isEmpty()) ? null : v;
+    }
+
+    private static SimpleDateFormat strictFmt(String p) {
+        SimpleDateFormat f = new SimpleDateFormat(p);
+        f.setLenient(false);
+        return f;
+    }
+
+    private static String iso(String v) {
+        if (v == null) return null;
+        v = v.trim();
+        try {
+            if (v.matches("\\d{4}-\\d{2}-\\d{2}")) return v;
+            String out = "yyyy-MM-dd";
+            if (v.matches("\\d{1,2}-\\d{1,2}-\\d{4}"))
+                return strictFmt(out).format(strictFmt("dd-MM-yyyy").parse(v));
+            if (v.matches("\\d{1,2}/\\d{1,2}/\\d{4}"))
+                return strictFmt(out).format(strictFmt("dd/MM/yyyy").parse(v));
+            if (v.matches("\\d{1,2}/\\d{1,2}/\\d{2}"))
+                return strictFmt(out).format(strictFmt("MM/dd/yy").parse(v));
+        } catch (Exception ignore) { }
+        return null;
+    }
+
+    private static BiConsumer<LandAcquisition, String> dt(BiConsumer<LandAcquisition, String> setter) {
+        return (la, v) -> {
+            if (v == null) { setter.accept(la, null); return; }
+            String d = iso(v);
+            if (d == null) throw new IllegalArgumentException("invalid date '" + v + "' (use dd-MM-yyyy)");
+            setter.accept(la, d);
+        };
+    }
+
+    private static BiConsumer<LandAcquisition, String> numb(BiConsumer<LandAcquisition, String> setter) {
+        return (la, v) -> {
+            if (v == null) { setter.accept(la, null); return; }
+            try {
+                setter.accept(la, new BigDecimal(v.replaceAll("[₹$,\\s]", "")).toPlainString());
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("invalid number '" + v + "'");
+            }
+        };
+    }
+
+    private void stage(Map<String, BiConsumer<LandAcquisition, String>> m, String label,
+            BiConsumer<LandAcquisition, String> date, BiConsumer<LandAcquisition, String> status,
+            BiConsumer<LandAcquisition, String> remarks) {
+        m.put(label + " Date", dt(date));
+        m.put(label + " Status", status);
+        m.put(label + " Remarks", remarks);
+    }
+    
+    private Map<String, BiConsumer<LandAcquisition, String>> commonExportSetters() {
+        Map<String, BiConsumer<LandAcquisition, String>> m = new LinkedHashMap<>();
+        m.put("LA_ID", LandAcquisition::setLa_id);
+        m.put("Project", (la, v) -> la.setProject_id_fk(extractProjectId(v)));
+        m.put("Survey Number", LandAcquisition::setSurvey_number);
+        m.put("Special Feature", LandAcquisition::setSpecial_feature);
+        m.put("Category", (la, v) -> { la.setCategory(v); la.setLand_category(v); });
+        m.put("Sub-Category", LandAcquisition::setSub_category);
+        m.put("Section", LandAcquisition::setSection);
+        m.put("District", LandAcquisition::setDistrict);
+        m.put("Sub-Division", LandAcquisition::setSub_division);
+        m.put("Taluka", LandAcquisition::setTaluka);
+        m.put("Village", LandAcquisition::setVillage);
+        m.put("Chainage From", LandAcquisition::setChainage_from);
+        m.put("Chainage To", LandAcquisition::setChainage_to);
+        m.put("Area of Plot (ha)", LandAcquisition::setArea_of_plot);
+        m.put("Area to be Acquired (ha)", LandAcquisition::setArea_to_be_acquired);
+        m.put("Area Acquired (ha)", LandAcquisition::setArea_acquired);
+        m.put("Length to be Acquired (m)", LandAcquisition::setLength_to_be_acquired);
+        m.put("Length Acquired (m)", LandAcquisition::setLength_acquired);
+        m.put("ROW Width", LandAcquisition::setRow_width);
+        m.put("Width to be Acquired (m)", LandAcquisition::setWidth_to_be_acquired);
+        m.put("Width Acquired (m)", LandAcquisition::setWidth_acquired);
+        m.put("Final Handover", dt(LandAcquisition::setFinal_handover_date));
+        m.put("Issue ID", LandAcquisition::setIssue_id);
+        return m;
+    }
+
+    private Map<String, BiConsumer<LandAcquisition, String>> privateExportSetters() {
+        Map<String, BiConsumer<LandAcquisition, String>> m = new LinkedHashMap<>(commonExportSetters());
+        m.put("Private Act Type", (la, v) -> la.setPrivate_act_type(normalizeActType(v)));
+        m.put("Proposal Submission", dt(LandAcquisition::setProposal_submission_private));
+        m.put("Date of Mutation", dt(LandAcquisition::setDate_of_mutation));
+        m.put("Date of Possession", dt(LandAcquisition::setDate_of_possession_private));
+        m.put("Final Handover Date", dt(LandAcquisition::setFinal_handover_date_private));
+
+        stage(m, "20A", LandAcquisition::setStage_20a_date, LandAcquisition::setStage_20a_status, LandAcquisition::setStage_20a_remarks);
+        stage(m, "20B", LandAcquisition::setStage_20b_date, LandAcquisition::setStage_20b_status, LandAcquisition::setStage_20b_remarks);
+        stage(m, "20C", LandAcquisition::setStage_20c_date, LandAcquisition::setStage_20c_status, LandAcquisition::setStage_20c_remarks);
+        stage(m, "20D", LandAcquisition::setStage_20d_date, LandAcquisition::setStage_20d_status, LandAcquisition::setStage_20d_remarks);
+        stage(m, "20E", LandAcquisition::setStage_20e_date, LandAcquisition::setStage_20e_status, LandAcquisition::setStage_20e_remarks);
+        stage(m, "20F", LandAcquisition::setStage_20f_date, LandAcquisition::setStage_20f_status, LandAcquisition::setStage_20f_remarks);
+        stage(m, "20H", LandAcquisition::setStage_20h_date, LandAcquisition::setStage_20h_status, LandAcquisition::setStage_20h_remarks);
+        stage(m, "Stage 11", LandAcquisition::setStage_11_date, LandAcquisition::setStage_11_status, LandAcquisition::setStage_11_remarks);
+        stage(m, "Stage 15", LandAcquisition::setStage_15_date, LandAcquisition::setStage_15_status, LandAcquisition::setStage_15_remarks);
+        stage(m, "Stage 19", LandAcquisition::setStage_19_date, LandAcquisition::setStage_19_status, LandAcquisition::setStage_19_remarks);
+        stage(m, "Stage 21", LandAcquisition::setStage_21_date, LandAcquisition::setStage_21_status, LandAcquisition::setStage_21_remarks);
+        stage(m, "Stage 23", LandAcquisition::setStage_23_date, LandAcquisition::setStage_23_status, LandAcquisition::setStage_23_remarks);
+        stage(m, "Stage 25", LandAcquisition::setStage_25_date, LandAcquisition::setStage_25_status, LandAcquisition::setStage_25_remarks);
+
+        m.put("JM Fee Letter Received Date", dt(LandAcquisition::setJMFL_valuation_date));
+        m.put("JM Fee Paid Date", dt(LandAcquisition::setJMFee_valuation_date));
+        m.put("JM Start Date", dt(LandAcquisition::setJMS_valuation_date));
+        m.put("JM Completion Date", dt(LandAcquisition::setJMC_valuation_date));
+        m.put("JM Sheet Date To CALA", dt(LandAcquisition::setJMCA_valuation_date));
+        m.put("JM Remarks", LandAcquisition::setJm_remarks);
+        m.put("JM Approval", LandAcquisition::setJm_approval);
+
+        m.put("Structure Survey (date)", dt(LandAcquisition::setSS_valuation_date));
+        m.put("Structure Valuation (date)", dt(LandAcquisition::setSV_Structure_Valuation_date));
+        m.put("Structure Valuation Status", LandAcquisition::setStructure_Valuation_Status);
+        m.put("Borewell Survey (date)", dt(LandAcquisition::setBSvaluation_date));
+        m.put("Borewell Valuation (date)", dt(LandAcquisition::setBVvaluation_date));
+        m.put("Borewell Valuation Status", LandAcquisition::setBorewell_Valuation_Status);
+        m.put("RFP to ADTP (date)", dt(LandAcquisition::setRFP_to_ADTP_date));
+        m.put("Date of Rate Fixation of Land", dt(LandAcquisition::setDT_valuation_date));
+        m.put("CALA Demand For Payment (date)", dt(LandAcquisition::setCALA_Demand_For_Payment_date));
+        m.put("Date of Payment Approval", dt(LandAcquisition::setDAP_valuation_date));
+        m.put("Valuation Remarks", LandAcquisition::setValuation_remarks);
+        m.put("Valuation Issues", LandAcquisition::setValuation_issues);
+
+        m.put("Name of the Owner", LandAcquisition::setName_of_the_owner);
+        m.put("Unit Land Rate", LandAcquisition::setUnit_land_rate);
+        m.put("Structure Compensation", numb((la, v) -> { la.setStructure_compensation(v); la.setStructures_compensation(v); }));
+        m.put("Borewell Compensation", numb(LandAcquisition::setBorewell_compensation));
+        m.put("Land Compensation", numb(LandAcquisition::setLand_compensation));
+        m.put("Land Interest %", numb(LandAcquisition::setLand_interest));
+        m.put("Interest", numb(LandAcquisition::setInterest));
+        m.put("Multiplier", LandAcquisition::setMultiplier);
+        m.put("Combined Compensation", LandAcquisition::setCombined_compensation);
+        m.put("Solatium", numb(LandAcquisition::setSolatium));
+        m.put("Total Compensation", numb(LandAcquisition::setTotal_compensation));
+        m.put("Compensation Remarks", LandAcquisition::setCompensation_remarks);
+        m.put("Consent from Owner (date)", dt(LandAcquisition::setCo_valuation_date));
+        m.put("Legal Search Report (date)", dt(LandAcquisition::setLg_valuation_date));
+        m.put("Registration (date)", dt(LandAcquisition::setRt_valuation_date));
+        m.put("Total Unit Rate of Trees", numb(LandAcquisition::setTotal_unit_rate_of_trees));
+        m.put("Total Trees Compensation", numb(LandAcquisition::setTotal_trees_compensation));
+        return m;
+    }
+
+    private Map<String, BiConsumer<LandAcquisition, String>> govExportSetters() {
+        Map<String, BiConsumer<LandAcquisition, String>> m = new LinkedHashMap<>(commonExportSetters());
+        m.put("Proposal Submission", dt(LandAcquisition::setProposalSubmission_date));
+        m.put("NOC", dt(LandAcquisition::setNOC_date));
+        m.put("Valuation Date", dt(LandAcquisition::setValuation_date_govt));
+        m.put("Valuation Amount", numb(LandAcquisition::setValuation_amount_govt));
+        m.put("Payment Approval", dt(LandAcquisition::setPayment_Approval_date));
+        m.put("Payment Date", dt(LandAcquisition::setPayment_date_govt));
+        m.put("Amount Paid", numb(LandAcquisition::setAmount_Paid_govt));
+        m.put("Transfer", dt(LandAcquisition::setTransfer_date));
+        return m;
+    }
+
+    private Map<String, BiConsumer<LandAcquisition, String>> forestExportSetters() {
+        Map<String, BiConsumer<LandAcquisition, String>> m = new LinkedHashMap<>(commonExportSetters());
+        m.put("Proposal Submission", dt(LandAcquisition::setProposal_submission_date));
+        m.put("Submission to Dy. CFO", dt(LandAcquisition::setSTD_date));
+        m.put("Submission to CCF", dt(LandAcquisition::setStc_date));
+        m.put("Submission to Nodal Officer", dt(LandAcquisition::setSTN_date));
+        m.put("Submission to Revenue Secretary Mantralaya", dt(LandAcquisition::setSTR_date));
+        m.put("Transfer", dt(LandAcquisition::setTR_date));
+        m.put("Regional Office Submission", dt(LandAcquisition::setROB_date));
+        m.put("Regional Office Approval", dt(LandAcquisition::setRO_date));
+        m.put("Valuation by CFO", dt(LandAcquisition::setCFO_valuation_date));
+        m.put("Valuation Amount", numb(LandAcquisition::setValuation_amount_forest));
+        m.put("Verification", dt(LandAcquisition::setVerification_date));
+        m.put("Demanded Amount", numb(LandAcquisition::setDemanded_amount_forest));
+        m.put("Clearance", dt(LandAcquisition::setClearance_date));
+        m.put("Payment Approval", dt(LandAcquisition::setPayment_approval));
+        m.put("Payment Date", dt(LandAcquisition::setPayment_date_forest));
+        m.put("Payment Amount", numb(LandAcquisition::setPayment_amount_forest));
+        m.put("Possession", dt(LandAcquisition::setPossession_date_forest));
+        return m;
+    }
+    
+    private void parseExportSheet(XSSFSheet sheet, String landType,
+            Map<String, BiConsumer<LandAcquisition, String>> setters, DataFormatter fmt,
+            LandAcquisition sessionObj, List<LandAcquisition> out) {
+
+        XSSFRow header = sheet.getRow(0);
+        if (header == null) return;
+
+        Map<String, Integer> cols = new HashMap<>();
+        for (int c = 0; c < header.getLastCellNum(); c++) {
+            String h = readExportCell(header.getCell(c), fmt);
+            if (h != null) cols.putIfAbsent(h, c);
+        }
+
+        Set<String> optionalHeaders = Set.of(
+        	    "Total Unit Rate of Trees",
+        	    "Total Trees Compensation"
+        	);
+
+        	List<String> missing = new ArrayList<>();
+        	for (String key : setters.keySet()) {
+        	    if (!cols.containsKey(key) && !optionalHeaders.contains(key)) {
+        	        missing.add(key);
+        	    }
+        	}
+
+        	if (!missing.isEmpty()) {
+        	    throw new IllegalArgumentException(
+        	        "Sheet '" + sheet.getSheetName()
+        	        + "' is missing required column(s) " + missing
+        	    );
+        	}
+
+        for (int i = 1; i <= sheet.getLastRowNum(); i++) {
+            XSSFRow row = sheet.getRow(i);
+            if (row == null) continue;
+
+            LandAcquisition la = new LandAcquisition();
+            la.setCreated_by_user_id_fk(sessionObj.getCreated_by_user_id_fk());
+            la.setUser_role_code(sessionObj.getUser_role_code());
+            la.setCategory_fk(landType);
+            la.setType_of_land(landType);
+
+            boolean anyValue = false;
+            for (Map.Entry<String, BiConsumer<LandAcquisition, String>> e : setters.entrySet()) {
+            	Integer colIndex = cols.get(e.getKey());
+
+            	String v = colIndex == null
+            	        ? null
+            	        : readExportCell(row.getCell(colIndex), fmt);
+                if (v != null) anyValue = true;
+                try {
+                    e.getValue().accept(la, v);
+                } catch (IllegalArgumentException ex) {
+                    throw new IllegalArgumentException("Sheet '" + sheet.getSheetName() + "', row " + (i + 1)
+                            + ", column '" + e.getKey() + "': " + ex.getMessage());
+                }
+            }
+            if (!anyValue) continue;
+            if (StringUtils.isEmpty(la.getLa_id())
+                    && (StringUtils.isEmpty(la.getSurvey_number()) || StringUtils.isEmpty(la.getProject_id_fk()))) {
+                continue;
+            }
+            out.add(la);
+        }
+    }
+
+    private Map<String, List<String[]>> parseExportTrees(XSSFSheet sheet, DataFormatter fmt) {
+        Map<String, List<String[]>> result = new HashMap<>();
+        XSSFRow header = sheet.getRow(0);
+        if (header == null) return result;
+
+        Map<String, Integer> cols = new HashMap<>();
+        for (int c = 0; c < header.getLastCellNum(); c++) {
+            String h = readExportCell(header.getCell(c), fmt);
+            if (h != null) cols.putIfAbsent(h, c);
+        }
+        
+        System.out.println(
+        	    "UPLOAD SHEET: " + sheet.getSheetName()
+        	);
+        	System.out.println(
+        	    "ACTUAL EXCEL HEADERS: " + cols.keySet()
+        	);
+        String[] need = {"LA_ID", "Tree Type", "Tree Survey Date", "Tree Valuation Date", "No. of Trees",
+                "Trees Valuation Status", "Unit Rate (Rs.)", "Trees Compensation"};
+        for (String n : need) {
+            if (!cols.containsKey(n))
+                throw new IllegalArgumentException("Sheet '" + sheet.getSheetName() + "' is missing column '" + n + "'.");
+        }
+
+        for (int i = 1; i <= sheet.getLastRowNum(); i++) {
+            XSSFRow row = sheet.getRow(i);
+            if (row == null) continue;
+            String laId = readExportCell(row.getCell(cols.get("LA_ID")), fmt);
+            String type = readExportCell(row.getCell(cols.get("Tree Type")), fmt);
+            if (laId == null || type == null) continue;
+
+            String survey = readExportCell(row.getCell(cols.get("Tree Survey Date")), fmt);
+            String valuation = readExportCell(row.getCell(cols.get("Tree Valuation Date")), fmt);
+            String surveyIso = iso(survey), valuationIso = iso(valuation);
+            if (survey != null && surveyIso == null)
+                throw new IllegalArgumentException("Sheet '" + sheet.getSheetName() + "', row " + (i + 1)
+                        + ", column 'Tree Survey Date': invalid date '" + survey + "'");
+            if (valuation != null && valuationIso == null)
+                throw new IllegalArgumentException("Sheet '" + sheet.getSheetName() + "', row " + (i + 1)
+                        + ", column 'Tree Valuation Date': invalid date '" + valuation + "'");
+
+            result.computeIfAbsent(laId, k -> new ArrayList<>()).add(new String[] {
+                    type, surveyIso, valuationIso,
+                    readExportCell(row.getCell(cols.get("No. of Trees")), fmt),
+                    readExportCell(row.getCell(cols.get("Trees Valuation Status")), fmt),
+                    readExportCell(row.getCell(cols.get("Unit Rate (Rs.)")), fmt),
+                    readExportCell(row.getCell(cols.get("Trees Compensation")), fmt)});
+        }
+        return result;
+    }
+
+    private void attachExportTrees(List<LandAcquisition> lasList, Map<String, List<String[]>> treesByLaId) {
+        for (LandAcquisition la : lasList) {
+            if (!"Private".equalsIgnoreCase(la.getType_of_land())) continue;
+            List<String[]> rows = StringUtils.isEmpty(la.getLa_id())
+                    ? Collections.<String[]>emptyList()
+                    : treesByLaId.getOrDefault(la.getLa_id(), Collections.<String[]>emptyList());
+            int n = rows.size();
+            String[] type = new String[n], sd = new String[n], vd = new String[n], no = new String[n],
+                     st = new String[n], rate = new String[n], comp = new String[n];
+            for (int i = 0; i < n; i++) {
+                String[] r = rows.get(i);
+                type[i] = r[0]; sd[i] = r[1]; vd[i] = r[2]; no[i] = r[3]; st[i] = r[4]; rate[i] = r[5]; comp[i] = r[6];
+            }
+            la.setTree_type(type);
+            la.setTree_survey_date(sd);
+            la.setTree_valuation_date(vd);
+            la.setNo_of_trees(no);
+            la.setTree_valuation_status(st);
+            la.setUnit_rate_of_trees(rate);
+            la.setTrees_compensation(comp);
+        }
+    }
 
     @PostMapping("/upload-la")
     public ResponseEntity<Map<String, String>> uploadLA(
@@ -5339,10 +5679,8 @@ public class LandAquisitionController {
 
             String[] arr = processUpload(laUploadFile, sessionObj);
             String errMsg = arr[0];
-            int count = 0;
-            if (!StringUtils.isEmpty(arr[1])) {
-                count = Integer.parseInt(arr[1]);
-            }
+            int added   = StringUtils.isEmpty(arr[1]) ? 0 : Integer.parseInt(arr[1]);
+            int updated = StringUtils.isEmpty(arr[2]) ? 0 : Integer.parseInt(arr[2]);
 
             if (!StringUtils.isEmpty(errMsg)) {
                 result.put("error", errMsg);
@@ -5350,9 +5688,9 @@ public class LandAquisitionController {
                 return ResponseEntity.ok(result);
             }
 
-            result.put("success", count > 0
-                    ? count + " Land Acquisition added successfully."
-                    : "No records found.");
+            if (added == 0 && updated == 0)  result.put("success", "No records found.");
+            else if (updated == 0)           result.put("success", added + " Land Acquisition added successfully.");
+            else                             result.put("success", added + " added, " + updated + " updated successfully.");
             return ResponseEntity.ok(result);
 
         } catch (Exception e) {
@@ -5368,45 +5706,84 @@ public class LandAquisitionController {
     private String[] processUpload(MultipartFile excelfile, LandAcquisition sessionObj) throws Exception {
         List<LandAcquisition> lasList = new ArrayList<>();
         String[] result = new String[5];
+        
+        System.out.println("========== LA UPLOAD STARTED ==========");
+        System.out.println("Uploaded filename: " + excelfile.getOriginalFilename());
+        System.out.println("Uploaded size: " + excelfile.getSize());
 
         SimpleDateFormat f1 = new SimpleDateFormat("dd-MM-yyyy");
         SimpleDateFormat f3 = new SimpleDateFormat("MM/dd/yy");
         SimpleDateFormat f2 = new SimpleDateFormat("yyyy-MM-dd");
 
-        try {
-            XSSFWorkbook workbook = new XSSFWorkbook(excelfile.getInputStream());
+        try (XSSFWorkbook workbook = new XSSFWorkbook(excelfile.getInputStream())) {
             DataFormatter formatter = new DataFormatter();
 
+            // blank-template layout
             XSSFSheet privateSheet = workbook.getSheet(SHEET_PVT);
             XSSFSheet govSheet     = workbook.getSheet(SHEET_GOVT);
             XSSFSheet forestSheet  = workbook.getSheet(SHEET_FOREST);
             XSSFSheet treesSheet   = workbook.getSheet(SHEET_TREES);
 
-            if (privateSheet != null) parsePrivateSheet(privateSheet, formatter, sessionObj, lasList, f1, f2, f3);
-            if (govSheet != null)     parseGovSheet(govSheet, formatter, sessionObj, lasList, f1, f2, f3);
-            if (forestSheet != null)  parseForestSheet(forestSheet, formatter, sessionObj, lasList, f1, f2, f3);
+            // exported-file layout
+            XSSFSheet ePvt    = workbook.getSheet(EXP_PVT);
+            XSSFSheet eTrees  = workbook.getSheet(EXP_TREES);
+            XSSFSheet eGovt   = workbook.getSheet(EXP_GOVT);
+            XSSFSheet eForest = workbook.getSheet(EXP_FOREST);
 
-            // Trees live in their own sheet — one Private row can have multiple tree
-            // entries — parsed separately then attached to matching Private rows by
-            // Project + Survey Number (no LA_ID available in the sheet to join on).
-            if (treesSheet != null) {
-                Map<String, List<String[]>> treesByKey = parseTreesSheet(treesSheet, formatter, f1, f2, f3);
-                attachTreesToPrivateRows(lasList, treesByKey);
+            boolean templateLayout = privateSheet != null || govSheet != null || forestSheet != null;
+            boolean exportLayout   = ePvt != null || eGovt != null || eForest != null;
+
+            if (!templateLayout && !exportLayout) {
+                List<String> names = new ArrayList<>();
+                System.out.println("Workbook sheets:");
+                for (int i = 0; i < workbook.getNumberOfSheets(); i++) names.add(workbook.getSheetName(i));
+                result[0] = "Unrecognised file. Upload either the downloaded template or a file exported from this "
+                        + "screen. Sheets found: " + names;
+                return result;
             }
 
+            if (templateLayout) {
+                // blank template -> INSERT (unchanged)
+                if (privateSheet != null) parsePrivateSheet(privateSheet, formatter, sessionObj, lasList, f1, f2, f3);
+                if (govSheet != null)     parseGovSheet(govSheet, formatter, sessionObj, lasList, f1, f2, f3);
+                if (forestSheet != null)  parseForestSheet(forestSheet, formatter, sessionObj, lasList, f1, f2, f3);
+                if (treesSheet != null) {
+                    Map<String, List<String[]>> treesByKey = parseTreesSheet(treesSheet, formatter, f1, f2, f3);
+                    attachTreesToPrivateRows(lasList, treesByKey);
+                }
+            } else {
+                // exported file -> UPDATE by LA_ID
+                if (ePvt != null)    parseExportSheet(ePvt, "Private", privateExportSetters(), formatter, sessionObj, lasList);
+                if (eGovt != null)   parseExportSheet(eGovt, "Government", govExportSetters(), formatter, sessionObj, lasList);
+                if (eForest != null) parseExportSheet(eForest, "Forest", forestExportSetters(), formatter, sessionObj, lasList);
+                if (eTrees != null) {
+                    Map<String, List<String[]>> treesByLaId = parseExportTrees(eTrees, formatter);
+                    attachExportTrees(lasList, treesByLaId);
+                }
+            }
+
+            System.out.println("=== LA UPLOAD DEBUG ===");
+            System.out.println("Template layout: " + templateLayout);
+            System.out.println("Export layout: " + exportLayout);
+            System.out.println("Private export sheet: " + (ePvt != null));
+            System.out.println("Trees export sheet: " + (eTrees != null));
+            System.out.println("Government export sheet: " + (eGovt != null));
+            System.out.println("Forest export sheet: " + (eForest != null));
+            System.out.println("Parsed record count: " + lasList.size());
             if (!lasList.isEmpty()) {
                 String[] arr = landAquisitionService.uploadLAData(lasList, lasList.get(0));
                 result[0] = arr[0]; result[1] = arr[1]; result[2] = arr[2]; result[3] = arr[3]; result[4] = arr[4];
+            } else {
+                result[0] = "No data rows found in the file.";
             }
-            workbook.close();
         } catch (Exception e) {
             e.printStackTrace();
             logger.error("processUpload() : " + e.getMessage());
+            if (e instanceof IllegalArgumentException) throw e;
             throw new Exception(e);
         }
         return result;
     }
-
     // ==================== Private Survey Nos. sheet ====================
     // Header rows: idx2=section(row3), idx3=group(row4), idx4=sub-label(row5). Data from row6 (idx5).
 
@@ -8210,75 +8587,146 @@ public class LandAquisitionController {
 		return TalukaVillageCollectorList;
 	}
 
-	@PostMapping("/export-land")
-	public void exportLandAcquisition1(HttpServletRequest request, HttpServletResponse response, HttpSession session,
-			@ModelAttribute LandAcquisition dObj) {
-		try {
-			User uObj = (User) session.getAttribute("user");
-			dObj.setUser_type_fk(uObj.getUserTypeFk());
-			dObj.setUser_role_code(userService.getRoleCode(uObj.getUserRoleNameFk()));
-			dObj.setUser_id(uObj.getUserId());
 
-			// If the person filtered the grid to one land type, export only that sheet.
-			// Otherwise (no filter), export all four sheets like before.
-			String typeFilter = dObj.getType_of_land(); // "Private" | "Government" | "Forest" | ""
+@PostMapping("/export-land")
+public void exportLandAcquisition1(
+        HttpServletRequest request,
+        HttpServletResponse response,
+        HttpSession session,
+        @ModelAttribute LandAcquisition dObj) {
 
-			List<LandAcquisition> privateList = null, govList = null, forestList = null;
-			List<TreeRow> treesList = null;
+    XSSFWorkbook workBook = null;
 
-			if (StringUtils.isEmpty(typeFilter) || "Private".equalsIgnoreCase(typeFilter)) {
-				privateList = landAquisitionService.getPrivateLandExportList(dObj);
-				treesList = landAquisitionService.getPrivateTreesExportList(dObj);
-			}
-			if (StringUtils.isEmpty(typeFilter) || "Government".equalsIgnoreCase(typeFilter)) {
-				govList = landAquisitionService.getGovernmentLandExportList(dObj);
-			}
-			if (StringUtils.isEmpty(typeFilter) || "Forest".equalsIgnoreCase(typeFilter)) {
-				forestList = landAquisitionService.getForestLandExportList(dObj);
-			}
+    try {
+        User user = (User) session.getAttribute("user");
 
-			boolean hasData = !isEmptyList(privateList) || !isEmptyList(treesList) || !isEmptyList(govList)
-					|| !isEmptyList(forestList);
+        if (user == null) {
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED,
+                    "Session expired. Please log in again.");
+            return;
+        }
 
-			if (!hasData) {
-				response.setStatus(HttpServletResponse.SC_NO_CONTENT);
-				return; // React can show "no data" toast on empty/204 response
-			}
+        dObj.setUser_type_fk(user.getUserTypeFk());
+        dObj.setUser_role_code(
+                userService.getRoleCode(user.getUserRoleNameFk()));
+        dObj.setUser_id(user.getUserId());
 
-			XSSFWorkbook workBook = new XSSFWorkbook();
-			CellStyle headerStyle = cellFormating(workBook, new byte[] { (byte) 146, (byte) 208, (byte) 80 },
-					HorizontalAlignment.CENTER, VerticalAlignment.CENTER, true, true, false, 11, "Times New Roman");
-			CellStyle dataStyle = cellFormating(workBook, new byte[] { (byte) 255, (byte) 255, (byte) 255 },
-					HorizontalAlignment.LEFT, VerticalAlignment.CENTER, true, false, false, 9, "Times New Roman");
+        String typeFilter = dObj.getType_of_land();
 
-			if (privateList != null)
-				writeExportSheet(workBook, "Private Land", getPrivateColumns(), privateList, headerStyle, dataStyle);
-			if (treesList != null)
-				writeExportSheet(workBook, "Private Land Trees", getTreesColumns(), treesList, headerStyle, dataStyle);
-			if (govList != null)
-				writeExportSheet(workBook, "Government Land", getGovColumns(), govList, headerStyle, dataStyle);
-			if (forestList != null)
-				writeExportSheet(workBook, "Forest Land", getForestColumns(), forestList, headerStyle, dataStyle);
+        List<LandAcquisition> privateList = null;
+        List<TreeRow> treesList = null;
+        List<LandAcquisition> govList = null;
+        List<LandAcquisition> forestList = null;
 
-			DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd-HHmmss");
-			String fileName = "Land_Acquisition_" + dateFormat.format(new Date());
+        if (StringUtils.isEmpty(typeFilter)
+                || "Private".equalsIgnoreCase(typeFilter)) {
+            privateList =
+                    landAquisitionService.getPrivateLandExportList(dObj);
+            treesList =
+                    landAquisitionService.getPrivateTreesExportList(dObj);
+        }
 
-			response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-			response.addHeader("Content-Disposition", "attachment; filename=" + fileName + ".xlsx");
-			workBook.write(response.getOutputStream());
-			workBook.close();
-			response.getOutputStream().flush();
+        if (StringUtils.isEmpty(typeFilter)
+                || "Government".equalsIgnoreCase(typeFilter)) {
+            govList =
+                    landAquisitionService.getGovernmentLandExportList(dObj);
+        }
 
-		} catch (Exception e) {
-			e.printStackTrace();
-			logger.error("exportLandAcquisition() : " + e.getMessage());
-			try {
-				response.reset();
-				response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Export failed: " + e.getMessage());
-			} catch (Exception ignore) {
-			}
-		}
-	}
+        if (StringUtils.isEmpty(typeFilter)
+                || "Forest".equalsIgnoreCase(typeFilter)) {
+            forestList =
+                    landAquisitionService.getForestLandExportList(dObj);
+        }
+
+        boolean hasData =
+                !isEmptyList(privateList)
+                || !isEmptyList(treesList)
+                || !isEmptyList(govList)
+                || !isEmptyList(forestList);
+
+        if (!hasData) {
+            response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+            return;
+        }
+
+        workBook = new XSSFWorkbook();
+
+        CellStyle headerStyle = cellFormating(
+                workBook,
+                new byte[] {(byte) 146, (byte) 208, (byte) 80},
+                HorizontalAlignment.CENTER,
+                VerticalAlignment.CENTER,
+                true, true, false, 11, "Times New Roman");
+
+        CellStyle dataStyle = cellFormating(
+                workBook,
+                new byte[] {(byte) 255, (byte) 255, (byte) 255},
+                HorizontalAlignment.LEFT,
+                VerticalAlignment.CENTER,
+                true, false, false, 9, "Times New Roman");
+
+        if (privateList != null) {
+            writeExportSheet(workBook, "Private Land",
+                    getPrivateColumns(), privateList,
+                    headerStyle, dataStyle);
+        }
+
+        if (treesList != null) {
+            writeExportSheet(workBook, "Private Land Trees",
+                    getTreesColumns(), treesList,
+                    headerStyle, dataStyle);
+        }
+
+        if (govList != null) {
+            writeExportSheet(workBook, "Government Land",
+                    getGovColumns(), govList,
+                    headerStyle, dataStyle);
+        }
+
+        if (forestList != null) {
+            writeExportSheet(workBook, "Forest Land",
+                    getForestColumns(), forestList,
+                    headerStyle, dataStyle);
+        }
+
+        String fileName = "Land_Acquisition_"
+                + new SimpleDateFormat("yyyy-MM-dd-HHmmss")
+                        .format(new Date()) + ".xlsx";
+
+        response.setContentType(
+                "application/vnd.openxmlformats-officedocument"
+                + ".spreadsheetml.sheet");
+
+        response.setHeader(
+                "Content-Disposition",
+                "attachment; filename=\"" + fileName + "\"");
+
+        workBook.write(response.getOutputStream());
+        response.getOutputStream().flush();
+
+    } catch (Exception e) {
+        logger.error("exportLandAcquisition1() failed", e);
+
+        try {
+            if (!response.isCommitted()) {
+                response.reset();
+                response.sendError(
+                        HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                        "Failed to export land acquisition data.");
+            }
+        } catch (IOException ignored) {
+            logger.error("Unable to send export error response", ignored);
+        }
+    } finally {
+        if (workBook != null) {
+            try {
+                workBook.close();
+            } catch (IOException e) {
+                logger.error("Unable to close export workbook", e);
+            }
+        }
+    }
+}
 
 	private boolean isEmptyList(List<?> l) {
 		return l == null || l.isEmpty();
@@ -8293,6 +8741,7 @@ public class LandAquisitionController {
 				+ (obj.getProject_name() == null ? "" : obj.getProject_name()));
 		m.put("Survey Number", LandAcquisition::getSurvey_number);
 		m.put("Special Feature", LandAcquisition::getSpecial_feature);
+		m.put("Category", LandAcquisition::getCategory);
 		m.put("Sub-Category", LandAcquisition::getSub_category);
 		m.put("Section", LandAcquisition::getSection);
 		m.put("District", LandAcquisition::getDistrict);
@@ -8397,6 +8846,8 @@ public class LandAquisitionController {
 		m.put("Consent from Owner (date)", LandAcquisition::getCo_valuation_date);
 		m.put("Legal Search Report (date)", LandAcquisition::getLg_valuation_date);
 		m.put("Registration (date)", LandAcquisition::getRt_valuation_date);
+		m.put("Total Unit Rate of Trees", LandAcquisition::getTotal_unit_rate_of_trees);
+		m.put("Total Trees Compensation", LandAcquisition::getTotal_trees_compensation);
 		return m;
 	}
 
@@ -8423,6 +8874,7 @@ public class LandAquisitionController {
 				+ (obj.getProject_name() == null ? "" : obj.getProject_name()));
 		m.put("Survey Number", LandAcquisition::getSurvey_number);
 		m.put("Special Feature", LandAcquisition::getSpecial_feature);
+		m.put("Category", LandAcquisition::getCategory);
 		m.put("Sub-Category", LandAcquisition::getSub_category);
 		m.put("Section", LandAcquisition::getSection);
 		m.put("District", LandAcquisition::getDistrict);
@@ -8459,6 +8911,7 @@ public class LandAquisitionController {
 				+ (obj.getProject_name() == null ? "" : obj.getProject_name()));
 		m.put("Survey Number", LandAcquisition::getSurvey_number);
 		m.put("Special Feature", LandAcquisition::getSpecial_feature);
+		m.put("Category", LandAcquisition::getCategory);
 		m.put("Sub-Category", LandAcquisition::getSub_category);
 		m.put("Section", LandAcquisition::getSection);
 		m.put("District", LandAcquisition::getDistrict);
@@ -8486,14 +8939,32 @@ public class LandAquisitionController {
 		m.put("Regional Office Submission", LandAcquisition::getROB_date);
 		m.put("Regional Office Approval", LandAcquisition::getRO_date);
 		m.put("Valuation by CFO", LandAcquisition::getCFO_valuation_date);
-		m.put("Valuation Amount", LandAcquisition::getValuation_amount_forest);
-		m.put("Verification", LandAcquisition::getVerification_date);
-		m.put("Clearance", LandAcquisition::getClearance_date);
-		m.put("Payment Date", LandAcquisition::getPayment_date_forest);
-		m.put("Payment Amount", LandAcquisition::getPayment_amount_forest);
-		m.put("Possession", LandAcquisition::getPossession_date_forest);
-		return m;
-	}
+		m.put("Valuation Amount",
+		        LandAcquisition::getValuation_amount_forest);
+		
+		m.put("Verification",
+		        LandAcquisition::getVerification_date);
+		
+		m.put("Demanded Amount",
+		        LandAcquisition::getDemanded_amount_forest);
+		
+		m.put("Clearance",
+		        LandAcquisition::getClearance_date);
+		
+		m.put("Payment Approval",
+		        LandAcquisition::getPayment_approval);
+		
+		m.put("Payment Date",
+		        LandAcquisition::getPayment_date_forest);
+		
+		m.put("Payment Amount",
+		        LandAcquisition::getPayment_amount_forest);
+		
+		m.put("Possession",
+		    LandAcquisition::getPossession_date_forest);
+		
+			return m;
+		}
 
 	// ==================== generic sheet writer (unchanged from reference)
 	// ====================
