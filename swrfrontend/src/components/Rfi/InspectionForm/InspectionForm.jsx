@@ -214,7 +214,8 @@ export default function InspectionForm() {
         Area: [],
         Volume: [],
         Weight: [],
-        Number: []
+        Number: [],
+        Percent: []
     });
 
 
@@ -225,6 +226,7 @@ export default function InspectionForm() {
         Volume: ["cm\u00B3", "m\u00B3", "km\u00B3", "ft\u00B3"],
         Weight: ["kg", "g", "ton"],
         Number: ["Nos"],
+        Percent: ["%"],
     };
 
 
@@ -711,9 +713,9 @@ export default function InspectionForm() {
                             ),
 
                         units:
-                            String(
-                                units
-                            ),
+                            String(measurementType).toLowerCase() === "percent"
+                                ? "%"
+                                : String(units),
 
                         L:
                             L,
@@ -1551,7 +1553,9 @@ export default function InspectionForm() {
                                 m.measurementType ?? "",
 
                             units:
-                                m.units ?? "",
+                                String(m.measurementType ?? "").toLowerCase() === "percent"
+                                    ? "%"
+                                    : (m.units ?? ""),
 
                             L:
                                 m.l ?? "",
@@ -2406,9 +2410,16 @@ export default function InspectionForm() {
                     No: "",
                     total: "",
                     weight: "",
-                    units: ""
+                    units: value === "Percent" ? "%" : ""
                 };
 
+                return updated;
+            }
+
+            // Percent measurements use a manually entered Total Qty.
+            // Do not overwrite it with the standard quantity calculation.
+            if (updated[index].type === "Percent") {
+                updated[index].units = "%";
                 return updated;
             }
 
@@ -2514,11 +2525,13 @@ export default function InspectionForm() {
             // that the table already expects.
             // ========================================================
 
-            const normalizedEnclosures =
-                freshEnclosures.map((enclosure) => {
+			const normalizedEnclosures =
+			    freshEnclosures.map((enclosure) => {
 
-                    const uniqueKey =
-                        `${enclosure.rfiDescriptionId}-${enclosure.enclosureId}`;
+			        // Keep the exact same key format used by initial enclosure loading,
+			        // checklist state seeding, checklist submission, and validation.
+			        const uniqueKey =
+			            `${enclosure.enclosureId}_${enclosure.rfiDescriptionId}`;
 
                     return {
                         ...enclosure,
@@ -3502,6 +3515,12 @@ export default function InspectionForm() {
                             isValidNumber(m.weight)
                         );
 
+                    case "Percent":
+                        return (
+                            m.units === "%" &&
+                            isValidNumber(m.total)
+                        );
+
                     default:
 
                         return false;
@@ -3602,6 +3621,12 @@ export default function InspectionForm() {
                     return (
                         hasUnit &&
                         isValidNumber(m.weight)
+                    );
+
+                case "Percent":
+                    return (
+                        m.units === "%" &&
+                        isValidNumber(m.total)
                     );
 
                 default:
@@ -9582,10 +9607,12 @@ export default function InspectionForm() {
                                                 measurements.map((row, index) => {
 
                                                     const unitsOptions = row.type
-                                                        ? [
-                                                            ...(baseUnits[row.type] || []),
-                                                            ...(customUnits[row.type] || [])
-                                                        ]
+                                                        ? row.type === "Percent"
+                                                            ? ["%"]
+                                                            : [
+                                                                ...(baseUnits[row.type] || []),
+                                                                ...(customUnits[row.type] || [])
+                                                            ]
                                                         : [];
 
                                                     return (
@@ -9600,7 +9627,7 @@ export default function InspectionForm() {
                                                                     type="text"
                                                                     className="measurement-input"
                                                                     value={
-                                                                        row.activityName || ""
+                                                                        row.activityName || "N/A"
                                                                     }
                                                                     readOnly
                                                                 />
@@ -9648,6 +9675,10 @@ export default function InspectionForm() {
 
                                                                     <option value="Weight">
                                                                         Weight
+                                                                    </option>
+
+                                                                    <option value="Percent">
+                                                                        Percent
                                                                     </option>
 
                                                                 </select>
@@ -9709,6 +9740,7 @@ export default function InspectionForm() {
                                                                     disabled={
                                                                         isEngineer ||
                                                                         !row.type ||
+                                                                        row.type === "Percent" ||
                                                                         getDisabled()
                                                                     }
                                                                 >
@@ -9728,9 +9760,11 @@ export default function InspectionForm() {
                                                                         )
                                                                     )}
 
-                                                                    <option value="custom">
-                                                                        + Add Custom Unit
-                                                                    </option>
+                                                                    {row.type !== "Percent" && (
+                                                                        <option value="custom">
+                                                                            + Add Custom Unit
+                                                                        </option>
+                                                                    )}
 
                                                                 </select>
                                                             </td>
@@ -9757,7 +9791,8 @@ export default function InspectionForm() {
                                                                         isEngineer ||
                                                                         getDisabled() ||
                                                                         row.type === "Number" ||
-                                                                        row.type === "Weight"
+                                                                        row.type === "Weight" ||
+                                                                        row.type === "Percent"
                                                                     }
                                                                 />
                                                             </td>
@@ -9785,7 +9820,8 @@ export default function InspectionForm() {
                                                                         getDisabled() ||
                                                                         row.type === "Length" ||
                                                                         row.type === "Number" ||
-                                                                        row.type === "Weight"
+                                                                        row.type === "Weight" ||
+                                                                        row.type === "Percent"
                                                                     }
                                                                 />
                                                             </td>
@@ -9814,7 +9850,8 @@ export default function InspectionForm() {
                                                                         row.type === "Area" ||
                                                                         row.type === "Length" ||
                                                                         row.type === "Number" ||
-                                                                        row.type === "Weight"
+                                                                        row.type === "Weight" ||
+                                                                        row.type === "Percent"
                                                                     }
                                                                 />
                                                             </td>
@@ -9840,7 +9877,8 @@ export default function InspectionForm() {
                                                                     disabled={
                                                                         isEngineer ||
                                                                         getDisabled() ||
-                                                                        row.type !== "Weight"
+                                                                        row.type !== "Weight" ||
+                                                                        row.type === "Percent"
                                                                     }
                                                                 />
                                                             </td>
@@ -9865,7 +9903,8 @@ export default function InspectionForm() {
                                                                     }
                                                                     disabled={
                                                                         isEngineer ||
-                                                                        getDisabled()
+                                                                        getDisabled() ||
+                                                                        row.type === "Percent"
                                                                     }
                                                                 />
                                                             </td>
@@ -9877,11 +9916,23 @@ export default function InspectionForm() {
                                                             <td>
                                                                 <input
                                                                     type="number"
-                                                                    className="measurement-input readonly-input"
+                                                                    className={`measurement-input ${row.type !== "Percent" ? "readonly-input" : ""}`}
                                                                     value={
                                                                         row.total ?? ""
                                                                     }
-                                                                    readOnly
+                                                                    onChange={(e) =>
+                                                                        handleMeasurementChange(
+                                                                            index,
+                                                                            "total",
+                                                                            e.target.value
+                                                                        )
+                                                                    }
+                                                                    readOnly={row.type !== "Percent"}
+                                                                    disabled={
+                                                                        isEngineer ||
+                                                                        getDisabled() ||
+                                                                        row.type !== "Percent"
+                                                                    }
                                                                 />
                                                             </td>
 

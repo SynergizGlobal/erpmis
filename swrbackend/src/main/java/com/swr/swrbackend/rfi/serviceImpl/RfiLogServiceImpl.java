@@ -200,6 +200,11 @@ public class RfiLogServiceImpl implements RfiLogService {
         // NORMALIZE FILTERS
 
         // ============================
+        
+        
+        
+		Long rfiId = request.getRfiId() != null && request.getRfiId() > 0 ? request.getRfiId() : null;
+		
         String projectId =
                 request.getProjectId() != null
                         && !request.getProjectId().trim().isEmpty()
@@ -279,7 +284,8 @@ public class RfiLogServiceImpl implements RfiLogService {
                 materialId,
                 rfiCategory,
                 qualityOrSafetyId,
-                filterStatus
+                filterStatus,
+                rfiId
         );
     }
 
@@ -307,7 +313,8 @@ public class RfiLogServiceImpl implements RfiLogService {
                 request.getItemId(),
                 request.getMaterialId(),
                 request.getQualityOrSafetyId(),
-                filterStatus
+                filterStatus,
+                request.getRfiId()
         );
     }
 
@@ -337,7 +344,8 @@ public class RfiLogServiceImpl implements RfiLogService {
                 request.getItemId(),
                 request.getMaterialId(),
                 request.getQualityOrSafetyId(),
-                filterStatus
+                filterStatus,
+                request.getRfiId()
         );
     }
 
@@ -367,7 +375,8 @@ public class RfiLogServiceImpl implements RfiLogService {
                 request.getItemId(),
                 request.getMaterialId(),
                 request.getQualityOrSafetyId(),
-                filterStatus
+                filterStatus,
+                request.getRfiId()
         );
     }
 
@@ -397,7 +406,8 @@ public class RfiLogServiceImpl implements RfiLogService {
                 request.getItemId(),
                 request.getMaterialId(),
                 request.getQualityOrSafetyId(),
-                filterStatus
+                filterStatus,
+                request.getRfiId()
         );
     }
 
@@ -427,7 +437,8 @@ public class RfiLogServiceImpl implements RfiLogService {
                 request.getItemId(),
                 request.getMaterialId(),
                 request.getQualityOrSafetyId(),
-                filterStatus
+                filterStatus,
+                request.getRfiId()
         );
     }
 
@@ -457,7 +468,8 @@ public class RfiLogServiceImpl implements RfiLogService {
                 request.getItemId(),
                 rfiCategory,
                 request.getQualityOrSafetyId(),
-                filterStatus
+                filterStatus,
+                request.getRfiId()
         );
     }
 
@@ -487,7 +499,8 @@ public class RfiLogServiceImpl implements RfiLogService {
                 request.getMaterialId(),
                 rfiCategory,
                 request.getQualityOrSafetyId(),
-                filterStatus
+                filterStatus,
+                request.getRfiId()
         );
     }
 
@@ -517,7 +530,8 @@ public class RfiLogServiceImpl implements RfiLogService {
                 request.getItemId(),
                 request.getMaterialId(),
                 rfiCategory,
-                filterStatus
+                filterStatus,
+                request.getRfiId()
         );
     }
 

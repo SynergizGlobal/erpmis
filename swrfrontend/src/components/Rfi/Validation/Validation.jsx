@@ -6,9 +6,8 @@ import autoTable from 'jspdf-autotable';
 import "jspdf-autotable";
 import styles from './Validation.css';
 import Select from "react-select";
-
+import { useParams } from "react-router-dom";
 import { API_BASE_URL } from "../../../config";
-
 import viewIcon from "../../../assets/images/rfi/view.png";
 import downloadIcon from "../../../assets/images/rfi/download-arrow.png"
 import swrLogo from "../../../assets/images/rfi/swrlogo.png";
@@ -20,6 +19,8 @@ export default function Validation() {
     const [selectedInspection, setSelectedInspection] = useState(null);
 
     const [message, setMessage] = useState('');
+
+	const { id } = useParams();
 
 
     const [editModeList, setEditModeList] = useState([]);
@@ -62,6 +63,7 @@ export default function Validation() {
 
     const buildFilterPayload = (filters = formState) => {
         return {
+			rfiId: id ? Number(id) : null,
             projectId: filters.projectId || "",
             contractId: filters.contractId || "",
             rfiCategory: filters.rfiCategory || ""

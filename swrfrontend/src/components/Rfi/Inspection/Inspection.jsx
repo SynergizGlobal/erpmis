@@ -9,6 +9,8 @@ import Select from "react-select";
 import { PDFDocument } from "pdf-lib"
 import { jsPDF } from "jspdf";
 import { API_BASE_URL } from "../../../config";
+import { useParams } from "react-router-dom";
+
 
 
 
@@ -58,6 +60,7 @@ const Inspection = () => {
 	const [isFetchingEngineers, setIsFetchingEngineers] = useState(false);
 
 
+	const { id } = useParams();
 
 	
 	
@@ -632,48 +635,44 @@ const handleNoRfiBulkSubmission = async () => {
 	
 	
 	
-	const buildFilterPayload = (filters, statusFilter = dashboardFilterStatus) => {
-
-	    return {
-	        rfiCategory:
-	            filters.rfiCategory || null,
-
-	        projectId:
-	            filters.projectId || null,
-
-	        contractId:
-	            filters.contractId || null,
-
-	        structureType:
-	            filters.structureType || null,
-
-	        structureId:
-	            filters.structureId !== "" &&
-	            filters.structureId !== null &&
-	            filters.structureId !== undefined
-	                ? Number(filters.structureId)
-	                : null,
-
-	        itemId:
-	            filters.itemId !== "" &&
-	            filters.itemId !== null &&
-	            filters.itemId !== undefined
-	                ? Number(filters.itemId)
-	                : null,
-
-	        materialId:
-	            filters.materialId || null,
-
-	        qualityOrSafetyId:
-	            filters.qualityOrSafetyId !== "" &&
-	            filters.qualityOrSafetyId !== null &&
-	            filters.qualityOrSafetyId !== undefined
-	                ? Number(filters.qualityOrSafetyId)
-	                : null,
-					
-			filterStatus: statusFilter
-	    };
-	};
+		const buildFilterPayload = (
+		    filters,
+		    statusFilter = dashboardFilterStatus
+		) => {
+		    return {
+		        rfiId: id ? Number(id) : null,
+		
+		        rfiCategory: filters.rfiCategory || null,
+		        projectId: filters.projectId || null,
+		        contractId: filters.contractId || null,
+		        structureType: filters.structureType || null,
+		
+		        structureId:
+		            filters.structureId !== "" &&
+		            filters.structureId !== null &&
+		            filters.structureId !== undefined
+		                ? Number(filters.structureId)
+		                : null,
+		
+		        itemId:
+		            filters.itemId !== "" &&
+		            filters.itemId !== null &&
+		            filters.itemId !== undefined
+		                ? Number(filters.itemId)
+		                : null,
+		
+		        materialId: filters.materialId || null,
+		
+		        qualityOrSafetyId:
+		            filters.qualityOrSafetyId !== "" &&
+		            filters.qualityOrSafetyId !== null &&
+		            filters.qualityOrSafetyId !== undefined
+		                ? Number(filters.qualityOrSafetyId)
+		                : null,
+		
+		        filterStatus: statusFilter
+		    };
+		};
 	
 	
 	const loadRfiCategories = async (filters = formState) => {
@@ -1148,7 +1147,7 @@ const handleNoRfiBulkSubmission = async () => {
 
 	    initializeData();
 
-	}, []);
+	}, [id]);
 	
 	
 	

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom'; // Add this import
 import styles from './Login.module.css';
 import { API_BASE_URL } from "../../config";
+import { enableBrowserNotifications, syncBrowserTokenIfAlreadyGranted } from "../../firebaseWebPush";
 
 import logo from "../../assets/images/swr-logo.png";
 
@@ -34,6 +35,9 @@ export default function Login() {
 
   const [errorMessage, setErrorMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showNotificationPrompt, setShowNotificationPrompt] = useState(false);
+  const [notificationBusy, setNotificationBusy] = useState(false);
+  const [notificationMessage, setNotificationMessage] = useState("");
 
    useEffect(() => {
 
@@ -112,7 +116,19 @@ export default function Login() {
 		localStorage.setItem("departmentFk", data.departmentFk);
         
 
-        window.location.href = "/swrpmis/home";
+        // If permission is already granted, refresh/register the token silently.
+        // Otherwise show an opt-in screen; permission is requested only when
+        // the user explicitly clicks "Enable notifications".
+        if ("Notification" in window && Notification.permission === "granted") {
+          try {
+            await syncBrowserTokenIfAlreadyGranted();
+          } catch (pushError) {
+            console.warn("Browser push token registration failed:", pushError);
+          }
+          window.location.href = "/swrpmis/home";
+        } else {
+          setShowNotificationPrompt(true);
+        }
     }
     catch(error){
       console.error("Login error:", error);
@@ -123,11 +139,89 @@ export default function Login() {
     }
   };
 
+  const handleEnableNotifications = async () => {
+      console.log("[FCM] 1. Enable button clicked");
+
+      setNotificationBusy(true);
+      setNotificationMessage("");
+
+      try {
+          console.log("[FCM] 2. Calling enableBrowserNotifications()");
+
+          const result = await enableBrowserNotifications();
+
+          console.log("[FCM] 3. enableBrowserNotifications returned:", result);
+
+          if (result.enabled) {
+              console.log("[FCM] 4. Notifications enabled; redirecting");
+              window.location.href = "/swrpmis/home";
+              return;
+          }
+
+          setNotificationMessage(
+              "Notification permission was not granted. You can continue without browser notifications."
+          );
+      } catch (error) {
+          console.error("[FCM] Enable notifications failed:", error);
+
+          setNotificationMessage(
+              error?.message ||
+              "Could not enable browser notifications. You can continue without them."
+          );
+      } finally {
+          console.log("[FCM] 5. Finished notification handler");
+          setNotificationBusy(false);
+      }
+  };
+
+  const handleContinueWithoutNotifications = () => {
+    window.location.href = "/swrpmis/home";
+  };
+
   // Add this function to handle forgot password click
   const handleForgotPassword = (e) => {
     e.preventDefault();
     navigate('/forgot-password'); // Navigate to forgot password page
   };
+
+  if (showNotificationPrompt) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.mainCard}>
+          <div className={styles.loginSection}>
+            <div className={styles.logoCircle}>
+              <img src={logo} alt="logo" />
+            </div>
+            <h2>South Western Railways</h2>
+            <h3>Enable Notifications</h3>
+            <p>Would you like to receive browser notifications for SWRPMIS updates?</p>
+            <button
+              type="button"
+              className={styles.loginBtn}
+              onClick={handleEnableNotifications}
+              disabled={notificationBusy}
+            >
+              {notificationBusy ? "Enabling..." : "Enable notifications"}
+            </button>
+            {notificationMessage && (
+              <div className={styles.error} role="status">
+                {notificationMessage}
+              </div>
+            )}
+            <button
+              type="button"
+              className={styles.loginBtn}
+              onClick={handleContinueWithoutNotifications}
+              disabled={notificationBusy}
+              style={{ marginTop: "12px" }}
+            >
+              Continue without notifications
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     // <div className={styles.container}>

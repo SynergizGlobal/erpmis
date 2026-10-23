@@ -333,13 +333,20 @@ function App() {
 
                             <Route path="/rfi/quality-safety-list" element={<QualitySafetyRFIList />} />
 
-                            <Route path="/rfi/inspection" element={<Inspection />} />
-
+							<Route path="/rfi/inspection" element={<Inspection />} />
+							
+							<Route path="/rfi/inspection/:id" element={<Inspection />} />
+							
                             <Route path="/rfi/inspection-form" element={<InspectionForm />} />
 
                             <Route path="/rfi/validation" element={<Validation />} />
+							
+							<Route path="/rfi/validation/:id" element={<Validation />} />
+
 
                             <Route path="/rfi/log" element={<RfiLogList />} />
+							
+							<Route path="/rfi/log/:id" element={<RfiLogList />} />
 
                             <Route path="/rfi/log-details" element={<RfiLog />} />
 

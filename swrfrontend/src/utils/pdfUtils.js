@@ -386,7 +386,7 @@ export async function generateInspectionPdf(rfiData) {
     const conSubOn = rfiData.conSubmittedOn || "";
     const enggSubOn = rfiData.enggSubmittedOn || "";
     const raisedOn = rfiData.raisedOn || "";
-    const StructureType = rfiData.StructureType || "";
+    const StructureType = rfiData.structureType || "";
     const chainageFrom =
         rfiData?.chainageFrom || "";
 

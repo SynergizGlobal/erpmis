@@ -646,7 +646,7 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 	
 	
 
-	@Query(value = "SELECT r.id, r.status , i.inspection_status as ApprovalStatus FROM rfi_data r \r\n"
+	@Query(value = "SELECT r.id, r.status , i.inspection_status as ApprovalStatus, r.rfi_id AS rfiId FROM rfi_data r \r\n"
 			+ "left join rfi_inspection_details i \r\n" + "on r.id = i.rfi_id_fk and uploaded_by = 'Engg'\r\n"
 			+ "WHERE r.id = :id", nativeQuery = true)
 	Optional<RfiStatusProjection> findStatusById(@Param("id") Long id);
@@ -2573,6 +2573,10 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					            )
 					        )
 					    )
+					    AND (
+							    CAST(:rfiId AS BIGINT) IS NULL
+							    OR r.id = CAST(:rfiId AS BIGINT)
+							)
 			
 					ORDER BY r.created_at DESC
 			
@@ -2582,7 +2586,8 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					@Param("contractId") String contractId, @Param("structureId") Integer structureId,
 					@Param("structureType") String structureType, @Param("itemId") Integer itemId,
 					@Param("materialId") String materialId, @Param("rfiCategory") String rfiCategory,
-					@Param("qualityOrSafetyId") Integer qualityOrSafetyId, @Param("filterStatus") String filterStatus);
+					@Param("qualityOrSafetyId") Integer qualityOrSafetyId, @Param("filterStatus") String filterStatus,
+					@Param("rfiId") Long rfiId);
 			
 			// Inspection page All filters queries
 			// ============================================================
@@ -2693,6 +2698,10 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					                    )
 					                )
 					            )
+					            AND (
+									    CAST(:rfiId AS BIGINT) IS NULL
+									    OR r.id = CAST(:rfiId AS BIGINT)
+									)
 					        ORDER BY r.rfi_category::text
 					        """, nativeQuery = true)
 			List<String> getRfiFilterCategories(@Param("accessType") String accessType, @Param("userId") String userId,
@@ -2700,7 +2709,8 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					@Param("contractId") String contractId, @Param("structureId") Integer structureId,
 					@Param("structureType") String structureType, @Param("itemId") Integer itemId,
 					@Param("materialId") String materialId, @Param("qualityOrSafetyId") Integer qualityOrSafetyId,
-					@Param("filterStatus") String filterStatus);
+					@Param("filterStatus") String filterStatus,
+					@Param("rfiId") Long rfiId);
 			
 			// ============================================================
 			// PROJECT
@@ -2823,13 +2833,18 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					                    )
 					                )
 					            )
+					            AND (
+									    CAST(:rfiId AS BIGINT) IS NULL
+									    OR r.id = CAST(:rfiId AS BIGINT)
+									)
 					         ORDER BY p.project_name
 					         """, nativeQuery = true)
 			List<ProjectFilterDto> getRfiFilterProjects(@Param("accessType") String accessType, @Param("userId") String userId,
 					@Param("contracts") List<String> contracts, @Param("rfiCategory") String rfiCategory,
 					@Param("contractId") String contractId, @Param("itemId") Integer itemId, @Param("materialId") String materialId,
 					@Param("structureType") String structureType, @Param("structureId") Integer structureId,
-					@Param("qualityOrSafetyId") Integer qualityOrSafetyId, @Param("filterStatus") String filterStatus);
+					@Param("qualityOrSafetyId") Integer qualityOrSafetyId, @Param("filterStatus") String filterStatus,
+					@Param("rfiId") Long rfiId);
 			
 			// ============================================================
 			// CONTRACT
@@ -2952,13 +2967,18 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					                    )
 					                )
 					            )
+					            AND (
+									    CAST(:rfiId AS BIGINT) IS NULL
+									    OR r.id = CAST(:rfiId AS BIGINT)
+									)
 					        ORDER BY c.contract_name
 					        """, nativeQuery = true)
 			List<ContractFilterDto> getRfiFilterContracts(@Param("accessType") String accessType, @Param("userId") String userId,
 					@Param("contracts") List<String> contracts, @Param("rfiCategory") String rfiCategory,
 					@Param("projectId") String projectId, @Param("itemId") Integer itemId, @Param("materialId") String materialId,
 					@Param("structureType") String structureType, @Param("structureId") Integer structureId,
-					@Param("qualityOrSafetyId") Integer qualityOrSafetyId, @Param("filterStatus") String filterStatus);
+					@Param("qualityOrSafetyId") Integer qualityOrSafetyId, @Param("filterStatus") String filterStatus,
+					@Param("rfiId") Long rfiId);
 			
 			// ============================================================
 			// STRUCTURE TYPE
@@ -3064,7 +3084,8 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					@Param("userId") String userId, @Param("contracts") List<String> contracts,
 					@Param("rfiCategory") String rfiCategory, @Param("projectId") String projectId,
 					@Param("contractId") String contractId, @Param("structureId") Integer structureId,
-					@Param("qualityOrSafetyId") Integer qualityOrSafetyId, @Param("filterStatus") String filterStatus);
+					@Param("qualityOrSafetyId") Integer qualityOrSafetyId, @Param("filterStatus") String filterStatus,
+					@Param("rfiId") Long rfiId);
 			
 			// ============================================================
 			// STRUCTURE
@@ -3168,13 +3189,18 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					                    )
 					                )
 					            )
+					            AND (
+									    CAST(:rfiId AS BIGINT) IS NULL
+									    OR r.id = CAST(:rfiId AS BIGINT)
+									)
 					        ORDER BY s.structure
 					        """, nativeQuery = true)
 			List<StructureFilterDto> getRfiFilterStructures(@Param("accessType") String accessType, @Param("userId") String userId,
 					@Param("contracts") List<String> contracts, @Param("rfiCategory") String rfiCategory,
 					@Param("projectId") String projectId, @Param("contractId") String contractId,
 					@Param("structureType") String structureType, @Param("qualityOrSafetyId") Integer qualityOrSafetyId,
-					@Param("filterStatus") String filterStatus);
+					@Param("filterStatus") String filterStatus,
+					@Param("rfiId") Long rfiId);
 			
 			@Query(value = """
 					            SELECT DISTINCT
@@ -3265,12 +3291,17 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					                    )
 					                )
 					            )
+					            AND (
+									    CAST(:rfiId AS BIGINT) IS NULL
+									    OR r.id = CAST(:rfiId AS BIGINT)
+									)
 					            ORDER BY itemName
 					            """, nativeQuery = true)
 			List<ItemFilterDto> getRfiFilterItems(@Param("accessType") String accessType, @Param("userId") String userId,
 					@Param("contracts") List<String> contracts, @Param("rfiCategory") String rfiCategory,
 					@Param("projectId") String projectId, @Param("contractId") String contractId,
-					@Param("materialId") String materialId, @Param("filterStatus") String filterStatus);
+					@Param("materialId") String materialId, @Param("filterStatus") String filterStatus,
+					@Param("rfiId") Long rfiId);
 			
 			@Query(value = """
 					            SELECT DISTINCT
@@ -3365,12 +3396,17 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					                    )
 					                )
 					            )
+					            AND (
+									    CAST(:rfiId AS BIGINT) IS NULL
+									    OR r.id = CAST(:rfiId AS BIGINT)
+									)
 					            ORDER BY isc.sub_category
 					            """, nativeQuery = true)
 			List<MaterialFilterDto> getRfiFilterMaterials(@Param("accessType") String accessType, @Param("userId") String userId,
 					@Param("contracts") List<String> contracts, @Param("rfiCategory") String rfiCategory,
 					@Param("projectId") String projectId, @Param("contractId") String contractId, @Param("itemId") Integer itemId,
-					@Param("filterStatus") String filterStatus);
+					@Param("filterStatus") String filterStatus,
+					@Param("rfiId") Long rfiId);
 			
 			@Query(value = """
 					            SELECT DISTINCT
@@ -3481,13 +3517,18 @@ List<RfiListDTO> findContractorRfisByResponsibleContracts( @Param("contracts") L
 					                    )
 					                )
 					            )
+					            AND (
+									    CAST(:rfiId AS BIGINT) IS NULL
+									    OR r.id = CAST(:rfiId AS BIGINT)
+									)
 					            ORDER BY description
 					            """, nativeQuery = true)
 			List<QualitySafetyFilterDto> getRfiFilterQualitySafety(@Param("accessType") String accessType,
 					@Param("userId") String userId, @Param("contracts") List<String> contracts,
 					@Param("projectId") String projectId, @Param("contractId") String contractId,
 					@Param("structureType") String structureType, @Param("structureId") Integer structureId,
-					@Param("rfiCategory") String rfiCategory, @Param("filterStatus") String filterStatus);		
+					@Param("rfiCategory") String rfiCategory, @Param("filterStatus") String filterStatus,
+					@Param("rfiId") Long rfiId);		
     
     
 					
@@ -4144,43 +4185,48 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
                  * ==========================
                  */
                 AND (
-CAST(:filterStatus AS TEXT) IS NULL
-OR CAST(:filterStatus AS TEXT) = ''
-OR (
-    'APPROVED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND ie.inspection_status = 'Accepted'
-    AND (rv.action IS NULL OR rv.action = 'APPROVED')
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'REJECTED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND (
-        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
-        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'CLOSED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    NOT (
-        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-    )
-    AND r.status = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-)
-)
+					CAST(:filterStatus AS TEXT) IS NULL
+					OR CAST(:filterStatus AS TEXT) = ''
+					OR (
+					    'APPROVED' = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					    AND ie.inspection_status = 'Accepted'
+					    AND (rv.action IS NULL OR rv.action = 'APPROVED')
+					    AND r.status = 'INSPECTION_DONE'
+					)
+					OR (
+					    'REJECTED' = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					    AND (
+					        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
+					        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
+					    )
+					    AND r.status = 'INSPECTION_DONE'
+					)
+					OR (
+					    'CLOSED' = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					    AND r.status = 'INSPECTION_DONE'
+					)
+					OR (
+					    NOT (
+					        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+					        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+					        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+					    )
+					    AND r.status = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					)
+					)
+					
+					AND (
+					    CAST(:rfiId AS BIGINT) IS NULL
+					    OR r.id = CAST(:rfiId AS BIGINT)
+					)
         GROUP BY r.id
         ORDER BY MAX(r.created_at) DESC
         """, nativeQuery = true)
@@ -4208,7 +4254,8 @@ OR (
             @Param("qualityOrSafetyId")
             Integer qualityOrSafetyId,
             @Param("filterStatus")
-            String filterStatus
+            String filterStatus,
+            @Param("rfiId") Long rfiId
     );
 
 // ============================================================
@@ -4382,70 +4429,75 @@ OR (
                  * FILTER STATUS
                  * ==========================
                  */
-                AND (
-CAST(:filterStatus AS TEXT) IS NULL
-OR CAST(:filterStatus AS TEXT) = ''
-OR (
-    'APPROVED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND ie.inspection_status = 'Accepted'
-    AND (rv.action IS NULL OR rv.action = 'APPROVED')
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'REJECTED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND (
-        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
-        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'CLOSED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    NOT (
-        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-    )
-    AND r.status = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-)
-)
-    ORDER BY r.rfi_category::text
-    """, nativeQuery = true)
-List<RfiCategoryFilterDto> getRfiLogCategories(
-        @Param("accessType")
-        String accessType,
-        @Param("userId")
-        String userId,
-        @Param("contracts")
-        List<String> contracts,
-        @Param("projectId")
-        String projectId,
-        @Param("contractId")
-        String contractId,
-        @Param("structureType")
-        String structureType,
-        @Param("structureId")
-        Integer structureId,
-        @Param("itemId")
-        Integer itemId,
-        @Param("materialId")
-        String materialId,
-        @Param("qualityOrSafetyId")
-        Integer qualityOrSafetyId,
-        @Param("filterStatus")
-        String filterStatus
-);
+					                AND (
+					CAST(:filterStatus AS TEXT) IS NULL
+					OR CAST(:filterStatus AS TEXT) = ''
+					OR (
+					    'APPROVED' = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					    AND ie.inspection_status = 'Accepted'
+					    AND (rv.action IS NULL OR rv.action = 'APPROVED')
+					    AND r.status = 'INSPECTION_DONE'
+					)
+					OR (
+					    'REJECTED' = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					    AND (
+					        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
+					        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
+					    )
+					    AND r.status = 'INSPECTION_DONE'
+					)
+					OR (
+					    'CLOSED' = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					    AND r.status = 'INSPECTION_DONE'
+					)
+					OR (
+					    NOT (
+					        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+					        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+					        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+					    )
+					    AND r.status = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					)
+					)
+					AND (
+					    CAST(:rfiId AS BIGINT) IS NULL
+					    OR r.id = CAST(:rfiId AS BIGINT)
+					)
+				    ORDER BY r.rfi_category::text
+				    """, nativeQuery = true)
+				List<RfiCategoryFilterDto> getRfiLogCategories(
+				        @Param("accessType")
+				        String accessType,
+				        @Param("userId")
+				        String userId,
+				        @Param("contracts")
+				        List<String> contracts,
+				        @Param("projectId")
+				        String projectId,
+				        @Param("contractId")
+				        String contractId,
+				        @Param("structureType")
+				        String structureType,
+				        @Param("structureId")
+				        Integer structureId,
+				        @Param("itemId")
+				        Integer itemId,
+				        @Param("materialId")
+				        String materialId,
+				        @Param("qualityOrSafetyId")
+				        Integer qualityOrSafetyId,
+				        @Param("filterStatus")
+				        String filterStatus,
+				        @Param("rfiId") Long rfiId
+				);
 
 // ============================================================
 // PROJECT FILTER
@@ -4616,1514 +4668,1550 @@ List<RfiCategoryFilterDto> getRfiLogCategories(
                  * ==========================
                  */
                 AND (
-CAST(:filterStatus AS TEXT) IS NULL
-OR CAST(:filterStatus AS TEXT) = ''
-OR (
-    'APPROVED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND ie.inspection_status = 'Accepted'
-    AND (rv.action IS NULL OR rv.action = 'APPROVED')
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'REJECTED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND (
-        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
-        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'CLOSED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    NOT (
-        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-    )
-    AND r.status = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-)
-)
-    ORDER BY p.project_name
-    """, nativeQuery = true)
-List<ProjectFilterDto> getRfiLogProjects(
-        @Param("accessType")
-        String accessType,
-        @Param("userId")
-        String userId,
-        @Param("contracts")
-        List<String> contracts,
-        @Param("contractId")
-        String contractId,
-        @Param("rfiCategory")
-        String rfiCategory,
-        @Param("structureType")
-        String structureType,
-        @Param("structureId")
-        Integer structureId,
-        @Param("itemId")
-        Integer itemId,
-        @Param("materialId")
-        String materialId,
-        @Param("qualityOrSafetyId")
-        Integer qualityOrSafetyId,
-        @Param("filterStatus")
-        String filterStatus
-);
+				CAST(:filterStatus AS TEXT) IS NULL
+				OR CAST(:filterStatus AS TEXT) = ''
+				OR (
+				    'APPROVED' = ANY(
+				        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+				    )
+				    AND ie.inspection_status = 'Accepted'
+				    AND (rv.action IS NULL OR rv.action = 'APPROVED')
+				    AND r.status = 'INSPECTION_DONE'
+				)
+				OR (
+				    'REJECTED' = ANY(
+				        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+				    )
+				    AND (
+				        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
+				        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
+				    )
+				    AND r.status = 'INSPECTION_DONE'
+				)
+				OR (
+				    'CLOSED' = ANY(
+				        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+				    )
+				    AND r.status = 'INSPECTION_DONE'
+				)
+				OR (
+				    NOT (
+				        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+				        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+				        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+				    )
+				    AND r.status = ANY(
+				        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+				    )
+				)
+				)
+				AND (
+				    CAST(:rfiId AS BIGINT) IS NULL
+				    OR r.id = CAST(:rfiId AS BIGINT)
+				)
+				    ORDER BY p.project_name
+				    """, nativeQuery = true)
+				List<ProjectFilterDto> getRfiLogProjects(
+				        @Param("accessType")
+				        String accessType,
+				        @Param("userId")
+				        String userId,
+				        @Param("contracts")
+				        List<String> contracts,
+				        @Param("contractId")
+				        String contractId,
+				        @Param("rfiCategory")
+				        String rfiCategory,
+				        @Param("structureType")
+				        String structureType,
+				        @Param("structureId")
+				        Integer structureId,
+				        @Param("itemId")
+				        Integer itemId,
+				        @Param("materialId")
+				        String materialId,
+				        @Param("qualityOrSafetyId")
+				        Integer qualityOrSafetyId,
+				        @Param("filterStatus")
+				        String filterStatus,
+				        @Param("rfiId") Long rfiId
+				);
 
-// ============================================================
-// CONTRACT FILTER
+		// ============================================================
+		// CONTRACT FILTER
+		
+		// ============================================================
+		
+		@Query(value = """
+		    SELECT DISTINCT
+		        c.contract_id AS contractId,
+		        c.contract_name AS contractName
+		    FROM rfi_data r
+		    LEFT JOIN LATERAL (
+		        SELECT
+		            d.inspection_status,
+		            d.ae_remarks
+		        FROM rfi_inspection_details d
+		        WHERE d.rfi_id_fk = r.id
+		          AND d.uploaded_by = 'Engg'
+		        ORDER BY d.id DESC
+		        LIMIT 1
+		    ) ie ON TRUE
+		    LEFT JOIN LATERAL (
+		        SELECT v.action, v.remarks
+		        FROM rfi_validation v
+		        WHERE v.rfi_id_fk = r.id
+		        ORDER BY v.id DESC
+		        LIMIT 1
+		    ) rv ON TRUE
+		    INNER JOIN contract c
+		        ON r.contract_id = c.contract_id
+		    WHERE
+		        c.contract_name IS NOT NULL
+		        AND c.contract_name <> ''
+		        /*
+		         * PROJECT
+		         */
+		        AND (
+		            NULLIF(CAST(:projectId AS TEXT), '') IS NULL
+		            OR r.project_id =
+		                NULLIF(CAST(:projectId AS TEXT), '')
+		        )
+		        /*
+		         * RFI CATEGORY
+		         */
+		        AND (
+		            NULLIF(CAST(:rfiCategory AS TEXT), '') IS NULL
+		            OR r.rfi_category::text =
+		                NULLIF(CAST(:rfiCategory AS TEXT), '')
+		        )
+		        /*
+		         * STRUCTURE TYPE
+		         */
+		        AND (
+		            NULLIF(CAST(:structureType AS TEXT), '') IS NULL
+		            OR r.structure_type =
+		                NULLIF(CAST(:structureType AS TEXT), '')
+		        )
+		        /*
+		         * STRUCTURE
+		         */
+		        AND (
+		            :structureId IS NULL
+		            OR r.structure_id = :structureId
+		        )
+		        /*
+		         * ITEM
+		         */
+		        AND (
+		            :itemId IS NULL
+		            OR r.item = :itemId
+		        )
+		        /*
+		         * MATERIAL
+		         */
+		        AND (
+		            NULLIF(CAST(:materialId AS TEXT), '') IS NULL
+		            OR NULLIF(
+		                CAST(:materialId AS TEXT),
+		                ''
+		            ) = ANY(
+		                string_to_array(
+		                    replace(
+		                        COALESCE(r.material, ''),
+		                        ' ',
+		                        ''
+		                    ),
+		                    ','
+		                )
+		            )
+		        )
+		        /*
+		         * QUALITY / SAFETY
+		         */
+		        AND (
+		            :qualityOrSafetyId IS NULL
+		            OR EXISTS (
+		                SELECT 1
+		                FROM unnest(
+		                    string_to_array(
+		                        replace(
+		                            COALESCE(
+		                                r.rfi_description,
+		                                ''
+		                            ),
+		                            ' ',
+		                            ''
+		                        ),
+		                        ','
+		                    )
+		                ) AS selected_description(description_id)
+		                WHERE selected_description.description_id =
+		                      CAST(:qualityOrSafetyId AS TEXT)
+		            )
+		        )
+		        /*
+		         * ROLE ACCESS
+		         */
+		        AND (
+		                :accessType = 'ADMIN'
+		                OR (
+		                    :accessType = 'DATA_ADMIN'
+		                    AND CAST(r.contract_id AS TEXT) IN (:contracts)
+		                )
+		                OR (
+		                    :accessType = 'PERMISSION'
+		                    AND EXISTS (
+		                        SELECT 1
+		                        FROM user_permissions up
+		                        WHERE up.user_id = :userId
+		                          AND UPPER(TRIM(up.module_name)) = 'RFI'
+		                          AND UPPER(TRIM(up.permission_type)) = UPPER(TRIM(r.rfi_category::text))
+		                          AND (
+		                              (
+		                                  up.can_create = TRUE
+		                                  AND (
+		                                      r.created_by_user_id = :userId
+		                                      OR LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
+		                                  )
+		                              )
+		                              OR (
+		                                  up.can_inspect = TRUE
+		                                  AND LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
+		                              )
+		                              OR (
+		                                  up.can_verify = TRUE
+		                                  AND :userId = ANY(
+		                                      string_to_array(
+		                                          REPLACE(COALESCE(r.assigned_person_userid, ''), ' ', ''),
+		                                          ','
+		                                      )
+		                                  )
+		                              )
+		                              OR (
+		                                  up.can_validate = TRUE
+		                                  AND r.dy_hod_user_id = :userId
+		                              )
+		                              OR (
+		                                up.can_view = TRUE
+		                                AND CAST(r.contract_id AS TEXT) IN (:contracts)
+		                            )
+		                          )
+		                    )
+		                )
+		            )
+		                        /*
+		                 * ==========================
+		                 * FILTER STATUS
+		                 * ==========================
+		                 */
+		                AND (
+							CAST(:filterStatus AS TEXT) IS NULL
+							OR CAST(:filterStatus AS TEXT) = ''
+							OR (
+							    'APPROVED' = ANY(
+							        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+							    )
+							    AND ie.inspection_status = 'Accepted'
+							    AND (rv.action IS NULL OR rv.action = 'APPROVED')
+							    AND r.status = 'INSPECTION_DONE'
+							)
+							OR (
+							    'REJECTED' = ANY(
+							        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+							    )
+							    AND (
+							        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
+							        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
+							    )
+							    AND r.status = 'INSPECTION_DONE'
+							)
+							OR (
+							    'CLOSED' = ANY(
+							        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+							    )
+							    AND r.status = 'INSPECTION_DONE'
+							)
+							OR (
+							    NOT (
+							        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+							        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+							        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+							    )
+							    AND r.status = ANY(
+							        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+							    )
+							)
+							)
+							
+							AND (
+								    CAST(:rfiId AS BIGINT) IS NULL
+								    OR r.id = CAST(:rfiId AS BIGINT)
+								)
+							    ORDER BY c.contract_name
+							    """, nativeQuery = true)
+							List<ContractFilterDto> getRfiLogContracts(
+							        @Param("accessType")
+							        String accessType,
+							        @Param("userId")
+							        String userId,
+							        @Param("contracts")
+							        List<String> contracts,
+							        @Param("projectId")
+							        String projectId,
+							        @Param("rfiCategory")
+							        String rfiCategory,
+							        @Param("structureType")
+							        String structureType,
+							        @Param("structureId")
+							        Integer structureId,
+							        @Param("itemId")
+							        Integer itemId,
+							        @Param("materialId")
+							        String materialId,
+							        @Param("qualityOrSafetyId")
+							        Integer qualityOrSafetyId,
+							        @Param("filterStatus")
+							        String filterStatus,
+							        @Param("rfiId") Long rfiId
+							);
 
-// ============================================================
-
-@Query(value = """
-    SELECT DISTINCT
-        c.contract_id AS contractId,
-        c.contract_name AS contractName
-    FROM rfi_data r
-    LEFT JOIN LATERAL (
-        SELECT
-            d.inspection_status,
-            d.ae_remarks
-        FROM rfi_inspection_details d
-        WHERE d.rfi_id_fk = r.id
-          AND d.uploaded_by = 'Engg'
-        ORDER BY d.id DESC
-        LIMIT 1
-    ) ie ON TRUE
-    LEFT JOIN LATERAL (
-        SELECT v.action, v.remarks
-        FROM rfi_validation v
-        WHERE v.rfi_id_fk = r.id
-        ORDER BY v.id DESC
-        LIMIT 1
-    ) rv ON TRUE
-    INNER JOIN contract c
-        ON r.contract_id = c.contract_id
-    WHERE
-        c.contract_name IS NOT NULL
-        AND c.contract_name <> ''
-        /*
-         * PROJECT
-         */
-        AND (
-            NULLIF(CAST(:projectId AS TEXT), '') IS NULL
-            OR r.project_id =
-                NULLIF(CAST(:projectId AS TEXT), '')
-        )
-        /*
-         * RFI CATEGORY
-         */
-        AND (
-            NULLIF(CAST(:rfiCategory AS TEXT), '') IS NULL
-            OR r.rfi_category::text =
-                NULLIF(CAST(:rfiCategory AS TEXT), '')
-        )
-        /*
-         * STRUCTURE TYPE
-         */
-        AND (
-            NULLIF(CAST(:structureType AS TEXT), '') IS NULL
-            OR r.structure_type =
-                NULLIF(CAST(:structureType AS TEXT), '')
-        )
-        /*
-         * STRUCTURE
-         */
-        AND (
-            :structureId IS NULL
-            OR r.structure_id = :structureId
-        )
-        /*
-         * ITEM
-         */
-        AND (
-            :itemId IS NULL
-            OR r.item = :itemId
-        )
-        /*
-         * MATERIAL
-         */
-        AND (
-            NULLIF(CAST(:materialId AS TEXT), '') IS NULL
-            OR NULLIF(
-                CAST(:materialId AS TEXT),
-                ''
-            ) = ANY(
-                string_to_array(
-                    replace(
-                        COALESCE(r.material, ''),
-                        ' ',
-                        ''
-                    ),
-                    ','
-                )
-            )
-        )
-        /*
-         * QUALITY / SAFETY
-         */
-        AND (
-            :qualityOrSafetyId IS NULL
-            OR EXISTS (
-                SELECT 1
-                FROM unnest(
-                    string_to_array(
-                        replace(
-                            COALESCE(
-                                r.rfi_description,
-                                ''
-                            ),
-                            ' ',
-                            ''
-                        ),
-                        ','
-                    )
-                ) AS selected_description(description_id)
-                WHERE selected_description.description_id =
-                      CAST(:qualityOrSafetyId AS TEXT)
-            )
-        )
-        /*
-         * ROLE ACCESS
-         */
-        AND (
-                :accessType = 'ADMIN'
-                OR (
-                    :accessType = 'DATA_ADMIN'
-                    AND CAST(r.contract_id AS TEXT) IN (:contracts)
-                )
-                OR (
-                    :accessType = 'PERMISSION'
-                    AND EXISTS (
-                        SELECT 1
-                        FROM user_permissions up
-                        WHERE up.user_id = :userId
-                          AND UPPER(TRIM(up.module_name)) = 'RFI'
-                          AND UPPER(TRIM(up.permission_type)) = UPPER(TRIM(r.rfi_category::text))
-                          AND (
-                              (
-                                  up.can_create = TRUE
-                                  AND (
-                                      r.created_by_user_id = :userId
-                                      OR LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
-                                  )
-                              )
-                              OR (
-                                  up.can_inspect = TRUE
-                                  AND LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
-                              )
-                              OR (
-                                  up.can_verify = TRUE
-                                  AND :userId = ANY(
-                                      string_to_array(
-                                          REPLACE(COALESCE(r.assigned_person_userid, ''), ' ', ''),
-                                          ','
-                                      )
-                                  )
-                              )
-                              OR (
-                                  up.can_validate = TRUE
-                                  AND r.dy_hod_user_id = :userId
-                              )
-                              OR (
-                                up.can_view = TRUE
-                                AND CAST(r.contract_id AS TEXT) IN (:contracts)
-                            )
-                          )
-                    )
-                )
-            )
-                        /*
-                 * ==========================
-                 * FILTER STATUS
-                 * ==========================
-                 */
-                AND (
-CAST(:filterStatus AS TEXT) IS NULL
-OR CAST(:filterStatus AS TEXT) = ''
-OR (
-    'APPROVED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND ie.inspection_status = 'Accepted'
-    AND (rv.action IS NULL OR rv.action = 'APPROVED')
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'REJECTED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND (
-        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
-        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'CLOSED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    NOT (
-        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-    )
-    AND r.status = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-)
-)
-    ORDER BY c.contract_name
-    """, nativeQuery = true)
-List<ContractFilterDto> getRfiLogContracts(
-        @Param("accessType")
-        String accessType,
-        @Param("userId")
-        String userId,
-        @Param("contracts")
-        List<String> contracts,
-        @Param("projectId")
-        String projectId,
-        @Param("rfiCategory")
-        String rfiCategory,
-        @Param("structureType")
-        String structureType,
-        @Param("structureId")
-        Integer structureId,
-        @Param("itemId")
-        Integer itemId,
-        @Param("materialId")
-        String materialId,
-        @Param("qualityOrSafetyId")
-        Integer qualityOrSafetyId,
-        @Param("filterStatus")
-        String filterStatus
-);
-
-// ============================================================
-// STRUCTURE TYPE FILTER
-
-// ============================================================
-
-@Query(value = """
-    SELECT DISTINCT
-        st.structure_type AS structureType
-    FROM rfi_data r
-    LEFT JOIN LATERAL (
-        SELECT
-            d.inspection_status,
-            d.ae_remarks
-        FROM rfi_inspection_details d
-        WHERE d.rfi_id_fk = r.id
-          AND d.uploaded_by = 'Engg'
-        ORDER BY d.id DESC
-        LIMIT 1
-    ) ie ON TRUE
-    LEFT JOIN LATERAL (
-        SELECT v.action, v.remarks
-        FROM rfi_validation v
-        WHERE v.rfi_id_fk = r.id
-        ORDER BY v.id DESC
-        LIMIT 1
-    ) rv ON TRUE
-    INNER JOIN structure_type st
-        ON r.structure_type = st.structure_type
-    WHERE
-        r.structure_type IS NOT NULL
-        AND r.structure_type <> ''
-        /*
-         * PROJECT
-         */
-        AND (
-            NULLIF(CAST(:projectId AS TEXT), '') IS NULL
-            OR r.project_id =
-                NULLIF(CAST(:projectId AS TEXT), '')
-        )
-        /*
-         * CONTRACT
-         */
-        AND (
-            NULLIF(CAST(:contractId AS TEXT), '') IS NULL
-            OR r.contract_id =
-                NULLIF(CAST(:contractId AS TEXT), '')
-        )
-        /*
-         * STRUCTURE
-         */
-        AND (
-            :structureId IS NULL
-            OR r.structure_id = :structureId
-        )
-        /*
-         * RFI CATEGORY
-         */
-        AND (
-            NULLIF(CAST(:rfiCategory AS TEXT), '') IS NULL
-            OR r.rfi_category::text =
-                NULLIF(CAST(:rfiCategory AS TEXT), '')
-        )
-        /*
-         * ITEM
-         */
-        AND (
-            :itemId IS NULL
-            OR r.item = :itemId
-        )
-        /*
-         * MATERIAL
-         */
-        AND (
-            NULLIF(CAST(:materialId AS TEXT), '') IS NULL
-            OR NULLIF(
-                CAST(:materialId AS TEXT),
-                ''
-            ) = ANY(
-                string_to_array(
-                    replace(
-                        COALESCE(r.material, ''),
-                        ' ',
-                        ''
-                    ),
-                    ','
-                )
-            )
-        )
-        /*
-         * QUALITY / SAFETY
-         */
-        AND (
-            :qualityOrSafetyId IS NULL
-            OR EXISTS (
-                SELECT 1
-                FROM unnest(
-                    string_to_array(
-                        replace(
-                            COALESCE(
-                                r.rfi_description,
-                                ''
-                            ),
-                            ' ',
-                            ''
-                        ),
-                        ','
-                    )
-                ) AS selected_description(description_id)
-                WHERE selected_description.description_id =
-                      CAST(:qualityOrSafetyId AS TEXT)
-            )
-        )
-        /*
-         * ROLE ACCESS
-         */
-        AND (
-                :accessType = 'ADMIN'
-                OR (
-                    :accessType = 'DATA_ADMIN'
-                    AND CAST(r.contract_id AS TEXT) IN (:contracts)
-                )
-                OR (
-                    :accessType = 'PERMISSION'
-                    AND EXISTS (
-                        SELECT 1
-                        FROM user_permissions up
-                        WHERE up.user_id = :userId
-                          AND UPPER(TRIM(up.module_name)) = 'RFI'
-                          AND UPPER(TRIM(up.permission_type)) = UPPER(TRIM(r.rfi_category::text))
-                          AND (
-                              (
-                                  up.can_create = TRUE
-                                  AND (
-                                      r.created_by_user_id = :userId
-                                      OR LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
-                                  )
-                              )
-                              OR (
-                                  up.can_inspect = TRUE
-                                  AND LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
-                              )
-                              OR (
-                                  up.can_verify = TRUE
-                                  AND :userId = ANY(
-                                      string_to_array(
-                                          REPLACE(COALESCE(r.assigned_person_userid, ''), ' ', ''),
-                                          ','
-                                      )
-                                  )
-                              )
-                              OR (
-                                  up.can_validate = TRUE
-                                  AND r.dy_hod_user_id = :userId
-                              )
-                              OR (
-                                up.can_view = TRUE
-                                AND CAST(r.contract_id AS TEXT) IN (:contracts)
-                            )
-                          )
-                    )
-                )
-            )
+				// ============================================================
+				// STRUCTURE TYPE FILTER
+				
+				// ============================================================
+				
+				@Query(value = """
+				    SELECT DISTINCT
+				        st.structure_type AS structureType
+				    FROM rfi_data r
+				    LEFT JOIN LATERAL (
+				        SELECT
+				            d.inspection_status,
+				            d.ae_remarks
+				        FROM rfi_inspection_details d
+				        WHERE d.rfi_id_fk = r.id
+				          AND d.uploaded_by = 'Engg'
+				        ORDER BY d.id DESC
+				        LIMIT 1
+				    ) ie ON TRUE
+				    LEFT JOIN LATERAL (
+				        SELECT v.action, v.remarks
+				        FROM rfi_validation v
+				        WHERE v.rfi_id_fk = r.id
+				        ORDER BY v.id DESC
+				        LIMIT 1
+				    ) rv ON TRUE
+				    INNER JOIN structure_type st
+				        ON r.structure_type = st.structure_type
+				    WHERE
+				        r.structure_type IS NOT NULL
+				        AND r.structure_type <> ''
+				        /*
+				         * PROJECT
+				         */
+				        AND (
+				            NULLIF(CAST(:projectId AS TEXT), '') IS NULL
+				            OR r.project_id =
+				                NULLIF(CAST(:projectId AS TEXT), '')
+				        )
+				        /*
+				         * CONTRACT
+				         */
+				        AND (
+				            NULLIF(CAST(:contractId AS TEXT), '') IS NULL
+				            OR r.contract_id =
+				                NULLIF(CAST(:contractId AS TEXT), '')
+				        )
+				        /*
+				         * STRUCTURE
+				         */
+				        AND (
+				            :structureId IS NULL
+				            OR r.structure_id = :structureId
+				        )
+				        /*
+				         * RFI CATEGORY
+				         */
+				        AND (
+				            NULLIF(CAST(:rfiCategory AS TEXT), '') IS NULL
+				            OR r.rfi_category::text =
+				                NULLIF(CAST(:rfiCategory AS TEXT), '')
+				        )
+				        /*
+				         * ITEM
+				         */
+				        AND (
+				            :itemId IS NULL
+				            OR r.item = :itemId
+				        )
+				        /*
+				         * MATERIAL
+				         */
+				        AND (
+				            NULLIF(CAST(:materialId AS TEXT), '') IS NULL
+				            OR NULLIF(
+				                CAST(:materialId AS TEXT),
+				                ''
+				            ) = ANY(
+				                string_to_array(
+				                    replace(
+				                        COALESCE(r.material, ''),
+				                        ' ',
+				                        ''
+				                    ),
+				                    ','
+				                )
+				            )
+				        )
+				        /*
+				         * QUALITY / SAFETY
+				         */
+				        AND (
+				            :qualityOrSafetyId IS NULL
+				            OR EXISTS (
+				                SELECT 1
+				                FROM unnest(
+				                    string_to_array(
+				                        replace(
+				                            COALESCE(
+				                                r.rfi_description,
+				                                ''
+				                            ),
+				                            ' ',
+				                            ''
+				                        ),
+				                        ','
+				                    )
+				                ) AS selected_description(description_id)
+				                WHERE selected_description.description_id =
+				                      CAST(:qualityOrSafetyId AS TEXT)
+				            )
+				        )
+				        /*
+				         * ROLE ACCESS
+				         */
+				        AND (
+				                :accessType = 'ADMIN'
+				                OR (
+				                    :accessType = 'DATA_ADMIN'
+				                    AND CAST(r.contract_id AS TEXT) IN (:contracts)
+				                )
+				                OR (
+				                    :accessType = 'PERMISSION'
+				                    AND EXISTS (
+				                        SELECT 1
+				                        FROM user_permissions up
+				                        WHERE up.user_id = :userId
+				                          AND UPPER(TRIM(up.module_name)) = 'RFI'
+				                          AND UPPER(TRIM(up.permission_type)) = UPPER(TRIM(r.rfi_category::text))
+				                          AND (
+				                              (
+				                                  up.can_create = TRUE
+				                                  AND (
+				                                      r.created_by_user_id = :userId
+				                                      OR LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
+				                                  )
+				                              )
+				                              OR (
+				                                  up.can_inspect = TRUE
+				                                  AND LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
+				                              )
+				                              OR (
+				                                  up.can_verify = TRUE
+				                                  AND :userId = ANY(
+				                                      string_to_array(
+				                                          REPLACE(COALESCE(r.assigned_person_userid, ''), ' ', ''),
+				                                          ','
+				                                      )
+				                                  )
+				                              )
+				                              OR (
+				                                  up.can_validate = TRUE
+				                                  AND r.dy_hod_user_id = :userId
+				                              )
+				                              OR (
+				                                up.can_view = TRUE
+				                                AND CAST(r.contract_id AS TEXT) IN (:contracts)
+				                            )
+				                          )
+				                    )
+				                )
+				            )
                        /*
                  * ==========================
                  * FILTER STATUS
                  * ==========================
                  */
                 AND (
-CAST(:filterStatus AS TEXT) IS NULL
-OR CAST(:filterStatus AS TEXT) = ''
-OR (
-    'APPROVED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND ie.inspection_status = 'Accepted'
-    AND (rv.action IS NULL OR rv.action = 'APPROVED')
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'REJECTED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND (
-        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
-        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'CLOSED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    NOT (
-        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-    )
-    AND r.status = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-)
-)
-    ORDER BY st.structure_type
-    """, nativeQuery = true)
-List<StructureTypeFilterDto> getRfiLogStructureTypes(
-        @Param("accessType")
-        String accessType,
-        @Param("userId")
-        String userId,
-        @Param("contracts")
-        List<String> contracts,
-        @Param("projectId")
-        String projectId,
-        @Param("contractId")
-        String contractId,
-        @Param("structureId")
-        Integer structureId,
-        @Param("rfiCategory")
-        String rfiCategory,
-        @Param("itemId")
-        Integer itemId,
-        @Param("materialId")
-        String materialId,
-        @Param("qualityOrSafetyId")
-        Integer qualityOrSafetyId,
-        @Param("filterStatus")
-        String filterStatus
-);
+					CAST(:filterStatus AS TEXT) IS NULL
+					OR CAST(:filterStatus AS TEXT) = ''
+					OR (
+					    'APPROVED' = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					    AND ie.inspection_status = 'Accepted'
+					    AND (rv.action IS NULL OR rv.action = 'APPROVED')
+					    AND r.status = 'INSPECTION_DONE'
+					)
+					OR (
+					    'REJECTED' = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					    AND (
+					        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
+					        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
+					    )
+					    AND r.status = 'INSPECTION_DONE'
+					)
+					OR (
+					    'CLOSED' = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					    AND r.status = 'INSPECTION_DONE'
+					)
+					OR (
+					    NOT (
+					        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+					        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+					        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+					    )
+					    AND r.status = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					)
+					)
+					AND (
+						    CAST(:rfiId AS BIGINT) IS NULL
+						    OR r.id = CAST(:rfiId AS BIGINT)
+						)
+					    ORDER BY st.structure_type
+					    """, nativeQuery = true)
+					List<StructureTypeFilterDto> getRfiLogStructureTypes(
+					        @Param("accessType")
+					        String accessType,
+					        @Param("userId")
+					        String userId,
+					        @Param("contracts")
+					        List<String> contracts,
+					        @Param("projectId")
+					        String projectId,
+					        @Param("contractId")
+					        String contractId,
+					        @Param("structureId")
+					        Integer structureId,
+					        @Param("rfiCategory")
+					        String rfiCategory,
+					        @Param("itemId")
+					        Integer itemId,
+					        @Param("materialId")
+					        String materialId,
+					        @Param("qualityOrSafetyId")
+					        Integer qualityOrSafetyId,
+					        @Param("filterStatus")
+					        String filterStatus,
+					        @Param("rfiId") Long rfiId
+					);
 
-// ============================================================
-// STRUCTURE FILTER
-
-// ============================================================
-
-@Query(value = """
-    SELECT DISTINCT
-        s.structure_id AS structureId,
-        s.structure AS structure
-    FROM rfi_data r
-    LEFT JOIN LATERAL (
-        SELECT
-            d.inspection_status,
-            d.ae_remarks
-        FROM rfi_inspection_details d
-        WHERE d.rfi_id_fk = r.id
-          AND d.uploaded_by = 'Engg'
-        ORDER BY d.id DESC
-        LIMIT 1
-    ) ie ON TRUE
-    LEFT JOIN LATERAL (
-        SELECT v.action, v.remarks
-        FROM rfi_validation v
-        WHERE v.rfi_id_fk = r.id
-        ORDER BY v.id DESC
-        LIMIT 1
-    ) rv ON TRUE
-    INNER JOIN structure s
-        ON r.structure_id = s.structure_id
-    WHERE
-        s.structure IS NOT NULL
-        AND s.structure <> ''
-        /*
-         * PROJECT
-         */
-        AND (
-            NULLIF(CAST(:projectId AS TEXT), '') IS NULL
-            OR r.project_id =
-                NULLIF(CAST(:projectId AS TEXT), '')
-        )
-        /*
-         * CONTRACT
-         */
-        AND (
-            NULLIF(CAST(:contractId AS TEXT), '') IS NULL
-            OR r.contract_id =
-                NULLIF(CAST(:contractId AS TEXT), '')
-        )
-        /*
-         * STRUCTURE TYPE
-         */
-        AND (
-            NULLIF(CAST(:structureType AS TEXT), '') IS NULL
-            OR r.structure_type =
-                NULLIF(CAST(:structureType AS TEXT), '')
-        )
-        /*
-         * RFI CATEGORY
-         */
-        AND (
-            NULLIF(CAST(:rfiCategory AS TEXT), '') IS NULL
-            OR r.rfi_category::text =
-                NULLIF(CAST(:rfiCategory AS TEXT), '')
-        )
-        /*
-         * ITEM
-         */
-        AND (
-            :itemId IS NULL
-            OR r.item = :itemId
-        )
-        /*
-         * MATERIAL
-         */
-        AND (
-            NULLIF(CAST(:materialId AS TEXT), '') IS NULL
-            OR NULLIF(
-                CAST(:materialId AS TEXT),
-                ''
-            ) = ANY(
-                string_to_array(
-                    replace(
-                        COALESCE(r.material, ''),
-                        ' ',
-                        ''
-                    ),
-                    ','
-                )
-            )
-        )
-        /*
-         * QUALITY / SAFETY
-         */
-        AND (
-            :qualityOrSafetyId IS NULL
-            OR EXISTS (
-                SELECT 1
-                FROM unnest(
-                    string_to_array(
-                        replace(
-                            COALESCE(
-                                r.rfi_description,
-                                ''
-                            ),
-                            ' ',
-                            ''
-                        ),
-                        ','
-                    )
-                ) AS selected_description(description_id)
-                WHERE selected_description.description_id =
-                      CAST(:qualityOrSafetyId AS TEXT)
-            )
-        )
-        /*
-         * ROLE ACCESS
-         */
-        AND (
-                :accessType = 'ADMIN'
-                OR (
-                    :accessType = 'DATA_ADMIN'
-                    AND CAST(r.contract_id AS TEXT) IN (:contracts)
-                )
-                OR (
-                    :accessType = 'PERMISSION'
-                    AND EXISTS (
-                        SELECT 1
-                        FROM user_permissions up
-                        WHERE up.user_id = :userId
-                          AND UPPER(TRIM(up.module_name)) = 'RFI'
-                          AND UPPER(TRIM(up.permission_type)) = UPPER(TRIM(r.rfi_category::text))
-                          AND (
-                              (
-                                  up.can_create = TRUE
-                                  AND (
-                                      r.created_by_user_id = :userId
-                                      OR LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
-                                  )
-                              )
-                              OR (
-                                  up.can_inspect = TRUE
-                                  AND LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
-                              )
-                              OR (
-                                  up.can_verify = TRUE
-                                  AND :userId = ANY(
-                                      string_to_array(
-                                          REPLACE(COALESCE(r.assigned_person_userid, ''), ' ', ''),
-                                          ','
-                                      )
-                                  )
-                              )
-                              OR (
-                                  up.can_validate = TRUE
-                                  AND r.dy_hod_user_id = :userId
-                              )
-                              OR (
-                                up.can_view = TRUE
-                                AND CAST(r.contract_id AS TEXT) IN (:contracts)
-                            )
-                          )
-                    )
-                )
-            )
+				// ============================================================
+				// STRUCTURE FILTER
+				
+				// ============================================================
+				
+				@Query(value = """
+				    SELECT DISTINCT
+				        s.structure_id AS structureId,
+				        s.structure AS structure
+				    FROM rfi_data r
+				    LEFT JOIN LATERAL (
+				        SELECT
+				            d.inspection_status,
+				            d.ae_remarks
+				        FROM rfi_inspection_details d
+				        WHERE d.rfi_id_fk = r.id
+				          AND d.uploaded_by = 'Engg'
+				        ORDER BY d.id DESC
+				        LIMIT 1
+				    ) ie ON TRUE
+				    LEFT JOIN LATERAL (
+				        SELECT v.action, v.remarks
+				        FROM rfi_validation v
+				        WHERE v.rfi_id_fk = r.id
+				        ORDER BY v.id DESC
+				        LIMIT 1
+				    ) rv ON TRUE
+				    INNER JOIN structure s
+				        ON r.structure_id = s.structure_id
+				    WHERE
+				        s.structure IS NOT NULL
+				        AND s.structure <> ''
+				        /*
+				         * PROJECT
+				         */
+				        AND (
+				            NULLIF(CAST(:projectId AS TEXT), '') IS NULL
+				            OR r.project_id =
+				                NULLIF(CAST(:projectId AS TEXT), '')
+				        )
+				        /*
+				         * CONTRACT
+				         */
+				        AND (
+				            NULLIF(CAST(:contractId AS TEXT), '') IS NULL
+				            OR r.contract_id =
+				                NULLIF(CAST(:contractId AS TEXT), '')
+				        )
+				        /*
+				         * STRUCTURE TYPE
+				         */
+				        AND (
+				            NULLIF(CAST(:structureType AS TEXT), '') IS NULL
+				            OR r.structure_type =
+				                NULLIF(CAST(:structureType AS TEXT), '')
+				        )
+				        /*
+				         * RFI CATEGORY
+				         */
+				        AND (
+				            NULLIF(CAST(:rfiCategory AS TEXT), '') IS NULL
+				            OR r.rfi_category::text =
+				                NULLIF(CAST(:rfiCategory AS TEXT), '')
+				        )
+				        /*
+				         * ITEM
+				         */
+				        AND (
+				            :itemId IS NULL
+				            OR r.item = :itemId
+				        )
+				        /*
+				         * MATERIAL
+				         */
+				        AND (
+				            NULLIF(CAST(:materialId AS TEXT), '') IS NULL
+				            OR NULLIF(
+				                CAST(:materialId AS TEXT),
+				                ''
+				            ) = ANY(
+				                string_to_array(
+				                    replace(
+				                        COALESCE(r.material, ''),
+				                        ' ',
+				                        ''
+				                    ),
+				                    ','
+				                )
+				            )
+				        )
+				        /*
+				         * QUALITY / SAFETY
+				         */
+				        AND (
+				            :qualityOrSafetyId IS NULL
+				            OR EXISTS (
+				                SELECT 1
+				                FROM unnest(
+				                    string_to_array(
+				                        replace(
+				                            COALESCE(
+				                                r.rfi_description,
+				                                ''
+				                            ),
+				                            ' ',
+				                            ''
+				                        ),
+				                        ','
+				                    )
+				                ) AS selected_description(description_id)
+				                WHERE selected_description.description_id =
+				                      CAST(:qualityOrSafetyId AS TEXT)
+				            )
+				        )
+				        /*
+				         * ROLE ACCESS
+				         */
+				        AND (
+				                :accessType = 'ADMIN'
+				                OR (
+				                    :accessType = 'DATA_ADMIN'
+				                    AND CAST(r.contract_id AS TEXT) IN (:contracts)
+				                )
+				                OR (
+				                    :accessType = 'PERMISSION'
+				                    AND EXISTS (
+				                        SELECT 1
+				                        FROM user_permissions up
+				                        WHERE up.user_id = :userId
+				                          AND UPPER(TRIM(up.module_name)) = 'RFI'
+				                          AND UPPER(TRIM(up.permission_type)) = UPPER(TRIM(r.rfi_category::text))
+				                          AND (
+				                              (
+				                                  up.can_create = TRUE
+				                                  AND (
+				                                      r.created_by_user_id = :userId
+				                                      OR LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
+				                                  )
+				                              )
+				                              OR (
+				                                  up.can_inspect = TRUE
+				                                  AND LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
+				                              )
+				                              OR (
+				                                  up.can_verify = TRUE
+				                                  AND :userId = ANY(
+				                                      string_to_array(
+				                                          REPLACE(COALESCE(r.assigned_person_userid, ''), ' ', ''),
+				                                          ','
+				                                      )
+				                                  )
+				                              )
+				                              OR (
+				                                  up.can_validate = TRUE
+				                                  AND r.dy_hod_user_id = :userId
+				                              )
+				                              OR (
+				                                up.can_view = TRUE
+				                                AND CAST(r.contract_id AS TEXT) IN (:contracts)
+				                            )
+				                          )
+				                    )
+				                )
+				            )
                                 /*
                  * ==========================
                  * FILTER STATUS
                  * ==========================
                  */
                 AND (
-CAST(:filterStatus AS TEXT) IS NULL
-OR CAST(:filterStatus AS TEXT) = ''
-OR (
-    'APPROVED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND ie.inspection_status = 'Accepted'
-    AND (rv.action IS NULL OR rv.action = 'APPROVED')
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'REJECTED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND (
-        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
-        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'CLOSED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    NOT (
-        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-    )
-    AND r.status = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-)
-)
-    ORDER BY s.structure
-    """, nativeQuery = true)
-List<StructureFilterDto> getRfiLogStructures(
-        @Param("accessType")
-        String accessType,
-        @Param("userId")
-        String userId,
-        @Param("contracts")
-        List<String> contracts,
-        @Param("projectId")
-        String projectId,
-        @Param("contractId")
-        String contractId,
-        @Param("structureType")
-        String structureType,
-        @Param("rfiCategory")
-        String rfiCategory,
-        @Param("itemId")
-        Integer itemId,
-        @Param("materialId")
-        String materialId,
-        @Param("qualityOrSafetyId")
-        Integer qualityOrSafetyId,
-        @Param("filterStatus")
-        String filterStatus
-);
+					CAST(:filterStatus AS TEXT) IS NULL
+					OR CAST(:filterStatus AS TEXT) = ''
+					OR (
+					    'APPROVED' = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					    AND ie.inspection_status = 'Accepted'
+					    AND (rv.action IS NULL OR rv.action = 'APPROVED')
+					    AND r.status = 'INSPECTION_DONE'
+					)
+					OR (
+					    'REJECTED' = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					    AND (
+					        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
+					        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
+					    )
+					    AND r.status = 'INSPECTION_DONE'
+					)
+					OR (
+					    'CLOSED' = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					    AND r.status = 'INSPECTION_DONE'
+					)
+					OR (
+					    NOT (
+					        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+					        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+					        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+					    )
+					    AND r.status = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					)
+					)
+					AND (
+						    CAST(:rfiId AS BIGINT) IS NULL
+						    OR r.id = CAST(:rfiId AS BIGINT)
+						)
+					    ORDER BY s.structure
+					    """, nativeQuery = true)
+					List<StructureFilterDto> getRfiLogStructures(
+					        @Param("accessType")
+					        String accessType,
+					        @Param("userId")
+					        String userId,
+					        @Param("contracts")
+					        List<String> contracts,
+					        @Param("projectId")
+					        String projectId,
+					        @Param("contractId")
+					        String contractId,
+					        @Param("structureType")
+					        String structureType,
+					        @Param("rfiCategory")
+					        String rfiCategory,
+					        @Param("itemId")
+					        Integer itemId,
+					        @Param("materialId")
+					        String materialId,
+					        @Param("qualityOrSafetyId")
+					        Integer qualityOrSafetyId,
+					        @Param("filterStatus")
+					        String filterStatus,
+					        @Param("rfiId") Long rfiId
+					);
 
-// ============================================================
-// MATERIAL FILTER
-
-// ============================================================
-
-@Query(value = """
-    SELECT DISTINCT
-        isc.insp_sub_category_id AS materialId,
-        isc.sub_category AS materialName
-    FROM rfi_data r
-    LEFT JOIN LATERAL (
-        SELECT
-            d.inspection_status,
-            d.ae_remarks
-        FROM rfi_inspection_details d
-        WHERE d.rfi_id_fk = r.id
-          AND d.uploaded_by = 'Engg'
-        ORDER BY d.id DESC
-        LIMIT 1
-    ) ie ON TRUE
-    LEFT JOIN LATERAL (
-        SELECT v.action, v.remarks
-        FROM rfi_validation v
-        WHERE v.rfi_id_fk = r.id
-        ORDER BY v.id DESC
-        LIMIT 1
-    ) rv ON TRUE
-    INNER JOIN inspection_sub_category isc
-        ON isc.insp_sub_category_id::text = ANY(
-            string_to_array(
-                replace(
-                    COALESCE(r.material, ''),
-                    ' ',
-                    ''
-                ),
-                ','
-            )
-        )
-    WHERE
-        r.material IS NOT NULL
-        AND r.material <> ''
-        /*
-         * PROJECT
-         */
-        AND (
-            NULLIF(CAST(:projectId AS TEXT), '') IS NULL
-            OR r.project_id =
-                NULLIF(CAST(:projectId AS TEXT), '')
-        )
-        /*
-         * CONTRACT
-         */
-        AND (
-            NULLIF(CAST(:contractId AS TEXT), '') IS NULL
-            OR r.contract_id =
-                NULLIF(CAST(:contractId AS TEXT), '')
-        )
-        /*
-         * STRUCTURE TYPE
-         */
-        AND (
-            NULLIF(CAST(:structureType AS TEXT), '') IS NULL
-            OR r.structure_type =
-                NULLIF(CAST(:structureType AS TEXT), '')
-        )
-        /*
-         * STRUCTURE
-         */
-        AND (
-            :structureId IS NULL
-            OR r.structure_id = :structureId
-        )
-        /*
-         * ITEM
-         */
-        AND (
-            :itemId IS NULL
-            OR r.item = :itemId
-        )
-        /*
-         * RFI CATEGORY
-         */
-        AND (
-            NULLIF(CAST(:rfiCategory AS TEXT), '') IS NULL
-            OR r.rfi_category::text =
-                NULLIF(CAST(:rfiCategory AS TEXT), '')
-        )
-        /*
-         * QUALITY / SAFETY
-         */
-        AND (
-            :qualityOrSafetyId IS NULL
-            OR EXISTS (
-                SELECT 1
-                FROM unnest(
-                    string_to_array(
-                        replace(
-                            COALESCE(
-                                r.rfi_description,
-                                ''
-                            ),
-                            ' ',
-                            ''
-                        ),
-                        ','
-                    )
-                ) AS selected_description(description_id)
-                WHERE selected_description.description_id =
-                      CAST(:qualityOrSafetyId AS TEXT)
-            )
-        )
-        /*
-         * ROLE ACCESS
-         */
-        AND (
-                :accessType = 'ADMIN'
-                OR (
-                    :accessType = 'DATA_ADMIN'
-                    AND CAST(r.contract_id AS TEXT) IN (:contracts)
-                )
-                OR (
-                    :accessType = 'PERMISSION'
-                    AND EXISTS (
-                        SELECT 1
-                        FROM user_permissions up
-                        WHERE up.user_id = :userId
-                          AND UPPER(TRIM(up.module_name)) = 'RFI'
-                          AND UPPER(TRIM(up.permission_type)) = UPPER(TRIM(r.rfi_category::text))
-                          AND (
-                              (
-                                  up.can_create = TRUE
-                                  AND (
-                                      r.created_by_user_id = :userId
-                                      OR LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
-                                  )
-                              )
-                              OR (
-                                  up.can_inspect = TRUE
-                                  AND LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
-                              )
-                              OR (
-                                  up.can_verify = TRUE
-                                  AND :userId = ANY(
-                                      string_to_array(
-                                          REPLACE(COALESCE(r.assigned_person_userid, ''), ' ', ''),
-                                          ','
-                                      )
-                                  )
-                              )
-                              OR (
-                                  up.can_validate = TRUE
-                                  AND r.dy_hod_user_id = :userId
-                              )
-                              OR (
-                                up.can_view = TRUE
-                                AND CAST(r.contract_id AS TEXT) IN (:contracts)
-                            )
-                          )
-                    )
-                )
-            )
+				// ============================================================
+				// MATERIAL FILTER
+				
+				// ============================================================
+				
+				@Query(value = """
+				    SELECT DISTINCT
+				        isc.insp_sub_category_id AS materialId,
+				        isc.sub_category AS materialName
+				    FROM rfi_data r
+				    LEFT JOIN LATERAL (
+				        SELECT
+				            d.inspection_status,
+				            d.ae_remarks
+				        FROM rfi_inspection_details d
+				        WHERE d.rfi_id_fk = r.id
+				          AND d.uploaded_by = 'Engg'
+				        ORDER BY d.id DESC
+				        LIMIT 1
+				    ) ie ON TRUE
+				    LEFT JOIN LATERAL (
+				        SELECT v.action, v.remarks
+				        FROM rfi_validation v
+				        WHERE v.rfi_id_fk = r.id
+				        ORDER BY v.id DESC
+				        LIMIT 1
+				    ) rv ON TRUE
+				    INNER JOIN inspection_sub_category isc
+				        ON isc.insp_sub_category_id::text = ANY(
+				            string_to_array(
+				                replace(
+				                    COALESCE(r.material, ''),
+				                    ' ',
+				                    ''
+				                ),
+				                ','
+				            )
+				        )
+				    WHERE
+				        r.material IS NOT NULL
+				        AND r.material <> ''
+				        /*
+				         * PROJECT
+				         */
+				        AND (
+				            NULLIF(CAST(:projectId AS TEXT), '') IS NULL
+				            OR r.project_id =
+				                NULLIF(CAST(:projectId AS TEXT), '')
+				        )
+				        /*
+				         * CONTRACT
+				         */
+				        AND (
+				            NULLIF(CAST(:contractId AS TEXT), '') IS NULL
+				            OR r.contract_id =
+				                NULLIF(CAST(:contractId AS TEXT), '')
+				        )
+				        /*
+				         * STRUCTURE TYPE
+				         */
+				        AND (
+				            NULLIF(CAST(:structureType AS TEXT), '') IS NULL
+				            OR r.structure_type =
+				                NULLIF(CAST(:structureType AS TEXT), '')
+				        )
+				        /*
+				         * STRUCTURE
+				         */
+				        AND (
+				            :structureId IS NULL
+				            OR r.structure_id = :structureId
+				        )
+				        /*
+				         * ITEM
+				         */
+				        AND (
+				            :itemId IS NULL
+				            OR r.item = :itemId
+				        )
+				        /*
+				         * RFI CATEGORY
+				         */
+				        AND (
+				            NULLIF(CAST(:rfiCategory AS TEXT), '') IS NULL
+				            OR r.rfi_category::text =
+				                NULLIF(CAST(:rfiCategory AS TEXT), '')
+				        )
+				        /*
+				         * QUALITY / SAFETY
+				         */
+				        AND (
+				            :qualityOrSafetyId IS NULL
+				            OR EXISTS (
+				                SELECT 1
+				                FROM unnest(
+				                    string_to_array(
+				                        replace(
+				                            COALESCE(
+				                                r.rfi_description,
+				                                ''
+				                            ),
+				                            ' ',
+				                            ''
+				                        ),
+				                        ','
+				                    )
+				                ) AS selected_description(description_id)
+				                WHERE selected_description.description_id =
+				                      CAST(:qualityOrSafetyId AS TEXT)
+				            )
+				        )
+				        /*
+				         * ROLE ACCESS
+				         */
+				        AND (
+				                :accessType = 'ADMIN'
+				                OR (
+				                    :accessType = 'DATA_ADMIN'
+				                    AND CAST(r.contract_id AS TEXT) IN (:contracts)
+				                )
+				                OR (
+				                    :accessType = 'PERMISSION'
+				                    AND EXISTS (
+				                        SELECT 1
+				                        FROM user_permissions up
+				                        WHERE up.user_id = :userId
+				                          AND UPPER(TRIM(up.module_name)) = 'RFI'
+				                          AND UPPER(TRIM(up.permission_type)) = UPPER(TRIM(r.rfi_category::text))
+				                          AND (
+				                              (
+				                                  up.can_create = TRUE
+				                                  AND (
+				                                      r.created_by_user_id = :userId
+				                                      OR LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
+				                                  )
+				                              )
+				                              OR (
+				                                  up.can_inspect = TRUE
+				                                  AND LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
+				                              )
+				                              OR (
+				                                  up.can_verify = TRUE
+				                                  AND :userId = ANY(
+				                                      string_to_array(
+				                                          REPLACE(COALESCE(r.assigned_person_userid, ''), ' ', ''),
+				                                          ','
+				                                      )
+				                                  )
+				                              )
+				                              OR (
+				                                  up.can_validate = TRUE
+				                                  AND r.dy_hod_user_id = :userId
+				                              )
+				                              OR (
+				                                up.can_view = TRUE
+				                                AND CAST(r.contract_id AS TEXT) IN (:contracts)
+				                            )
+				                          )
+				                    )
+				                )
+				            )
                        /*
                  * ==========================
                  * FILTER STATUS
                  * ==========================
                  */
                 AND (
-CAST(:filterStatus AS TEXT) IS NULL
-OR CAST(:filterStatus AS TEXT) = ''
-OR (
-    'APPROVED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND ie.inspection_status = 'Accepted'
-    AND (rv.action IS NULL OR rv.action = 'APPROVED')
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'REJECTED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND (
-        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
-        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'CLOSED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    NOT (
-        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-    )
-    AND r.status = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-)
-)
-    ORDER BY isc.sub_category
-    """, nativeQuery = true)
-List<MaterialFilterDto> getRfiLogMaterials(
-        @Param("accessType")
-        String accessType,
-        @Param("userId")
-        String userId,
-        @Param("contracts")
-        List<String> contracts,
-        @Param("projectId")
-        String projectId,
-        @Param("contractId")
-        String contractId,
-        @Param("structureType")
-        String structureType,
-        @Param("structureId")
-        Integer structureId,
-        @Param("itemId")
-        Integer itemId,
-        @Param("rfiCategory")
-        String rfiCategory,
-        @Param("qualityOrSafetyId")
-        Integer qualityOrSafetyId,
-        @Param("filterStatus")
-        String filterStatus
-);
+						CAST(:filterStatus AS TEXT) IS NULL
+						OR CAST(:filterStatus AS TEXT) = ''
+						OR (
+						    'APPROVED' = ANY(
+						        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+						    )
+						    AND ie.inspection_status = 'Accepted'
+						    AND (rv.action IS NULL OR rv.action = 'APPROVED')
+						    AND r.status = 'INSPECTION_DONE'
+						)
+						OR (
+						    'REJECTED' = ANY(
+						        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+						    )
+						    AND (
+						        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
+						        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
+						    )
+						    AND r.status = 'INSPECTION_DONE'
+						)
+						OR (
+						    'CLOSED' = ANY(
+						        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+						    )
+						    AND r.status = 'INSPECTION_DONE'
+						)
+						OR (
+						    NOT (
+						        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+						        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+						        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+						    )
+						    AND r.status = ANY(
+						        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+						    )
+						)
+						)
+						AND (
+							    CAST(:rfiId AS BIGINT) IS NULL
+							    OR r.id = CAST(:rfiId AS BIGINT)
+							)
+						    ORDER BY isc.sub_category
+						    """, nativeQuery = true)
+						List<MaterialFilterDto> getRfiLogMaterials(
+						        @Param("accessType")
+						        String accessType,
+						        @Param("userId")
+						        String userId,
+						        @Param("contracts")
+						        List<String> contracts,
+						        @Param("projectId")
+						        String projectId,
+						        @Param("contractId")
+						        String contractId,
+						        @Param("structureType")
+						        String structureType,
+						        @Param("structureId")
+						        Integer structureId,
+						        @Param("itemId")
+						        Integer itemId,
+						        @Param("rfiCategory")
+						        String rfiCategory,
+						        @Param("qualityOrSafetyId")
+						        Integer qualityOrSafetyId,
+						        @Param("filterStatus")
+						        String filterStatus,
+						        @Param("rfiId") Long rfiId
+						);
 
-// ============================================================
-// ITEM FILTER
-
-// ============================================================
-
-@Query(value = """
-    SELECT DISTINCT
-        it.item_id AS itemId,
-        it.item_name AS itemName
-    FROM rfi_data r
-    LEFT JOIN LATERAL (
-        SELECT
-            d.inspection_status,
-            d.ae_remarks
-        FROM rfi_inspection_details d
-        WHERE d.rfi_id_fk = r.id
-          AND d.uploaded_by = 'Engg'
-        ORDER BY d.id DESC
-        LIMIT 1
-    ) ie ON TRUE
-    LEFT JOIN LATERAL (
-        SELECT v.action, v.remarks
-        FROM rfi_validation v
-        WHERE v.rfi_id_fk = r.id
-        ORDER BY v.id DESC
-        LIMIT 1
-    ) rv ON TRUE
-    INNER JOIN inspection_items it
-        ON r.item = it.item_id
-    WHERE
-        r.item IS NOT NULL
-        /*
-         * PROJECT
-         */
-        AND (
-            NULLIF(CAST(:projectId AS TEXT), '') IS NULL
-            OR r.project_id =
-                NULLIF(CAST(:projectId AS TEXT), '')
-        )
-        /*
-         * CONTRACT
-         */
-        AND (
-            NULLIF(CAST(:contractId AS TEXT), '') IS NULL
-            OR r.contract_id =
-                NULLIF(CAST(:contractId AS TEXT), '')
-        )
-        /*
-         * STRUCTURE TYPE
-         */
-        AND (
-            NULLIF(CAST(:structureType AS TEXT), '') IS NULL
-            OR r.structure_type =
-                NULLIF(CAST(:structureType AS TEXT), '')
-        )
-        /*
-         * STRUCTURE
-         */
-        AND (
-            :structureId IS NULL
-            OR r.structure_id = :structureId
-        )
-        /*
-         * MATERIAL
-         */
-        AND (
-            NULLIF(CAST(:materialId AS TEXT), '') IS NULL
-            OR NULLIF(
-                CAST(:materialId AS TEXT),
-                ''
-            ) = ANY(
-                string_to_array(
-                    replace(
-                        COALESCE(r.material, ''),
-                        ' ',
-                        ''
-                    ),
-                    ','
-                )
-            )
-        )
-        /*
-         * RFI CATEGORY
-         */
-        AND (
-            NULLIF(CAST(:rfiCategory AS TEXT), '') IS NULL
-            OR r.rfi_category::text =
-                NULLIF(CAST(:rfiCategory AS TEXT), '')
-        )
-        /*
-         * QUALITY / SAFETY
-         */
-        AND (
-            :qualityOrSafetyId IS NULL
-            OR EXISTS (
-                SELECT 1
-                FROM unnest(
-                    string_to_array(
-                        replace(
-                            COALESCE(
-                                r.rfi_description,
-                                ''
-                            ),
-                            ' ',
-                            ''
-                        ),
-                        ','
-                    )
-                ) AS selected_description(description_id)
-                WHERE selected_description.description_id =
-                      CAST(:qualityOrSafetyId AS TEXT)
-            )
-        )
-        /*
-         * ROLE ACCESS
-         */
-        AND (
-                :accessType = 'ADMIN'
-                OR (
-                    :accessType = 'DATA_ADMIN'
-                    AND CAST(r.contract_id AS TEXT) IN (:contracts)
-                )
-                OR (
-                    :accessType = 'PERMISSION'
-                    AND EXISTS (
-                        SELECT 1
-                        FROM user_permissions up
-                        WHERE up.user_id = :userId
-                          AND UPPER(TRIM(up.module_name)) = 'RFI'
-                          AND UPPER(TRIM(up.permission_type)) = UPPER(TRIM(r.rfi_category::text))
-                          AND (
-                              (
-                                  up.can_create = TRUE
-                                  AND (
-                                      r.created_by_user_id = :userId
-                                      OR LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
-                                  )
-                              )
-                              OR (
-                                  up.can_inspect = TRUE
-                                  AND LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
-                              )
-                              OR (
-                                  up.can_verify = TRUE
-                                  AND :userId = ANY(
-                                      string_to_array(
-                                          REPLACE(COALESCE(r.assigned_person_userid, ''), ' ', ''),
-                                          ','
-                                      )
-                                  )
-                              )
-                              OR (
-                                  up.can_validate = TRUE
-                                  AND r.dy_hod_user_id = :userId
-                              )
-                              OR (
-                                up.can_view = TRUE
-                                AND CAST(r.contract_id AS TEXT) IN (:contracts)
-                            )
-                          )
-                    )
-                )
-            )
+			// ============================================================
+			// ITEM FILTER
+			
+			// ============================================================
+			
+			@Query(value = """
+			    SELECT DISTINCT
+			        it.item_id AS itemId,
+			        it.item_name AS itemName
+			    FROM rfi_data r
+			    LEFT JOIN LATERAL (
+			        SELECT
+			            d.inspection_status,
+			            d.ae_remarks
+			        FROM rfi_inspection_details d
+			        WHERE d.rfi_id_fk = r.id
+			          AND d.uploaded_by = 'Engg'
+			        ORDER BY d.id DESC
+			        LIMIT 1
+			    ) ie ON TRUE
+			    LEFT JOIN LATERAL (
+			        SELECT v.action, v.remarks
+			        FROM rfi_validation v
+			        WHERE v.rfi_id_fk = r.id
+			        ORDER BY v.id DESC
+			        LIMIT 1
+			    ) rv ON TRUE
+			    INNER JOIN inspection_items it
+			        ON r.item = it.item_id
+			    WHERE
+			        r.item IS NOT NULL
+			        /*
+			         * PROJECT
+			         */
+			        AND (
+			            NULLIF(CAST(:projectId AS TEXT), '') IS NULL
+			            OR r.project_id =
+			                NULLIF(CAST(:projectId AS TEXT), '')
+			        )
+			        /*
+			         * CONTRACT
+			         */
+			        AND (
+			            NULLIF(CAST(:contractId AS TEXT), '') IS NULL
+			            OR r.contract_id =
+			                NULLIF(CAST(:contractId AS TEXT), '')
+			        )
+			        /*
+			         * STRUCTURE TYPE
+			         */
+			        AND (
+			            NULLIF(CAST(:structureType AS TEXT), '') IS NULL
+			            OR r.structure_type =
+			                NULLIF(CAST(:structureType AS TEXT), '')
+			        )
+			        /*
+			         * STRUCTURE
+			         */
+			        AND (
+			            :structureId IS NULL
+			            OR r.structure_id = :structureId
+			        )
+			        /*
+			         * MATERIAL
+			         */
+			        AND (
+			            NULLIF(CAST(:materialId AS TEXT), '') IS NULL
+			            OR NULLIF(
+			                CAST(:materialId AS TEXT),
+			                ''
+			            ) = ANY(
+			                string_to_array(
+			                    replace(
+			                        COALESCE(r.material, ''),
+			                        ' ',
+			                        ''
+			                    ),
+			                    ','
+			                )
+			            )
+			        )
+			        /*
+			         * RFI CATEGORY
+			         */
+			        AND (
+			            NULLIF(CAST(:rfiCategory AS TEXT), '') IS NULL
+			            OR r.rfi_category::text =
+			                NULLIF(CAST(:rfiCategory AS TEXT), '')
+			        )
+			        /*
+			         * QUALITY / SAFETY
+			         */
+			        AND (
+			            :qualityOrSafetyId IS NULL
+			            OR EXISTS (
+			                SELECT 1
+			                FROM unnest(
+			                    string_to_array(
+			                        replace(
+			                            COALESCE(
+			                                r.rfi_description,
+			                                ''
+			                            ),
+			                            ' ',
+			                            ''
+			                        ),
+			                        ','
+			                    )
+			                ) AS selected_description(description_id)
+			                WHERE selected_description.description_id =
+			                      CAST(:qualityOrSafetyId AS TEXT)
+			            )
+			        )
+			        /*
+			         * ROLE ACCESS
+			         */
+			        AND (
+			                :accessType = 'ADMIN'
+			                OR (
+			                    :accessType = 'DATA_ADMIN'
+			                    AND CAST(r.contract_id AS TEXT) IN (:contracts)
+			                )
+			                OR (
+			                    :accessType = 'PERMISSION'
+			                    AND EXISTS (
+			                        SELECT 1
+			                        FROM user_permissions up
+			                        WHERE up.user_id = :userId
+			                          AND UPPER(TRIM(up.module_name)) = 'RFI'
+			                          AND UPPER(TRIM(up.permission_type)) = UPPER(TRIM(r.rfi_category::text))
+			                          AND (
+			                              (
+			                                  up.can_create = TRUE
+			                                  AND (
+			                                      r.created_by_user_id = :userId
+			                                      OR LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
+			                                  )
+			                              )
+			                              OR (
+			                                  up.can_inspect = TRUE
+			                                  AND LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
+			                              )
+			                              OR (
+			                                  up.can_verify = TRUE
+			                                  AND :userId = ANY(
+			                                      string_to_array(
+			                                          REPLACE(COALESCE(r.assigned_person_userid, ''), ' ', ''),
+			                                          ','
+			                                      )
+			                                  )
+			                              )
+			                              OR (
+			                                  up.can_validate = TRUE
+			                                  AND r.dy_hod_user_id = :userId
+			                              )
+			                              OR (
+			                                up.can_view = TRUE
+			                                AND CAST(r.contract_id AS TEXT) IN (:contracts)
+			                            )
+			                          )
+			                    )
+			                )
+			            )
                        /*
                  * ==========================
                  * FILTER STATUS
                  * ==========================
                  */
                 AND (
-CAST(:filterStatus AS TEXT) IS NULL
-OR CAST(:filterStatus AS TEXT) = ''
-OR (
-    'APPROVED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND ie.inspection_status = 'Accepted'
-    AND (rv.action IS NULL OR rv.action = 'APPROVED')
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'REJECTED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND (
-        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
-        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'CLOSED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    NOT (
-        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-    )
-    AND r.status = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-)
-)
-    ORDER BY it.item_name
-    """, nativeQuery = true)
-List<ItemFilterDto> getRfiLogItems(
-        @Param("accessType")
-        String accessType,
-        @Param("userId")
-        String userId,
-        @Param("contracts")
-        List<String> contracts,
-        @Param("projectId")
-        String projectId,
-        @Param("contractId")
-        String contractId,
-        @Param("structureType")
-        String structureType,
-        @Param("structureId")
-        Integer structureId,
-        @Param("materialId")
-        String materialId,
-        @Param("rfiCategory")
-        String rfiCategory,
-        @Param("qualityOrSafetyId")
-        Integer qualityOrSafetyId,
-        @Param("filterStatus")
-        String filterStatus
-);
+						CAST(:filterStatus AS TEXT) IS NULL
+						OR CAST(:filterStatus AS TEXT) = ''
+						OR (
+						    'APPROVED' = ANY(
+						        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+						    )
+						    AND ie.inspection_status = 'Accepted'
+						    AND (rv.action IS NULL OR rv.action = 'APPROVED')
+						    AND r.status = 'INSPECTION_DONE'
+						)
+						OR (
+						    'REJECTED' = ANY(
+						        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+						    )
+						    AND (
+						        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
+						        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
+						    )
+						    AND r.status = 'INSPECTION_DONE'
+						)
+						OR (
+						    'CLOSED' = ANY(
+						        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+						    )
+						    AND r.status = 'INSPECTION_DONE'
+						)
+						OR (
+						    NOT (
+						        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+						        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+						        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+						    )
+						    AND r.status = ANY(
+						        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+						    )
+						)
+						)
+						AND (
+							    CAST(:rfiId AS BIGINT) IS NULL
+							    OR r.id = CAST(:rfiId AS BIGINT)
+							)
+						    ORDER BY it.item_name
+						    """, nativeQuery = true)
+						List<ItemFilterDto> getRfiLogItems(
+						        @Param("accessType")
+						        String accessType,
+						        @Param("userId")
+						        String userId,
+						        @Param("contracts")
+						        List<String> contracts,
+						        @Param("projectId")
+						        String projectId,
+						        @Param("contractId")
+						        String contractId,
+						        @Param("structureType")
+						        String structureType,
+						        @Param("structureId")
+						        Integer structureId,
+						        @Param("materialId")
+						        String materialId,
+						        @Param("rfiCategory")
+						        String rfiCategory,
+						        @Param("qualityOrSafetyId")
+						        Integer qualityOrSafetyId,
+						        @Param("filterStatus")
+						        String filterStatus,
+						        @Param("rfiId") Long rfiId
+						);
 
-// ============================================================
-// QUALITY / SAFETY FILTER
-
-// ============================================================
-
-@Query(value = """
-    SELECT DISTINCT
-        rd.id AS id,
-        INITCAP(
-            LOWER(
-                TRIM(
-                    rd.rfi_description
-                )
-            )
-        ) AS description
-    FROM rfi_data r
-    LEFT JOIN LATERAL (
-        SELECT
-            d.inspection_status,
-            d.ae_remarks
-        FROM rfi_inspection_details d
-        WHERE d.rfi_id_fk = r.id
-          AND d.uploaded_by = 'Engg'
-        ORDER BY d.id DESC
-        LIMIT 1
-    ) ie ON TRUE
-    LEFT JOIN LATERAL (
-        SELECT v.action, v.remarks
-        FROM rfi_validation v
-        WHERE v.rfi_id_fk = r.id
-        ORDER BY v.id DESC
-        LIMIT 1
-    ) rv ON TRUE
-    CROSS JOIN LATERAL (
-        SELECT
-            TRIM(description_id) AS description_id
-        FROM unnest(
-            string_to_array(
-                replace(
-                    COALESCE(
-                        r.rfi_description,
-                        ''
-                    ),
-                    ' ',
-                    ''
-                ),
-                ','
-            )
-        ) AS description_id
-    ) selected_description
-    INNER JOIN rfi_description rd
-        ON rd.id::text =
-           selected_description.description_id
-    WHERE
-        /*
-         * Only Quality / Safety descriptions
-         */
-        LOWER(
-            TRIM(
-                rd.rfi_description
-            )
-        ) IN (
-            'quality',
-            'safety'
-        )
-        /*
-         * RFI CATEGORY
-         */
-        AND (
-            NULLIF(
-                CAST(:rfiCategory AS TEXT),
-                ''
-            ) IS NULL
-            OR r.rfi_category::text =
-                NULLIF(
-                    CAST(:rfiCategory AS TEXT),
-                    ''
-                )
-        )
-        /*
-         * PROJECT
-         */
-        AND (
-            NULLIF(
-                CAST(:projectId AS TEXT),
-                ''
-            ) IS NULL
-            OR r.project_id =
-                NULLIF(
-                    CAST(:projectId AS TEXT),
-                    ''
-                )
-        )
-        /*
-         * CONTRACT
-         */
-        AND (
-            NULLIF(
-                CAST(:contractId AS TEXT),
-                ''
-            ) IS NULL
-            OR r.contract_id =
-                NULLIF(
-                    CAST(:contractId AS TEXT),
-                    ''
-                )
-        )
-        /*
-         * STRUCTURE TYPE
-         */
-        AND (
-            NULLIF(
-                CAST(:structureType AS TEXT),
-                ''
-            ) IS NULL
-            OR r.structure_type =
-                NULLIF(
-                    CAST(:structureType AS TEXT),
-                    ''
-                )
-        )
-        /*
-         * STRUCTURE
-         */
-        AND (
-            :structureId IS NULL
-            OR r.structure_id =
-                :structureId
-        )
-        /*
-         * ITEM
-         */
-        AND (
-            :itemId IS NULL
-            OR r.item =
-                :itemId
-        )
-        /*
-         * MATERIAL
-         */
-        AND (
-            NULLIF(
-                CAST(:materialId AS TEXT),
-                ''
-            ) IS NULL
-            OR NULLIF(
-                CAST(:materialId AS TEXT),
-                ''
-            ) = ANY(
-                string_to_array(
-                    replace(
-                        COALESCE(
-                            r.material,
-                            ''
-                        ),
-                        ' ',
-                        ''
-                    ),
-                    ','
-                )
-            )
-        )
-        /*
-         * ROLE ACCESS
-         */
-        AND (
-                :accessType = 'ADMIN'
-                OR (
-                    :accessType = 'DATA_ADMIN'
-                    AND CAST(r.contract_id AS TEXT) IN (:contracts)
-                )
-                OR (
-                    :accessType = 'PERMISSION'
-                    AND EXISTS (
-                        SELECT 1
-                        FROM user_permissions up
-                        WHERE up.user_id = :userId
-                          AND UPPER(TRIM(up.module_name)) = 'RFI'
-                          AND UPPER(TRIM(up.permission_type)) = UPPER(TRIM(r.rfi_category::text))
-                          AND (
-                              (
-                                  up.can_create = TRUE
-                                  AND (
-                                      r.created_by_user_id = :userId
-                                      OR LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
-                                  )
-                              )
-                              OR (
-                                  up.can_inspect = TRUE
-                                  AND LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
-                              )
-                              OR (
-                                  up.can_verify = TRUE
-                                  AND :userId = ANY(
-                                      string_to_array(
-                                          REPLACE(COALESCE(r.assigned_person_userid, ''), ' ', ''),
-                                          ','
-                                      )
-                                  )
-                              )
-                              OR (
-                                  up.can_validate = TRUE
-                                  AND r.dy_hod_user_id = :userId
-                              )
-                              OR (
-                                up.can_view = TRUE
-                                AND CAST(r.contract_id AS TEXT) IN (:contracts)
-                            )
-                          )
-                    )
-                )
-            )
+				// ============================================================
+				// QUALITY / SAFETY FILTER
+				
+				// ============================================================
+				
+				@Query(value = """
+				    SELECT DISTINCT
+				        rd.id AS id,
+				        INITCAP(
+				            LOWER(
+				                TRIM(
+				                    rd.rfi_description
+				                )
+				            )
+				        ) AS description
+				    FROM rfi_data r
+				    LEFT JOIN LATERAL (
+				        SELECT
+				            d.inspection_status,
+				            d.ae_remarks
+				        FROM rfi_inspection_details d
+				        WHERE d.rfi_id_fk = r.id
+				          AND d.uploaded_by = 'Engg'
+				        ORDER BY d.id DESC
+				        LIMIT 1
+				    ) ie ON TRUE
+				    LEFT JOIN LATERAL (
+				        SELECT v.action, v.remarks
+				        FROM rfi_validation v
+				        WHERE v.rfi_id_fk = r.id
+				        ORDER BY v.id DESC
+				        LIMIT 1
+				    ) rv ON TRUE
+				    CROSS JOIN LATERAL (
+				        SELECT
+				            TRIM(description_id) AS description_id
+				        FROM unnest(
+				            string_to_array(
+				                replace(
+				                    COALESCE(
+				                        r.rfi_description,
+				                        ''
+				                    ),
+				                    ' ',
+				                    ''
+				                ),
+				                ','
+				            )
+				        ) AS description_id
+				    ) selected_description
+				    INNER JOIN rfi_description rd
+				        ON rd.id::text =
+				           selected_description.description_id
+				    WHERE
+				        /*
+				         * Only Quality / Safety descriptions
+				         */
+				        LOWER(
+				            TRIM(
+				                rd.rfi_description
+				            )
+				        ) IN (
+				            'quality',
+				            'safety'
+				        )
+				        /*
+				         * RFI CATEGORY
+				         */
+				        AND (
+				            NULLIF(
+				                CAST(:rfiCategory AS TEXT),
+				                ''
+				            ) IS NULL
+				            OR r.rfi_category::text =
+				                NULLIF(
+				                    CAST(:rfiCategory AS TEXT),
+				                    ''
+				                )
+				        )
+				        /*
+				         * PROJECT
+				         */
+				        AND (
+				            NULLIF(
+				                CAST(:projectId AS TEXT),
+				                ''
+				            ) IS NULL
+				            OR r.project_id =
+				                NULLIF(
+				                    CAST(:projectId AS TEXT),
+				                    ''
+				                )
+				        )
+				        /*
+				         * CONTRACT
+				         */
+				        AND (
+				            NULLIF(
+				                CAST(:contractId AS TEXT),
+				                ''
+				            ) IS NULL
+				            OR r.contract_id =
+				                NULLIF(
+				                    CAST(:contractId AS TEXT),
+				                    ''
+				                )
+				        )
+				        /*
+				         * STRUCTURE TYPE
+				         */
+				        AND (
+				            NULLIF(
+				                CAST(:structureType AS TEXT),
+				                ''
+				            ) IS NULL
+				            OR r.structure_type =
+				                NULLIF(
+				                    CAST(:structureType AS TEXT),
+				                    ''
+				                )
+				        )
+				        /*
+				         * STRUCTURE
+				         */
+				        AND (
+				            :structureId IS NULL
+				            OR r.structure_id =
+				                :structureId
+				        )
+				        /*
+				         * ITEM
+				         */
+				        AND (
+				            :itemId IS NULL
+				            OR r.item =
+				                :itemId
+				        )
+				        /*
+				         * MATERIAL
+				         */
+				        AND (
+				            NULLIF(
+				                CAST(:materialId AS TEXT),
+				                ''
+				            ) IS NULL
+				            OR NULLIF(
+				                CAST(:materialId AS TEXT),
+				                ''
+				            ) = ANY(
+				                string_to_array(
+				                    replace(
+				                        COALESCE(
+				                            r.material,
+				                            ''
+				                        ),
+				                        ' ',
+				                        ''
+				                    ),
+				                    ','
+				                )
+				            )
+				        )
+				        /*
+				         * ROLE ACCESS
+				         */
+				        AND (
+				                :accessType = 'ADMIN'
+				                OR (
+				                    :accessType = 'DATA_ADMIN'
+				                    AND CAST(r.contract_id AS TEXT) IN (:contracts)
+				                )
+				                OR (
+				                    :accessType = 'PERMISSION'
+				                    AND EXISTS (
+				                        SELECT 1
+				                        FROM user_permissions up
+				                        WHERE up.user_id = :userId
+				                          AND UPPER(TRIM(up.module_name)) = 'RFI'
+				                          AND UPPER(TRIM(up.permission_type)) = UPPER(TRIM(r.rfi_category::text))
+				                          AND (
+				                              (
+				                                  up.can_create = TRUE
+				                                  AND (
+				                                      r.created_by_user_id = :userId
+				                                      OR LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
+				                                  )
+				                              )
+				                              OR (
+				                                  up.can_inspect = TRUE
+				                                  AND LOWER(COALESCE(r.user_id_of_representative, '')) = LOWER(:userId)
+				                              )
+				                              OR (
+				                                  up.can_verify = TRUE
+				                                  AND :userId = ANY(
+				                                      string_to_array(
+				                                          REPLACE(COALESCE(r.assigned_person_userid, ''), ' ', ''),
+				                                          ','
+				                                      )
+				                                  )
+				                              )
+				                              OR (
+				                                  up.can_validate = TRUE
+				                                  AND r.dy_hod_user_id = :userId
+				                              )
+				                              OR (
+				                                up.can_view = TRUE
+				                                AND CAST(r.contract_id AS TEXT) IN (:contracts)
+				                            )
+				                          )
+				                    )
+				                )
+				            )
                         /*
                  * ==========================
                  * FILTER STATUS
                  * ==========================
                  */
                 AND (
-CAST(:filterStatus AS TEXT) IS NULL
-OR CAST(:filterStatus AS TEXT) = ''
-OR (
-    'APPROVED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND ie.inspection_status = 'Accepted'
-    AND (rv.action IS NULL OR rv.action = 'APPROVED')
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'REJECTED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND (
-        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
-        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    'CLOSED' = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-    AND r.status = 'INSPECTION_DONE'
-)
-OR (
-    NOT (
-        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
-    )
-    AND r.status = ANY(
-        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
-    )
-)
-)
-    ORDER BY description
-    """, nativeQuery = true)
-List<QualitySafetyFilterDto> getRfiLogQualitySafetyFilter(
-        @Param("accessType")
-        String accessType,
-        @Param("userId")
-        String userId,
-        @Param("contracts")
-        List<String> contracts,
-        @Param("projectId")
-        String projectId,
-        @Param("contractId")
-        String contractId,
-        @Param("structureType")
-        String structureType,
-        @Param("structureId")
-        Integer structureId,
-        @Param("itemId")
-        Integer itemId,
-        @Param("materialId")
-        String materialId,
-        @Param("rfiCategory")
-        String rfiCategory,
-        @Param("filterStatus")
-        String filterStatus
-);
+					CAST(:filterStatus AS TEXT) IS NULL
+					OR CAST(:filterStatus AS TEXT) = ''
+					OR (
+					    'APPROVED' = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					    AND ie.inspection_status = 'Accepted'
+					    AND (rv.action IS NULL OR rv.action = 'APPROVED')
+					    AND r.status = 'INSPECTION_DONE'
+					)
+					OR (
+					    'REJECTED' = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					    AND (
+					        (ie.inspection_status = 'Rejected' AND rv.action IS NULL)
+					        OR (ie.inspection_status IN ('Rejected', 'Accepted') AND rv.action = 'REJECTED')
+					    )
+					    AND r.status = 'INSPECTION_DONE'
+					)
+					OR (
+					    'CLOSED' = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					    AND r.status = 'INSPECTION_DONE'
+					)
+					OR (
+					    NOT (
+					        'APPROVED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+					        OR 'REJECTED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+					        OR 'CLOSED' = ANY(string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ','))
+					    )
+					    AND r.status = ANY(
+					        string_to_array(REPLACE(CAST(:filterStatus AS TEXT), ' ', ''), ',')
+					    )
+					)
+					)
+					AND (
+						    CAST(:rfiId AS BIGINT) IS NULL
+						    OR r.id = CAST(:rfiId AS BIGINT)
+						)
+					    ORDER BY description
+					    """, nativeQuery = true)
+					List<QualitySafetyFilterDto> getRfiLogQualitySafetyFilter(
+					        @Param("accessType")
+					        String accessType,
+					        @Param("userId")
+					        String userId,
+					        @Param("contracts")
+					        List<String> contracts,
+					        @Param("projectId")
+					        String projectId,
+					        @Param("contractId")
+					        String contractId,
+					        @Param("structureType")
+					        String structureType,
+					        @Param("structureId")
+					        Integer structureId,
+					        @Param("itemId")
+					        Integer itemId,
+					        @Param("materialId")
+					        String materialId,
+					        @Param("rfiCategory")
+					        String rfiCategory,
+					        @Param("filterStatus")
+					        String filterStatus,
+					        @Param("rfiId") Long rfiId
+					);
 
 
 	
@@ -6139,64 +6227,64 @@ List<QualitySafetyFilterDto> getRfiLogQualitySafetyFilter(
 	
 	
 	
-	@Query(value = """
-		    SELECT
-
-		        COALESCE(
-		            BOOL_OR(up.can_create),
-		            FALSE
-		        ) AS canCreate,
-
-		        COALESCE(
-		            BOOL_OR(up.can_inspect),
-		            FALSE
-		        ) AS canInspect,
-
-		        COALESCE(
-		            BOOL_OR(up.can_verify),
-		            FALSE
-		        ) AS canVerify,
-
-		        COALESCE(
-		            BOOL_OR(up.can_validate),
-		            FALSE
-		        ) AS canValidate,
-
-		        COALESCE(
-		            BOOL_OR(up.can_view),
-		            FALSE
-		        ) AS canView
-
-		    FROM user_permissions up
-
-		    WHERE up.user_id = :userId
-
-		      AND UPPER(up.module_name) = 'RFI'
-
-		      AND UPPER(up.permission_type) =
-		          CASE
-
-		              WHEN UPPER(:category) = 'MATERIAL'
-		                  THEN 'MATERIAL'
-
-		              WHEN UPPER(:category) = 'WORK'
-		                  THEN 'WORK'
-
-		              WHEN UPPER(:category) = 'QUALITY_OR_SAFETY'
-		                  THEN 'QUALITY_OR_SAFETY'
-
-		          END
-
-		    """, nativeQuery = true)
-		RfiCategoryPermissionDto findRfiCategoryPermission(
-
-		        @Param("userId")
-		        String userId,
-
-		        @Param("category")
-		        String category
-		);
-	
+					@Query(value = """
+						    SELECT
+				
+						        COALESCE(
+						            BOOL_OR(up.can_create),
+						            FALSE
+						        ) AS canCreate,
+				
+						        COALESCE(
+						            BOOL_OR(up.can_inspect),
+						            FALSE
+						        ) AS canInspect,
+				
+						        COALESCE(
+						            BOOL_OR(up.can_verify),
+						            FALSE
+						        ) AS canVerify,
+				
+						        COALESCE(
+						            BOOL_OR(up.can_validate),
+						            FALSE
+						        ) AS canValidate,
+				
+						        COALESCE(
+						            BOOL_OR(up.can_view),
+						            FALSE
+						        ) AS canView
+				
+						    FROM user_permissions up
+				
+						    WHERE up.user_id = :userId
+				
+						      AND UPPER(up.module_name) = 'RFI'
+				
+						      AND UPPER(up.permission_type) =
+						          CASE
+				
+						              WHEN UPPER(:category) = 'MATERIAL'
+						                  THEN 'MATERIAL'
+				
+						              WHEN UPPER(:category) = 'WORK'
+						                  THEN 'WORK'
+				
+						              WHEN UPPER(:category) = 'QUALITY_OR_SAFETY'
+						                  THEN 'QUALITY_OR_SAFETY'
+				
+						          END
+				
+						    """, nativeQuery = true)
+						RfiCategoryPermissionDto findRfiCategoryPermission(
+				
+						        @Param("userId")
+						        String userId,
+				
+						        @Param("category")
+						        String category
+						);
+					
 	
 	
 	
@@ -6414,7 +6502,8 @@ List<QualitySafetyFilterDto> getRfiLogQualitySafetyFilter(
             status = 'INSPECTION_DONE',
             e_signed_file_path = :fileName,
             e_sign_status = 'ENGG_SUCCESS',
-            txn_id = :txnId
+            txn_id = :txnId,
+            engineer_submitted_on = CURRENT_TIMESTAMP
         WHERE id = :rfiId
           AND UPPER(TRIM(rfi_required)) = 'NO'
           AND status = 'AE_INSP_PENDING'

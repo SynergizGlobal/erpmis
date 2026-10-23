@@ -964,9 +964,9 @@ export default function CreateMaterialRfi() {
                                             >
                                                 {!isEditMode && <option value="Create">Create</option>}
                                                 {isEditMode && <option value="">Select...</option>}
-                                                <option value="Reschedule">Reschedule</option>
                                                 <option value="Update">Update</option>
                                                 <option value="Reassign">Reassign</option>
+												<option value="Reschedule">Reschedule</option>
                                             </select>
 					                    </div>
 

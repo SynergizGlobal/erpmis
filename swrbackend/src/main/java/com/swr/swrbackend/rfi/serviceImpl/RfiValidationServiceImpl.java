@@ -3,11 +3,15 @@ package com.swr.swrbackend.rfi.serviceImpl;
 import java.io.File;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,6 +65,7 @@ import com.swr.swrbackend.rfi.repository.RfiDescriptionRepository;
 import com.swr.swrbackend.rfi.repository.RfiValidationRepository;
 import com.swr.swrbackend.rfi.service.RfiValidationService;
 import com.swr.swrbackend.rfi.service.ValidationPdfGenerationService;
+import com.swr.swrbackend.service.NotificationService;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -80,7 +85,7 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	private final RfiContractRepository contractRepository;
 	private final ValidationPdfGenerationService validationPdfGenerationService;
 	private final RfiDescriptionRepository rfiDescriptionRepository;
-
+	private final NotificationService notificationService;
 	private final RfiAttachmentRepository rfiAttachmentRepository;
 	
 	private final RFIInspectionChecklistRepository rfiChecklistItemRepository;
@@ -129,135 +134,229 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 
 
 	
+	// Updated service-method snippets from the supplied service file.
+	// Existing package/import/class declarations were not present in the supplied snippet.
+
 	@Override
-	public List<GetRfiDTO> showValidations(
+		public List<GetRfiDTO> showValidations(
+		        String userRole,
+		        String userType,
+		        String userId,
+		        String department,
+		        String userName,
+		        String designation,
+		        ValidationFilterRequestDto request) {
+
+		    if (request == null) {
+		        request = new ValidationFilterRequestDto();
+		    }
+		    
+
+			Long rfiId = request.getRfiId() != null && request.getRfiId() > 0 ? request.getRfiId() : null;
+		    String projectId = request.getProjectId();
+		    String contractId = request.getContractId();
+		    String rfiCategory = request.getRfiCategory();
+
+		    projectId = projectId != null && !projectId.trim().isEmpty()
+		            ? projectId.trim() : null;
+
+		    contractId = contractId != null && !contractId.trim().isEmpty()
+		            ? contractId.trim() : null;
+
+		    rfiCategory = rfiCategory != null && !rfiCategory.trim().isEmpty()
+		            ? rfiCategory.trim() : null;
+
+		    boolean isItAdmin = "IT Admin".equalsIgnoreCase(userRole);
+		    boolean isDataAdmin = "Data Admin".equalsIgnoreCase(userRole);
+		    boolean isHod = "HOD".equalsIgnoreCase(userType);
+
+		    // 1. IT Admin
+		    if (isItAdmin) {
+		        return rfiValidationRepository.getRfiValidationsItAdmin(rfiId, projectId, contractId, rfiCategory);
+		    }
+
+		    // 2. User permissions: Validator / Engineer
+		    RfiCategoryPermissionDto permissions =
+		            rfiValidationRepository
+		                    .findRFIValidationAccessPermissions(userId);
+
+		    if (permissions != null
+		            && (permissions.isCanValidate() || permissions.isCanVerify())) {
+
+		        List<GetRfiDTO> result = new ArrayList<>();
+
+		        if (permissions.isCanValidate()) {
+		            result.addAll(
+		                    rfiValidationRepository.getRfiValidationsSentToUser(rfiId, userId, projectId, contractId, rfiCategory));
+		        }
+
+		        if (permissions.isCanVerify()) {
+		            result.addAll(
+		                    rfiValidationRepository.getRfiValidationsAssignedToEngineer(rfiId, userId, projectId, contractId, rfiCategory));
+		        }
+
+		        Map<Long, GetRfiDTO> unique = new LinkedHashMap<>();
+
+		        for (GetRfiDTO dto : result) {
+		            unique.putIfAbsent(dto.getLongRfiValidateId(), dto);
+		        }
+
+		        return new ArrayList<>(unique.values());
+		    }
+
+		    // 3. HOD
+		    if (isHod) {
+		        List<String> contracts =
+		                rfiValidationRepository.findAssignedContractIds(userId);
+
+		        if (contracts == null || contracts.isEmpty()) {
+		            return Collections.emptyList();
+		        }
+
+		        return rfiValidationRepository.getRfiValidationsByContracts(rfiId, contracts, projectId, contractId, rfiCategory);
+		    }
+
+		    // 4. Data Admin
+		    if (isDataAdmin) {
+		        List<String> contracts =
+		                rfiValidationRepository.findAssignedContractIds(userId);
+
+		        if (contracts == null || contracts.isEmpty()) {
+		            return Collections.emptyList();
+		        }
+
+		        return rfiValidationRepository.getRfiValidationsByContracts(rfiId, contracts, projectId, contractId, rfiCategory);
+		    }
+
+		    return Collections.emptyList();
+		}
+
+	    
+	    
+
+		
+		// ============================================================
+		// COMMON HELPER: NORMALIZE OPTIONAL FILTERS
+		// ============================================================
+
+		private String normalizeFilter(String value) {
+		    return value != null && !value.trim().isEmpty()
+		            ? value.trim()
+		            : null;
+		}
+		
+		
+		
+		
+
+
+		@Override
+		public List<ProjectFilterDto> getValidationProjectFilter(
+		        String userRole,
+		        String userType,
+		        String userId,
+		        String department,
+		        ValidationFilterRequestDto request) {
+
+		    if (request == null) {
+		        request = new ValidationFilterRequestDto();
+		    }
+
+		    Long rfiId = request.getRfiId() != null && request.getRfiId() > 0 ? request.getRfiId() : null;
+		    String contractId = normalizeFilter(request.getContractId());
+		    String rfiCategory = normalizeFilter(request.getRfiCategory());
+
+		    boolean isItAdmin = "IT Admin".equalsIgnoreCase(userRole);
+		    boolean isDataAdmin = "Data Admin".equalsIgnoreCase(userRole);
+		    boolean isHod = "HOD".equalsIgnoreCase(userType);
+
+		    // 1. IT Admin
+		    if (isItAdmin) {
+		        return rfiValidationRepository.getValidationProjectsItAdmin(rfiId, contractId, rfiCategory);
+		    }
+
+		    // 2. User permissions: Validator / Engineer
+		    RfiCategoryPermissionDto permissions =
+		            rfiValidationRepository
+		                    .findRFIValidationAccessPermissions(userId);
+
+		    if (permissions != null
+		            && (permissions.isCanValidate() || permissions.isCanVerify())) {
+
+		        List<ProjectFilterDto> result = new ArrayList<>();
+
+		        if (permissions.isCanValidate()) {
+		            result.addAll(
+		                    rfiValidationRepository.getValidationProjectsSentToUser(rfiId, userId, contractId, rfiCategory));
+		        }
+
+		        if (permissions.isCanVerify()) {
+		            result.addAll(
+		                    rfiValidationRepository
+		                            .getValidationProjectsAssignedToEngineer(rfiId, userId, contractId, rfiCategory));
+		        }
+
+		        Map<String, ProjectFilterDto> unique = new LinkedHashMap<>();
+
+		        for (ProjectFilterDto dto : result) {
+		            unique.putIfAbsent(dto.getProjectId(), dto);
+		        }
+
+		        return new ArrayList<>(unique.values());
+		    }
+
+		    // 3. HOD
+		    if (isHod) {
+		        List<String> contracts =
+		                rfiValidationRepository.findAssignedContractIds(userId);
+
+		        if (contracts == null || contracts.isEmpty()) {
+		            return Collections.emptyList();
+		        }
+
+		        return rfiValidationRepository
+		                .getValidationProjectsByAssignedContracts(rfiId, contracts, contractId, rfiCategory);
+		    }
+
+		    // 4. Data Admin
+		    if (isDataAdmin) {
+		        List<String> contracts =
+		                rfiValidationRepository.findAssignedContractIds(userId);
+
+		        if (contracts == null || contracts.isEmpty()) {
+		            return Collections.emptyList();
+		        }
+
+		        return rfiValidationRepository
+		                .getValidationProjectsByAssignedContracts(rfiId, contracts, contractId, rfiCategory);
+		    }
+
+		    return Collections.emptyList();
+		}
+		
+		
+		
+		
+
+
+		// ============================================================
+		// CONTRACT FILTER SERVICE
+		// ============================================================
+
+	@Override
+	public List<ContractFilterDto> getValidationContractFilter(
 	        String userRole,
 	        String userType,
 	        String userId,
 	        String department,
-	        String userName,
-	        String designation,
 	        ValidationFilterRequestDto request) {
 
 	    if (request == null) {
 	        request = new ValidationFilterRequestDto();
 	    }
 
-	    String projectId = request.getProjectId();
-	    String contractId = request.getContractId();
-	    String rfiCategory = request.getRfiCategory();
-
-	    projectId = projectId != null && !projectId.trim().isEmpty()
-	            ? projectId.trim() : null;
-
-	    contractId = contractId != null && !contractId.trim().isEmpty()
-	            ? contractId.trim() : null;
-
-	    rfiCategory = rfiCategory != null && !rfiCategory.trim().isEmpty()
-	            ? rfiCategory.trim() : null;
-
-	    boolean isItAdmin = "IT Admin".equalsIgnoreCase(userRole);
-	    boolean isDataAdmin = "Data Admin".equalsIgnoreCase(userRole);
-	    boolean isHod = "HOD".equalsIgnoreCase(userType);
-
-	    // 1. IT Admin
-	    if (isItAdmin) {
-	        return rfiValidationRepository.getRfiValidationsItAdmin(
-	                projectId, contractId, rfiCategory);
-	    }
-
-	    // 2. User permissions: Validator / Engineer
-	    RfiCategoryPermissionDto permissions =
-	            rfiValidationRepository
-	                    .findRFIValidationAccessPermissions(userId);
-
-	    if (permissions != null
-	            && (permissions.isCanValidate() || permissions.isCanVerify())) {
-
-	        List<GetRfiDTO> result = new ArrayList<>();
-
-	        if (permissions.isCanValidate()) {
-	            result.addAll(
-	                    rfiValidationRepository.getRfiValidationsSentToUser(
-	                            userId, projectId, contractId, rfiCategory));
-	        }
-
-	        if (permissions.isCanVerify()) {
-	            result.addAll(
-	                    rfiValidationRepository.getRfiValidationsAssignedToEngineer(
-	                            userId, projectId, contractId, rfiCategory));
-	        }
-
-	        Map<Long, GetRfiDTO> unique = new LinkedHashMap<>();
-
-	        for (GetRfiDTO dto : result) {
-	            unique.putIfAbsent(dto.getLongRfiValidateId(), dto);
-	        }
-
-	        return new ArrayList<>(unique.values());
-	    }
-
-	    // 3. HOD
-	    if (isHod) {
-	        List<String> contracts =
-	                rfiValidationRepository.findAssignedContractIds(userId);
-
-	        if (contracts == null || contracts.isEmpty()) {
-	            return Collections.emptyList();
-	        }
-
-	        return rfiValidationRepository.getRfiValidationsByContracts(
-	                contracts, projectId, contractId, rfiCategory);
-	    }
-
-	    // 4. Data Admin
-	    if (isDataAdmin) {
-	        List<String> contracts =
-	                rfiValidationRepository.findAssignedContractIds(userId);
-
-	        if (contracts == null || contracts.isEmpty()) {
-	            return Collections.emptyList();
-	        }
-
-	        return rfiValidationRepository.getRfiValidationsByContracts(
-	                contracts, projectId, contractId, rfiCategory);
-	    }
-
-	    return Collections.emptyList();
-	}
-
-    
-    
-
-	
-	// ============================================================
-	// COMMON HELPER: NORMALIZE OPTIONAL FILTERS
-	// ============================================================
-
-	private String normalizeFilter(String value) {
-	    return value != null && !value.trim().isEmpty()
-	            ? value.trim()
-	            : null;
-	}
-	
-	
-	
-	
-
-
-	@Override
-	public List<ProjectFilterDto> getValidationProjectFilter(
-	        String userRole,
-	        String userType,
-	        String userId,
-	        String department,
-	        ValidationFilterRequestDto request) {
-
-	    if (request == null) {
-	        request = new ValidationFilterRequestDto();
-	    }
-
-	    String contractId = normalizeFilter(request.getContractId());
+	    Long rfiId = request.getRfiId() != null && request.getRfiId() > 0 ? request.getRfiId() : null;
+	    String projectId = normalizeFilter(request.getProjectId());
 	    String rfiCategory = normalizeFilter(request.getRfiCategory());
 
 	    boolean isItAdmin = "IT Admin".equalsIgnoreCase(userRole);
@@ -266,8 +365,7 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 
 	    // 1. IT Admin
 	    if (isItAdmin) {
-	        return rfiValidationRepository.getValidationProjectsItAdmin(
-	                contractId, rfiCategory);
+	        return rfiValidationRepository.getValidationContractsItAdmin(rfiId, projectId, rfiCategory);
 	    }
 
 	    // 2. User permissions: Validator / Engineer
@@ -278,25 +376,23 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	    if (permissions != null
 	            && (permissions.isCanValidate() || permissions.isCanVerify())) {
 
-	        List<ProjectFilterDto> result = new ArrayList<>();
+	        List<ContractFilterDto> result = new ArrayList<>();
 
 	        if (permissions.isCanValidate()) {
 	            result.addAll(
-	                    rfiValidationRepository.getValidationProjectsSentToUser(
-	                            userId, contractId, rfiCategory));
+	                    rfiValidationRepository.getValidationContractsSentToUser(rfiId, userId, projectId, rfiCategory));
 	        }
 
 	        if (permissions.isCanVerify()) {
 	            result.addAll(
 	                    rfiValidationRepository
-	                            .getValidationProjectsAssignedToEngineer(
-	                                    userId, contractId, rfiCategory));
+	                            .getValidationContractsAssignedToEngineer(rfiId, userId, projectId, rfiCategory));
 	        }
 
-	        Map<String, ProjectFilterDto> unique = new LinkedHashMap<>();
+	        Map<String, ContractFilterDto> unique = new LinkedHashMap<>();
 
-	        for (ProjectFilterDto dto : result) {
-	            unique.putIfAbsent(dto.getProjectId(), dto);
+	        for (ContractFilterDto dto : result) {
+	            unique.putIfAbsent(dto.getContractId(), dto);
 	        }
 
 	        return new ArrayList<>(unique.values());
@@ -312,8 +408,7 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	        }
 
 	        return rfiValidationRepository
-	                .getValidationProjectsByAssignedContracts(
-	                        contracts, contractId, rfiCategory);
+	                .getValidationContractsByAssignedContracts(rfiId, contracts, projectId, rfiCategory);
 	    }
 
 	    // 4. Data Admin
@@ -326,206 +421,105 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	        }
 
 	        return rfiValidationRepository
-	                .getValidationProjectsByAssignedContracts(
-	                        contracts, contractId, rfiCategory);
+	                .getValidationContractsByAssignedContracts(rfiId, contracts, projectId, rfiCategory);
+	    }
+
+	    return Collections.emptyList();
+	}	
+		
+		
+		
+
+
+		// ============================================================
+		// RFI CATEGORY FILTER SERVICE
+		// ============================================================
+
+	@Override
+	public List<RfiCategoryFilterDto> getValidationRfiCategoryFilter(
+	        String userRole,
+	        String userType,
+	        String userId,
+	        String department,
+	        ValidationFilterRequestDto request) {
+
+	    if (request == null) {
+	        request = new ValidationFilterRequestDto();
+	    }
+
+	    Long rfiId = request.getRfiId() != null && request.getRfiId() > 0 ? request.getRfiId() : null;
+	    String projectId = normalizeFilter(request.getProjectId());
+	    String contractId = normalizeFilter(request.getContractId());
+
+	    boolean isItAdmin = "IT Admin".equalsIgnoreCase(userRole);
+	    boolean isDataAdmin = "Data Admin".equalsIgnoreCase(userRole);
+	    boolean isHod = "HOD".equalsIgnoreCase(userType);
+
+	    // 1. IT Admin
+	    if (isItAdmin) {
+	        return rfiValidationRepository
+	                .getValidationRfiCategoriesItAdmin(rfiId, projectId, contractId);
+	    }
+
+	    // 2. User permissions: Validator / Engineer
+	    RfiCategoryPermissionDto permissions =
+	            rfiValidationRepository
+	                    .findRFIValidationAccessPermissions(userId);
+
+	    if (permissions != null
+	            && (permissions.isCanValidate() || permissions.isCanVerify())) {
+
+	        List<RfiCategoryFilterDto> result = new ArrayList<>();
+
+	        if (permissions.isCanValidate()) {
+	            result.addAll(
+	                    rfiValidationRepository.getValidationCategoriesSentToUser(rfiId, userId, projectId, contractId));
+	        }
+
+	        if (permissions.isCanVerify()) {
+	            result.addAll(
+	                    rfiValidationRepository
+	                            .getValidationCategoriesAssignedToEngineer(rfiId, userId, projectId, contractId));
+	        }
+
+	        Map<String, RfiCategoryFilterDto> unique = new LinkedHashMap<>();
+
+	        for (RfiCategoryFilterDto dto : result) {
+	            unique.putIfAbsent(dto.getRfiCategory(), dto);
+	        }
+
+	        return new ArrayList<>(unique.values());
+	    }
+
+	    // 3. HOD
+	    if (isHod) {
+	        List<String> contracts =
+	                rfiValidationRepository.findAssignedContractIds(userId);
+
+	        if (contracts == null || contracts.isEmpty()) {
+	            return Collections.emptyList();
+	        }
+
+	        return rfiValidationRepository
+	                .getValidationRfiCategoriesByAssignedContracts(rfiId, contracts, projectId, contractId);
+	    }
+
+	    // 4. Data Admin
+	    if (isDataAdmin) {
+	        List<String> contracts =
+	                rfiValidationRepository.findAssignedContractIds(userId);
+
+	        if (contracts == null || contracts.isEmpty()) {
+	            return Collections.emptyList();
+	        }
+
+	        return rfiValidationRepository
+	                .getValidationRfiCategoriesByAssignedContracts(rfiId, contracts, projectId, contractId);
 	    }
 
 	    return Collections.emptyList();
 	}
-	
-	
-	
-	
 
-
-	// ============================================================
-	// CONTRACT FILTER SERVICE
-	// ============================================================
-
-@Override
-public List<ContractFilterDto> getValidationContractFilter(
-        String userRole,
-        String userType,
-        String userId,
-        String department,
-        ValidationFilterRequestDto request) {
-
-    if (request == null) {
-        request = new ValidationFilterRequestDto();
-    }
-
-    String projectId = normalizeFilter(request.getProjectId());
-    String rfiCategory = normalizeFilter(request.getRfiCategory());
-
-    boolean isItAdmin = "IT Admin".equalsIgnoreCase(userRole);
-    boolean isDataAdmin = "Data Admin".equalsIgnoreCase(userRole);
-    boolean isHod = "HOD".equalsIgnoreCase(userType);
-
-    // 1. IT Admin
-    if (isItAdmin) {
-        return rfiValidationRepository.getValidationContractsItAdmin(
-                projectId, rfiCategory);
-    }
-
-    // 2. User permissions: Validator / Engineer
-    RfiCategoryPermissionDto permissions =
-            rfiValidationRepository
-                    .findRFIValidationAccessPermissions(userId);
-
-    if (permissions != null
-            && (permissions.isCanValidate() || permissions.isCanVerify())) {
-
-        List<ContractFilterDto> result = new ArrayList<>();
-
-        if (permissions.isCanValidate()) {
-            result.addAll(
-                    rfiValidationRepository.getValidationContractsSentToUser(
-                            userId, projectId, rfiCategory));
-        }
-
-        if (permissions.isCanVerify()) {
-            result.addAll(
-                    rfiValidationRepository
-                            .getValidationContractsAssignedToEngineer(
-                                    userId, projectId, rfiCategory));
-        }
-
-        Map<String, ContractFilterDto> unique = new LinkedHashMap<>();
-
-        for (ContractFilterDto dto : result) {
-            unique.putIfAbsent(dto.getContractId(), dto);
-        }
-
-        return new ArrayList<>(unique.values());
-    }
-
-    // 3. HOD
-    if (isHod) {
-        List<String> contracts =
-                rfiValidationRepository.findAssignedContractIds(userId);
-
-        if (contracts == null || contracts.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        return rfiValidationRepository
-                .getValidationContractsByAssignedContracts(
-                        contracts, projectId, rfiCategory);
-    }
-
-    // 4. Data Admin
-    if (isDataAdmin) {
-        List<String> contracts =
-                rfiValidationRepository.findAssignedContractIds(userId);
-
-        if (contracts == null || contracts.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        return rfiValidationRepository
-                .getValidationContractsByAssignedContracts(
-                        contracts, projectId, rfiCategory);
-    }
-
-    return Collections.emptyList();
-}	
-	
-	
-	
-
-
-	// ============================================================
-	// RFI CATEGORY FILTER SERVICE
-	// ============================================================
-
-@Override
-public List<RfiCategoryFilterDto> getValidationRfiCategoryFilter(
-        String userRole,
-        String userType,
-        String userId,
-        String department,
-        ValidationFilterRequestDto request) {
-
-    if (request == null) {
-        request = new ValidationFilterRequestDto();
-    }
-
-    String projectId = normalizeFilter(request.getProjectId());
-    String contractId = normalizeFilter(request.getContractId());
-
-    boolean isItAdmin = "IT Admin".equalsIgnoreCase(userRole);
-    boolean isDataAdmin = "Data Admin".equalsIgnoreCase(userRole);
-    boolean isHod = "HOD".equalsIgnoreCase(userType);
-
-    // 1. IT Admin
-    if (isItAdmin) {
-        return rfiValidationRepository
-                .getValidationRfiCategoriesItAdmin(
-                        projectId, contractId);
-    }
-
-    // 2. User permissions: Validator / Engineer
-    RfiCategoryPermissionDto permissions =
-            rfiValidationRepository
-                    .findRFIValidationAccessPermissions(userId);
-
-    if (permissions != null
-            && (permissions.isCanValidate() || permissions.isCanVerify())) {
-
-        List<RfiCategoryFilterDto> result = new ArrayList<>();
-
-        if (permissions.isCanValidate()) {
-            result.addAll(
-                    rfiValidationRepository.getValidationCategoriesSentToUser(
-                            userId, projectId, contractId));
-        }
-
-        if (permissions.isCanVerify()) {
-            result.addAll(
-                    rfiValidationRepository
-                            .getValidationCategoriesAssignedToEngineer(
-                                    userId, projectId, contractId));
-        }
-
-        Map<String, RfiCategoryFilterDto> unique = new LinkedHashMap<>();
-
-        for (RfiCategoryFilterDto dto : result) {
-            unique.putIfAbsent(dto.getRfiCategory(), dto);
-        }
-
-        return new ArrayList<>(unique.values());
-    }
-
-    // 3. HOD
-    if (isHod) {
-        List<String> contracts =
-                rfiValidationRepository.findAssignedContractIds(userId);
-
-        if (contracts == null || contracts.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        return rfiValidationRepository
-                .getValidationRfiCategoriesByAssignedContracts(
-                        contracts, projectId, contractId);
-    }
-
-    // 4. Data Admin
-    if (isDataAdmin) {
-        List<String> contracts =
-                rfiValidationRepository.findAssignedContractIds(userId);
-
-        if (contracts == null || contracts.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        return rfiValidationRepository
-                .getValidationRfiCategoriesByAssignedContracts(
-                        contracts, projectId, contractId);
-    }
-
-    return Collections.emptyList();
-}	
 	
 	
 
@@ -595,20 +589,15 @@ public List<RfiCategoryFilterDto> getValidationRfiCategoryFilter(
 	
 	
 	
-	
-	
-	
-	
-	
-	
-	
 	@Override
 	@Transactional
 	public String sendRfiForValidation(
 	        Long rfiId,
 	        String sentToUserId,
 	        String sentToUserName,
-	        String validationType) {
+	        String validationType,
+	        String senderUserId,
+	        String senderUserName) {
 
 	    if (sentToUserId == null || sentToUserId.trim().isEmpty()) {
 	        return "Please select a validator.";
@@ -616,6 +605,11 @@ public List<RfiCategoryFilterDto> getValidationRfiCategoryFilter(
 
 	    if (validationType == null || validationType.trim().isEmpty()) {
 	        return "Please select a validation type.";
+	    }
+
+	    if (senderUserId == null || senderUserId.isBlank()
+	            || senderUserName == null || senderUserName.isBlank()) {
+	        return "Sender session information is missing.";
 	    }
 
 	    Optional<RfiStatusProjection> rfiProjOpt =
@@ -678,6 +672,57 @@ public List<RfiCategoryFilterDto> getValidationRfiCategoryFilter(
 
 	    rfiRepository.save(fullRfi);
 
+	    // =====================================================
+	    // SEND NOTIFICATION TO THE SELECTED VALIDATOR
+	    // =====================================================
+
+	    try {
+	        String rfiNumber = fullRfi.getRfi_Id() != null
+	                && !fullRfi.getRfi_Id().isBlank()
+	                ? fullRfi.getRfi_Id()
+	                : String.valueOf(fullRfi.getId());
+
+	        String validatorName =
+	                sentToUserName != null && !sentToUserName.isBlank()
+	                        ? sentToUserName.trim()
+	                        : "Validator";
+
+	        String notificationTitle = "RFI Sent for Validation";
+
+	        String notificationBody =
+	                "RFI " + rfiNumber
+	                + " has been sent to you for "
+	                + validationType.trim().toUpperCase()
+	                + " validation by "
+	                + senderUserName.trim() + ".";
+
+	        String redirectUrl = "/rfi/validation/" + fullRfi.getId();
+
+	        Map<String, String> notificationData = new HashMap<>();
+
+	        notificationData.put("type", "RFI_SENT_FOR_VALIDATION");
+	        notificationData.put("referenceId", String.valueOf(fullRfi.getId()));
+	        notificationData.put("referenceType", "RFI");
+	        notificationData.put("redirectUrl", redirectUrl);
+	        notificationData.put("validationType", validationType.trim().toUpperCase());
+	        notificationData.put("senderUserId", senderUserId);
+	        notificationData.put("senderUserName", senderUserName.trim());
+
+	        notificationService.notifyUsers(
+	                Collections.singletonList(sentToUserId.trim()),
+	                notificationTitle,
+	                notificationBody,
+	                "RFI_SENT_FOR_VALIDATION",
+	                String.valueOf(fullRfi.getId()),
+	                "RFI",
+	                redirectUrl,
+	                notificationData
+	        );
+
+	    } catch (Exception ex) {
+	        ex.printStackTrace();
+	    }
+
 	    return "RFI sent for validation successfully.";
 	}
 	
@@ -685,9 +730,7 @@ public List<RfiCategoryFilterDto> getValidationRfiCategoryFilter(
 	
 	
 	
-	
-	
-	
+
 	
 	
 	
@@ -807,6 +850,19 @@ public List<RfiCategoryFilterDto> getValidationRfiCategoryFilter(
 	
 	
 	
+	private void addUserIds(Set<String> recipientUserIds, String userIds) {
+	    if (userIds == null || userIds.isBlank()) {
+	        return;
+	    }
+
+	    Arrays.stream(userIds.split(","))
+	            .map(String::trim)
+	            .filter(userId -> !userId.isEmpty())
+	            .forEach(recipientUserIds::add);
+	}
+	
+	
+	
 	@Override
 	@Transactional
 	public boolean validateRfi(RfiValidateDTO dto) {
@@ -915,6 +971,123 @@ public List<RfiCategoryFilterDto> getValidationRfiCategoryFilter(
 
 	    rfiRepository.save(rfi);
 	    rfiValidationRepository.saveAndFlush(validation);
+	    
+	    
+
+	 // ====================================================
+	 // SEND VALIDATION RESULT NOTIFICATIONS
+	 // ====================================================
+
+	 try {
+	     String rfiNumber = rfi.getRfi_Id();
+	     String validatorName = dto.getValidatedByUserName();
+
+	     if (validatorName == null || validatorName.isBlank()) {
+	         validatorName = "The validator";
+	     }
+
+	     String action = dto.getAction().name();
+
+	     // Separate recipients based on their redirect URL.
+	     Set<String> assignedUserIds = new LinkedHashSet<>();
+	     Set<String> otherRecipientUserIds = new LinkedHashSet<>();
+
+	     // Assigned users should redirect to /rfi/validation/{id}.
+	     addUserIds(assignedUserIds, rfi.getAssignedPersonUserId());
+
+	     // For normal validation results, creator and representative
+	     // should redirect to /rfi/log/{id}.
+	     if (!returnedForClarification) {
+	         addUserIds(otherRecipientUserIds, rfi.getCreatedByUserId());
+	         addUserIds(otherRecipientUserIds, rfi.getUserIdOfRepresentative());
+	     }
+
+	     String title;
+	     String body;
+	     String notificationType;
+
+	     if (returnedForClarification) {
+	         title = "RFI Returned for Rectification";
+
+	         body = "RFI " + rfiNumber
+	                 + " has been returned for rectification by "
+	                 + validatorName + "."
+	                 + (dto.getComment() != null
+	                    && !dto.getComment().isBlank()
+	                         ? " Remarks: " + dto.getComment()
+	                         : "");
+
+	         notificationType = "RFI_RETURNED_FOR_RECTIFICATION";
+
+	     } else {
+	         title = "RFI Validation Completed";
+
+	         body = "RFI " + rfiNumber
+	                 + " has been validated by "
+	                 + validatorName
+	                 + ". Validation action: " + action + ".";
+
+	         notificationType = "RFI_VALIDATION_COMPLETED";
+	     }
+
+	     // ----------------------------------------------------
+	     // Notify assigned users -> /rfi/validation/{id}
+	     // ----------------------------------------------------
+	     if (!assignedUserIds.isEmpty()) {
+	         String redirectUrl = "/rfi/validation/" + rfi.getId();
+
+	         Map<String, String> notificationData = new HashMap<>();
+	         notificationData.put("type", notificationType);
+	         notificationData.put("referenceId", String.valueOf(rfi.getId()));
+	         notificationData.put("referenceType", "RFI");
+	         notificationData.put("redirectUrl", redirectUrl);
+	         notificationData.put("action", action);
+	         notificationData.put("validatorName", validatorName);
+
+	         notificationService.notifyUsers(
+	                 assignedUserIds,
+	                 title,
+	                 body,
+	                 notificationType,
+	                 String.valueOf(rfi.getId()),
+	                 "RFI",
+	                 redirectUrl,
+	                 notificationData
+	         );
+	     }
+
+	     // ----------------------------------------------------
+	     // Notify creator and representative -> /rfi/log/{id}
+	     // Only for normal validation results.
+	     // ----------------------------------------------------
+	     if (!otherRecipientUserIds.isEmpty()) {
+	         String redirectUrl = "/rfi/log/" + rfi.getId();
+
+	         Map<String, String> notificationData = new HashMap<>();
+	         notificationData.put("type", notificationType);
+	         notificationData.put("referenceId", String.valueOf(rfi.getId()));
+	         notificationData.put("referenceType", "RFI");
+	         notificationData.put("redirectUrl", redirectUrl);
+	         notificationData.put("action", action);
+	         notificationData.put("validatorName", validatorName);
+
+	         notificationService.notifyUsers(
+	                 otherRecipientUserIds,
+	                 title,
+	                 body,
+	                 notificationType,
+	                 String.valueOf(rfi.getId()),
+	                 "RFI",
+	                 redirectUrl,
+	                 notificationData
+	         );
+	     }
+
+	 } catch (Exception ex) {
+	     ex.printStackTrace();
+	 }
+	    
+	    
 
 	    // Keep your existing email/push-notification block here.
 
@@ -1005,6 +1178,8 @@ public List<RfiCategoryFilterDto> getValidationRfiCategoryFilter(
 
 		return list;
 	}
+	
+	
 
 	@Override
 	public RfiDetailsDTO getRfiPreview(Long rfiId) {

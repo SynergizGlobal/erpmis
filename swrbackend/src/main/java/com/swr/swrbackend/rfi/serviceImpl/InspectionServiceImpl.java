@@ -15,15 +15,16 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.apache.pdfbox.io.IOUtils;
-import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -48,7 +49,6 @@ import com.swr.swrbackend.rfi.constants.ESignStatus;
 import com.swr.swrbackend.rfi.constants.EnumRfiStatus;
 import com.swr.swrbackend.rfi.constants.InspectionSubmitResult;
 import com.swr.swrbackend.rfi.constants.InspectionWorkFlowStatus;
-import com.swr.swrbackend.rfi.constants.RfiCategory;
 import com.swr.swrbackend.rfi.dto.InspectionStatus;
 import com.swr.swrbackend.rfi.dto.MeasurementDTO;
 import com.swr.swrbackend.rfi.dto.RFIInspectionRequestDTO;
@@ -67,6 +67,7 @@ import com.swr.swrbackend.rfi.repository.RFIRepository;
 import com.swr.swrbackend.rfi.repository.UploadAttachmentRepository;
 import com.swr.swrbackend.rfi.service.InspectionService;
 import com.swr.swrbackend.rfi.service.RfiFileStorageService;
+import com.swr.swrbackend.service.NotificationService;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -81,6 +82,8 @@ public class InspectionServiceImpl implements InspectionService {
 	private final RFIInspectionDetailsRepository inspectionRepository;
 	private final MeasurementsRepository measurementsRepository;
 	private final UploadAttachmentRepository uploadAttachmentRepository;
+	private final NotificationService notificationService;
+
 	
 	@Qualifier("rfiFileStorageService")
 	private final RfiFileStorageService fileStorageService;
@@ -547,12 +550,156 @@ public class InspectionServiceImpl implements InspectionService {
 	
 	
 	
+	private void notifyAfterInspection(Long rfiId) {
+
+	    RFI rfi = rfiRepository.findById(rfiId)
+	            .orElseThrow(() ->
+	                    new RuntimeException(
+	                            "RFI not found with ID: " + rfiId
+	                    )
+	            );
+
+	    Set<String> notificationRecipients = new LinkedHashSet<>();
+
+	    String status = rfi.getStatus() != null
+	            ? rfi.getStatus().name()
+	            : "";
+
+	    String rfiNumber = rfi.getRfi_Id() != null
+	            ? rfi.getRfi_Id()
+	            : String.valueOf(rfi.getId());
+
+	    String title;
+	    String messageBody;
+	    String notificationType;
+
+	    // =====================================================
+	    // 1. CONTRACTOR INSPECTION COMPLETED
+	    // Notify creator and assigned verification users
+	    // =====================================================
+	    if ("INSPECTED_BY_CON".equalsIgnoreCase(status)) {
+
+	        addUserId(
+	                notificationRecipients,
+	                rfi.getCreatedByUserId()
+	        );
+
+	        addMultipleUserIds(
+	                notificationRecipients,
+	                rfi.getAssignedPersonUserId()
+	        );
+
+	        title = "RFI Sent for Verification";
+
+	        messageBody = "RFI " + rfiNumber
+	                + " has been inspected by the contractor "
+	                + "and sent for verification.";
+
+	        notificationType = "RFI_SENT_FOR_VERIFICATION";
+	    }
+
+	    // =====================================================
+	    // 2. ENGINEER INSPECTION COMPLETED
+	    // Notify creator and contractor representative
+	    // =====================================================
+	    else if ("INSPECTED_BY_AE".equalsIgnoreCase(status)) {
+
+	        addUserId(
+	                notificationRecipients,
+	                rfi.getCreatedByUserId()
+	        );
+
+	        addMultipleUserIds(
+	                notificationRecipients,
+	                rfi.getUserIdOfRepresentative()
+	        );
+
+	        title = "RFI Inspection Completed";
+
+	        messageBody = "RFI " + rfiNumber
+	                + " has been inspected by the engineer.";
+
+	        notificationType = "RFI_ENGINEER_INSPECTED";
+	    }
+
+	    // =====================================================
+	    // 3. RETURNED FOR RECTIFICATION
+	    // Notify contractor representative
+	    // =====================================================
+	    else if ("UNDER_CON_RECTIFICATION".equalsIgnoreCase(status)) {
+
+	        addMultipleUserIds(
+	                notificationRecipients,
+	                rfi.getUserIdOfRepresentative()
+	        );
+
+	        title = "RFI Returned for Rectification";
+
+	        messageBody = "RFI " + rfiNumber
+	                + " has been returned for rectification. "
+	                + "Please review the remarks and make the necessary corrections.";
+
+	        notificationType = "RFI_RETURNED_FOR_RECTIFICATION";
+	    }
+
+	    else {
+	        return;
+	    }
+
+	    if (notificationRecipients.isEmpty()) {
+	        return;
+	    }
+
+	    String redirectUrl = "/rfi/inspection/" + rfi.getId();
+
+	    Map<String, String> notificationData = new HashMap<>();
+
+	    notificationData.put("type", notificationType);
+	    notificationData.put(
+	            "referenceId",
+	            String.valueOf(rfi.getId())
+	    );
+	    notificationData.put("referenceType", "RFI");
+	    notificationData.put("redirectUrl", redirectUrl);
+
+	    notificationService.notifyUsers(
+	            notificationRecipients,
+	            title,
+	            messageBody,
+	            notificationType,
+	            String.valueOf(rfi.getId()),
+	            "RFI",
+	            redirectUrl,
+	            notificationData
+	    );
+	}
 	
+	private void addUserId(
+	        Set<String> recipients,
+	        String userId) {
+
+	    if (userId != null && !userId.isBlank()) {
+	        recipients.add(userId.trim());
+	    }
+	}
+
+	private void addMultipleUserIds(
+	        Set<String> recipients,
+	        String userIds) {
+
+	    if (userIds == null || userIds.isBlank()) {
+	        return;
+	    }
+
+	    Arrays.stream(userIds.split(","))
+	            .map(String::trim)
+	            .filter(userId -> !userId.isEmpty())
+	            .forEach(recipients::add);
+	}
 	
 	
 	
 	@Transactional
-
     public InspectionSubmitResult finalizeInspection(
 
             RFIInspectionRequestDTO dto,
@@ -1300,6 +1447,8 @@ public class InspectionServiceImpl implements InspectionService {
         // ====================================================
 
         rfiRepository.save(rfi);
+        
+        notifyAfterInspection(rfi.getId());
 
         // ====================================================
 

@@ -131,503 +131,902 @@ public interface RfiValidationRepository extends JpaRepository<RfiValidation, Lo
 		
 		
 		
-		
-		
-		
-		
+		// Updated query-method snippets from the supplied repository file.
+		// Add these methods/annotations to your existing repository interface; package/import/class
+		// declarations were not present in the supplied snippet and are intentionally not invented.
+
 		// IT Admins Query
-		
-		@Query(value = """
-			    SELECT
-			        r.rfi_category AS rfiCatgory,
-			        r.rfi_id,
-			        r.id,
-			        rv.id,
-			        rv.action AS status,
-			        rv.remarks AS remarks,
-			        rv.validation_authority AS valdationAuth,
-			        rv.comment,
-			        r.project_name AS projectName,
-			        r.contract_short_name AS contractName
 
-			    FROM rfi_data r
+				@Query(value = """
 
-			    RIGHT JOIN rfi_validation rv
-			        ON r.id = rv.rfi_id_fk
+					    SELECT
 
-			    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
+					        r.rfi_category AS rfiCatgory,
 
-			      AND (
-			            :projectId IS NULL
-			            OR :projectId = ''
-			            OR r.project_id = :projectId
-			          )
+					        r.rfi_id,
 
-			      AND (
-			            :contractId IS NULL
-			            OR :contractId = ''
-			            OR r.contract_id = :contractId
-			          )
+					        r.id,
 
-			      AND (
-			            :rfiCategory IS NULL
-			            OR :rfiCategory = ''
-			            OR r.rfi_category::text = :rfiCategory
-			          )
+					        rv.id,
 
-			    ORDER BY rv.sent_for_validation_at DESC
-			    """, nativeQuery = true)
-			List<GetRfiDTO> getRfiValidationsItAdmin(
+					        rv.action AS status,
+
+					        rv.remarks AS remarks,
+
+					        rv.validation_authority AS valdationAuth,
+
+					        rv.comment,
+
+					        r.project_name AS projectName,
+
+					        r.contract_short_name AS contractName
+
+					    FROM rfi_data r
+
+					    RIGHT JOIN rfi_validation rv
+
+					        ON r.id = rv.rfi_id_fk
+
+					    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
+			      AND (:rfiId IS NULL OR r.id = CAST(:rfiId AS BIGINT))
+
+					      AND (
+
+					            :projectId IS NULL
+
+					            OR :projectId = ''
+
+					            OR r.project_id = :projectId
+
+					          )
+
+					      AND (
+
+					            :contractId IS NULL
+
+					            OR :contractId = ''
+
+					            OR r.contract_id = :contractId
+
+					          )
+
+					      AND (
+
+					            :rfiCategory IS NULL
+
+					            OR :rfiCategory = ''
+
+					            OR r.rfi_category::text = :rfiCategory
+
+					          )
+
+					    ORDER BY rv.sent_for_validation_at DESC
+
+					    """, nativeQuery = true)
+
+					List<GetRfiDTO> getRfiValidationsItAdmin(
+			        @Param("rfiId") Long rfiId,
 			        @Param("projectId") String projectId,
-			        @Param("contractId") String contractId,
-			        @Param("rfiCategory") String rfiCategory);
-		
-		
-	// HOD or Data-Admins query	
-		
-		
-		@Query(value = """
-			    SELECT
-			        r.rfi_category AS rfiCatgory,
-			        r.rfi_id AS rfi_id,
-			        r.id AS id,
-			        rv.id AS validationId,
-			        rv.action AS status,
-			        rv.remarks AS remarks,
-			        rv.validation_authority AS valdationAuth,
-			        rv.comment AS comment,
-			        r.project_name AS projectName,
-			        r.contract_short_name AS contractName
-			    FROM rfi_data r
-			    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
-			    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
-			      AND r.contract_id IN (:contracts)
-			      AND (:projectId IS NULL OR r.project_id = :projectId)
-			      AND (:contractId IS NULL OR r.contract_id = :contractId)
-			      AND (:rfiCategory IS NULL
-			           OR r.rfi_category::text = :rfiCategory)
-			    ORDER BY rv.sent_for_validation_at DESC
-			    """, nativeQuery = true)
-			List<GetRfiDTO> getRfiValidationsByContracts(
+
+					        @Param("contractId") String contractId,
+
+					        @Param("rfiCategory") String rfiCategory);
+
+			// HOD or Data-Admins query	
+
+				@Query(value = """
+
+					    SELECT
+
+					        r.rfi_category AS rfiCatgory,
+
+					        r.rfi_id AS rfi_id,
+
+					        r.id AS id,
+
+					        rv.id AS validationId,
+
+					        rv.action AS status,
+
+					        rv.remarks AS remarks,
+
+					        rv.validation_authority AS valdationAuth,
+
+					        rv.comment AS comment,
+
+					        r.project_name AS projectName,
+
+					        r.contract_short_name AS contractName
+
+					    FROM rfi_data r
+
+					    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
+
+					    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
+			      AND (:rfiId IS NULL OR r.id = CAST(:rfiId AS BIGINT))
+
+					      AND r.contract_id IN (:contracts)
+
+					      AND (:projectId IS NULL OR r.project_id = :projectId)
+
+					      AND (:contractId IS NULL OR r.contract_id = :contractId)
+
+					      AND (:rfiCategory IS NULL
+
+					           OR r.rfi_category::text = :rfiCategory)
+
+					    ORDER BY rv.sent_for_validation_at DESC
+
+					    """, nativeQuery = true)
+
+					List<GetRfiDTO> getRfiValidationsByContracts(
+			        @Param("rfiId") Long rfiId,
 			        @Param("contracts") List<String> contracts,
-			        @Param("projectId") String projectId,
-			        @Param("contractId") String contractId,
-			        @Param("rfiCategory") String rfiCategory);
-		
-		// Validators query
 
-		
-		@Query(value = """
-			    SELECT
-			        r.rfi_category AS rfiCatgory,
-			        r.rfi_id AS rfi_id,
-			        r.id AS id,
-			        rv.id AS validationId,
-			        rv.action AS status,
-			        rv.remarks AS remarks,
-			        rv.validation_authority AS valdationAuth,
-			        rv.comment AS comment,
-			        r.project_name AS projectName,
-			        r.contract_short_name AS contractName
-			    FROM rfi_data r
-			    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
-			    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
-			      AND rv.sent_to_user_id = :userId
-			      AND EXISTS (
-			          SELECT 1
-			          FROM user_permissions up
-			          WHERE up.user_id = :userId
-			            AND UPPER(up.module_name) = 'RFI'
-			            AND UPPER(up.permission_type) =
-			                UPPER(r.rfi_category::text)
-			            AND up.can_validate = true
-			      )
-			      AND (:projectId IS NULL OR r.project_id = :projectId)
-			      AND (:contractId IS NULL OR r.contract_id = :contractId)
-			      AND (:rfiCategory IS NULL
-			           OR r.rfi_category::text = :rfiCategory)
-			    ORDER BY rv.sent_for_validation_at DESC
-			    """, nativeQuery = true)
-			List<GetRfiDTO> getRfiValidationsSentToUser(
+					        @Param("projectId") String projectId,
+
+					        @Param("contractId") String contractId,
+
+					        @Param("rfiCategory") String rfiCategory);
+
+				// Validators query
+
+				@Query(value = """
+
+					    SELECT
+
+					        r.rfi_category AS rfiCatgory,
+
+					        r.rfi_id AS rfi_id,
+
+					        r.id AS id,
+
+					        rv.id AS validationId,
+
+					        rv.action AS status,
+
+					        rv.remarks AS remarks,
+
+					        rv.validation_authority AS valdationAuth,
+
+					        rv.comment AS comment,
+
+					        r.project_name AS projectName,
+
+					        r.contract_short_name AS contractName
+
+					    FROM rfi_data r
+
+					    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
+
+					    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
+			      AND (:rfiId IS NULL OR r.id = CAST(:rfiId AS BIGINT))
+
+					      AND rv.sent_to_user_id = :userId
+
+					      AND EXISTS (
+
+					          SELECT 1
+
+					          FROM user_permissions up
+
+					          WHERE up.user_id = :userId
+
+					            AND UPPER(up.module_name) = 'RFI'
+
+					            AND UPPER(up.permission_type) =
+
+					                UPPER(r.rfi_category::text)
+
+					            AND up.can_validate = true
+
+					      )
+
+					      AND (:projectId IS NULL OR r.project_id = :projectId)
+
+					      AND (:contractId IS NULL OR r.contract_id = :contractId)
+
+					      AND (:rfiCategory IS NULL
+
+					           OR r.rfi_category::text = :rfiCategory)
+
+					    ORDER BY rv.sent_for_validation_at DESC
+
+					    """, nativeQuery = true)
+
+					List<GetRfiDTO> getRfiValidationsSentToUser(
+			        @Param("rfiId") Long rfiId,
 			        @Param("userId") String userId,
-			        @Param("projectId") String projectId,
-			        @Param("contractId") String contractId,
-			        @Param("rfiCategory") String rfiCategory);
-		
-		
-		// Engineer 
-		
-		@Query(value = """
-			    SELECT
-			        r.rfi_category AS rfiCatgory,
-			        r.rfi_id AS rfi_id,
-			        r.id AS id,
-			        rv.id AS validationId,
-			        rv.action AS status,
-			        rv.remarks AS remarks,
-			        rv.validation_authority AS valdationAuth,
-			        rv.comment AS comment,
-			        r.project_name AS projectName,
-			        r.contract_short_name AS contractName
-			    FROM rfi_data r
-			    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
-			    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
-			      AND r.assigned_person_userid LIKE CONCAT('%', :userId, '%')
-			      AND EXISTS (
-			          SELECT 1
-			          FROM user_permissions up
-			          WHERE up.user_id = :userId
-			            AND UPPER(up.module_name) = 'RFI'
-			            AND UPPER(up.permission_type) =
-			                UPPER(r.rfi_category::text)
-			            AND up.can_verify = true
-			      )
-			      AND (:projectId IS NULL OR r.project_id = :projectId)
-			      AND (:contractId IS NULL OR r.contract_id = :contractId)
-			      AND (:rfiCategory IS NULL
-			           OR r.rfi_category::text = :rfiCategory)
-			    ORDER BY rv.sent_for_validation_at DESC
-			    """, nativeQuery = true)
-			List<GetRfiDTO> getRfiValidationsAssignedToEngineer(
+
+					        @Param("projectId") String projectId,
+
+					        @Param("contractId") String contractId,
+
+					        @Param("rfiCategory") String rfiCategory);
+
+				// Engineer 
+
+				@Query(value = """
+
+					    SELECT
+
+					        r.rfi_category AS rfiCatgory,
+
+					        r.rfi_id AS rfi_id,
+
+					        r.id AS id,
+
+					        rv.id AS validationId,
+
+					        rv.action AS status,
+
+					        rv.remarks AS remarks,
+
+					        rv.validation_authority AS valdationAuth,
+
+					        rv.comment AS comment,
+
+					        r.project_name AS projectName,
+
+					        r.contract_short_name AS contractName
+
+					    FROM rfi_data r
+
+					    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
+
+					    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
+			      AND (:rfiId IS NULL OR r.id = CAST(:rfiId AS BIGINT))
+
+					      AND r.assigned_person_userid LIKE CONCAT('%', :userId, '%')
+
+					      AND EXISTS (
+
+					          SELECT 1
+
+					          FROM user_permissions up
+
+					          WHERE up.user_id = :userId
+
+					            AND UPPER(up.module_name) = 'RFI'
+
+					            AND UPPER(up.permission_type) =
+
+					                UPPER(r.rfi_category::text)
+
+					            AND up.can_verify = true
+
+					      )
+
+					      AND (:projectId IS NULL OR r.project_id = :projectId)
+
+					      AND (:contractId IS NULL OR r.contract_id = :contractId)
+
+					      AND (:rfiCategory IS NULL
+
+					           OR r.rfi_category::text = :rfiCategory)
+
+					    ORDER BY rv.sent_for_validation_at DESC
+
+					    """, nativeQuery = true)
+
+					List<GetRfiDTO> getRfiValidationsAssignedToEngineer(
+			        @Param("rfiId") Long rfiId,
 			        @Param("userId") String userId,
-			        @Param("projectId") String projectId,
+
+					        @Param("projectId") String projectId,
+
+					        @Param("contractId") String contractId,
+
+					        @Param("rfiCategory") String rfiCategory);
+
+		// Validation Page Filter queries (RfiCategory, Project & Contracts)		
+
+				// ============================================================
+
+				// PROJECT FILTERS
+
+				// ============================================================
+
+				// 1. IT ADMIN
+
+				@Query(value = """
+
+				    SELECT DISTINCT
+
+				        p.project_id AS projectId,
+
+				        p.project_name AS projectName
+
+				    FROM rfi_data r
+
+				    JOIN project p ON r.project_id = p.project_id
+
+				    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
+
+				    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
+			      AND (:rfiId IS NULL OR r.id = CAST(:rfiId AS BIGINT))
+
+				      AND p.project_name IS NOT NULL
+
+				      AND p.project_name <> ''
+
+				      AND (:contractId IS NULL OR r.contract_id = :contractId)
+
+				      AND (:rfiCategory IS NULL
+
+				           OR r.rfi_category::text = :rfiCategory)
+
+				    ORDER BY p.project_name
+
+				    """, nativeQuery = true)
+
+				List<ProjectFilterDto> getValidationProjectsItAdmin(
+			        @Param("rfiId") Long rfiId,
 			        @Param("contractId") String contractId,
-			        @Param("rfiCategory") String rfiCategory);
-		
-		
-		
-		
-		
-		
-		
-		
-// Validation Page Filter queries (RfiCategory, Project & Contracts)		
-		
 
+				        @Param("rfiCategory") String rfiCategory);
 
+				// 2. DATA ADMIN / HOD: assigned contracts
 
-		// ============================================================
-		// PROJECT FILTERS
-		// ============================================================
+				@Query(value = """
 
-		// 1. IT ADMIN
-		@Query(value = """
-		    SELECT DISTINCT
-		        p.project_id AS projectId,
-		        p.project_name AS projectName
-		    FROM rfi_data r
-		    JOIN project p ON r.project_id = p.project_id
-		    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
-		    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
-		      AND p.project_name IS NOT NULL
-		      AND p.project_name <> ''
-		      AND (:contractId IS NULL OR r.contract_id = :contractId)
-		      AND (:rfiCategory IS NULL
-		           OR r.rfi_category::text = :rfiCategory)
-		    ORDER BY p.project_name
-		    """, nativeQuery = true)
-		List<ProjectFilterDto> getValidationProjectsItAdmin(
-		        @Param("contractId") String contractId,
-		        @Param("rfiCategory") String rfiCategory);
+				    SELECT DISTINCT
 
+				        p.project_id AS projectId,
 
-		// 2. DATA ADMIN / HOD: assigned contracts
-		@Query(value = """
-		    SELECT DISTINCT
-		        p.project_id AS projectId,
-		        p.project_name AS projectName
-		    FROM rfi_data r
-		    JOIN project p ON r.project_id = p.project_id
-		    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
-		    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
-		      AND r.contract_id IN (:contracts)
-		      AND p.project_name IS NOT NULL
-		      AND p.project_name <> ''
-		      AND (:contractId IS NULL OR r.contract_id = :contractId)
-		      AND (:rfiCategory IS NULL
-		           OR r.rfi_category::text = :rfiCategory)
-		    ORDER BY p.project_name
-		    """, nativeQuery = true)
-		List<ProjectFilterDto> getValidationProjectsByAssignedContracts(
-		        @Param("contracts") List<String> contracts,
-		        @Param("contractId") String contractId,
-		        @Param("rfiCategory") String rfiCategory);
+				        p.project_name AS projectName
 
+				    FROM rfi_data r
 
-		// 3. VALIDATOR: validations sent to user
-		@Query(value = """
-		    SELECT DISTINCT
-		        p.project_id AS projectId,
-		        p.project_name AS projectName
-		    FROM rfi_data r
-		    JOIN project p ON r.project_id = p.project_id
-		    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
-		    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
-		      AND rv.sent_to_user_id = :userId
-		      AND EXISTS (
-		          SELECT 1
-		          FROM user_permissions up
-		          WHERE up.user_id = :userId
-		            AND UPPER(up.module_name) = 'RFI'
-		            AND UPPER(up.permission_type) =
-		                UPPER(r.rfi_category::text)
-		            AND up.can_validate = true
-		      )
-		      AND p.project_name IS NOT NULL
-		      AND p.project_name <> ''
-		      AND (:contractId IS NULL OR r.contract_id = :contractId)
-		      AND (:rfiCategory IS NULL
-		           OR r.rfi_category::text = :rfiCategory)
-		    ORDER BY p.project_name
-		    """, nativeQuery = true)
-		List<ProjectFilterDto> getValidationProjectsSentToUser(
-		        @Param("userId") String userId,
-		        @Param("contractId") String contractId,
-		        @Param("rfiCategory") String rfiCategory);
+				    JOIN project p ON r.project_id = p.project_id
 
+				    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
 
-		// 4. ENGINEER: assigned RFIs with can_verify
-		@Query(value = """
-		    SELECT DISTINCT
-		        p.project_id AS projectId,
-		        p.project_name AS projectName
-		    FROM rfi_data r
-		    JOIN project p ON r.project_id = p.project_id
-		    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
-		    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
-		      AND r.assigned_person_userid LIKE CONCAT('%', :userId, '%')
-		      AND EXISTS (
-		          SELECT 1
-		          FROM user_permissions up
-		          WHERE up.user_id = :userId
-		            AND UPPER(up.module_name) = 'RFI'
-		            AND UPPER(up.permission_type) =
-		                UPPER(r.rfi_category::text)
-		            AND up.can_verify = true
-		      )
-		      AND p.project_name IS NOT NULL
-		      AND p.project_name <> ''
-		      AND (:contractId IS NULL OR r.contract_id = :contractId)
-		      AND (:rfiCategory IS NULL
-		           OR r.rfi_category::text = :rfiCategory)
-		    ORDER BY p.project_name
-		    """, nativeQuery = true)
-		List<ProjectFilterDto> getValidationProjectsAssignedToEngineer(
-		        @Param("userId") String userId,
-		        @Param("contractId") String contractId,
-		        @Param("rfiCategory") String rfiCategory);
+				    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
+			      AND (:rfiId IS NULL OR r.id = CAST(:rfiId AS BIGINT))
 
+				      AND r.contract_id IN (:contracts)
 
-		// ============================================================
-		// CONTRACT FILTERS
-		// ============================================================
+				      AND p.project_name IS NOT NULL
 
-		// 1. IT ADMIN
-		@Query(value = """
-		    SELECT DISTINCT
-		        c.contract_id AS contractId,
-		        c.contract_name AS contractName
-		    FROM rfi_data r
-		    JOIN contract c ON r.contract_id = c.contract_id
-		    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
-		    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
-		      AND c.contract_name IS NOT NULL
-		      AND c.contract_name <> ''
-		      AND (:projectId IS NULL OR r.project_id = :projectId)
-		      AND (:rfiCategory IS NULL
-		           OR r.rfi_category::text = :rfiCategory)
-		    ORDER BY c.contract_name
-		    """, nativeQuery = true)
-		List<ContractFilterDto> getValidationContractsItAdmin(
-		        @Param("projectId") String projectId,
-		        @Param("rfiCategory") String rfiCategory);
+				      AND p.project_name <> ''
 
+				      AND (:contractId IS NULL OR r.contract_id = :contractId)
 
-		// 2. DATA ADMIN / HOD
-		@Query(value = """
-		    SELECT DISTINCT
-		        c.contract_id AS contractId,
-		        c.contract_name AS contractName
-		    FROM rfi_data r
-		    JOIN contract c ON r.contract_id = c.contract_id
-		    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
-		    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
-		      AND r.contract_id IN (:contracts)
-		      AND c.contract_name IS NOT NULL
-		      AND c.contract_name <> ''
-		      AND (:projectId IS NULL OR r.project_id = :projectId)
-		      AND (:rfiCategory IS NULL
-		           OR r.rfi_category::text = :rfiCategory)
-		    ORDER BY c.contract_name
-		    """, nativeQuery = true)
-		List<ContractFilterDto> getValidationContractsByAssignedContracts(
-		        @Param("contracts") List<String> contracts,
-		        @Param("projectId") String projectId,
-		        @Param("rfiCategory") String rfiCategory);
+				      AND (:rfiCategory IS NULL
 
+				           OR r.rfi_category::text = :rfiCategory)
 
-		// 3. VALIDATOR
-		@Query(value = """
-		    SELECT DISTINCT
-		        c.contract_id AS contractId,
-		        c.contract_name AS contractName
-		    FROM rfi_data r
-		    JOIN contract c ON r.contract_id = c.contract_id
-		    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
-		    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
-		      AND rv.sent_to_user_id = :userId
-		      AND EXISTS (
-		          SELECT 1
-		          FROM user_permissions up
-		          WHERE up.user_id = :userId
-		            AND UPPER(up.module_name) = 'RFI'
-		            AND UPPER(up.permission_type) =
-		                UPPER(r.rfi_category::text)
-		            AND up.can_validate = true
-		      )
-		      AND c.contract_name IS NOT NULL
-		      AND c.contract_name <> ''
-		      AND (:projectId IS NULL OR r.project_id = :projectId)
-		      AND (:rfiCategory IS NULL
-		           OR r.rfi_category::text = :rfiCategory)
-		    ORDER BY c.contract_name
-		    """, nativeQuery = true)
-		List<ContractFilterDto> getValidationContractsSentToUser(
-		        @Param("userId") String userId,
-		        @Param("projectId") String projectId,
-		        @Param("rfiCategory") String rfiCategory);
+				    ORDER BY p.project_name
 
+				    """, nativeQuery = true)
 
-		// 4. ENGINEER
-		@Query(value = """
-		    SELECT DISTINCT
-		        c.contract_id AS contractId,
-		        c.contract_name AS contractName
-		    FROM rfi_data r
-		    JOIN contract c ON r.contract_id = c.contract_id
-		    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
-		    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
-		      AND r.assigned_person_userid LIKE CONCAT('%', :userId, '%')
-		      AND EXISTS (
-		          SELECT 1
-		          FROM user_permissions up
-		          WHERE up.user_id = :userId
-		            AND UPPER(up.module_name) = 'RFI'
-		            AND UPPER(up.permission_type) =
-		                UPPER(r.rfi_category::text)
-		            AND up.can_verify = true
-		      )
-		      AND c.contract_name IS NOT NULL
-		      AND c.contract_name <> ''
-		      AND (:projectId IS NULL OR r.project_id = :projectId)
-		      AND (:rfiCategory IS NULL
-		           OR r.rfi_category::text = :rfiCategory)
-		    ORDER BY c.contract_name
-		    """, nativeQuery = true)
-		List<ContractFilterDto> getValidationContractsAssignedToEngineer(
-		        @Param("userId") String userId,
-		        @Param("projectId") String projectId,
-		        @Param("rfiCategory") String rfiCategory);
+				List<ProjectFilterDto> getValidationProjectsByAssignedContracts(
+			        @Param("rfiId") Long rfiId,
+			        @Param("contracts") List<String> contracts,
 
+				        @Param("contractId") String contractId,
 
-		// ============================================================
-		// RFI CATEGORY FILTERS
-		// ============================================================
+				        @Param("rfiCategory") String rfiCategory);
 
-		// 1. IT ADMIN
-		@Query(value = """
-		    SELECT DISTINCT
-		        r.rfi_category::text AS rfiCategory
-		    FROM rfi_data r
-		    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
-		    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
-		      AND r.rfi_category IS NOT NULL
-		      AND r.rfi_category::text <> ''
-		      AND (:projectId IS NULL OR r.project_id = :projectId)
-		      AND (:contractId IS NULL OR r.contract_id = :contractId)
-		    ORDER BY r.rfi_category::text
-		    """, nativeQuery = true)
-		List<RfiCategoryFilterDto> getValidationRfiCategoriesItAdmin(
-		        @Param("projectId") String projectId,
-		        @Param("contractId") String contractId);
+				// 3. VALIDATOR: validations sent to user
 
+				@Query(value = """
 
-		// 2. DATA ADMIN / HOD
-		@Query(value = """
-		    SELECT DISTINCT
-		        r.rfi_category::text AS rfiCategory
-		    FROM rfi_data r
-		    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
-		    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
-		      AND r.contract_id IN (:contracts)
-		      AND r.rfi_category IS NOT NULL
-		      AND r.rfi_category::text <> ''
-		      AND (:projectId IS NULL OR r.project_id = :projectId)
-		      AND (:contractId IS NULL OR r.contract_id = :contractId)
-		    ORDER BY r.rfi_category::text
-		    """, nativeQuery = true)
-		List<RfiCategoryFilterDto> getValidationRfiCategoriesByAssignedContracts(
-		        @Param("contracts") List<String> contracts,
-		        @Param("projectId") String projectId,
-		        @Param("contractId") String contractId);
+				    SELECT DISTINCT
 
+				        p.project_id AS projectId,
 
-		// 3. VALIDATOR
-		@Query(value = """
-		    SELECT DISTINCT
-		        r.rfi_category::text AS rfiCategory
-		    FROM rfi_data r
-		    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
-		    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
-		      AND rv.sent_to_user_id = :userId
-		      AND EXISTS (
-		          SELECT 1
-		          FROM user_permissions up
-		          WHERE up.user_id = :userId
-		            AND UPPER(up.module_name) = 'RFI'
-		            AND UPPER(up.permission_type) =
-		                UPPER(r.rfi_category::text)
-		            AND up.can_validate = true
-		      )
-		      AND r.rfi_category IS NOT NULL
-		      AND r.rfi_category::text <> ''
-		      AND (:projectId IS NULL OR r.project_id = :projectId)
-		      AND (:contractId IS NULL OR r.contract_id = :contractId)
-		    ORDER BY r.rfi_category::text
-		    """, nativeQuery = true)
-		List<RfiCategoryFilterDto> getValidationCategoriesSentToUser(
-		        @Param("userId") String userId,
-		        @Param("projectId") String projectId,
-		        @Param("contractId") String contractId);
+				        p.project_name AS projectName
 
+				    FROM rfi_data r
 
-		// 4. ENGINEER
-		@Query(value = """
-		    SELECT DISTINCT
-		        r.rfi_category::text AS rfiCategory
-		    FROM rfi_data r
-		    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
-		    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
-		      AND r.assigned_person_userid LIKE CONCAT('%', :userId, '%')
-		      AND EXISTS (
-		          SELECT 1
-		          FROM user_permissions up
-		          WHERE up.user_id = :userId
-		            AND UPPER(up.module_name) = 'RFI'
-		            AND UPPER(up.permission_type) =
-		                UPPER(r.rfi_category::text)
-		            AND up.can_verify = true
-		      )
-		      AND r.rfi_category IS NOT NULL
-		      AND r.rfi_category::text <> ''
-		      AND (:projectId IS NULL OR r.project_id = :projectId)
-		      AND (:contractId IS NULL OR r.contract_id = :contractId)
-		    ORDER BY r.rfi_category::text
-		    """, nativeQuery = true)
-		List<RfiCategoryFilterDto> getValidationCategoriesAssignedToEngineer(
-		        @Param("userId") String userId,
-		        @Param("projectId") String projectId,
-		        @Param("contractId") String contractId);
+				    JOIN project p ON r.project_id = p.project_id
+
+				    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
+
+				    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
+			      AND (:rfiId IS NULL OR r.id = CAST(:rfiId AS BIGINT))
+
+				      AND rv.sent_to_user_id = :userId
+
+				      AND EXISTS (
+
+				          SELECT 1
+
+				          FROM user_permissions up
+
+				          WHERE up.user_id = :userId
+
+				            AND UPPER(up.module_name) = 'RFI'
+
+				            AND UPPER(up.permission_type) =
+
+				                UPPER(r.rfi_category::text)
+
+				            AND up.can_validate = true
+
+				      )
+
+				      AND p.project_name IS NOT NULL
+
+				      AND p.project_name <> ''
+
+				      AND (:contractId IS NULL OR r.contract_id = :contractId)
+
+				      AND (:rfiCategory IS NULL
+
+				           OR r.rfi_category::text = :rfiCategory)
+
+				    ORDER BY p.project_name
+
+				    """, nativeQuery = true)
+
+				List<ProjectFilterDto> getValidationProjectsSentToUser(
+			        @Param("rfiId") Long rfiId,
+			        @Param("userId") String userId,
+
+				        @Param("contractId") String contractId,
+
+				        @Param("rfiCategory") String rfiCategory);
+
+				// 4. ENGINEER: assigned RFIs with can_verify
+
+				@Query(value = """
+
+				    SELECT DISTINCT
+
+				        p.project_id AS projectId,
+
+				        p.project_name AS projectName
+
+				    FROM rfi_data r
+
+				    JOIN project p ON r.project_id = p.project_id
+
+				    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
+
+				    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
+			      AND (:rfiId IS NULL OR r.id = CAST(:rfiId AS BIGINT))
+
+				      AND r.assigned_person_userid LIKE CONCAT('%', :userId, '%')
+
+				      AND EXISTS (
+
+				          SELECT 1
+
+				          FROM user_permissions up
+
+				          WHERE up.user_id = :userId
+
+				            AND UPPER(up.module_name) = 'RFI'
+
+				            AND UPPER(up.permission_type) =
+
+				                UPPER(r.rfi_category::text)
+
+				            AND up.can_verify = true
+
+				      )
+
+				      AND p.project_name IS NOT NULL
+
+				      AND p.project_name <> ''
+
+				      AND (:contractId IS NULL OR r.contract_id = :contractId)
+
+				      AND (:rfiCategory IS NULL
+
+				           OR r.rfi_category::text = :rfiCategory)
+
+				    ORDER BY p.project_name
+
+				    """, nativeQuery = true)
+
+				List<ProjectFilterDto> getValidationProjectsAssignedToEngineer(
+			        @Param("rfiId") Long rfiId,
+			        @Param("userId") String userId,
+
+				        @Param("contractId") String contractId,
+
+				        @Param("rfiCategory") String rfiCategory);
+
+				// ============================================================
+
+				// CONTRACT FILTERS
+
+				// ============================================================
+
+				// 1. IT ADMIN
+
+				@Query(value = """
+
+				    SELECT DISTINCT
+
+				        c.contract_id AS contractId,
+
+				        c.contract_name AS contractName
+
+				    FROM rfi_data r
+
+				    JOIN contract c ON r.contract_id = c.contract_id
+
+				    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
+
+				    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
+			      AND (:rfiId IS NULL OR r.id = CAST(:rfiId AS BIGINT))
+
+				      AND c.contract_name IS NOT NULL
+
+				      AND c.contract_name <> ''
+
+				      AND (:projectId IS NULL OR r.project_id = :projectId)
+
+				      AND (:rfiCategory IS NULL
+
+				           OR r.rfi_category::text = :rfiCategory)
+
+				    ORDER BY c.contract_name
+
+				    """, nativeQuery = true)
+
+				List<ContractFilterDto> getValidationContractsItAdmin(
+			        @Param("rfiId") Long rfiId,
+			        @Param("projectId") String projectId,
+
+				        @Param("rfiCategory") String rfiCategory);
+
+				// 2. DATA ADMIN / HOD
+
+				@Query(value = """
+
+				    SELECT DISTINCT
+
+				        c.contract_id AS contractId,
+
+				        c.contract_name AS contractName
+
+				    FROM rfi_data r
+
+				    JOIN contract c ON r.contract_id = c.contract_id
+
+				    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
+
+				    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
+			      AND (:rfiId IS NULL OR r.id = CAST(:rfiId AS BIGINT))
+
+				      AND r.contract_id IN (:contracts)
+
+				      AND c.contract_name IS NOT NULL
+
+				      AND c.contract_name <> ''
+
+				      AND (:projectId IS NULL OR r.project_id = :projectId)
+
+				      AND (:rfiCategory IS NULL
+
+				           OR r.rfi_category::text = :rfiCategory)
+
+				    ORDER BY c.contract_name
+
+				    """, nativeQuery = true)
+
+				List<ContractFilterDto> getValidationContractsByAssignedContracts(
+			        @Param("rfiId") Long rfiId,
+			        @Param("contracts") List<String> contracts,
+
+				        @Param("projectId") String projectId,
+
+				        @Param("rfiCategory") String rfiCategory);
+
+				// 3. VALIDATOR
+
+				@Query(value = """
+
+				    SELECT DISTINCT
+
+				        c.contract_id AS contractId,
+
+				        c.contract_name AS contractName
+
+				    FROM rfi_data r
+
+				    JOIN contract c ON r.contract_id = c.contract_id
+
+				    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
+
+				    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
+			      AND (:rfiId IS NULL OR r.id = CAST(:rfiId AS BIGINT))
+
+				      AND rv.sent_to_user_id = :userId
+
+				      AND EXISTS (
+
+				          SELECT 1
+
+				          FROM user_permissions up
+
+				          WHERE up.user_id = :userId
+
+				            AND UPPER(up.module_name) = 'RFI'
+
+				            AND UPPER(up.permission_type) =
+
+				                UPPER(r.rfi_category::text)
+
+				            AND up.can_validate = true
+
+				      )
+
+				      AND c.contract_name IS NOT NULL
+
+				      AND c.contract_name <> ''
+
+				      AND (:projectId IS NULL OR r.project_id = :projectId)
+
+				      AND (:rfiCategory IS NULL
+
+				           OR r.rfi_category::text = :rfiCategory)
+
+				    ORDER BY c.contract_name
+
+				    """, nativeQuery = true)
+
+				List<ContractFilterDto> getValidationContractsSentToUser(
+			        @Param("rfiId") Long rfiId,
+			        @Param("userId") String userId,
+
+				        @Param("projectId") String projectId,
+
+				        @Param("rfiCategory") String rfiCategory);
+
+				// 4. ENGINEER
+
+				@Query(value = """
+
+				    SELECT DISTINCT
+
+				        c.contract_id AS contractId,
+
+				        c.contract_name AS contractName
+
+				    FROM rfi_data r
+
+				    JOIN contract c ON r.contract_id = c.contract_id
+
+				    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
+
+				    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
+			      AND (:rfiId IS NULL OR r.id = CAST(:rfiId AS BIGINT))
+
+				      AND r.assigned_person_userid LIKE CONCAT('%', :userId, '%')
+
+				      AND EXISTS (
+
+				          SELECT 1
+
+				          FROM user_permissions up
+
+				          WHERE up.user_id = :userId
+
+				            AND UPPER(up.module_name) = 'RFI'
+
+				            AND UPPER(up.permission_type) =
+
+				                UPPER(r.rfi_category::text)
+
+				            AND up.can_verify = true
+
+				      )
+
+				      AND c.contract_name IS NOT NULL
+
+				      AND c.contract_name <> ''
+
+				      AND (:projectId IS NULL OR r.project_id = :projectId)
+
+				      AND (:rfiCategory IS NULL
+
+				           OR r.rfi_category::text = :rfiCategory)
+
+				    ORDER BY c.contract_name
+
+				    """, nativeQuery = true)
+
+				List<ContractFilterDto> getValidationContractsAssignedToEngineer(
+			        @Param("rfiId") Long rfiId,
+			        @Param("userId") String userId,
+
+				        @Param("projectId") String projectId,
+
+				        @Param("rfiCategory") String rfiCategory);
+
+				// ============================================================
+
+				// RFI CATEGORY FILTERS
+
+				// ============================================================
+
+				// 1. IT ADMIN
+
+				@Query(value = """
+
+				    SELECT DISTINCT
+
+				        r.rfi_category::text AS rfiCategory
+
+				    FROM rfi_data r
+
+				    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
+
+				    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
+			      AND (:rfiId IS NULL OR r.id = CAST(:rfiId AS BIGINT))
+
+				      AND r.rfi_category IS NOT NULL
+
+				      AND r.rfi_category::text <> ''
+
+				      AND (:projectId IS NULL OR r.project_id = :projectId)
+
+				      AND (:contractId IS NULL OR r.contract_id = :contractId)
+
+				    ORDER BY r.rfi_category::text
+
+				    """, nativeQuery = true)
+
+				List<RfiCategoryFilterDto> getValidationRfiCategoriesItAdmin(
+			        @Param("rfiId") Long rfiId,
+			        @Param("projectId") String projectId,
+
+				        @Param("contractId") String contractId);
+
+				// 2. DATA ADMIN / HOD
+
+				@Query(value = """
+
+				    SELECT DISTINCT
+
+				        r.rfi_category::text AS rfiCategory
+
+				    FROM rfi_data r
+
+				    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
+
+				    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
+			      AND (:rfiId IS NULL OR r.id = CAST(:rfiId AS BIGINT))
+
+				      AND r.contract_id IN (:contracts)
+
+				      AND r.rfi_category IS NOT NULL
+
+				      AND r.rfi_category::text <> ''
+
+				      AND (:projectId IS NULL OR r.project_id = :projectId)
+
+				      AND (:contractId IS NULL OR r.contract_id = :contractId)
+
+				    ORDER BY r.rfi_category::text
+
+				    """, nativeQuery = true)
+
+				List<RfiCategoryFilterDto> getValidationRfiCategoriesByAssignedContracts(
+			        @Param("rfiId") Long rfiId,
+			        @Param("contracts") List<String> contracts,
+
+				        @Param("projectId") String projectId,
+
+				        @Param("contractId") String contractId);
+
+				// 3. VALIDATOR
+
+				@Query(value = """
+
+				    SELECT DISTINCT
+
+				        r.rfi_category::text AS rfiCategory
+
+				    FROM rfi_data r
+
+				    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
+
+				    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
+			      AND (:rfiId IS NULL OR r.id = CAST(:rfiId AS BIGINT))
+
+				      AND rv.sent_to_user_id = :userId
+
+				      AND EXISTS (
+
+				          SELECT 1
+
+				          FROM user_permissions up
+
+				          WHERE up.user_id = :userId
+
+				            AND UPPER(up.module_name) = 'RFI'
+
+				            AND UPPER(up.permission_type) =
+
+				                UPPER(r.rfi_category::text)
+
+				            AND up.can_validate = true
+
+				      )
+
+				      AND r.rfi_category IS NOT NULL
+
+				      AND r.rfi_category::text <> ''
+
+				      AND (:projectId IS NULL OR r.project_id = :projectId)
+
+				      AND (:contractId IS NULL OR r.contract_id = :contractId)
+
+				    ORDER BY r.rfi_category::text
+
+				    """, nativeQuery = true)
+
+				List<RfiCategoryFilterDto> getValidationCategoriesSentToUser(
+			        @Param("rfiId") Long rfiId,
+			        @Param("userId") String userId,
+
+				        @Param("projectId") String projectId,
+
+				        @Param("contractId") String contractId);
+
+				// 4. ENGINEER
+
+				@Query(value = """
+
+				    SELECT DISTINCT
+
+				        r.rfi_category::text AS rfiCategory
+
+				    FROM rfi_data r
+
+				    JOIN rfi_validation rv ON r.id = rv.rfi_id_fk
+
+				    WHERE (r.is_deleted = false OR r.is_deleted IS NULL)
+			      AND (:rfiId IS NULL OR r.id = CAST(:rfiId AS BIGINT))
+
+				      AND r.assigned_person_userid LIKE CONCAT('%', :userId, '%')
+
+				      AND EXISTS (
+
+				          SELECT 1
+
+				          FROM user_permissions up
+
+				          WHERE up.user_id = :userId
+
+				            AND UPPER(up.module_name) = 'RFI'
+
+				            AND UPPER(up.permission_type) =
+
+				                UPPER(r.rfi_category::text)
+
+				            AND up.can_verify = true
+
+				      )
+
+				      AND r.rfi_category IS NOT NULL
+
+				      AND r.rfi_category::text <> ''
+
+				      AND (:projectId IS NULL OR r.project_id = :projectId)
+
+				      AND (:contractId IS NULL OR r.contract_id = :contractId)
+
+				    ORDER BY r.rfi_category::text
+
+				    """, nativeQuery = true)
+
+				List<RfiCategoryFilterDto> getValidationCategoriesAssignedToEngineer(
+			        @Param("rfiId") Long rfiId,
+			        @Param("userId") String userId,
+
+				        @Param("projectId") String projectId,
+
+				        @Param("contractId") String contractId);
+
 		
 
 	

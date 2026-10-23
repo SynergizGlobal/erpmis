@@ -12,11 +12,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -86,6 +88,7 @@ import com.swr.swrbackend.rfi.repository.RfiStructureRepository;
 import com.swr.swrbackend.rfi.repository.RfiValidationRepository;
 import com.swr.swrbackend.rfi.service.NoRfiInspectionPdfService;
 import com.swr.swrbackend.rfi.service.RFIService;
+import com.swr.swrbackend.service.NotificationService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -120,6 +123,8 @@ public class RFIServiceImpl implements RFIService {
 	private final RFIInspectionDetailsRepository inspectionRepository;
 	
 	private final RfiValidationRepository rfiValidationRepository;
+	
+	private final NotificationService notificationService;
 	
     private static final Pattern LAYER_PATTERN = Pattern.compile("^Layer\\s+(\\d+)$", Pattern.CASE_INSENSITIVE);
 
@@ -896,7 +901,8 @@ public class RFIServiceImpl implements RFIService {
 	}
 
 	@Override
-	public boolean assignPersonToClient(AssignPersonDTO obj) {
+	public boolean assignPersonToClient(
+	        AssignPersonDTO obj, String assignedByUserName) {
 
 	    Optional<RFI> optional =
 	            rfiRepository.findByRfiId(obj.getRfi_Id());
@@ -925,6 +931,56 @@ public class RFIServiceImpl implements RFIService {
 	        rfi.setAssignedPersonUserId(clientUserId);
 
 	        rfiRepository.save(rfi);
+
+	        // ====================================================
+	        // NOTIFY ASSIGNED CLIENT PERSON ONLY
+	        // ====================================================
+	        try {
+	            if (clientUserId != null && !clientUserId.isBlank()) {
+
+	                String rfiNumber = String.valueOf(rfi.getRfi_Id());
+
+	                String assignerName =
+	                        assignedByUserName != null
+	                                && !assignedByUserName.isBlank()
+	                        ? assignedByUserName
+	                        : "An authorized user";
+
+	                String title = "RFI Assigned to You";
+
+	                String body = "RFI " + rfiNumber
+	                        + " has been assigned to you by "
+	                        + assignerName + ".";
+
+	                String notificationType = "RFI_CLIENT_ASSIGNED";
+	                String redirectUrl = "/rfi/inspection/" + rfi.getId();
+
+	                Map<String, String> notificationData = new HashMap<>();
+	                notificationData.put("type", notificationType);
+	                notificationData.put(
+	                        "referenceId", String.valueOf(rfi.getId()));
+	                notificationData.put("referenceType", "RFI");
+	                notificationData.put("redirectUrl", redirectUrl);
+	                notificationData.put("rfiNumber", rfiNumber);
+	                notificationData.put("assignedByUserName", assignerName);
+
+	                notificationService.notifyUsers(
+	                        Collections.singleton(clientUserId),
+	                        title,
+	                        body,
+	                        notificationType,
+	                        String.valueOf(rfi.getId()),
+	                        "RFI",
+	                        redirectUrl,
+	                        notificationData
+	                );
+	            }
+
+	        } catch (Exception ex) {
+	            System.err.println(
+	                    "Failed to send client assignment notification for RFI "
+	                            + rfi.getRfi_Id() + ": " + ex.getMessage());
+	        }
 
 	        return true;
 	    }
@@ -1043,6 +1099,14 @@ public RfiInspectionDetailsDTO getRfiInspectionDetails(Long id) {
 	        String accessType,
 	        String userId,
 	        List<String> contracts) {
+		
+		
+		/*
+		 * ========================== RFI ID ==========================
+		 */
+		Long rfiId = request.getRfiId() != null && request.getRfiId() > 0 ? request.getRfiId() : null;
+		
+		
 
 	    /*
 	     * ==========================
@@ -1266,7 +1330,8 @@ public RfiInspectionDetailsDTO getRfiInspectionDetails(Long id) {
 	            materialId,
 	            rfiCategory,
 	            qualityOrSafetyId,
-	            filterStatus
+	            filterStatus,
+	            rfiId
 	    );
 	}
 	
@@ -1357,34 +1422,102 @@ public RfiInspectionDetailsDTO getRfiInspectionDetails(Long id) {
 	}
 	
 	
+	private void addUserIds(Set<String> recipientUserIds, String userIds) {
+	    if (userIds == null || userIds.isBlank()) {
+	        return;
+	    }
+
+	    Arrays.stream(userIds.split(","))
+	            .map(String::trim)
+	            .filter(userId -> !userId.isEmpty())
+	            .forEach(recipientUserIds::add);
+	}
+	
+	
 
 	@Override
+	@Transactional
 	public String closeRfi(long rfiId) {
-		Optional<RFI> rfiOpt = rfiRepository.findById(rfiId);
 
-		if (rfiOpt.isEmpty()) {
-			return "RFI not found";
-		}
+	    Optional<RFI> rfiOpt = rfiRepository.findById(rfiId);
 
-		RFI rfi = rfiOpt.get();
-		EnumRfiStatus currentStatus = rfi.getStatus();
+	    if (rfiOpt.isEmpty()) {
+	        return "RFI not found";
+	    }
 
-		if (currentStatus == EnumRfiStatus.INSPECTION_DONE) {
-			return "RFI is already closed!";
-		}
+	    RFI rfi = rfiOpt.get();
+	    EnumRfiStatus currentStatus = rfi.getStatus();
 
-		if (currentStatus == EnumRfiStatus.VALIDATION_PENDING) {
-			return "RFI is under validation process";
-		}
+	    if (currentStatus == EnumRfiStatus.INSPECTION_DONE) {
+	        return "RFI is already closed!";
+	    }
 
-		if (currentStatus != EnumRfiStatus.INSPECTED_BY_AE) {
-			return "Engineer inspection is pending";
-		}
+	    if (currentStatus == EnumRfiStatus.VALIDATION_PENDING) {
+	        return "RFI is under validation process";
+	    }
 
-		rfi.setStatus(EnumRfiStatus.INSPECTION_DONE);
-		rfiRepository.save(rfi);
+	    if (currentStatus != EnumRfiStatus.INSPECTED_BY_AE) {
+	        return "Engineer inspection is pending";
+	    }
 
-		return "RFI closed successfully";
+	    // Close the RFI
+	    rfi.setStatus(EnumRfiStatus.INSPECTION_DONE);
+	    rfiRepository.save(rfi);
+
+	    // Notify all relevant users
+	    try {
+	        Set<String> recipientUserIds = new LinkedHashSet<>();
+
+	        // RFI creator
+	        addUserIds(recipientUserIds, rfi.getCreatedByUserId());
+
+	        // Assigned users 
+	        addUserIds(recipientUserIds, rfi.getAssignedPersonUserId());
+
+	        // Representative
+	        addUserIds(recipientUserIds, rfi.getUserIdOfRepresentative());
+
+	        if (!recipientUserIds.isEmpty()) {
+
+	            String rfiNumber = rfi.getRfi_Id();
+
+	            String title = "RFI Closed Successfully";
+
+	            String body = "RFI " + rfiNumber
+	                    + " has been closed by the engineer. ";
+
+	            String redirectUrl = "/rfi/log/" + rfi.getId();
+
+	            Map<String, String> notificationData = new HashMap<>();
+	            notificationData.put("type", "RFI_CLOSED");
+	            notificationData.put(
+	                    "referenceId",
+	                    String.valueOf(rfi.getId())
+	            );
+	            notificationData.put("referenceType", "RFI");
+	            notificationData.put("redirectUrl", redirectUrl);
+
+	            notificationService.notifyUsers(
+	                    recipientUserIds,
+	                    title,
+	                    body,
+	                    "RFI_CLOSED",
+	                    String.valueOf(rfi.getId()),
+	                    "RFI",
+	                    redirectUrl,
+	                    notificationData
+	            );
+	        }
+
+	    } catch (Exception ex) {
+	        // Notification failure should not change the close result.
+	        System.err.println(
+	                "Failed to send closure notification for RFI ID "
+	                        + rfiId + ": " + ex.getMessage()
+	        );
+	    }
+
+	    return "RFI closed successfully";
 	}
 	
 
@@ -1550,6 +1683,9 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
      public List<String> getRfiCategoriesFilter(
              RfiFilterRequestDto request) {
          normalizeRfiFilter(request);
+         
+		 Long rfiId = request.getRfiId() != null && request.getRfiId() > 0 ? request.getRfiId() : null;
+
          String accessType =
                  getRfiFilterAccessType(request);
          List<String> contracts =
@@ -1566,7 +1702,8 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
                  request.getItemId(),
                  request.getMaterialId(),
                  request.getQualityOrSafetyId(),
-                 filterStatus
+                 filterStatus,
+                 rfiId
          );
      }
      // ============================================================
@@ -1576,12 +1713,17 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
      public List<ProjectFilterDto> getRfiProjectsFilter(
              RfiFilterRequestDto request) {
          normalizeRfiFilter(request);
+         
+		 Long rfiId = request.getRfiId() != null && request.getRfiId() > 0 ? request.getRfiId() : null;
+
          String accessType =
                  getRfiFilterAccessType(request);
          List<String> contracts =
                  getRfiFilterContracts(request);
          String rfiCategory =
                  getRfiFilterCategory(request);
+         
+
          String filterStatus = getFilterStatusString(request);
          return rfiRepository.getRfiFilterProjects(
                  accessType,
@@ -1594,7 +1736,8 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
                  request.getStructureType(),
                  request.getStructureId(),
                  request.getQualityOrSafetyId(),
-                 filterStatus
+                 filterStatus,
+                 rfiId
          );
      }
      // ============================================================
@@ -1604,6 +1747,9 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
      public List<ContractFilterDto> getRfiContractsFilter(
              RfiFilterRequestDto request) {
          normalizeRfiFilter(request);
+         
+		 Long rfiId = request.getRfiId() != null && request.getRfiId() > 0 ? request.getRfiId() : null;
+
          String accessType =
                  getRfiFilterAccessType(request);
          List<String> contracts =
@@ -1622,7 +1768,8 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
                  request.getStructureType(),
                  request.getStructureId(),
                  request.getQualityOrSafetyId(),
-                 filterStatus
+                 filterStatus,
+                 rfiId
          );
      }
      // ============================================================
@@ -1642,6 +1789,8 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
          if (request.getRfiCategory() == RfiCategory.MATERIAL) {
              return Collections.emptyList();
          }
+		 Long rfiId = request.getRfiId() != null && request.getRfiId() > 0 ? request.getRfiId() : null;
+
          String accessType =
                  getRfiFilterAccessType(request);
          List<String> contracts =
@@ -1658,7 +1807,8 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
                  request.getContractId(),
                  request.getStructureId(),
                  request.getQualityOrSafetyId(),
-                 filterStatus
+                 filterStatus,
+                 rfiId
          );
      }
      // ============================================================
@@ -1678,6 +1828,8 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
          if (request.getRfiCategory() == RfiCategory.MATERIAL) {
              return Collections.emptyList();
          }
+		 Long rfiId = request.getRfiId() != null && request.getRfiId() > 0 ? request.getRfiId() : null;
+
          String accessType =
                  getRfiFilterAccessType(request);
          List<String> contracts =
@@ -1694,7 +1846,8 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
                  request.getContractId(),
                  request.getStructureType(),
                  request.getQualityOrSafetyId(),
-                 filterStatus
+                 filterStatus,
+                 rfiId
          );
      }
      // ============================================================
@@ -1710,6 +1863,8 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
          if (request.getRfiCategory() != RfiCategory.MATERIAL) {
              return Collections.emptyList();
          }
+		 Long rfiId = request.getRfiId() != null && request.getRfiId() > 0 ? request.getRfiId() : null;
+
          String accessType =
                  getRfiFilterAccessType(request);
          List<String> contracts =
@@ -1725,7 +1880,8 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
                  request.getProjectId(),
                  request.getContractId(),
                  request.getMaterialId(),
-                 filterStatus
+                 filterStatus,
+                 rfiId
          );
      }
      // ============================================================
@@ -1741,6 +1897,8 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
          if (request.getRfiCategory() != RfiCategory.MATERIAL) {
              return Collections.emptyList();
          }
+		 Long rfiId = request.getRfiId() != null && request.getRfiId() > 0 ? request.getRfiId() : null;
+
          String accessType =
                  getRfiFilterAccessType(request);
          List<String> contracts =
@@ -1756,7 +1914,8 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
                  request.getProjectId(),
                  request.getContractId(),
                  request.getItemId(),
-                 filterStatus
+                 filterStatus,
+                 rfiId
          );
      }
      // ============================================================
@@ -1775,6 +1934,10 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
                          != RfiCategory.QUALITY_OR_SAFETY) {
              return Collections.emptyList();
          }
+			/*
+			 * ========================== RFI ID ==========================
+			 */
+		 Long rfiId = request.getRfiId() != null && request.getRfiId() > 0 ? request.getRfiId() : null;
          String accessType =
                  getRfiFilterAccessType(request);
          List<String> contracts =
@@ -1791,7 +1954,8 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
                  request.getStructureType(),
                  request.getStructureId(),
                  rfiCategory,
-                 filterStatus
+                 filterStatus,
+                 rfiId
          );
      }
 
@@ -2217,7 +2381,90 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	        }
 	    }
 
-	    return rfiRepository.save(rfi);
+
+		// =====================================================
+		// SAVE RFI
+		// =====================================================
+		RFI savedRfi = rfiRepository.save(rfi);
+
+		// =====================================================
+		// SEND NOTIFICATIONS TO ASSIGNED USERS AND CONTRACTOR
+		// =====================================================
+		Set<String> notificationRecipients = new LinkedHashSet<>();
+
+		// 1. Collect assigned client/executive user IDs
+		if (savedRfi.getAssignedPersonUserId() != null
+		        && !savedRfi.getAssignedPersonUserId().isBlank()) {
+
+		    Arrays.stream(savedRfi.getAssignedPersonUserId().split(","))
+		            .map(String::trim)
+		            .filter(userId -> !userId.isEmpty())
+		            .forEach(notificationRecipients::add);
+		}
+
+		// 2. Collect contractor representative user IDs
+		if (savedRfi.getUserIdOfRepresentative() != null
+		        && !savedRfi.getUserIdOfRepresentative().isBlank()) {
+
+		    Arrays.stream(savedRfi.getUserIdOfRepresentative().split(","))
+		            .map(String::trim)
+		            .filter(userId -> !userId.isEmpty())
+		            .forEach(notificationRecipients::add);
+		}
+
+		// =====================================================
+		// CREATE AND SEND NOTIFICATION
+		// =====================================================
+		if (!notificationRecipients.isEmpty()) {
+
+		    // Format category name: QUALITY_OR_SAFETY -> quality or safety
+		    String categoryName;
+
+		    switch (category) {
+		        case MATERIAL:
+		            categoryName = "Material";
+		            break;
+		        case QUALITY_OR_SAFETY:
+		            categoryName = "Quality or Safety";
+		            break;
+		        case WORK:
+		            categoryName = "Work";
+		            break;
+		        default:
+		            categoryName = category.name().replace("_", " ");
+		            break;
+		    }
+
+		    String messageBody = categoryName
+		            + " RFI raised and assigned to you.";
+
+		    // Store only the relative redirect path
+		    String redirectUrl = "/rfi/inspection/"
+		            + savedRfi.getId();
+
+		    Map<String, String> notificationData = new HashMap<>();
+
+		    notificationData.put("type", "RFI_CREATED");
+		    notificationData.put(
+		            "referenceId",
+		            String.valueOf(savedRfi.getId())
+		    );
+		    notificationData.put("referenceType", "RFI");
+		    notificationData.put("redirectUrl", redirectUrl);
+
+		    notificationService.notifyUsers(
+		            notificationRecipients,
+		            "New RFI Created",
+		            messageBody,
+		            "RFI_CREATED",
+		            String.valueOf(savedRfi.getId()),
+		            "RFI",
+		            redirectUrl,
+		            notificationData
+		    );
+		}
+
+		return savedRfi;
 	}
 	
 	
@@ -2357,8 +2604,10 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	        );
 	    }
 
-	    String action = dto.getAction();
-
+	    String action = dto.getAction() == null
+	            ? ""
+	            : dto.getAction().trim();
+	    
 	    if ("Reschedule".equalsIgnoreCase(action)) {
 
 	        existing.setStatus(
@@ -2529,15 +2778,109 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	                        })
 	                        .collect(Collectors.toList());
 
-	        existing.getMaterialsRfiList()
-	                .clear();
+				        existing.getMaterialsRfiList()
+				                .clear();
+			
+				        existing.getMaterialsRfiList()
+				                .addAll(materialRows);
+				    }
+			
+			
+			RFI savedRfi = rfiRepository.save(existing);
+			
+			// Collect the same assigned users and contractor representative.
+			Set<String> notificationRecipients = new LinkedHashSet<>();
+			
+			if (savedRfi.getAssignedPersonUserId() != null
+			        && !savedRfi.getAssignedPersonUserId().isBlank()) {
+			
+			    Arrays.stream(savedRfi.getAssignedPersonUserId().split(","))
+			            .map(String::trim)
+			            .filter(userId -> !userId.isEmpty())
+			            .forEach(notificationRecipients::add);
+			}
+			
+			if (savedRfi.getUserIdOfRepresentative() != null
+			        && !savedRfi.getUserIdOfRepresentative().isBlank()) {
+			
+			    Arrays.stream(savedRfi.getUserIdOfRepresentative().split(","))
+			            .map(String::trim)
+			            .filter(userId -> !userId.isEmpty())
+			            .forEach(notificationRecipients::add);
+			}
+			
+			if (!notificationRecipients.isEmpty()) {
+			
+			    String categoryName;
+			
+			    switch (category) {
+			        case MATERIAL:
+			            categoryName = "Material";
+			            break;
+			        case QUALITY_OR_SAFETY:
+			            categoryName = "Quality or Safety";
+			            break;
+			        case WORK:
+			            categoryName = "Work";
+			            break;
+			        default:
+			            categoryName = category.name().replace("_", " ");
+			    }
+			
 
-	        existing.getMaterialsRfiList()
-	                .addAll(materialRows);
-	    }
-
-	    return rfiRepository.save(existing);
-	}
+			
+			    String title;
+			    String messageBody;
+			    String notificationType;
+			
+			    if ("Reschedule".equalsIgnoreCase(action)) {
+			
+			        title = "RFI Rescheduled";
+			        messageBody = categoryName
+			                + " RFI has been rescheduled.";
+			        notificationType = "RFI_RESCHEDULED";
+			
+			    } else if ("Reassign".equalsIgnoreCase(action)) {
+			
+			        title = "RFI Reassigned";
+			        messageBody = categoryName
+			                + " RFI has been reassigned to you.";
+			        notificationType = "RFI_REASSIGNED";
+			
+			    } else {
+			
+			        title = "RFI Updated";
+			        messageBody = categoryName
+			                + " RFI details have been updated.";
+			        notificationType = "RFI_UPDATED";
+			    }
+			
+			    String redirectUrl =
+			            "/rfi/inspection/" + savedRfi.getId();
+			
+			    Map<String, String> notificationData = new HashMap<>();
+			    notificationData.put("type", notificationType);
+			    notificationData.put(
+			            "referenceId",
+			            String.valueOf(savedRfi.getId())
+			    );
+			    notificationData.put("referenceType", "RFI");
+			    notificationData.put("redirectUrl", redirectUrl);
+			
+			    notificationService.notifyUsers(
+			            notificationRecipients,
+			            title,
+			            messageBody,
+			            notificationType,
+			            String.valueOf(savedRfi.getId()),
+			            "RFI",
+			            redirectUrl,
+			            notificationData
+			    );
+			}
+			
+			return savedRfi;
+				}
 
 	
 	

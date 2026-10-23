@@ -65,17 +65,30 @@ public class LoginController {
 
 		} 
 	}
+	
+	
 	@GetMapping("/logout")
-	public ResponseEntity<?> logout(HttpSession session) {
-		try {
-			String userName = (String) session.getAttribute("userName");
-			session.invalidate();
-			return ResponseEntity.ok(new LoginResponse(null, null,null,  null, null, null,null));
+	public ResponseEntity<?> logout(HttpServletRequest request) {
+	    try {
+	        HttpSession session = request.getSession(false);
 
-		} catch (Exception e) {
-			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-					.body(new ErrorResponse("LOGOUT_ERROR", "Error occurred during logout"));
-		}
+	        if (session != null) {
+	            session.invalidate();
+	        }
+
+	        return ResponseEntity.ok(
+	            new LoginResponse(
+	                null, null, null, null, null, null, null
+	            )
+	        );
+
+	    } catch (Exception e) {
+	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                .body(new ErrorResponse(
+	                    "LOGOUT_ERROR",
+	                    "Error occurred during logout"
+	                ));
+	    }
 	}
 	
 	

@@ -62,12 +62,15 @@ public interface RfiValidationService {
 		        String rfiCategory,
 		        Long rfiId);
 	
-		
 		String sendRfiForValidation(
 		        Long rfiId,
 		        String sentToUserId,
 		        String sentToUserName,
-		        String validationType);
-		RfiDetailsDTO getRfiPreview(Long rfiId);
+		        String validationType,
+		        String senderUserId,
+		        String senderUserName
+		);
+		
+		public RfiDetailsDTO getRfiPreview(Long rfiId);
 	
 }

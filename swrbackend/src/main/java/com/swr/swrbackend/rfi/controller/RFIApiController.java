@@ -7,13 +7,14 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -54,13 +55,12 @@ import com.swr.swrbackend.rfi.dto.StructureFilterDto;
 import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
 import com.swr.swrbackend.rfi.entity.RFI;
 import com.swr.swrbackend.rfi.repository.RFIRepository;
-import com.swr.swrbackend.rfi.repository.RfiContractExecutiveRepository;
-import com.swr.swrbackend.rfi.repository.RfiContractRepository;
 import com.swr.swrbackend.rfi.repository.RfiContractorRepository;
 import com.swr.swrbackend.rfi.repository.RfiLoginRepository;
 import com.swr.swrbackend.rfi.service.LoginService;
 import com.swr.swrbackend.rfi.service.RFIEnclosureService;
 import com.swr.swrbackend.rfi.service.RFIService;
+import com.swr.swrbackend.service.NotificationService;
 
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
@@ -83,6 +83,8 @@ public class RFIApiController {
 	private final LoginService loginService;
 	
 	private final RFIEnclosureService rfiEnclosureService;	
+	
+	private final NotificationService notificationService;
 	
 
 	private static final Logger logger = LoggerFactory.getLogger(RFIApiController.class);
@@ -520,36 +522,116 @@ public class RFIApiController {
 	}
 	
 	
+	
+	
+	private void addUserIds(Set<String> recipientUserIds, String userIds) {
+	    if (userIds == null || userIds.isBlank()) {
+	        return;
+	    }
 
-	//Delete RFI...
-	@DeleteMapping("/delete")
-	public ResponseEntity<String> deleteRFI(@RequestBody RFI_DTO rfiParm, HttpSession session) {
-
-		String userName = (String) session.getAttribute("userName");
-
-		if (userName == null || userName.isEmpty()) {
-			return ResponseEntity.badRequest().body("Login Session Expired or Something went wrong!");
-		}
-
-		Optional<RFI> rfiOpt = rfiRepository.findById(rfiParm.getId());
-
-		if (!rfiOpt.isPresent()) {
-			return ResponseEntity.notFound().build();
-		}
-
-		RFI rfi = rfiOpt.get();
-
-		// ✅ soft delete
-		rfi.setIsDeleted(true);
-		rfi.setReasonForDelete(rfiParm.getDescription());
-		rfi.setStatus(EnumRfiStatus.DELETED);
-		rfi.setAction("Deleted");
-		rfi.setUpdatedAt(new Date());
-
-		rfiRepository.save(rfi);
-
-		return ResponseEntity.ok("RFI marked as deleted successfully!");
+	    Arrays.stream(userIds.split(","))
+	            .map(String::trim)
+	            .filter(id -> !id.isEmpty())
+	            .forEach(recipientUserIds::add);
 	}
+	
+
+
+@DeleteMapping("/delete")
+public ResponseEntity<String> deleteRFI(
+        @RequestBody RFI_DTO rfiParm,
+        HttpSession session) {
+
+    String userName = (String) session.getAttribute("userName");
+    String userId = (String) session.getAttribute("userId");
+
+    if (userName == null || userName.isBlank()
+            || userId == null || userId.isBlank()) {
+        return ResponseEntity.badRequest()
+                .body("Login Session Expired or Something went wrong!");
+    }
+
+    Optional<RFI> rfiOpt = rfiRepository.findById(rfiParm.getId());
+
+    if (rfiOpt.isEmpty()) {
+        return ResponseEntity.notFound().build();
+    }
+
+    RFI rfi = rfiOpt.get();
+
+    // Soft delete
+    rfi.setIsDeleted(true);
+    rfi.setReasonForDelete(rfiParm.getDescription());
+    rfi.setStatus(EnumRfiStatus.DELETED);
+    rfi.setAction("Deleted");
+    rfi.setUpdatedAt(new Date());
+
+    rfiRepository.save(rfi);
+
+    // Notify relevant users
+    try {
+        Set<String> recipientUserIds = new LinkedHashSet<>();
+
+        // RFI creator
+        addUserIds(recipientUserIds, rfi.getCreatedByUserId());
+
+        // Assigned users
+        addUserIds(recipientUserIds, rfi.getAssignedPersonUserId());
+
+        // Representative
+        addUserIds(recipientUserIds, rfi.getUserIdOfRepresentative());
+
+        if (!recipientUserIds.isEmpty()) {
+
+            String rfiNumber = rfi.getRfi_Id();
+
+            String reason = rfiParm.getDescription();
+            if (reason == null || reason.isBlank()) {
+                reason = "No reason provided";
+            }
+
+            String title = "RFI Deleted";
+
+            String body = "RFI " + rfiNumber
+                    + " has been deleted by " + userName.trim()
+                    + ". Reason: " + reason.trim();
+
+            String redirectUrl = "/rfi/log/" + rfi.getId();
+
+            Map<String, String> notificationData = new HashMap<>();
+            notificationData.put("type", "RFI_DELETED");
+            notificationData.put(
+                    "referenceId",
+                    String.valueOf(rfi.getId())
+            );
+            notificationData.put("referenceType", "RFI");
+            notificationData.put("redirectUrl", redirectUrl);
+            notificationData.put("deletedByUserId", userId);
+            notificationData.put("deletedByUserName", userName.trim());
+            notificationData.put("reason", reason.trim());
+
+            notificationService.notifyUsers(
+                    recipientUserIds,
+                    title,
+                    body,
+                    "RFI_DELETED",
+                    String.valueOf(rfi.getId()),
+                    "RFI",
+                    redirectUrl,
+                    notificationData
+            );
+        }
+
+    } catch (Exception ex) {
+        System.err.println(
+                "Failed to send deletion notification for RFI ID "
+                        + rfi.getId() + ": " + ex.getMessage()
+        );
+    }
+
+    return ResponseEntity.ok("RFI marked as deleted successfully!");
+}
+
 
 
 	@PutMapping("/update/{id}")
@@ -559,18 +641,24 @@ public class RFIApiController {
 	}
 
 	@PostMapping("/assign-client-person")
-	public ResponseEntity<String> assignPersonToClient(@RequestBody AssignPersonDTO assignDTO) {
-		System.out.println("📌 Incoming Data → RFI: " + assignDTO.getRfi_Id() + " | Client: "
-				+ assignDTO.getAssignedPersonClient() + " | Department: " + assignDTO.getClientDepartment());
+	public ResponseEntity<String> assignPersonToClient(
+	        @RequestBody AssignPersonDTO assignDTO,
+	        HttpSession session) {
 
-		boolean success = rfiService.assignPersonToClient(assignDTO);
+	    String assignedByUserName = (String) session.getAttribute("userName");
 
-		if (success) {
-			return ResponseEntity.ok("Assigned successfully");
-		} else {
-			return ResponseEntity.status(HttpStatus.NOT_FOUND).body("RFI not found");
-		}
+	    boolean success = rfiService.assignPersonToClient(
+	            assignDTO, assignedByUserName);
+
+	    if (success) {
+	        return ResponseEntity.ok("Assigned successfully");
+	    } else {
+	        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+	                .body("RFI not found");
+	    }
 	}
+	
+	
 	
 	@PostMapping("/startDSCSigning")
 	public ResponseEntity<?> startDSCSigning(

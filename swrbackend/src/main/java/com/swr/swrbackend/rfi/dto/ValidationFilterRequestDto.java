@@ -8,6 +8,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class ValidationFilterRequestDto {
+	
+	private Long rfiId;
 
     private String projectId;
 

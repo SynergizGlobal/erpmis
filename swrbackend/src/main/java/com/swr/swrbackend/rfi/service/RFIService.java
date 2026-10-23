@@ -61,7 +61,8 @@ public interface RFIService {
 
 	String updateRfi(Long id, RFI_DTO rfiDto);
 
-	boolean assignPersonToClient(AssignPersonDTO obj);
+	boolean assignPersonToClient(
+	        AssignPersonDTO obj, String assignedByUserName);
 	
 	List<RfiListDTO> getFilteredRFIs(
 	        RfiFilterRequestDto request,

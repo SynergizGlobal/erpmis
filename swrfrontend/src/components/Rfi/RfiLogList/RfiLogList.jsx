@@ -13,9 +13,14 @@ import { API_BASE_URL } from "../../../config";
 import viewIcon from "../../../assets/images/rfi/view.png";
 import downloadIcon from "../../../assets/images/rfi/download-arrow.png"
 import swrLogo from "../../../assets/images/rfi/swrlogo.png";
+import { useParams } from "react-router-dom";
 
 
 export default function RfiLogList() {
+	
+	const { id } = useParams();
+
+	
     const [data, setData] = useState([]);
     const [message, setMessage] = useState('');
 
@@ -67,6 +72,8 @@ export default function RfiLogList() {
 
 	const buildRfiLogFilterPayload = (filters = formState, statusFilter = dashboardFilterStatus) => {
 	    return {
+			
+			rfiId: id ? Number(id) : null,
 	        rfiCategory:
 	            filters.rfiCategory
 	                ? String(filters.rfiCategory).toUpperCase()
@@ -583,7 +590,7 @@ export default function RfiLogList() {
 
 	    loadInitialFilters();
 
-	}, []);
+	}, [id]);
 
 
 	useEffect(() => {
@@ -711,12 +718,18 @@ export default function RfiLogList() {
                     displayStatus = 'Deleted';
                     color = 'gray';
 
-                } else if (row.enggApproval === 'Rejected') {
+                }
+				// ? FIRST CHECK DELETED
+				if (row.status === 'CANCELLED') {
+				    displayStatus = 'CANCELLED';
+				    color = 'gray';
+
+				} else if (row.enggApproval === 'Rejected') {
                     displayStatus = 'Rejected';
                     color = 'red';
 
                 }
-                else if (row.validationStatus === 'REJECTED') {
+                else if (row.validationStatus === 'REJECTED' && row.status === 'INSPECTION_DONE') {
                     displayStatus = 'Rejected';
                     color = 'red';
 

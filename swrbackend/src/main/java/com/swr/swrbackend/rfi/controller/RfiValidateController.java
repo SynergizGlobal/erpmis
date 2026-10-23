@@ -279,24 +279,35 @@ public class RfiValidateController {
 	        @PathVariable Long rfiId,
 	        @RequestParam String sentToUserId,
 	        @RequestParam(required = false) String sentToUserName,
-	        @RequestParam String validationType) {
+	        @RequestParam String validationType,
+	        HttpSession session) {
 
 	    try {
-	        if (sentToUserId.trim().isEmpty()) {
+	        if (sentToUserId == null || sentToUserId.trim().isEmpty()) {
 	            return ResponseEntity.badRequest()
 	                    .body("Please select a validator.");
 	        }
 
-	        if (validationType.trim().isEmpty()) {
+	        if (validationType == null || validationType.trim().isEmpty()) {
 	            return ResponseEntity.badRequest()
 	                    .body("Please select a validation type.");
+	        }
+
+	        String senderUserName = (String) session.getAttribute("userName");
+	        String senderUserId = (String) session.getAttribute("userId");
+
+	        if (senderUserName == null || senderUserId == null) {
+	            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+	                    .body("Session expired. Please log in again.");
 	        }
 
 	        String result = rfiValidationService.sendRfiForValidation(
 	                rfiId,
 	                sentToUserId,
 	                sentToUserName,
-	                validationType
+	                validationType,
+	                senderUserId,
+	                senderUserName
 	        );
 
 	        if ("RFI sent for validation successfully.".equals(result)) {

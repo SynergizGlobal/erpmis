@@ -1036,7 +1036,9 @@ export default function WorkRFI() {
         ),
         activity: existing.activity ?? existing.activityName ?? activityObj?.strip_chart_activity_name ?? `Activity #${idStr}`,
         type: existing.type ?? existing.measurementType ?? "",
-        units: existing.units ?? "",
+        units: (existing.type ?? existing.measurementType) === "Percent"
+            ? "%"
+            : (existing.units ?? ""),
         L: existing.L ?? existing.length ?? "",
         B: existing.B ?? existing.breadth ?? "",
         H: existing.H ?? existing.height ?? "",
@@ -1057,6 +1059,8 @@ export default function WorkRFI() {
             case "Volume": return length * breadth * height * num;
             case "Number": return num;
             case "Weight": return weight;
+            // Percent is entered manually in Total Qty; it is not calculated.
+            case "Percent": return "";
             default: return "";
         }
     };
@@ -1128,10 +1132,28 @@ export default function WorkRFI() {
         setActivityRows(prev => prev.map(row => {
             if (row.key !== String(rowKey)) return row;
             if (field === "type") {
-                return { ...row, type: value, units: "", L: "", B: "", H: "", weight: "", No: "", total: "" };
+                return {
+                    ...row,
+                    type: value,
+                    units: value === "Percent" ? "%" : "",
+                    L: "",
+                    B: "",
+                    H: "",
+                    weight: "",
+                    No: "",
+                    total: ""
+                };
             }
+
+            // Total Qty is manually entered only for Percent. All other
+            // measurement types continue to calculate Total Qty automatically.
             const updated = { ...row, [field]: value };
-            updated.total = calculateMeasurementTotal(updated);
+            if (field !== "total" && updated.type !== "Percent") {
+                updated.total = calculateMeasurementTotal(updated);
+            }
+            if (updated.type === "Percent") {
+                updated.units = "%";
+            }
             return updated;
         }));
     };
@@ -1176,6 +1198,9 @@ export default function WorkRFI() {
                     break;
                 case "Weight":
                     if (!isValidNumber(row.weight)) return `Please enter Weight for "${row.activity}".`;
+                    break;
+                case "Percent":
+                    if (!isValidNumber(row.total)) return `Please enter Total Qty (percentage) for "${row.activity}".`;
                     break;
                 default:
                     return `Invalid measurement type for "${row.activity}".`;
@@ -1927,9 +1952,11 @@ export default function WorkRFI() {
                                 )}
 
                                 {activityRows.map((row, idx) => {
-                                    const unitsOptions = row.type
-                                        ? [...(baseUnits[row.type] || []), ...(customUnits[row.type] || [])]
-                                        : [];
+                                    const unitsOptions = row.type === "Percent"
+                                        ? ["%"]
+                                        : row.type
+                                            ? [...(baseUnits[row.type] || []), ...(customUnits[row.type] || [])]
+                                            : [];
 
                                     const measurementEditable =
                                         !isEditMode || norm(form.action) === "update";
@@ -1954,6 +1981,7 @@ export default function WorkRFI() {
                                                     <option value="Volume">Volume</option>
                                                     <option value="Number">Number</option>
                                                     <option value="Weight">Weight</option>
+                                                    <option value="Percent">Percent</option>
                                                 </select>
                                             </td>
 
@@ -1961,7 +1989,7 @@ export default function WorkRFI() {
                                                 <select
                                                     className={styles.qtyInput}
                                                     value={row.units || ""}
-                                                    disabled={!measurementEditable || !row.type}
+                                                    disabled={!measurementEditable || !row.type || row.type === "Percent"}
                                                     onChange={e => {
                                                         if (e.target.value === "custom") {
                                                             const newUnit = window.prompt("Enter your custom unit:");
@@ -1996,7 +2024,9 @@ export default function WorkRFI() {
                                                         </option>
                                                     ))}
 
-                                                    <option value="custom">+ Add Custom Unit</option>
+                                                    {row.type !== "Percent" && (
+                                                        <option value="custom">+ Add Custom Unit</option>
+                                                    )}
                                                 </select>
                                             </td>
 
@@ -2013,7 +2043,8 @@ export default function WorkRFI() {
                                                         !measurementEditable ||
                                                         !row.type ||
                                                         row.type === "Number" ||
-                                                        row.type === "Weight"
+                                                        row.type === "Weight" ||
+                                                        row.type === "Percent"
                                                     }
                                                 />
                                             </td>
@@ -2032,7 +2063,8 @@ export default function WorkRFI() {
                                                         !row.type ||
                                                         row.type === "Length" ||
                                                         row.type === "Number" ||
-                                                        row.type === "Weight"
+                                                        row.type === "Weight" ||
+                                                        row.type === "Percent"
                                                     }
                                                 />
                                             </td>
@@ -2052,7 +2084,8 @@ export default function WorkRFI() {
                                                         row.type === "Area" ||
                                                         row.type === "Length" ||
                                                         row.type === "Number" ||
-                                                        row.type === "Weight"
+                                                        row.type === "Weight" ||
+                                                        row.type === "Percent"
                                                     }
                                                 />
                                             </td>
@@ -2082,16 +2115,21 @@ export default function WorkRFI() {
                                                     onChange={e =>
                                                         handleMeasurementChange(row.key, "No", e.target.value)
                                                     }
-                                                    disabled={!measurementEditable || !row.type}
+                                                    disabled={!measurementEditable || !row.type || row.type === "Percent"}
                                                 />
                                             </td>
 
                                             <td>
                                                 <input
                                                     type="number"
+                                                    min="0"
                                                     className={styles.qtyInput}
                                                     value={row.total ?? ""}
-                                                    readOnly
+                                                    onChange={e =>
+                                                        handleMeasurementChange(row.key, "total", e.target.value)
+                                                    }
+                                                    readOnly={row.type !== "Percent"}
+                                                    disabled={!measurementEditable || row.type !== "Percent"}
                                                 />
                                             </td>
 

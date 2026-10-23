@@ -12,6 +12,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class RfiLogFilterRequestDto {
+	
+	private Long rfiId;
 
     private String projectId;
 
