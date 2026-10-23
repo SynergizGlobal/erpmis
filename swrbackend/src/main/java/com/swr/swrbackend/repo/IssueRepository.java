@@ -48,14 +48,16 @@ public class IssueRepository implements IIssueRepo {
 	@Autowired
 	EmailSenderService emailSender;
 
-	private String formatMultiSelectIds(String input) {
-		if (input == null || input.isEmpty())
-			return "";
-
+	// Multi-select filter values ("a,b,c", optionally "id - description") become "?,?,?" placeholders;
+	// the values are added to filterValues and bound as parameters, never pasted into the SQL.
+	private String inParams(String input, List<Object> filterValues) {
 		String cleaned = input.replaceAll("\\s*-.*?(,|$)", "$1") // remove description
 				.replaceAll(",+$", ""); // remove trailing commas
-
-		return "'" + cleaned.replace(",", "','") + "'";
+		String[] values = cleaned.split(",", -1);
+		for (String v : values) {
+			filterValues.add(v);
+		}
+		return String.join(",", java.util.Collections.nCopies(values.length, "?"));
 	}
 
 	@Override
@@ -104,10 +106,11 @@ public class IssueRepository implements IIssueRepo {
 		try {
 			String qry = "SELECT contract_id_fk,c.contract_id,contract_name,contract_short_name " + "from issue i "
 					+ "LEFT OUTER JOIN contract c ON i.contract_id_fk  = c.contract_id "
-					+ "LEFT OUTER JOIN department d ON c.department_fk  = d.department "
+					+ "LEFT OUTER JOIN department d ON c.contract_department  = d.department "
 					+ "left join \"user\" u on c.hod_user_id_fk = u.user_id "
 					+ "where contract_id_fk is not null and contract_id_fk <> '' ";
 			int arrSize = 0;
+			List<Object> filterValues = new java.util.ArrayList<>();
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				qry = qry + " and project_id_fk = ?";
 				arrSize++;
@@ -124,14 +127,14 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and category_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getCategory_fk());
+				String formatted = inParams(obj.getCategory_fk(), filterValues);
 				qry += " and category_fk IN (" + formatted + ")";
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStatus_fk())) {
 				// qry = qry + " and status_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getStatus_fk());
+				String formatted = inParams(obj.getStatus_fk(), filterValues);
 				qry += " and status_fk IN (" + formatted + ")";
 			}
 
@@ -139,15 +142,15 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and c.department_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getDepartment_fk());
-				qry += " and c.department_fk IN (" + formatted + ")";
+				String formatted = inParams(obj.getDepartment_fk(), filterValues);
+				qry += " and c.contract_department IN (" + formatted + ")";
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getHod())) {
 				// qry = qry + " and u.designation = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getHod());
-				qry += " and u.designation IN (" + formatted + ")";
+				String formatted = inParams(obj.getHod(), filterValues);
+				qry += " and u.user_id IN (" + formatted + ")";
 			}
 
 			if (!StringUtils.isEmpty(obj) && !CommonConstants.USER_TYPE_MANAGEMENT.equals(obj.getUser_type())
@@ -167,11 +170,15 @@ public class IssueRepository implements IIssueRepo {
 
 			qry = qry + " GROUP BY contract_id_fk,c.contract_id,contract_name,contract_short_name";
 
+			arrSize += filterValues.size();
 			Object[] pValues = new Object[arrSize];
 
 			int i = 0;
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				pValues[i++] = obj.getProject_id_fk();
+			}
+			for (Object v : filterValues) {
+				pValues[i++] = v;
 			}
 			// if (!StringUtils.isEmpty(obj) &&
 			// !StringUtils.isEmpty(obj.getContract_id_fk())) {
@@ -221,6 +228,7 @@ public class IssueRepository implements IIssueRepo {
 					+ "left join \"user\" u on c.hod_user_id_fk = u.user_id "
 					+ "where c.contract_department is not null and c.contract_department <> '' ";
 			int arrSize = 0;
+			List<Object> filterValues = new java.util.ArrayList<>();
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				qry = qry + " and project_id_fk = ?";
 				arrSize++;
@@ -229,7 +237,7 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and contract_id_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getContract_id_fk());
+				String formatted = inParams(obj.getContract_id_fk(), filterValues);
 				qry = qry + " and contract_id_fk IN (" + formatted + ")";
 
 			}
@@ -237,7 +245,7 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and category_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getCategory_fk());
+				String formatted = inParams(obj.getCategory_fk(), filterValues);
 				qry += " and category_fk IN (" + formatted + ")";
 
 			}
@@ -245,7 +253,7 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and status_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getStatus_fk());
+				String formatted = inParams(obj.getStatus_fk(), filterValues);
 				qry += " and status_fk IN (" + formatted + ")";
 
 			}
@@ -262,7 +270,7 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and u.user_id = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getHod());
+				String formatted = inParams(obj.getHod(), filterValues);
 				qry += " and u.user_id IN (" + formatted + ")";
 
 			}
@@ -284,11 +292,15 @@ public class IssueRepository implements IIssueRepo {
 
 			qry = qry + " GROUP BY c.contract_department,department,department_name";
 
+			arrSize += filterValues.size();
 			Object[] pValues = new Object[arrSize];
 
 			int i = 0;
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				pValues[i++] = obj.getProject_id_fk();
+			}
+			for (Object v : filterValues) {
+				pValues[i++] = v;
 			}
 			// if (!StringUtils.isEmpty(obj) &&
 			// !StringUtils.isEmpty(obj.getContract_id_fk())) {
@@ -333,11 +345,12 @@ public class IssueRepository implements IIssueRepo {
 		try {
 			String qry = "SELECT category_fk " + "from issue i "
 					+ "LEFT JOIN contract c on i.contract_id_fk = c.contract_id "
-					+ "LEFT OUTER JOIN department d ON c.department_fk  = d.department "
+					+ "LEFT OUTER JOIN department d ON c.contract_department  = d.department "
 					+ "left join \"user\" u on c.hod_user_id_fk = u.user_id "
 					+ " where category_fk is not null and category_fk <> '' ";
 
 			int arrSize = 0;
+			List<Object> filterValues = new java.util.ArrayList<>();
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				qry = qry + " and project_id_fk = ?";
 				arrSize++;
@@ -346,7 +359,7 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and contract_id_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getContract_id_fk());
+				String formatted = inParams(obj.getContract_id_fk(), filterValues);
 				qry = qry + " and contract_id_fk IN (" + formatted + ")";
 
 			}
@@ -363,7 +376,7 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and status_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getStatus_fk());
+				String formatted = inParams(obj.getStatus_fk(), filterValues);
 				qry += " and status_fk IN (" + formatted + ")";
 
 			}
@@ -372,14 +385,14 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and c.contract_department = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getDepartment_fk());
+				String formatted = inParams(obj.getDepartment_fk(), filterValues);
 				qry += " and c.contract_department IN (" + formatted + ")";
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getHod())) {
 				// qry = qry + " and u.user_id = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getHod());
+				String formatted = inParams(obj.getHod(), filterValues);
 				qry += " and u.user_id IN (" + formatted + ")";
 
 			}
@@ -399,11 +412,15 @@ public class IssueRepository implements IIssueRepo {
 			}
 			qry = qry + " GROUP BY category_fk ";
 
+			arrSize += filterValues.size();
 			Object[] pValues = new Object[arrSize];
 
 			int i = 0;
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				pValues[i++] = obj.getProject_id_fk();
+			}
+			for (Object v : filterValues) {
+				pValues[i++] = v;
 			}
 			// if (!StringUtils.isEmpty(obj) &&
 			// !StringUtils.isEmpty(obj.getContract_id_fk())) {
@@ -448,11 +465,12 @@ public class IssueRepository implements IIssueRepo {
 		try {
 			String qry = "SELECT responsible_person,u.user_name " + "from issue i "
 					+ "LEFT JOIN contract c on i.contract_id_fk = c.contract_id "
-					+ "LEFT OUTER JOIN department d ON c.department_fk  = d.department "
+					+ "LEFT OUTER JOIN department d ON c.contract_department  = d.department "
 					+ "left join \"user\" u on i.responsible_person = u.designation "
 					+ "where responsible_person is not null and responsible_person <> '' ";
 
 			int arrSize = 0;
+			List<Object> filterValues = new java.util.ArrayList<>();
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				qry = qry + " and project_id_fk = ?";
 				arrSize++;
@@ -461,7 +479,7 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and contract_id_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getContract_id_fk());
+				String formatted = inParams(obj.getContract_id_fk(), filterValues);
 				qry = qry + " and contract_id_fk IN (" + formatted + ")";
 
 			}
@@ -469,7 +487,7 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and category_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getCategory_fk());
+				String formatted = inParams(obj.getCategory_fk(), filterValues);
 				qry += " and category_fk IN (" + formatted + ")";
 
 			}
@@ -477,7 +495,7 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and status_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getStatus_fk());
+				String formatted = inParams(obj.getStatus_fk(), filterValues);
 				qry += " and status_fk IN (" + formatted + ")";
 
 			}
@@ -486,14 +504,14 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and c.department_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getDepartment_fk());
-				qry += " and c.department_fk IN (" + formatted + ")";
+				String formatted = inParams(obj.getDepartment_fk(), filterValues);
+				qry += " and c.contract_department IN (" + formatted + ")";
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getResponsible_person())) {
 				// qry = qry + " and responsible_person = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getResponsible_person());
+				String formatted = inParams(obj.getResponsible_person(), filterValues);
 				qry += " and responsible_person IN (" + formatted + ")";
 
 			}
@@ -513,11 +531,15 @@ public class IssueRepository implements IIssueRepo {
 			}
 			qry = qry + " GROUP BY responsible_person,u.user_name ";
 
+			arrSize += filterValues.size();
 			Object[] pValues = new Object[arrSize];
 
 			int i = 0;
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				pValues[i++] = obj.getProject_id_fk();
+			}
+			for (Object v : filterValues) {
+				pValues[i++] = v;
 			}
 			// if (!StringUtils.isEmpty(obj) &&
 			// !StringUtils.isEmpty(obj.getContract_id_fk())) {
@@ -563,11 +585,12 @@ public class IssueRepository implements IIssueRepo {
 		try {
 			String qry = "SELECT status_fk " + "from issue i "
 					+ "LEFT JOIN contract c on i.contract_id_fk = c.contract_id "
-					+ "LEFT OUTER JOIN department d ON c.department_fk  = d.department "
+					+ "LEFT OUTER JOIN department d ON c.contract_department  = d.department "
 					+ "left join \"user\" u on c.hod_user_id_fk = u.user_id "
 					+ "where status_fk is not null and status_fk <> '' ";
 
 			int arrSize = 0;
+			List<Object> filterValues = new java.util.ArrayList<>();
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				qry = qry + " and project_id_fk = ?";
 				arrSize++;
@@ -576,14 +599,14 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and contract_id_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getContract_id_fk());
+				String formatted = inParams(obj.getContract_id_fk(), filterValues);
 				qry = qry + " and contract_id_fk IN (" + formatted + ")";
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getCategory_fk())) {
 				// qry = qry + " and category_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getCategory_fk());
+				String formatted = inParams(obj.getCategory_fk(), filterValues);
 				qry += " and category_fk IN (" + formatted + ")";
 
 			}
@@ -600,14 +623,14 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and c.contract_department = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getDepartment_fk());
+				String formatted = inParams(obj.getDepartment_fk(), filterValues);
 				qry += " and c.contract_department IN (" + formatted + ")";
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getHod())) {
 				// qry = qry + " and u.user_id = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getHod());
+				String formatted = inParams(obj.getHod(), filterValues);
 				qry += " and u.user_id IN (" + formatted + ")";
 
 			}
@@ -627,11 +650,15 @@ public class IssueRepository implements IIssueRepo {
 			}
 			qry = qry + " GROUP BY status_fk ";
 
+			arrSize += filterValues.size();
 			Object[] pValues = new Object[arrSize];
 
 			int i = 0;
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				pValues[i++] = obj.getProject_id_fk();
+			}
+			for (Object v : filterValues) {
+				pValues[i++] = v;
 			}
 			// if (!StringUtils.isEmpty(obj) &&
 			// !StringUtils.isEmpty(obj.getContract_id_fk())) {
@@ -676,11 +703,12 @@ public class IssueRepository implements IIssueRepo {
 		try {
 			String qry = "SELECT hod_user_id_fk, u.user_name, u.designation " + "from issue i "
 					+ "LEFT JOIN contract c on i.contract_id_fk = c.contract_id "
-					+ "LEFT OUTER JOIN department d ON c.department_fk  = d.department "
+					+ "LEFT OUTER JOIN department d ON c.contract_department  = d.department "
 					+ "left join \"user\" u on c.hod_user_id_fk = u.user_id "
 					+ "where hod_user_id_fk is not null and hod_user_id_fk <> '' ";
 
 			int arrSize = 0;
+			List<Object> filterValues = new java.util.ArrayList<>();
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				qry = qry + " and project_id_fk = ?";
 				arrSize++;
@@ -689,7 +717,7 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and contract_id_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getContract_id_fk());
+				String formatted = inParams(obj.getContract_id_fk(), filterValues);
 				qry = qry + " and contract_id_fk IN (" + formatted + ")";
 
 			}
@@ -697,7 +725,7 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and category_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getCategory_fk());
+				String formatted = inParams(obj.getCategory_fk(), filterValues);
 				qry += " and category_fk IN (" + formatted + ")";
 
 			}
@@ -705,7 +733,7 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and status_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getStatus_fk());
+				String formatted = inParams(obj.getStatus_fk(), filterValues);
 				qry += " and status_fk IN (" + formatted + ")";
 
 			}
@@ -714,8 +742,8 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and c.department_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getDepartment_fk());
-				qry += " and c.department_fk IN (" + formatted + ")";
+				String formatted = inParams(obj.getDepartment_fk(), filterValues);
+				qry += " and c.contract_department IN (" + formatted + ")";
 			}
 			// if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getHod())) {
 			// // qry = qry + " and u.designation = ?";
@@ -771,11 +799,15 @@ public class IssueRepository implements IIssueRepo {
 					+ "   when u.designation='Demo-HOD-Elec' then 51" + "   when u.designation='Demo-HOD-Engg' then 52"
 					+ "   when u.designation='Demo-HOD-S&T' then 53" + "" + "   end asc";
 
+			arrSize += filterValues.size();
 			Object[] pValues = new Object[arrSize];
 
 			int i = 0;
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				pValues[i++] = obj.getProject_id_fk();
+			}
+			for (Object v : filterValues) {
+				pValues[i++] = v;
 			}
 			// if (!StringUtils.isEmpty(obj) &&
 			// !StringUtils.isEmpty(obj.getContract_id_fk())) {
@@ -838,9 +870,10 @@ public class IssueRepository implements IIssueRepo {
 					+ "LEFT JOIN contract c ON i.contract_id_fk = c.contract_id "
 					+ "LEFT JOIN \"user\" u ON c.hod_user_id_fk = u.user_id "
 					+ "LEFT JOIN project p ON c.project_id_fk = p.project_id "
-					+ "LEFT JOIN department d ON c.department_fk = d.department "
+					+ "LEFT JOIN department d ON c.contract_department = d.department "
 					+ "LEFT JOIN railway r ON i.zonal_railway_fk = r.railway_id " + "WHERE issue_id IS NOT NULL";
 			int arrSize = 0;
+			List<Object> filterValues = new java.util.ArrayList<>();
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				qry = qry + " and project_id_fk = ?";
 				arrSize++;
@@ -849,35 +882,35 @@ public class IssueRepository implements IIssueRepo {
 				// qry = qry + " and contract_id_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getContract_id_fk());
+				String formatted = inParams(obj.getContract_id_fk(), filterValues);
 				qry = qry + " and contract_id_fk IN (" + formatted + ")";
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getHod())) {
 				// qry = qry + " and u.user_id = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getHod());
+				String formatted = inParams(obj.getHod(), filterValues);
 				qry += " and u.user_id IN (" + formatted + ")";
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getCategory_fk())) {
 				// qry = qry + " and category_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getCategory_fk());
+				String formatted = inParams(obj.getCategory_fk(), filterValues);
 				qry += " and category_fk IN (" + formatted + ")";
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStatus_fk())) {
 				// qry = qry + " and status_fk = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getStatus_fk());
+				String formatted = inParams(obj.getStatus_fk(), filterValues);
 				qry += " and status_fk IN (" + formatted + ")";
 			}
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getDepartment_fk())) {
 				// qry = qry + " and c.contract_department = ?";
 				// arrSize++;
 
-				String formatted = formatMultiSelectIds(obj.getDepartment_fk());
+				String formatted = inParams(obj.getDepartment_fk(), filterValues);
 				qry += " and c.contract_department IN (" + formatted + ")";
 			}
 
@@ -910,11 +943,15 @@ public class IssueRepository implements IIssueRepo {
 				arrSize++;
 			}
 
+			arrSize += filterValues.size();
 			Object[] pValues = new Object[arrSize];
 
 			int i = 0;
 			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
 				pValues[i++] = obj.getProject_id_fk();
+			}
+			for (Object v : filterValues) {
+				pValues[i++] = v;
 			}
 			for (String org : responsibleOrgs) {
 				pValues[i++] = org;
@@ -1082,13 +1119,14 @@ public class IssueRepository implements IIssueRepo {
 		System.out.println("IssueRepository.getIssueTitlesList()");
 		List<Issue> objsList = null;
 		try {
-			String qry = "select short_description,issues_related_to from issue_category_title ";
+			// One row per title (a title stored under several issues_related_to values is listed once).
+			String qry = "select short_description,MIN(issues_related_to) as issues_related_to from issue_category_title ";
 			int arraSize = 0;
 			if (!StringUtils.isEmpty(obj.getCategory_fk())) {
 				qry = qry + "where issue_category_fk = ? ";
 				arraSize++;
 			}
-			qry = qry + "group by short_description,issues_related_to order by short_description ";
+			qry = qry + "group by short_description order by short_description ";
 			Object[] pValues = new Object[arraSize];
 			int i = 0;
 			if (!StringUtils.isEmpty(obj.getCategory_fk())) {
@@ -1343,6 +1381,103 @@ public class IssueRepository implements IIssueRepo {
 		return objsList;
 	}
 
+	private static String norm(String value) {
+		return value == null ? "" : value.trim();
+	}
+
+	/** True when the form value differs from the saved one (null and blank count as the same). */
+	private static boolean changed(String newValue, String oldValue) {
+		return !norm(newValue).equals(norm(oldValue));
+	}
+
+	/** Like changed(), but 100 and 100.00 are the same chainage. */
+	private static boolean numberChanged(String newValue, String oldValue) {
+		String a = norm(newValue), b = norm(oldValue);
+		if (a.isEmpty() || b.isEmpty()) {
+			return !a.equals(b);
+		}
+		try {
+			return new java.math.BigDecimal(a).compareTo(new java.math.BigDecimal(b)) != 0;
+		} catch (NumberFormatException e) {
+			return !a.equals(b);
+		}
+	}
+
+	private static java.util.Set<Integer> structureIdsOf(Issue obj) throws Exception {
+		String[] ids = StringUtils.isEmpty(obj.getStructure_ids_json()) ? new String[0]
+				: new com.fasterxml.jackson.databind.ObjectMapper().readValue(obj.getStructure_ids_json(), String[].class);
+		return new java.util.HashSet<>(toStructureIds(ids));
+	}
+
+	private static java.util.Set<Integer> savedStructureIds(Issue issue) {
+		java.util.Set<Integer> out = new java.util.HashSet<>();
+		if (issue.getIssueStructuresList() != null) {
+			for (Issue s : issue.getIssueStructuresList()) {
+				out.addAll(toStructureIds(new String[] { s.getStructure_id() }));
+			}
+		}
+		return out;
+	}
+
+	/** Components as "structureId|component", only those under a selected structure (as saveIssueStructures keeps them). */
+	private static java.util.Set<String> componentsOf(Issue obj) throws Exception {
+		java.util.Set<String> out = new java.util.HashSet<>();
+		if (StringUtils.isEmpty(obj.getComponents_json())) {
+			return out;
+		}
+		java.util.Set<Integer> structureIds = structureIdsOf(obj);
+		List<java.util.Map<String, String>> components = new com.fasterxml.jackson.databind.ObjectMapper().readValue(
+				obj.getComponents_json(),
+				new com.fasterxml.jackson.core.type.TypeReference<List<java.util.Map<String, String>>>() {
+				});
+		for (java.util.Map<String, String> c : components) {
+			List<Integer> sid = toStructureIds(new String[] { c.get("structure_id") });
+			if (!sid.isEmpty() && structureIds.contains(sid.get(0)) && !StringUtils.isEmpty(c.get("component"))) {
+				out.add(sid.get(0) + "|" + c.get("component"));
+			}
+		}
+		return out;
+	}
+
+	private static java.util.Set<String> savedComponents(Issue issue) {
+		java.util.Set<String> out = new java.util.HashSet<>();
+		if (issue.getIssueComponentsList() != null) {
+			for (Issue c : issue.getIssueComponentsList()) {
+				out.add(norm(c.getStructure_id()) + "|" + c.getComponent());
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Fills issueFileNames / issue_file_types / issue_file_ids from files_json (one entry per issueFiles
+	 * part, same order). A newly uploaded file keeps the name it was uploaded with, without any path.
+	 */
+	private static void applyFilesJson(Issue obj) throws Exception {
+		if (StringUtils.isEmpty(obj.getFiles_json())) {
+			return;
+		}
+		List<java.util.Map<String, String>> rows = new com.fasterxml.jackson.databind.ObjectMapper().readValue(
+				obj.getFiles_json(), new com.fasterxml.jackson.core.type.TypeReference<List<java.util.Map<String, String>>>() {
+				});
+		String[] names = new String[rows.size()];
+		String[] types = new String[rows.size()];
+		String[] ids = new String[rows.size()];
+		for (int i = 0; i < rows.size(); i++) {
+			names[i] = rows.get(i).get("file_name");
+			types[i] = rows.get(i).get("issue_file_type");
+			ids[i] = rows.get(i).get("issue_file_id");
+			MultipartFile file = obj.getIssueFiles() != null && obj.getIssueFiles().length > i ? obj.getIssueFiles()[i] : null;
+			if (file != null && !file.isEmpty() && !StringUtils.isEmpty(file.getOriginalFilename())) {
+				String original = file.getOriginalFilename();
+				names[i] = original.substring(Math.max(original.lastIndexOf('/'), original.lastIndexOf('\\')) + 1);
+			}
+		}
+		obj.setIssueFileNames(names);
+		obj.setIssue_file_types(types);
+		obj.setIssue_file_ids(ids);
+	}
+
 	/** Numeric structure ids only - anything else is dropped, so it never reaches the SQL. */
 	private static List<Integer> toStructureIds(String[] ids) {
 		List<Integer> out = new java.util.ArrayList<>();
@@ -1498,9 +1633,10 @@ public class IssueRepository implements IIssueRepo {
 					(:file_name, :issue_id::INTEGER, :issue_file_type_fk, CURRENT_TIMESTAMP)
 					""";
 
+			applyFilesJson(obj);
 			int arraySize = 0;
 
-			
+
 			if (obj.getIssueFileNames() != null) {
 				obj.setIssueFileNames(CommonMethods.replaceEmptyByNullInSringArray(obj.getIssueFileNames()));
 
@@ -1515,7 +1651,8 @@ public class IssueRepository implements IIssueRepo {
 
 			for (int i = 0; i < arraySize; i++) {
 
-				MultipartFile multipartFile = obj.getIssueFiles()[i];
+				MultipartFile multipartFile = obj.getIssueFiles() != null && obj.getIssueFiles().length > i
+						? obj.getIssueFiles()[i] : null;
 
 				if (multipartFile != null && !multipartFile.isEmpty()) {
 
@@ -1557,11 +1694,9 @@ public class IssueRepository implements IIssueRepo {
 		boolean flag = false;
 		try {
 
-			if (!StringUtils.isEmpty(obj.getCorrective_measure())) {
-				if (!obj.getCorrective_measure().equals(obj.getComment())
-						&& StringUtils.isEmpty(obj.getExisting_status_fk())) {
-					obj.setComment(obj.getCorrective_measure());
-				}
+			// Action Taken is the history comment, unless updateIssue already set one.
+			if (StringUtils.isEmpty(obj.getComment()) && !StringUtils.isEmpty(obj.getCorrective_measure())) {
+				obj.setComment(obj.getCorrective_measure());
 			}
 			if (!StringUtils.isEmpty(obj.getRemarks_new())
 					&& "Escalated".equalsIgnoreCase(obj.getExisting_status_fk())) {
@@ -1572,8 +1707,20 @@ public class IssueRepository implements IIssueRepo {
 			} else if (!StringUtils.isEmpty(obj.getResponsible_person())) {
 				obj.setAssigned_person_user_id_fk(obj.getResponsible_person());
 			} else {
-				obj.setAssigned_person_user_id_fk(obj.getDy_hod_user_id_fk());
+				// The form never sends the contract's Dy HOD, so read it from the contract itself.
+				String dyHod = obj.getDy_hod_user_id_fk();
+				if (StringUtils.isEmpty(dyHod) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
+					List<String> dyHods = template.queryForList(
+							"SELECT dy_hod_user_id_fk FROM contract WHERE contract_id = :contract_id",
+							new MapSqlParameterSource("contract_id", obj.getContract_id_fk()), String.class);
+					if (!dyHods.isEmpty() && !StringUtils.isEmpty(dyHods.get(0))) {
+						dyHod = dyHods.get(0).trim();
+					}
+				}
+				obj.setAssigned_person_user_id_fk(StringUtils.isEmpty(dyHod) ? null : dyHod);
 			}
+			// History records "Updated" when the status did not change; the issue's own status is put back below.
+			String status_fk = obj.getStatus_fk();
 			if (!StringUtils.isEmpty(obj.getStatus_fk()) && obj.getStatus_fk().equals(obj.getExisting_status_fk())) {
 				obj.setStatus_fk("Updated");
 			}
@@ -1592,6 +1739,7 @@ public class IssueRepository implements IIssueRepo {
 					+ "(:issue_id::INTEGER,:status_fk,:assigned_person_user_id_fk,:comment,:created_by_user_id_fk,CURRENT_TIMESTAMP)";
 			BeanPropertySqlParameterSource paramSource = new BeanPropertySqlParameterSource(obj);
 			int count = template.update(qry, paramSource);
+			obj.setStatus_fk(status_fk);
 			if (count > 0) {
 				flag = true;
 			}
@@ -2529,12 +2677,15 @@ public class IssueRepository implements IIssueRepo {
 		System.out.println("IssueRepository.getActionTakens()");
 		List<Issue> objsList = null;
 		try {
-			String qry = "select comment,created_by,created_date,u.user_name from issue_history i left join \"user\" u on u.user_id=i.created_by where 0=0  ";
+			// created_by is the session user who saved the change; show their name (their id if the user no longer exists).
+			String qry = "select comment,created_by,TO_CHAR(i.created_date,'DD-MM-YYYY HH24:MI') as created_date,"
+					+ "COALESCE(u.user_name, i.created_by) as user_name from issue_history i left join \"user\" u on u.user_id=i.created_by where 0=0  ";
 			int arraSize = 0;
 			if (!StringUtils.isEmpty(obj.getIssue_id())) {
 				qry = qry + "and issue_id_fk = ? ";
 				arraSize++;
 			}
+			qry = qry + "order by i.created_date, i.id ";
 
 			Object[] pValues = new Object[arraSize];
 			int i = 0;
@@ -2771,6 +2922,20 @@ public class IssueRepository implements IIssueRepo {
 					} else {
 						iObj.setReadonlyForm(true);
 					}
+
+					// View-only users must still be allowed to see it by the Issues list rule
+					// (management, creator, contract executive, FOB responsible person).
+					if (iObj.isReadonlyForm() && !CommonConstants.USER_TYPE_MANAGEMENT.equals(obj.getUser_type())) {
+						Integer visible = jdbcTemplate.queryForObject(
+								"SELECT COUNT(*) FROM issue i WHERE i.issue_id = ? AND (i.created_by_user_id_fk = ? "
+										+ "OR i.contract_id_fk IN (SELECT contract_id_fk FROM contract_executive WHERE executive_user_id_fk = ?) "
+										+ "OR i.location IN (SELECT fob_id_fk FROM fob_contract_responsible_people WHERE responsible_people_id_fk = ?))",
+								Integer.class, Integer.parseInt(obj.getIssue_id()), obj.getUser_id(), obj.getUser_id(),
+								obj.getUser_id());
+						if (visible == null || visible == 0) {
+							return null;
+						}
+					}
 				}
 
 				// ================= Mark Message Read =================
@@ -2802,6 +2967,14 @@ public class IssueRepository implements IIssueRepo {
 		// TransactionStatus status = transactionManager.getTransaction(def);
 		try {
 			Issue issue = getIssue(obj);
+			// The form does not send the previous status; take it from the saved issue.
+			if (StringUtils.isEmpty(obj.getExisting_status_fk()) && issue != null) {
+				obj.setExisting_status_fk(issue.getStatus_fk());
+			}
+			// Status is required on Edit; if none is sent, keep the saved one rather than writing an empty status.
+			if (StringUtils.isEmpty(obj.getStatus_fk()) && issue != null) {
+				obj.setStatus_fk(issue.getStatus_fk());
+			}
 			String priority = obj.getPriority_fk();
 			String status_fk = obj.getStatus_fk();
 
@@ -2853,6 +3026,7 @@ public class IssueRepository implements IIssueRepo {
 				// Before the attachments block below, so a failure there can't skip it.
 				saveIssueStructures(obj, template);
 
+				applyFilesJson(obj);
 				int arraySize = 0;
 				if (!StringUtils.isEmpty(obj.getIssueFileNames()) && obj.getIssueFileNames().length > 0) {
 					obj.setIssueFileNames(CommonMethods.replaceEmptyByNullInSringArray(obj.getIssueFileNames()));
@@ -2875,26 +3049,20 @@ public class IssueRepository implements IIssueRepo {
 					}
 				}
 
-				String placeholders = "";
-				String issue_file_ids = "";
-				for (int i = 0; i < arraySize; i++) {
-					if (!StringUtils.isEmpty(obj.getIssue_file_ids()) && obj.getIssue_file_ids().length > 0
-							&& !StringUtils.isEmpty(obj.getIssue_file_ids()[i])) {
-						placeholders = placeholders + "?,";
-						issue_file_ids = issue_file_ids + obj.getIssue_file_ids()[i] + ",";
+				// Attachment rows kept on the form; the ids are bound as numbers, never pasted into the SQL.
+				List<Integer> keptFileIds = new java.util.ArrayList<>();
+				if (obj.getIssue_file_ids() != null) {
+					for (String id : obj.getIssue_file_ids()) {
+						if (!StringUtils.isEmpty(id)) {
+							keptFileIds.add(Integer.parseInt(id.trim()));
+						}
 					}
 				}
 
-				if (!StringUtils.isEmpty(placeholders)) {
-					placeholders = org.apache.commons.lang3.StringUtils.chop(placeholders);
-					issue_file_ids = org.apache.commons.lang3.StringUtils.chop(issue_file_ids);
-
-					String deleteFilesQry = "DELETE FROM issue_files WHERE id NOT IN (" + issue_file_ids
-							+ ") AND issue_id_fk = :issue_id::INTEGER";
-					Issue fileObj = new Issue();
-					fileObj.setIssue_id(obj.getIssue_id());
-					paramSource = new BeanPropertySqlParameterSource(fileObj);
-					template.update(deleteFilesQry, paramSource);
+				if (!keptFileIds.isEmpty()) {
+					String deleteFilesQry = "DELETE FROM issue_files WHERE id NOT IN (:file_ids) AND issue_id_fk = :issue_id";
+					template.update(deleteFilesQry, new MapSqlParameterSource("file_ids", keptFileIds)
+							.addValue("issue_id", Integer.parseInt(obj.getIssue_id())));
 				} else {
 					String deleteFilesQry = "DELETE FROM issue_files WHERE issue_id_fk = :issue_id::INTEGER";
 					Issue fileObj = new Issue();
@@ -2997,34 +3165,42 @@ public class IssueRepository implements IIssueRepo {
 					issue.setAssigned_date(DateParser.parse(issue.getAssigned_date()));
 					count_old = issue.getIssueFilesList() == null ? 0 : issue.getIssueFilesList().size();
 					count_new = obj.getIssueFileNames() != null ? obj.getIssueFileNames().length : 0;
-					if (((!StringUtils.isEmpty(obj.getDescription()))
-							&& !obj.getDescription().equals(issue.getDescription()))
-							|| ((!StringUtils.isEmpty(obj.getPriority_fk())
-									&& !obj.getPriority_fk().equals(issue.getPriority_fk())))
-							|| ((!StringUtils.isEmpty(obj.getCorrective_measure())
-									&& !obj.getCorrective_measure().equals(issue.getCorrective_measure())))
-							|| ((!StringUtils.isEmpty(obj.getZonal_railway_fk())
-									&& !obj.getZonal_railway_fk().equals(issue.getZonal_railway_fk())))
-							|| ((!StringUtils.isEmpty(obj.getOther_organization())
-									&& !obj.getOther_organization().equals(issue.getOther_organization())))
-							|| ((!StringUtils.isEmpty(obj.getOther_org_resposible_person_name())
-									&& !obj.getOther_org_resposible_person_name()
-											.equals(issue.getOther_org_resposible_person_name())))
-							|| ((!StringUtils.isEmpty(obj.getOther_org_resposible_person_designation())
-									&& !obj.getOther_org_resposible_person_designation()
-											.equals(issue.getOther_org_resposible_person_designation())))
-							|| ((!StringUtils.isEmpty(obj.getStatus_fk())
-									&& !obj.getStatus_fk().equals(issue.getStatus_fk())))
-							|| ((!StringUtils.isEmpty(obj.getDate()) && !obj.getDate().equals(issue.getDate())))
-							|| ((!StringUtils.isEmpty(obj.getAssigned_date())
-									&& !obj.getAssigned_date().equals(issue.getAssigned_date())))
-							|| ((!StringUtils.isEmpty(obj.getEscalation_date())
-									&& !obj.getEscalation_date().equals(issue.getEscalation_date())))
-							|| ((!StringUtils.isEmpty(obj.getEscalated_to())
-									&& !obj.getEscalated_to().equals(issue.getEscalated_to())))
-							|| ((!StringUtils.isEmpty(obj.getResponsible_person())
-									&& !obj.getResponsible_person().equals(issue.getResponsible_person())))
-							|| newFileAdded == true) {
+					// Every field the form can change; a field that was cleared counts as a change too.
+					List<String> changedFields = new java.util.ArrayList<>();
+					if (changed(obj.getProject_id_fk(), issue.getProject_id_fk())) changedFields.add("Project");
+					if (changed(obj.getContract_id_fk(), issue.getContract_id_fk())) changedFields.add("Contract");
+					if (changed(obj.getStructure_type(), issue.getStructure_type())) changedFields.add("Structure Type");
+					if (!structureIdsOf(obj).equals(savedStructureIds(issue))) changedFields.add("Structure");
+					if (!componentsOf(obj).equals(savedComponents(issue))) changedFields.add("Component");
+					if (changed(obj.getCategory_fk(), issue.getCategory_fk())) changedFields.add("Issue Category");
+					if (changed(obj.getTitle(), issue.getTitle())) changedFields.add("Short Description");
+					if (changed(obj.getPriority_fk(), issue.getPriority_fk())) changedFields.add("Issue Priority");
+					if (numberChanged(obj.getImpacted_chainage_from(), issue.getImpacted_chainage_from())) changedFields.add("Impacted Chainage From");
+					if (numberChanged(obj.getImpacted_chainage_to(), issue.getImpacted_chainage_to())) changedFields.add("Impacted Chainage To");
+					if (changed(obj.getDescription(), issue.getDescription())) changedFields.add("Description");
+					if (changed(obj.getDate(), issue.getDate())) changedFields.add("Deadline");
+					if (changed(obj.getLocation(), issue.getLocation())) changedFields.add("Location");
+					if (changed(obj.getOther_organization(), issue.getOther_organization())) changedFields.add("Responsible Organization");
+					if (changed(obj.getOther_org_resposible_person_name(), issue.getOther_org_resposible_person_name())) changedFields.add("Responsible Person Name");
+					if (changed(obj.getOther_org_resposible_person_designation(), issue.getOther_org_resposible_person_designation())) changedFields.add("Responsible Person Designation");
+					if (changed(obj.getReported_by(), issue.getReported_by())) changedFields.add("Reported by");
+					if (changed(obj.getStatus_fk(), issue.getStatus_fk())) changedFields.add("Issue Status");
+					if (changed(obj.getAssigned_date(), issue.getAssigned_date())) changedFields.add("Assigned Date");
+					if (changed(obj.getResponsible_person(), issue.getResponsible_person())) changedFields.add("Responsible Person from SWR");
+					if (changed(obj.getResolved_date(), issue.getResolved_date())) changedFields.add("Resolved Date");
+					if (changed(obj.getEscalation_date(), issue.getEscalation_date())) changedFields.add("Escalated Date");
+					if (changed(obj.getEscalated_to(), issue.getEscalated_to())) changedFields.add("Escalated To");
+					if (newFileAdded || keptFileIds.size() != count_old) changedFields.add("Attachments");
+					boolean actionChanged = changed(obj.getCorrective_measure(), issue.getCorrective_measure())
+							&& !StringUtils.isEmpty(obj.getCorrective_measure());
+					if (!actionChanged && changed(obj.getCorrective_measure(), issue.getCorrective_measure())) {
+						changedFields.add("Action Taken"); // cleared
+					}
+
+					if (actionChanged || !changedFields.isEmpty()) {
+						// The new Action Taken is the comment; otherwise the comment names what was changed.
+						obj.setComment(actionChanged ? obj.getCorrective_measure()
+								: "Updated: " + String.join(", ", changedFields));
 						history_flag = addIssueInHistory(obj, template);
 						/*sendEmailWithIssueStatusAlert(issue_id, issue_status, reported_by_email_id, existing_status_fk,
 								existing_responsible_person, existing_escalated_to, "1", obj.getDesignation(),

@@ -247,9 +247,20 @@ public class IssueController {
 			map.put("structures", structures);
 			List<Issue> components = issueService.getComponents(obj);
 			map.put("components", components);
-			List<Issue> actionTakens = issueService.getActionTakens(obj);
-			map.put("actionTakens", actionTakens);	
-			
+			// History only for an issue this user may open (without an issue_id the query returns every issue's history).
+			List<Issue> actionTakens = new java.util.ArrayList<>();
+			if (!StringUtils.isEmpty(obj.getIssue_id())) {
+				Issue access = new Issue();
+				access.setIssue_id(obj.getIssue_id());
+				access.setUser_id(obj.getUser_id());
+				access.setUser_type(obj.getUser_type());
+				access.setUser_role_code(obj.getUser_role_code());
+				if (issueService.getIssue(access) != null) {
+					actionTakens = issueService.getActionTakens(obj);
+				}
+			}
+			map.put("actionTakens", actionTakens);
+
 		} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("getIssuesList : " + e.getMessage());
@@ -521,6 +532,22 @@ public class IssueController {
 			obj.setCreated_by_user_id_fk(user_Id);
 			obj.setUser_name(userName);
 			obj.setDesignation(userDesignation);
+			// Who is updating comes from the session, never from the request.
+			obj.setUser_id(user_Id);
+			obj.setUser_type(user.getUserTypeFk());
+			obj.setUser_role_code(userService.getRoleCode(user.getUserRoleNameFk()));
+
+			// Same rule as the form's view-only mode: responsible person, escalated to,
+			// the contract's HOD / Dy HOD, or IT Admin.
+			Issue access = new Issue();
+			access.setIssue_id(obj.getIssue_id());
+			access.setUser_id(obj.getUser_id());
+			access.setUser_role_code(obj.getUser_role_code());
+			Issue saved = issueService.getIssue(access);
+			if (saved == null || saved.isReadonlyForm()) {
+				return ResponseEntity.ok(Map.of("error", "You do not have permission to update this issue."));
+			}
+
 			if(!StringUtils.isEmpty(obj.getZonal_railway_fk()) && obj.getZonal_railway_fk().equals("MRVC")) {
 				obj.setOther_organization(obj.getZonal_railway_fk() + " - " + obj.getOther_organization());
 			}
@@ -551,6 +578,10 @@ public class IssueController {
 		//return model;
 	}
 	
+	private static boolean containsText(String value, String text) {
+		return value != null && value.toLowerCase().contains(text);
+	}
+
 	@PostMapping(value = "/export-issues")
 	public ResponseEntity<?> exportIssues(HttpServletRequest request, HttpServletResponse response,HttpSession session,@ModelAttribute Issue issue){
 		//ModelAndView view = new ModelAndView(PageConstants.issuesGrid);
@@ -570,7 +601,16 @@ public class IssueController {
 			issue.setUser_type(user_type);
 			
 			//view.setViewName("redirect:/issues");
-			dataList = issueService.getIssuesList(issue);  
+			dataList = issueService.getIssuesList(issue);
+			// Same search as the Issues list page, so the file has the rows shown on screen.
+			String search = request.getParameter("search");
+			if (dataList != null && search != null && !search.trim().isEmpty()) {
+				String text = search.trim().toLowerCase();
+				dataList.removeIf(o -> !(containsText(o.getIssue_id(), text) || containsText(o.getTitle(), text)
+						|| containsText(o.getOther_org_resposible_person_name(), text)
+						|| containsText(o.getOther_organization(), text) || containsText(o.getLocation(), text)
+						|| containsText(o.getStatus_fk(), text)));
+			}
 			if(dataList != null && dataList.size() > 0){
 	            XSSFWorkbook  workBook = new XSSFWorkbook ();
 	            XSSFSheet sheet = workBook.createSheet(WorkbookUtil.createSafeSheetName("Issue"));
@@ -602,7 +642,7 @@ public class IssueController {
 //	            		+ "Escalated to^Escalation Date^Status After Escalation^Resolved Date^Description";
 	            
 	            String headerString = "Issue ID^Project^Contract^Short Description^Issue Pending Since^Location/Station/KM^Latitude^Longitude"
-	            		+ "^Reported By^Raised On^Responsible Person^Assigned Date^Issue Category^Issue Status^Responsible Organization^Priority^Issue/Action Taken/Remarks^"
+	            		+ "^Reported By^Raised On^Responsible Person^Assigned Date^Issue Category^Issue Status^Responsible Organization (Pending with)^Priority^Issue/Action Taken/Remarks^"
 	            		+ "Escalated to^Escalation Date^Status After Escalation^Resolved Date^Description";
 	            
 	            String[] firstHeaderStringArr = headerString.split("\\^");
@@ -738,7 +778,8 @@ public class IssueController {
 	 			    response.getOutputStream().flush();
 	            	
 	                
-	                return ResponseEntity.ok(Map.of("success",dataExportSucess));
+	                // The file is already written to the response; a JSON body after it would fail.
+	                return null;
 	            	//response.setContentType("application/vnd.ms-excel");
 	            	//response.setHeader("Content-Disposition", "attachment; filename=filename.xls");
 	            	//XSSFWorkbook  workbook = new XSSFWorkbook ();

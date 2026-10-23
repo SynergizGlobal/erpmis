@@ -36,6 +36,9 @@ public class Issue {
 	// Multi-select Structure / Component, stored in issue_structure / issue_component.
 	// Sent from the form as JSON strings: ["12","15"] and [{"structure_id":"12","component":"Bottom Slab"}].
 	private String structure_ids_json,components_json;
+	// Attachment rows as JSON, in issueFiles order: [{"issue_file_type":"..","issue_file_id":"..","file_name":".."}].
+	// Separate String[] fields are split by Spring at commas when only one value is sent.
+	private String files_json;
 	private String[] structure_ids;
 	private List<Issue> issueStructuresList,issueComponentsList;
 

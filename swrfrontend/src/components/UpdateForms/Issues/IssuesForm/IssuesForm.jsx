@@ -42,7 +42,15 @@ export default function IssuesForm() {
 	const [isSaving, setIsSaving] = useState(false);
 	const [isLoadingData, setLoadingData] = useState(false);
 	const [isPrefilled, setIsPrefilled] = useState(false);
+	// Edit fills the form in once the dropdown lists have arrived (they may be empty);
+	// a failed load shows loadError instead of an endless spinner.
+	const [optionsLoaded, setOptionsLoaded] = useState(false);
+	const [loadError, setLoadError] = useState("");
+	const modificationRowsRef = useRef([]);
 	const userName = localStorage.getItem("userName")?.toLowerCase();
+	// Only the responsible person, escalated-to person, contract HOD / Dy HOD or IT Admin may update;
+	// everyone else sees the issue view-only (the backend refuses their update as well).
+	const readOnly = isEdit && issueDetails?.readonlyForm === true;
 
 
 	const {
@@ -122,13 +130,19 @@ export default function IssuesForm() {
 			body: JSON.stringify({ issue_id: issueId }),
 			credentials: "include",
 		})
-			.then((res) => res.json())
+			.then((res) => {
+				if (!res.ok) throw new Error(`HTTP ${res.status}`);
+				return res.json();
+			})
 			.then((data) => {
 				console.log("Full Design Details:", data);
+				if (!data || !data.issue_id) throw new Error("Issue not found");
 				setissueDetails(data);
 			})
 			.catch((err) => {
-				console.error(err);
+				console.error("Failed to load issue:", err);
+				setLoadError("Could not load issue details. The issue may not exist, or you may not have access to it.");
+				setLoadingData(false);
 			})
 
 	}, [issueId, setValue, isEdit]);
@@ -138,16 +152,7 @@ export default function IssuesForm() {
 	useEffect(() => {
 		if (!isEdit || !issueDetails || isPrefilled) return;
 
-		const optionsReady =
-			projectOptions.length &&
-			contractOptions.length &&
-			issueCategoryOptions.length &&
-			issuePriorityOptions.length &&
-			otherResponsibleOrganisationOptions.length &&
-			escalatedToOptions.length &&
-			issueFileTypesOptions.length;
-
-		if (!optionsReady) return;
+		if (!optionsLoaded) return;
 
 		const d = issueDetails;
 
@@ -202,6 +207,7 @@ export default function IssuesForm() {
 			escalation_date: normalizeDate(d.escalation_date),
 			responsible_person: d.responsible_person || "",
 			escalated_to: d.escalated_to || "",
+			modificationTable: modificationRowsRef.current,
 		};
 
 		//  RESET ONLY ONCE
@@ -225,22 +231,11 @@ export default function IssuesForm() {
 		setIsPrefilled(true);
 		setLoadingData(false);
 
-	}, [
-		isEdit,
-		issueDetails,
-		projectOptions,
-		contractOptions,
-		structureOptions,
-		componentOptions,
-		issueCategoryOptions,
-		issuePriorityOptions,
-		responsibleOrganisationOptions,
-		otherResponsibleOrganisationOptions,
-		escalatedToOptions,
-		issueFileTypesOptions
-	]);
+	}, [isEdit, issueDetails, optionsLoaded, isPrefilled]);
 
+	const contractsReq = useRef(0);
 	useEffect(() => {
+		const req = ++contractsReq.current;
 		if (!selectedProject) {
 			return;
 		}
@@ -252,6 +247,7 @@ export default function IssuesForm() {
 		})
 			.then(res => res.json())
 			.then(data => {
+				if (req !== contractsReq.current) return; // a newer project was picked meanwhile
 				setContractOptions(
 					data?.map(c => ({
 						value: c.contract_id_fk,
@@ -263,33 +259,55 @@ export default function IssuesForm() {
 			.catch(err => console.error("Failed to load Issue form data:", err));
 	}, [selectedProject]);
 
-	useEffect(() => {
+	// Issue Category follows the selected contract's type. Reloaded on every contract
+	// change - also when the contract has no type (then the unfiltered list), so the
+	// previous contract's list never lingers. The type is read from the contract
+	// options, so it is also right when Edit fills the form in.
+	const contractTypeFk =
+		contractOptions.find((c) => c.value === selectedContract)?.contract_type_fk || selectedContractTypeFk || "";
+	const categoryContractRef = useRef("");
+	const categoryReq = useRef(0);
 
-		if (!selectedContractTypeFk) {
+	useEffect(() => {
+		if (!selectedContract) {
 			return;
 		}
+		// Only a switch from one contract to another may drop the chosen category;
+		// the first load (Add, or Edit filling in) keeps it.
+		const contractSwitched = !!categoryContractRef.current && categoryContractRef.current !== selectedContract;
+		categoryContractRef.current = selectedContract;
+		const req = ++categoryReq.current;
+
 		fetch(`${API_BASE_URL}/issue/ajax/getIssueCategoryListForIssuesForm`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ contract_type_fk: selectedContractTypeFk }),
+			body: JSON.stringify({ contract_type_fk: contractTypeFk }),
 			credentials: "include"
 		})
 			.then(res => res.json())
 			.then(data => {
-				setIssueCategoryOptions(
-					data?.map(i => ({
-						value: i.category,
-						label: i.category
-					})) || []
-				);
+				if (req !== categoryReq.current) return;
+				const options = (data || []).map(i => ({ value: i.category, label: i.category }));
+				const current = getValues("category_fk");
+				const inList = !current || options.some((o) => o.value === current);
+				if (!inList && contractSwitched) {
+					setValue("category_fk", "");
+					setValue("title", "");
+				} else if (!inList) {
+					// Keep a saved category visible on Edit even if it is no longer linked.
+					options.push({ value: current, label: current });
+				}
+				setIssueCategoryOptions(options);
 			})
 			.catch(err => console.error("Failed to load Issue form data:", err));
-	}, [selectedContractTypeFk]);
+	}, [selectedContract, contractTypeFk]);
 
+	// Short Description lists only the chosen category's titles; empty until a category is picked.
+	const titlesReq = useRef(0);
 	useEffect(() => {
-
-
+		const req = ++titlesReq.current;
 		if (!selectedCategory) {
+			setShortDescriptionOptions([]);
 			return;
 		}
 		fetch(`${API_BASE_URL}/issue/ajax/getIssueTitlesListForIssuesForm`, {
@@ -300,12 +318,12 @@ export default function IssuesForm() {
 		})
 			.then(res => res.json())
 			.then(data => {
-				setShortDescriptionOptions(
-					data?.map(i => ({
-						value: i.short_description,
-						label: i.short_description
-					})) || []
-				);
+				if (req !== titlesReq.current) return;
+				const titles = [...new Set((data || []).map(i => i.short_description).filter(Boolean))];
+				// Keep a saved title visible on Edit even if it is no longer listed for its category.
+				const current = getValues("title");
+				if (current && !titles.includes(current)) titles.push(current);
+				setShortDescriptionOptions(titles.map(t => ({ value: t, label: t })));
 			})
 			.catch(err => console.error("Failed to load Issue form data:", err));
 	}, [selectedCategory]);
@@ -405,7 +423,10 @@ export default function IssuesForm() {
 			body: JSON.stringify({ issue_id: issueId }),
 			credentials: "include"
 		})
-			.then(res => res.json())
+			.then(res => {
+				if (!res.ok) throw new Error(`HTTP ${res.status}`);
+				return res.json();
+			})
 			.then(data => {
 				// 1. Projects Dropdown
 				setProjectOptions(
@@ -415,14 +436,7 @@ export default function IssuesForm() {
 					})) || []
 				);
 
-				// 2. Contracts Dropdown
-				setContractOptions(
-					data.contractsList?.map(c => ({
-						value: c.contract_id_fk,
-						label: `${c.contract_short_name} `,
-						contract_type_fk: c.contract_type_fk,
-					})) || []
-				);
+				// 2. Contracts Dropdown - loaded per project by the Project effect.
 
 
 
@@ -442,13 +456,7 @@ export default function IssuesForm() {
 					})) || []
 				);
 
-				// 6. Titles List (short descriptions)
-				setShortDescriptionOptions(
-					data.issueTitlesList?.map(i => ({
-						value: i.short_description,
-						label: i.short_description
-					})) || []
-				);
+				// 6. Titles List (short descriptions) - loaded per category by the Category effect.
 
 
 				console.log("Response =", data);
@@ -493,30 +501,34 @@ export default function IssuesForm() {
 					data.responsiblePersonList?.map(t => ({
 						value: t.responsible_person_user_id,
 						label: t.responsible_person + " - " + t.responsible_person_designation
-					}))
+					})) || []
 				);
 
 				setEscalatedToOptions(
 					data.escalatedToList?.map(t => ({
 						value: t.escalated_to_user_id,
 						label: t.user_name + " - " + t.escalated_to_designation
-					}))
+					})) || []
 				);
 
 
 
 
-				if (Array.isArray(data.actionTakens) && data.actionTakens.length > 0) {
-					const cleaned = data.actionTakens.map((f) => ({
-						modified_by: f.user_name || "",
-						modified_date: f.created_date || "",
-						comment: f.comment || "",
-					}));
-					replaceModificationTable(cleaned);
-				}
+				// History rows; the Edit prefill passes them to reset(), which would otherwise empty the table.
+				modificationRowsRef.current = (data.actionTakens || []).map((f) => ({
+					modified_by: f.user_name || "",
+					modified_date: f.created_date || "",
+					comment: f.comment || "",
+				}));
+				replaceModificationTable(modificationRowsRef.current);
 
+				setOptionsLoaded(true);
 			})
-			.catch(err => console.error("Failed to load Issue form data:", err));
+			.catch(err => {
+				console.error("Failed to load Issue form data:", err);
+				setLoadError("Could not load the form. Please try again.");
+				setLoadingData(false);
+			});
 	}, []);
 
 
@@ -569,7 +581,7 @@ export default function IssuesForm() {
 
 			formData.append("assigned_date", data.assigned_date || "");
 			formData.append("resolved_date", data.resolved_date || "");
-			formData.append("escalation_date", data.resolved_date || "");
+			formData.append("escalation_date", data.escalation_date || "");
 
 			if (data.responsible_person) {
 				formData.append("responsible_person", data.responsible_person || "");
@@ -581,6 +593,9 @@ export default function IssuesForm() {
 
 
 			const documents = data.documentsTable || [];
+			// Type / id / name of each row go as one JSON value, in the same order as issueFiles.
+			// Sent as separate fields, Spring splits a lone value at commas ("Report, final.pdf").
+			const filesMeta = [];
 
 			documents.forEach((row) => {
 				const file = row.issueFiles?.[0] ?? null;
@@ -601,21 +616,18 @@ export default function IssuesForm() {
 					"";
 
 				if (file) {
-					formData.append("issue_file_types", type);
 					formData.append("issueFiles", file);
-					formData.append("issueFileNames", file.name);
-					formData.append("issue_file_ids", fileId);
+					filesMeta.push({ issue_file_type: type, issue_file_id: String(fileId), file_name: file.name });
 				} else {
 					const empty = new Blob([], {
 						type: "application/octet-stream",
 					});
 
-					formData.append("issue_file_types", type);
 					formData.append("issueFiles", empty);
-					formData.append("issueFileNames", fileName);
-					formData.append("issue_file_ids", fileId);
+					filesMeta.push({ issue_file_type: type, issue_file_id: String(fileId), file_name: fileName });
 				}
 			});
+			formData.append("files_json", JSON.stringify(filesMeta));
 
 
 			const url = isEdit
@@ -667,6 +679,17 @@ export default function IssuesForm() {
 		}
 	};
 
+	if (loadError) {
+		return (
+			<div className={styles.loaderContainer}>
+				<p className="red">{loadError}</p>
+				<button type="button" className="btn btn-white" onClick={() => navigate("/updateforms/issues")}>
+					Back
+				</button>
+			</div>
+		);
+	}
+
 	if (isLoadingData) {
 		return (
 			<div className={styles.loaderContainer}>
@@ -687,6 +710,10 @@ export default function IssuesForm() {
 
 				<div className="innerPage">
 					<form onSubmit={handleSubmit(onSubmit)} encType="multipart/form-data">
+						{readOnly && (
+							<p className="red center-align">View only - you do not have permission to update this issue.</p>
+						)}
+						<fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
 
 						{/* PAN + Specialization */}
 						<div className="form-row">
@@ -705,6 +732,7 @@ export default function IssuesForm() {
 												{...field}
 												options={projectOptions}
 												classNamePrefix="react-select"
+												isDisabled={readOnly}
 												placeholder="Select value"
 												isSearchable
 												isClearable
@@ -712,8 +740,13 @@ export default function IssuesForm() {
 
 												onChange={(selected) => {
 													const value = selected?.value || "";
+													// A contract belongs to one project - pick it again after a change.
+													if (value !== field.value) {
+														setValue("contract_id_fk", "");
+														setSelectedContractTypeFk("");
+														setContractOptions([]);
+													}
 													field.onChange(value);
-
 												}}
 											/>
 										);
@@ -748,7 +781,8 @@ export default function IssuesForm() {
 												{...field}
 												options={contractOptions}
 												classNamePrefix="react-select"
-												placeholder="Select Contract"
+												isDisabled={readOnly || !selectedProject}
+												placeholder={selectedProject ? "Select Contract" : "Select Project first"}
 												isSearchable
 												isClearable
 												value={selectedOption}
@@ -786,7 +820,7 @@ export default function IssuesForm() {
 											placeholder={selectedContract ? "Select value" : "Select Contract first"}
 											isSearchable
 											isClearable
-											isDisabled={!selectedContract}
+											isDisabled={readOnly || !selectedContract}
 											value={structureTypeOptions.find((opt) => opt.value === field.value) || null}
 											onChange={(opt) => field.onChange(opt?.value || "")}
 										/>
@@ -806,7 +840,7 @@ export default function IssuesForm() {
 											classNamePrefix="react-select"
 											placeholder={selectedContract ? "Select value(s)" : "Select Contract first"}
 											isSearchable
-											isDisabled={!selectedContract}
+											isDisabled={readOnly || !selectedContract}
 											value={structureOptions.filter((opt) => (field.value || []).includes(opt.value))}
 											onChange={(opts) => field.onChange((opts || []).map((o) => o.value))}
 										/>
@@ -826,7 +860,7 @@ export default function IssuesForm() {
 											classNamePrefix="react-select"
 											placeholder={(selectedStructureIds || []).length ? "Select value(s)" : "Select Structure first"}
 											isSearchable
-											isDisabled={!(selectedStructureIds || []).length}
+											isDisabled={readOnly || !(selectedStructureIds || []).length}
 											value={componentOptions.filter((opt) => (field.value || []).includes(opt.value))}
 											onChange={(opts) => field.onChange((opts || []).map((o) => o.value))}
 										/>
@@ -851,13 +885,17 @@ export default function IssuesForm() {
 												{...field}
 												options={issueCategoryOptions}
 												classNamePrefix="react-select"
+												isDisabled={readOnly}
 												placeholder="Select value"
 												isSearchable
 												isClearable
 												value={selectedOption} // ✅ map value → object
 
 												onChange={(selected) => {
-													field.onChange(selected?.value || ""); // ✅ store only value
+													const value = selected?.value || "";
+													// A title belongs to one category - pick it again after a change.
+													if (value !== field.value) setValue("title", "");
+													field.onChange(value); // ✅ store only value
 												}}
 											/>
 										);
@@ -883,7 +921,8 @@ export default function IssuesForm() {
 												{...field}
 												options={shortDescriptionOptions}
 												classNamePrefix="react-select"
-												placeholder="Select value"
+												placeholder={selectedCategory ? "Select value" : "Select Issue Category first"}
+												isDisabled={readOnly || !selectedCategory}
 												isSearchable
 												isClearable
 												value={selectedOption}
@@ -912,6 +951,7 @@ export default function IssuesForm() {
 												{...field}
 												options={issuePriorityOptions}
 												classNamePrefix="react-select"
+												isDisabled={readOnly}
 												placeholder="Select value"
 												isSearchable
 												isClearable
@@ -975,7 +1015,7 @@ export default function IssuesForm() {
 									{...register("description")}
 									onChange={(e) => setValue("description", e.target.value)}
 									name="description"
-									maxLength={200}
+									maxLength={1000}
 									rows="3"
 								></textarea>
 								<div style={{ textAlign: "right" }}>
@@ -1065,6 +1105,7 @@ export default function IssuesForm() {
 												{...field}
 												options={otherResponsibleOrganisationOptions}
 												classNamePrefix="react-select"
+												isDisabled={readOnly}
 												placeholder="Select value"
 												isSearchable
 												isClearable
@@ -1126,10 +1167,11 @@ export default function IssuesForm() {
 
 							{isEdit && (
 								<div className="form-field">
-									<label>Issue Status: </label>
+									<label>Issue Status <span className="red">*</span></label>
 									<Controller
 										name="status_fk"
 										control={control}
+										rules={{ required: "Issue Status is required" }}
 										render={({ field }) => {
 											const selectedOption =
 												issueStatusOptions.find(opt => opt.value === field.value) || null;
@@ -1139,9 +1181,9 @@ export default function IssuesForm() {
 													{...field}
 													options={issueStatusOptions}
 													classNamePrefix="react-select"
+													isDisabled={readOnly}
 													placeholder="Select value"
 													isSearchable
-													isClearable
 													value={selectedOption}
 
 													onChange={(selected) => {
@@ -1151,6 +1193,9 @@ export default function IssuesForm() {
 											);
 										}}
 									/>
+									{errors.status_fk && (
+										<span className="red">{errors.status_fk.message}</span>
+									)}
 								</div>
 							)}
 						</div>
@@ -1173,6 +1218,7 @@ export default function IssuesForm() {
 												<Select
 													options={issueResponsiblePersonOptions}
 													classNamePrefix="react-select"
+													isDisabled={readOnly}
 													placeholder="Select value"
 													isSearchable
 													isClearable
@@ -1214,6 +1260,7 @@ export default function IssuesForm() {
 														<Select
 															options={escalatedToOptions}
 															classNamePrefix="react-select"
+															isDisabled={readOnly}
 															placeholder="Select value"
 															isSearchable
 															isClearable
@@ -1258,6 +1305,7 @@ export default function IssuesForm() {
 																{...field}
 																options={issueFileTypesOptions}
 																classNamePrefix="react-select"
+																isDisabled={readOnly}
 																placeholder="Select File Type"
 																isSearchable
 																isClearable
@@ -1355,16 +1403,19 @@ export default function IssuesForm() {
 								/>
 							</button>
 						</div>
+						</fieldset>
 
 						{/* Buttons */}
 						<div className="form-post-buttons">
-							<button
-								type="submit"
-								className="btn btn-primary"
-								disabled={isSaving}
-							>
-								{isSaving ? "Saving.." : isEdit ? "UPDATE" : "ADD"}
-							</button>
+							{!readOnly && (
+								<button
+									type="submit"
+									className="btn btn-primary"
+									disabled={isSaving}
+								>
+									{isSaving ? "Saving.." : isEdit ? "UPDATE" : "ADD"}
+								</button>
+							)}
 
 							<button
 								type="button"

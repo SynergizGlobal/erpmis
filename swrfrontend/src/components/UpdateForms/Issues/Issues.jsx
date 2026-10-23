@@ -311,21 +311,8 @@ export default function Issues({}) {
 	  },
 	  [filters]
 	);
-	
-	
-	
-	useEffect(() => {
-	  // load dropdowns first
-	  loadContractOptions();
-	}, [location]);
-	
-	
 
-	// also re-fetch when filters change (the JSP triggered getIssues after filter changes)
-	useEffect(() => {
-	  // Whenever filters change due to user action, fetch issues (do not overwrite page)
-	  fetchIssues(false);
-	}, [filters.contract, filters.hod, filters.department, filters.category, filters.status, filters.organization]);
+	// Contract options and the issue list are loaded by the [location] and [filters, location] effects above.
 
 	// SEARCH + PAGINATION derived lists
 	const filteredIssues = issues.filter((c) => {
@@ -357,7 +344,7 @@ export default function Issues({}) {
 	  setSearch("");
 	  localStorage.setItem("issueFilters", "");
 	  localStorage.setItem("issuesPageNo", "0");
-	  fetchIssues();
+	  // The [filters, location] effect reloads the list with the cleared filters.
 	};
 
 	const getIssue = (issueId) => {
@@ -368,7 +355,7 @@ export default function Issues({}) {
 	  
 
 	const handleExport = () => {
-	  if (!issues || issues.length === 0) {
+	  if (filteredIssues.length === 0) {
 	    alert("No data to export");
 	    return;
 	  }
@@ -456,7 +443,7 @@ export default function Issues({}) {
 	  method="POST"
 	  style={{ display: "none" }}
 	>
-	  <input type="hidden" id="exportContract"   name="contract" />
+	  <input type="hidden" id="exportContract"   name="contract_id_fk" />
 	  <input type="hidden" id="exportHod"        name="hod" />
 	  <input type="hidden" id="exportDepartment" name="department_fk" />
 	  <input type="hidden" id="exportCategory"   name="category_fk" />
@@ -584,7 +571,7 @@ export default function Issues({}) {
                     type="text"
                     placeholder="Search"
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                     className={styles.searchInput}
                   />
                   <span className={styles.searchIcon}>🔍</span>
@@ -598,8 +585,8 @@ export default function Issues({}) {
 				      <th>Contract</th>
 				      <th>Short Description</th>
 				      <th>Location</th>
-				      <th>Responsible Person</th>
-				      <th>Department</th>
+				      <th>Responsible Organization (Pending with)</th>
+				      <th>Responsible Person (Pending with)</th>
 				      <th>Issue Status</th>
 				      <th>Last Update</th>
 				      <th>Actions</th>
@@ -618,8 +605,8 @@ export default function Issues({}) {
 
 				          <td>{issue.title}</td>
 				          <td>{issue.location}</td>
-				          <td>{issue.other_org_resposible_person_name}</td>
 				          <td>{issue.other_organization}</td>
+				          <td>{issue.other_org_resposible_person_name}</td>
 				          <td>{issue.status_fk}</td>
 				          <td>{issue.modified_date}</td>
 						  <td>
@@ -647,12 +634,12 @@ export default function Issues({}) {
                  {/* PAGINATION */}
 				 <div className="paginationRow">
 				 	<div className="paginationInfo">
-				 		Showing {(page - 1) * pageSize + 1} –{" "}
-				 		{Math.min(page * pageSize, totalRecords)} of {totalRecords} entires
+				 		Showing {totalRecords === 0 ? 0 : (currentPage - 1) * perPage + 1} –{" "}
+				 		{Math.min(currentPage * perPage, totalRecords)} of {totalRecords} entries
 				 	</div>
 
 				 	<div className="paginationControls">
-				 		{renderPageButtons(page, totalPages, setPage)}
+				 		{renderPageButtons(currentPage, totalPages, setPage)}
 				 	</div>
 				 </div>
 

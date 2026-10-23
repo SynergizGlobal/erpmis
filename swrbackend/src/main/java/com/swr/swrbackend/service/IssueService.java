@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import com.swr.swrbackend.DTO.Issue;
 import com.swr.swrbackend.repo.IIssueRepo;
 
-import jakarta.transaction.Transactional;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class IssueService implements IIssueService {
@@ -165,7 +165,7 @@ public class IssueService implements IIssueService {
 	}
 
 	@Override
-	@Transactional
+	@Transactional(rollbackFor = Exception.class) // the repository throws checked exceptions; roll back the whole save on any failure
 	public Boolean addIssue(Issue obj) throws Exception {
 		// TODO Auto-generated method stub
 		return issueRepo.addIssue(obj);
@@ -184,7 +184,7 @@ public class IssueService implements IIssueService {
 	}
 
 	@Override
-	@Transactional
+	@Transactional(rollbackFor = Exception.class) // the repository throws checked exceptions; roll back the whole save on any failure
 	public boolean updateIssue(Issue obj) throws Exception {
 		// TODO Auto-generated method stub
 		return issueRepo.updateIssue(obj);
