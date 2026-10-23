@@ -2074,7 +2074,7 @@ private static final String UPLOAD_IDENT_UPDATE = "UPDATE la_land_identification
         + "row_width=:row_width, "
         + "final_handover_date=CAST(NULLIF(:final_handover_date, '') AS DATE), "
         + "issue_id=CAST(NULLIF(:issue_id, '') AS INTEGER), "
-        + "land_category=:category, "
+        + "land_category=COALESCE(CAST(:category AS VARCHAR), land_category), "
         + "modified_by=:created_by_user_id_fk, modified_date=CURRENT_TIMESTAMP "
         + "WHERE la_id=:la_id";
 
@@ -2924,7 +2924,9 @@ public String[] uploadLAData(List<LandAcquisition> lasList, LandAcquisition la) 
 	        + "TO_CHAR(pla.registration,'DD-MM-YYYY') AS rt_valuation_date "
 
 	        + "FROM la_land_identification li "
-	        + "LEFT JOIN la_private_land_acquisition pla ON pla.la_id_fk = li.la_id "
+	        + "LEFT JOIN LATERAL (SELECT x.* FROM la_private_land_acquisition x WHERE x.la_id_fk = li.la_id "
+	        + "   ORDER BY EXISTS (SELECT 1 FROM private_land_trees t WHERE t.private_land_fk = x.id) DESC, x.id DESC "
+	        + "   LIMIT 1) pla ON true "
 	        + "LEFT JOIN la_sub_category sc ON sc.id = li.la_sub_category_fk "
 	        + "LEFT JOIN project p ON p.project_id = li.project_id_fk "
 	        + "WHERE li.category_fk = 'Private'";
@@ -2951,23 +2953,26 @@ public String[] uploadLAData(List<LandAcquisition> lasList, LandAcquisition la) 
 	        String s = "%" + dObj.getSearchStr() + "%";
 	        params.add(s); params.add(s); params.add(s); params.add(s); params.add(s);
 	    }
+	    sql += " ORDER BY li.la_id";
 
 	    return jdbcTemplate.query(sql, params.toArray(), new BeanPropertyRowMapper<>(LandAcquisition.class));
 	}
 
 	@Override
 	public List<TreeRow> getPrivateTreesExportList(LandAcquisition dObj) throws Exception {
-	    String sql = "SELECT li.la_id, li.project_id_fk, p.project_name, li.survey_number, "
-	        + "pt.tree_type, "
-	        + "TO_CHAR(pt.tree_survey,'DD-MM-YYYY') AS tree_survey, "
-	        + "TO_CHAR(pt.tree_valuation,'DD-MM-YYYY') AS tree_valuation, "
-	        + "pt.no_of_trees, pt.tree_valuation_status, "
-	        + "pt.unit_rate_of_trees, pt.trees_compensation "
-	        + "FROM private_land_trees pt "
-	        + "INNER JOIN la_private_land_acquisition pla ON pla.id = pt.private_land_fk "
-	        + "INNER JOIN la_land_identification li ON li.la_id = pla.la_id_fk "
-	        + "LEFT JOIN project p ON p.project_id = li.project_id_fk "
-	        + "WHERE li.category_fk = 'Private'";
+		String sql = "SELECT li.la_id, li.project_id_fk, p.project_name, li.survey_number, "
+			    + "pt.tree_type, "
+			    + "TO_CHAR(pt.tree_survey,'DD-MM-YYYY') AS tree_survey, "
+			    + "TO_CHAR(pt.tree_valuation,'DD-MM-YYYY') AS tree_valuation, "
+			    + "pt.no_of_trees, pt.tree_valuation_status, "
+			    + "pt.unit_rate_of_trees, pt.trees_compensation "
+			    + "FROM la_land_identification li "
+			    + "JOIN LATERAL (SELECT x.* FROM la_private_land_acquisition x WHERE x.la_id_fk = li.la_id "
+			    + "   ORDER BY EXISTS (SELECT 1 FROM private_land_trees t WHERE t.private_land_fk = x.id) DESC, x.id DESC "
+			    + "   LIMIT 1) pla ON true "
+			    + "JOIN private_land_trees pt ON pt.private_land_fk = pla.id "
+			    + "LEFT JOIN project p ON p.project_id = li.project_id_fk "
+			    + "WHERE li.category_fk = 'Private'";
 
 	    List<Object> params = new ArrayList<>();
 	    if (dObj != null && !StringUtils.isEmpty(dObj.getProject_id_fk())) {

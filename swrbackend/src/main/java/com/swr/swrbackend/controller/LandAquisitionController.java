@@ -5531,9 +5531,10 @@ public class LandAquisitionController {
         }
 
         Set<String> optionalHeaders = Set.of(
-        	    "Total Unit Rate of Trees",
-        	    "Total Trees Compensation"
-        	);
+                "Total Unit Rate of Trees",
+                "Total Trees Compensation",
+                "Category"
+        );
 
         	List<String> missing = new ArrayList<>();
         	for (String key : setters.keySet()) {
@@ -5692,7 +5693,10 @@ public class LandAquisitionController {
             else if (updated == 0)           result.put("success", added + " Land Acquisition added successfully.");
             else                             result.put("success", added + " added, " + updated + " updated successfully.");
             return ResponseEntity.ok(result);
-
+        } catch (IllegalArgumentException e) {
+            logger.error("uploadLA validation : " + e.getMessage());
+            result.put("error", e.getMessage());
+            return ResponseEntity.ok(result);
         } catch (Exception e) {
             e.printStackTrace();
             logger.fatal("uploadLA() : " + e.getMessage());
@@ -5761,15 +5765,6 @@ public class LandAquisitionController {
                     attachExportTrees(lasList, treesByLaId);
                 }
             }
-
-            System.out.println("=== LA UPLOAD DEBUG ===");
-            System.out.println("Template layout: " + templateLayout);
-            System.out.println("Export layout: " + exportLayout);
-            System.out.println("Private export sheet: " + (ePvt != null));
-            System.out.println("Trees export sheet: " + (eTrees != null));
-            System.out.println("Government export sheet: " + (eGovt != null));
-            System.out.println("Forest export sheet: " + (eForest != null));
-            System.out.println("Parsed record count: " + lasList.size());
             if (!lasList.isEmpty()) {
                 String[] arr = landAquisitionService.uploadLAData(lasList, lasList.get(0));
                 result[0] = arr[0]; result[1] = arr[1]; result[2] = arr[2]; result[3] = arr[3]; result[4] = arr[4];
@@ -8761,13 +8756,13 @@ public void exportLandAcquisition1(
 		m.put("Final Handover", LandAcquisition::getFinal_handover_date);
 		m.put("Issue ID", LandAcquisition::getIssue_id);
 
-		// ── Act type flag, first — tells the reader which stage block to read ──
-		m.put("Private Act Type", LandAcquisition::getPrivate_act_type);
-
 		m.put("Proposal Submission", LandAcquisition::getProposal_submission_private);
 		m.put("Date of Mutation", LandAcquisition::getDate_of_mutation);
 		m.put("Date of Possession", LandAcquisition::getDate_of_possession_private);
 		m.put("Final Handover Date", LandAcquisition::getFinal_handover_date_private);
+		
+		// ── Act type flag,
+		m.put("Private Act Type", LandAcquisition::getPrivate_act_type);
 
 		// ── Indian Railway Act stages ──
 		m.put("20A Date", LandAcquisition::getStage_20a_date);
@@ -8939,35 +8934,19 @@ public void exportLandAcquisition1(
 		m.put("Regional Office Submission", LandAcquisition::getROB_date);
 		m.put("Regional Office Approval", LandAcquisition::getRO_date);
 		m.put("Valuation by CFO", LandAcquisition::getCFO_valuation_date);
-		m.put("Valuation Amount",
-		        LandAcquisition::getValuation_amount_forest);
-		
-		m.put("Verification",
-		        LandAcquisition::getVerification_date);
-		
-		m.put("Demanded Amount",
-		        LandAcquisition::getDemanded_amount_forest);
-		
-		m.put("Clearance",
-		        LandAcquisition::getClearance_date);
-		
-		m.put("Payment Approval",
-		        LandAcquisition::getPayment_approval);
-		
-		m.put("Payment Date",
-		        LandAcquisition::getPayment_date_forest);
-		
-		m.put("Payment Amount",
-		        LandAcquisition::getPayment_amount_forest);
-		
-		m.put("Possession",
-		    LandAcquisition::getPossession_date_forest);
+		m.put("Valuation Amount", LandAcquisition::getValuation_amount_forest);
+		m.put("Verification", LandAcquisition::getVerification_date);
+		m.put("Demanded Amount", LandAcquisition::getDemanded_amount_forest);
+        m.put("Clearance", LandAcquisition::getClearance_date);
+		m.put("Payment Approval", LandAcquisition::getPayment_approval);
+		m.put("Payment Date", LandAcquisition::getPayment_date_forest);
+        m.put("Payment Amount", LandAcquisition::getPayment_amount_forest);
+		m.put("Possession", LandAcquisition::getPossession_date_forest);
 		
 			return m;
 		}
 
 	// ==================== generic sheet writer (unchanged from reference)
-	// ====================
 
 	private <T> void writeExportSheet(XSSFWorkbook workBook, String sheetName,
 			LinkedHashMap<String, Function<T, Object>> columns, List<T> dataList, CellStyle headerStyle,
