@@ -132,6 +132,32 @@ export default function Inbox() {
 	}, [search]);
 
 
+	const getSenderDisplayName = (mail) => {
+		if (!mail) return "Unknown sender";
+
+		const name =
+			mail.senderName ||
+			mail.sender?.fullName ||
+			mail.sender?.displayName ||
+			mail.sender?.username ||
+			mail.sender?.userName ||
+			"";
+
+		const id =
+			mail.senderId ||
+			mail.originalMail?.senderId ||
+			mail.originalMail?.senderID ||
+			mail.originalMail?.sender_id ||
+			"";
+
+		if (name && id) {
+			return `${name} (${id})`;
+		}
+
+		return name || id || getSenderEmail(mail) || "Unknown sender";
+	};
+
+
 	const openAttachment = async (file) => {
 		const attachmentId =
 			file?.id ??
@@ -1150,6 +1176,31 @@ export default function Inbox() {
 					"sender_id",
 				]);
 
+			const senderName =
+				getValue(mail, [
+					"senderName",
+					"senderUsername",
+					"senderFullName",
+					"fullName",
+					"displayName",
+					"username",
+					"userName",
+					"employeeName",
+				]) ||
+				getValue(mail.sender, [
+					"fullName",
+					"displayName",
+					"username",
+					"userName",
+					"name",
+				]) ||
+				getValue(recipient, [
+					"senderName",
+					"senderUsername",
+					"senderFullName",
+				]) ||
+				"";
+
 			// -------------------------------------------------------
 			// SENDER EMAIL
 			// -------------------------------------------------------
@@ -1650,6 +1701,7 @@ export default function Inbox() {
 			const result = {
 				id: mailId,
 				from: String(sender),
+				senderName: senderName || "",
 				senderEmail: senderEmail || "",
 				senderId: senderId || "",
 				subject: String(subject),
@@ -2956,9 +3008,7 @@ export default function Inbox() {
 											)}
 
 											<strong>
-												{
-													mail.from
-												}
+												{getSenderDisplayName(mail)}
 											</strong>
 										</div>
 
@@ -3213,8 +3263,8 @@ export default function Inbox() {
 								{selectedMail.from ? selectedMail.from.charAt(0).toUpperCase() : "U"}
 							</div>
 							<div className={styles.senderDetails}>
-								<h4>{selectedMail.from}</h4>
-								<span>{selectedMail.emailId || "Email not available"}</span>
+								<h4>{getSenderDisplayName(selectedMail)}</h4>
+								<span>{getSenderEmail(selectedMail) || selectedMail.emailId || "Email not available"}</span>
 								<small>To : You</small>
 							</div>
 						</div>
@@ -3373,7 +3423,7 @@ export default function Inbox() {
 
 												<div>
 													<strong>
-														{message.from || "Unknown sender"}
+														{getSenderDisplayName(message)}
 													</strong>
 
 													<div className={styles.conversationEmail}>

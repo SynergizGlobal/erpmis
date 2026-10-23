@@ -40,6 +40,7 @@ public class InboxMailDTO {
     private String body;
 
     private String senderId;
+    private String senderName;
     private String senderEmail;
 
     private LocalDateTime createdAt;

@@ -2019,6 +2019,25 @@ public class MailServiceImpl implements MailService {
 			}
 
 			// =====================================================
+			// GET SENDER DETAILS
+			// =====================================================
+
+			
+			String senderName = null;
+
+			if (mail.getSenderId() != null) {
+
+				User sender = loginRepository
+						.findById(mail.getSenderId())
+						.orElse(null);
+
+				if (sender != null) {
+					senderEmail = sender.getEmailId();
+					senderName = sender.getUserName();
+				}
+			}
+
+			// =====================================================
 			// GET ATTACHMENTS
 			// =====================================================
 
@@ -2136,6 +2155,8 @@ public class MailServiceImpl implements MailService {
 					.referenceId(mail.getReferenceId())
 
 					.senderId(mail.getSenderId())
+
+					.senderName(senderName)
 
 					.senderEmail(senderEmail)
 
