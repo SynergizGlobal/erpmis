@@ -3,7 +3,7 @@ import React, {
 	useRef,
 	useState,
 	useCallback
-} from "react"; 
+} from "react";
 import { Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import styles from "./ComposeMail.module.css";
 import axios from "axios";
@@ -57,12 +57,18 @@ export default function ComposeMail() {
 		correspondenceLetterNo: "",
 		responseDate: "",
 		priority: "NORMAL",
-	projectId: "",
+		projectId: "",
 		contractId: "",
 		contractName: "",
 		contractShortName: "",
-		});
+	});
 
+
+	const [recipientUserIds, setRecipientUserIds] = useState({
+		to: [],
+		cc: [],
+		bcc: []
+	});
 	// Local computer files
 	const [attachments, setAttachments] = useState([]);
 
@@ -348,14 +354,22 @@ export default function ComposeMail() {
 
 			// Keep all records. Do not remove duplicates.
 			const recipients = rows
-				.filter(user => user.email_id || user.emailId)
 				.map((user, index) => ({
 					id: `${user.user_id || user.userId || "user"}-${index}`,
-					userId: user.user_id || user.userId || "",
-					username: user.user_name || user.username || "",
-					emailId: (user.email_id || user.emailId || "").trim()
-				}));
-
+					userId: String(
+						user.user_id || user.userId || ""
+					).trim(),
+					username: String(
+						user.user_name ||
+						user.username ||
+						user.userName ||
+						""
+					).trim(),
+					emailId: String(
+						user.email_id || user.emailId || ""
+					).trim()
+				}))
+				.filter(user => user.userId);
 			console.log("All contract recipients:", recipients);
 
 			setContractRecipients(recipients);
@@ -604,54 +618,51 @@ export default function ComposeMail() {
 
 	}, [mailId]);
 
-	const generateReferenceId = async () => {
 
+
+	const generateReferenceId = async (shortNameOverride) => {
 		try {
-    const contractShortName = mailData.contractShortName?.trim();
+			const contractShortName = String(
+				shortNameOverride ?? mailData.contractShortName ?? ""
+			).trim();
 
-    if (!contractShortName) {
-      throw new Error("Please select a contract first.");
-    }
+			if (!contractShortName) {
+				console.log("Reference generation skipped: no contract selected.");
+				return null;
+			}
 
-    // Replace loggedInUserId with the actual variable
-    // that stores the currently logged-in user's ID.
-const senderUserId = localStorage.getItem("userId");
-    if (!senderUserId) {
-      throw new Error("Unable to identify the logged-in user. Please log in again.");
-    }
-
-    const params = new URLSearchParams();
-    params.append("contractShortName", contractShortName);
-    params.append("senderUserId", senderUserId);
+			const params = new URLSearchParams({
+				contractShortName,
+			});
 
 			const response = await fetch(
-				`${API_BASE_URL}/api/mail/generate-reference`,
+				`${API_BASE_URL}/api/mail/generate-reference?${params.toString()}`,
 				{
 					method: "GET",
-					credentials: "include"
+					credentials: "include",
 				}
 			);
 
-    if (!response.ok) {
-      const message = await response.text();
-      throw new Error(message || "Failed to generate reference ID");
-    }
+			if (!response.ok) {
+				const message = await response.text();
+				throw new Error(message || "Failed to generate reference ID.");
+			}
 
-				const referenceId =
-					await response.text();
+			const referenceId = (await response.text()).trim();
 
-    setMailData((prev) => ({
-					...prev,
-      referenceId: referenceId.trim(),
-				}));
+			setMailData((prev) => ({
+				...prev,
+				referenceId,
+			}));
 
-    return referenceId.trim();
+			return referenceId;
 		} catch (error) {
-    console.error("REFERENCE ID ERROR:", error);
-    alert(error.message || "Failed to generate reference ID");
-    return null;
-  }
-};
+			console.error("REFERENCE ID ERROR:", error);
+			alert(error.message || "Failed to generate reference ID.");
+			return null;
+		}
+	};
+
 
 
 	const formatFileSize = (bytes) => {
@@ -757,7 +768,7 @@ const senderUserId = localStorage.getItem("userId");
 	// EMAIL ARRAY
 	// =====================================================
 
-	const convertEmailsToArray = (value) => {
+	/*const convertEmailsToArray = (value) => {
 
 		if (!value || value.trim() === "") {
 			return [];
@@ -767,6 +778,10 @@ const senderUserId = localStorage.getItem("userId");
 			.split(",")
 			.map(email => email.trim())
 			.filter(email => email !== "");
+	};*/
+
+	const getRecipientIds = (field) => {
+		return recipientUserIds[field] || [];
 	};
 
 	// =====================================================
@@ -786,64 +801,24 @@ const senderUserId = localStorage.getItem("userId");
 	// =====================================================
 
 	const validateRecipients = () => {
-
-		const toEmails =
-			convertEmailsToArray(mailData.to);
-
-		const ccEmails =
-			convertEmailsToArray(mailData.cc);
-
-		const bccEmails =
-			convertEmailsToArray(mailData.bcc);
-
-		if (toEmails.length === 0) {
-
-			alert(
-				"Please enter at least one TO email address."
-			);
-
+		if (getRecipientIds("to").length === 0) {
+			alert("Please select at least one user in To.");
 			return false;
 		}
 
-		for (const email of toEmails) {
+		const selectedIds = [
+			...getRecipientIds("to"),
+			...getRecipientIds("cc"),
+			...getRecipientIds("bcc")
+		];
 
-			if (!isValidEmail(email)) {
-
-				alert(
-					`Invalid TO email address: ${email}`
-				);
-
-				return false;
-			}
-		}
-
-		for (const email of ccEmails) {
-
-			if (!isValidEmail(email)) {
-
-				alert(
-					`Invalid CC email address: ${email}`
-				);
-
-				return false;
-			}
-		}
-
-		for (const email of bccEmails) {
-
-			if (!isValidEmail(email)) {
-
-				alert(
-					`Invalid BCC email address: ${email}`
-				);
-
-				return false;
-			}
+		if (selectedIds.some(id => !id || !String(id).trim())) {
+			alert("Please select recipients from the suggestions.");
+			return false;
 		}
 
 		return true;
 	};
-
 	// =====================================================
 	// LOCAL FILE SELECT
 	// =====================================================
@@ -1223,15 +1198,14 @@ const senderUserId = localStorage.getItem("userId");
 
 	const createMailFormData = () => {
 
-		const toArray = convertEmailsToArray(mailData.to);
-		const ccArray = convertEmailsToArray(mailData.cc);
-		const bccArray = convertEmailsToArray(mailData.bcc);
+		const toArray = getRecipientIds(mailData.to);
+		const ccArray = getRecipientIds(mailData.cc);
+		const bccArray = getRecipientIds(mailData.bcc);
 
 		const mailRequest = {
-			to: convertEmailsToArray(mailData.to),
-			cc: convertEmailsToArray(mailData.cc),
-			bcc: convertEmailsToArray(mailData.bcc),
-
+			toUserIds: getRecipientIds("to"),
+			ccUserIds: getRecipientIds("cc"),
+			bccUserIds: getRecipientIds("bcc"),
 			subject: mailData.subject,
 			body: mailData.body,
 			contractId: mailData.contractId,
@@ -1881,61 +1855,62 @@ const senderUserId = localStorage.getItem("userId");
 			setSavingDraft(false);
 		}
 	};
-/*
-	useEffect(() => {
-		if (!activeRecipientField || recipientQuery.trim().length < 2) {
-			setRecipientSuggestions([]);
-			setRecipientLoading(false);
-			return;
-		}
-
-		let cancelled = false;
-
-		const timer = setTimeout(async () => {
-			try {
-				setRecipientLoading(true);
-
-				const response = await fetch(
-					`${API_BASE_URL}/api/mail/recipients/search?q=${encodeURIComponent(
-						recipientQuery.trim()
-					)}`,
-					{
-						method: "GET",
-						credentials: "include",
-						headers: {
-							Accept: "application/json",
-						},
-					}
-				);
-
-				if (!response.ok) {
-					throw new Error("Failed to search recipients");
-				}
-
-				const data = await response.json();
-
-				if (!cancelled) {
-					setRecipientSuggestions(
-						Array.isArray(data) ? data : []
-					);
-				}
-			} catch (error) {
-				if (!cancelled) {
-					console.error("Recipient search error:", error);
-					setRecipientSuggestions([]);
-				}
-			} finally {
-				if (!cancelled) {
-					setRecipientLoading(false);
-				}
+	/*
+		useEffect(() => {
+			if (!activeRecipientField || recipientQuery.trim().length < 2) {
+				setRecipientSuggestions([]);
+				setRecipientLoading(false);
+				return;
 			}
-		}, 250);
+	
+			let cancelled = false;
+	
+			const timer = setTimeout(async () => {
+				try {
+					setRecipientLoading(true);
+	
+					const response = await fetch(
+						`${API_BASE_URL}/api/mail/recipients/search?q=${encodeURIComponent(
+							recipientQuery.trim()
+						)}`,
+						{
+							method: "GET",
+							credentials: "include",
+							headers: {
+								Accept: "application/json",
+							},
+						}
+					);
+	
+					if (!response.ok) {
+						throw new Error("Failed to search recipients");
+					}
+	
+					const data = await response.json();
+	
+					if (!cancelled) {
+						setRecipientSuggestions(
+							Array.isArray(data) ? data : []
+						);
+					}
+				} catch (error) {
+					if (!cancelled) {
+						console.error("Recipient search error:", error);
+						setRecipientSuggestions([]);
+					}
+				} finally {
+					if (!cancelled) {
+						setRecipientLoading(false);
+					}
+				}
+			}, 250);
+	
+			return () => {
+				cancelled = true;
+				clearTimeout(timer);
+			};
+			}, [recipientQuery, activeRecipientField]);*/
 
-		return () => {
-			cancelled = true;
-			clearTimeout(timer);
-		};
-		}, [recipientQuery, activeRecipientField]);*/
 
 
 	const handleContractChange = async (e) => {
@@ -1943,7 +1918,8 @@ const senderUserId = localStorage.getItem("userId");
 
 		const selectedContract = contracts.find(
 			(contract) =>
-				String(contract.contract_id) === String(selectedContractId)
+				String(contract.contract_id ?? contract.contractId) ===
+				String(selectedContractId)
 		);
 
 		if (!selectedContract) {
@@ -1959,14 +1935,23 @@ const senderUserId = localStorage.getItem("userId");
 
 			setContractRecipients([]);
 			setRecipientSuggestions([]);
+			setRecipientUserIds({ to: [], cc: [], bcc: [] });
 			return;
 		}
 
-		const contractId = selectedContract.contract_id;
-		const contractName = selectedContract.contract_name;
+		const contractId =
+			selectedContract.contract_id ?? selectedContract.contractId;
 
-		// Check the actual property returned by your contracts API.
-		const contractShortName = selectedContract.contract_short_name ?? "";
+		const contractName =
+			selectedContract.contract_name ?? selectedContract.contractName ?? "";
+
+		const contractShortName = String(
+			selectedContract.contract_short_name ??
+			selectedContract.contractShortName ??
+			selectedContract.contract_shortname ??
+			selectedContract.contractShortname ??
+			""
+		).trim();
 
 		console.log("Selected contract:", selectedContract);
 		console.log("Contract ID:", contractId);
@@ -1975,9 +1960,9 @@ const senderUserId = localStorage.getItem("userId");
 
 		setMailData((prev) => ({
 			...prev,
-			contractId: contractId,
-			contractName: contractName,
-			contractShortName: contractShortName,
+			contractId,
+			contractName,
+			contractShortName,
 			to: "",
 			cc: "",
 			bcc: "",
@@ -1987,32 +1972,30 @@ const senderUserId = localStorage.getItem("userId");
 		setRecipientSuggestions([]);
 		setRecipientQuery("");
 		setActiveRecipientField(null);
+		setRecipientUserIds({ to: [], cc: [], bcc: [] });
 
-		if (contractShortName) {
-			await fetchContractRecipients(contractShortName);
-		} else {
-			console.warn(
-				"contract_short_name is missing from the selected contract response."
+		if (!contractShortName) {
+			console.error(
+				"The contracts API did not return a contract short name.",
+				selectedContract
 			);
+			return;
 		}
-	};
 
+		await fetchContractRecipients(contractShortName);
+	};
 
 	const handleRecipientChange = (e) => {
 		const { name, value } = e.target;
 
-		setMailData((prev) => ({
+		setMailData(prev => ({
 			...prev,
-			[name]: value,
+			[name]: value
 		}));
 
 		setActiveRecipientField(name);
 
-		// Search only the part currently being typed,
-		// after the last comma.
-		const parts = value.split(",");
-		const query = parts[parts.length - 1].trim().toLowerCase();
-
+		const query = value.split(",").pop().trim().toLowerCase();
 		setRecipientQuery(query);
 
 		if (query.length < 2) {
@@ -2020,50 +2003,62 @@ const senderUserId = localStorage.getItem("userId");
 			return;
 		}
 
-		// Search only recipients belonging to the selected contract.
-		const filtered = contractRecipients.filter((user) => {
-			const username = String(user.username || "").toLowerCase();
-			const userId = String(user.userId || "").toLowerCase();
-			const emailId = String(user.emailId || "").toLowerCase();
+		setRecipientSuggestions(
+			contractRecipients.filter(user => {
+				const username = String(user.username || "").toLowerCase();
+				const userId = String(user.userId || "").toLowerCase();
+				const email = String(user.emailId || "").toLowerCase();
 
-			return (
-				username.includes(query) ||
-				userId.includes(query) ||
-				emailId.includes(query)
-			);
-		});
 
-		setRecipientSuggestions(filtered);
+				return (
+					username.includes(query) ||
+					userId.includes(query) ||
+					email.includes(query)
+				);
+			})
+		);
 	};
 
 
 
 
 	const selectRecipient = (field, user) => {
+		if (!user?.userId) return;
+
+		const displayName = user.username || user.userId;
+
 		setMailData(prev => {
-			const existing = prev[field] || "";
-			const parts = existing.split(",");
-
-			// Preserve recipients already entered.
-			parts.pop();
-
-			const previousRecipients = parts
+			const existingNames = (prev[field] || "")
+				.split(",")
 				.map(item => item.trim())
-				.filter(Boolean);
+				.filter(Boolean)
+				.filter(name =>
+					contractRecipients.some(candidate =>
+						String(candidate.username || candidate.userId).toLowerCase() ===
+						name.toLowerCase()
+					)
+				);
 
-			const alreadyAdded = previousRecipients.some(
-				email => email.toLowerCase() === user.emailId.toLowerCase()
-			);
-
-			if (!alreadyAdded) {
-				previousRecipients.push(user.emailId);
-				}
-		
+			if (!existingNames.some(
+				name => name.toLowerCase() === displayName.toLowerCase()
+			)) {
+				existingNames.push(displayName);
+			}
 
 			return {
 				...prev,
-				[field]: previousRecipients.join(", ") +
-					(previousRecipients.length ? ", " : "")
+				[field]: existingNames.join(", ")
+			};
+		});
+
+		setRecipientUserIds(prev => {
+			const existingIds = prev[field] || [];
+
+			return {
+				...prev,
+				[field]: existingIds.includes(user.userId)
+					? existingIds
+					: [...existingIds, user.userId]
 			};
 		});
 
@@ -3014,25 +3009,25 @@ const senderUserId = localStorage.getItem("userId");
 			</div>
 
 			{/* Message Editor */}
-				{/* Keep your existing message editor JSX above this section */}
+			{/* Keep your existing message editor JSX above this section */}
 
-				{/* Quoted Original Email */}
-				{quotedOriginalMessage && (
-					<div className={styles.quotedOriginalMessage}>
-						<div className={styles.quotedHeader}>
-							<span className={styles.quotedBar}></span>
-							<span>Original Message</span>
-						</div>
-
-						<div className={styles.quotedBody}>
-							{quotedOriginalMessage.split("\n").map((line, index) => (
-								<div key={index}>
-									{line || "\u00A0"}
-								</div>
-							))}
-						</div>
+			{/* Quoted Original Email */}
+			{quotedOriginalMessage && (
+				<div className={styles.quotedOriginalMessage}>
+					<div className={styles.quotedHeader}>
+						<span className={styles.quotedBar}></span>
+						<span>Original Message</span>
 					</div>
-				)}
+
+					<div className={styles.quotedBody}>
+						{quotedOriginalMessage.split("\n").map((line, index) => (
+							<div key={index}>
+								{line || "\u00A0"}
+							</div>
+						))}
+					</div>
+				</div>
+			)}
 
 			{/* =================================================
             TAGS / LABELS

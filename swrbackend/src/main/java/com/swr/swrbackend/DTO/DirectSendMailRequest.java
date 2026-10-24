@@ -1,3 +1,4 @@
+
 package com.swr.swrbackend.DTO;
 
 import java.time.LocalDate;
@@ -14,46 +15,31 @@ import lombok.NoArgsConstructor;
 @Builder
 public class DirectSendMailRequest {
 
-	private List<String> to;
+    private List<String> toUserIds;
+    private List<String> ccUserIds;
+    private List<String> bccUserIds;
 
-	private List<String> cc;
+    private String subject;
+    private String body;
+    private String referenceId;
+    private String category;
 
-	private List<String> bcc;
+    private Boolean requiredResponse;
+    private LocalDate targetResponseDate;
+    private MailPriority priority;
+    private List<String> tags;
 
-	private String subject;
+    private List<Long> repositoryDocumentIds;
+    private List<Long> linkedDocumentIds;
 
-	private String body;
+    private String correspondenceLetterNo;
+    private Long parentMailId;
+    private Long threadId;
 
-	private String referenceId;
-
-	private String category;
-
-	private Boolean requiredResponse;
-
-	private LocalDate targetResponseDate;
-
-	private MailPriority priority;
-
-	private List<String> tags;
-
-	/*
-	 * Repository document IDs
-	 */
-	private List<Long> repositoryDocumentIds;
-	private List<Long> linkedDocumentIds;
-
-	private String correspondenceLetterNo;
-
-	private Long parentMailId;
-	private Long threadId;
-
-	private String contractId;
-
-	private String fromContractId;
-	private String toContractId;
-
-	private String contractShortName;
-	private String contractName;
-	private String departmentFk;
-
+    private String contractId;
+    private String fromContractId;
+    private String toContractId;
+    private String contractShortName;
+    private String contractName;
+    private String departmentFk;
 }

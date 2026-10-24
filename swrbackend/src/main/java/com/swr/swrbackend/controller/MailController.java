@@ -221,18 +221,27 @@ public class MailController {
 		}
 	}
 
-	@GetMapping("/generate-reference")
-	public ResponseEntity<String> generateReference(
-	        @RequestParam String contractShortName,
-	        @RequestParam String senderUserId) {
 
-	    String reference = mailService.generateReferenceId(
-	        contractShortName,
-	        senderUserId
-	    );
+@GetMapping("/generate-reference")
+public ResponseEntity<String> generateReference(HttpSession session,
+        @RequestParam String contractShortName) {
 
-		return ResponseEntity.ok(reference);
-	}
+    Object userIdObject = session.getAttribute("userId");
+
+    if (userIdObject == null) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body("User session has expired. Please log in again.");
+    }
+
+    String senderUserId = userIdObject.toString();
+
+    String reference = mailService.generateReferenceId(
+            contractShortName,
+            senderUserId
+    );
+
+    return ResponseEntity.ok(reference);
+}
 
 	
 	

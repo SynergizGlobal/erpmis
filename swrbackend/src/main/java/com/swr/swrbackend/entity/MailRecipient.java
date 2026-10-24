@@ -40,9 +40,8 @@ public class MailRecipient {
     @Column(name = "recipient_type", length = 10, nullable = false)
     private RecipientType recipientType;
     
-    @Column(name = "email_id", length = 150, nullable = false)
+    @Column(name = "email_id", length = 150, nullable = true)
     private String emailId;
-
     
     @Column(name = "delivered")
     private Boolean delivered = false;

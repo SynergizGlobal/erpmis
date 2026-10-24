@@ -67,7 +67,7 @@ public class RdsoMailService {
 				: message.trim();
 
 		DirectSendMailRequest request = DirectSendMailRequest.builder()
-				.to(List.of(recipient.trim()))
+				.toUserIds(List.of(recipient.trim()))
 				.subject("RDSO Drawing: " + fileName)
 				.body(body)
 				.category("RDSO Drawing")
