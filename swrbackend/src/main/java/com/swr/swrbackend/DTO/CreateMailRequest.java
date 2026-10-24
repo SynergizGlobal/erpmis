@@ -44,5 +44,11 @@ public class CreateMailRequest {
 	private List<Long> linkedDocumentIds = new ArrayList<>();
 	
 	private String correspondenceLetterNo;
+	private String contractId;
+	
+	private String fromContractId;
+	private String toContractId;
+
+    private String contractShortName;
 
 }

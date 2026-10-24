@@ -1,11 +1,12 @@
 import React, {
 	useEffect,
 	useRef,
-	useState
+	useState,
+	useCallback
 } from "react"; 
 import { Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import styles from "./ComposeMail.module.css";
-
+import axios from "axios";
 import {
 	Calendar,
 	Paperclip,
@@ -56,7 +57,11 @@ export default function ComposeMail() {
 		correspondenceLetterNo: "",
 		responseDate: "",
 		priority: "NORMAL",
-	});
+	projectId: "",
+		contractId: "",
+		contractName: "",
+		contractShortName: "",
+		});
 
 	// Local computer files
 	const [attachments, setAttachments] = useState([]);
@@ -68,6 +73,7 @@ export default function ComposeMail() {
 	const [lastDraftSaved, setLastDraftSaved] = useState(false);
 	// Repository attachment IDs
 	const [repositoryDocumentIds, setRepositoryDocumentIds] = useState([]);
+	const api = axios;
 
 	// Repository documents selected as links
 	const [linkedDocumentIds, setLinkedDocumentIds] = useState([]);
@@ -235,6 +241,144 @@ export default function ComposeMail() {
 		});
 
 	};
+
+
+
+	const [projects, setProjects] = useState([]);
+	const [contracts, setContracts] = useState([]);
+	const [loadingProjects, setLoadingProjects] = useState(false);
+	const [loadingContracts, setLoadingContracts] = useState(false);
+
+	// Fetch projects already available in the Contract module
+	const fetchProjects = useCallback(async () => {
+		setLoadingProjects(true);
+
+		try {
+			const res = await api.get(
+				`${API_BASE_URL}/contract/ajax/getProjectsFilterListInContract`,
+				{
+					withCredentials: true,
+				}
+			);
+
+			// Adjust this if your API returns a nested response.
+			const data = res.data;
+			const projectList = Array.isArray(data)
+				? data
+				: data?.data || data?.projects || [];
+
+			setProjects(
+				Array.isArray(projectList) ? projectList : []
+			);
+		} catch (err) {
+			console.error("Error fetching projects:", err);
+			setProjects([]);
+		} finally {
+			setLoadingProjects(false);
+		}
+	}, []);
+
+	// Fetch contracts belonging to the selected project
+	const fetchContracts = useCallback(async (projectId) => {
+		if (!projectId) {
+			setContracts([]);
+			return;
+		}
+
+		setLoadingContracts(true);
+
+		try {
+			const params = new URLSearchParams();
+			params.append("project_id_fk", String(projectId));
+
+			const res = await api.post(
+				`${API_BASE_URL}/contract/ajax/getContracts`,
+				params,
+				{ withCredentials: true }
+			);
+
+			if (Array.isArray(res.data)) {
+				const seen = new Set();
+
+				setContracts(
+					res.data.filter((contract) => {
+						if (!contract.contract_id) return false;
+						if (seen.has(contract.contract_id)) return false;
+
+						seen.add(contract.contract_id);
+						return true;
+					})
+				);
+			} else {
+				setContracts([]);
+			}
+		} catch (err) {
+			console.error("Error fetching contracts:", err);
+			setContracts([]);
+		} finally {
+			setLoadingContracts(false);
+		}
+	}, []);
+
+	const [contractRecipients, setContractRecipients] = useState([]);
+
+	const fetchContractRecipients = async (contractShortName) => {
+		if (!contractShortName?.trim()) {
+			setContractRecipients([]);
+			setRecipientSuggestions([]);
+			return;
+		}
+
+		setRecipientLoading(true);
+
+		try {
+			const response = await axios.get(
+				`${API_BASE_URL}/api/mail/recipients/by-contract`,
+				{
+					params: {
+						contractShortName: contractShortName.trim()
+					},
+					withCredentials: true
+				}
+			);
+
+			console.log("Backend response:", response.data);
+
+			const rows = Array.isArray(response.data) ? response.data : [];
+
+			// Keep all records. Do not remove duplicates.
+			const recipients = rows
+				.filter(user => user.email_id || user.emailId)
+				.map((user, index) => ({
+					id: `${user.user_id || user.userId || "user"}-${index}`,
+					userId: user.user_id || user.userId || "",
+					username: user.user_name || user.username || "",
+					emailId: (user.email_id || user.emailId || "").trim()
+				}));
+
+			console.log("All contract recipients:", recipients);
+
+			setContractRecipients(recipients);
+			setRecipientSuggestions([]);
+
+		} catch (error) {
+			console.error(
+				"Failed to fetch recipients:",
+				error.response?.data || error.message
+			);
+
+			setContractRecipients([]);
+			setRecipientSuggestions([]);
+
+		} finally {
+			setRecipientLoading(false);
+		}
+	};
+
+	useEffect(() => {
+		fetchProjects();
+	}, [fetchProjects]);
+
 
 	const formatLocalDate = (dateValue) => {
 		if (!dateValue) return "";
@@ -463,6 +607,22 @@ export default function ComposeMail() {
 	const generateReferenceId = async () => {
 
 		try {
+    const contractShortName = mailData.contractShortName?.trim();
+
+    if (!contractShortName) {
+      throw new Error("Please select a contract first.");
+    }
+
+    // Replace loggedInUserId with the actual variable
+    // that stores the currently logged-in user's ID.
+const senderUserId = localStorage.getItem("userId");
+    if (!senderUserId) {
+      throw new Error("Unable to identify the logged-in user. Please log in again.");
+    }
+
+    const params = new URLSearchParams();
+    params.append("contractShortName", contractShortName);
+    params.append("senderUserId", senderUserId);
 
 			const response = await fetch(
 				`${API_BASE_URL}/api/mail/generate-reference`,
@@ -472,43 +632,27 @@ export default function ComposeMail() {
 				}
 			);
 
-			if (response.ok) {
+    if (!response.ok) {
+      const message = await response.text();
+      throw new Error(message || "Failed to generate reference ID");
+    }
 
 				const referenceId =
 					await response.text();
 
-				setMailData(prev => ({
+    setMailData((prev) => ({
 					...prev,
-					referenceId
+      referenceId: referenceId.trim(),
 				}));
 
-				return;
-			}
-
+    return referenceId.trim();
 		} catch (error) {
+    console.error("REFERENCE ID ERROR:", error);
+    alert(error.message || "Failed to generate reference ID");
+    return null;
+  }
+};
 
-			console.error(
-				"REFERENCE ID ERROR:",
-				error
-			);
-		}
-
-		// Fallback
-		const year =
-			new Date().getFullYear();
-
-		const random =
-			Math.floor(
-				10000 +
-				Math.random() * 90000
-			);
-
-		setMailData(prev => ({
-			...prev,
-			referenceId:
-				`#MAIL-${year}-${random}`
-		}));
-	};
 
 	const formatFileSize = (bytes) => {
 		const size = Number(bytes);
@@ -1090,6 +1234,10 @@ export default function ComposeMail() {
 
 			subject: mailData.subject,
 			body: mailData.body,
+			contractId: mailData.contractId,
+			contractName: mailData.contractName,
+			contractShortName: mailData.contractShortName,
+
 
 			referenceId: mailData.referenceId,
 
@@ -1499,6 +1647,9 @@ export default function ComposeMail() {
 			setMailData(prev => ({
 				...prev,
 
+				contractId: mailData.contractId,
+				contractShortName: mailData.contractShortName,
+
 				to: "",
 
 				cc: "",
@@ -1730,7 +1881,7 @@ export default function ComposeMail() {
 			setSavingDraft(false);
 		}
 	};
-
+/*
 	useEffect(() => {
 		if (!activeRecipientField || recipientQuery.trim().length < 2) {
 			setRecipientSuggestions([]);
@@ -1784,7 +1935,68 @@ export default function ComposeMail() {
 			cancelled = true;
 			clearTimeout(timer);
 		};
-	}, [recipientQuery, activeRecipientField]);
+		}, [recipientQuery, activeRecipientField]);*/
+
+
+	const handleContractChange = async (e) => {
+		const selectedContractId = e.target.value;
+
+		const selectedContract = contracts.find(
+			(contract) =>
+				String(contract.contract_id) === String(selectedContractId)
+		);
+
+		if (!selectedContract) {
+			setMailData((prev) => ({
+				...prev,
+				contractId: "",
+				contractName: "",
+				contractShortName: "",
+				to: "",
+				cc: "",
+				bcc: "",
+			}));
+
+			setContractRecipients([]);
+			setRecipientSuggestions([]);
+			return;
+		}
+
+		const contractId = selectedContract.contract_id;
+		const contractName = selectedContract.contract_name;
+
+		// Check the actual property returned by your contracts API.
+		const contractShortName = selectedContract.contract_short_name ?? "";
+
+		console.log("Selected contract:", selectedContract);
+		console.log("Contract ID:", contractId);
+		console.log("Contract Name:", contractName);
+		console.log("Contract Short Name:", contractShortName);
+
+		setMailData((prev) => ({
+			...prev,
+			contractId: contractId,
+			contractName: contractName,
+			contractShortName: contractShortName,
+			to: "",
+			cc: "",
+			bcc: "",
+		}));
+
+		setContractRecipients([]);
+		setRecipientSuggestions([]);
+		setRecipientQuery("");
+		setActiveRecipientField(null);
+
+		if (contractShortName) {
+			await fetchContractRecipients(contractShortName);
+		} else {
+			console.warn(
+				"contract_short_name is missing from the selected contract response."
+			);
+		}
+	};
+
 
 	const handleRecipientChange = (e) => {
 		const { name, value } = e.target;
@@ -1799,42 +2011,65 @@ export default function ComposeMail() {
 		// Search only the part currently being typed,
 		// after the last comma.
 		const parts = value.split(",");
-		setRecipientQuery(parts[parts.length - 1].trim());
+		const query = parts[parts.length - 1].trim().toLowerCase();
+
+		setRecipientQuery(query);
+
+		if (query.length < 2) {
+			setRecipientSuggestions([]);
+			return;
+		}
+
+		// Search only recipients belonging to the selected contract.
+		const filtered = contractRecipients.filter((user) => {
+			const username = String(user.username || "").toLowerCase();
+			const userId = String(user.userId || "").toLowerCase();
+			const emailId = String(user.emailId || "").toLowerCase();
+
+			return (
+				username.includes(query) ||
+				userId.includes(query) ||
+				emailId.includes(query)
+			);
+		});
+
+		setRecipientSuggestions(filtered);
 	};
 
+
+
+
 	const selectRecipient = (field, user) => {
-		const email = (user.emailId || "").trim();
+		setMailData(prev => {
+			const existing = prev[field] || "";
+			const parts = existing.split(",");
 
-		if (!email) return;
+			// Preserve recipients already entered.
+			parts.pop();
 
-		setMailData((prev) => {
-			const parts = (prev[field] || "").split(",");
-			parts[parts.length - 1] = email;
+			const previousRecipients = parts
+				.map(item => item.trim())
+				.filter(Boolean);
 
-			const uniqueEmails = [];
-			const seen = new Set();
+			const alreadyAdded = previousRecipients.some(
+				email => email.toLowerCase() === user.emailId.toLowerCase()
+			);
 
-			parts.forEach((part) => {
-				const address = part.trim();
-
-				if (
-					address &&
-					!seen.has(address.toLowerCase())
-				) {
-					seen.add(address.toLowerCase());
-					uniqueEmails.push(address);
+			if (!alreadyAdded) {
+				previousRecipients.push(user.emailId);
 				}
-			});
+		
 
 			return {
 				...prev,
-				[field]: uniqueEmails.join(", ") + ", ",
+				[field]: previousRecipients.join(", ") +
+					(previousRecipients.length ? ", " : "")
 			};
 		});
 
-		setRecipientQuery("");
 		setRecipientSuggestions([]);
-		setActiveRecipientField(field);
+		setRecipientQuery("");
+		setActiveRecipientField(null);
 	};
 	// =====================================================
 	// PREVIEW
@@ -1952,6 +2187,84 @@ export default function ComposeMail() {
 ================================================= */}
 
 			<div className={styles.formGrid}>
+
+				{/* PROJECT */}
+				<div className={styles.formField}>
+					<label>
+						Project <span>*</span>
+					</label>
+
+					<select
+						name="projectId"
+						value={mailData.projectId || ""}
+						onChange={(e) => {
+							const projectId = e.target.value;
+
+							setMailData((prev) => ({
+								...prev,
+								projectId,
+								contractId: "",
+							}));
+
+							setContracts([]);
+							setContractRecipients([]);
+							setRecipientSuggestions([]);
+							setRecipientQuery("");
+							setActiveRecipientField(null);
+
+							fetchContracts(projectId);
+						}}
+					>
+						<option value="">
+							{loadingProjects ? "Loading projects..." : "Select Project"}
+						</option>
+
+						{projects.map((project) => {
+							const id =
+								project.project_id ??
+								project.project_id_fk ??
+								project.projectId;
+
+							const name =
+								project.project_name ??
+								project.projectName ??
+								id;
+
+							return (
+								<option key={id} value={id}>
+									{name}
+								</option>
+							);
+						})}
+					</select>
+				</div>
+
+				{/* CONTRACT */}
+
+				<div className={styles.formField}>
+					<label>
+						Contract <span>*</span>
+					</label>
+
+					<select
+						name="contractId"
+						value={mailData.contractId || ""}
+						onChange={handleContractChange}
+						disabled={!mailData.projectId || loadingContracts}
+					>
+						<option value="">Select Contract</option>
+
+						{contracts.map(contract => (
+							<option
+								key={contract.contract_id}
+								value={contract.contract_id}
+							>
+								{contract.contract_name}
+							</option>
+						))}
+					</select>
+				</div>
+
 
 				{/* TO */}
 				<div className={styles.formField}>

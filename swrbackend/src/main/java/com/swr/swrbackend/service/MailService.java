@@ -45,7 +45,7 @@ public interface MailService {
 
 	void sendDirectMail(DirectSendMailRequest request, List<MultipartFile> files, String loggedInUserId);
 
-	String generateReferenceId();
+//	String generateReferenceId();
 
 	Mail saveDraft(CreateMailRequest request, List<MultipartFile> files, String userId) throws IOException;
 
@@ -77,6 +77,29 @@ public interface MailService {
 	Resource getAttachment(Long attachmentId);
 
 	List<Mail> getThreadMessages(Long mailId);
+
+//	String generateReferenceId(String contractShortName, String senderUserId);
+
+	/**
+	 * Format: ContractId/FromContractorCode/ToContractorCode/00001
+	 *
+	 * Sequence starts at 00001 for each main contract.
+	 */
+//	String generateReferenceId(String contractShortName, String senderUserId, String fromContractId,
+//			String toContractId);
+
+	String generateReferenceId(String contractShortName, String senderUserId);
+
+	/**
+	 * Format: ContractId/FromContractorCode/ToContractorCode/00001
+	 *
+	 * Sequence starts at 00001 for each main contract.
+	 */
+//	String generateReferenceId(String contractShortName, String senderUserId, String fromContractId,
+//			String toContractId, String departmentId);
+
+//	String generateReferenceId(String loggedInUserId, List<String> toEmails);
+
 	
 
 }

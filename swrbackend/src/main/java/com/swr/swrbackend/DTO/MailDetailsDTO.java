@@ -80,4 +80,7 @@ public class MailDetailsDTO {
     // ==========================
 
     private List<MailLinkedDocumentDTO> linkedDocuments;
+    
+    private String contractShortName;
+
 }

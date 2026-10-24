@@ -13,16 +13,29 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+import com.swr.swrbackend.entity.Contractor;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.CreateMailRequest;
 import com.swr.swrbackend.DTO.DirectSendMailRequest;
 import com.swr.swrbackend.DTO.InboxMailDTO;
@@ -41,6 +54,7 @@ import com.swr.swrbackend.DTO.SendMailRequest;
 import com.swr.swrbackend.DTO.SentMailDTO;
 import com.swr.swrbackend.DTO.StarredMailDTO;
 import com.swr.swrbackend.DTO.TrashMailDTO;
+import com.swr.swrbackend.entity.Contractor;
 import com.swr.swrbackend.entity.DocumentRepository;
 import com.swr.swrbackend.entity.Mail;
 import com.swr.swrbackend.entity.MailAttachment;
@@ -50,7 +64,11 @@ import com.swr.swrbackend.entity.MailRepositoryDocument;
 import com.swr.swrbackend.entity.MailTag;
 import com.swr.swrbackend.entity.MailTagMapping;
 import com.swr.swrbackend.entity.User;
+import com.swr.swrbackend.repo.ContractRepository;
+import com.swr.swrbackend.repo.ContractorRepository;
 import com.swr.swrbackend.repo.DocumentRepositoryRepository;
+import com.swr.swrbackend.repo.IContractRepo;
+import com.swr.swrbackend.repo.IContractorRepository;
 import com.swr.swrbackend.repo.LoginRepository;
 import com.swr.swrbackend.repo.MailAttachmentRepository;
 import com.swr.swrbackend.repo.MailLinkedDocumentRepository;
@@ -109,6 +127,12 @@ public class MailServiceImpl implements MailService {
 	@Autowired
 	private DocumentRepositoryRepository documentRepository;
 
+	@Autowired
+	private IContractRepo contractRepository;
+
+	@Autowired
+	private IContractorRepository contractorRepository;
+
 	@Value("${mail.attachment.max-size:26214400}")
 	private long maxAttachmentSize;
 
@@ -165,9 +189,8 @@ public class MailServiceImpl implements MailService {
 		mail.setPriority(request.getPriority());
 
 		mail.setCreatedAt(LocalDateTime.now());
-		mail.setCorrespondenceLetterNo(
-			    request.getCorrespondenceLetterNo()
-			);
+		mail.setCorrespondenceLetterNo(request.getCorrespondenceLetterNo());
+		mail.setContractShortName(request.getContractId());
 
 		// =====================================================
 		// SAVE MAIL FIRST
@@ -560,9 +583,9 @@ public class MailServiceImpl implements MailService {
 		mail.setDraft(false);
 		mail.setStatus(MailStatus.SENT);
 		mail.setSentAt(LocalDateTime.now());
-		mail.setCorrespondenceLetterNo(
-			    request.getCorrespondenceLetterNo()
-			);
+		mail.setCorrespondenceLetterNo(request.getCorrespondenceLetterNo());
+
+		mail.setContractShortName(request.getContractId());
 
 		// Keep original createdAt.
 		// Do NOT do:
@@ -824,9 +847,8 @@ public class MailServiceImpl implements MailService {
 
 		mail.setDraft(true);
 		mail.setStatus(MailStatus.DRAFT);
-		mail.setCorrespondenceLetterNo(
-			    request.getCorrespondenceLetterNo()
-			);
+		mail.setCorrespondenceLetterNo(request.getCorrespondenceLetterNo());
+		mail.setContractShortName(request.getContractId());
 
 		// Save main mail first
 		Mail savedMail = mailRepository.save(mail);
@@ -984,8 +1006,16 @@ public class MailServiceImpl implements MailService {
 
 		mail.setSenderId(loggedInUserId);
 
-		mail.setReferenceId(request.getReferenceId());
+//		mail.setReferenceId(generateReferenceId(loggedInUserId, request.getTo()));
 
+//		mail.setReferenceId(generateReferenceId());
+		
+		String referenceId = generateReferenceId(
+			    request.getContractShortName(),
+			    loggedInUserId
+			);
+
+			mail.setReferenceId(referenceId);
 		mail.setCategory(request.getCategory());
 
 		mail.setRequiredResponse(request.getRequiredResponse());
@@ -1007,28 +1037,8 @@ public class MailServiceImpl implements MailService {
 		mail.setCreatedAt(LocalDateTime.now());
 
 		mail.setSentAt(LocalDateTime.now());
-		mail.setCorrespondenceLetterNo(
-			    request.getCorrespondenceLetterNo()
-			);
-
-		// Link this message to the original conversation when replying.
-		if (request.getParentMailId() != null) {
-			Mail parentMail = mailRepository.findById(request.getParentMailId())
-				.orElseThrow(() ->
-					new RuntimeException(
-						"Original mail not found: " + request.getParentMailId()
-					)
-				);
-
-			Long rootThreadId = parentMail.getThreadId() != null
-				? parentMail.getThreadId()
-				: parentMail.getId();
-
-			mail.setParentMailId(parentMail.getId());
-			mail.setThreadId(rootThreadId);
-		} else if (request.getThreadId() != null) {
-			mail.setThreadId(request.getThreadId());
-		}
+		mail.setCorrespondenceLetterNo(request.getCorrespondenceLetterNo());
+		mail.setContractShortName(request.getContractShortName());
 
 		// =====================================================
 		// 3. SAVE MAIL
@@ -1781,18 +1791,292 @@ public class MailServiceImpl implements MailService {
 		}
 	}
 
+	private static final Pattern FIVE_DIGIT_SEQUENCE = Pattern.compile("\\d{5}");
+
+	/**
+	 * Format: ContractId/FromContractorCode/ToContractorCode/00001
+	 *
+	 * Sequence starts at 00001 for each main contract.
+	 */
+//	@Transactional
+//	 public String generateReferenceId(
+//	            String loggedInUserId,
+//	            List<String> toEmails) {
+//
+//	        if (loggedInUserId == null || loggedInUserId.isBlank()) {
+//	            throw new IllegalArgumentException(
+//	                    "Logged-in user ID is required."
+//	            );
+//	        }
+//
+//	        if (toEmails == null || toEmails.isEmpty()) {
+//	            throw new IllegalArgumentException(
+//	                    "At least one recipient email is required."
+//	            );
+//	        }
+//
+//	        // 1. Find sender contractor code through user.contractor_id_fk.
+//	        String fromCode = findContractorCodeForUser(loggedInUserId.trim());
+//	        // 2. Resolve the recipient contractor.
+//	        String recipientContractorId = null;
+//	        String toCode = null;
+//
+//	        for (String email : toEmails) {
+//	            if (email == null || email.isBlank()) {
+//	                continue;
+//	            }
+//
+//	            Contractor recipient = contractorRepository
+//	                    .findByEmail(email.trim())
+//	                    .orElseThrow(() -> new IllegalArgumentException(
+//	                            "No contractor found for recipient email: "
+//	                                    + email.trim()
+//	                    ));
+//
+//	            if (recipient.getContractorId() == null
+//	                    || recipient.getContractorId().isBlank()) {
+//	                throw new IllegalArgumentException(
+//	                        "Recipient contractor ID is missing for: "
+//	                                + email.trim()
+//	                );
+//	            }
+//
+//	            if (recipient.getContractorShortCode() == null
+//	                    || recipient.getContractorShortCode().isBlank()) {
+//	                throw new IllegalArgumentException(
+//	                        "Recipient contractor code is missing for: "
+//	                                + email.trim()
+//	                );
+//	            }
+//
+//	            String currentContractorId =
+//	                    recipient.getContractorId().trim();
+//
+//	            String currentCode =
+//	                    recipient.getContractorShortCode().trim();
+//
+//	            if (recipientContractorId == null) {
+//	                recipientContractorId = currentContractorId;
+//	                toCode = currentCode;
+//	            } else if (!recipientContractorId.equals(currentContractorId)) {
+//	                throw new IllegalArgumentException(
+//	                        "All recipients must belong to the same contractor "
+//	                        + "to generate a single reference ID."
+//	                );
+//	            }
+//	        }
+//
+//	        if (recipientContractorId == null || toCode == null) {
+//	            throw new IllegalArgumentException(
+//	                    "No valid recipient email was provided."
+//	            );
+//	        }
+//
+//	        // 3. Find the contract belonging to the recipient contractor.
+//	        List<Contract> contracts =
+//	                contractRepository.findContractsByContractorId(
+//	                        recipientContractorId
+//	                );
+//
+//	        if (contracts == null || contracts.isEmpty()) {
+//	            throw new IllegalArgumentException(
+//	                    "No contract found for recipient contractor: "
+//	                            + recipientContractorId
+//	            );
+//	        }
+//
+//	        if (contracts.size() > 1) {
+//	            throw new IllegalArgumentException(
+//	                    "Multiple contracts found for recipient contractor: "
+//	                            + recipientContractorId
+//	                            + ". A contract-selection rule is required."
+//	            );
+//	        }
+//
+//	        String contractId = contracts.get(0).getContract_id();
+//
+//	        if (contractId == null || contractId.isBlank()) {
+//	            throw new IllegalArgumentException(
+//	                    "Contract ID is missing."
+//	            );
+//	        }
+//
+//	        // 4. Find the next sequence for this contract.
+//	        String prefix = contractId.trim() + "/";
+//	        Pattern pattern = Pattern.compile(
+//	                "^" + Pattern.quote(prefix)
+//	                        + "[^/]+/[^/]+/(\\d{5})$"
+//	        );
+//
+//	        int maxSequence = 0;
+//
+//	        List<String> existingReferences =
+//	                mailRepository.findByReferenceIdStartingWith(prefix);
+//
+//	        if (existingReferences != null) {
+//	            for (String reference : existingReferences) {
+//	                if (reference == null) {
+//	                    continue;
+//	                }
+//
+//	                Matcher matcher = pattern.matcher(reference.trim());
+//
+//	                if (matcher.matches()) {
+//	                    int sequence = Integer.parseInt(matcher.group(1));
+//	                    maxSequence = Math.max(maxSequence, sequence);
+//	                }
+//	            }
+//	        }
+//
+//	        int nextSequence = maxSequence + 1;
+//
+//	        if (nextSequence > 99999) {
+//	            throw new IllegalStateException(
+//	                    "Reference sequence limit reached for contract: "
+//	                            + contractId
+//	            );
+//	        }
+//
+//	        return contractId.trim()
+//	                + "/" + fromCode
+//	                + "/" + toCode
+//	                + "/" + String.format("%05d", nextSequence);
+//	    }
+//	/**
+//	 * Resolve the sender contractor code using the logged-in user ID.
+//	 */
+//	private String findContractorCodeForUser(String userId) {
+//
+//	    List<com.swr.swrbackend.DTO.Contract> contracts =
+//	            contractRepository.findContractsByResponsibleUser(userId);
+//
+//	    if (contracts == null || contracts.isEmpty()) {
+//	        throw new IllegalArgumentException(
+//	                "No contract is assigned to this user as HOD or Deputy HOD: "
+//	                        + userId
+//	        );
+//	    }
+//
+//	    Set<String> codes = contracts.stream()
+//	            .map(com.swr.swrbackend.DTO.Contract::getContractor_id_fk)
+//	            .filter(Objects::nonNull)
+//	            .map(String::trim)
+//	            .filter(id -> !id.isBlank())
+//	            .map(contractorId -> contractorRepository
+//	                    .findByContractorId(contractorId)
+//	                    .orElse(null))
+//	            .filter(Objects::nonNull)
+//	            .map(Contractor::getContractorShortCode)
+//	            .filter(Objects::nonNull)
+//	            .map(String::trim)
+//	            .filter(code -> !code.isBlank())
+//	            .collect(Collectors.toCollection(TreeSet::new));
+//
+//	    if (codes.isEmpty()) {
+//	        throw new IllegalArgumentException(
+//	                "No contractor code found for user ID: " + userId
+//	                        + ". Check the contract's contractor_id_fk "
+//	                        + "and contractor_short_code."
+//	        );
+//	    }
+//
+//	    if (codes.size() > 1) {
+//	        throw new IllegalArgumentException(
+//	                "User ID " + userId
+//	                        + " is associated with multiple contractor codes: "
+//	                        + codes
+//	                        + ". An explicit contractor-selection rule is required."
+//	        );
+//	    }
+//
+//	    return codes.iterator().next();
+//	}
+//	/**
+//	 * Resolve the recipient contractor code from: 1. Contractor.email, or 2.
+//	 * User.emailId -> user's contract mapping -> Contractor.
+//	 */
+//	private String findContractorCodeForEmail(String email) {
+//		if (email == null || email.isBlank()) {
+//			throw new IllegalArgumentException("Recipient email cannot be blank.");
+//		}
+//
+//		String normalizedEmail = email.trim();
+//
+//		// First, check whether the email belongs to an external contractor.
+//		Optional<Contractor> contractorOptional = contractorRepository.findByEmail(normalizedEmail);
+//
+//		if (contractorOptional.isPresent()) {
+//			Contractor contractor = contractorOptional.get();
+//			String code = contractor.getContractorShortCode();
+//
+//			if (code == null || code.isBlank()) {
+//				throw new IllegalArgumentException("Contractor code is missing for email: " + normalizedEmail);
+//			}
+//
+//			return code.trim();
+//		}
+//
+//		// Otherwise, resolve an internal user.
+//		List<User> users = loginRepository.findByEmailId(normalizedEmail);
+//
+//		if (users == null || users.isEmpty()) {
+//			throw new IllegalArgumentException("No user or contractor found for email: " + normalizedEmail);
+//		}
+//
+//		User user = users.get(0);
+//
+//		if (user.getUserId() == null || user.getUserId().isBlank()) {
+//			throw new IllegalArgumentException("User ID is missing for email: " + normalizedEmail);
+//		}
+//
+//		return findContractorCodeForUser(user.getUserId());
+//	}
+//
+//	/**
+//	 * Load the contractor associated with a contractor ID.
+//	 */
+//	private Contractor findContractorById(String contractorId) {
+//		return contractorRepository.findByContractorId(contractorId).orElse(null);
+//	}
 	@Override
-	public String generateReferenceId() {
+	@Transactional
+	public String generateReferenceId(
+	        String contractShortName,
+	        String senderUserId) {
 
-		int year = LocalDateTime.now().getYear();
+	    if (contractShortName == null || contractShortName.isBlank()) {
+	        throw new IllegalArgumentException(
+	                "Contract short name is required");
+	    }
 
-		long count = mailRepository.count();
+	    if (senderUserId == null || senderUserId.isBlank()) {
+	        throw new IllegalArgumentException(
+	                "Sender user ID is required");
+	    }
 
-		long nextNumber = count + 1;
+	    Contract contract = contractRepository
+	            .findByContractShortName(contractShortName.trim())
+	            .orElseThrow(() -> new IllegalArgumentException(
+	                    "Contract not found: " + contractShortName));
 
-		return String.format("#MAIL-%d-%05d", year, nextNumber);
+	    String contractId = contract.getContract_id();
+
+	    String contractorCode = contractRepository
+	            .findContractorShortCodeByContractId(contractId)
+	            .orElseThrow(() -> new IllegalArgumentException(
+	                    "Contractor code not found for contract: " + contractId));
+
+	    long nextNumber =
+	            mailRepository.countByContractShortName(contractShortName.trim()) + 1;
+
+	    return String.format(
+	            "%s/%s/%s/%05d",
+	            contractId,
+	            contractorCode,
+	            contractorCode,
+	            nextNumber
+	    );
 	}
-
 	@Override
 	public List<SentMailDTO> getSentMails(String userId) {
 
@@ -2607,8 +2891,8 @@ public class MailServiceImpl implements MailService {
 		// CREATE REPLY MAIL
 		// ============================================================
 
-		Mail newMail = createNewMail(repliedToMail, loggedInUserId, subject, body, MailAction.REPLY);
-
+		Mail newMail = createNewMail(repliedToMail, loggedInUserId, subject, body, MailAction.REPLY,
+				request.getContractId(), to);
 		// ============================================================
 		// IMPORTANT RELATIONSHIP
 		// ============================================================
@@ -2671,14 +2955,11 @@ public class MailServiceImpl implements MailService {
 	    Mail rootMail = getThreadRoot(mailId);
 	    Long threadId = rootMail.getId();
 	    
-
-	    List<Mail> messages =
-	        mailRepository.findByThreadIdOrderByCreatedAtAsc(threadId);
+		List<Mail> messages = mailRepository.findByThreadIdOrderByCreatedAtAsc(threadId);
 
 	    // Include the root message if it has not been assigned
 	    // a thread ID yet.
-	    boolean rootIncluded = messages.stream()
-	        .anyMatch(mail -> mail.getId().equals(threadId));
+		boolean rootIncluded = messages.stream().anyMatch(mail -> mail.getId().equals(threadId));
 
 	    if (!rootIncluded) {
 	        messages.add(rootMail);
@@ -2742,8 +3023,8 @@ public class MailServiceImpl implements MailService {
 		}
 
 		// 6. Create new mail
-		Mail newMail = createNewMail(repliedToMail, loggedInUserId, subject, body, MailAction.REPLY_ALL);
-
+		Mail newMail =  createNewMail(repliedToMail, loggedInUserId, subject, body, MailAction.REPLY_ALL,
+					request.getContractId(), to);
 		// =====================================================
 		// THIS IS THE IMPORTANT PART
 		// =====================================================
@@ -2866,7 +3147,8 @@ public class MailServiceImpl implements MailService {
 		// 9. CREATE NEW MAIL
 		// ============================================================
 
-		Mail newMail = createNewMail(repliedToMail, loggedInUserId, subject, body, MailAction.FORWARD);
+		Mail newMail = createNewMail(repliedToMail, loggedInUserId, subject, body, MailAction.FORWARD,
+				request.getContractId(), to);
 
 		// ============================================================
 		// 10. SET THREAD RELATIONSHIP
@@ -2979,8 +3261,8 @@ public class MailServiceImpl implements MailService {
 	// CREATE NEW MAIL
 	// ============================================================
 
-	private Mail createNewMail(Mail originalMail, String loggedInUserId, String subject, String body,
-			MailAction action) {
+	private Mail createNewMail(Mail originalMail, String loggedInUserId, String subject, String body, MailAction action,
+			String contractId, List<String> toEmails) {
 
 		Mail mail = new Mail();
 
@@ -3001,10 +3283,26 @@ public class MailServiceImpl implements MailService {
 		mail.setDeleted(false);
 
 		mail.setCreatedAt(LocalDateTime.now());
-
 		mail.setSentAt(LocalDateTime.now());
 
-		mail.setReferenceId(generateReferenceId());
+//		mail.setReferenceId(generateReferenceId(loggedInUserId, toEmails));
+//		mail.setReferenceId(generateReferenceId());
+		
+		Contract contract = contractRepository.findContractById(contractId);
+
+		if (contract == null) {
+		    throw new RuntimeException("Contract not found: " + contractId);
+		}
+
+		String contractShortName = contract.getContract_short_name();
+
+		String referenceId = generateReferenceId(
+		    contractShortName,
+		    loggedInUserId
+		);
+
+		mail.setReferenceId(referenceId);
+		mail.setContractShortName(contractShortName);
 
 		mail.setCategory(originalMail.getCategory());
 

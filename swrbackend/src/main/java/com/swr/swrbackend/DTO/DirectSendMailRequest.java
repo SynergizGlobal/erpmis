@@ -14,37 +14,46 @@ import lombok.NoArgsConstructor;
 @Builder
 public class DirectSendMailRequest {
 
-	  private List<String> to;
+	private List<String> to;
 
-	    private List<String> cc;
+	private List<String> cc;
 
-	    private List<String> bcc;
+	private List<String> bcc;
 
-	    private String subject;
+	private String subject;
 
-	    private String body;
+	private String body;
 
-	    private String referenceId;
+	private String referenceId;
 
-	    private String category;
+	private String category;
 
-	    private Boolean requiredResponse;
+	private Boolean requiredResponse;
 
-	    private LocalDate targetResponseDate;
+	private LocalDate targetResponseDate;
 
-	    private MailPriority priority;
+	private MailPriority priority;
 
-	    private List<String> tags;
+	private List<String> tags;
 
-	    /*
-	     * Repository document IDs
-	     */
-	    private List<Long> repositoryDocumentIds;
-	    private List<Long> linkedDocumentIds;
-	    
-	    private String correspondenceLetterNo;
+	/*
+	 * Repository document IDs
+	 */
+	private List<Long> repositoryDocumentIds;
+	private List<Long> linkedDocumentIds;
 
-		private Long parentMailId;
-		private Long threadId;
+	private String correspondenceLetterNo;
+
+	private Long parentMailId;
+	private Long threadId;
+
+	private String contractId;
+
+	private String fromContractId;
+	private String toContractId;
+
+	private String contractShortName;
+	private String contractName;
+	private String departmentFk;
 
 }

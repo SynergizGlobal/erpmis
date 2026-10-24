@@ -31,4 +31,11 @@ public class MailActionRequest{
 	    private Long parentMailId;
 
 	    private MailAction action;
+
+	    private String contractId;
+		
+		private String fromContractId;
+		private String toContractId;
+		public String departmentFk;
+		
 }

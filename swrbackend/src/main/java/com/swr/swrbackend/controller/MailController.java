@@ -28,6 +28,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.CreateMailRequest;
 import com.swr.swrbackend.DTO.DirectSendMailRequest;
 import com.swr.swrbackend.DTO.InboxMailDTO;
@@ -39,6 +40,8 @@ import com.swr.swrbackend.entity.Mail;
 import com.swr.swrbackend.entity.MailAttachment;
 import com.swr.swrbackend.entity.MailRecipient;
 import com.swr.swrbackend.entity.User;
+import com.swr.swrbackend.repo.ContractRepository;
+import com.swr.swrbackend.repo.IContractRepo;
 import com.swr.swrbackend.repo.LoginRepository;
 import com.swr.swrbackend.repo.MailAttachmentRepository;
 import com.swr.swrbackend.repo.MailRecipientRepository;
@@ -67,6 +70,12 @@ public class MailController {
 	
 	@Autowired
 	private LoginRepository loginRepository;
+
+	@Autowired
+	private ContractRepository contractRepository;
+	
+	@Autowired
+	private IContractRepo contractRepo;
 
 	@Autowired
 	private MailRecipientRepository mailRecipientRepository;
@@ -213,12 +222,42 @@ public class MailController {
 	}
 
 	@GetMapping("/generate-reference")
-	public ResponseEntity<String> generateReference() {
+	public ResponseEntity<String> generateReference(
+	        @RequestParam String contractShortName,
+	        @RequestParam String senderUserId) {
 
-		String reference = mailService.generateReferenceId();
+	    String reference = mailService.generateReferenceId(
+	        contractShortName,
+	        senderUserId
+	    );
 
 		return ResponseEntity.ok(reference);
 	}
+
+	
+	
+//	@GetMapping("/generate-reference")
+//	public ResponseEntity<String> generateReference(
+//	        @RequestParam List<String> toEmails,
+//	        Principal principal) {
+//
+//	    if (principal == null) {
+//	        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+//	                .body("User is not authenticated.");
+//	    }
+//
+//	    String loggedInUserId = getLoggedInUserId(principal);
+//
+//	    try {
+//	        String referenceId =
+//	                mailService.generateReferenceId(loggedInUserId, toEmails);
+//
+//	        return ResponseEntity.ok(referenceId);
+//
+//	    } catch (IllegalArgumentException e) {
+//	        return ResponseEntity.badRequest().body(e.getMessage());
+//	    }
+//	}
 
 	// =========================================================
 	// SEND MAIL
@@ -905,18 +944,14 @@ public class MailController {
 	// =========================================================
 	// OPEN / DOWNLOAD MAIL ATTACHMENT
 	// =========================================================
-
 	
 	@GetMapping("/attachment/{attachmentId}/download")
-	public ResponseEntity<?> getAttachment(
-			@PathVariable Long attachmentId) {
+	public ResponseEntity<?> getAttachment(@PathVariable Long attachmentId) {
 
 		try {
-			MailAttachment attachment = mailAttachmentRepository
-					.findById(attachmentId)
-					.orElseThrow(() -> new RuntimeException(
-							"Attachment not found: " + attachmentId
-					));
+
+			MailAttachment attachment = mailAttachmentRepository.findById(attachmentId)
+					.orElseThrow(() -> new RuntimeException("Attachment not found: " + attachmentId));
 
 			Resource resource = mailService.getAttachment(attachmentId);
 
@@ -1152,4 +1187,35 @@ public class MailController {
 	}
 	
 
+	@GetMapping("/recipients/by-contract")
+	public ResponseEntity<?> getRecipientsByContract(
+	        @RequestParam("contractShortName") String contractShortName,
+	        HttpSession session) {
+
+	    String loggedInUserId = (String) session.getAttribute("userId");
+
+	    if (loggedInUserId == null || loggedInUserId.isBlank()) {
+	        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+	                .body("User session expired. Please login again.");
+	    }
+
+	    if (contractShortName == null || contractShortName.isBlank()) {
+	        return ResponseEntity.badRequest()
+	                .body("Contract short name is required.");
+	    }
+
+	    try {
+	        List<Contract> recipients =
+	                contractRepo.findRecipientsByContractShortName(
+	                        contractShortName.trim()
+	                );
+
+	        return ResponseEntity.ok(recipients);
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                .body("Failed to fetch contract recipients.");
+	    }
+	}
 }

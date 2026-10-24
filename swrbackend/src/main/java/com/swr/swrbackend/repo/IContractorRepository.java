@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.swr.swrbackend.entity.Contractor;
+import com.swr.swrbackend.entity.DocumentRepository;
 
 public interface IContractorRepository {
 	
@@ -24,6 +25,10 @@ public interface IContractorRepository {
     List<Contractor> getContractorsList(Contractor obj) throws Exception;
     
     Optional<String> findContractorShortCodeByUserId(String userId);
+
+    Optional<Contractor> findByEmail(String email);
+	Optional<Contractor> findByContractorId(String contractorId);
+    
     
 }
 	

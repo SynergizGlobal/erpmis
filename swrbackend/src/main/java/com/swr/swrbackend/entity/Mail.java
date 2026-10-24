@@ -92,6 +92,9 @@ public class Mail {
     
     @Column(name = "correspondence_letter_no", length = 150)
     private String correspondenceLetterNo;
+    
+    @Column(name = "contract_short_name", length = 100)
+    private String contractShortName;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "mail_action", length = 20)

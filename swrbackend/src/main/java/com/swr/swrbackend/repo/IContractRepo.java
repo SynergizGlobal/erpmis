@@ -1,12 +1,18 @@
 package com.swr.swrbackend.repo;
 
 import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.swr.swrbackend.DTO.BankGuarantee;
 import com.swr.swrbackend.DTO.Contract;
 import com.swr.swrbackend.DTO.Insurence;
 import com.swr.swrbackend.DTO.User;
 import com.swr.swrbackend.dms.dto.ContractDTO;
+import com.swr.swrbackend.entity.DocumentRepository;
+import com.swr.swrbackend.entity.Mail;
 
 public interface IContractRepo {
 
@@ -84,6 +90,24 @@ public interface IContractRepo {
 
 		List<Contract> getProjectsListForFilter(Contract obj) throws Exception;
 
+		Contract findContractById(String contractId);
 
-}
+		List<Mail> findMailsByReferencePrefix(String prefix);
+
+		Optional<Contract> findByContractId(String contractId);
+
+		List<Contract> findContractsByResponsibleUser(String userId);
+
+		List<Contract> findContractsByContractorId(String recipientContractorId);
+
+
+		List<Contract> findRecipientsByContractShortName(
+		        String contractShortName
+		);
+		Optional<Contract> findByContractShortName(String contractShortName);
+
+		Optional<String> findContractorShortCodeByContractId(String contractId);
+		
+		
+	    }
 

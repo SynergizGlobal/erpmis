@@ -11,8 +11,11 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Optional;
 import java.text.DateFormat;
 import javax.sql.DataSource;
 
@@ -39,6 +42,8 @@ import com.swr.swrbackend.common.DBConnectionHandler;
 import com.swr.swrbackend.common.DateParser;
 import com.swr.swrbackend.common.FileUploads;
 import com.swr.swrbackend.dms.dto.ContractDTO;
+import com.swr.swrbackend.entity.DocumentRepository;
+import com.swr.swrbackend.entity.Mail;
 
 @Repository
 public class ContractRepository implements IContractRepo {
@@ -4797,4 +4802,226 @@ public class ContractRepository implements IContractRepo {
 		return objsList;
 	}
 
+	@Override
+	public Contract findContractById(String contractId) {
+	    String sql = """
+	        SELECT contract_id, contract_short_name
+	        FROM contract
+	        WHERE contract_id = ?
+	        """;
+
+	    List<Contract> contracts = jdbcTemplate.query(
+	        sql,
+	        (rs, rowNum) -> {
+	            Contract contract = new Contract();
+	            contract.setContract_id(rs.getString("contract_id"));
+	            contract.setContract_short_name(
+	                rs.getString("contract_short_name")
+	            );
+	            return contract;
+	        },
+	        contractId
+	    );
+
+	    return contracts.isEmpty() ? null : contracts.get(0);
+	}
+
+	@Override
+	public List<Mail> findMailsByReferencePrefix(String prefix) {
+	    String sql = """
+	        SELECT reference_id
+	        FROM dbo.mail
+	        WHERE reference_id LIKE ?
+	        """;
+
+	    return jdbcTemplate.query(
+	        sql,
+	        (rs, rowNum) -> {
+	            Mail mail = new Mail();
+	            mail.setReferenceId(rs.getString("reference_id"));
+	            return mail;
+	        },
+	        prefix + "%"
+	    );
+	}
+
+	@Override
+	public Optional<Contract> findByContractId(String contractId) {
+	    if (contractId == null || contractId.isBlank()) {
+	        return Optional.empty();
+	    }
+
+	    String sql = "SELECT * FROM contract WHERE contract_id = ?";
+
+	    List<Contract> contracts = jdbcTemplate.query(
+	            sql,
+	            (rs, rowNum) -> {
+	                Contract contract = new Contract();
+	                contract.setContract_id(rs.getString("contract_id"));
+	                contract.setContractor_id_fk(rs.getString("contractor_id_fk"));
+	                contract.setHod_user_id_fk(rs.getString("hod_user_id_fk"));
+	                contract.setDy_hod_user_id_fk(rs.getString("dy_hod_user_id_fk"));
+	                return contract;
+	            },
+	            contractId.trim()
+	    );
+
+	    return contracts.stream().findFirst();
+	}
+
+	
+
+	@Override
+	public List<com.swr.swrbackend.DTO.Contract> findContractsByContractorId(
+	        String recipientContractorId) {
+
+	    if (recipientContractorId == null
+	            || recipientContractorId.isBlank()) {
+	        return List.of();
+	    }
+
+	    String sql = """
+	        SELECT contract_id, contractor_id_fk,
+	               hod_user_id_fk, dy_hod_user_id_fk
+	        FROM contract
+	        WHERE contractor_id_fk = ?
+	        """;
+
+	    return jdbcTemplate.query(sql, (rs, rowNum) -> {
+	        com.swr.swrbackend.DTO.Contract contract =
+	                new com.swr.swrbackend.DTO.Contract();
+
+	        contract.setContract_id(rs.getString("contract_id"));
+	        contract.setContractor_id_fk(
+	                rs.getString("contractor_id_fk")
+	        );
+	        contract.setHod_user_id_fk(
+	                rs.getString("hod_user_id_fk")
+	        );
+	        contract.setDy_hod_user_id_fk(
+	                rs.getString("dy_hod_user_id_fk")
+	        );
+
+	        return contract;
+	    }, recipientContractorId.trim());
+	}
+	
+	@Override
+	public List<com.swr.swrbackend.DTO.Contract> findContractsByResponsibleUser(
+	        String userId) {
+
+	    if (userId == null || userId.isBlank()) {
+	        return List.of();
+	    }
+
+	    String sql = """
+	        SELECT contract_id,
+	               contractor_id_fk,
+	               hod_user_id_fk,
+	               dy_hod_user_id_fk
+	        FROM contract
+	        WHERE hod_user_id_fk = ?
+	           OR dy_hod_user_id_fk = ?
+	        """;
+
+	    return jdbcTemplate.query(sql, (rs, rowNum) -> {
+	        com.swr.swrbackend.DTO.Contract contract =
+	                new com.swr.swrbackend.DTO.Contract();
+
+	        contract.setContract_id(rs.getString("contract_id"));
+	        contract.setContractor_id_fk(
+	                rs.getString("contractor_id_fk")
+	        );
+	        contract.setHod_user_id_fk(
+	                rs.getString("hod_user_id_fk")
+	        );
+	        contract.setDy_hod_user_id_fk(
+	                rs.getString("dy_hod_user_id_fk")
+	        );
+
+	        return contract;
+	    }, userId.trim(), userId.trim());
+	}
+
+
+
+	@Override
+	public List<Contract> findRecipientsByContractShortName(
+	        String contractShortName) {
+
+	    String sql = """
+	        SELECT DISTINCT
+	            u.user_id,
+	            u.user_name,
+	            u.email_id,
+	            c.contract_id,
+	            c.contract_name,
+	            c.contract_short_name,
+	            c.hod_user_id_fk
+	        FROM contract c
+	        JOIN "user" u
+	            ON u.user_id IN (
+	                c.hod_user_id_fk,
+	                c.dy_hod_user_id_fk
+	            )
+	        WHERE LOWER(TRIM(c.contract_short_name)) = LOWER(TRIM(?))
+	        """;
+
+	    return jdbcTemplate.query(sql, (rs, rowNum) -> {
+	        Contract contract = new Contract();
+
+	        contract.setContract_id(rs.getString("contract_id"));
+	        contract.setContract_name(rs.getString("contract_name"));
+	        contract.setContract_short_name(
+	                rs.getString("contract_short_name")
+	        );
+	        contract.setHod_user_id_fk(
+	                rs.getString("hod_user_id_fk")
+	        );
+
+	        contract.setUser_id(rs.getString("user_id"));
+	        contract.setUser_name(rs.getString("user_name"));
+	        contract.setEmail_id(rs.getString("email_id"));
+
+	        return contract;
+	    }, contractShortName);
+	}
+
+	@Override
+	public Optional<Contract> findByContractShortName(String contractShortName) {
+	    String sql = """
+	        SELECT contract_id, contract_short_name, contractor_id_fk
+	        FROM contract
+	        WHERE contract_short_name = ?
+	        """;
+
+	    List<Contract> contracts = jdbcTemplate.query(sql, (rs, rowNum) -> {
+	        Contract contract = new Contract();
+	        contract.setContract_id(rs.getString("contract_id"));
+	        contract.setContract_short_name(rs.getString("contract_short_name"));
+	        contract.setContractor_id_fk(rs.getString("contractor_id_fk"));
+	        return contract;
+	    }, contractShortName);
+
+	    return contracts.stream().findFirst();
+	}
+
+	@Override
+	public Optional<String> findContractorShortCodeByContractId(String contractId) {
+	    String sql = """
+	        SELECT ct.contractor_short_code
+	        FROM contract c
+	        JOIN contractor ct
+	            ON ct.contractor_id = c.contractor_id_fk
+	        WHERE c.contract_id = ?
+	        """;
+
+	    List<String> codes = jdbcTemplate.query(
+	        sql,
+	        (rs, rowNum) -> rs.getString("contractor_short_code"),
+	        contractId
+	    );
+
+	    return codes.stream().findFirst();
+	}
 }
