@@ -31,16 +31,17 @@ public class Issue {
 	ae_email,ae_name,spe_email,spe_name,actionremarks,title1, issue_category_fk
 	;
 
-	// Structure Type (single, FK to structure_type) and impacted chainage, stored on the issue row.
+	// Impacted chainage, stored on the issue row. structure_type holds one structure type in list rows;
+	// the old issue.structure_type column is no longer written.
 	private String structure_type,impacted_chainage_from,impacted_chainage_to,structure_id;
-	// Multi-select Structure / Component, stored in issue_structure / issue_component.
-	// Sent from the form as JSON strings: ["12","15"] and [{"structure_id":"12","component":"Bottom Slab"}].
-	private String structure_ids_json,components_json;
+	// Multi-select Structure Type / Structure / Component, stored in issue_structure_type / issue_structure / issue_component.
+	// Sent from the form as JSON strings: ["Minor Bridge"], ["12","15"] and [{"structure_id":"12","component":"Bottom Slab"}].
+	private String structure_types_json,structure_ids_json,components_json;
 	// Attachment rows as JSON, in issueFiles order: [{"issue_file_type":"..","issue_file_id":"..","file_name":".."}].
 	// Separate String[] fields are split by Spring at commas when only one value is sent.
 	private String files_json;
-	private String[] structure_ids;
-	private List<Issue> issueStructuresList,issueComponentsList;
+	private String[] structure_ids,structure_types;
+	private List<Issue> issueStructureTypesList,issueStructuresList,issueComponentsList;
 
 	private boolean readonlyForm = true;
 	private MultipartFile issueFile;

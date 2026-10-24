@@ -66,7 +66,7 @@ export default function IssuesForm() {
 		defaultValues: {
 			project_id_fk: "",
 			contract_id_fk: "",
-			structure_type: "",
+			structure_types: [],
 			structure_ids: [],
 			component_keys: [],
 			impacted_chainage_from: "",
@@ -99,7 +99,9 @@ export default function IssuesForm() {
 	const selectedProject = watch("project_id_fk");
 	const selectedContract = watch("contract_id_fk");
 	const selectedCategory = watch("category_fk");
-	const selectedStructureType = watch("structure_type");
+	const selectedStructureTypes = watch("structure_types");
+	// Stable dependency (JSON, as a type name may contain a comma).
+	const selectedStructureTypesKey = JSON.stringify(selectedStructureTypes || []);
 	const selectedStructureIds = watch("structure_ids");
 	// Stable dependency for the component effect (watch can hand back a new array each render).
 	const selectedStructureIdsKey = (selectedStructureIds || []).join(",");
@@ -188,7 +190,7 @@ export default function IssuesForm() {
 			//  ONLY BASE DROPDOWNS
 			project_id_fk: d.project_id_fk || "",
 			contract_id_fk: d.contract_id_fk || "",
-			structure_type: d.structure_type || "",
+			structure_types: (d.issueStructureTypesList || []).map((t) => t.structure_type),
 			structure_ids: (d.issueStructuresList || []).map((s) => String(s.structure_id)),
 			component_keys: (d.issueComponentsList || []).map((c) => componentKey(c.structure_id, c.component)),
 			impacted_chainage_from: d.impacted_chainage_from ?? "",
@@ -356,8 +358,10 @@ export default function IssuesForm() {
 				if (req !== structureTypeReq.current) return;
 				const options = (data || []).map((t) => ({ value: t.structure_type, label: t.structure_type }));
 				setStructureTypeOptions(options);
-				const current = getValues("structure_type");
-				if (current && !options.some((o) => o.value === current)) setValue("structure_type", "");
+				const valid = new Set(options.map((o) => o.value));
+				const current = getValues("structure_types") || [];
+				const kept = current.filter((t) => valid.has(t));
+				if (kept.length !== current.length) setValue("structure_types", kept);
 			})
 			.catch((err) => console.error("Failed to load structure types:", err));
 	}, [selectedContract]);
@@ -370,7 +374,7 @@ export default function IssuesForm() {
 		}
 		postJson("/issue/ajax/getStructureListForIssue", {
 			contract_id_fk: selectedContract,
-			structure_type: selectedStructureType || "",
+			structure_types: JSON.parse(selectedStructureTypesKey),
 		})
 			.then((data) => {
 				if (req !== structureReq.current) return;
@@ -388,7 +392,7 @@ export default function IssuesForm() {
 				if (kept.length !== current.length) setValue("structure_ids", kept);
 			})
 			.catch((err) => console.error("Failed to load structures:", err));
-	}, [selectedContract, selectedStructureType]);
+	}, [selectedContract, selectedStructureTypesKey]);
 
 	useEffect(() => {
 		const req = ++componentReq.current;
@@ -558,7 +562,7 @@ export default function IssuesForm() {
 
 			formData.append("contract_id_fk", data.contract_id_fk || "");
 			formData.append("project_id_fk", data.project_id_fk || "");
-			formData.append("structure_type", data.structure_type || "");
+			formData.append("structure_types_json", JSON.stringify(data.structure_types || []));
 			formData.append("structure_ids_json", JSON.stringify(data.structure_ids || []));
 			formData.append("components_json", JSON.stringify((data.component_keys || []).map(parseComponentKey)));
 			formData.append("impacted_chainage_from", data.impacted_chainage_from ?? "");
@@ -811,18 +815,19 @@ export default function IssuesForm() {
 							<div className="form-field">
 								<label>Structure Type</label>
 								<Controller
-									name="structure_type"
+									name="structure_types"
 									control={control}
 									render={({ field }) => (
 										<Select
+											isMulti
+											closeMenuOnSelect={false}
 											options={structureTypeOptions}
 											classNamePrefix="react-select"
-											placeholder={selectedContract ? "Select value" : "Select Contract first"}
+											placeholder={selectedContract ? "Select value(s)" : "Select Contract first"}
 											isSearchable
-											isClearable
 											isDisabled={readOnly || !selectedContract}
-											value={structureTypeOptions.find((opt) => opt.value === field.value) || null}
-											onChange={(opt) => field.onChange(opt?.value || "")}
+											value={structureTypeOptions.filter((opt) => (field.value || []).includes(opt.value))}
+											onChange={(opts) => field.onChange((opts || []).map((o) => o.value))}
 										/>
 									)}
 								/>

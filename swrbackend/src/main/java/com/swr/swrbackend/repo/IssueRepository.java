@@ -1329,7 +1329,7 @@ public class IssueRepository implements IIssueRepo {
 		return objsList;
 	}
 
-	/** Structures for a contract, optionally narrowed to one structure type. Returns id + name (names repeat). */
+	/** Structures for a contract, optionally narrowed to the selected structure types. Returns id + name (names repeat). */
 	@Override
 	public List<Issue> getStructureListForIssue(Issue obj) throws Exception {
 		System.out.println("IssueRepository.getStructureListForIssue()");
@@ -1343,9 +1343,11 @@ public class IssueRepository implements IIssueRepo {
 					+ "where a.contract_id_fk = ? ";
 			List<Object> pValues = new java.util.ArrayList<>();
 			pValues.add(obj.getContract_id_fk());
-			if (!StringUtils.isEmpty(obj.getStructure_type())) {
-				qry = qry + "and s.structure_type_fk = ? ";
-				pValues.add(obj.getStructure_type());
+			List<String> types = cleanTypes(obj.getStructure_types());
+			if (!types.isEmpty()) {
+				qry = qry + "and s.structure_type_fk IN ("
+						+ String.join(",", java.util.Collections.nCopies(types.size(), "?")) + ") ";
+				pValues.addAll(types);
 			}
 			qry = qry + "order by s.structure, s.structure_id";
 			objsList = jdbcTemplate.query(qry, pValues.toArray(), new BeanPropertyRowMapper<Issue>(Issue.class));
@@ -1478,6 +1480,34 @@ public class IssueRepository implements IIssueRepo {
 		obj.setIssue_file_ids(ids);
 	}
 
+	/** Non-blank, trimmed, distinct structure types. */
+	private static List<String> cleanTypes(String[] types) {
+		List<String> out = new java.util.ArrayList<>();
+		if (types == null)
+			return out;
+		for (String t : types) {
+			if (t != null && !t.trim().isEmpty() && !out.contains(t.trim()))
+				out.add(t.trim());
+		}
+		return out;
+	}
+
+	private static java.util.Set<String> structureTypesOf(Issue obj) throws Exception {
+		String[] types = StringUtils.isEmpty(obj.getStructure_types_json()) ? new String[0]
+				: new com.fasterxml.jackson.databind.ObjectMapper().readValue(obj.getStructure_types_json(), String[].class);
+		return new java.util.HashSet<>(cleanTypes(types));
+	}
+
+	private static java.util.Set<String> savedStructureTypes(Issue issue) {
+		java.util.Set<String> out = new java.util.HashSet<>();
+		if (issue.getIssueStructureTypesList() != null) {
+			for (Issue t : issue.getIssueStructureTypesList()) {
+				out.addAll(cleanTypes(new String[] { t.getStructure_type() }));
+			}
+		}
+		return out;
+	}
+
 	/** Numeric structure ids only - anything else is dropped, so it never reaches the SQL. */
 	private static List<Integer> toStructureIds(String[] ids) {
 		List<Integer> out = new java.util.ArrayList<>();
@@ -1491,16 +1521,23 @@ public class IssueRepository implements IIssueRepo {
 	}
 
 	/**
-	 * Replaces the issue's selected structures/components (issue_structure /
-	 * issue_component) with what the form sent in structure_ids_json /
-	 * components_json. A component is kept only if its structure is among the
-	 * selected structures.
+	 * Replaces the issue's selected structure types/structures/components
+	 * (issue_structure_type / issue_structure / issue_component) with what the form
+	 * sent in structure_types_json / structure_ids_json / components_json. A
+	 * structure is kept only if its type is selected (when any type is), and a
+	 * component only if its structure is selected.
 	 */
 	private void saveIssueStructures(Issue obj, NamedParameterJdbcTemplate template) throws Exception {
 		com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+		List<String> structureTypes = new java.util.ArrayList<>(structureTypesOf(obj));
 		String[] ids = StringUtils.isEmpty(obj.getStructure_ids_json()) ? new String[0]
 				: mapper.readValue(obj.getStructure_ids_json(), String[].class);
 		List<Integer> structureIds = toStructureIds(ids);
+		if (!structureTypes.isEmpty() && !structureIds.isEmpty()) {
+			structureIds = template.queryForList(
+					"SELECT structure_id FROM structure WHERE structure_id IN (:ids) AND structure_type_fk IN (:types) ORDER BY structure_id",
+					new MapSqlParameterSource("ids", structureIds).addValue("types", structureTypes), Integer.class);
+		}
 
 		List<java.util.Map<String, String>> components = StringUtils.isEmpty(obj.getComponents_json())
 				? List.of()
@@ -1511,6 +1548,15 @@ public class IssueRepository implements IIssueRepo {
 		MapSqlParameterSource issueParam = new MapSqlParameterSource("issue_id", Integer.parseInt(obj.getIssue_id()));
 		template.update("DELETE FROM issue_component WHERE issue_id_fk = :issue_id", issueParam);
 		template.update("DELETE FROM issue_structure WHERE issue_id_fk = :issue_id", issueParam);
+		template.update("DELETE FROM issue_structure_type WHERE issue_id_fk = :issue_id", issueParam);
+
+		for (String structureType : structureTypes) {
+			template.update(
+					"INSERT INTO issue_structure_type (issue_id_fk, structure_type_fk, created_date) "
+							+ "VALUES (:issue_id, :structure_type, CURRENT_TIMESTAMP) ON CONFLICT DO NOTHING",
+					new MapSqlParameterSource("issue_id", Integer.parseInt(obj.getIssue_id()))
+							.addValue("structure_type", structureType));
+		}
 
 		for (Integer structureId : structureIds) {
 			template.update(
@@ -1573,7 +1619,6 @@ public class IssueRepository implements IIssueRepo {
 					            la_id,
 					            structure,
 					            component,
-					            structure_type,
 					            impacted_chainage_from,
 					            impacted_chainage_to
 					        )
@@ -1604,7 +1649,6 @@ public class IssueRepository implements IIssueRepo {
 					            :la_id,
 					            :structure,
 					            :component,
-					NULLIF(TRIM(:structure_type), ''),
 					CAST(NULLIF(TRIM(:impacted_chainage_from), '') AS NUMERIC),
 					CAST(NULLIF(TRIM(:impacted_chainage_to), '') AS NUMERIC)
 					        )
@@ -2839,7 +2883,6 @@ public class IssueRepository implements IIssueRepo {
 					    i.component,
 					    i.modified_by,
 					    TO_CHAR(i.modified_date,'DD-MM-YYYY') AS modified_date,
-					    i.structure_type,
 					    i.impacted_chainage_from,
 					    i.impacted_chainage_to
 					FROM issue i
@@ -2878,7 +2921,12 @@ public class IssueRepository implements IIssueRepo {
 					iObj.setIssueFilesList(objsList);
 				}
 
-				// ================= Selected Structures / Components =================
+				// ================= Selected Structure Types / Structures / Components =================
+
+				iObj.setIssueStructureTypesList(jdbcTemplate.query(
+						"SELECT structure_type_fk AS structure_type FROM issue_structure_type "
+								+ "WHERE issue_id_fk = ? ORDER BY structure_type_fk",
+						new Object[] { Integer.parseInt(obj.getIssue_id()) }, new BeanPropertyRowMapper<>(Issue.class)));
 
 				iObj.setIssueStructuresList(jdbcTemplate.query(
 						"SELECT ist.structure_id_fk AS structure_id, s.structure, s.structure_type_fk AS structure_type "
@@ -3013,7 +3061,6 @@ public class IssueRepository implements IIssueRepo {
 					    modified_date = CURRENT_TIMESTAMP,
 					    structure = :structure,
 					    component = :component,
-					    structure_type = NULLIF(TRIM(:structure_type), ''),
 					    impacted_chainage_from = CAST(NULLIF(TRIM(:impacted_chainage_from), '') AS NUMERIC),
 					    impacted_chainage_to = CAST(NULLIF(TRIM(:impacted_chainage_to), '') AS NUMERIC)
 					WHERE issue_id = CAST(:issue_id AS INTEGER)
@@ -3169,7 +3216,7 @@ public class IssueRepository implements IIssueRepo {
 					List<String> changedFields = new java.util.ArrayList<>();
 					if (changed(obj.getProject_id_fk(), issue.getProject_id_fk())) changedFields.add("Project");
 					if (changed(obj.getContract_id_fk(), issue.getContract_id_fk())) changedFields.add("Contract");
-					if (changed(obj.getStructure_type(), issue.getStructure_type())) changedFields.add("Structure Type");
+					if (!structureTypesOf(obj).equals(savedStructureTypes(issue))) changedFields.add("Structure Type");
 					if (!structureIdsOf(obj).equals(savedStructureIds(issue))) changedFields.add("Structure");
 					if (!componentsOf(obj).equals(savedComponents(issue))) changedFields.add("Component");
 					if (changed(obj.getCategory_fk(), issue.getCategory_fk())) changedFields.add("Issue Category");
