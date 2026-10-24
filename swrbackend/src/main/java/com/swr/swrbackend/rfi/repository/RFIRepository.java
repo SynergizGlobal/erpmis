@@ -14,7 +14,6 @@ import com.swr.swrbackend.rfi.constants.EnumRfiStatus;
 import com.swr.swrbackend.rfi.constants.RfiCategory;
 import com.swr.swrbackend.rfi.dto.ContractFilterDto;
 import com.swr.swrbackend.rfi.dto.ContractInfoProjection;
-import com.swr.swrbackend.rfi.dto.GetRfiDTO;
 import com.swr.swrbackend.rfi.dto.InspectionItemProjection;
 import com.swr.swrbackend.rfi.dto.InspectionSubCategoryProjection;
 import com.swr.swrbackend.rfi.dto.InspectionTypeProjection;
@@ -30,10 +29,11 @@ import com.swr.swrbackend.rfi.dto.RfiDetailsLogDTO;
 import com.swr.swrbackend.rfi.dto.RfiListDTO;
 import com.swr.swrbackend.rfi.dto.RfiListRfiCategoryBased;
 import com.swr.swrbackend.rfi.dto.RfiLogDTO;
-import com.swr.swrbackend.rfi.dto.RfiLogFetchDTO;
+import com.swr.swrbackend.rfi.dto.RfiMeasurementProjection;
 import com.swr.swrbackend.rfi.dto.RfiMenuPermissionProjection;
 import com.swr.swrbackend.rfi.dto.RfiReportDTO;
 import com.swr.swrbackend.rfi.dto.RfiStatusProjection;
+import com.swr.swrbackend.rfi.dto.RfiSummaryProjection;
 import com.swr.swrbackend.rfi.dto.StructureFilterDto;
 import com.swr.swrbackend.rfi.dto.StructureTypeFilterDto;
 import com.swr.swrbackend.rfi.dto.WorkInspectionDetailsDTO;
@@ -6480,10 +6480,13 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
  // Bulk RFI Submit for RFI Required = NO
 
     @Query(value = """
-        SELECT r.id
+                SELECT r.id
         FROM rfi_data r
+        JOIN rfi_inspection_details i
+            ON i.rfi_id_fk = r.id
         WHERE UPPER(TRIM(r.rfi_required)) = 'NO'
           AND r.status IN ('AE_INSP_PENDING', 'AE_INSP_ONGOING')
+          AND i.inspection_status IS NOT NULL
           AND EXISTS (
               SELECT 1
               FROM measurements m
@@ -6491,7 +6494,7 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
                 AND m.total_qty IS NOT NULL
           )
         ORDER BY r.id
-        LIMIT 20
+        LIMIT 30
         """, nativeQuery = true)
     List<Long> findNoRfiRequiredPendingIds();
     
@@ -6605,5 +6608,134 @@ List<RfiListRfiCategoryBased> findRfiCategoryBasedList(
 			List<Object[]> findQualityOrSafetyInspectionRepresentatives(
 			        @Param("contractId") String contractId
 			);
+			
+			
+			
+			// RFI EXPORT SUMMARY REPORT QUERIES...START....//
+			
+			
+			@Query(value = """
+			        SELECT r.id AS "id",
+			          COALESCE(r.rfi_id::text, r.id::text) AS "rfiNo",
+			          p.project_id::text AS "projectId", p.project_name AS "projectName",
+			          c.contract_id::text AS "contractId", c.contract_short_name AS "contractName",
+			          r.rfi_category::text AS "rfiCategory",
+			          TO_CHAR(r.date_of_submission, 'DD-MM-YYYY') AS "dateOfSubmission",
+			          TO_CHAR(r.contractor_submitted_on, 'DD-MM-YYYY') AS "dateOfInspection",
+			          COALESCE(activity_data.activity, '') AS "activityDetails",
+			          COALESCE(material_data.sub_category, '') AS "materials",
+			          COALESCE(s.structure_name, '') AS "structure",
+			          COALESCE(descs.description_details, r.rfi_description::text, '') AS "rfiDescription",
+			          COALESCE(r.chainage_from, s.from_chainage::text) AS "chainageFrom",
+			          COALESCE(r.chainage_to, s.to_chainage::text) AS "chainageTo",
+			          CASE WHEN UPPER(TRIM(r.rfi_required::text)) = 'NO' THEN r.created_by::text
+			               ELSE COALESCE(insp.inspected_by, r.created_by::text) END AS "inspectedBy",
+			          COALESCE(insp.verified_by, '') AS "verifiedBy",
+			          val.pm AS "validatedByPM", val.tl AS "validatedByTL",
+			          val.sse AS "validatedBySSE", val.axen AS "validatedByAXEN",
+			          val.dy_ce AS "validatedByDyCE"
+			        FROM rfi_data r
+			        LEFT JOIN structure s ON r.structure_id = s.structure_id
+			        LEFT JOIN contract c ON c.contract_id = r.contract_id
+			        LEFT JOIN project p ON c.project_id_fk = p.project_id
+			        LEFT JOIN LATERAL (
+			          SELECT STRING_AGG(DISTINCT pa.p6_activity_name, ', ' ORDER BY pa.p6_activity_name) AS activity
+			          FROM UNNEST(STRING_TO_ARRAY(REPLACE(COALESCE(r.activity::text, ''), ' ', ''), ',')) a(value)
+			          JOIN p6_activities pa ON pa.p6_activity_id::text = BTRIM(a.value)
+			        ) activity_data ON TRUE
+			        LEFT JOIN LATERAL (
+			          SELECT STRING_AGG(DISTINCT rd.rfi_description, ', ' ORDER BY rd.rfi_description) AS description_details
+			          FROM UNNEST(STRING_TO_ARRAY(COALESCE(r.rfi_description::text, ''), ',')) d(value)
+			          JOIN rfi_description rd ON rd.id::text = BTRIM(d.value)
+			        ) descs ON TRUE
+			        LEFT JOIN LATERAL (
+			          SELECT
+			            STRING_AGG(DISTINCT COALESCE(cu.user_name, i.submitted_by::text), ', ')
+			              FILTER (WHERE UPPER(TRIM(i.uploaded_by::text)) = 'CON') AS inspected_by,
+			            STRING_AGG(DISTINCT COALESCE(eu.user_name, i.submitted_by::text), ', ')
+			              FILTER (WHERE UPPER(TRIM(i.uploaded_by::text)) = 'ENGG') AS verified_by
+			          FROM rfi_inspection_details i
+			          LEFT JOIN "user" cu ON cu.user_id::text = i.submitted_by::text
+			            AND UPPER(TRIM(i.uploaded_by::text)) = 'CON'
+			          LEFT JOIN "user" eu ON eu.user_id::text = i.submitted_by::text
+			            AND UPPER(TRIM(i.uploaded_by::text)) = 'ENGG'
+			          WHERE i.rfi_id_fk = r.id
+			        ) insp ON TRUE
+			        LEFT JOIN LATERAL (
+			          SELECT
+			            MAX(rv.validated_by_user_name) FILTER (WHERE UPPER(TRIM(rv.validation_type)) = 'PM') AS pm,
+			            MAX(rv.validated_by_user_name) FILTER (WHERE UPPER(TRIM(rv.validation_type)) = 'TL') AS tl,
+			            MAX(rv.validated_by_user_name) FILTER (WHERE UPPER(TRIM(rv.validation_type)) = 'SSE') AS sse,
+			            MAX(rv.validated_by_user_name) FILTER (WHERE UPPER(TRIM(rv.validation_type)) = 'AXEN') AS axen,
+			            MAX(rv.validated_by_user_name) FILTER (WHERE UPPER(TRIM(rv.validation_type)) IN ('DY. CE','DY_CE')) AS dy_ce
+			          FROM rfi_validation rv
+			          WHERE rv.rfi_id_fk = r.id AND rv.is_validation_completed = TRUE
+			        ) val ON TRUE
+			        LEFT JOIN LATERAL (
+			          SELECT STRING_AGG(iscat.sub_category, ', ' ORDER BY iscat.insp_sub_category_id) AS sub_category
+			          FROM inspection_sub_category iscat
+			          WHERE iscat.insp_sub_category_id = ANY(
+			            STRING_TO_ARRAY(REPLACE(COALESCE(r.material, ''), ' ', ''), ',')::BIGINT[]
+			          )
+			        ) material_data ON TRUE
+			        WHERE COALESCE(r.is_deleted, FALSE) = FALSE
+			          AND (:projectId IS NULL OR r.project_id::text = :projectId)
+			          AND (:contractId IS NULL OR r.contract_id::text = :contractId)
+			          AND (:rfiCategory IS NULL OR UPPER(r.rfi_category::text) = UPPER(:rfiCategory))
+			        ORDER BY r.project_id, r.contract_id, r.date_of_submission, r.id
+			        """, nativeQuery = true)
+			    List<RfiSummaryProjection> findRfiSummaryReport(
+			        @Param("projectId") String projectId,
+			        @Param("contractId") String contractId,
+			        @Param("rfiCategory") String rfiCategory);
+
+			    @Query(value = """
+			        SELECT m.rfi_id_fk AS "rfiId", m.measurement_type AS "measurementType",
+			          m.length AS "length", m.breadth AS "breadth", m.height AS "height",
+			          m.no_of_items AS "noOfItems", m.weight AS "weight", m.units AS "units",
+			          m.total_qty AS "totalQty", m.activity_name AS "activityName"
+			        FROM measurements m
+			        WHERE m.rfi_id_fk IN (:rfiIds)
+			        ORDER BY m.rfi_id_fk, m.id
+			        """, nativeQuery = true)
+			    List<RfiMeasurementProjection> findSummaryMeasurements(@Param("rfiIds") List<Long> rfiIds);
+			    
+			    @Query(value = """
+			    	    SELECT DISTINCT p.project_id::text AS project_id, p.project_name AS project_name
+			    	    FROM rfi_data r
+			    	    INNER JOIN contract c ON c.contract_id = r.contract_id
+			    	    INNER JOIN project p ON p.project_id = c.project_id_fk
+			    	    WHERE COALESCE(r.is_deleted, FALSE) = FALSE
+			    	    ORDER BY p.project_name
+			    	    """, nativeQuery = true)
+			    	List<Object[]> findSummaryProjects();
+
+			    	@Query(value = """
+			    	    SELECT DISTINCT c.contract_id::text AS contract_id,
+			    	                    c.contract_short_name AS contract_name
+			    	    FROM contract c
+			    	    WHERE c.project_id_fk::text = :projectId
+			    	      AND EXISTS (SELECT 1 FROM rfi_data r
+			    	                  WHERE r.contract_id::text = c.contract_id::text
+			    	                    AND COALESCE(r.is_deleted, FALSE) = FALSE)
+			    	    ORDER BY c.contract_short_name
+			    	    """, nativeQuery = true)
+			    	List<Object[]> findSummaryContracts(@Param("projectId") String projectId);
+
+			    	@Query(value = """
+			    	    SELECT DISTINCT TRIM(r.rfi_category::text) AS rfi_category
+			    	    FROM rfi_data r
+			    	    INNER JOIN contract c ON c.contract_id = r.contract_id
+			    	    WHERE c.project_id_fk::text = :projectId
+			    	      AND r.contract_id::text = :contractId
+			    	      AND COALESCE(r.is_deleted, FALSE) = FALSE
+			    	      AND r.rfi_category IS NOT NULL
+			    	      AND TRIM(r.rfi_category::text) <> ''
+			    	    ORDER BY 1
+			    	    """, nativeQuery = true)
+			    	List<String> findSummaryCategories(
+			    	        @Param("projectId") String projectId,
+			    	        @Param("contractId") String contractId);
+			
  
 }

@@ -41,6 +41,7 @@ import TestCategory from "./components/Admin/ReferenceForms/ReferenceFormsList/T
 import InspectionItems from "./components/Admin/ReferenceForms/ReferenceFormsList/InspectionItems/InspectionItems";
 import LetterViewPage from "./components/UpdateForms/Dms/Correspondence/LetterViewPage";
 import DeleteActivities from "./components/Admin/DeleteActivities/DeleteActivities";
+import RFISummaryReport from "./components/Reports/RFISummaryReport/RFISummaryReport";
 import ActivitiesExportReport from "./components/Reports/ActivitiesExportReport/ActivitiesExportReport";
 import LandAcquisitionReport from "./components/Reports/LandAcquisitionReport/LandAcquisitionReport";
 import ContractReport from "./components/Reports/ContractReport/ContractReport";
@@ -644,6 +645,8 @@ function App() {
 							<Route path="stationComponents" element={<Components />} />
 							<Route path="formationActivity" element={<FormationActivity />} />
 							<Route path="utility-report" element={<UtilityReport />} />
+							<Route path="/reports/rfi-summary-report" element={<RFISummaryReport />} />
+
 
 							<Route path="/reports/insurance-contractual-letters" element={<InsuranceContractualLetters />} />
 							<Route path="/reports/BG-Contractual-Letters" element={<BGContractualLetters />} />
