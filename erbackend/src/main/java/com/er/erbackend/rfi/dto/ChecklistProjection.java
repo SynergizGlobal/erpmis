@@ -1,0 +1,10 @@
+package com.er.erbackend.rfi.dto;
+
+public interface ChecklistProjection {
+    Long getId();
+    Long getChecklistId();
+    String getEnclosername();
+    String getRfidescription();
+    String getAction();
+    String getChecklistDescription();
+}

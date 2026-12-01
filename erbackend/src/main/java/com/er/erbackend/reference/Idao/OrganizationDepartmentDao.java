@@ -1,0 +1,26 @@
+package com.er.erbackend.reference.Idao;
+
+import java.util.List;
+
+import com.er.erbackend.reference.model.TrainingType;
+
+public interface OrganizationDepartmentDao {
+
+    TrainingType getOrganizationDepartmentDetails(TrainingType obj) throws Exception;
+
+    TrainingType getDrawingTypeDetails(TrainingType obj) throws Exception;
+
+    TrainingType getApprovalAuthorityList(TrainingType obj) throws Exception;
+
+    TrainingType getDepartmentList(TrainingType obj) throws Exception;
+    
+    void saveOrganizationDepartment(TrainingType obj) throws Exception;
+    
+    List<TrainingType> getOrganizationDepartmentMappingList() throws Exception;
+    
+    int checkOrganizationDepartmentExists(TrainingType obj) throws Exception;
+    
+   public void updateOrganizationDepartmentMapping(TrainingType obj) throws Exception;
+    
+    public void deleteOrganizationDepartmentMapping(TrainingType obj) throws Exception;
+}
