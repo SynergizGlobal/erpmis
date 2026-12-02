@@ -241,6 +241,7 @@ import BridgeList from "./components/Formation/BridgeList";
 import FormationDashboard from "./components/Formation/FormationDashboard";
 import useIdleLogout from './hooks/useIdleLogout';
 import AddNewContractDocMain from "./components/UpdateForms/UploadBOQ/AddNewContractDoc/AddNewContractDocMain";
+import UploadBOQ from "./components/UpdateForms/UploadBOQ/UploadBOQ";
 
 /*import ProjectPerformance from "./components/Modules/ProjectPerformance";
 import TimelineSchedule from "./components/Modules/TimelineSchedule";
@@ -275,6 +276,7 @@ function App() {
 				<Routes>
 					<Route path="/login" element={<Login />} />
 					<Route path="/upload-boq/add" element={<AddNewContractDocMain />} />
+					<Route path="/upload-boq" element={<UploadBOQ />} />
 					<Route path="/forgot-password" element={<ForgotPassword />} />
 
 					<Route path="/" element={isAuthenticated ? <Navigate to="/home" /> : <Navigate to="/login" />} />
