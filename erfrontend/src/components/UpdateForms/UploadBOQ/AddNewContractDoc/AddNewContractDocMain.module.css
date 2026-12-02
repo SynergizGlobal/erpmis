@@ -1,0 +1,87 @@
+.container {
+	padding: 20px;
+	background-color: #f9f9f9;
+	border-radius: 8px;
+}
+
+.formSection {
+	padding: 20px;
+}
+
+.documentsTable {
+	min-width: 760px;
+}
+
+.fileUploadWrapper {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+
+.fileUploadLabel {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	padding: 8px 12px;
+	border-radius: 6px;
+	background-color: #0284c7;
+	color: var(--white);
+	cursor: pointer;
+	opacity: 1;
+	transition: all 0.2s ease-in-out;
+}
+
+.fileUploadLabel:hover {
+	background-color: #0369a1;
+	transform: scale(1.03);
+}
+
+.fileUploadInput {
+	display: none;
+}
+
+.selectedFile {
+	max-width: 260px;
+	margin: 6px 0 0;
+	overflow-wrap: anywhere;
+	color: var(--secondary-text);
+	font-size: 0.9rem;
+}
+
+.invalidInput {
+	border-bottom-color: var(--color-red) !important;
+}
+
+.invalidSelect :global(.react-select__control) {
+	border-bottom-color: var(--color-red) !important;
+}
+
+.emptyState {
+	padding: 28px 16px !important;
+	color: var(--secondary-text);
+	font-style: italic;
+}
+
+.formSection p:global(.red) {
+	margin: 5px 0 0;
+	font-size: 0.875rem;
+	font-weight: 400;
+}
+
+.tableValidationError {
+	margin: 8px 0 0;
+	color: var(--color-red);
+	font-size: 0.875rem;
+	text-align: left;
+}
+
+@media (max-width: 767px) {
+	.container {
+		padding: 10px;
+	}
+
+	.formSection {
+		padding: 15px 0;
+	}
+}
