@@ -6,8 +6,11 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
 
+import com.er.erbackend.DTO.BoqContractDocumentGroupResponseDTO;
 import com.er.erbackend.DTO.BoqContractDocumentResponseDTO;
 import com.er.erbackend.DTO.BoqContractDocumentUploadRequest;
 import com.er.erbackend.DTO.BoqDocumentDetailsDTO;
@@ -24,258 +28,291 @@ import com.er.erbackend.entity.BoqDocumentType;
 import com.er.erbackend.repo.BoqContractDocumentRepository;
 import com.er.erbackend.repo.BoqDocumentTypeRepository;
 
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+
 @Service
-public class BoqContractDocumentServiceImpl
-        implements BoqContractDocumentService {
+public class BoqContractDocumentServiceImpl implements BoqContractDocumentService {
 
-    @Autowired
-    BoqContractDocumentRepository boqContractDocumentRepository;
+	@Autowired
+	BoqContractDocumentRepository boqContractDocumentRepository;
 
-    @Autowired
-    BoqDocumentTypeRepository boqDocumentTypeRepository;
+	@Autowired
+	BoqDocumentTypeRepository boqDocumentTypeRepository;
 
-    @Value("${erpmis.upload.documents}")
-    private String documentUploadPath;
+	@Value("${erpmis.upload.documents}")
+	private String documentUploadPath;
 
+	// 1. Upload multiple documents
+	@Override
+	@Transactional(rollbackFor = Exception.class)
+	public List<BoqContractDocumentResponseDTO> uploadDocuments(BoqContractDocumentUploadRequest request,
+			MultipartHttpServletRequest multipartRequest) throws Exception {
 
-    // 1. Upload multiple documents
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public List<BoqContractDocumentResponseDTO> uploadDocuments(
-            BoqContractDocumentUploadRequest request,
-            MultipartHttpServletRequest multipartRequest) throws Exception {
+		if (request == null) {
+			throw new IllegalArgumentException("Upload request cannot be empty");
+		}
 
-        if (request == null) {
-            throw new IllegalArgumentException("Upload request cannot be empty");
-        }
+		if (request.getProjectId() == null || request.getProjectId().isBlank() || request.getContractId() == null
+				|| request.getContractId().isBlank()) {
+			throw new IllegalArgumentException("Project ID and Contract ID are required");
+		}
 
-        if (request.getProjectId() == null || request.getProjectId().isBlank()
-                || request.getContractId() == null || request.getContractId().isBlank()) {
-            throw new IllegalArgumentException("Project ID and Contract ID are required");
-        }
+		if (request.getDocuments() == null || request.getDocuments().isEmpty()) {
+			throw new IllegalArgumentException("Please select at least one document");
+		}
 
-        if (request.getDocuments() == null || request.getDocuments().isEmpty()) {
-            throw new IllegalArgumentException("Please select at least one document");
-        }
+		Path uploadDirectory = Paths.get(documentUploadPath).toAbsolutePath().normalize();
 
-        Path uploadDirectory = Paths.get(documentUploadPath)
-                .toAbsolutePath()
-                .normalize();
+		Files.createDirectories(uploadDirectory);
 
-        Files.createDirectories(uploadDirectory);
+		List<Path> uploadedPaths = new ArrayList<>();
 
-        List<Path> uploadedPaths = new ArrayList<>();
+		try {
 
-        try {
+			// Validate all document details before saving files
+			for (BoqDocumentDetailsDTO details : request.getDocuments()) {
 
-            // Validate all document details before saving files
-            for (BoqDocumentDetailsDTO details : request.getDocuments()) {
+				if (details.getDocumentTypeId() == null) {
+					throw new IllegalArgumentException("Document type is required");
+				}
 
-                if (details.getDocumentTypeId() == null) {
-                    throw new IllegalArgumentException("Document type is required");
-                }
+				if (details.getFileName() == null || details.getFileName().isBlank()) {
+					throw new IllegalArgumentException("File name is required");
+				}
 
-                if (details.getFileName() == null || details.getFileName().isBlank()) {
-                    throw new IllegalArgumentException("File name is required");
-                }
+				if (details.getFilePartName() == null || details.getFilePartName().isBlank()) {
+					throw new IllegalArgumentException("File part name is required");
+				}
 
-                if (details.getFilePartName() == null
-                        || details.getFilePartName().isBlank()) {
-                    throw new IllegalArgumentException("File part name is required");
-                }
+				if (boqDocumentTypeRepository.findById(details.getDocumentTypeId()).isEmpty()) {
+					throw new IllegalArgumentException("Invalid document type ID: " + details.getDocumentTypeId());
+				}
 
-                if (boqDocumentTypeRepository.findById(details.getDocumentTypeId())
-                        .isEmpty()) {
-                    throw new IllegalArgumentException(
-                            "Invalid document type ID: " + details.getDocumentTypeId());
-                }
+				MultipartFile file = multipartRequest.getFile(details.getFilePartName());
 
-                MultipartFile file = multipartRequest.getFile(
-                        details.getFilePartName());
+				if (file == null || file.isEmpty()) {
+					throw new IllegalArgumentException("File not found for: " + details.getFileName());
+				}
 
-                if (file == null || file.isEmpty()) {
-                    throw new IllegalArgumentException(
-                            "File not found for: " + details.getFileName());
-                }
+				if (file.getSize() > 20L * 1024 * 1024) {
+					throw new IllegalArgumentException("File size exceeds 20MB: " + details.getFileName());
+				}
+			}
 
-                if (file.getSize() > 20L * 1024 * 1024) {
-                    throw new IllegalArgumentException(
-                            "File size exceeds 20MB: " + details.getFileName());
-                }
-            }
+			List<BoqContractDocument> entities = new ArrayList<>();
 
-            List<BoqContractDocument> entities = new ArrayList<>();
+			// Save all physical files and prepare database entities
+			for (BoqDocumentDetailsDTO details : request.getDocuments()) {
 
-            // Save all physical files and prepare database entities
-            for (BoqDocumentDetailsDTO details : request.getDocuments()) {
+				MultipartFile file = multipartRequest.getFile(details.getFilePartName());
 
-                MultipartFile file = multipartRequest.getFile(
-                        details.getFilePartName());
+				String originalFileName = Paths
+						.get(file.getOriginalFilename() == null ? "document" : file.getOriginalFilename()).getFileName()
+						.toString();
 
-                String originalFileName = Paths.get(
-                        file.getOriginalFilename() == null
-                                ? "document"
-                                : file.getOriginalFilename())
-                        .getFileName().toString();
+				String extension = "";
 
-                String extension = "";
+				int dotIndex = originalFileName.lastIndexOf(".");
 
-                int dotIndex = originalFileName.lastIndexOf(".");
+				if (dotIndex > 0) {
+					extension = originalFileName.substring(dotIndex);
+				}
 
-                if (dotIndex > 0) {
-                    extension = originalFileName.substring(dotIndex);
-                }
+				String fileId = UUID.randomUUID().toString();
 
-                String fileId = UUID.randomUUID().toString();
+				String storedFileName = fileId + extension;
 
-                String storedFileName = fileId + extension;
+				Path destination = uploadDirectory.resolve(storedFileName).normalize();
 
-                Path destination = uploadDirectory.resolve(storedFileName)
-                        .normalize();
+				if (!destination.startsWith(uploadDirectory)) {
+					throw new IllegalArgumentException("Invalid file path");
+				}
 
-                if (!destination.startsWith(uploadDirectory)) {
-                    throw new IllegalArgumentException("Invalid file path");
-                }
+				Files.copy(file.getInputStream(), destination);
 
-                Files.copy(file.getInputStream(), destination);
+				uploadedPaths.add(destination);
 
-                uploadedPaths.add(destination);
+				BoqContractDocument entity = new BoqContractDocument();
 
-                BoqContractDocument entity = new BoqContractDocument();
+				entity.setFileId(fileId);
+				entity.setProjectId(request.getProjectId());
+				entity.setContractId(request.getContractId());
+				entity.setDocumentTypeId(details.getDocumentTypeId());
+				entity.setFileName(details.getFileName().trim());
+				entity.setFilePath(destination.toString());
+				entity.setFileSize(file.getSize());
+				entity.setContentType(file.getContentType());
+				entity.setUploadStatus("UPLOADED");
+				entity.setExtractionStatus("PENDING");
+				entity.setIsActive(true);
+				entity.setCreatedBy(request.getCreatedBy());
+				entity.setCreatedOn(LocalDateTime.now());
 
-                entity.setFileId(fileId);
-                entity.setProjectId(request.getProjectId());
-                entity.setContractId(request.getContractId());
-                entity.setDocumentTypeId(details.getDocumentTypeId());
-                entity.setFileName(details.getFileName().trim());
-                entity.setFilePath(destination.toString());
-                entity.setFileSize(file.getSize());
-                entity.setContentType(file.getContentType());
-                entity.setUploadStatus("UPLOADED");
-                entity.setExtractionStatus("PENDING");
-                entity.setIsActive(true);
-                entity.setCreatedBy(request.getCreatedBy());
-                entity.setCreatedOn(LocalDateTime.now());
+				entities.add(entity);
+			}
 
-                entities.add(entity);
-            }
+			// Save all metadata in database
+			List<BoqContractDocument> savedDocuments = boqContractDocumentRepository.saveAll(entities);
 
-            // Save all metadata in database
-            List<BoqContractDocument> savedDocuments =
-                    boqContractDocumentRepository.saveAll(entities);
+			List<BoqContractDocumentResponseDTO> responseList = new ArrayList<>();
 
-            List<BoqContractDocumentResponseDTO> responseList =
-                    new ArrayList<>();
+			for (BoqContractDocument document : savedDocuments) {
+				responseList.add(convertToDTO(document));
+			}
 
-            for (BoqContractDocument document : savedDocuments) {
-                responseList.add(convertToDTO(document));
-            }
+			return responseList;
 
-            return responseList;
+		} catch (Exception e) {
 
-        } catch (Exception e) {
+			// Remove physical files if upload or database operation fails
+			for (Path uploadedPath : uploadedPaths) {
+				try {
+					Files.deleteIfExists(uploadedPath);
+				} catch (IOException cleanupException) {
+					e.addSuppressed(cleanupException);
+				}
+			}
 
-            // Remove physical files if upload or database operation fails
-            for (Path uploadedPath : uploadedPaths) {
-                try {
-                    Files.deleteIfExists(uploadedPath);
-                } catch (IOException cleanupException) {
-                    e.addSuppressed(cleanupException);
-                }
-            }
+			throw e;
+		}
+	}
 
-            throw e;
-        }
-    }
+	// 2. Get documents by project and contract
+	@Override
+	public List<BoqContractDocumentResponseDTO> getDocumentsByProjectAndContract(String projectId, String contractId)
+			throws Exception {
 
+		List<BoqContractDocument> documents = boqContractDocumentRepository
+				.findByProjectIdAndContractIdAndIsActiveTrue(projectId, contractId);
 
-    // 2. Get documents by project and contract
-    @Override
-    public List<BoqContractDocumentResponseDTO> getDocumentsByProjectAndContract(
-            String projectId, String contractId) throws Exception {
+		List<BoqContractDocumentResponseDTO> responseList = new ArrayList<>();
 
-        List<BoqContractDocument> documents =
-                boqContractDocumentRepository
-                        .findByProjectIdAndContractIdAndIsActiveTrue(
-                                projectId, contractId);
+		for (BoqContractDocument document : documents) {
+			responseList.add(convertToDTO(document));
+		}
 
-        List<BoqContractDocumentResponseDTO> responseList =
-                new ArrayList<>();
+		return responseList;
+	}
 
-        for (BoqContractDocument document : documents) {
-            responseList.add(convertToDTO(document));
-        }
+	// 3. Get document by ID
+	@Override
+	public BoqContractDocumentResponseDTO getDocumentById(Long id) throws Exception {
 
-        return responseList;
-    }
+		BoqContractDocument document = boqContractDocumentRepository.findById(id)
+				.orElseThrow(() -> new RuntimeException("Document not found with ID: " + id));
 
+		return convertToDTO(document);
+	}
 
-    // 3. Get document by ID
-    @Override
-    public BoqContractDocumentResponseDTO getDocumentById(Long id)
-            throws Exception {
+	// 4. Soft delete document
+	@Override
+	@Transactional
+	public boolean deleteDocument(Long id) throws Exception {
 
-        BoqContractDocument document =
-                boqContractDocumentRepository.findById(id)
-                        .orElseThrow(() ->
-                                new RuntimeException("Document not found with ID: " + id));
+		BoqContractDocument document = boqContractDocumentRepository.findById(id)
+				.orElseThrow(() -> new RuntimeException("Document not found with ID: " + id));
 
-        return convertToDTO(document);
-    }
+		if (Boolean.FALSE.equals(document.getIsActive())) {
+			return false;
+		}
 
+		document.setIsActive(false);
+		document.setModifiedOn(LocalDateTime.now());
 
-    // 4. Soft delete document
-    @Override
-    @Transactional
-    public boolean deleteDocument(Long id) throws Exception {
+		boqContractDocumentRepository.save(document);
 
-        BoqContractDocument document =
-                boqContractDocumentRepository.findById(id)
-                        .orElseThrow(() ->
-                                new RuntimeException("Document not found with ID: " + id));
+		return true;
+	}
 
-        if (Boolean.FALSE.equals(document.getIsActive())) {
-            return false;
-        }
+	// 5. Convert Entity to Response DTO
+	private BoqContractDocumentResponseDTO convertToDTO(BoqContractDocument document) {
 
-        document.setIsActive(false);
-        document.setModifiedOn(LocalDateTime.now());
+		BoqContractDocumentResponseDTO dto = new BoqContractDocumentResponseDTO();
 
-        boqContractDocumentRepository.save(document);
+		dto.setId(document.getId());
+		dto.setFileId(document.getFileId());
+		dto.setProjectId(document.getProjectId());
+		dto.setContractId(document.getContractId());
+		dto.setDocumentTypeId(document.getDocumentTypeId());
+		dto.setFileName(document.getFileName());
+		dto.setFileSize(document.getFileSize());
+		dto.setContentType(document.getContentType());
+		dto.setUploadStatus(document.getUploadStatus());
+		dto.setExtractionStatus(document.getExtractionStatus());
+		dto.setCreatedOn(document.getCreatedOn());
+		dto.setCreatedBy(document.getCreatedBy());
 
-        return true;
-    }
+		BoqDocumentType documentType = boqDocumentTypeRepository.findById(document.getDocumentTypeId()).orElse(null);
 
+		if (documentType != null) {
+			dto.setDocumentTypeName(documentType.getTypeName());
+		}
 
-    // 5. Convert Entity to Response DTO
-    private BoqContractDocumentResponseDTO convertToDTO(
-            BoqContractDocument document) {
+		return dto;
+	}
 
-        BoqContractDocumentResponseDTO dto =
-                new BoqContractDocumentResponseDTO();
+	// 6. Get all active BOQ documents grouped by project and contract
+	@Override
+	public List<BoqContractDocumentGroupResponseDTO> getAllActiveDocumentsGrouped() throws Exception {
 
-        dto.setId(document.getId());
-        dto.setFileId(document.getFileId());
-        dto.setProjectId(document.getProjectId());
-        dto.setContractId(document.getContractId());
-        dto.setDocumentTypeId(document.getDocumentTypeId());
-        dto.setFileName(document.getFileName());
-        dto.setFileSize(document.getFileSize());
-        dto.setContentType(document.getContentType());
-        dto.setUploadStatus(document.getUploadStatus());
-        dto.setExtractionStatus(document.getExtractionStatus());
-        dto.setCreatedOn(document.getCreatedOn());
-        dto.setCreatedBy(document.getCreatedBy());
+		// Fetch all active BOQ documents
+		List<BoqContractDocument> documents = boqContractDocumentRepository.findByIsActiveTrueOrderByCreatedOnDesc();
 
-        BoqDocumentType documentType =
-                boqDocumentTypeRepository
-                        .findById(document.getDocumentTypeId())
-                        .orElse(null);
+		// Group documents by projectId and contractId
+		Map<String, List<BoqContractDocument>> groupedDocuments = documents.stream()
+				.collect(Collectors.groupingBy(document -> document.getProjectId() + "_" + document.getContractId(),
+						LinkedHashMap::new, Collectors.toList()));
 
-        if (documentType != null) {
-            dto.setDocumentTypeName(documentType.getTypeName());
-        }
+		List<BoqContractDocumentGroupResponseDTO> responseList = new ArrayList<>();
 
-        return dto;
-    }
+		// Prepare grouped response
+		for (List<BoqContractDocument> group : groupedDocuments.values()) {
+
+			BoqContractDocument firstDocument = group.get(0);
+
+			BoqContractDocumentGroupResponseDTO groupDTO = new BoqContractDocumentGroupResponseDTO();
+
+			groupDTO.setProjectId(firstDocument.getProjectId());
+			groupDTO.setContractId(firstDocument.getContractId());
+
+			List<BoqContractDocumentResponseDTO> documentDTOs = new ArrayList<>();
+
+			for (BoqContractDocument document : group) {
+				documentDTOs.add(convertToDTO(document));
+			}
+
+			groupDTO.setDocuments(documentDTOs);
+
+			responseList.add(groupDTO);
+		}
+
+		return responseList;
+	}
+
+	// View actual uploaded BOQ document
+	@Override
+	public Resource viewDocument(Long id) throws Exception {
+
+		BoqContractDocument document = boqContractDocumentRepository.findById(id)
+				.orElseThrow(() -> new RuntimeException("Document not found with ID: " + id));
+
+		// Check whether document is active
+		if (Boolean.FALSE.equals(document.getIsActive())) {
+			throw new RuntimeException("Document is inactive");
+		}
+
+		// Get the physical file path from database
+		Path filePath = Paths.get(document.getFilePath()).toAbsolutePath().normalize();
+
+		// Convert file path into Resource
+		Resource resource = new UrlResource(filePath.toUri());
+
+		// Check whether file exists and is readable
+		if (!resource.exists() || !resource.isReadable()) {
+			throw new RuntimeException("File not found or cannot be read: " + document.getFileName());
+		}
+
+		return resource;
+	}
 }

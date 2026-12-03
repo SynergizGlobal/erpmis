@@ -35,3 +35,9 @@ export const postMultipartApi = (endpoint, data) =>
       "Content-Type": undefined,
     },
   }).then((response) => response.data);
+
+  // GET file as Blob
+export const getFileApi = (endpoint) =>
+  api.get(endpoint, {
+    responseType: "blob",
+  }).then((response) => response.data);

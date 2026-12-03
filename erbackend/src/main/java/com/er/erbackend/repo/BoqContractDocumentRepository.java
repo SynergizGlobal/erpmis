@@ -13,5 +13,8 @@ public interface BoqContractDocumentRepository extends JpaRepository<BoqContract
 	boolean existsByContractIdAndFileId(String contractId, String fileId);
 
 	List<BoqContractDocument> findByProjectIdAndContractIdAndIsActiveTrue(String projectId, String contractId);
+	
+    // Get all active BOQ documents
+    List<BoqContractDocument> findByIsActiveTrueOrderByCreatedOnDesc();
 
 }

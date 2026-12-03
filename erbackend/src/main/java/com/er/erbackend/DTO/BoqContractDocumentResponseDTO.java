@@ -27,7 +27,7 @@ public class BoqContractDocumentResponseDTO {
 
 	private String uploadStatus;
 
-	private String ExtractionStatus;
+	private String extractionStatus;
 
 	private LocalDateTime createdOn;
 
@@ -130,11 +130,11 @@ public class BoqContractDocumentResponseDTO {
 	}
 
 	public String getExtractionStatus() {
-		return ExtractionStatus;
+		return extractionStatus;
 	}
 
 	public void setExtractionStatus(String extractionStatus) {
-		ExtractionStatus = extractionStatus;
+		extractionStatus = extractionStatus;
 	}
 
 }

@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import ReactPaginate from "react-paginate";
 import {
@@ -11,67 +11,101 @@ import {
 } from "lucide-react";
 import styles from "./UploadBOQ.module.css";
 import ContractListItem from "./ContractListItem";
+import { getApi, getFileApi } from "../../../api/apiService";
 
 const PAGE_SIZE_OPTIONS = [5, 10, 20];
 
-const BOQ_RECORDS = [
-  {
-    id: "GM-01",
-    projectName: "Godda – Mahagama",
-    contractName: "EPC of Godda Mahagama (GM-01)",
-    documents: [
-      { id: "GM-01-1", fileType: "Agreement BOQ", fileName: "Agreement BOQ.pdf" },
-      { id: "GM-01-2", fileType: "Schedule", fileName: "Schedule G.pdf" },
-      { id: "GM-01-3", fileType: "Variation", fileName: "Variation 1.pdf" },
-      { id: "GM-01-4", fileType: "Quantity Sheet", fileName: "Revised Quantity Sheet.pdf" },
-      { id: "GM-01-5", fileType: "Approved BOQ", fileName: "Approved BOQ Rev-02.pdf" },
-    ],
-  },
-  {
-    id: "PG-02",
-    projectName: "Pakur – Godda",
-    contractName: "Civil Works Package PG-02",
-    documents: [
-      { id: "PG-02-1", fileType: "Original BOQ", fileName: "Original BOQ.pdf" },
-      { id: "PG-02-2", fileType: "Price Schedule", fileName: "Price Schedule.pdf" },
-    ],
-  },
-  {
-    id: "SB-03",
-    projectName: "Sahibganj Bypass",
-    contractName: "Sahibganj Bypass Package SB-03",
-    documents: [],
-  },
-  {
-    id: "DF-04",
-    projectName: "Dumka Freight Corridor",
-    contractName: "Formation and Bridge Works DF-04",
-    documents: [
-      { id: "DF-04-1", fileType: "Tender BOQ", fileName: "Tender BOQ.pdf" },
-      { id: "DF-04-2", fileType: "Revised BOQ", fileName: "Revised BOQ R1.pdf" },
-      { id: "DF-04-3", fileType: "Abstract", fileName: "BOQ Abstract.pdf" },
-    ],
-  },
-  {
-    id: "MC-05",
-    projectName: "Malda Corridor",
-    contractName: "Track Linking Package MC-05",
-    documents: [
-      { id: "MC-05-1", fileType: "Approved BOQ", fileName: "Approved Track BOQ.pdf" },
-    ],
-  },
-  {
-    id: "BY-06",
-    projectName: "Bhagalpur Yard",
-    contractName: "Yard Remodelling Works BY-06",
-    documents: [
-      { id: "BY-06-1", fileType: "Main BOQ", fileName: "Main BOQ.pdf" },
-      { id: "BY-06-2", fileType: "Electrical BOQ", fileName: "Electrical BOQ.pdf" },
-      { id: "BY-06-3", fileType: "Signalling BOQ", fileName: "Signalling BOQ.pdf" },
-      { id: "BY-06-4", fileType: "Variation", fileName: "Variation BOQ.pdf" },
-    ],
-  },
-];
+// const BOQ_RECORDS = [
+//   {
+//     id: "GM-01",
+//     projectName: "Godda – Mahagama",
+//     contractName: "EPC of Godda Mahagama (GM-01)",
+//     documents: [
+//       { id: "GM-01-1", fileType: "Agreement BOQ", fileName: "Agreement BOQ.pdf" },
+//       { id: "GM-01-2", fileType: "Schedule", fileName: "Schedule G.pdf" },
+//       { id: "GM-01-3", fileType: "Variation", fileName: "Variation 1.pdf" },
+//       { id: "GM-01-4", fileType: "Quantity Sheet", fileName: "Revised Quantity Sheet.pdf" },
+//       { id: "GM-01-5", fileType: "Approved BOQ", fileName: "Approved BOQ Rev-02.pdf" },
+//     ],
+//   },
+//   {
+//     id: "PG-02",
+//     projectName: "Pakur – Godda",
+//     contractName: "Civil Works Package PG-02",
+//     documents: [
+//       { id: "PG-02-1", fileType: "Original BOQ", fileName: "Original BOQ.pdf" },
+//       { id: "PG-02-2", fileType: "Price Schedule", fileName: "Price Schedule.pdf" },
+//     ],
+//   },
+//   {
+//     id: "SB-03",
+//     projectName: "Sahibganj Bypass",
+//     contractName: "Sahibganj Bypass Package SB-03",
+//     documents: [],
+//   },
+//   {
+//     id: "DF-04",
+//     projectName: "Dumka Freight Corridor",
+//     contractName: "Formation and Bridge Works DF-04",
+//     documents: [
+//       { id: "DF-04-1", fileType: "Tender BOQ", fileName: "Tender BOQ.pdf" },
+//       { id: "DF-04-2", fileType: "Revised BOQ", fileName: "Revised BOQ R1.pdf" },
+//       { id: "DF-04-3", fileType: "Abstract", fileName: "BOQ Abstract.pdf" },
+//     ],
+//   },
+//   {
+//     id: "MC-05",
+//     projectName: "Malda Corridor",
+//     contractName: "Track Linking Package MC-05",
+//     documents: [
+//       { id: "MC-05-1", fileType: "Approved BOQ", fileName: "Approved Track BOQ.pdf" },
+//     ],
+//   },
+//   {
+//     id: "BY-06",
+//     projectName: "Bhagalpur Yard",
+//     contractName: "Yard Remodelling Works BY-06",
+//     documents: [
+//       { id: "BY-06-1", fileType: "Main BOQ", fileName: "Main BOQ.pdf" },
+//       { id: "BY-06-2", fileType: "Electrical BOQ", fileName: "Electrical BOQ.pdf" },
+//       { id: "BY-06-3", fileType: "Signalling BOQ", fileName: "Signalling BOQ.pdf" },
+//       { id: "BY-06-4", fileType: "Variation", fileName: "Variation BOQ.pdf" },
+//     ],
+//   },
+// ];
+
+const handleViewDocument = async (documentId) => {
+  // Open a blank tab immediately to avoid popup blocking
+  const newWindow = window.open("about:blank", "_blank");
+
+  try {
+    const blob = await getFileApi(
+      `/api/boq-contract-documents/${documentId}/view`
+    );
+
+    const fileURL = window.URL.createObjectURL(blob);
+
+    if (newWindow) {
+      newWindow.location.href = fileURL;
+    } else {
+      window.open(fileURL, "_blank");
+    }
+
+    // Release the temporary URL later
+    setTimeout(() => {
+      window.URL.revokeObjectURL(fileURL);
+    }, 60000);
+
+  } catch (error) {
+    console.error("Error viewing BOQ document:", error);
+
+    if (newWindow) {
+      newWindow.close();
+    }
+
+    alert("Unable to open the document.");
+  }
+};
 
 const ExpandedDocumentsRow = ({ contract }) => (
   <tr className={styles.expandedRow}>
@@ -107,8 +141,8 @@ const ExpandedDocumentsRow = ({ contract }) => (
                 <button
                   type="button"
                   className={styles.fileAction}
-                  disabled
-                  title="File viewing will be enabled with API integration"
+                  onClick={() => handleViewDocument(document.id)}
+                  title={`View ${document.fileName}`}
                   aria-label={`View ${document.fileName}`}
                 >
                   <Eye size={16} aria-hidden="true" />
@@ -140,9 +174,48 @@ const UploadBOQ = () => {
   const [currentPage, setCurrentPage] = useState(0);
   const [itemsPerPage, setItemsPerPage] = useState(5);
 
+  const [boqData, setBoqData] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  const fetchBoqDocuments = async () => {
+    try {
+      setLoading(true);
+
+      const response = await getApi(
+        "/api/boq-contract-documents/list"
+      );
+
+      // Use response.data if getApi returns Axios response
+      setBoqData(response || []);
+
+    } catch (error) {
+      console.error("Error fetching BOQ documents:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchBoqDocuments();
+  }, []);
+
+  const boqRecords = boqData.map((record) => ({
+    id: `${record.projectId}-${record.contractId}`,
+    projectName: record.projectId,
+    contractName: record.contractId,
+    documents: record.documents.map((document) => ({
+      id: document.id,
+      fileType: document.documentTypeName,
+      fileName: document.fileName,
+      fileId: document.fileId,
+      contentType: document.contentType,
+      uploadStatus: document.uploadStatus,
+    })),
+  }));
+
   const normalizedSearch = searchQuery.trim().toLowerCase();
   const filteredRecords = normalizedSearch
-    ? BOQ_RECORDS.filter((record) =>
+    ? boqRecords.filter((record) =>
       [
         record.projectName,
         record.contractName,
@@ -151,9 +224,11 @@ const UploadBOQ = () => {
           document.fileType,
           document.fileName,
         ]),
-      ].some((value) => value.toLowerCase().includes(normalizedSearch)),
+      ].some((value) =>
+        String(value || "").toLowerCase().includes(normalizedSearch)
+      )
     )
-    : BOQ_RECORDS;
+    : boqRecords;
 
   const totalRecords = filteredRecords.length;
   const totalPages = Math.ceil(totalRecords / itemsPerPage);
@@ -243,7 +318,11 @@ const UploadBOQ = () => {
               </tr>
             </thead>
             <tbody>
-              {visibleRecords.length > 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan="4">Loading BOQ documents...</td>
+                </tr>
+              ) : visibleRecords.length > 0 ? (
                 visibleRecords.map((contract) => {
                   const isExpanded = expandedContractId === contract.id;
 
@@ -281,7 +360,7 @@ const UploadBOQ = () => {
                           className={styles.clearSearchButton}
                           onClick={() => {
                             setSearchQuery("");
-                            setCurrentPage(1);
+                            setCurrentPage(0);
                             setExpandedContractId(null);
                           }}
                         >

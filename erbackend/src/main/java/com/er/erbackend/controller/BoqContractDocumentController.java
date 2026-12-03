@@ -12,6 +12,9 @@ import com.er.erbackend.DTO.BoqContractDocumentResponseDTO;
 import com.er.erbackend.DTO.BoqContractDocumentUploadRequest;
 import com.er.erbackend.service.BoqContractDocumentService;
 
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+
 @RestController
 @RequestMapping("/api/boq-contract-documents")
 public class BoqContractDocumentController {
@@ -87,6 +90,46 @@ public class BoqContractDocumentController {
 		} catch (Exception e) {
 
 			return ResponseEntity.internalServerError().body(e.getMessage());
+		}
+	}
+
+	// Get all active BOQ documents grouped by project and contract
+	@GetMapping("/list")
+	public ResponseEntity<?> getAllActiveDocumentsGrouped() {
+
+		try {
+
+			return ResponseEntity.ok(boqContractDocumentService.getAllActiveDocumentsGrouped());
+
+		} catch (Exception e) {
+
+			return ResponseEntity.internalServerError().body("Failed to fetch BOQ documents: " + e.getMessage());
+		}
+	}
+
+	// View actual uploaded BOQ document
+	
+	@GetMapping("/{id}/view")
+	public ResponseEntity<Resource> viewDocument(@PathVariable Long id) {
+		try {
+
+			BoqContractDocumentResponseDTO document = boqContractDocumentService.getDocumentById(id);
+
+			Resource resource = boqContractDocumentService.viewDocument(id);
+
+			String contentType = document.getContentType();
+
+			// Default to PDF if content type is missing or invalid
+			if (contentType == null || contentType.isBlank() || contentType.equalsIgnoreCase("multipart/form-data")) {
+				contentType = MediaType.APPLICATION_PDF_VALUE;
+			}
+
+			return ResponseEntity.ok().contentType(MediaType.parseMediaType(contentType))
+					.header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + document.getFileName() + "\"")
+					.body(resource);
+
+		} catch (Exception e) {
+			return ResponseEntity.internalServerError().build();
 		}
 	}
 }
