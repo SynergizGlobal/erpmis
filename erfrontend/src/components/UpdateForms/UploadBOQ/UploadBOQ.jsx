@@ -1,4 +1,5 @@
 import { Fragment, useState, useEffect } from "react";
+import BOQReviewModal from "./BOQReviewModal";
 import { useNavigate } from "react-router-dom";
 import ReactPaginate from "react-paginate";
 import {
@@ -107,7 +108,7 @@ const handleViewDocument = async (documentId) => {
   }
 };
 
-const ExpandedDocumentsRow = ({ contract }) => (
+const ExpandedDocumentsRow = ({ contract, onView }) => (
   <tr className={styles.expandedRow}>
     <td colSpan="4">
       <div
@@ -141,8 +142,8 @@ const ExpandedDocumentsRow = ({ contract }) => (
                 <button
                   type="button"
                   className={styles.fileAction}
-                  onClick={() => handleViewDocument(document.id)}
-                  title={`View ${document.fileName}`}
+                  onClick={() => onView(document, contract)}
+                  title={`Review ${document.fileName}`}
                   aria-label={`View ${document.fileName}`}
                 >
                   <Eye size={16} aria-hidden="true" />
@@ -176,6 +177,8 @@ const UploadBOQ = () => {
 
   const [boqData, setBoqData] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [reviewSelection, setReviewSelection] = useState(null);
+
 
   const fetchBoqDocuments = async () => {
     try {
@@ -334,7 +337,15 @@ const UploadBOQ = () => {
                         onToggle={toggleFiles}
                       />
                       {isExpanded ? (
-                        <ExpandedDocumentsRow contract={contract} />
+                        <ExpandedDocumentsRow
+                          contract={contract}
+                          onView={(document, selectedContract) =>
+                            setReviewSelection({
+                              document,
+                              contract: selectedContract,
+                            })
+                          }
+                        />
                       ) : null}
                     </Fragment>
                   );
@@ -406,6 +417,13 @@ const UploadBOQ = () => {
           </div>
         ) : null}
       </div>
+      {reviewSelection ? (
+        <BOQReviewModal
+          document={reviewSelection.document}
+          contract={reviewSelection.contract}
+          onClose={() => setReviewSelection(null)}
+        />
+      ) : null}
     </div>
   );
 };
