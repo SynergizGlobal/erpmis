@@ -275,7 +275,7 @@ function App() {
 			<QueryClientProvider client={queryClient}>
 				<Routes>
 					<Route path="/login" element={<Login />} />
-					<Route path="/upload-boq/add" element={<AddNewContractDocMain />} />
+					<Route path="/upload-boq/add" element={<AddNewContractDocMain createdBy="Admin"/>} />
 					<Route path="/upload-boq" element={<UploadBOQ />} />
 					<Route path="/forgot-password" element={<ForgotPassword />} />
 

@@ -6,6 +6,12 @@ import { MdOutlineDeleteSweep } from "react-icons/md";
 import { RiAttachment2 } from "react-icons/ri";
 import Select from "react-select";
 import styles from "./AddNewContractDocMain.module.css";
+import { useEffect, useState } from "react";
+import { getApi, postMultipartApi } from "../../../../api/apiService";
+
+
+
+
 
 const PROJECT_OPTIONS = [
   { value: "northeast", label: "North East" },
@@ -182,13 +188,112 @@ const DocumentRow = ({
   );
 };
 
-const AddNewContractDocMain = ({ fileTypeOptions = [], onSubmit = noop }) => {
+const AddNewContractDocMain = ({ createdBy, onSubmit = noop }) => {
 
+  const uploadDocuments = async (formData) => {
+    try {
+
+      const payload = {
+        projectId: formData.project,
+        contractId: formData.contract,
+        createdBy: createdBy,
+        documents: [],
+      };
+
+      const multipartData = new FormData();
+
+      // Prepare document metadata and attach files
+      formData.documentsTable.forEach((document, index) => {
+
+        const file = document.contractDocumentFiles?.[0];
+
+        const filePartName = `file${index}`;
+
+        payload.documents.push({
+          documentTypeId: Number(document.contract_file_types),
+          fileName: document.contractDocumentNames.trim(),
+          filePartName: filePartName,
+        });
+
+        multipartData.append(filePartName, file);
+
+      });
+
+      // Append JSON metadata
+      multipartData.append(
+        "metadata",
+        new Blob(
+          [JSON.stringify(payload)],
+          { type: "application/json" }
+        )
+      );
+
+      // Call Spring Boot API
+      const response = await postMultipartApi(
+        "/api/boq-contract-documents/upload",
+        multipartData
+      );
+
+      console.log("Upload response:", response);
+
+      alert("Documents uploaded successfully!");
+
+      // Reset form after successful upload
+      reset({
+        project: "",
+        contract: "",
+        documentsTable: [],
+      });
+
+      // Optional parent callback
+      onSubmit(response);
+
+    } catch (error) {
+
+      console.error("Document upload error:", error);
+
+      const errorMessage =
+        error.response?.data ||
+        error.message ||
+        "Something went wrong while uploading documents";
+
+      alert(
+        typeof errorMessage === "string"
+          ? errorMessage
+          : "Document upload failed"
+      );
+    }
+  };
+
+  // Declare state here
+  const [fileTypeOptions, setFileTypeOptions] = useState([]);
+
+  // API call here
+  useEffect(() => {
+    const fetchDocumentTypes = async () => {
+      try {
+        const data = await getApi("/api/boq/document-types");
+
+        setFileTypeOptions(
+          data.map((item) => ({
+            label: item.typeName,
+            value: String(item.id),
+          }))
+        );
+
+      } catch (error) {
+        console.error("Error fetching document types:", error);
+      }
+    };
+
+    fetchDocumentTypes();
+  }, []);
   const {
     control,
     formState: { errors, isSubmitting },
     handleSubmit,
     register,
+    reset,
   } = useForm({
     resolver: zodResolver(contractDocumentSchema),
     defaultValues: {
@@ -222,7 +327,7 @@ const AddNewContractDocMain = ({ fileTypeOptions = [], onSubmit = noop }) => {
 
   return (
     <div className={`contractForm ${styles.container}`}>
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
+      <form onSubmit={handleSubmit(uploadDocuments)} noValidate>
         <div className="card">
           <div className="formHeading">
             <h2 className="center-align ps-relative">

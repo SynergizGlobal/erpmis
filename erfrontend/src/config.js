@@ -8,7 +8,7 @@ const getApiUrl = () => {
   if (process.env.NODE_ENV === "production") {
     return "http://20.193.168.130:8445/erpmis";
   } else {
-    return "http://localhost:8080";
+    return "http://localhost:8445";
   }
 };
 
