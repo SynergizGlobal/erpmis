@@ -4,6 +4,7 @@ import styles from "./WorkRFI.module.css";
 import { API_BASE_URL } from "../../config";
 import api from "../../api/axiosInstance";
 import { getRfiContext, clearRfiContext } from "../Formation/services/rfiContextStore";
+import BillItemSelector from "./BillItemSelector";
 
 function norm(s) {
     return (s || "").toString().trim().toLowerCase();
@@ -3039,66 +3040,29 @@ export default function WorkRFI() {
                     </section>
 
                     <section className={styles.sectionBlock}>
-                        <div
-                            style={{
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                flexWrap: "wrap",
-                                gap: "32px",
-                                marginBottom: "20px",
-                            }}
-                        >
-                            <div className={styles.toggleField} style={{ width: "auto", marginBottom: 0 }}>
-                                <label className={styles.toggleLabel}>RFI Required <Required /></label>
-                                <div className={styles.toggleGroup}>
-                                    <label className={styles.radioOption}>
-                                        <input
-                                            type="radio"
-                                            name="rfiRequired"
-                                            checked={form.rfiRequired === "Yes"}
-                                            onChange={() => handleChange("rfiRequired", "Yes")}
-                                            disabled={isEditMode}
-                                        />
-                                        Yes
-                                    </label>
-                                    <label className={styles.radioOption}>
-                                        <input
-                                            type="radio"
-                                            name="rfiRequired"
-                                            checked={form.rfiRequired === "No"}
-                                            onChange={() => handleChange("rfiRequired", "No")}
-                                            disabled={isEditMode}
-                                        />
-                                        No
-                                    </label>
-                                </div>
-                            </div>
-
-                            <div className={styles.toggleField} style={{ width: "auto", marginBottom: 0 }}>
-                                <label className={styles.toggleLabel}>Bill Item <Required /></label>
-                                <div className={styles.toggleGroup}>
-                                    <label className={styles.radioOption}>
-                                        <input
-                                            type="radio"
-                                            name="boqItemRequired"
-                                            checked={form.boqItemRequired === "Yes"}
-                                            onChange={() => handleChange("boqItemRequired", "Yes")}
-                                            disabled={isEditMode}
-                                        />
-                                        Yes
-                                    </label>
-                                    <label className={styles.radioOption}>
-                                        <input
-                                            type="radio"
-                                            name="boqItemRequired"
-                                            checked={form.boqItemRequired === "No"}
-                                            onChange={() => handleChange("boqItemRequired", "No")}
-                                            disabled={isEditMode}
-                                        />
-                                        No
-                                    </label>
-                                </div>
+                        <div className={styles.toggleField}>
+                            <label className={styles.toggleLabel}>RFI Required <Required /></label>
+                            <div className={styles.toggleGroup}>
+                                <label className={styles.radioOption}>
+                                    <input
+                                        type="radio"
+                                        name="rfiRequired"
+                                        checked={form.rfiRequired === "Yes"}
+                                        onChange={() => handleChange("rfiRequired", "Yes")}
+                                        disabled={isEditMode}
+                                    />
+                                    Yes
+                                </label>
+                                <label className={styles.radioOption}>
+                                    <input
+                                        type="radio"
+                                        name="rfiRequired"
+                                        checked={form.rfiRequired === "No"}
+                                        onChange={() => handleChange("rfiRequired", "No")}
+                                        disabled={isEditMode}
+                                    />
+                                    No
+                                </label>
                             </div>
                         </div>
 
@@ -3217,6 +3181,38 @@ export default function WorkRFI() {
                                 rows={3}
                             />
                         </div>
+                    </section>
+
+                    <section className={styles.sectionBlock}>
+                        <div className={styles.billItemToggle}>
+                            <label className={styles.toggleLabel}>Bill Item <Required /></label>
+                            <div className={styles.toggleGroup}>
+                                <label className={styles.radioOption}>
+                                    <input
+                                        type="radio"
+                                        name="boqItemRequired"
+                                        checked={form.boqItemRequired === "Yes"}
+                                        onChange={() => handleChange("boqItemRequired", "Yes")}
+                                        disabled={isEditMode}
+                                    />
+                                    Yes
+                                </label>
+                                <label className={styles.radioOption}>
+                                    <input
+                                        type="radio"
+                                        name="boqItemRequired"
+                                        checked={form.boqItemRequired === "No"}
+                                        onChange={() => handleChange("boqItemRequired", "No")}
+                                        disabled={isEditMode}
+                                    />
+                                    No
+                                </label>
+                            </div>
+                        </div>
+
+                        {form.boqItemRequired === "Yes" && (
+                            <BillItemSelector disabled={isEditMode || isViewMode} />
+                        )}
                     </section>
 
                     <section className={styles.sectionBlock}>
