@@ -1,6 +1,5 @@
 package com.er.erbackend.DTO;
 
-/** One row in FormationStructureDTO.parts - mirrors Python's parts.append(dict(el=el, comp=cp, pct=ev)). */
 public class PartRow {
     public String el;
     public String comp;

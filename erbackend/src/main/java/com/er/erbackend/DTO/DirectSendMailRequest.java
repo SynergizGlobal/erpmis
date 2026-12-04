@@ -36,10 +36,14 @@ public class DirectSendMailRequest {
     private Long parentMailId;
     private Long threadId;
 
+    private String senderUserId;
+    private String senderUserName;
+
     private String contractId;
     private String fromContractId;
     private String toContractId;
     private String contractShortName;
     private String contractName;
     private String departmentFk;
+    private String projectId;
 }

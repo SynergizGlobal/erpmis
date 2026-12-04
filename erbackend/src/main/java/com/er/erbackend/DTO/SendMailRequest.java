@@ -38,20 +38,17 @@ public class SendMailRequest {
 
     private List<String> tags = new ArrayList<>();
 
-    /**
-     * Documents selected from Document Repository.
-     */
+
     private List<Long> repositoryDocumentIds = new ArrayList<>();
 
-    /**
-     * Documents selected using Link Document.
-     */
+
     private List<Long> linkedDocumentIds = new ArrayList<>();
-    
+
     private Long parentMailId;
 
     private MailAction action = MailAction.NORMAL;
-    
+
     private String correspondenceLetterNo;
+    private String projectId;
 }
 

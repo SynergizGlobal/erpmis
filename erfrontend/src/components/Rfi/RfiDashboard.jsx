@@ -48,7 +48,7 @@ export default function RfiDashboard() {
 
             <div className={styles.headerRow}>
                 <div>
-                    <div className={styles.eyebrow}>EASTERN RAILWAY — PMIS</div>
+                    <div className={styles.eyebrow}>SOUTH WESTERN RAILWAY — PMIS</div>
                     <h1 className={styles.title}>RFI Management Dashboard</h1>
                 </div>
                 <div className={styles.totalBadge}>

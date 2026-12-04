@@ -11,6 +11,13 @@ public interface RfiLogDTO {
     String getRfiCategory();
 
     String getStructure();
+    
+    String getComponent();
+    
+    String getDateOfInspection();
+    String getDateOfSubmission();
+    
+    String getElement();
 
     String getRfiDescription();
 

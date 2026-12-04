@@ -775,7 +775,7 @@ public class LandAquisitionRepository implements ILandAquisitionRepo{
 	                + ":width_to_be_acquired, "                                   // varchar — no cast
 	                + ":width_acquired, "                                         
 	                + "CAST(NULLIF(:final_handover_date, '') AS DATE), "
-	                + "CAST(NULLIF(:issue_id, '') AS INTEGER), "
+	                + "NULLIF(:issue_id, ''), "
 	                + ":type_of_land, :land_category, "
 	                + ":remarks, :issues, :created_by_user_id_fk, CURRENT_TIMESTAMP)";
 
@@ -2057,7 +2057,7 @@ private static final String UPLOAD_IDENT_INSERT = "INSERT INTO la_land_identific
         + "CAST(NULLIF(:area_of_plot, '') AS REAL), CAST(NULLIF(:area_to_be_acquired, '') AS REAL), "
         + "CAST(NULLIF(:area_acquired, '') AS REAL), :length_to_be_acquired, :length_acquired, "
         + ":width_to_be_acquired, :width_acquired, :row_width, "
-        + "CAST(NULLIF(:final_handover_date, '') AS DATE), CAST(NULLIF(:issue_id, '') AS INTEGER), "
+        + "CAST(NULLIF(:final_handover_date, '') AS DATE), NULLIF(:issue_id, ''), "
         + ":type_of_land, :category, :created_by_user_id_fk, CURRENT_TIMESTAMP)";
 
 private static final String UPLOAD_IDENT_UPDATE = "UPDATE la_land_identification SET "
@@ -2073,7 +2073,7 @@ private static final String UPLOAD_IDENT_UPDATE = "UPDATE la_land_identification
         + "width_to_be_acquired=:width_to_be_acquired, width_acquired=:width_acquired, "
         + "row_width=:row_width, "
         + "final_handover_date=CAST(NULLIF(:final_handover_date, '') AS DATE), "
-        + "issue_id=CAST(NULLIF(:issue_id, '') AS INTEGER), "
+        + "issue_id = COALESCE(NULLIF(:issue_id, ''), issue_id), "
         + "land_category=COALESCE(CAST(:category AS VARCHAR), land_category), "
         + "modified_by=:created_by_user_id_fk, modified_date=CURRENT_TIMESTAMP "
         + "WHERE la_id=:la_id";

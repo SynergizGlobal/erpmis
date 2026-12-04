@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -41,6 +42,11 @@ import com.er.erbackend.common.CommonMethods;
 import com.er.erbackend.common.DBConnectionHandler;
 import com.er.erbackend.common.DateParser;
 import com.er.erbackend.common.FileUploads;
+import com.er.erbackend.rfi.dto.ActivityOptionResponseDTO;
+import com.er.erbackend.rfi.dto.BulkActivityRequestDTO;
+import com.er.erbackend.rfi.dto.ComponentDTO;
+import com.er.erbackend.rfi.dto.ComponentElementSelectionDTO;
+import com.er.erbackend.rfi.dto.ElementDTO;
 
 @Repository
 public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
@@ -508,7 +514,12 @@ public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
 					+ "component as strip_chart_component "
 					+ "from p6_activities a "
 					+ "left join structure s on s.structure_id = a.structure_id_fk "
-					+ "where component_id is not null and (component_details != 'OBC' or component_details is null) and component_id <> ''  and a.contract_id_fk = ? and structure_type_fk = ?   and structure_id = ? and component = ?";
+					+ "where component_id is not null and (component_details != 'OBC' or component_details is null) and component_id <> ''  and a.contract_id_fk = ? and structure_type_fk = ?   and structure_id = ? ";
+			
+			
+			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_component())) {
+				qry = qry + " and component = ?";
+			}
 			
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_line_id_fk())) {
 				qry = qry + " and line = ?";
@@ -524,7 +535,11 @@ public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
 			statement.setString(i++,obj.getContract_id_fk());
 			statement.setString(i++,obj.getStructure_type_fk());
 			statement.setInt(i++, Integer.parseInt(obj.getStrip_chart_structure_id_fk()));
-			statement.setString(i++,obj.getStrip_chart_component());
+//			statement.setString(i++,obj.getStrip_chart_component());
+			
+			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_component())) {
+				statement.setString(i++,obj.getStrip_chart_component());
+			}	
 						
 			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStrip_chart_line_id_fk())) {
 				statement.setString(i++,obj.getStrip_chart_line_id_fk());
@@ -783,6 +798,14 @@ public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
 
 	    return objsList;
 	}
+	
+	
+
+
+
+	
+	
+	
 
 	@Override
 	public StripChart getNewActivitiesUpdateDetails(StripChart obj) throws Exception {
@@ -2994,6 +3017,202 @@ public class NewActivitiesUpdateDaoImpl implements NewActivitiesUpdateDao{
 	    }
 	    return objsList;
 	}
+	
+	
+// RFI realated daoImpls 	
+	
+	
+	
+	
+	
+	@Override
+    public List<ComponentDTO> getComponents(
+            String contractId,
+            String structureTypeId,
+            Integer structureId,
+            String line,
+            String section) {
+
+        StringBuilder sql = new StringBuilder();
+
+        sql.append(" SELECT DISTINCT ");
+        sql.append(" a.p6_activity_id AS id, ");
+        sql.append(" a.component AS component ");
+        sql.append(" FROM p6_activities a ");
+        sql.append(" LEFT JOIN structure s ");
+        sql.append(" ON s.structure_id = a.structure_id_fk ");
+        sql.append(" WHERE a.component IS NOT NULL ");
+        sql.append(" AND TRIM(a.component) <> '' ");
+        sql.append(" AND (a.component_details <> 'OBC' ");
+        sql.append(" OR a.component_details IS NULL) ");
+        sql.append(" AND a.contract_id_fk = ? ");
+        sql.append(" AND s.structure_type_fk = ? ");
+        sql.append(" AND s.structure_id = ? ");
+
+        List<Object> params = new ArrayList<>();
+
+        params.add(contractId);
+        params.add(structureTypeId);
+        params.add(structureId);
+
+        if (line != null && !line.trim().isEmpty()) {
+            sql.append(" AND a.line = ? ");
+            params.add(line);
+        }
+
+        if (section != null && !section.trim().isEmpty()) {
+            sql.append(" AND a.section = ? ");
+            params.add(section);
+        }
+
+        sql.append(" ORDER BY component ");
+
+        return jdbcTemplate.query(
+                sql.toString(),
+                params.toArray(),
+                (rs, rowNum) -> new ComponentDTO(
+                        rs.getString("id"),
+                        rs.getString("component")
+                )
+        );
+    }
+
+    @Override
+    public List<ElementDTO> getElements(
+            String contractId,
+            String structureTypeId,
+            Integer structureId,
+            String line,
+            String section) {
+
+        StringBuilder sql = new StringBuilder();
+
+        sql.append(" SELECT DISTINCT ");
+        sql.append(" a.p6_activity_id AS id, ");
+        sql.append(" a.component_id AS element ");
+        sql.append(" FROM p6_activities a ");
+        sql.append(" LEFT JOIN structure s ");
+        sql.append(" ON s.structure_id = a.structure_id_fk ");
+        sql.append(" WHERE a.component_id IS NOT NULL ");
+        sql.append(" AND TRIM(a.component_id) <> '' ");
+        sql.append(" AND (a.component_details <> 'OBC' ");
+        sql.append(" OR a.component_details IS NULL) ");
+        sql.append(" AND a.contract_id_fk = ? ");
+        sql.append(" AND s.structure_type_fk = ? ");
+        sql.append(" AND s.structure_id = ? ");
+
+        List<Object> params = new ArrayList<>();
+
+        params.add(contractId);
+        params.add(structureTypeId);
+        params.add(structureId);
+
+        if (line != null && !line.trim().isEmpty()) {
+            sql.append(" AND a.line = ? ");
+            params.add(line);
+        }
+
+        if (section != null && !section.trim().isEmpty()) {
+            sql.append(" AND a.section = ? ");
+            params.add(section);
+        }
+
+        sql.append(" ORDER BY element ");
+
+        return jdbcTemplate.query(
+                sql.toString(),
+                params.toArray(),
+                (rs, rowNum) -> new ElementDTO(
+                        rs.getString("id"),
+                        rs.getString("element")
+                )
+        );
+    }
+	
+	
+
+@Override
+public List<ActivityOptionResponseDTO> getBulkActivitiesList(
+        BulkActivityRequestDTO request) throws Exception {
+
+    if (request.getComponentElementSelections() == null
+            || request.getComponentElementSelections().isEmpty()) {
+        return Collections.emptyList();
+    }
+
+    StringBuilder qry = new StringBuilder();
+
+    qry.append(
+        "SELECT DISTINCT " +
+        "a.p6_activity_id AS activity_id, " +
+        "a.p6_activity_name AS activity_name, " +
+        "a.component AS component, " +
+        "a.component_id AS element " +
+        "FROM p6_activities a " +
+        "LEFT JOIN structure s ON s.structure_id = a.structure_id_fk " +
+        "WHERE a.p6_activity_id IS NOT NULL " +
+        "AND (a.component_details <> 'OBC' OR a.component_details IS NULL) " +
+        "AND a.scope <> COALESCE(a.completed, 0) " +
+        "AND LOWER(s.structure_type_fk) = LOWER(?) " +
+        "AND a.structure_id_fk = ? " +
+        "AND (? IS NULL OR a.contract_id_fk = ?) "
+    );
+
+    List<Object> pValues = new ArrayList<>();
+
+    pValues.add(request.getStructureTypeId());
+    pValues.add(request.getStructureId());
+    pValues.add(request.getContractId());
+    pValues.add(request.getContractId());
+
+    List<String> conditions = new ArrayList<>();
+
+    for (ComponentElementSelectionDTO selection :
+            request.getComponentElementSelections()) {
+
+        if (selection.getComponentName() == null
+                || selection.getComponentName().trim().isEmpty()) {
+            continue;
+        }
+
+        // Skip component when no element is selected.
+        if (selection.getElementName() == null
+                || selection.getElementName().trim().isEmpty()) {
+            continue;
+        }
+
+        conditions.add(
+            "(LOWER(a.component) = LOWER(?) " +
+            "AND LOWER(a.component_id) = LOWER(?))"
+        );
+
+        pValues.add(selection.getComponentName().trim());
+        pValues.add(selection.getElementName().trim());
+    }
+
+    if (conditions.isEmpty()) {
+        return Collections.emptyList();
+    }
+
+    qry.append(" AND (");
+    qry.append(String.join(" OR ", conditions));
+    qry.append(")");
+
+    qry.append(" ORDER BY a.p6_activity_id");
+
+    return jdbcTemplate.query(
+        qry.toString(),
+        pValues.toArray(),
+        (rs, rowNum) -> new ActivityOptionResponseDTO(
+            rs.getInt("activity_id"),
+            rs.getString("activity_name"),
+            rs.getString("component"),
+            rs.getString("element")
+        )
+    );
+}
+
+
 
 }
 

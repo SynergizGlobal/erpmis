@@ -8,6 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.Objects;
+
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -35,6 +37,7 @@ import com.er.erbackend.DTO.InboxMailDTO;
 import com.er.erbackend.DTO.MailActionRequest;
 import com.er.erbackend.DTO.MailActionResponse;
 import com.er.erbackend.DTO.MailDetailsDTO;
+import com.er.erbackend.DTO.MailThreadMessageDTO;
 import com.er.erbackend.DTO.SendMailRequest;
 import com.er.erbackend.entity.Mail;
 import com.er.erbackend.entity.MailAttachment;
@@ -45,6 +48,7 @@ import com.er.erbackend.repo.IContractRepo;
 import com.er.erbackend.repo.LoginRepository;
 import com.er.erbackend.repo.MailAttachmentRepository;
 import com.er.erbackend.repo.MailRecipientRepository;
+import com.er.erbackend.repo.UserDao;
 import com.er.erbackend.service.MailService;
 import com.er.erbackend.DTO.SentMailDTO;
 import com.er.erbackend.DTO.StarredMailDTO;
@@ -80,6 +84,32 @@ public class MailController {
 	@Autowired
 	private MailRecipientRepository mailRecipientRepository;
 
+	@Autowired
+	private com.er.erbackend.repo.MailRepository mailRepository;
+
+	@Autowired
+	private UserDao userDao;
+
+	
+	private MailActionRequest parseMailActionRequest(String mailDataJson) {
+	    try {
+	        ObjectMapper mapper = new ObjectMapper();
+
+	        mapper.registerModule(new JavaTimeModule());
+
+	        return mapper.readValue(
+	                mailDataJson,
+	                MailActionRequest.class
+	        );
+
+	    } catch (Exception e) {
+	        throw new RuntimeException(
+	                "Failed to parse mail request: " + e.getMessage(), e
+	        );
+	    }
+	}
+
+
 	// Save Draft
 	@PostMapping(value = "/draft", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<?> saveDraft(@RequestPart("mailData") String mailDataJson,
@@ -101,9 +131,30 @@ public class MailController {
 
 			CreateMailRequest request = objectMapper.readValue(mailDataJson, CreateMailRequest.class);
 
-			Mail mail = mailService.saveDraft(request, files, userId);
+			
+				Mail mail = mailService.saveDraft(request, files, userId);
 
-			return ResponseEntity.ok(mail);
+				System.out.println("========== MAIL ATTACHMENT DEBUG ==========");
+				System.out.println("Endpoint: saveDraft");
+				System.out.println("Files list is null: " + (files == null));
+
+				if (files != null) {
+					System.out.println("Files received: " + files.size());
+
+					for (MultipartFile file : files) {
+						if (file != null) {
+							System.out.println(
+								"File: " + file.getOriginalFilename()
+								+ ", size: " + file.getSize()
+								+ ", empty: " + file.isEmpty()
+							);
+						}
+					}
+				}
+
+				System.out.println("============================================");
+
+				return ResponseEntity.ok(mail);
 
 		} catch (Exception e) {
 
@@ -169,9 +220,6 @@ public class MailController {
 		try {
 
 			String userId = (String) session.getAttribute("userId");
-
-			System.out.println("GET DRAFT USER ID: " + userId);
-
 			if (userId == null || userId.trim().isEmpty()) {
 
 				return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User session expired. Please login again.");
@@ -222,26 +270,52 @@ public class MailController {
 	}
 
 
-@GetMapping("/generate-reference")
-public ResponseEntity<String> generateReference(HttpSession session,
-        @RequestParam String contractShortName) {
+	
+	@GetMapping("/generate-reference")
+	public ResponseEntity<String> generateReference(
+	        HttpSession session,
+			@RequestParam String contractShortName,
+	        @RequestParam String contractId,
+	        @RequestParam String recipientUserId) {
 
-    Object userIdObject = session.getAttribute("userId");
+	    Object userIdObject = session.getAttribute("userId");
 
-    if (userIdObject == null) {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body("User session has expired. Please log in again.");
-    }
+	    if (userIdObject == null) {
+	        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+	                .body("User session has expired. Please log in again.");
+	    }
 
-    String senderUserId = userIdObject.toString();
+	    String senderUserId = userIdObject.toString();
 
-    String reference = mailService.generateReferenceId(
-            contractShortName,
-            senderUserId
-    );
+	    String reference = mailService.generateReferenceId(
+				contractShortName,
+	            contractId,
+	            senderUserId,
+	            recipientUserId
+	    );
 
-    return ResponseEntity.ok(reference);
-}
+	    return ResponseEntity.ok(reference);
+	}
+//@GetMapping("/generate-reference")
+//public ResponseEntity<String> generateReference(HttpSession session,
+//        @RequestParam String contractShortName) {
+//
+//    Object userIdObject = session.getAttribute("userId");
+//
+//    if (userIdObject == null) {
+//        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+//                .body("User session has expired. Please log in again.");
+//    }
+//
+//    String senderUserId = userIdObject.toString();
+//
+//    String reference = mailService.generateReferenceId(
+//            contractShortName,
+//            senderUserId
+//    );
+//
+//    return ResponseEntity.ok(reference);
+//}
 
 	
 	
@@ -274,7 +348,6 @@ public ResponseEntity<String> generateReference(HttpSession session,
 
 	@PostMapping(value = "/{mailId}/send", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<?> sendMail(@PathVariable Long mailId,
-
 			@RequestPart("mail") SendMailRequest request,
 
 			@RequestPart(value = "files", required = false) List<MultipartFile> files,
@@ -285,12 +358,24 @@ public ResponseEntity<String> generateReference(HttpSession session,
 
 			String loggedInUserId = (String) session.getAttribute("userId");
 
-			System.out.println("SEND MAIL USER ID: " + loggedInUserId);
-
 			if (loggedInUserId == null || loggedInUserId.trim().isEmpty()) {
 
 				return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User session expired. Please login again.");
 			}
+
+			if (files != null) {
+					System.out.println("Files received: " + files.size());
+
+					for (MultipartFile file : files) {
+						if (file != null) {
+							System.out.println(
+								"File: " + file.getOriginalFilename()
+								+ ", size: " + file.getSize()
+								+ ", empty: " + file.isEmpty()
+							);
+						}
+					}
+				}
 
 			mailService.sendMail(mailId, request, files, loggedInUserId);
 
@@ -323,9 +408,6 @@ public ResponseEntity<String> generateReference(HttpSession session,
 		try {
 
 			String userId = (String) session.getAttribute("userId");
-
-			System.out.println("INBOX USER ID: " + userId);
-
 			if (userId == null || userId.trim().isEmpty()) {
 
 				return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User session expired. Please login again.");
@@ -344,169 +426,290 @@ public ResponseEntity<String> generateReference(HttpSession session,
 		}
 	}
 
-	
-	@GetMapping("/dashboard")
-	public ResponseEntity<?> getMailDashboard(HttpSession session) {
-		try {
-			String userId = (String) session.getAttribute("userId");
-
-			if (userId == null || userId.trim().isEmpty()) {
-				return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-						.body("Session expired. Please log in again.");
-			}
-
-			List<InboxMailDTO> inbox = mailService.getInbox(userId);
-			List<SentMailDTO> sent = mailService.getSentMails(userId);
-
-			List<Map<String, Object>> rows = new ArrayList<>();
-			LocalDate today = LocalDate.now();
-
-			// SENT MAILS
-			for (SentMailDTO mail : sent) {
-				List<MailRecipient> recipients =
-						mailRecipientRepository.findByMailId(mail.getId());
-
-				boolean replied = recipients.stream()
-						.anyMatch(r -> Boolean.TRUE.equals(r.getReplied()));
-
-				LocalDateTime replyTime = recipients.stream()
-						.map(MailRecipient::getRepliedAt)
-						.filter(value -> value != null)
-						.max(LocalDateTime::compareTo)
-						.orElse(null);
-
-				String dueDate = dashboardDate(mail.getTargetResponseDate());
-				String status = dashboardStatus(
-						mail.getRequiredResponse(), replied, dueDate, today);
-
-				List<String> to = mail.getTo() != null
-						? mail.getTo()
-						: new ArrayList<>();
-
-				String recipientNames = to.isEmpty()
-						? "—"
-						: String.join(", ", to);
-
-				Map<String, Object> row = new HashMap<>();
-				row.put("id", mail.getId());
-				row.put("mailId", mail.getId());
-				row.put("mailType", "SENT");
-				row.put("contract", dashboardText(mail.getCategory()));
-				row.put("contractor", recipientNames);
-				row.put("mailNo", dashboardText(mail.getReferenceId(),
-						"#MAIL-" + mail.getId()));
-				row.put("reference", dashboardText(mail.getReferenceId()));
-				row.put("subject", dashboardText(mail.getSubject()));
-				row.put("date", dashboardDate(
-						mail.getSentAt() != null
-								? mail.getSentAt()
-								: mail.getCreatedAt()));
-				row.put("replyRequired",
-						Boolean.TRUE.equals(mail.getRequiredResponse()) ? "Yes" : "No");
-				row.put("dueDate", dueDate);
-				row.put("person", recipientNames);
-				row.put("designation", "");
-				row.put("replied", replied ? "Yes"
-						: Boolean.TRUE.equals(mail.getRequiredResponse()) ? "No" : "—");
-				row.put("replyMailNo", "—");
-				row.put("replyReference", "");
-				row.put("replyDate", replyTime != null
-						? replyTime.toLocalDate().toString() : "");
-				row.put("status", status);
-
-				rows.add(row);
-			}
-
-			// INBOX MAILS
-			for (InboxMailDTO mail : inbox) {
-				boolean replied = mail.isReplied();
-				String dueDate = dashboardDate(mail.getTargetResponseDate());
-
-				String status = dashboardStatus(
-						mail.getRequiredResponse(), replied, dueDate, today);
-
-				Long mailId = mail.getMailId() != null
-						? mail.getMailId()
-						: mail.getId();
-
-				Map<String, Object> row = new HashMap<>();
-				row.put("id", mailId);
-				row.put("mailId", mailId);
-				row.put("mailType", "INBOX");
-				row.put("contract", dashboardText(mail.getCategory()));
-				row.put("contractor", dashboardText(mail.getSenderEmail(),
-						mail.getSenderId()));
-				row.put("mailNo", dashboardText(mail.getReferenceId(),
-						"#MAIL-" + mailId));
-				row.put("reference", dashboardText(mail.getReferenceId()));
-				row.put("subject", dashboardText(mail.getSubject()));
-				row.put("date", dashboardDate(
-						mail.getSentAt() != null
-								? mail.getSentAt()
-								: mail.getCreatedAt()));
-				row.put("replyRequired",
-						Boolean.TRUE.equals(mail.getRequiredResponse()) ? "Yes" : "No");
-				row.put("dueDate", dueDate);
-				row.put("person", "Current user");
-				row.put("designation", "");
-				row.put("replied", replied ? "Yes"
-						: Boolean.TRUE.equals(mail.getRequiredResponse()) ? "No" : "—");
-				row.put("replyMailNo", "—");
-				row.put("replyReference", "");
-				row.put("replyDate", mail.getRepliedAt() != null
-						? mail.getRepliedAt().toLocalDate().toString() : "");
-				row.put("status", status);
-
-				rows.add(row);
-			}
-
-			rows.sort((a, b) -> String.valueOf(b.get("date"))
-					.compareTo(String.valueOf(a.get("date"))));
-
-			long required = rows.stream()
-					.filter(r -> "Yes".equals(r.get("replyRequired")))
-					.count();
-
-			long repliedCount = rows.stream()
-					.filter(r -> "Replied".equals(r.get("status")))
-					.count();
-
-			long pendingToReply = rows.stream()
-					.filter(r -> "INBOX".equals(r.get("mailType")))
-					.filter(r -> "Pending".equals(r.get("status"))
-							|| "Overdue".equals(r.get("status")))
-					.count();
-
-			long pendingWithOthers = rows.stream()
-					.filter(r -> "SENT".equals(r.get("mailType")))
-					.filter(r -> "Pending".equals(r.get("status"))
-							|| "Overdue".equals(r.get("status")))
-					.count();
-
-			long overdue = rows.stream()
-					.filter(r -> "Overdue".equals(r.get("status")))
-					.count();
-
-			Map<String, Object> summary = new HashMap<>();
-			summary.put("totalMail", rows.size());
-			summary.put("replyRequired", required);
-			summary.put("replied", repliedCount);
-			summary.put("pendingToReply", pendingToReply);
-			summary.put("pendingWithOthers", pendingWithOthers);
-			summary.put("overdueMails", overdue);
-
-			Map<String, Object> response = new HashMap<>();
-			response.put("summary", summary);
-			response.put("rows", rows);
-
-			return ResponseEntity.ok(response);
-
-		} catch (Exception e) {
-			e.printStackTrace();
-			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-					.body("Failed to load mail dashboard: " + e.getMessage());
+	private String getUserDisplayName(String userId) {
+		if (userId == null || userId.isBlank()) {
+			return "—";
 		}
+
+		return userDao.findById(userId)
+				.map(user -> {
+					String userName = user.getUserName();
+
+					if (userName == null || userName.isBlank()) {
+						return userId;
+					}
+
+					return userName + " (" + userId + ")";
+				})
+				.orElse(userId);
 	}
+
+		@GetMapping("/dashboard")
+		public ResponseEntity<?> getMailDashboard(HttpSession session) {
+			try {
+				String userId = (String) session.getAttribute("userId");
+
+				if (userId == null || userId.trim().isEmpty()) {
+					return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+							.body("Session expired. Please log in again.");
+				}
+
+				List<InboxMailDTO> inbox = mailService.getInbox(userId);
+				List<SentMailDTO> sent = mailService.getSentMails(userId);
+
+				System.out.println("Dashboard user: " + userId
+						+ " | Inbox: " + inbox.size()
+						+ " | Sent: " + sent.size());
+
+				List<Map<String, Object>> rows = new ArrayList<>();
+				LocalDate today = LocalDate.now();
+
+
+				for (SentMailDTO mail : sent) {
+
+					Mail originalMail = mailRepository.findById(mail.getId()).orElse(null);
+
+
+					if (originalMail != null
+							&& originalMail.getParentMailId() != null
+							&& !Boolean.TRUE.equals(originalMail.getRequiredResponse())) {
+						continue;
+					}
+
+					List<MailRecipient> recipients =
+							mailRecipientRepository.findByMailId(mail.getId());
+
+					Mail replyMail = mailRepository
+							.findByParentMailIdOrderByCreatedAtDesc(mail.getId())
+							.stream()
+							.filter(reply -> Boolean.FALSE.equals(reply.getDraft()))
+							.filter(reply -> reply.getSenderId() != null
+									&& !reply.getSenderId().equals(userId))
+							.findFirst()
+							.orElse(null);
+
+					boolean replied = replyMail != null
+							|| recipients.stream()
+									.anyMatch(r -> Boolean.TRUE.equals(r.getReplied()));
+
+					LocalDateTime replyTime = null;
+
+					if (replyMail != null) {
+						replyTime = replyMail.getSentAt() != null
+								? replyMail.getSentAt()
+								: replyMail.getCreatedAt();
+					}
+
+					if (replyTime == null) {
+						replyTime = recipients.stream()
+								.map(MailRecipient::getRepliedAt)
+								.filter(Objects::nonNull)
+								.max(LocalDateTime::compareTo)
+								.orElse(null);
+					}
+
+					String dueDate = dashboardDate(mail.getTargetResponseDate());
+					String status = dashboardStatus(
+							mail.getRequiredResponse(), replied, dueDate, today);
+
+					List<String> to = mail.getToUserIds() != null
+							? mail.getToUserIds()
+							: new ArrayList<>();
+
+					String recipientNames = to.stream()
+							.map(this::getUserDisplayName)
+							.collect(Collectors.joining(", "));
+
+					if (recipientNames.isBlank()) {
+						recipientNames = "—";
+					}
+
+					Map<String, Object> row = new HashMap<>();
+					row.put("id", mail.getId());
+					row.put("mailId", mail.getId());
+					row.put("mailType", "SENT");
+
+					row.put("contract", dashboardText(
+							originalMail != null
+									? originalMail.getContractShortName()
+									: null));
+
+					row.put("contractor",
+							mailService.getUserAndOrganizationDisplayName(userId));
+
+					row.put("mailNo", dashboardText(
+							mail.getReferenceId(), "#MAIL-" + mail.getId()));
+					row.put("reference", dashboardText(
+							mail.getCorrespondenceLetterNo(), "—"));
+					row.put("subject", dashboardText(mail.getSubject()));
+					row.put("date", dashboardDate(
+							mail.getSentAt() != null
+									? mail.getSentAt()
+									: mail.getCreatedAt()));
+					row.put("replyRequired",
+							Boolean.TRUE.equals(mail.getRequiredResponse()) ? "Yes" : "No");
+					row.put("dueDate", dueDate);
+					row.put("person", recipientNames);
+					row.put("designation", "");
+					row.put("replied", replied ? "Yes"
+							: Boolean.TRUE.equals(mail.getRequiredResponse()) ? "No" : "—");
+					row.put("replyMailNo", replyMail != null
+							? dashboardText(replyMail.getReferenceId(),
+									"#MAIL-" + replyMail.getId())
+							: "—");
+					row.put("replyReference", replyMail != null
+							? dashboardText(replyMail.getCorrespondenceLetterNo(), "")
+							: "");
+					row.put("replyDate", replyTime != null
+							? dashboardDate(replyTime)
+							: "");
+					row.put("status", status);
+
+					rows.add(row);
+				}
+
+
+				for (InboxMailDTO mail : inbox) {
+
+					Long mailId = mail.getMailId() != null
+							? mail.getMailId()
+							: mail.getId();
+
+					// FIX 3: skip a reply only when it does NOT require a response.
+					if (mail.getParentMailId() != null
+							&& !Boolean.TRUE.equals(mail.getRequiredResponse())) {
+						continue;
+					}
+
+					Mail originalMail = mailRepository.findById(mailId).orElse(null);
+
+					Mail replyMail = mailRepository
+							.findByParentMailIdOrderByCreatedAtDesc(mailId)
+							.stream()
+							.filter(reply -> Boolean.FALSE.equals(reply.getDraft()))
+							.filter(reply -> reply.getSenderId() != null
+									&& reply.getSenderId().equals(userId))
+							.findFirst()
+							.orElse(null);
+
+					boolean replied = mail.isReplied();
+					String dueDate = dashboardDate(mail.getTargetResponseDate());
+
+					String status = dashboardStatus(
+							mail.getRequiredResponse(), replied, dueDate, today);
+
+					Map<String, Object> row = new HashMap<>();
+					row.put("id", mailId);
+					row.put("mailId", mailId);
+					row.put("mailType", "INBOX");
+					row.put("contract", dashboardText(
+							originalMail != null
+									? originalMail.getContractShortName()
+									: null));
+
+					String senderId = originalMail != null
+							? originalMail.getSenderId()
+							: null;
+
+					Object contractorValue =
+							mailService.getUserAndOrganizationDisplayName(senderId);
+
+					String contractorName = contractorValue != null
+							? contractorValue.toString()
+							: "—";
+
+					row.put("contractor", contractorName);
+
+					row.put("mailNo", dashboardText(mail.getReferenceId(),
+							"#MAIL-" + mailId));
+					row.put("reference", dashboardText(mail.getCorrespondenceLetterNo(), "—"));
+					row.put("subject", dashboardText(mail.getSubject()));
+					row.put("date", dashboardDate(
+							mail.getSentAt() != null
+									? mail.getSentAt()
+									: mail.getCreatedAt()));
+					row.put("replyRequired",
+							Boolean.TRUE.equals(mail.getRequiredResponse()) ? "Yes" : "No");
+					row.put("dueDate", dueDate);
+					row.put("person", getUserDisplayName(senderId));
+					row.put("designation", "");
+					row.put("replied", replied ? "Yes"
+							: Boolean.TRUE.equals(mail.getRequiredResponse()) ? "No" : "—");
+					row.put("replyMailNo", replyMail != null
+							? dashboardText(replyMail.getReferenceId(), "#MAIL-" + replyMail.getId())
+							: "—");
+					row.put("replyReference", replyMail != null
+							? dashboardText(replyMail.getCorrespondenceLetterNo(), "")
+							: "");
+
+					LocalDateTime replyDateTime = null;
+
+					if (replyMail != null) {
+						replyDateTime = replyMail.getSentAt() != null
+								? replyMail.getSentAt()
+								: replyMail.getCreatedAt();
+					}
+
+					if (replyDateTime == null && mail.getRepliedAt() != null) {
+						replyDateTime = mail.getRepliedAt();
+					}
+
+					row.put("replyDate", replyDateTime != null
+							? dashboardDate(replyDateTime)
+							: "");
+					row.put("status", status);
+
+					rows.add(row);
+				}
+
+
+				rows.sort((a, b) -> String.valueOf(b.get("date"))
+						.compareTo(String.valueOf(a.get("date"))));
+
+				long required = rows.stream()
+						.filter(r -> "Yes".equals(r.get("replyRequired")))
+						.count();
+
+				long repliedCount = rows.stream()
+						.filter(r -> "Replied".equals(r.get("status")))
+						.count();
+
+				long pendingToReply = rows.stream()
+						.filter(r -> "INBOX".equals(r.get("mailType")))
+						.filter(r -> "Pending".equals(r.get("status"))
+								|| "Overdue".equals(r.get("status")))
+						.count();
+
+				long pendingWithOthers = rows.stream()
+						.filter(r -> "SENT".equals(r.get("mailType")))
+						.filter(r -> "Pending".equals(r.get("status"))
+								|| "Overdue".equals(r.get("status")))
+						.count();
+
+				long overdue = rows.stream()
+						.filter(r -> "Overdue".equals(r.get("status")))
+						.count();
+
+				Map<String, Object> summary = new HashMap<>();
+				summary.put("totalMail", rows.size());
+				summary.put("replyRequired", required);
+				summary.put("replied", repliedCount);
+				summary.put("pendingToReply", pendingToReply);
+				summary.put("pendingWithOthers", pendingWithOthers);
+				summary.put("overdueMails", overdue);
+
+				Map<String, Object> response = new HashMap<>();
+				response.put("summary", summary);
+				response.put("rows", rows);
+
+				return ResponseEntity.ok(response);
+
+			} catch (Exception e) {
+				e.printStackTrace();
+				return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+						.body("Failed to load mail dashboard: " + e.getMessage());
+			}
+		}
 
 	private String dashboardDate(Object value) {
 		if (value == null) {
@@ -553,6 +756,7 @@ public ResponseEntity<String> generateReference(HttpSession session,
 	}
 
 
+
 	@GetMapping("/{mailId}")
 	public ResponseEntity<MailDetailsDTO> getMail(@PathVariable Long mailId) {
 
@@ -581,63 +785,75 @@ public ResponseEntity<String> generateReference(HttpSession session,
 //	}
 //	
 
-	@PostMapping("/{mailId}/reply")
-	public ResponseEntity<?> reply(@PathVariable Long mailId, @RequestBody MailActionRequest request,
-			HttpSession session) {
+	
+@PostMapping(
+    value = "/{mailId}/reply",
+    consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+)
+public ResponseEntity<?> reply(
+        @PathVariable Long mailId,
+        @RequestPart("mailData") String mailDataJson,
+        @RequestPart(value = "files", required = false)
+        List<MultipartFile> files,
+        HttpSession session) {
 
-		try {
+    try {
+        String userId = (String) session.getAttribute("userId");
 
-			String userId = (String) session.getAttribute("userId");
+        if (userId == null || userId.isBlank()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body("User not logged in");
+        }
 
-			if (userId == null) {
+        MailActionRequest request =
+                parseMailActionRequest(mailDataJson);
+        request.setParentMailId(mailId);
 
-				return ResponseEntity.status(401).body("User not logged in");
-			}
+        MailActionResponse response =
+                mailService.reply(mailId, request, userId, files);
 
-			request.setParentMailId(mailId);
+        return ResponseEntity.ok(response);
 
-			MailActionResponse response = mailService.reply(mailId, request, userId);
+    } catch (Exception e) {
+        e.printStackTrace();
+        return ResponseEntity.badRequest().body(e.getMessage());
+    }
+}
 
-			return ResponseEntity.ok(response);
+@PostMapping(
+    value = "/{mailId}/reply-all",
+    consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+)
+public ResponseEntity<?> replyAll(
+        @PathVariable Long mailId,
+        @RequestPart("mailData") String mailDataJson,
+        @RequestPart(value = "files", required = false)
+        List<MultipartFile> files,
+        HttpSession session) {
 
-		} catch (Exception e) {
+    try {
+        String userId = (String) session.getAttribute("userId");
 
-			e.printStackTrace();
+        if (userId == null || userId.isBlank()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body("User not logged in");
+        }
 
-			return ResponseEntity.badRequest().body(e.getMessage());
-		}
-	}
+        MailActionRequest request =
+                parseMailActionRequest(mailDataJson);
+        request.setParentMailId(mailId);
 
-	// ============================================================
-	// REPLY ALL
-	// ============================================================
+        MailActionResponse response =
+                mailService.replyAll(mailId, request, userId, files);
 
-	@PostMapping("/{mailId}/reply-all")
-	public ResponseEntity<?> replyAll(@PathVariable Long mailId, @RequestBody MailActionRequest request,
-			HttpSession session) {
+        return ResponseEntity.ok(response);
 
-		try {
+    } catch (Exception e) {
+        e.printStackTrace();
+        return ResponseEntity.badRequest().body(e.getMessage());
+    }
+}
 
-			String userId = (String) session.getAttribute("userId");
-
-			if (userId == null) {
-
-				return ResponseEntity.status(401).body("User not logged in");
-			}
-
-			request.setParentMailId(mailId);
-
-			MailActionResponse response = mailService.replyAll(mailId, request, userId);
-
-			return ResponseEntity.ok(response);
-
-		} catch (Exception e) {
-
-			e.printStackTrace();
-
-			return ResponseEntity.badRequest().body(e.getMessage());
-		}
-	}
 
 	// ============================================================
 	// FORWARD
@@ -722,6 +938,20 @@ public ResponseEntity<String> generateReference(HttpSession session,
 		}
 	}
 
+	
+	@PutMapping("/{mailId}/unread/{userId}")
+	public ResponseEntity<?> markUnread(
+			@PathVariable Long mailId,
+			@PathVariable String userId) {
+		try {
+			mailService.markAsUnread(mailId, userId);
+			return ResponseEntity.ok("Mail marked as unread");
+		} catch (Exception e) {
+			return ResponseEntity.badRequest().body(e.getMessage());
+		}
+	}
+
+
 	// =========================================================
 	// SENT MAIL - CURRENT LOGGED-IN USER
 	// =========================================================
@@ -731,11 +961,6 @@ public ResponseEntity<String> generateReference(HttpSession session,
 		try {
 
 			String userId = (String) session.getAttribute("userId");
-
-			System.out.println("=================================");
-			System.out.println("GET SENT MAILS");
-			System.out.println("USER ID: " + userId);
-			System.out.println("=================================");
 
 			if (userId == null || userId.trim().isEmpty()) {
 
@@ -795,11 +1020,6 @@ public ResponseEntity<String> generateReference(HttpSession session,
 
 			String userId = (String) session.getAttribute("userId");
 
-			System.out.println("=================================");
-			System.out.println("GET STARRED MAILS");
-			System.out.println("USER ID: " + userId);
-			System.out.println("=================================");
-
 			if (userId == null || userId.trim().isEmpty()) {
 
 				return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User session expired. Please login again.");
@@ -849,12 +1069,6 @@ public ResponseEntity<String> generateReference(HttpSession session,
 
 			String userId = (String) session.getAttribute("userId");
 
-			System.out.println("=================================");
-
-			System.out.println("GET TRASH MAILS");
-			System.out.println("USER ID: " + userId);
-
-			System.out.println("=================================");
 
 			if (userId == null || userId.trim().isEmpty()) {
 
@@ -955,14 +1169,21 @@ public ResponseEntity<String> generateReference(HttpSession session,
 	// =========================================================
 	
 	@GetMapping("/attachment/{attachmentId}/download")
-	public ResponseEntity<?> getAttachment(@PathVariable Long attachmentId) {
+	public ResponseEntity<?> getAttachment(@PathVariable Long attachmentId, HttpSession session) {
 
 		try {
+
+			String userId = (String) session.getAttribute("userId");
+
+			if (userId == null || userId.isBlank()) {
+				return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+						.body("User session expired");
+			}
 
 			MailAttachment attachment = mailAttachmentRepository.findById(attachmentId)
 					.orElseThrow(() -> new RuntimeException("Attachment not found: " + attachmentId));
 
-			Resource resource = mailService.getAttachment(attachmentId);
+			Resource resource = mailService.getAttachment(attachmentId, userId);
 
 			String fileName = attachment.getFileName();
 
@@ -988,12 +1209,19 @@ public ResponseEntity<String> generateReference(HttpSession session,
 					)
 					.body(resource);
 
-		} catch (Exception e) {
-			e.printStackTrace();
+		} catch (SecurityException e) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN)
+						.body("Access denied");
 
-			return ResponseEntity.status(HttpStatus.NOT_FOUND)
-					.body("Attachment not found: " + e.getMessage());
-		}
+			} catch (IllegalArgumentException e) {
+				return ResponseEntity.status(HttpStatus.NOT_FOUND)
+						.body("Attachment not found");
+
+			} catch (Exception e) {
+				e.printStackTrace();
+				return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+						.body("Unable to retrieve attachment");
+			}
 	}
 
 
@@ -1003,9 +1231,16 @@ public ResponseEntity<String> generateReference(HttpSession session,
 
 	@GetMapping("/attachment/{attachmentId}")
 	public ResponseEntity<?> previewAttachment(
-	        @PathVariable Long attachmentId) {
+	        @PathVariable Long attachmentId, HttpSession session) {
 
 	    try {
+
+			String userId = (String) session.getAttribute("userId");
+
+			if (userId == null || userId.isBlank()) {
+				return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+						.body("User session expired");
+			}
 
 	        MailAttachment attachment = mailAttachmentRepository
 	                .findById(attachmentId)
@@ -1014,7 +1249,7 @@ public ResponseEntity<String> generateReference(HttpSession session,
 	                                "Attachment not found: " + attachmentId
 	                        ));
 
-	        Resource resource = mailService.getAttachment(attachmentId);
+	        Resource resource = mailService.getAttachment(attachmentId, userId);
 
 	        String fileName = attachment.getFileName();
 
@@ -1040,15 +1275,111 @@ public ResponseEntity<String> generateReference(HttpSession session,
 	                )
 	                .body(resource);
 
-	    } catch (Exception e) {
+	    } catch (SecurityException e) {
+			return ResponseEntity.status(HttpStatus.FORBIDDEN)
+					.body("Access denied");
 
-	        e.printStackTrace();
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND)
+					.body("Attachment not found");
 
-	        return ResponseEntity
-	                .status(HttpStatus.NOT_FOUND)
-	                .body("Attachment not found: " + e.getMessage());
-	    }
+		} catch (Exception e) {
+			e.printStackTrace();
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body("Unable to retrieve attachment");
+		}
 	}
+	
+//	@GetMapping("/{mailId}/thread")
+//	public ResponseEntity<?> getThreadMessages(
+//	        @PathVariable Long mailId,
+//	        HttpSession session) {
+//
+//	    try {
+//	        // Get logged-in user
+//	        String userId = (String) session.getAttribute("userId");
+//
+//	        if (userId == null || userId.trim().isEmpty()) {
+//	            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+//	                    .body(Map.of(
+//	                            "success", false,
+//	                            "message", "User not logged in"
+//	                    ));
+//	        }
+//
+//	        // Fetch all messages in the thread
+//	        List<Mail> messages = mailService.getThreadMessages(mailId);
+//
+//			List<Map<String, Object>> threadData = new ArrayList<>();
+//
+//			for (Mail mail : messages) {
+//				Map<String, Object> messageData = new LinkedHashMap<>();
+//
+//				// Preserve the existing Mail entity fields.
+//				ObjectMapper mapper = new ObjectMapper()
+//						.registerModule(new JavaTimeModule());
+//
+//				Map<String, Object> mailFields = mapper.convertValue(
+//						mail,
+//						new com.fasterxml.jackson.core.type.TypeReference<
+//								Map<String, Object>>() {}
+//				);
+//
+//				messageData.putAll(mailFields);
+//
+//				// Retrieve attachments belonging to THIS message only.
+//				List<MailAttachment> attachmentEntities =
+//						mailAttachmentRepository.findByMailId(mail.getId());
+//
+//				List<Map<String, Object>> attachmentData = new ArrayList<>();
+//
+//				for (MailAttachment attachment : attachmentEntities) {
+//					Map<String, Object> item = new LinkedHashMap<>();
+//
+//					item.put("id", attachment.getId());
+//					item.put("attachmentId", attachment.getId());
+//					item.put("fileName", attachment.getFileName());
+//					item.put("fileType", attachment.getFileType());
+//					item.put("fileExtension", attachment.getFileExtension());
+//					item.put("fileSize", attachment.getFileSize());
+//					item.put("attachmentType", attachment.getAttachmentType());
+//					item.put("repositoryDocuments",
+//							attachment.getRepositoryDocumentId());
+//					item.put("linkedDocuments",
+//							attachment.getLinkedDocumentId());
+//
+//					attachmentData.add(item);
+//				}
+//
+//				messageData.put("attachments", attachmentData);
+//				threadData.add(messageData);
+//			}
+//
+//	        return ResponseEntity.ok(Map.of(
+//                "success", true,
+//                "message", "Thread messages retrieved successfully",
+//                "data", threadData
+//        ));
+//
+//	    } catch (RuntimeException e) {
+//	        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+//	                .body(Map.of(
+//	                        "success", false,
+//	                        "message", e.getMessage()
+//	                ));
+//
+//	    } catch (Exception e) {
+//	        e.printStackTrace();
+//
+//	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+//	                .body(Map.of(
+//	                        "success", false,
+//	                        "message", "Failed to retrieve thread messages"
+//	                ));
+//	    }
+//	}
+//	
+	
 	
 	@GetMapping("/{mailId}/thread")
 	public ResponseEntity<?> getThreadMessages(
@@ -1056,7 +1387,6 @@ public ResponseEntity<String> generateReference(HttpSession session,
 	        HttpSession session) {
 
 	    try {
-	        // Get logged-in user
 	        String userId = (String) session.getAttribute("userId");
 
 	        if (userId == null || userId.trim().isEmpty()) {
@@ -1067,59 +1397,56 @@ public ResponseEntity<String> generateReference(HttpSession session,
 	                    ));
 	        }
 
-	        // Fetch all messages in the thread
-	        List<Mail> messages = mailService.getThreadMessages(mailId);
+	        List<MailThreadMessageDTO> messages =
+	                mailService.getThreadMessages(mailId);
 
-			List<Map<String, Object>> threadData = new ArrayList<>();
+	        List<Map<String, Object>> threadData = new ArrayList<>();
 
-			for (Mail mail : messages) {
-				Map<String, Object> messageData = new LinkedHashMap<>();
+	        ObjectMapper mapper = new ObjectMapper()
+	                .registerModule(new JavaTimeModule());
 
-				// Preserve the existing Mail entity fields.
-				ObjectMapper mapper = new ObjectMapper()
-						.registerModule(new JavaTimeModule());
+	        for (MailThreadMessageDTO message : messages) {
 
-				Map<String, Object> mailFields = mapper.convertValue(
-						mail,
-						new com.fasterxml.jackson.core.type.TypeReference<
-								Map<String, Object>>() {}
-				);
+	            Map<String, Object> messageData = mapper.convertValue(
+	                    message,
+	                    new com.fasterxml.jackson.core.type.TypeReference<
+	                            Map<String, Object>>() {}
+	            );
 
-				messageData.putAll(mailFields);
+	            // Fetch attachments belonging to this thread message.
+	            List<MailAttachment> attachmentEntities =
+	                    mailAttachmentRepository
+	                            .findByThreadMessageId(message.getId());
 
-				// Retrieve attachments belonging to THIS message only.
-				List<MailAttachment> attachmentEntities =
-						mailAttachmentRepository.findByMailId(mail.getId());
+	            List<Map<String, Object>> attachmentData = new ArrayList<>();
 
-				List<Map<String, Object>> attachmentData = new ArrayList<>();
+	            for (MailAttachment attachment : attachmentEntities) {
+	                Map<String, Object> item = new LinkedHashMap<>();
 
-				for (MailAttachment attachment : attachmentEntities) {
-					Map<String, Object> item = new LinkedHashMap<>();
+	                item.put("id", attachment.getId());
+	                item.put("attachmentId", attachment.getId());
+	                item.put("fileName", attachment.getFileName());
+	                item.put("fileType", attachment.getFileType());
+	                item.put("fileExtension", attachment.getFileExtension());
+	                item.put("fileSize", attachment.getFileSize());
+	                item.put("attachmentType", attachment.getAttachmentType());
+	                item.put("repositoryDocuments",
+	                        attachment.getRepositoryDocumentId());
+	                item.put("linkedDocuments",
+	                        attachment.getLinkedDocumentId());
 
-					item.put("id", attachment.getId());
-					item.put("attachmentId", attachment.getId());
-					item.put("fileName", attachment.getFileName());
-					item.put("fileType", attachment.getFileType());
-					item.put("fileExtension", attachment.getFileExtension());
-					item.put("fileSize", attachment.getFileSize());
-					item.put("attachmentType", attachment.getAttachmentType());
-					item.put("repositoryDocuments",
-							attachment.getRepositoryDocumentId());
-					item.put("linkedDocuments",
-							attachment.getLinkedDocumentId());
+	                attachmentData.add(item);
+	            }
 
-					attachmentData.add(item);
-				}
-
-				messageData.put("attachments", attachmentData);
-				threadData.add(messageData);
-			}
+	            messageData.put("attachments", attachmentData);
+	            threadData.add(messageData);
+	        }
 
 	        return ResponseEntity.ok(Map.of(
-                "success", true,
-                "message", "Thread messages retrieved successfully",
-                "data", threadData
-        ));
+	                "success", true,
+	                "message", "Thread messages retrieved successfully",
+	                "data", threadData
+	        ));
 
 	    } catch (RuntimeException e) {
 	        return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -1138,7 +1465,6 @@ public ResponseEntity<String> generateReference(HttpSession session,
 	                ));
 	    }
 	}
-	
 
 	@GetMapping("/recipients/search")
 	public ResponseEntity<?> searchRecipients(

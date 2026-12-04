@@ -96,7 +96,7 @@ public class FileFormatModel {
 	
 	public static List<String> getUtilityShiftingFileFormat() {
 		List<String> fileFormat = new ArrayList<String>();
-			String columns = "Utility ID, Project, Execution Agency, HOD, Utility Type, Utility Description, Location, Custodian, Identification Date, Reference No., " + 
+			String columns = "Utility ID, Project, Execution Agency, HOD, Utility Type, Utility Category, Utility Description, Location, Custodian, Identification Date, Reference No., " + 
 				"Chainage, Executed By, Impacted Contract , Requirement stage," + 
 				"Impacted Element, Affected Structures , Target Date, Scope, Completed, Unit, Start Date, Status, Completetion Date, Remarks";
 		

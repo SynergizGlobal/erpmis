@@ -201,6 +201,7 @@ export default function QualitySafetyRFI() {
     // Only one combined endpoint (qualitySafetyRfi) exists now -- no
     // category needs to travel in the URL.
     const editingRfiId = searchParams.get("qualitysafetyrfiid");
+    const isViewMode = searchParams.get("viewOnly") === "true" || searchParams.get("mode") === "view";
     const [isEditMode] = useState(!!editingRfiId);
 
     const [projects, setProjects] = useState([]);
@@ -247,15 +248,14 @@ export default function QualitySafetyRFI() {
 	}, [form.contract]);
 
     const loadInitialData = () => {
-        api.post(`${API_BASE_URL}/newActivitiesUpdate`, {}, { withCredentials: true })
-            .then(res => {
-                setProjects(res.data.projectsList || []);
-                setContracts(res.data.contractsList || []);
+        const params = { category: "QUALITY_OR_SAFETY" };
+        api.get(`${API_BASE_URL}/rfi/api/projects`, { params, withCredentials: true })
+            .then(projectsResponse => {
+                setProjects(Array.isArray(projectsResponse.data) ? projectsResponse.data : []);
             })
             .catch(err => {
-                console.error("Error loading initial data:", err);
+                console.error("Error loading category-based projects:", err);
                 setProjects([]);
-                setContracts([]);
             });
     };
 
@@ -283,25 +283,42 @@ export default function QualitySafetyRFI() {
 	        });
 	}, [selectedContractId]);
 
-    // Contract list is scoped to the selected Project -- same cascading
-    // pattern as Work RFI.
     useEffect(() => {
-        if (!form.project) {
-            loadInitialData();
+        loadInitialData();
+        // Load category-specific project and contract options once on mount.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // Load contracts for the currently selected project.
+    useEffect(() => {
+        const projectId = String(form.project ?? "").trim();
+        if (!projectId) {
+            setContracts([]);
             return;
         }
-        api.post(
-            `${API_BASE_URL}/getContractListForProject`,
-            { project_id_fk: form.project },
-            { withCredentials: true }
-        )
-            .then(res => setContracts(res.data?.contractsList || []))
+
+        let cancelled = false;
+        api.get(`${API_BASE_URL}/rfi/api/contracts`, {
+            params: { category: "QUALITY_OR_SAFETY", projectId },
+            withCredentials: true
+        })
+            .then(response => {
+                if (!cancelled) {
+                    setContracts(Array.isArray(response.data) ? response.data : []);
+                }
+            })
             .catch(err => {
-                console.error("Error loading contracts:", err);
-                setContracts([]);
+                if (!cancelled) {
+                    console.error("Error loading contracts for selected project:", err);
+                    setContracts([]);
+                }
             });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+
+        return () => { cancelled = true; };
     }, [form.project]);
+
+    // Projects and contracts are loaded independently from the category-filtered
+    // RFI APIs. The legacy project-specific contract endpoint is not used here.
 
     // Structure Types, scoped to the selected Contract.
     useEffect(() => {
@@ -487,6 +504,12 @@ export default function QualitySafetyRFI() {
     const handleChange = (field, value) => {
         setForm(prev => {
             const next = { ...prev, [field]: value };
+            if (field === "project") {
+                next.contract = "";
+                next.contractorRepresentative = "";
+                next.structureType = "";
+                next.structure = "";
+            }
             if (field === "structureType") {
                 next.structure = "";
             }
@@ -517,6 +540,8 @@ export default function QualitySafetyRFI() {
     };
 
     const handleCreate = async () => {
+        if (isViewMode) return;
+
         // In edit mode, validate only fields relevant to the selected action.
         if (isEditMode) {
             if (!form.action || form.action === "Create") {
@@ -619,13 +644,25 @@ export default function QualitySafetyRFI() {
 
 		<div className="formHeading">
 		    <h2 className="center-align">
-		        {isEditMode
-		            ? `Edit Quality/Safety RFI (${rfiIdentifier})`
-		            : "Quality/Safety RFI"}
+		        {isViewMode
+		            ? `View Quality/Safety RFI${rfiIdentifier ? ` (${rfiIdentifier})` : ""}`
+		            : isEditMode
+		                ? `Edit Quality/Safety RFI (${rfiIdentifier})`
+		                : "Quality/Safety RFI"}
 		    </h2>
 		</div>
 
             <div className="innerPage">
+                <fieldset
+                    disabled={isViewMode}
+                    style={{
+                        border: 0,
+                        padding: 0,
+                        margin: 0,
+                        minWidth: 0,
+                        pointerEvents: isViewMode ? "none" : "auto",
+                    }}
+                >
 
                 {/* ── Row 1: Project / Contract / Structure Type ── */}
                 <div className="form-row">
@@ -640,8 +677,8 @@ export default function QualitySafetyRFI() {
                         >
                             <option value="">Select...</option>
                             {projects.map(p => (
-                                <option key={p.project_id} value={p.project_id}>
-                                    {p.project_name}
+                                <option key={p.projectId ?? p.project_id} value={p.projectId ?? p.project_id}>
+                                    {p.projectName ?? p.project_name}
                                 </option>
                             ))}
                         </select>
@@ -657,8 +694,8 @@ export default function QualitySafetyRFI() {
                         >
                             <option value="">Select...</option>
                             {contracts.map(c => (
-                                <option key={c.contract_id} value={c.contract_id}>
-                                    {c.contract_short_name}
+                                <option key={c.contractId ?? c.contract_id} value={c.contractId ?? c.contract_id}>
+                                    {c.contractName ?? c.contract_short_name}
                                 </option>
                             ))}
                         </select>
@@ -844,26 +881,30 @@ export default function QualitySafetyRFI() {
                     />
                 </div>
 
-				{/* ── Actions ── */}
-				<div className="form-post-buttons">
-				    <button
-				        className="btn btn-primary"
-				        onClick={handleCreate}
-				        disabled={saving}
-				    >
-				        {saving
-				            ? (isEditMode ? "Saving..." : "Creating...")
-				            : (isEditMode ? "Save Changes" : "Create")}
-				    </button>
+                </fieldset>
 
-				    <button
-				        className="btn btn-white"
-				        onClick={handleCancel}
-				        disabled={saving}
-				    >
-				        Cancel
-				    </button>
-				</div>
+                {/* ── Actions ── */}
+                <div className="form-post-buttons">
+                    {!isViewMode && (
+                        <button
+                            className="btn btn-primary"
+                            onClick={handleCreate}
+                            disabled={saving}
+                        >
+                            {saving
+                                ? (isEditMode ? "Saving..." : "Creating...")
+                                : (isEditMode ? "Save Changes" : "Create")}
+                        </button>
+                    )}
+
+                    <button
+                        className="btn btn-white"
+                        onClick={handleCancel}
+                        disabled={saving}
+                    >
+                        {isViewMode ? "Close" : "Cancel"}
+                    </button>
+                </div>
             </div>
         </div>
     );

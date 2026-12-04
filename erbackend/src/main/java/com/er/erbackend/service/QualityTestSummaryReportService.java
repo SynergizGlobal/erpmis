@@ -17,19 +17,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
 
-/**
- * Builds the "Summary of Quality Control Tests" report.
- *
- * Every active Quality Test Master is listed (so tests with no activity show
- * as "-" exactly like the client's format), grouped into sections by material.
- *
- * Counting rules (per contract, by the test date the Contractor entered):
- *   Performed = result submitted by the Contractor
- *   Passed    = Engineer approved
- *   Failed    = Engineer raised an NCR
- * "Previous" = test date before the From date; "Current" = From..To;
- * "Cumulative" = previous + current.
- */
+
 @Service
 @RequiredArgsConstructor
 public class QualityTestSummaryReportService {
@@ -127,8 +115,6 @@ public class QualityTestSummaryReportService {
                 .build();
     }
 
-    /** Material Description = the Material Master name for the test's material; activity/structure
-     *  tests (no material code) use their group (e.g. Earthwork, Pile). */
     private String sectionTitle(QualityTestMaster m, Map<String, String[]> materialByCode) {
         if (m.getMaterialCode() != null && !m.getMaterialCode().isBlank()) {
             String[] mat = materialByCode.get(m.getMaterialCode());
@@ -155,7 +141,6 @@ public class QualityTestSummaryReportService {
         return "Other";
     }
 
-    /** Unit = the material's unit of measure from the Material Master, else the test's frequency unit. */
     private String unitOf(QualityTestMaster m, Map<String, String[]> materialByCode) {
         if (m.getMaterialCode() != null) {
             String[] mat = materialByCode.get(m.getMaterialCode());

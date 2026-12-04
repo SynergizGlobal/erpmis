@@ -268,15 +268,20 @@ export const PART_SHAPES = {
   box_open_foundation(M, o = {}) { const g = new THREE.Group(), m = o.mat || M.PIER, D = boxDims(o);
     box(g, m, D.len + 2 * D.apron + 0.6, 0.45, D.OW + 1.6, 0, -0.225, 0); return g; },                  // raft under box + reaches under the return walls
   box_bottom(M, o = {}) { const g = new THREE.Group(), m = o.mat || M.CONC, D = boxDims(o);
-    box(g, m, D.len + 2 * D.apron, D.wallT, D.OW, 0, D.wallT / 2, 0);                                    // bottom slab extends till the return walls
-    for (let i = 0; i < D.cells; i++) { const cx = D.cellX(i);                                          // bottom haunches per cell
+    box(g, m, D.len + 2 * D.apron, D.wallT, D.OW, 0, D.wallT / 2, 0); return g; },                       // bottom slab ONLY (the bottom haunches are now their own part: box_bottom_haunch)
+  box_bottom_haunch(M, o = {}) { const g = new THREE.Group(), m = o.mat || M.CONC, D = boxDims(o);        // bottom haunch = the side-wall ends reassigned from the wall + the 45deg fillets
+    for (const s of [-1, 1]) box(g, m, D.len, D.haunch, D.wallT, 0, D.wallT + D.haunch / 2, s * (D.OW / 2 - D.wallT / 2));   // the lower wall-end blocks cut from the side walls (no gap)
+    for (let i = 0; i < D.cells; i++) { const cx = D.cellX(i);                                          // bottom haunches per cell -> coloured by 'Bottom Haunch' progress
       g.add(haunchPrism(m, D.len, D.haunch, cx - D.cw / 2, D.wallT, +1, +1));
       g.add(haunchPrism(m, D.len, D.haunch, cx + D.cw / 2, D.wallT, -1, +1)); } return g; },
   box_side_wall(M, o = {}) { const g = new THREE.Group(), m = o.mat || M.CONC, D = boxDims(o);
-    for (const s of [-1, 1]) box(g, m, D.len, D.ch, D.wallT, 0, D.wallT + D.ch / 2, s * (D.OW / 2 - D.wallT / 2)); return g; },  // outer side walls 1 & 2
+    const wh = Math.max(0.1, D.ch - 2 * D.haunch);                                                       // CUT by the bottom+top haunch so those corner zones belong to the haunch parts, not the wall
+    for (const s of [-1, 1]) box(g, m, D.len, wh, D.wallT, 0, D.wallT + D.ch / 2, s * (D.OW / 2 - D.wallT / 2)); return g; },  // outer side walls 1 & 2 (clear-height only)
   box_mid_wall(M, o = {}) { const g = new THREE.Group(), m = o.mat || M.CONC, D = boxDims(o);
-    for (let i = 1; i < D.cells; i++) box(g, m, D.len, D.ch, D.wallT, 0, D.wallT + D.ch / 2, D.cellX(i) - D.cw / 2 - D.wallT / 2); return g; },  // central partition wall (double box)
+    const wh = Math.max(0.1, D.ch - 2 * D.haunch);                                                       // same cut for the middle partition wall
+    for (let i = 1; i < D.cells; i++) box(g, m, D.len, wh, D.wallT, 0, D.wallT + D.ch / 2, D.cellX(i) - D.cw / 2 - D.wallT / 2); return g; },  // central partition wall (double box)
   box_top_haunch(M, o = {}) { const g = new THREE.Group(), m = o.mat || M.CONC, D = boxDims(o), yT = D.wallT + D.ch;
+    for (const s of [-1, 1]) box(g, m, D.len, D.haunch, D.wallT, 0, yT - D.haunch / 2, s * (D.OW / 2 - D.wallT / 2));   // the upper wall-end blocks cut from the side walls (no gap)
     for (let i = 0; i < D.cells; i++) { const cx = D.cellX(i);                                          // top haunches per cell
       g.add(haunchPrism(m, D.len, D.haunch, cx - D.cw / 2, yT, +1, -1));
       g.add(haunchPrism(m, D.len, D.haunch, cx + D.cw / 2, yT, -1, -1)); } return g; },
@@ -308,6 +313,7 @@ export const PART_SHAPES = {
   box_assembled(M, o = {}) { const g = new THREE.Group(), c = o.colors || { found: M.PIER, bottom: M.CONC, side: M.CONC, mid: M.CONC, topHaunch: M.CONC, topSlab: M.CONC, returnWall: M.PIER };
     g.add(PART_SHAPES.box_open_foundation(M, { ...o, mat: c.found }));
     g.add(PART_SHAPES.box_bottom(M, { ...o, mat: c.bottom }));
+    g.add(PART_SHAPES.box_bottom_haunch(M, { ...o, mat: c.bottomHaunch || c.bottom }));
     g.add(PART_SHAPES.box_side_wall(M, { ...o, mat: c.side }));
     g.add(PART_SHAPES.box_mid_wall(M, { ...o, mat: c.mid }));
     g.add(PART_SHAPES.box_top_haunch(M, { ...o, mat: c.topHaunch }));

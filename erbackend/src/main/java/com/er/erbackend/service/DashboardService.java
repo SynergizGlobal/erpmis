@@ -32,8 +32,8 @@ public class DashboardService implements IDashboardService {
     }
 
 	@Override
-	public List<Project> getDailyProgressReport(String date,String projectId) {
-		 return dashboardRepository.getDailyProgressReport(date,projectId);
+	public List<Project> getDailyProgressReport(String fromDate, String toDate, String projectId) {
+		 return dashboardRepository.getDailyProgressReport(fromDate, toDate, projectId);
 	}
 
 }

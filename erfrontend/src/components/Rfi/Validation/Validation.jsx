@@ -112,6 +112,8 @@ export default function Validation() {
     const fetchValidations = async (filters = formState) => {
 
         try {
+			
+			setMessage("Loading RFI validations...");
 
             const payload = buildFilterPayload(filters);
 
@@ -165,6 +167,8 @@ export default function Validation() {
 
             if (data.length === 0) {
                 setMessage("No RFI validations found.");
+            } else {
+                setMessage("");
             }
 
         } catch (err) {
@@ -798,7 +802,7 @@ export default function Validation() {
             );
 
             doc.text(
-                "Godda-Mahagama Eastern Railway",
+                "South Western Railway",
                 pageWidth / 2,
                 y,
                 {
@@ -898,7 +902,7 @@ export default function Validation() {
 
                     {
                         content:
-                            "Client:\nGodda-Mahagama Eastern Railway",
+                            "Client:\nSouth Western Railway",
 
                         styles: {
                             fontStyle: "bold"
@@ -1618,69 +1622,52 @@ export default function Validation() {
                 y += 7;
 
 
+                // Component, Element and Activity are applicable only to WORK RFIs.
+                const measurementHeaders = [
+                    ...(isWork ? ["Component", "Element", "Activity"] : []),
+                    "Type",
+                    "Units",
+                    "Length",
+                    "Breadth",
+                    "Height",
+                    "Weight",
+                    "Count",
+                    "Total Quantity"
+                ];
+
                 autoTable(doc, {
-
                     startY: y,
-
-                    head: [[
-                        "Activity",
-                        "Type",
-                        "Length",
-                        "Breadth",
-                        "Height",
-                        "Count",
-                        "Total Quantity"
-                    ]],
-
-                    body:
-                        measurementArray.map(
-                            (m) => [
-                                safe(
-                                    m.activityName
-                                ),
-                                safe(
-                                    m.measurementType
-                                ),
-
-                                safe(
-                                    m.l
-                                ),
-
-                                safe(
-                                    m.b
-                                ),
-
-                                safe(
-                                    m.h
-                                ),
-
-                                safe(
-                                    m.no
-                                ),
-
-                                safe(
-                                    m.totalQty
-                                )
-                            ]
-                        ),
-
+                    head: [measurementHeaders],
+                    body: measurementArray.map((m) => [
+                        ...(isWork ? [
+                            safe(m.component),
+                            safe(m.element),
+                            safe(m.activityName)
+                        ] : []),
+                        safe(m.measurementType),
+                        safe(m.units),
+                        safe(m.l),
+                        safe(m.b),
+                        safe(m.h),
+                        safe(m.weight),
+                        safe(m.no),
+                        safe(m.totalQty)
+                    ]),
                     theme: "grid",
-
                     styles: {
                         fontSize: 9,
-                        cellPadding: 2
+                        cellPadding: 2,
+                        overflow: "linebreak",
+                        valign: "middle"
                     },
-
                     headStyles: {
-                        fillColor: [
-                            0,
-                            102,
-                            153
-                        ],
-
+                        fillColor: [0, 102, 153],
                         textColor: 255,
-
                         fontStyle: "bold"
+                    },
+                    margin: {
+                        left: margin,
+                        right: margin
                     }
                 });
 
@@ -2960,7 +2947,7 @@ export default function Validation() {
 
             <div className="pageHeading">
                 <h2 className="validation-heading">
-                    {canValidate ? "RFI VALIDATION" : "RFI LIST"}
+                    RFI VALIDATION
                 </h2>
 
                 <div className="rightBtns">
@@ -3477,8 +3464,8 @@ export default function Validation() {
 
 
             {selectedInspection && (
-                <div className="popup-overlay" onClick={() => setSelectedInspection(null)}>
-                    <div className="popup-content" onClick={(e) => e.stopPropagation()}>
+                <div className="popup-overlay validation-preview-overlay" onClick={() => setSelectedInspection(null)}>
+                    <div className="popup-content validation-preview-content" onClick={(e) => e.stopPropagation()}>
                         <div style={{ textAlign: "center" }}>
                             <h3>RFI Details Preview</h3>
                             <h3>Request For Inspection (RFI)</h3>
@@ -3486,7 +3473,7 @@ export default function Validation() {
                         <div className="form-row" style={{ display: 'flex', justifyContent: 'space-between' }}>
                             <div className="form-fields">
                                 <label>Client:</label>
-                                <p>Godda-Mahagama Eastern Railway</p>
+                                <p>South Western Railway</p>
                             </div>
                             <div style={{ textAlign: 'right' }}>
                                 <label style={{ color: '#636363' }}>RFI Status:</label>
@@ -3753,7 +3740,13 @@ export default function Validation() {
                                     <table>
                                         <thead>
                                             <tr>
-                                                <th>Activity</th>
+                                                {String(selectedInspection.rfiCategory || "").trim().toUpperCase() === "WORK" && (
+                                                    <>
+                                                        <th>Component</th>
+                                                        <th>Element</th>
+                                                        <th>Activity</th>
+                                                    </>
+                                                )}
                                                 <th>Type</th>
                                                 <th>Units</th>
                                                 <th>Length</th>
@@ -3768,45 +3761,24 @@ export default function Validation() {
                                         <tbody>
                                             {Measurement.map((measurement, index) => (
                                                 <tr key={index}>
-
-                                                    <td>
-                                                        {measurement.activityName ?? "---"}
-                                                    </td>
-                                                    <td>
-                                                        {measurement.measurementType ?? "---"}
-                                                    </td>
-
-                                                    <td>
-                                                        {measurement.units ?? "---"}
-                                                    </td>
-
-                                                    <td>
-                                                        {measurement.l ?? "---"}
-                                                    </td>
-
-                                                    <td>
-                                                        {measurement.b ?? "---"}
-                                                    </td>
-
-                                                    <td>
-                                                        {measurement.h ?? "---"}
-                                                    </td>
-
-                                                    <td>
-                                                        {measurement.weight ?? "---"}
-                                                    </td>
-
-                                                    <td>
-                                                        {measurement.no ?? "---"}
-                                                    </td>
-
-                                                    <td>
-                                                        {measurement.totalQty ?? "---"}
-                                                    </td>
+                                                    {String(selectedInspection.rfiCategory || "").trim().toUpperCase() === "WORK" && (
+                                                        <>
+                                                            <td>{measurement.component ?? "---"}</td>
+                                                            <td>{measurement.element ?? "---"}</td>
+                                                            <td>{measurement.activityName ?? "---"}</td>
+                                                        </>
+                                                    )}
+                                                    <td>{measurement.measurementType ?? "---"}</td>
+                                                    <td>{measurement.units ?? "---"}</td>
+                                                    <td>{measurement.l ?? "---"}</td>
+                                                    <td>{measurement.b ?? "---"}</td>
+                                                    <td>{measurement.h ?? "---"}</td>
+                                                    <td>{measurement.weight ?? "---"}</td>
+                                                    <td>{measurement.no ?? "---"}</td>
+                                                    <td>{measurement.totalQty ?? "---"}</td>
                                                 </tr>
                                             ))}
                                         </tbody>
-
                                     </table>
 
                                 </div>

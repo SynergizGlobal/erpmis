@@ -157,6 +157,20 @@ export default function MaterialRFIList() {
     const [itemNameMap, setItemNameMap] = useState({});
 	
 	const [canCreateMaterial, setCanCreateMaterial] = useState(false);
+    const [viewOnlyByPermission, setViewOnlyByPermission] = useState(null);
+
+    const checkCategoryViewOnlyPermission = async () => {
+        try {
+            const response = await api.get(
+                `${API_BASE_URL}/rfi/api/category-view-only`,
+                { params: { rfiCategory: "MATERIAL" }, withCredentials: true }
+            );
+            setViewOnlyByPermission(response.data?.viewOnly === true);
+        } catch (error) {
+            // Keep the UI read-only if permission verification fails.
+            console.error("MATERIAL view-only permission check failed:", error);
+        }
+    };
 
 	
 	
@@ -204,6 +218,7 @@ export default function MaterialRFIList() {
 	
 	useEffect(() => {
 	    checkMaterialCreatePermission();
+        checkCategoryViewOnlyPermission();
 	}, []);
 
     useEffect(() => {
@@ -323,8 +338,24 @@ export default function MaterialRFIList() {
     const endIndex = startIndex + entriesPerPage;
     const paginatedData = filtered.slice(startIndex, endIndex);
 
+    const EDITABLE_RFI_STATUSES = new Set([
+        "CREATED",
+        "UPDATED",
+        "RESCHEDULED",
+        "REASSIGNED",
+        "CANCELLED",
+    ]);
+
     const handleEdit = (id) => {
+        if (viewOnlyByPermission !== false) {
+            handleView(id);
+            return;
+        }
         navigate(`/rfi/create-material?materialrfiid=${id}`);
+    };
+
+    const handleView = (id) => {
+        navigate(`/rfi/create-material?materialrfiviewid=${id}`);
     };
 	
 	const [showDeletePopup, setShowDeletePopup] = useState(false);
@@ -1058,29 +1089,19 @@ const deleteModalContent = (
 						                        whiteSpace: "nowrap",
 						                    }}
 						                >
-						                    <button
-						                        onClick={() =>
-						                            handleEdit(
-						                                item.id,
-						                                item.rfiCategory
-						                            )
-						                        }
-						                        style={{
-						                            background: "#ecfdf5",
-						                            color: "#047857",
-						                            border: "1px solid #a7f3d0",
-						                            borderRadius: 6,
-						                            padding: "5px 13px",
-						                            marginRight: 6,
-						                            fontWeight: 600,
-						                            fontSize: 12.5,
-						                            cursor: "pointer",
-						                        }}
-						                    >
-						                        Edit
-						                    </button>
+						                    {viewOnlyByPermission === false && EDITABLE_RFI_STATUSES.has(String(item.rfiStatus ?? item.status ?? "").trim().toUpperCase()) ? (
+					                        <button
+					                            onClick={() => handleEdit(item.id)}
+					                            style={{ background: "#ecfdf5", color: "#047857", border: "1px solid #a7f3d0", borderRadius: 6, padding: "5px 13px", marginRight: 6, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}
+					                        >Edit</button>
+					                    ) : (
+					                        <button
+					                            onClick={() => handleView(item.id)}
+					                            style={{ background: "#eff6ff", color: "#1d4ed8", border: "1px solid #bfdbfe", borderRadius: 6, padding: "5px 13px", marginRight: 6, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}
+					                        >View</button>
+					                    )}
 
-						                    <button
+						                    {viewOnlyByPermission === false && (<button
 						                        onClick={() => handleDelete(item)}
 						                        style={{
 						                            background: "#fef2f2",
@@ -1094,7 +1115,7 @@ const deleteModalContent = (
 						                        }}
 						                    >
 						                        Delete
-						                    </button>
+						                    </button>)}
 						                </td>
 						            </tr>
 						        ))}

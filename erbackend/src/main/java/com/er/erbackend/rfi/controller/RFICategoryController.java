@@ -1,7 +1,9 @@
 package com.er.erbackend.rfi.controller;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -15,11 +17,15 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
 import com.er.erbackend.rfi.constants.RfiCategory;
+import com.er.erbackend.rfi.dto.ContractFilterDto;
 import com.er.erbackend.rfi.dto.InspectionSubCategoryProjection;
+import com.er.erbackend.rfi.dto.ProjectFilterDto;
 import com.er.erbackend.rfi.dto.RFI_DTO;
 import com.er.erbackend.rfi.dto.UserDTO;
 import com.er.erbackend.rfi.entity.RFI;
+import com.er.erbackend.rfi.repository.RFIRepository;
 import com.er.erbackend.rfi.service.RFIService;
 
 import jakarta.servlet.http.HttpSession;
@@ -32,6 +38,75 @@ public class RFICategoryController {
 
     private final RFIService rfiService;
     
+    
+    private final RFIRepository repo;
+
+    
+    
+    @GetMapping("/projects")
+    public ResponseEntity<List<ProjectFilterDto>> getProjects(
+            @RequestParam String category,
+            HttpSession session) {
+
+        String userName =
+                (String) session.getAttribute("userName");
+        String userRole =
+                (String) session.getAttribute("userRoleNameFk");
+        String userType =
+                (String) session.getAttribute("userTypeFk");
+        String userId =
+                (String) session.getAttribute("userId");
+
+        if (userName == null || userId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        return ResponseEntity.ok(
+                rfiService.getProjects(
+                        userId,
+                        userRole,
+                        userType,
+                        category
+                )
+        );
+    }
+    
+    
+    
+    
+    @GetMapping("/contracts")
+    public ResponseEntity<List<ContractFilterDto>> getContracts(
+            @RequestParam String category,
+            @RequestParam String projectId,
+            HttpSession session) {
+
+        String userName =
+                (String) session.getAttribute("userName");
+        String userRole =
+                (String) session.getAttribute("userRoleNameFk");
+        String userType =
+                (String) session.getAttribute("userTypeFk");
+        String userId =
+                (String) session.getAttribute("userId");
+
+        if (userName == null || userId == null) {
+            return ResponseEntity
+                    .status(HttpStatus.UNAUTHORIZED)
+                    .build();
+        }
+
+        return ResponseEntity.ok(
+                rfiService.getContracts(
+                        userId,
+                        userRole,
+                        userType,
+                        category,
+                        projectId
+                )
+        );
+    }
+
+ 
     
     @GetMapping("/can-create")
     public ResponseEntity<Map<String, Object>> checkCanCreate(
@@ -76,13 +151,52 @@ public class RFICategoryController {
 
         return ResponseEntity.ok(response);
     }
+    
+    
+    @GetMapping("/category-view-only")
+    public ResponseEntity<Map<String, Boolean>> isCategoryViewOnly(
+            @RequestParam("rfiCategory") String rfiCategory,
+            HttpSession session) {
+
+        // Use the same session user ID as the /can-create endpoint.
+        String userId = (String) session.getAttribute("userId");
+
+        if (userId == null || userId.isBlank()) {
+            return ResponseEntity
+                    .status(HttpStatus.UNAUTHORIZED)
+                    .build();
+        }
+
+        if (rfiCategory == null || rfiCategory.isBlank()) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        String category = rfiCategory.trim().toUpperCase(Locale.ROOT);
+
+        if (!category.equals("MATERIAL")
+                && !category.equals("WORK")
+                && !category.equals("QUALITY_OR_SAFETY")) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        boolean viewOnly =
+                rfiService.isCategoryViewOnly(userId, category);
+
+        Map<String, Boolean> response = new LinkedHashMap<>();
+        response.put("viewOnly", viewOnly);
+
+        return ResponseEntity.ok(response);
+    }
 
     // ---------- Work RFI ----------
     @PostMapping("/workRfi/create")
     public ResponseEntity<?> createWork(@RequestBody RFI_DTO dto,HttpSession session) {
         try {
         	
-       	    String userId = (String) session.getAttribute("userId");  
+       	    String userId = (String) session.getAttribute("userId"); 
+       	    String userName = (String) session.getAttribute("userName"); 
+
+       	    dto.setCreatedByUserName(userName);
        	    dto.setCreatedByUserId(userId);
        	    
             return ResponseEntity.ok(rfiService.create(dto, RfiCategory.WORK));
@@ -246,8 +360,12 @@ public class RFICategoryController {
     @PostMapping("/materialRfi/create")
     public ResponseEntity<?> createMaterial(@RequestBody RFI_DTO dto,HttpSession session) {
         try {
-       	    String userId = (String) session.getAttribute("userId");  
+       	    String userId = (String) session.getAttribute("userId"); 
+       	    String userName = (String) session.getAttribute("userName"); 
+
+       	    dto.setCreatedByUserName(userName);
        	    dto.setCreatedByUserId(userId);
+       	    
             return ResponseEntity.ok(rfiService.create(dto, RfiCategory.MATERIAL));
         } catch (Exception e) {
             e.printStackTrace();
@@ -326,7 +444,10 @@ public class RFICategoryController {
     public ResponseEntity<?> createQuality(@RequestBody RFI_DTO dto,HttpSession session) {
         try {
         	
-       	    String userId = (String) session.getAttribute("userId");  
+       	    String userId = (String) session.getAttribute("userId"); 
+       	    String userName = (String) session.getAttribute("userName"); 
+
+       	    dto.setCreatedByUserName(userName);
        	    dto.setCreatedByUserId(userId);
        	    
             return ResponseEntity.ok(rfiService.create(dto, RfiCategory.QUALITY_OR_SAFETY));
@@ -440,5 +561,31 @@ public class RFICategoryController {
         return ResponseEntity.ok(
                 rfiService.getQualityOrSafetyInspectionRepresentatives(contractId)
         );
+    }
+    
+    
+    @GetMapping("/get-p6-activity-id")
+    public ResponseEntity<List<Integer>> getWorkActivityIds(
+            @RequestParam String contractId,
+            @RequestParam Integer structureId,
+            @RequestParam String component,
+            @RequestParam String element) {
+
+        if (contractId == null || contractId.trim().isEmpty()
+                || component == null || component.trim().isEmpty()
+                || element == null || element.trim().isEmpty()
+                || structureId == null) {
+            return ResponseEntity.badRequest().body(Collections.emptyList());
+        }
+
+        List<Integer> activityIds =
+        		repo.findWorkActivityIds(
+                        contractId.trim(),
+                        component.trim(),
+                        element.trim(),
+                        structureId
+                );
+
+        return ResponseEntity.ok(activityIds);
     }
 }

@@ -152,7 +152,10 @@ export default function CreateMaterialRfi() {
     const [searchParams] = useSearchParams();
 
     const editingRfiId = searchParams.get("materialrfiid");
-    const [isEditMode] = useState(!!editingRfiId);
+    const viewingRfiId = searchParams.get("materialrfiviewid");
+    const rfiIdToLoad = editingRfiId || viewingRfiId;
+    const isEditMode = !!editingRfiId;
+    const isViewMode = !!viewingRfiId;
 
     const [projects, setProjects] = useState([]);
     const [contracts, setContracts] = useState([]);
@@ -205,15 +208,14 @@ export default function CreateMaterialRfi() {
 
 
     const loadInitialData = () => {
-        api.post(`${API_BASE_URL}/newActivitiesUpdate`, {}, { withCredentials: true })
-            .then(res => {
-                setProjects(res.data.projectsList || []);
-                setContracts(res.data.contractsList || []);
+        const params = { category: "MATERIAL" };
+        api.get(`${API_BASE_URL}/rfi/api/projects`, { params, withCredentials: true })
+            .then(projectsResponse => {
+                setProjects(Array.isArray(projectsResponse.data) ? projectsResponse.data : []);
             })
             .catch(err => {
-                console.error("Error loading initial data:", err);
+                console.error("Error loading category-based projects:", err);
                 setProjects([]);
-                setContracts([]);
             });
     };
 
@@ -235,25 +237,36 @@ export default function CreateMaterialRfi() {
             .finally(() => setLoadingOptions(false));
     }, []);
 
-    // Contract list is scoped to the selected Project, same cascading
-    // pattern as Work RFI.
+    // Load contracts for the currently selected project.
     useEffect(() => {
-        if (!form.project) {
-            loadInitialData();
+        const projectId = String(form.project ?? "").trim();
+        if (!projectId) {
+            setContracts([]);
             return;
         }
-        api.post(
-            `${API_BASE_URL}/getContractListForProject`,
-            { project_id_fk: form.project },
-            { withCredentials: true }
-        )
-            .then(res => setContracts(res.data?.contractsList || []))
+
+        let cancelled = false;
+        api.get(`${API_BASE_URL}/rfi/api/contracts`, {
+            params: { category: "MATERIAL", projectId },
+            withCredentials: true
+        })
+            .then(response => {
+                if (!cancelled) {
+                    setContracts(Array.isArray(response.data) ? response.data : []);
+                }
+            })
             .catch(err => {
-                console.error("Error loading contracts:", err);
-                setContracts([]);
+                if (!cancelled) {
+                    console.error("Error loading contracts for selected project:", err);
+                    setContracts([]);
+                }
             });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+
+        return () => { cancelled = true; };
     }, [form.project]);
+
+    // Projects and contracts are loaded independently from the category-filtered
+    // RFI APIs. The legacy project-specific contract endpoint is not used here.
 
     // Materials depend on the selected Item -- inspection_sub_category
     // filtered by item_id_fk + the "Materials check" category.
@@ -464,9 +477,9 @@ export default function CreateMaterialRfi() {
 
     // Edit mode: fetch the existing RFI and pre-fill the form.
     useEffect(() => {
-        if (!editingRfiId) return;
+        if (!rfiIdToLoad) return;
 
-        api.get(`${API_BASE_URL}/rfi/api/materialRfi/${editingRfiId}`, { withCredentials: true })
+        api.get(`${API_BASE_URL}/rfi/api/materialRfi/${rfiIdToLoad}`, { withCredentials: true })
             .then(res => {
                 const rfi = res.data;
                 if (!rfi) return;
@@ -546,9 +559,9 @@ export default function CreateMaterialRfi() {
             })
             .catch(err => {
                 console.error("Error loading Material RFI for edit:", err);
-                alert("Could not load this RFI for editing.");
+                alert(isViewMode ? "Could not load this RFI for viewing." : "Could not load this RFI for editing.");
             });
-    }, [editingRfiId]);
+    }, [rfiIdToLoad]);
 
     const handleRfiDescriptionToggle = (idStr) => {
         setSelectedRfiDescriptions(prev =>
@@ -602,14 +615,16 @@ export default function CreateMaterialRfi() {
 	    if (typeof e === "string") {
 	        setForm(prev => ({
 	            ...prev,
-	            [e]: value
+	            [e]: value,
+	            ...(e === "project" ? { contract: "", contractorRepresentative: "" } : {})
 	        }));
 	    } else {
 	        const { name, value } = e.target;
 
 	        setForm(prev => ({
 	            ...prev,
-	            [name]: value
+	            [name]: value,
+	            ...(name === "project" ? { contract: "", contractorRepresentative: "" } : {})
 	        }));
 	    }
 	};
@@ -690,6 +705,10 @@ export default function CreateMaterialRfi() {
 
     const handleCreate = async () => {
         // On an existing RFI, validate only the fields permitted by the selected Action.
+        if (isViewMode) {
+            return;
+        }
+
         if (isEditMode) {
             if (!form.action || form.action === "Create") {
                 alert("Please select Action.");
@@ -825,14 +844,16 @@ export default function CreateMaterialRfi() {
 
 		<div className="formHeading">
 		    <h2 className="center-align">
-		        {isEditMode
-		            ? `Edit Material RFI (${rfiIdentifier})`
-		            : "Material RFI"}
+		        {isViewMode
+		            ? `View Material RFI (${rfiIdentifier})`
+		            : isEditMode
+		                ? `Edit Material RFI (${rfiIdentifier})`
+		                : "Material RFI"}
 		    </h2>
 		</div>
 
             <div className="innerPage">
-
+                <fieldset disabled={isViewMode} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
                 {optionsError && (
                     <div className="center-align" style={{ color: "#b91c1c", marginBottom: 12 }}>
                         {optionsError}
@@ -851,8 +872,8 @@ export default function CreateMaterialRfi() {
                         >
                             <option value="">Select</option>
                             {projects.map(p => (
-                                <option key={p.project_id ?? p.id} value={p.project_id ?? p.id}>
-                                    {p.project_name ?? p.name}
+                                <option key={p.projectId ?? p.project_id ?? p.id} value={p.projectId ?? p.project_id ?? p.id}>
+                                    {p.projectName ?? p.project_name ?? p.name}
                                 </option>
                             ))}
                         </select>
@@ -868,8 +889,8 @@ export default function CreateMaterialRfi() {
                         >
                             <option value="">Select</option>
                             {contracts.map(c => (
-                                <option key={c.contract_id ?? c.id} value={c.contract_id ?? c.id}>
-                                    {c.contract_short_name ?? c.contract_name ?? c.name}
+                                <option key={c.contractId ?? c.contract_id ?? c.id} value={c.contractId ?? c.contract_id ?? c.id}>
+                                    {c.contractName ?? c.contract_short_name ?? c.contract_name ?? c.name}
                                 </option>
                             ))}
                         </select>
@@ -913,7 +934,7 @@ export default function CreateMaterialRfi() {
 					        onToggle={handleMaterialToggle}
 					        onClearAll={clearAllMaterials}
 					        placeholder="Select material(s)..."
-					        disabled={!form.item || (isEditMode && !isUpdateAction)}
+					        disabled={isViewMode || !form.item || (isEditMode && !isUpdateAction)}
 					        emptyLabel={
 					            !form.item
 					                ? "Select an Item first"
@@ -930,7 +951,7 @@ export default function CreateMaterialRfi() {
 					        name="batchNo"
 					        value={form.batchNo}
 					        onChange={handleChange}
-					        disabled={isEditMode && !isUpdateAction}
+					        disabled={isViewMode || (isEditMode && !isUpdateAction)}
 					    />
 					</div>
 
@@ -948,7 +969,7 @@ export default function CreateMaterialRfi() {
 					        value={form.location}
 					        onChange={handleChange}
 					        placeholder="Location"
-					        disabled={isEditMode && !isUpdateAction}
+					        disabled={isViewMode || (isEditMode && !isUpdateAction)}
 					    />
 					</div>
 
@@ -976,7 +997,7 @@ export default function CreateMaterialRfi() {
 										        className="form-control"
 										        value={form.typeOfRfi}
 										        onChange={e => handleChange("typeOfRfi", e.target.value)}
-										        disabled={isEditMode && !isRescheduleAction}
+										        disabled={isViewMode || (isEditMode && !isRescheduleAction)}
 										    >
 										        <option value="">Select...</option>
 										        <option value="Regular RFI">Regular RFI</option>
@@ -1036,7 +1057,7 @@ export default function CreateMaterialRfi() {
 										        value={form.inspectionDate}
 										        min={getMinInspectionDate(form.typeOfRfi)}
 										        onChange={handleChange}
-										        disabled={isEditMode && !isRescheduleAction}
+										        disabled={isViewMode || (isEditMode && !isRescheduleAction)}
 										    />
 										</div>
 
@@ -1049,7 +1070,7 @@ export default function CreateMaterialRfi() {
 				                            name="inspectionTime"
 				                            value={form.inspectionTime}
 				                            onChange={handleChange}
-				                            disabled={isEditMode && !isRescheduleAction}
+				                            disabled={isViewMode || (isEditMode && !isRescheduleAction)}
 				                        />
 				                    </div>
 
@@ -1065,7 +1086,7 @@ export default function CreateMaterialRfi() {
                             selectedKeys={selectedRfiDescriptions}
                             onToggle={handleRfiDescriptionToggle}
                             onClearAll={clearAllRfiDescriptions}
-                            disabled={isEditMode && !isUpdateAction}
+                            disabled={isViewMode || (isEditMode && !isUpdateAction)}
                             placeholder="Select RFI description(s)..."
                             emptyLabel="No descriptions available"
                         />
@@ -1085,7 +1106,7 @@ export default function CreateMaterialRfi() {
 					        selectedKeys={(selectedEnclosures || []).map(String)}
 					        onToggle={handleEnclosureToggle}
 					        onClearAll={clearAllEnclosures}
-					        disabled={isEditMode && !isUpdateAction}
+					        disabled={isViewMode || (isEditMode && !isUpdateAction)}
 					        placeholder="Select enclosures..."
 					        emptyLabel={
 					            enclosures.length === 0
@@ -1104,7 +1125,7 @@ export default function CreateMaterialRfi() {
                             name="description"
                             value={form.description}
                             onChange={handleChange}
-                            disabled={isEditMode && !isUpdateAction}
+                            disabled={isViewMode || (isEditMode && !isUpdateAction)}
                         />
                     </div>
                 </div>
@@ -1141,7 +1162,7 @@ export default function CreateMaterialRfi() {
                                             className={styles.qtyInput}
                                             value={row.quantity}
                                             onChange={e => handleQtyChange(row.id, e.target.value)}
-                                            disabled={isEditMode && !isUpdateAction}
+                                            disabled={isViewMode || (isEditMode && !isUpdateAction)}
                                         />
                                     </td>
 
@@ -1151,12 +1172,16 @@ export default function CreateMaterialRfi() {
                     </table>
                 </div>
 
+                </fieldset>
+
                 <div className="form-post-buttons">
-                    <button className="btn btn-primary" onClick={handleCreate} disabled={saving}>
-                        {saving ? (isEditMode ? "Saving..." : "Creating...") : (isEditMode ? "Save Changes" : "Create")}
-                    </button>
+                    {!isViewMode && (
+                        <button className="btn btn-primary" onClick={handleCreate} disabled={saving}>
+                            {saving ? (isEditMode ? "Saving..." : "Creating...") : (isEditMode ? "Save Changes" : "Create")}
+                        </button>
+                    )}
                     <button className="btn btn-white" onClick={handleCancel} disabled={saving}>
-                        Cancel
+                        {isViewMode ? "Close" : "Cancel"}
                     </button>
                 </div>
 

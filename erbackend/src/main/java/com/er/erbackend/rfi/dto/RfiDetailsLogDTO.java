@@ -79,6 +79,12 @@ public class RfiDetailsLogDTO {
 
 	private String conSupportFilePaths;
 	private String enggSupportFilePaths;
+	
+	private String rfiRaisedByName;
+    
+	private String inspectedByName;
+    
+	private String verifiedByName;
 
 	private String attachmentData;
 
@@ -129,9 +135,8 @@ public class RfiDetailsLogDTO {
 
 			String dyHodUserName,
 
-			String conSupportFilePaths, String enggSupportFilePaths,
-
-			String attachmentData) {
+			String conSupportFilePaths, String enggSupportFilePaths,  String rfiRaisedByName ,String inspectedByName,
+			String verifiedByName, String attachmentData) {
 
 		this.project = project;
 		this.contract = contract;
@@ -207,6 +212,11 @@ public class RfiDetailsLogDTO {
 
 		this.conSupportFilePaths = conSupportFilePaths;
 		this.enggSupportFilePaths = enggSupportFilePaths;
+		
+		this.rfiRaisedByName = rfiRaisedByName;
+
+		this.inspectedByName = inspectedByName;
+		this.verifiedByName = verifiedByName;
 
 		this.attachmentData = attachmentData;
 	}

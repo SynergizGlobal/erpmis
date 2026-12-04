@@ -28,6 +28,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.er.erbackend.entity.User;
@@ -125,6 +127,7 @@ public class RFIServiceImpl implements RFIService {
 	private final RfiValidationRepository rfiValidationRepository;
 	
 	private final NotificationService notificationService;
+	private final com.er.erbackend.service.TestGenerationEngineService testGenerationEngineService;
 	
     private static final Pattern LAYER_PATTERN = Pattern.compile("^Layer\\s+(\\d+)$", Pattern.CASE_INSENSITIVE);
 
@@ -155,6 +158,8 @@ public class RFIServiceImpl implements RFIService {
 			            "Data Admin".equalsIgnoreCase(userRole)
 			            || "HOD".equalsIgnoreCase(userType)
 			            || "DyHOD".equalsIgnoreCase(userType);
+			    
+
 			
 			    // ====================================================
 			    // 2. IT ADMIN / SUPER USER
@@ -251,6 +256,33 @@ public class RFIServiceImpl implements RFIService {
 			
 			    boolean canView =
 			            hasAnyPermission(permissions, "VIEW");
+			    
+			    
+			    boolean canValidateWork =
+			            hasCategoryPermission(permissions, "WORK", "VALIDATE");
+
+			    boolean canValidateQualitySafety =
+			            hasCategoryPermission(
+			                    permissions, "QUALITY_OR_SAFETY", "VALIDATE");
+			    
+			    
+			    boolean hasAccessToAssignExecutive =
+			            "HOD".equalsIgnoreCase(userType)
+			            || "DyHOD".equalsIgnoreCase(userType)
+			            || (
+			                "Data Admin".equalsIgnoreCase(userRole)
+			                && (canValidateWork || canValidateQualitySafety)
+			            )
+			            || isAdmin;
+
+			    boolean hasAccessToRefForm =
+			            (
+			                "Data Admin".equalsIgnoreCase(userRole)
+			                && (canCreateWork || canCreateQualitySafety)
+			            )
+			            || isAdmin;
+			    
+			    
 			
 			    // ====================================================
 			    // 8. DATA ADMIN / HOD / DYHOD
@@ -267,9 +299,8 @@ public class RFIServiceImpl implements RFIService {
 			        access.setShowMaterialRfi(showMaterialRfi);
 			        access.setShowWorkRfi(showWorkRfi);
 			        access.setShowQualitySafetyRfi(showQualitySafetyRfi);
-			
-			        access.setShowAssignExecutive(false);
-			        access.setShowReferenceForms(false);
+			        access.setShowAssignExecutive(hasAccessToAssignExecutive);
+			        access.setShowReferenceForms(hasAccessToRefForm);
 			
 			        return access;
 			    }
@@ -302,8 +333,8 @@ public class RFIServiceImpl implements RFIService {
 			            || canValidate
 			            || canView);
 			
-			    access.setShowAssignExecutive(false);
-			    access.setShowReferenceForms(false);
+			    access.setShowAssignExecutive(hasAccessToAssignExecutive);
+			    access.setShowReferenceForms(hasAccessToRefForm);
 			
 			    return access;
 			}
@@ -501,8 +532,217 @@ public class RFIServiceImpl implements RFIService {
 			            category
 			    );
 			}
+			
+			
+			
+			@Override
+			@Transactional(readOnly = true)
+			public boolean isCategoryViewOnly(
+			        String userId,
+			        String rfiCategory) {
+
+			    if (userId == null || userId.isBlank()
+			            || rfiCategory == null || rfiCategory.isBlank()) {
+			        return false;
+			    }
+
+			    String permissionType;
+
+			    switch (rfiCategory.trim().toUpperCase(Locale.ROOT)) {
+			        case "WORK":
+			            permissionType = "WORK";
+			            break;
+
+			        case "MATERIAL":
+			            permissionType = "MATERIAL";
+			            break;
+
+			        case "QUALITY_OR_SAFETY":
+			        case "QUALITY/SAFETY":
+			        case "QUALITY":
+			        case "QUALITY_SAFETY":
+			            permissionType = "QUALITY_OR_SAFETY";
+			            break;
+
+			        default:
+			            return false;
+			    }
+
+			    Boolean viewOnly =
+			            rfiRepository.isCategoryViewOnlyPermission(
+			                    userId,
+			                    permissionType
+			            );
+
+			    return Boolean.TRUE.equals(viewOnly);
+			}
+			
+			
+			
+			
+
+// Create RFI forms project & contract methods
+			
+			private boolean isAdmin(String userRole) {
+			    return userRole != null
+			            && ("IT Admin".equalsIgnoreCase(userRole.trim())
+			            || "Super User".equalsIgnoreCase(userRole.trim()));
+			}
+
+			private boolean isDataAdmin(String userRole, String userType) {
+			    return (userRole != null
+			                && "Data Admin".equalsIgnoreCase(userRole.trim()))
+			            || (userType != null
+			                && ("HOD".equalsIgnoreCase(userType.trim())
+			                || "DyHOD".equalsIgnoreCase(userType.trim())));
+			}
+
+			private String normalizeCategoryFilter(String category) {
+			    if (category == null || category.isBlank()) {
+			        throw new IllegalArgumentException(
+			                "RFI category is required."
+			        );
+			    }
+
+			    String normalized = category.trim()
+			            .toUpperCase(Locale.ROOT)
+			            .replace('-', '_')
+			            .replace(' ', '_');
+
+			    return switch (normalized) {
+			        case "WORK" -> "WORK";
+			        case "MATERIAL" -> "MATERIAL";
+			        case "QUALITY_OR_SAFETY",
+			             "QUALITY/SAFETY",
+			             "QUALITY",
+			             "QUALITY_SAFETY" -> "QUALITY_OR_SAFETY";
+			        default -> throw new IllegalArgumentException(
+			                "Unsupported RFI category: " + category
+			        );
+			    };
+			}
+
+
+
+			@Override
+			@Transactional(readOnly = true)
+			public List<ProjectFilterDto> getProjects(
+			        String userId,
+			        String userRole,
+			        String userType,
+			        String category) {
+
+			    if (userId == null || userId.isBlank()) {
+			        throw new IllegalArgumentException("User ID is required.");
+			    }
+
+			    String normalizedCategory = normalizeCategoryFilter(category);
+			    boolean admin = isAdmin(userRole);
+
+			    boolean viewOnly = !admin
+			            && isCategoryViewOnly(userId, normalizedCategory);
+
+			    return contractRepository.findFilteredProjects(
+			            userId.trim(),
+			            normalizedCategory,
+			            admin,
+			            viewOnly
+			    ).stream()
+			     .map(row -> new ProjectFilterDto(
+			             String.valueOf(row[0]),
+			             String.valueOf(row[1])
+			     ))
+			     .toList();
+			}
+			
+			
+			@Override
+			@Transactional(readOnly = true)
+			public List<ContractFilterDto> getContracts(
+			        String userId,
+			        String userRole,
+			        String userType,
+			        String category,
+			        String projectId) {
+
+			    if (userId == null || userId.isBlank()) {
+			        throw new IllegalArgumentException("User ID is required.");
+			    }
+
+			    if (projectId == null || projectId.isBlank()) {
+			        throw new IllegalArgumentException("Project ID is required.");
+			    }
+
+			    String normalizedCategory = normalizeCategoryFilter(category);
+			    String normalizedUserId = userId.trim();
+			    String normalizedProjectId = projectId.trim();
+
+			    boolean admin = isAdmin(userRole);
+
+			    // Derive access from the authenticated user's saved permissions.
+			    boolean viewOnly = !admin
+			            && isCategoryViewOnly(
+			                    normalizedUserId,
+			                    normalizedCategory
+			            );
+
+			    return contractRepository.findFilteredContracts(
+			                    normalizedUserId,
+			                    normalizedCategory,
+			                    admin,
+			                    viewOnly,
+			                    normalizedProjectId
+			            )
+			            .stream()
+			            .map(row -> new ContractFilterDto(
+			                    String.valueOf(row[0]),
+			                    String.valueOf(row[1])
+			            ))
+			            .toList();
+			}
+			
+			
+			
+			
 
     
+			private void triggerQualityTests(RFI saved) {
+			    try {
+			        if (saved == null || saved.getId() == null) {
+			            return;
+			        }
+			        String locationDetails = java.util.stream.Stream.of(
+			                        saved.getStructureType(), saved.getStructure(), saved.getComponent(),
+			                        saved.getElement(),
+			                        saved.getChainageFrom() != null
+			                                ? saved.getChainageFrom()
+			                                        + (saved.getChainageTo() != null ? " - " + saved.getChainageTo() : "")
+			                                : null,
+			                        saved.getLayer())
+			                .filter(v -> v != null && !v.isBlank())
+			                .collect(Collectors.joining(" / "));
+
+			        testGenerationEngineService.generateForRfi(
+			                com.er.erbackend.DTO.RfiTestRequest.builder()
+			                        .rfiId(saved.getId())
+			                        .rfiNo(saved.getRfi_Id())
+			                        .rfiDate(saved.getDateOfSubmission())
+			                        .projectId(saved.getProjectId())
+			                        .contractId(saved.getContractId())
+			                        .activity(saved.getActivity())
+			                        .structureType(saved.getStructureType())
+			                        .component(saved.getComponent())
+			                        .element(saved.getElement())
+			                        .locationDetails(locationDetails)
+			                        .description(saved.getRfiDescription())
+			                        .engineerName(saved.getAssignedPersonClient())
+			                        .contractorName(saved.getNameOfRepresentative())
+			                        .build());
+			    } catch (Exception ex) {
+			        System.err.println("Quality test generation failed for RFI "
+			                + (saved != null ? saved.getRfi_Id() : null) + ": " + ex.getMessage());
+			    }
+			}
     
 
 	@Override
@@ -659,7 +899,8 @@ public class RFIServiceImpl implements RFIService {
 //		}
 
 
-		return rfiRepository.save(rfi);
+		RFI savedRfi = rfiRepository.save(rfi);
+		return savedRfi;
 	}
 
 	@Override
@@ -1435,90 +1676,173 @@ public RfiInspectionDetailsDTO getRfiInspectionDetails(Long id) {
 	
 	
 
-	@Override
-	@Transactional
-	public String closeRfi(long rfiId) {
+@Override
+@Transactional
+public String closeRfi(long rfiId) {
+    // Backward-compatible entry point.
+    return closeRfi(rfiId, null);
+}
 
-	    Optional<RFI> rfiOpt = rfiRepository.findById(rfiId);
+@Transactional
+public String closeRfi(long rfiId, String userId) {
+    Optional<RFI> rfiOpt = rfiRepository.findById(rfiId);
 
-	    if (rfiOpt.isEmpty()) {
-	        return "RFI not found";
-	    }
+    if (rfiOpt.isEmpty()) {
+        return "RFI not found";
+    }
 
-	    RFI rfi = rfiOpt.get();
-	    EnumRfiStatus currentStatus = rfi.getStatus();
+    RFI rfi = rfiOpt.get();
+    EnumRfiStatus currentStatus = rfi.getStatus();
 
-	    if (currentStatus == EnumRfiStatus.INSPECTION_DONE) {
-	        return "RFI is already closed!";
-	    }
+    if (currentStatus == EnumRfiStatus.INSPECTION_DONE) {
+        return "RFI is already closed!";
+    }
 
-	    if (currentStatus == EnumRfiStatus.VALIDATION_PENDING) {
-	        return "RFI is under validation process";
-	    }
+    if (currentStatus == EnumRfiStatus.VALIDATION_PENDING) {
+        return "RFI is under validation process";
+    }
 
-	    if (currentStatus != EnumRfiStatus.INSPECTED_BY_AE) {
-	        return "Engineer inspection is pending";
-	    }
+    if (currentStatus != EnumRfiStatus.INSPECTED_BY_AE) {
+        return "Engineer inspection is pending";
+    }
 
-	    // Close the RFI
-	    rfi.setStatus(EnumRfiStatus.INSPECTION_DONE);
-	    rfiRepository.save(rfi);
+    // ====================================================
+    // 1. CLOSE RFI FIRST
+    // ====================================================
+    rfi.setStatus(EnumRfiStatus.INSPECTION_DONE);
+    rfiRepository.saveAndFlush(rfi);
 
-	    // Notify all relevant users
-	    try {
-	        Set<String> recipientUserIds = new LinkedHashSet<>();
+    // ====================================================
+    // 2. ADD P6 ACTIVITY PROGRESS
+    // ====================================================
+    if (rfi.getRfiCategory() == RfiCategory.WORK) {
+        try {
+            String progressCreatedBy =
+                    (userId != null && !userId.isBlank())
+                            ? userId.trim()
+                            : rfi.getCreatedByUserId();
 
-	        // RFI creator
-	        addUserIds(recipientUserIds, rfi.getCreatedByUserId());
+            List<Long> activityIds = inspectionRepository
+                    .addP6ActivityProgress(rfi.getId(), progressCreatedBy);
 
-	        // Assigned users 
-	        addUserIds(recipientUserIds, rfi.getAssignedPersonUserId());
+            System.out.println(
+                    "P6 progress activity IDs for RFI "
+                            + rfi.getRfi_Id() + ": " + activityIds
+            );
 
-	        // Representative
-	        addUserIds(recipientUserIds, rfi.getUserIdOfRepresentative());
+            if (activityIds != null && !activityIds.isEmpty()) {
+                try {
+                    int updatedCount = inspectionRepository
+                            .updateP6ActivityCompletedFromProgress(activityIds);
 
-	        if (!recipientUserIds.isEmpty()) {
+                    System.out.println(
+                            "P6 activities completed updated: " + updatedCount
+                    );
+                } catch (Exception ex) {
+                    System.err.println(
+                            "P6 completed quantity update failed for RFI "
+                                    + rfi.getRfi_Id() + ": " + ex.getMessage()
+                    );
+                    ex.printStackTrace();
+                }
+            } else {
+                System.out.println(
+                        "No P6 activity IDs returned for RFI "
+                                + rfi.getRfi_Id()
+                );
+            }
+        } catch (Exception ex) {
+            System.err.println(
+                    "P6 activity progress failed for RFI "
+                            + rfi.getRfi_Id() + ": " + ex.getMessage()
+            );
+            ex.printStackTrace();
+        }
+    }
 
-	            String rfiNumber = rfi.getRfi_Id();
+    // ====================================================
+    // 3. QUALITY TEST GENERATION AFTER RFI COMMIT
+    // ====================================================
+    final Long qualityTestRfiId = rfi.getId();
 
-	            String title = "RFI Closed Successfully";
+    TransactionSynchronizationManager.registerSynchronization(
+            new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    try {
+                        RFI savedRfi = rfiRepository
+                                .findById(qualityTestRfiId)
+                                .orElse(null);
 
-	            String body = "RFI " + rfiNumber
-	                    + " has been closed by the engineer. ";
+                        if (savedRfi != null) {
+                            triggerQualityTests(savedRfi);
+                        }
+                    } catch (Exception ex) {
+                        System.err.println(
+                                "Quality test generation failed for RFI "
+                                        + qualityTestRfiId + ": "
+                                        + ex.getMessage()
+                        );
+                        ex.printStackTrace();
+                    }
+                }
+            }
+    );
 
-	            String redirectUrl = "/rfi/log/" + rfi.getId();
+    // ====================================================
+    // 4. NOTIFY ALL RELEVANT USERS
+    // ====================================================
+    try {
+        Set<String> recipientUserIds = new LinkedHashSet<>();
 
-	            Map<String, String> notificationData = new HashMap<>();
-	            notificationData.put("type", "RFI_CLOSED");
-	            notificationData.put(
-	                    "referenceId",
-	                    String.valueOf(rfi.getId())
-	            );
-	            notificationData.put("referenceType", "RFI");
-	            notificationData.put("redirectUrl", redirectUrl);
+        // RFI creator
+        addUserIds(recipientUserIds, rfi.getCreatedByUserId());
 
-	            notificationService.notifyUsers(
-	                    recipientUserIds,
-	                    title,
-	                    body,
-	                    "RFI_CLOSED",
-	                    String.valueOf(rfi.getId()),
-	                    "RFI",
-	                    redirectUrl,
-	                    notificationData
-	            );
-	        }
+        // Assigned users
+        addUserIds(recipientUserIds, rfi.getAssignedPersonUserId());
 
-	    } catch (Exception ex) {
-	        // Notification failure should not change the close result.
-	        System.err.println(
-	                "Failed to send closure notification for RFI ID "
-	                        + rfiId + ": " + ex.getMessage()
-	        );
-	    }
+        // Representative
+        addUserIds(recipientUserIds, rfi.getUserIdOfRepresentative());
 
-	    return "RFI closed successfully";
-	}
+        if (!recipientUserIds.isEmpty()) {
+            String rfiNumber = rfi.getRfi_Id();
+            String title = "RFI Closed Successfully";
+            String body = "RFI " + rfiNumber
+                    + " has been closed by the engineer.";
+
+            String redirectUrl = "/rfi/log/" + rfi.getId();
+
+            Map<String, String> notificationData = new HashMap<>();
+            notificationData.put("type", "RFI_CLOSED");
+            notificationData.put(
+                    "referenceId",
+                    String.valueOf(rfi.getId())
+            );
+            notificationData.put("referenceType", "RFI");
+            notificationData.put("redirectUrl", redirectUrl);
+
+            notificationService.notifyUsers(
+                    recipientUserIds,
+                    title,
+                    body,
+                    "RFI_CLOSED",
+                    String.valueOf(rfi.getId()),
+                    "RFI",
+                    redirectUrl,
+                    notificationData
+            );
+        }
+    } catch (Exception ex) {
+        System.err.println(
+                "Failed to send closure notification for RFI ID "
+                        + rfiId + ": " + ex.getMessage()
+        );
+        ex.printStackTrace();
+    }
+
+    return "RFI closed successfully";
+}
+
 	
 
 	@Override
@@ -2017,11 +2341,145 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	    }
 	}
 	
+//  private List<String> findTaskCodeUptoComponent(RFI rfi) {
+//  Integer structureId = rfi.getStructure() != null ? Integer.valueOf(rfi.getStructure()) : null;
+//  return rfiRepository.findTaskCodeUptoComponent(
+//      rfi.getContractId(), rfi.getStructureType(), structureId, rfi.getComponent()
+//  );
+//}
+
+	
+	
+	private String buildRfiId(RFI_DTO dto, RfiCategory category) {
+
+	    String prefix;
+	    String code;
+
+	    switch (category) {
+
+	        case WORK:
+	            prefix = "RFI_W";
+	            code = resolveWorkTaskCode(dto.getSelectedActivities());
+	            break;
+
+	        case MATERIAL:
+	            prefix = "RFI_M";
+	            code = "MATCODE_TODO";
+	            break;
+
+	        case QUALITY_OR_SAFETY:
+
+	            boolean isSafety =
+	                "SAFETY".equalsIgnoreCase(dto.getRfiDescription());
+
+	            prefix = isSafety ? "RFI_SHE" : "RFI_QA";
+
+	            code = lookupTaskCode(
+	                findTaskCodeUptoStructure(dto, resolveContractId(dto)),
+	                (isSafety ? "Safety" : "Quality")
+	                    + " RFI (upto Structure level)"
+	            );
+	            break;
+
+	        default:
+	            prefix = "RFI";
+	            code = "-";
+	    }
+
+	    int nextSeq = getNextSequence(prefix, code);
+
+	    return prefix + "_" + code + "_" +
+	           String.format("%04d", nextSeq);
+	}
+
+	/**
+	 * Task code for a Work RFI. One activity -> its task code. Several
+	 * activities/components -> the task code of the first selected activity
+	 * (a warning is logged if the activities do not share one task code).
+	 */
+	private String resolveWorkTaskCode(List<String> selectedActivities) {
+
+	    if (selectedActivities == null || selectedActivities.isEmpty()) {
+	        throw new RuntimeException(
+	            "At least one activity must be selected for Work RFI."
+	        );
+	    }
+
+	    Set<String> distinctCodes = new LinkedHashSet<>();
+
+	    for (String activity : selectedActivities) {
+	        Integer activityId = Integer.valueOf(activity.trim());
+
+	        distinctCodes.add(lookupTaskCode(
+	            rfiRepository.findTaskCodeByActivityId(activityId),
+	            "Work RFI activity ID: " + activityId
+	        ));
+	    }
+
+	    if (distinctCodes.size() > 1) {
+	        System.err.println("WARNING: Work RFI activities " + selectedActivities
+	            + " have different task codes " + distinctCodes
+	            + " -- using the first one for the RFI id.");
+	    }
+
+	    return distinctCodes.iterator().next();
+	}
+
+	/** contractId if sent, otherwise the contract field (same rule create() uses). */
+	private String resolveContractId(RFI_DTO dto) {
+	    String id = dto.getContractId() != null
+	            ? dto.getContractId()
+	            : dto.getContract();
+	    if (id == null || id.trim().isEmpty()) {
+	        throw new RuntimeException("Contract is required to generate the RFI id.");
+	    }
+	    return id.trim();
+	}
+
+	private List<String> findTaskCodeUptoStructure(RFI_DTO dto, String contractId) {
+	    Integer structureId = dto.getStructure() != null
+	            ? Integer.valueOf(dto.getStructure())
+	            : null;
+	    return rfiRepository.findTaskCodeUptoStructure(
+	        contractId, dto.getStructureType(), structureId
+	    );
+	}
+
+    private String lookupTaskCode(List<String> results, String context) {
+        if (results.isEmpty()) {
+            throw new RuntimeException("No task_code found in p6_activities for " + context
+                + " -- check project/contract/structureType/structure/component match the activities data.");
+        }
+        if (results.size() > 1) {
+            System.err.println("WARNING: multiple distinct task_code values found for " + context
+                + ": " + results + " -- using the first one. This may indicate the narrower-query "
+                + "assumption is wrong and truncation logic is actually needed instead.");
+        }
+        return results.get(0);
+    }
+
+    private int getNextSequence(String prefix, String code) {
+        String likePattern = prefix + "_" + code + "_%";
+        List<String> existingIds = rfiRepository.findRfiIdsMatching(likePattern);
+        int max = 0;
+        for (String id : existingIds) {
+            String[] parts = id.split("_");
+            try {
+                int n = Integer.parseInt(parts[parts.length - 1]);
+                if (n > max) max = n;
+            } catch (NumberFormatException ignored) { }
+        }
+        return max + 1;
+    }
+	
 	
 	@Override
 	public RFI create(RFI_DTO dto, RfiCategory category) {
 
 	    RFI rfi = new RFI();
+	    
+	    rfi.setRfiCategory(category);
+	    rfi.setRfi_Id(buildRfiId(dto, category));
 
 	    rfi.setProject(dto.getProject());
 	    rfi.setWork(dto.getWork());
@@ -2086,7 +2544,7 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 
 	    rfi.setEnclosuresList(enclosureIds);
 
-	    rfi.setRfiCategory(category);
+	    
 	    rfi.setStatus(EnumRfiStatus.CREATED);
 	    rfi.setIsDeleted(false);
 
@@ -2115,7 +2573,6 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	                .forEach(a -> a.setRfi(rfi));
 	    }
 
-	    rfi.setRfi_Id(buildRfiId(category, rfi));
 
 	    rfi.setRfiRequired(dto.getRfiRequired());
 
@@ -2167,6 +2624,14 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	                                            : row.getActivity()
 	                            );
 
+	                            measurement.setComponent(
+	                                    row.getComponent()
+	                            );
+
+	                            measurement.setElement(
+	                                    row.getElement()
+	                            );
+
 	                            measurement.setMeasurementType(
 	                                    row.getMeasurementType()
 	                            );
@@ -2210,6 +2675,7 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	                                            row.getTotalQty()
 	                                    )
 	                            );
+	                            measurement.setDescription(row.getDescription());
 
 	                            return measurement;
 	                        })
@@ -2293,6 +2759,10 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	    rfi.setCreatedByUserId(
 	            dto.getCreatedByUserId()
 	    );
+	    
+	    rfi.setCreatedBy(
+	            dto.getCreatedByUserName()
+	    );
 
 	    rfi.setProjectId(
 	            dto.getProjectId() != null
@@ -2322,9 +2792,23 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	            rfiDescriptionIds
 	    );
 
-	    rfi.setChainageFrom(dto.getChainageFrom());
-	    rfi.setChainageTo(dto.getChainageTo());
-	    rfi.setLayer(dto.getLayer());
+	    rfi.setChainageFrom(
+	    	    dto.getChainageFrom() == null || dto.getChainageFrom().isBlank()
+	    	        ? null
+	    	        : dto.getChainageFrom().trim()
+	    	);
+
+	    	rfi.setChainageTo(
+	    	    dto.getChainageTo() == null || dto.getChainageTo().isBlank()
+	    	        ? null
+	    	        : dto.getChainageTo().trim()
+	    	);
+
+	    	rfi.setLayer(
+	    	    dto.getLayer() == null || dto.getLayer().isBlank()
+	    	        ? null
+	    	        : dto.getLayer().trim()
+	    	);
 
 	    if (category == RfiCategory.WORK) {
 
@@ -2386,6 +2870,7 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 		// SAVE RFI
 		// =====================================================
 		RFI savedRfi = rfiRepository.save(rfi);
+		triggerQualityTests(savedRfi);
 
 		// =====================================================
 		// SEND NOTIFICATIONS TO ASSIGNED USERS AND CONTRACTOR
@@ -2663,6 +3148,14 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	                                                ? row.getActivityName()
 	                                                : row.getActivity()
 	                                );
+	                                
+		                            measurement.setComponent(
+		                                    row.getComponent()
+		                            );
+
+		                            measurement.setElement(
+		                                    row.getElement()
+		                            );
 
 	                                measurement.setMeasurementType(
 	                                        row.getMeasurementType()
@@ -2707,6 +3200,7 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	                                                row.getTotalQty()
 	                                        )
 	                                );
+	                                measurement.setDescription(row.getDescription());
 
 	                                return measurement;
 	                            })
@@ -3122,83 +3616,7 @@ public List<RfiListRfiCategoryBased> getRfiCategoryBasedList(
 			            .collect(Collectors.toList());
 			}
     
-    private String buildRfiId(RfiCategory category, RFI rfi) {
-        String prefix;
-        String code;
 
-        switch (category) {
-            case WORK:
-                prefix = "RFI_W";
-                code = lookupTaskCode(
-                    findTaskCodeUptoComponent(rfi), "Work RFI (upto Component level)"
-                );
-                break;
-            case MATERIAL:
-                prefix = "RFI_M";
-                // TODO: material code lookup -- see open question below.
-                code = "MATCODE_TODO";
-                break;
-            case QUALITY_OR_SAFETY:
-                // Quality vs Safety is no longer a separate enum value -- it's
-                // stored in rfi.getRfiDescription() ("QUALITY" or "SAFETY",
-                // set from the frontend's RFI Description pick). Prefix is
-                // derived from that string instead of the category itself.
-                boolean isSafety = "SAFETY".equalsIgnoreCase(rfi.getRfiDescription());
-                prefix = isSafety ? "RFI_SHE" : "RFI_QA";
-                code = lookupTaskCode(
-                    findTaskCodeUptoStructure(rfi), (isSafety ? "Safety" : "Quality") + " RFI (upto Structure level)"
-                );
-                break;
-            default:
-                prefix = "RFI";
-                code = "UNKNOWN";
-        }
-
-        int nextSeq = getNextSequence(prefix, code);
-        return prefix + "_" + code + "_" + String.format("%04d", nextSeq);
-    }
-
-    private List<String> findTaskCodeUptoComponent(RFI rfi) {
-        Integer structureId = rfi.getStructure() != null ? Integer.valueOf(rfi.getStructure()) : null;
-        return rfiRepository.findTaskCodeUptoComponent(
-            rfi.getContractId(), rfi.getStructureType(), structureId, rfi.getComponent()
-        );
-    }
-
-    private List<String> findTaskCodeUptoStructure(RFI rfi) {
-        Integer structureId = rfi.getStructure() != null ? Integer.valueOf(rfi.getStructure()) : null;
-        return rfiRepository.findTaskCodeUptoStructure(
-            rfi.getContractId(), rfi.getStructureType(), structureId
-        );
-    }
-
-    private String lookupTaskCode(List<String> results, String context) {
-        if (results.isEmpty()) {
-            throw new RuntimeException("No task_code found in p6_activities for " + context
-                + " -- check project/contract/structureType/structure/component match the activities data.");
-        }
-        if (results.size() > 1) {
-            // eslint-disable-next-line -- (Java, not JS, but keeping the flag visible)
-            System.err.println("WARNING: multiple distinct task_code values found for " + context
-                + ": " + results + " -- using the first one. This may indicate the narrower-query "
-                + "assumption is wrong and truncation logic is actually needed instead.");
-        }
-        return results.get(0);
-    }
-
-    private int getNextSequence(String prefix, String code) {
-        String likePattern = prefix + "_" + code + "_%";
-        List<String> existingIds = rfiRepository.findRfiIdsMatching(likePattern);
-        int max = 0;
-        for (String id : existingIds) {
-            String[] parts = id.split("_");
-            try {
-                int n = Integer.parseInt(parts[parts.length - 1]);
-                if (n > max) max = n;
-            } catch (NumberFormatException ignored) { }
-        }
-        return max + 1;
-    }
 
 
     @Override
@@ -3610,47 +4028,20 @@ public List<RfiListRfiCategoryBased> getRfiCategoryBasedList(
              );
          }
 
-//      // ====================================================
-//      // ADD P6 ACTIVITY PROGRESS
-//      // ====================================================
-//
-//      String structureType = rfi.getStructureType();
-//
-//      if (structureType != null
-//              && ("earthwork".equalsIgnoreCase(structureType.trim())
-//                  || "blanketing".equalsIgnoreCase(structureType.trim()))) {
-//
-//          // Earthwork / Blanketing: use the separate query
-//          MeasurementDTO measurement =
-//                  measurements != null && !measurements.isEmpty()
-//                          ? measurements.get(0)
-//                          : null;
-//
-//          if (measurement == null || measurement.getTotalQty() == null) {
-//              throw new IllegalStateException(
-//                      "Measurement quantity is missing for RFI ID: "
-//                              + rfi.getId()
-//              );
-//          }
-//
-//          inspectionRepository.addP6ActivityProgressForEarthWorkORBlanketing(
-//                  rfi.getDateOfSubmission(),
-//                  measurement.getTotalQty(),
-//                  LocalDateTime.now(),
-//                  userId,
-//                  rfi.getId()
-//          );
-//
-//      } else {
-//
-//          // Other structure types: use the existing measurements-based query
-//          inspectionRepository.addP6ActivityProgress(
-//                  rfi.getDateOfSubmission(),
-//                  LocalDateTime.now(),
-//                  userId,
-//                  rfi.getId()
-//          );
-//      }
+         // ====================================================
+         // ADD P6 ACTIVITY PROGRESS FOR ALL WORK RFI STRUCTURE TYPES
+         // ====================================================
+
+         if (rfi.getRfiCategory() == RfiCategory.WORK) {
+
+             List<Long> activityIds = inspectionRepository
+                     .addP6ActivityProgress(rfi.getId(), userId);
+
+             if (activityIds != null && !activityIds.isEmpty()) {
+                 inspectionRepository
+                         .updateP6ActivityCompletedFromProgress(activityIds);
+             }
+         }
 
          // ====================================================
          // SUCCESS

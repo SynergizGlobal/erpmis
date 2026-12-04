@@ -11,11 +11,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/**
- * Admin CRUD for Quality Test Master (spec: "Quality Test Master –
- * Recommended Fields"). Separate path from QualityTestMasterController,
- * which only serves the read-only /by-material dropdown used elsewhere.
- */
 @RestController
 @RequestMapping("/api/quality/test-master-admin")
 @RequiredArgsConstructor

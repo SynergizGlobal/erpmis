@@ -157,8 +157,8 @@ function earthworkStrip(rw, s, eRow, fx, rowMax) {
     } else if (sg.kind === "cut") {
       // ABOVE FL - single hatched cut band
       const yTop = yFL - 3 * EW_BLK_H - EW_CUT_H;
-      cutG += `<rect x="${X}" y="${yTop.toFixed(1)}" width="${W}" height="${EW_CUT_H}" fill="url(#cutHatch)" stroke="#7c3f16" stroke-width="0.4" ${D("cut")}/>`;
-      if (sg.pct > 0.01) cutG += `<rect x="${X}" y="${yTop.toFixed(1)}" width="${(+W * sg.pct).toFixed(1)}" height="${EW_CUT_H}" fill="#3f8f3a" opacity="0.78"/>`;
+      cutG += `<rect x="${X}" y="${yTop.toFixed(1)}" width="${W}" height="${EW_CUT_H}" fill="url(#cutHatch)" stroke="#7c3f16" stroke-width="0.4" pointer-events="all" ${D("cut")}/>`;
+      if (sg.pct > 0.01) cutG += `<rect x="${X}" y="${yTop.toFixed(1)}" width="${(+W * sg.pct).toFixed(1)}" height="${EW_CUT_H}" fill="#3f8f3a" opacity="0.78" pointer-events="none"/>`;
       glG += `<line x1="${X}" y1="${yTop.toFixed(1)}" x2="${X1}" y2="${yTop.toFixed(1)}" stroke="#7c3f16" stroke-width="1"/>`;
     }
   });
@@ -267,8 +267,14 @@ export function buildRows(data, { section, mPerRow = M_PER_ROW } = {}) {
     earthwork = data.earthwork || [];
   const picked = section && section !== "__all__";
   const bridges = picked ? allBridges.filter((b) => (b.section || "") === section) : allBridges;
-  // earthwork has no section, so only show it in "All sections"
-  const ewShown = picked ? [] : earthwork;
+  // earthwork has no section of its own — when a section is picked, keep the earthwork that falls
+  // within that section's chainage range (was: hidden entirely, so earthwork vanished on section change)
+  let ewShown = earthwork;
+  if (picked && bridges.length) {
+    const lo = Math.min(...bridges.map((b) => b.fromM));
+    const hi = Math.max(...bridges.map((b) => (b.toM != null ? b.toM : b.fromM)));
+    ewShown = earthwork.filter((o) => o.toM > lo && o.fromM < hi);
+  }
   const all = bridges.concat(formation).concat(ewShown);
   if (!all.length) return { rows: [], bridges: allBridges, error: "No P02 structures returned." };
 

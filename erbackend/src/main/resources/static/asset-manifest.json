@@ -1,7 +1,7 @@
 {
   "files": {
-    "main.css": "/erpmis/static/css/main.8653e17c.css",
-    "main.js": "/erpmis/static/js/main.5976ec34.js",
+    "main.css": "/erpmis/static/css/main.a56a0899.css",
+    "main.js": "/erpmis/static/js/main.5059cd62.js",
     "static/js/971.a7858d00.chunk.js": "/erpmis/static/js/971.a7858d00.chunk.js",
     "static/js/977.afaeea5a.chunk.js": "/erpmis/static/js/977.afaeea5a.chunk.js",
     "static/js/455.9638155a.chunk.js": "/erpmis/static/js/455.9638155a.chunk.js",
@@ -40,15 +40,15 @@
     "static/media/uf-execution_monitoring.svg": "/erpmis/static/media/uf-execution_monitoring.2341e464ac1d6f2e92b4433da925e6d8.svg",
     "static/media/dms.svg": "/erpmis/static/media/dms.9bb75084d1cda0c5cfef20ebbd2ac37a.svg",
     "static/media/uf-training.svg": "/erpmis/static/media/uf-training.969f5c42ca4fed7826ea77fcc7279eb0.svg",
-    "main.8653e17c.css.map": "/erpmis/static/css/main.8653e17c.css.map",
-    "main.5976ec34.js.map": "/erpmis/static/js/main.5976ec34.js.map",
+    "main.a56a0899.css.map": "/erpmis/static/css/main.a56a0899.css.map",
+    "main.5059cd62.js.map": "/erpmis/static/js/main.5059cd62.js.map",
     "971.a7858d00.chunk.js.map": "/erpmis/static/js/971.a7858d00.chunk.js.map",
     "977.afaeea5a.chunk.js.map": "/erpmis/static/js/977.afaeea5a.chunk.js.map",
     "455.9638155a.chunk.js.map": "/erpmis/static/js/455.9638155a.chunk.js.map",
     "453.0efe6140.chunk.js.map": "/erpmis/static/js/453.0efe6140.chunk.js.map"
   },
   "entrypoints": [
-    "static/css/main.8653e17c.css",
-    "static/js/main.5976ec34.js"
+    "static/css/main.a56a0899.css",
+    "static/js/main.5059cd62.js"
   ]
 }

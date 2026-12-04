@@ -1,33 +1,84 @@
-.assign-executive .dashboard-main, .assign-executive .right {
+/* Assign Executive page layout */
+.assign-executive .dashboard-main,
+.assign-executive .right {
     height: 100%;
-    overflow: initial;
     min-height: 100vh;
+    overflow: visible;
 }
+
 .assign-executive .assign-form {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 22px 24px;
+    max-width: 1250px;
+    margin: 24px auto 0;
+    align-items: start;
 }
 
 .assign-executive .form-group {
-  display: flex;
-  flex-direction: column;
-  position: relative;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    width: 100%;
+    min-width: 0;
+}
+
+/* First row: Project, Contract, Structure Type.
+   Second row: Structure and Assign Executive, centered. */
+.assign-executive .assign-form > .form-group:nth-child(1),
+.assign-executive .assign-form > .form-group:nth-child(2),
+.assign-executive .assign-form > .form-group:nth-child(3) {
+    grid-column: span 2;
+}
+
+.assign-executive .assign-form > .form-group:nth-child(4) {
+    grid-column: 2 / span 2;
+}
+
+.assign-executive .assign-form > .form-group:nth-child(5) {
+    grid-column: 4 / span 2;
+}
+
+.assign-executive .assignment-note {
+    grid-column: 1 / -1;
+    margin: -4px auto 0;
+    max-width: 900px;
+    color: #555;
+    font-size: 0.9rem;
+    text-align: center;
+    line-height: 1.5;
+}
+
+.assign-executive .form-group > label,
+.assign-executive .filter-group > label {
+    display: block;
+    margin-bottom: 7px;
+    font-weight: 600;
+    text-align: left;
+}
+
+.assign-executive .form-group .react-select__control,
+.assign-executive .filter-group .react-select__control {
+    min-height: 40px;
+    width: 100%;
+}
+
+.assign-executive .form-group .error-text {
+    margin: 0 0 5px;
 }
 
 .assign-executive .multi-select-input {
-  border: 1px solid #ccc;
-  padding: 8px;
-  cursor: pointer;
-  background: #fff;
-  border-radius: 4px;
-  display: flex;
+    border: 1px solid #ccc;
+    padding: 8px;
+    cursor: pointer;
+    background: #fff;
+    border-radius: 4px;
+    display: flex;
     justify-content: space-between;
 }
 
 .assign-executive .multi-select-dropdown {
-  border: 1px solid #ccc;
+    border: 1px solid #ccc;
     background: #fff;
     position: absolute;
     margin-top: -4px;
@@ -39,94 +90,437 @@
 }
 
 .assign-executive .dropdown-option {
-  display: flex;
-  align-items: center;
-  padding: 6px;
-  gap: 10px;
-  margin: 0;
+    display: flex;
+    align-items: center;
+    padding: 6px;
+    gap: 10px;
+    margin: 0;
 }
 
 .assign-executive .dropdown-option:hover {
-  background: #f0f0f0;
+    background: #f0f0f0;
+}
+
+.assign-executive .form-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 14px;
+    margin: 8px auto 0;
+}
+
+.assign-executive .save-btn,
+.assign-executive .reset-btn,
+.assign-executive .filter-reset-btn {
+    border: 0;
+    border-radius: 5px;
+    padding: 10px 22px;
+    min-width: 110px;
+    cursor: pointer;
+    font-weight: 600;
 }
 
 .assign-executive .save-btn {
-  background: #d9534f;
-  color: white;
-  border: none;
-  padding: 10px 16px;
-  cursor: pointer;
-  border-radius: 4px;
-    display: block;      
-  margin: 1rem auto;
-}
-.assign-executive .form-group{
-  flex: 0 0 47%;
-}
-.assign-executive .form-group select{
-  width: 100%;
-  padding: 10px;
+    background: #d9534f;
+    color: #fff;
+    margin: 0;
 }
 
-/*  table css */
-
-.assigned-rfi-table {
-  margin-top: 2rem;
+.assign-executive .reset-btn {
+    background: #6c757d;
+    color: #fff;
 }
 
-.assigned-rfi-table .table-controls {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 1rem;
+.assign-executive .save-btn:disabled,
+.assign-executive .reset-btn:disabled {
+    opacity: .6;
+    cursor: not-allowed;
 }
 
-.assigned-rfi-table .entries select {
-  padding: 4px 6px;
+.assign-executive .form-group select {
+    width: 100%;
+    padding: 10px;
 }
 
-.assigned-rfi-table .search input {
-  padding: 6px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
+/* Assignment log and filters */
+.assign-executive .assigned-rfi-table {
+    margin-top: 32px;
 }
 
-.assigned-rfi-table table {
-  width: 100%;
-  border-collapse: collapse;
+.assign-executive .log-filters {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(160px, 1fr)) auto;
+    gap: 14px;
+    align-items: end;
+    margin: 18px 0;
 }
 
-.assigned-rfi-table th,
-.assigned-rfi-table td {
-  border: 1px solid #ccc;
-  padding: 8px;
-  text-align: left;
+.assign-executive .filter-group {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
 }
 
-.assigned-rfi-table th {
-  background: #f5f5f5;
+.assign-executive .filter-reset-btn {
+    background: #6c757d;
+    color: #fff;
+    white-space: nowrap;
+    height: 40px;
 }
 
-.assigned-rfi-table .table-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 1rem;
+.assign-executive .table-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 1rem;
 }
 
-.assigned-rfi-table .pagination button {
-  padding: 5px 10px;
-  margin: 0 4px;
-  border: 1px solid #ccc;
-  background: white;
-  cursor: pointer;
+.assign-executive .entries select {
+    padding: 4px 6px;
 }
 
-.assigned-rfi-table .pagination button:disabled {
-  cursor: not-allowed;
-  opacity: 0.6;
+.assign-executive .search input {
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
 }
-.error-text {
-  color: red;
-  font-size: 0.85rem;
-  margin-bottom: 4px;
+
+.assign-executive .assigned-rfi-table table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.assign-executive .assigned-rfi-table th,
+.assign-executive .assigned-rfi-table td {
+    border: 1px solid #ccc;
+    padding: 9px;
+    text-align: left;
+    vertical-align: middle;
+}
+
+/* Table Header */
+.assign-executive .assigned-rfi-table th {
+    background: #E0E0E0;
+    color: #333333;
+    border-color: #D0D0D0;
+    font-weight: 600;
+}
+
+
+
+.assign-executive .table-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 1rem;
+}
+
+.assign-executive .pagination button {
+    padding: 6px 12px;
+    margin: 0 4px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+}
+
+.assign-executive .pagination button:disabled {
+    cursor: not-allowed;
+    opacity: .6;
+}
+
+.assign-executive .error-text {
+    color: #d93025;
+    font-size: .85rem;
+    margin-bottom: 4px;
+}
+
+@media (max-width: 900px) {
+    .assign-executive .assign-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        padding: 0 10px;
+    }
+
+    .assign-executive .assign-form > .form-group:nth-child(n) {
+        grid-column: auto;
+    }
+
+    .assign-executive .assign-form > .form-group:nth-child(4),
+    .assign-executive .assign-form > .form-group:nth-child(5) {
+        grid-column: auto;
+    }
+
+    .assign-executive .assignment-note {
+        grid-column: 1 / -1;
+    }
+
+    .assign-executive .log-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .assign-executive .filter-reset-btn {
+        grid-column: 1 / -1;
+        justify-self: center;
+    }
+}
+
+@media (max-width: 768px) {
+    .assign-executive .assign-form {
+        grid-template-columns: 1fr;
+        gap: 16px;
+        padding: 0 10px;
+    }
+
+    .assign-executive .log-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .assign-executive .table-controls,
+    .assign-executive .table-footer {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .assign-executive .assigned-rfi-table {
+        overflow-x: auto;
+    }
+
+    .assign-executive .assigned-rfi-table table {
+        min-width: 720px;
+    }
+}
+
+
+/* Multi-selects: wrap selected chips naturally, keep long labels ellipsized,
+   and avoid an internal scrollbar in the control. */
+.assign-executive .form-group .react-select__control {
+    align-items: center;
+    min-height: 42px;
+}
+
+.assign-executive .form-group .react-select__value-container--is-multi {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 5px;
+    min-width: 0;
+    max-height: none;
+    overflow: visible;
+    padding: 4px 8px;
+    align-content: center;
+}
+
+.assign-executive .form-group .react-select__multi-value {
+    display: flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    margin: 1px 2px 1px 0;
+    border-radius: 4px;
+}
+
+.assign-executive .form-group .react-select__multi-value__label {
+    display: block;
+    min-width: 0;
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding: 5px 7px;
+}
+
+.assign-executive .form-group .react-select__multi-value__remove {
+    flex: 0 0 auto;
+    cursor: pointer;
+}
+
+.assign-executive .form-group .react-select__input-container {
+    margin: 2px 4px;
+}
+
+.assign-executive .form-group .react-select__indicators {
+    align-self: stretch;
+}
+
+.assign-executive .form-group .react-select__menu {
+    z-index: 30;
+}
+
+.assign-executive .form-group .react-select__menu-list {
+    max-height: 240px;
+}
+
+.assign-executive .form-group .react-select__option {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.assign-executive .form-group .react-select__placeholder {
+    white-space: nowrap;
+}
+
+/* LOG section uses the full available content width. The assignment form
+   above intentionally remains centered and max-width limited. */
+.assign-executive .assigned-rfi-table,
+.assign-executive .assigned-rfi-table .section-heading,
+.assign-executive .assigned-rfi-table .log-filters,
+.assign-executive .assigned-rfi-table .table-controls,
+.assign-executive .assigned-rfi-table table,
+.assign-executive .assigned-rfi-table .table-footer {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.assign-executive .assigned-rfi-table .log-filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+}
+
+.assign-executive .assigned-rfi-table .filter-group,
+.assign-executive .assigned-rfi-table .filter-group .react-select__control {
+    min-width: 0;
+}
+
+.assign-executive .assigned-rfi-table table {
+    table-layout: auto;
+}
+.assign-executive .assigned-rfi-table th,
+.assign-executive .assigned-rfi-table td {
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+    .assign-executive .assigned-rfi-table .log-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .assign-executive .assigned-rfi-table .filter-reset-btn {
+        grid-column: 1 / -1;
+        justify-self: end;
+    }
+}
+
+@media (max-width: 768px) {
+    .assign-executive .assigned-rfi-table .log-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .assign-executive .assigned-rfi-table .filter-reset-btn {
+        grid-column: auto;
+        justify-self: stretch;
+    }
+}
+/* Field label row: title on the left, small boxed "Select All" on the right */
+.assign-executive .fieldLabelRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    min-height: 26px;
+    margin-bottom: 7px;
+}
+
+.assign-executive .fieldLabelRow > label {
+    margin: 0;
+    font-weight: 600;
+    text-align: left;
+}
+
+.assign-executive .fieldLabelRow > label.selectAllCheck {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border: 1px solid #b8c2cf;
+    border-radius: 4px;
+    background: #f4f6f9;
+    color: #0a2463;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.assign-executive .fieldLabelRow > label.selectAllCheck:hover:not(.disabled) {
+    background: #e6ecf4;
+    border-color: #0a2463;
+}
+
+.assign-executive .selectAllCheck input {
+    width: 13px;
+    height: 13px;
+    margin: 0;
+    cursor: pointer;
+    accent-color: #0a2463;
+}
+
+.assign-executive .selectAllCount {
+    color: #555;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.assign-executive .fieldLabelRow > label.selectAllCheck.disabled,
+.assign-executive .selectAllCheck input:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.irf-btn-delete {
+    background: transparent;
+    border: none;
+    color: #dc3545;
+    cursor: pointer;
+    font-size: 17px;
+    padding: 6px;
+    transition: color 0.2s ease;
+}
+
+.irf-btn-delete:hover {
+    color: #a71d2a;
+    transform: scale(1.1);
+}
+
+/* Log table: alternating light / dark rows, hover, and action column */
+.assign-executive .assigned-rfi-table table {
+    border: 1px solid #c9d3df;
+}
+
+.assign-executive .assigned-rfi-table td {
+    border-color: #d3dbe5;
+    color: #222;
+}
+
+.assign-executive .assigned-rfi-table tbody tr:nth-child(odd) {
+    background-color: #ffffff;
+}
+
+.assign-executive .assigned-rfi-table tbody tr:nth-child(even) {
+    background-color: #e6ecf4;
+}
+
+.assign-executive .assigned-rfi-table tbody tr {
+    transition: background-color 0.15s ease;
+}
+
+.assign-executive .assigned-rfi-table tbody tr:hover {
+    background-color: rgb(240, 240, 240);
+}
+
+.assign-executive .assigned-rfi-table th:last-child,
+.assign-executive .assigned-rfi-table td:last-child {
+    text-align: center;
+    width: 80px;
+}
+
+/* Pagination Hover */
+.assign-executive .pagination button:not(:disabled):hover {
+    background: #D6D6D6;
+    border-color: #BDBDBD;
+    color: #333333;
 }

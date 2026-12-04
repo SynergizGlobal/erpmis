@@ -40,7 +40,6 @@ public class NcrObservationServiceImpl implements NcrObservationService {
     private final IUserService userService;
     private final JdbcTemplate jdbcTemplate;
 
-    /** Same lookup as QualityTestRegisterServiceImpl — see its Javadoc for the getEmail() accessor-name assumption. */
     private String resolveEmail(String userCode) {
         if (userCode == null || userCode.isBlank()) return null;
         return userService.findById(userCode)
@@ -48,7 +47,6 @@ public class NcrObservationServiceImpl implements NcrObservationService {
                 .orElse(null);
     }
 
-    /** Same lookup as QualityTestRegisterServiceImpl.resolveEngineerEmailForContract — see its Javadoc. */
     private String resolveEngineerEmailForContract(String contractId) {
         if (contractId == null || contractId.isBlank()) return null;
         try {
@@ -223,7 +221,6 @@ public class NcrObservationServiceImpl implements NcrObservationService {
     public com.er.erbackend.entity.NcrAttachment attachFile(Long ncrId, String attachmentStage, String fileName, String filePath,
             Long fileSizeKb, String uploadedBy, java.math.BigDecimal latitude, java.math.BigDecimal longitude,
             java.time.LocalDateTime capturedAt) {
-        // Validate the NCR exists before linking the attachment to it.
         getById(ncrId);
         com.er.erbackend.entity.NcrAttachment attachment = com.er.erbackend.entity.NcrAttachment.builder()
                 .ncrObservationId(ncrId)

@@ -2853,6 +2853,7 @@ public class IssueRepository implements IIssueRepo {
 					    TO_CHAR(i.date,'DD-MM-YYYY') AS date,
 					    i.location,
 					    i.reported_by,
+					    i.created_by_user_id_fk,
 					    i.responsible_person,
 					    c.department_fk,
 					    i.priority_fk,
@@ -2959,7 +2960,8 @@ public class IssueRepository implements IIssueRepo {
 
 				if (!StringUtils.isEmpty(obj.getUser_id())) {
 
-					if (obj.getUser_id().equals(iObj.getResponsible_person())
+					if (obj.getUser_id().equals(iObj.getCreated_by_user_id_fk())
+							|| obj.getUser_id().equals(iObj.getResponsible_person())
 							|| obj.getUser_id().equals(iObj.getEscalated_to())
 							|| obj.getUser_id().equals(iObj.getHod_user_id_fk())
 							|| obj.getUser_id().equals(iObj.getDy_hod_user_id_fk())

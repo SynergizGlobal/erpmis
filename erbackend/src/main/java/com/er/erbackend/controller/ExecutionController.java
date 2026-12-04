@@ -12,6 +12,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -101,13 +103,29 @@ public class ExecutionController {
     }
     
     @GetMapping("/daily-progress")
-    public ResponseEntity<?> getDailyProgress(@RequestParam String date,String projectId) {
+    public ResponseEntity<?> getDailyProgress(
+            @RequestParam(required = false) String fromDate,
+            @RequestParam(required = false) String toDate,
+            @RequestParam(required = false) String date,      
+            @RequestParam String projectId) {
         try {
+            String to = (toDate != null && !toDate.isBlank()) ? toDate : date;
+            if (to == null || to.isBlank()) {
+                return ResponseEntity.badRequest().body("toDate (or date) is required");
+            }
+            String from = (fromDate != null && !fromDate.isBlank()) ? fromDate : to;
+     
+            if (LocalDate.parse(from).isAfter(LocalDate.parse(to))) {
+                return ResponseEntity.badRequest().body("fromDate cannot be after toDate");
+            }
+     
             List<Project> report =
-                    dashboardService.getDailyProgressReport(date,projectId);
-
+                    dashboardService.getDailyProgressReport(from, to, projectId);
+     
             return ResponseEntity.ok(report);
-
+     
+        } catch (DateTimeParseException e) {
+            return ResponseEntity.badRequest().body("Dates must be in yyyy-MM-dd format");
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.internalServerError()

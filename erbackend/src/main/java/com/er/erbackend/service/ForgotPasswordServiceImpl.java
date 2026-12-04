@@ -154,4 +154,60 @@ public class ForgotPasswordServiceImpl implements ForgotPasswordService {
 
         return new ForgetApiResp(true, "Password updated successfully");
     }
+    
+    @Override
+    public ForgetApiResp changePassword(String email, String oldPassword,
+                                        String newPassword, String confirmPassword) {
+
+        if (email == null || oldPassword == null || newPassword == null || confirmPassword == null
+                || email.isBlank() || oldPassword.isBlank() || newPassword.isBlank()) {
+            return new ForgetApiResp(false, "All fields are required");
+        }
+        if (!newPassword.equals(confirmPassword)) {
+            return new ForgetApiResp(false, "New password and confirm password do not match");
+        }
+        if (newPassword.length() < 6) {
+            return new ForgetApiResp(false, "New password must be at least 6 characters");
+        }
+        if (oldPassword.equals(newPassword)) {
+            return new ForgetApiResp(false, "New password must be different from old password");
+        }
+
+        List<User> users = loginRepo.findByEmailId(email);
+
+        if (users.isEmpty()) {
+            return new ForgetApiResp(false, "Email ID not found");
+        }
+        if (users.size() > 1) {
+            return new ForgetApiResp(false, "Multiple users found with this email. Contact admin.");
+        }
+
+        User user = users.get(0);
+
+        try {
+            // Verify old password the same way login does
+            String storedPassword = user.getPassword();
+            boolean oldMatches;
+
+            if ("true".equals(user.getIsPasswordEncrypted())) {
+                oldMatches = EncryptDecrypt.decrypt(storedPassword).equals(oldPassword);
+            } else {
+                oldMatches = storedPassword.equals(oldPassword);
+            }
+
+            if (!oldMatches) {
+                return new ForgetApiResp(false, "Old password is incorrect");
+            }
+
+            // Save new password the same way updatePassword does
+            user.setPassword(EncryptDecrypt.encrypt(newPassword));
+            user.setIsPasswordEncrypted("true");
+            loginRepo.save(user);
+
+        } catch (Exception e) {
+            return new ForgetApiResp(false, "Error while changing password");
+        }
+
+        return new ForgetApiResp(true, "Password changed successfully");
+    }
 }

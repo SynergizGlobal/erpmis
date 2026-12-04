@@ -63,6 +63,9 @@ public class DocumentRepository {
 		@Column(name = "updated_at")
 		private LocalDateTime updatedAt;
 
+		@Column(name = "owner_user_id", nullable = false, length = 100)
+		private String ownerUserId;
+
 		@JsonIgnore
 		@OneToMany(mappedBy = "document", fetch = FetchType.LAZY)
 		private List<MailRepositoryDocument> mailLinks = new ArrayList<>();

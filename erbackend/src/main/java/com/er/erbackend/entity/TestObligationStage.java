@@ -6,11 +6,6 @@ import lombok.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/**
- * One timed entry inside a single Test Obligation - used for the concrete
- * Cube Compressive Strength record, which carries a 1-day, 7-day and 28-day
- * result the contractor feeds in as each one falls due.
- */
 @Entity
 @Table(name = "test_obligation_stage")
 @Getter
@@ -45,7 +40,6 @@ public class TestObligationStage {
     @Column(name = "remarks", length = 500)
     private String remarks;
 
-    /** PENDING / SUBMITTED */
     @Column(name = "status", nullable = false, length = 20)
     @Builder.Default
     private String status = "PENDING";

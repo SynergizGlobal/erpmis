@@ -11,14 +11,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/**
- * Non-Conformance Report / Observation. One register for all quality-related
- * non-conformances and observations, raised from Quality Test Review,
- * Inspection/Site Observation, or manually. Drives Corrective Action ->
- * Verification -> Closure and can spawn a linked retest Test Obligation.
- *
- * Matches "NCR / Observation Data Fields" and "Status Model" from spec.
- */
+
 @Entity
 @Table(name = "ncr_observation")
 @Getter
@@ -46,33 +39,27 @@ public class NcrObservation {
     @Column(name = "description", nullable = false, length = 1000)
     private String description;
 
-    /** Mandatory for NCR; captured where relevant for Observation. Spec / drawing / method statement / contract / submittal. */
     @Column(name = "applicable_requirement", length = 500)
     private String applicableRequirement;
 
-    /** Business project code (e.g. "P01") — NOT a numeric id, matches project_id across the wider PMIS app. */
     @Column(name = "project_id", length = 40)
     private String projectId;
 
     @Column(name = "section_id")
     private Long sectionId;
 
-    /** Business contract code (e.g. "P05CN01") — NOT a numeric id, matches contract_id across the wider PMIS app. */
     @Column(name = "contract_id", length = 40)
     private String contractId;
 
-    /** Chainage, structure, work area, or other applicable location */
     @Column(name = "location", length = 200)
     private String location;
 
-    /** "Source Reference": Test ID, Material Receipt ID, Inspection ID etc. Null for a fully manual NCR. */
     @Column(name = "source_type", length = 30)
-    private String sourceType; // TEST_OBLIGATION / MATERIAL_RECEIPT / INSPECTION / MANUAL
+    private String sourceType;
 
     @Column(name = "test_obligation_id")
     private Long testObligationId;
 
-    /** References material_receipt.receipt_id (a string business code, e.g. "MHMRL-PKG-01-IM-TEST-002-0001") — NOT a numeric id. */
     @Column(name = "material_receipt_id", length = 60)
     private String materialReceiptId;
 
@@ -106,7 +93,6 @@ public class NcrObservation {
     @Column(name = "submitted_on")
     private LocalDateTime submittedOn;
 
-    // ---- Engineer verification ----
     @Column(name = "verified_by")
     private String verifiedBy;
 
@@ -116,7 +102,6 @@ public class NcrObservation {
     @Column(name = "verification_remarks", length = 500)
     private String verificationRemarks;
 
-    /** New TestObligation created as a retest when verification requires further action */
     @Column(name = "retest_obligation_id")
     private Long retestObligationId;
 
@@ -128,7 +113,6 @@ public class NcrObservation {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
-    /** Computed, never persisted as a status: target date passed while still Open/Returned. */
     @Transient
     public boolean isOverdue() {
         return targetClosureDate != null

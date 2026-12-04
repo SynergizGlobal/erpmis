@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
 	Star,
 	Paperclip,
@@ -55,10 +55,13 @@ export default function Inbox() {
 	const [selectedLabel, setSelectedLabel] = useState(null);
 	const [labels, setLabels] = useState([]);
 
+	const [threadMessages, setThreadMessages] = useState([]);
+
 	const [currentPage, setCurrentPage] = useState(1);
 	const itemsPerPage = 20;
 
 	const navigate = useNavigate();
+	const location = useLocation();
 
 	const fetchLabels = async () => {
 		try {
@@ -91,9 +94,18 @@ export default function Inbox() {
 		return (
 			sessionStorage.getItem("userId") ||
 			localStorage.getItem("userId") ||
-			sessionStorage.getItem("emailId") ||
-			localStorage.getItem("emailId")
+			""
+		).trim();
+	};
+
+	const getEmailValue = (value) => {
+		if (typeof value !== "string") return "";
+
+		const match = value.match(
+			/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i
 		);
+
+		return match ? match[0].trim() : "";
 	};
 
 	const getSenderEmail = (mail) => {
@@ -101,29 +113,83 @@ export default function Inbox() {
 
 		const candidates = [
 			mail.senderEmail,
+			mail.sender_email,
+			mail.senderEmailId,
+			mail.sender_email_id,
 			mail.fromEmail,
+			mail.from_email,
+			mail.emailId,
+			mail.emailAddress,
+			mail.email,
+			mail.from,
 			mail.sender?.email,
 			mail.sender?.emailId,
-			mail.from,
-			mail.emailId,
+			mail.sender?.emailAddress,
+			mail.sender?.email_id,
+			mail.originalMail?.senderEmail,
+			mail.originalMail?.fromEmail,
+			mail.originalMail?.emailId,
+			mail.originalMail?.email,
+			mail.originalMail?.from,
+			mail.originalMail?.sender?.email,
+			mail.originalRecipient?.senderEmail,
+			mail.originalRecipient?.fromEmail,
 		];
 
-		const currentUser = String(
+		const currentUserEmail = String(
 			sessionStorage.getItem("emailId") ||
 			localStorage.getItem("emailId") ||
 			""
 		).trim().toLowerCase();
 
-		const emails = candidates
-			.filter((value) => typeof value === "string")
-			.map((value) => value.trim())
-			.filter((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value));
+		for (const candidate of candidates) {
+			const email = getEmailValue(candidate);
 
-		return (
-			emails.find(
-				(email) => email.toLowerCase() !== currentUser
-			) || emails[0] || ""
-		);
+			if (
+				email &&
+				email.toLowerCase() !== currentUserEmail
+			) {
+				return email;
+			}
+		}
+
+		return "";
+	};
+
+	const getSenderDisplay = (mail) => {
+		if (!mail) return "Unknown sender";
+
+		const sender = mail.sender || mail.originalMail?.sender || {};
+
+		const username =
+			mail.senderName ||
+			mail.senderUsername ||
+			mail.senderUserName ||
+			sender.fullName ||
+			sender.displayName ||
+			sender.username ||
+			sender.userName ||
+			"";
+
+		const userId =
+			mail.senderId ??
+			mail.senderID ??
+			mail.sender_id ??
+			mail.originalMail?.senderId ??
+			mail.originalMail?.senderID ??
+			mail.originalMail?.sender_id ??
+			sender.userId ??
+			sender.user_id ??
+			"";
+
+		if (username && userId) {
+			return `${username} (${userId})`;
+		}
+
+		if (username) return username;
+		if (userId) return String(userId);
+
+		return getSenderEmail(mail) || "Unknown sender";
 	};
 
 
@@ -623,9 +689,71 @@ export default function Inbox() {
 	const handleBulkMarkAsUnread = async () => {
 		if (selectedMailIds.length === 0) return;
 
-		alert(
-			"Mark as unread requires the backend unread API."
+		// Get the logged-in user's ID
+		const userId = getLoggedInUser();
+
+		const selectedMails = filteredMails.filter((mail) =>
+			selectedMailIds.some(
+				(id) => String(id) === String(mail.id)
+			)
 		);
+
+		// Only count messages that are currently read.
+		// Already-unread messages must not increase the badge.
+		const unreadDelta = selectedMails.filter(
+			(mail) => !mail.unread
+		).length;
+
+		if (!userId) {
+			alert("User ID not found. Please log in again.");
+			return;
+		}
+
+		try {
+			const results = await Promise.all(
+				selectedMailIds.map(async (mailId) => {
+					const response = await fetch(
+						`${API_BASE_URL}/api/mail/${mailId}/unread/${encodeURIComponent(userId)}`,
+						{
+							method: "PUT",
+							credentials: "include",
+							headers: {
+								Accept: "application/json",
+							},
+						}
+					);
+
+					if (!response.ok) {
+						const errorText = await response.text();
+						throw new Error(
+							errorText ||
+							`Failed to mark mail ${mailId} as unread`
+						);
+					}
+
+					return mailId;
+				})
+			);
+
+			window.dispatchEvent(
+				new CustomEvent("mailCountsUpdated", {
+					detail: {
+						unreadDelta
+					}
+				})
+			);
+
+			await fetchInbox();
+			clearSelection();
+
+			console.log("Marked unread:", results);
+		} catch (error) {
+			console.error("Bulk mark unread failed:", error);
+			alert(
+				error.message ||
+				"Failed to mark selected mails as unread."
+			);
+		}
 	};
 
 	const handleAddLabel = async (label) => {
@@ -657,43 +785,30 @@ export default function Inbox() {
 
 			for (const mailId of selectedMailIds) {
 
-				const response = await fetch(
-					`${API_BASE_URL}/api/labels/mail`,
-					{
-						method: "POST",
+				await Promise.all(
+					selectedMailIds.map(async (mailId) => {
+						const response = await fetch(
+							`${API_BASE_URL}/api/labels/mail`,
+							{
+								method: "POST",
+								credentials: "include",
+								headers: {
+									"Content-Type": "application/json",
+								},
+								body: JSON.stringify({
+									mailId: Number(mailId),
+									labelId: Number(label.id),
+								}),
+							}
+						);
 
-						credentials: "include",
-
-						headers: {
-							"Content-Type":
-								"application/json",
-
-							Accept:
-								"application/json",
-						},
-
-						body: JSON.stringify({
-							mailId:
-								Number(mailId),
-
-							labelId:
-								Number(label.id),
-						}),
-					}
+						if (!response.ok) {
+							throw new Error(
+								`Failed to add label to mail ${mailId}`
+							);
+						}
+					})
 				);
-
-
-				const responseText =
-					await response.text();
-
-
-				if (!response.ok) {
-
-					throw new Error(
-						responseText ||
-						`Failed to add label to mail ${mailId}`
-					);
-				}
 			}
 
 
@@ -956,8 +1071,8 @@ export default function Inbox() {
 			setActionSending(false);
 		}
 	};
-	
-	
+
+
 	// =========================================================
 	// FETCH INBOX
 	// =========================================================
@@ -1285,7 +1400,24 @@ export default function Inbox() {
 				]) ||
 				"";
 
+			// -------------------------------------------------------
+			// CORRESPONDENCE LETTER NO.
+			// -------------------------------------------------------
 
+			const correspondenceLetterNo =
+				getValue(mail, [
+					"correspondenceLetterNo",
+					"correspondence_letter_no",
+					"correspondenceLetterNumber",
+					"correspondence_letter_number",
+				]) ??
+				getValue(recipient, [
+					"correspondenceLetterNo",
+					"correspondence_letter_no",
+					"correspondenceLetterNumber",
+					"correspondence_letter_number",
+				]) ??
+				"";
 			// -------------------------------------------------------
 			// CATEGORY
 			// -------------------------------------------------------
@@ -1491,6 +1623,55 @@ export default function Inbox() {
 				]) ||
 				[];
 
+
+			// -------------------------------------------------------
+			// ALL MAIL RECIPIENTS (TO / CC / BCC)
+			// -------------------------------------------------------
+
+			const allRecipients =
+				Array.isArray(mail?.recipients)
+					? mail.recipients
+					: Array.isArray(recipient?.recipients)
+						? recipient.recipients
+						: [];
+
+			const toUserIds = [
+				...new Set(
+					allRecipients
+						.filter(r =>
+							String(r.recipientType || r.recipient_type || "")
+								.toUpperCase() === "TO"
+						)
+						.map(r => String(r.userId || r.user_id || "").trim())
+						.filter(Boolean)
+				)
+			];
+
+			const ccUserIds = [
+				...new Set(
+					allRecipients
+						.filter(r =>
+							String(r.recipientType || r.recipient_type || "")
+								.toUpperCase() === "CC"
+						)
+						.map(r => String(r.userId || r.user_id || "").trim())
+						.filter(Boolean)
+				)
+			];
+
+			const bccUserIds = [
+				...new Set(
+					allRecipients
+						.filter(r =>
+							String(r.recipientType || r.recipient_type || "")
+								.toUpperCase() === "BCC"
+						)
+						.map(r => String(r.userId || r.user_id || "").trim())
+						.filter(Boolean)
+				)
+			];
+
+
 			// -------------------------------------------------------
 			// ACKNOWLEDGED
 			// -------------------------------------------------------
@@ -1562,7 +1743,7 @@ export default function Inbox() {
 			// ATTACHMENTS ARRAY
 			// -------------------------------------------------------
 
-			
+
 
 			let attachments =
 				getValue(mail, [
@@ -1701,6 +1882,13 @@ export default function Inbox() {
 			const result = {
 				id: mailId,
 				from: String(sender),
+				// All recipients from backend
+				recipients: allRecipients,
+
+				// Recipient IDs separated by type
+				toUserIds,
+				ccUserIds,
+				bccUserIds,
 				senderName: senderName || "",
 				senderEmail: senderEmail || "",
 				senderId: senderId || "",
@@ -1708,6 +1896,7 @@ export default function Inbox() {
 				body: String(body),
 				preview: getPreview(body),
 				referenceId: String(referenceId),
+				correspondenceLetterNo: String(correspondenceLetterNo ?? "").trim(),
 				category: String(category),
 				priority: String(priority).toUpperCase(),
 				requiredResponse,
@@ -1991,30 +2180,28 @@ export default function Inbox() {
 		(mail) => mail.unread
 	).length;
 
+
 	// =========================================================
 	// OPEN MAIL
 	// =========================================================
 
-
 	const openMail = async (mail) => {
 		if (!mail) return;
+		
+		
 
+		setShowPreview(true);
 		setSelectedMail({
 			...mail,
-			messages: mail.messages || [],
+			messages: [],
 		});
-		setShowPreview(true);
 
 		try {
-			// Fetch every message in this conversation.
 			const threadMessages = await fetchThreadMessages(mail);
 
 			if (!Array.isArray(threadMessages)) {
 				throw new Error("Thread response is not an array");
 			}
-
-			// The thread endpoint returns Mail entities, whose database
-			// primary key is the actual mail ID.
 
 			const existingMessages = mail.messages || [];
 
@@ -2025,39 +2212,31 @@ export default function Inbox() {
 				])
 			);
 
-			const normalizedMessages = threadMessages
-				.map((message) => {
-					const messageId = message.id ?? message.mailId;
+			const normalizedMessages = threadMessages.map((message) => {
+				const messageId = message.id ?? message.mailId;
 
-					const existingMessage = existingMessagesById.get(
-						String(messageId)
-					);
+				const existingMessage = existingMessagesById.get(
+					String(messageId)
+				);
 
-					// Prefer attachment data returned by the thread API.
-					// If it is missing, preserve the existing inbox data.
-					const attachments =
-						Array.isArray(message.attachments) &&
+				const attachments =
+					Array.isArray(message.attachments) &&
 						message.attachments.length > 0
-							? message.attachments
-							: existingMessage?.attachments || [];
+						? message.attachments
+						: existingMessage?.attachments || [];
 
-					return {
-						...existingMessage,
-						...message,
-
-						id: messageId,
-						mailId: messageId,
-
-						from:
-							message.from ??
-							message.senderEmail ??
-							message.emailId ??
-							message.senderId ??
-							existingMessage?.from ??
-							"Unknown sender",
-
-						attachments,
-					};
+				return {
+					...existingMessage,
+					...message,
+					id: messageId,
+					mailId: message.mailId ?? mail.id,
+					senderName:
+						message.senderName ||
+						existingMessage?.senderName ||
+						message.senderId ||
+						"Unknown user",
+					attachments,
+				};
 				})
 				.sort((a, b) => {
 					const dateA = new Date(
@@ -2069,7 +2248,7 @@ export default function Inbox() {
 					).getTime();
 
 					return dateA - dateB;
-				});
+			});
 
 			setSelectedMail({
 				...mail,
@@ -2077,20 +2256,42 @@ export default function Inbox() {
 				messageCount: normalizedMessages.length,
 			});
 
-			// Mark the selected inbox message as read.
 			if (mail.unread) {
 				await markAsRead(mail);
 			}
 		} catch (err) {
 			console.error("Failed to load thread:", err);
+
 			setError(
 				err.message || "Failed to load conversation"
 			);
 		}
 	};
-	// =========================================================
+
+	// OPEN MAIL FROM CORRESPONDENCE REGISTER
+
+	useEffect(() => {
+		const previewMailId = location.state?.previewMailId;
+
+		if (!previewMailId) {
+			return;
+		}
+
+		navigate(location.pathname, {
+			replace: true,
+			state: null
+		});
+		openMail({
+			id: previewMailId,
+			mailId: previewMailId,
+			unread: false,
+			messages: []
+		});
+
+	}, [location.state, location.pathname, navigate]);
+
+
 	// MARK AS READ
-	// =========================================================
 
 	const markAsRead = async (mail) => {
 		try {
@@ -2138,6 +2339,7 @@ export default function Inbox() {
 						return {
 							...recipient,
 							read: true,
+				unread: false,
 						};
 					}
 
@@ -2155,57 +2357,176 @@ export default function Inbox() {
 					unread: false,
 				};
 			});
+
+			window.dispatchEvent(
+				new CustomEvent("mailCountsUpdated", {
+					detail: {
+						unreadDelta: -1
+					}
+				})
+			);
 		} catch (err) {
 
 		}
 	};
 
-	
+	const getUserId = (user) => {
+		if (typeof user === "string" || typeof user === "number") {
+			return String(user).trim();
+		}
+
+		return String(
+			user?.userId ??
+			user?.user_id ??
+			user?.recipientUserId ??
+			user?.recipient_user_id ??
+			user?.id ??
+			""
+		).trim();
+	};
+
+	const getUserIdsByType = (message, type) => {
+
+		if (!message) return [];
+
+		const directFields = {
+			TO: message.toUserIds ?? message.to_user_ids,
+			CC: message.ccUserIds ?? message.cc_user_ids,
+			BCC: message.bccUserIds ?? message.bcc_user_ids,
+		};
+
+		const directIds = directFields[type];
+
+		if (Array.isArray(directIds)) {
+			return [...new Set(directIds.map(getUserId).filter(Boolean))];
+		}
+
+		// Fetch recipients from backend response
+		const recipients =
+			message.recipients ??
+			message.mailRecipients ??
+			message.mailRecipientDTOs ??
+			message.recipientList ??
+			[];
+
+		if (!Array.isArray(recipients)) return [];
+
+		return [
+			...new Set(
+				recipients
+					.filter((recipient) =>
+						String(
+							recipient?.recipientType ??
+							recipient?.recipient_type ??
+							recipient?.type ??
+							""
+						).toUpperCase() === type
+					)
+					.map((recipient) =>
+						String(
+							recipient?.userId ??
+							recipient?.user_id ??
+							""
+						).trim()
+					)
+					.filter(Boolean)
+			)
+		];
+	};
 	const openComposeForMailAction = (mail, mode) => {
+
+
 		if (!mail) return;
 
-		const original = getLatestMessage(mail);
+
+		const messages = Array.isArray(mail.messages)
+			? mail.messages
+			: [];
+
+		const currentUserId = String(getLoggedInUser() || "").trim();
+
+		const incomingMessages = [...messages].reverse().filter((message) => {
+			const senderId = String(
+				message.senderId ??
+				message.senderID ??
+				message.sender_id ??
+				message.originalMail?.senderId ??
+				""
+			).trim();
+
+			return senderId && senderId !== currentUserId;
+		});
+
+		const original =
+			incomingMessages[0] ||
+			messages[messages.length - 1] ||
+			mail;
+
 		if (!original) return;
 
-		const senderEmail = getSenderEmail(original);
-		const currentUser = String(getLoggedInUser() || "")
-			.trim()
-			.toLowerCase();
+		const senderId = String(
+			original.senderId ??
+			original.senderID ??
+			original.sender_id ??
+			original.originalMail?.senderId ??
+			""
+		).trim();
 
-		const originalTo = convertEmailsToArray(original.to);
-		const originalCc = convertEmailsToArray(original.cc);
+		// The inbox API response contains the complete recipients array.
+		// Thread message objects may not contain this property.
+		const recipientSource = Array.isArray(original?.recipients)
+			? original
+			: Array.isArray(mail?.recipients)
+				? mail
+				: mail;
 
-		let to = "";
-		let cc = "";
-		let bcc = "";
+
+		const originalToUserIds = getUserIdsByType(recipientSource, "TO");
+		const originalCcUserIds = getUserIdsByType(recipientSource, "CC");
+		const originalBccUserIds = getUserIdsByType(recipientSource, "BCC");
+
+
+		let toUserIds = [];
+		let ccUserIds = [];
+		let bccUserIds = [];
 
 		if (mode === "REPLY") {
-			if (!senderEmail) {
-				setError("Sender email is not available.");
+			if (!senderId) {
+				setError("Sender user ID is not available.");
 				return;
 			}
 
-			to = senderEmail;
-		} else if (mode === "REPLY_ALL") {
-			const recipients = [
-				senderEmail,
-				...originalTo,
-			].filter((email) =>
-				email &&
-				email.toLowerCase() !== currentUser
-			);
+			toUserIds = [senderId];
+		}
+		if (mode === "REPLY_ALL") {
 
-			to = [...new Set(recipients)].join(", ");
+			// TO = original sender + original TO recipients
+			toUserIds = [
+				senderId,
+				...originalToUserIds,
+			]
+				.filter(Boolean)
+				.filter((id) => id !== currentUserId);
 
-			cc = [...new Set(
-				originalCc.filter((email) =>
-					email.toLowerCase() !== currentUser &&
-					!recipients.some(
-						(recipient) =>
-							recipient.toLowerCase() === email.toLowerCase()
-					)
-				)
-			)].join(", ");
+			// CC = original CC recipients
+			ccUserIds = originalCcUserIds
+				.filter((id) => id !== currentUserId);
+
+			// BCC = original BCC recipients
+			bccUserIds = originalBccUserIds
+				.filter((id) => id !== currentUserId);
+
+			// Remove duplicates
+			toUserIds = [...new Set(toUserIds)];
+			ccUserIds = [...new Set(ccUserIds)];
+			bccUserIds = [...new Set(bccUserIds)];
+		}
+
+
+		if (mode === "FORWARD") {
+			toUserIds = [];
+			ccUserIds = [];
+			bccUserIds = [];
 		}
 
 		const originalSubject = original.subject || "";
@@ -2240,14 +2561,14 @@ export default function Inbox() {
 		const parsedDate = normalizeDateValue(dateValue);
 
 		const originalDate = parsedDate
-				? parsedDate.toLocaleString("en-IN", {
-					day: "2-digit",
-					month: "short",
-					year: "numeric",
-					hour: "2-digit",
-					minute: "2-digit",
-				})
-				: "Date unavailable";
+			? parsedDate.toLocaleString("en-IN", {
+				day: "2-digit",
+				month: "short",
+				year: "numeric",
+				hour: "2-digit",
+				minute: "2-digit",
+			})
+			: "Date unavailable";
 		// Convert common HTML email bodies to readable text for the textarea.
 		const originalBody = String(original.body || "")
 			.replace(/<br\s*\/?>/gi, "\n")
@@ -2264,37 +2585,176 @@ export default function Inbox() {
 			"",
 			"",
 			"---------- Original Message ----------",
-			`From: ${senderEmail || "Unknown sender"}`,
+			`From: ${getSenderDisplay(original)}`,
 			`Date: ${originalDate}`,
 			`Subject: ${originalSubject}`,
 			"",
 			originalBody,
 		].join("\n");
 
-		navigate("/mail/compose", {
+
+		// Thread message is used for sender, subject and body.
+		// Root mail is used for project/contract/correspondence metadata.
+		const mailDataSource =
+			mail.mail ||
+			mail.mailEntity ||
+			mail.mailData ||
+			mail.originalMail ||
+			mail;
+
+		const getFirstValue = (...values) =>
+			values.find(
+				(value) =>
+					value !== undefined &&
+					value !== null &&
+					String(value).trim() !== ""
+			) ?? "";
+
+		// Project ID
+		const projectId = getFirstValue(
+			mailDataSource.projectId,
+			mailDataSource.project_id,
+			mailDataSource.project_id_fk,
+			mailDataSource.projectIdFk,
+			mailDataSource.project?.project_id,
+			mailDataSource.project?.projectId,
+			original.projectId,
+			original.project_id_fk,
+			mail.projectId,
+			mail.project_id_fk
+		);
+
+		// Contract ID
+		const contractId = getFirstValue(
+			mailDataSource.contractId,
+			mailDataSource.contract_id,
+			mailDataSource.contract_id_fk,
+			mailDataSource.contractIdFk,
+			mailDataSource.contract?.contract_id,
+			mailDataSource.contract?.contractId,
+			original.contractId,
+			original.contract_id,
+			original.contract_id_fk,
+			original.contract?.contract_id,
+			mail.contractId,
+			mail.contract_id,
+			mail.contract_id_fk,
+			mail.contract?.contract_id
+		);
+
+		// Contract short name (your DB currently stores "Test Contract" here)
+		const contractShortName = getFirstValue(
+			mailDataSource.contractShortName,
+			mailDataSource.contract_short_name,
+			mailDataSource.contract_shortname,
+			original.contractShortName,
+			original.contract_short_name,
+			original.contract_shortname,
+			mail.contractShortName,
+			mail.contract_short_name,
+			mail.contract_shortname
+		);
+
+		// Contract display name
+		const contractName = getFirstValue(
+			mailDataSource.contractName,
+			mailDataSource.contract_name,
+			mailDataSource.contract?.contract_name,
+			mailDataSource.contract?.contractName,
+			original.contractName,
+			original.contract_name,
+			mail.contractName,
+			mail.contract_name,
+			contractShortName
+		);
+
+		const correspondenceLetterNo = getFirstValue(
+			mailDataSource.correspondenceLetterNo,
+			mailDataSource.correspondence_letter_no,
+			original.correspondenceLetterNo,
+			original.correspondence_letter_no
+		);
+
+		const category = getFirstValue(
+			mailDataSource.category,
+			original.category
+		);
+
+		const priority = getFirstValue(
+			mailDataSource.priority,
+			original.priority,
+			"NORMAL"
+		);
+
+		const responseDate = getFirstValue(
+			mailDataSource.targetResponseDate,
+			mailDataSource.target_response_date,
+			mailDataSource.responseDate,
+			mailDataSource.response_date,
+			original.targetResponseDate,
+			original.target_response_date,
+			original.responseDate,
+			original.response_date
+		);
+
+		const requiredResponse =
+			mailDataSource.requiredResponse ??
+			mailDataSource.required_response ??
+			original.requiredResponse ??
+			original.required_response ??
+			false;
+
+
+
+		navigate("/mail/composemail", {
 			state: {
 				composeMode: mode,
-				to,
-				cc,
-				bcc,
+
+				toUserIds,
+				ccUserIds,
+				bccUserIds,
+
+				to: "",
+				cc: "",
+				bcc: "",
+
 				subject,
 				body: quotedMessage,
+
+				projectId,
+				contractId,
+				contractShortName,
+				contractName,
+				// Keep project and contract unchanged for replies
+				lockProjectContract:
+					mode === "REPLY" || mode === "REPLY_ALL",
+
+				correspondenceLetterNo,
+				category,
+				priority,
+				responseDate,
+				requiredResponse,
+
+				referenceId: getFirstValue(
+					mailDataSource.referenceId,
+					original.referenceId
+				),
+
 				originalMailId:
-					original.mailId ??
-					original.mailID ??
-					original.mail_id ??
-					original.id,
+					mail.id ??
+					mail.mailId ??
+					mail.mail_id,
 
 				threadId:
-					original.threadId ??
-					original.id,
+					mail.threadId ??
+					mail.thread_id ??
+					mail.id,
 
-				originalAttachments: Array.isArray(original.attachments)
-					? original.attachments
+				originalAttachments: Array.isArray(mail.attachments)
+					? mail.attachments
 					: [],
 			},
 		});
-
 		// Close the inbox preview and any legacy inline composer state.
 		setShowPreview(false);
 		setSelectedMail(null);
@@ -2302,14 +2762,23 @@ export default function Inbox() {
 		setActionMailId(null);
 	};
 
-	const handleReply = (mail) =>
+
+	const handleReply = (mail) => {
+		if (!mail) {
+			console.error("Selected mail is null");
+			return;
+		}
+
 		openComposeForMailAction(mail, "REPLY");
+	};
 
-	const handleReplyAll = (mail) =>
+	const handleReplyAll = (mail) => {
 		openComposeForMailAction(mail, "REPLY_ALL");
+	};
 
-	const handleForward = (mail) =>
+	const handleForward = (mail) => {
 		openComposeForMailAction(mail, "FORWARD");
+	};
 
 
 	const handleBulkMarkAsRead = async () => {
@@ -2337,7 +2806,7 @@ export default function Inbox() {
 
 		await fetchInbox();
 	};
-	
+
 	// =========================================================
 	// FORMAT DATE
 	// =========================================================
@@ -2410,6 +2879,10 @@ export default function Inbox() {
 			year: "numeric",
 		});
 	};
+	// =========================================================
+	// FETCH THREAD MESSAGES
+	// =========================================================
+
 	const fetchThreadMessages = async (mail) => {
 		const mailId =
 			mail.mailId ??
@@ -2440,40 +2913,89 @@ export default function Inbox() {
 			);
 		}
 
-		return result.data;
+		return Array.isArray(result.data) ? result.data : [];
 	};
+
+
+
+	const formatThreadDate = (value) => {
+		if (!value) {
+			return {
+				date: "",
+				time: "",
+			};
+		}
+
+		let date;
+
+		if (Array.isArray(value)) {
+			const [
+				year,
+				month,
+				day,
+				hour = 0,
+				minute = 0,
+				second = 0,
+				nanoseconds = 0,
+			] = value;
+
+			date = new Date(
+				year,
+				month - 1,
+				day,
+				hour,
+				minute,
+				second,
+				Math.floor(nanoseconds / 1000000)
+			);
+		} else {
+			date = new Date(value);
+		}
+
+		if (Number.isNaN(date.getTime())) {
+			return {
+				date: "",
+				time: "",
+			};
+		}
+
+		return {
+			date: date.toLocaleDateString(),
+			time: date.toLocaleTimeString([], {
+				hour: "2-digit",
+				minute: "2-digit",
+			}),
+		};
+	};
+
 
 	const getLatestMessage = (mail) => {
 		if (!mail) return null;
 
-		const threadId =
-			mail.threadId ??
-			mail.mailId ??
-			mail.id;
+		const messages = mail.messages || [];
 
-		const threadMessages = mails.filter((item) => {
-			const itemThreadId =
-				item.threadId ??
-				item.mailId ??
-				item.id;
-
-			return String(itemThreadId) === String(threadId);
-		});
-
-		const messages = threadMessages.length
-			? threadMessages
-			: [mail];
+		if (messages.length === 0) {
+			return mail;
+		}
 
 		return messages.reduce((latest, current) => {
-			const latestDate = new Date(
-				latest.sentAt ?? latest.createdAt ?? 0
+			const latestDate = formatThreadDate(
+				latest.sentAt
+			);
+
+			const currentDate = formatThreadDate(
+				current.sentAt
+			);
+
+			const latestTime = new Date(
+				`${latestDate.date} ${latestDate.time}`
 			).getTime();
 
-			const currentDate = new Date(
-				current.sentAt ?? current.createdAt ?? 0
+			const currentTime = new Date(
+				`${currentDate.date} ${currentDate.time}`
 			).getTime();
 
-			return currentDate > latestDate ? current : latest;
+			return currentTime > latestTime ? current : latest;
 		});
 	};
 	// =========================================================
@@ -2541,6 +3063,26 @@ export default function Inbox() {
 
 
 
+	const loadThread = async (mailId) => {
+		const response = await fetch(
+			`${API_BASE_URL}/api/mail/${mailId}/thread`,
+			{
+				method: "GET",
+				credentials: "include",
+				headers: {
+					Accept: "application/json",
+				},
+			}
+		);
+
+		const result = await response.json();
+
+		if (!response.ok || result.success === false) {
+			throw new Error(result.message || "Unable to load mail thread");
+		}
+
+		return Array.isArray(result.data) ? result.data : [];
+	};
 
 	// =========================================================
 	// UI
@@ -2603,7 +3145,7 @@ export default function Inbox() {
 							<RefreshCw size={17} />
 						</button>
 
-						<button
+						{/* <button
 							className={styles.toolButton}
 							title="Mark as read"
 							onClick={() => {
@@ -2622,7 +3164,7 @@ export default function Inbox() {
 							title="Delete"
 						>
 							<Trash2 size={17} />
-						</button>
+						</button> */}
 						{/* =================================================
 						THREE DOTS - ONLY WHEN MAIL IS SELECTED
 					================================================== */}
@@ -2787,7 +3329,7 @@ export default function Inbox() {
 
 											{/* DELETE */}
 
-											<button
+											{/* <button
 												type="button"
 												className={
 													styles.deleteBulkAction
@@ -2799,7 +3341,7 @@ export default function Inbox() {
 												<span>
 													Delete
 												</span>
-											</button>
+											</button> */}
 
 
 											{/* MARK IMPORTANT */}
@@ -2959,16 +3501,12 @@ export default function Inbox() {
 							return (
 								<div
 									key={mail.id}
-									className={`${styles.mailRow} ${selectedMail?.id ===
-										mail.id
-										? styles.activeRow
-										: ""
-										}`}
-									onClick={() =>
-										openMail(
-											mail
-										)
-									}
+									className={`
+        ${styles.mailRow}
+        ${mail.unread ? styles.unreadRow : styles.readRow}
+        ${selectedMail?.id === mail.id ? styles.activeRow : ""}
+    `}
+									onClick={() => openMail(mail)}
 								>
 
 									{/* CHECKBOX */}
@@ -3007,7 +3545,9 @@ export default function Inbox() {
 												/>
 											)}
 
-											<strong>
+											<strong
+												className={mail.unread ? styles.unreadText : styles.readText}
+											>
 												{getSenderDisplayName(mail)}
 											</strong>
 										</div>
@@ -3040,13 +3580,10 @@ export default function Inbox() {
 										</span>
 
 										<span
-											className={
-												styles.mailSubject
-											}
+											className={`${styles.mailSubject} ${mail.unread ? styles.unreadText : styles.readText
+												}`}
 										>
-											{
-												mail.subject
-											}
+											{mail.subject}
 										</span>
 									</div>
 
@@ -3152,7 +3689,7 @@ export default function Inbox() {
 													handleToggleImportant(mail, event)
 												}
 											/>
-											<button
+											{/* <button
 												type="button"
 												className="transparent-btn"
 												title="Move to Trash"
@@ -3161,7 +3698,7 @@ export default function Inbox() {
 												}
 											>
 												<Trash2 size={15} />
-											</button>
+											</button> */}
 										</div>
 
 									</div>
@@ -3260,12 +3797,27 @@ export default function Inbox() {
 
 						<div className={styles.senderCard}>
 							<div className={styles.avatar}>
-								{selectedMail.from ? selectedMail.from.charAt(0).toUpperCase() : "U"}
+								{(getSenderDisplayName(selectedMail) ||
+									selectedMail.senderName ||
+									selectedMail.senderId ||
+									"U")
+									.charAt(0)
+									.toUpperCase()}
 							</div>
+
 							<div className={styles.senderDetails}>
-								<h4>{getSenderDisplayName(selectedMail)}</h4>
-								<span>{getSenderEmail(selectedMail) || selectedMail.emailId || "Email not available"}</span>
-								<small>To : You</small>
+								<h4>
+									{getSenderDisplayName(selectedMail) ||
+										selectedMail.senderName ||
+										selectedMail.senderId ||
+										"Unknown user"}
+								</h4>
+
+								<span>
+									User ID: {selectedMail.senderId || "Not available"}
+								</span>
+
+								<small>To: You</small>
 							</div>
 						</div>
 
@@ -3281,6 +3833,13 @@ export default function Inbox() {
 									</div>
 								</div>
 
+								{/* CORRESPONDENCE NO. */}
+								<div>
+									<strong>Correspondence No.:</strong>
+									<div style={{ marginTop: "3px", color: "#4b5563" }}>
+										{selectedMail?.correspondenceLetterNo?.trim() || "-"}
+									</div>
+								</div>
 								{/* CATEGORY */}
 
 								<div>
@@ -3330,42 +3889,32 @@ export default function Inbox() {
 							</div>
 
 							{/* TO */}
-
-							<div style={{ marginTop: "12px", fontSize: "13px", }}>
+							<div style={{ marginTop: "12px", fontSize: "13px" }}>
 								<strong>To:</strong>
-								<div style={{ marginTop: "3px", color: "#4b5563", }}>
-									{formatEmailList(selectedMail.to) || "-"}
+								<div style={{ marginTop: "3px", color: "#4b5563" }}>
+									{(selectedMail.toUserIds || selectedMail.to || []).join(", ") || "-"}
 								</div>
 							</div>
 
 							{/* CC */}
-
-							{selectedMail.cc &&
-								(Array.isArray(selectedMail.cc) ? selectedMail.cc.length >
-									0
-									: true) && (
-									<div style={{ marginTop: "8px", fontSize: "13px", }}>
-										<strong>CC:</strong>
-										<div style={{ marginTop: "3px", color: "#4b5563", }}>
-											{formatEmailList(selectedMail.cc)}
-										</div>
+							{(selectedMail.ccUserIds || selectedMail.cc || []).length > 0 && (
+								<div style={{ marginTop: "8px", fontSize: "13px" }}>
+									<strong>CC:</strong>
+									<div style={{ marginTop: "3px", color: "#4b5563" }}>
+										{(selectedMail.ccUserIds || selectedMail.cc).join(", ")}
 									</div>
-								)}
+								</div>
+							)}
 
 							{/* BCC */}
-
-							{selectedMail.bcc &&
-								(Array.isArray(selectedMail.bcc)
-									? selectedMail.bcc
-										.length > 0
-									: true) && (
-									<div style={{ marginTop: "8px", fontSize: "13px", }}>
-										<strong>BCC:</strong>
-										<div style={{ marginTop: "3px", color: "#4b5563", }}>
-											{formatEmailList(selectedMail.bcc)}
-										</div>
+							{(selectedMail.bccUserIds || selectedMail.bcc || []).length > 0 && (
+								<div style={{ marginTop: "8px", fontSize: "13px" }}>
+									<strong>BCC:</strong>
+									<div style={{ marginTop: "3px", color: "#4b5563" }}>
+										{(selectedMail.bccUserIds || selectedMail.bcc).join(", ")}
 									</div>
-								)}
+								</div>
+							)}
 						</div>
 
 						{/* TAGS */}
@@ -3387,20 +3936,30 @@ export default function Inbox() {
 
 						{/* BODY */}
 
+
+
 						{/* =================================================
     CONVERSATION / THREAD
 ================================================= */}
 
 						<div className={styles.conversationContainer}>
-
 							{(selectedMail.messages?.length > 0
 								? selectedMail.messages
 								: [selectedMail]
 							).map((message, index) => {
 
-								const messageDate = formatDate(
+								const messageDate = formatThreadDate(
 									message.sentAt || message.createdAt
 								);
+
+								const senderName =
+									message.senderName ||
+									message.senderId ||
+									"Unknown user";
+
+								const toUsers = message.toUserIds || [];
+								const ccUsers = message.ccUserIds || [];
+								const bccUsers = message.bccUserIds || [];
 
 								return (
 									<div
@@ -3409,59 +3968,72 @@ export default function Inbox() {
 									>
 
 										{/* MESSAGE HEADER */}
-										<div className={styles.conversationHeader}>
 
+										<div className={styles.conversationHeader}>
 											<div className={styles.conversationSender}>
 
 												<div className={styles.avatar}>
-													{message.from
-														? message.from
-															.charAt(0)
-															.toUpperCase()
-														: "U"}
+													{senderName
+														.charAt(0)
+														.toUpperCase()}
 												</div>
 
 												<div>
-													<strong>
-														{getSenderDisplayName(message)}
-													</strong>
+													<strong>{senderName}</strong>
 
 													<div className={styles.conversationEmail}>
-														{getSenderEmail(message) ||
-															message.emailId ||
-															"Email not available"}
+														User ID: {message.senderId || "Not available"}
 													</div>
 												</div>
-
 											</div>
 
 											<div className={styles.conversationDate}>
 												{messageDate.date} • {messageDate.time}
 											</div>
+										</div>
 
+										{/* MESSAGE SUBJECT */}
+
+										<div className={styles.conversationSubject}>
+											<strong>{message.subject || selectedMail.subject}</strong>
+
+											{message.action && (
+												<span className={styles.statusTag}>
+													{message.action}
+												</span>
+											)}
 										</div>
 
 										{/* TO */}
+
 										<div className={styles.conversationRecipients}>
-
 											<strong>To:</strong>{" "}
-
-											{formatEmailList(message.to) || "-"}
-
-											{message.cc &&
-												convertEmailsToArray(message.cc).length > 0 && (
-													<>
-														{"  "}
-														<strong>CC:</strong>{" "}
-														{formatEmailList(message.cc)}
-													</>
-												)}
-
+											{toUsers.length > 0
+												? toUsers.join(", ")
+												: "-"}
 										</div>
 
-										{/* MESSAGE BODY */}
-										<div className={styles.mailBody}>
+										{/* CC */}
 
+										{ccUsers.length > 0 && (
+											<div className={styles.conversationRecipients}>
+												<strong>CC:</strong>{" "}
+												{ccUsers.join(", ")}
+											</div>
+										)}
+
+										{/* BCC */}
+
+										{bccUsers.length > 0 && (
+											<div className={styles.conversationRecipients}>
+												<strong>BCC:</strong>{" "}
+												{bccUsers.join(", ")}
+											</div>
+										)}
+
+										{/* MESSAGE BODY */}
+
+										<div className={styles.mailBody}>
 											{message.body ? (
 												<div
 													dangerouslySetInnerHTML={{
@@ -3471,10 +4043,10 @@ export default function Inbox() {
 											) : (
 												<p>No message content.</p>
 											)}
-
 										</div>
 
 										{/* ATTACHMENTS */}
+
 										{message.attachments?.length > 0 && (
 											<div className={styles.attachmentSection}>
 												<h4>Attachments</h4>
@@ -3482,7 +4054,12 @@ export default function Inbox() {
 												<div className={styles.attachments}>
 													{message.attachments.map((file, fileIndex) => (
 														<div
-															key={file.id ?? file.attachmentId ?? file.fileId ?? fileIndex}
+															key={
+																file.id ??
+																file.attachmentId ??
+																file.fileId ??
+																fileIndex
+															}
 															className={styles.attachmentCard}
 															onClick={(event) => {
 																event.preventDefault();
@@ -3493,7 +4070,10 @@ export default function Inbox() {
 															role="button"
 															tabIndex={0}
 															onKeyDown={(event) => {
-																if (event.key === "Enter" || event.key === " ") {
+																if (
+																	event.key === "Enter" ||
+																	event.key === " "
+																) {
 																	event.preventDefault();
 																	event.stopPropagation();
 																	openAttachment(file);
@@ -3511,7 +4091,6 @@ export default function Inbox() {
 																		"Attachment"}
 																</div>
 
-																{/* DOWNLOAD ICON */}
 																<button
 																	type="button"
 																	className={styles.downloadButton}
@@ -3531,16 +4110,9 @@ export default function Inbox() {
 											</div>
 										)}
 
-										{/* MESSAGE ACTIONS */}
-										<div className={styles.messageActions}>
-
-
-										</div>
-
 									</div>
 								);
 							})}
-
 						</div>
 
 						{/* REPOSITORY DOCUMENTS */}
@@ -3611,7 +4183,7 @@ export default function Inbox() {
 			)}
 
 			{/* =====================================================
-    ATTACHMENT PREVIEW
+    ATTACHMENT PREVIEW 
 ===================================================== */}
 
 			{previewAttachment && (

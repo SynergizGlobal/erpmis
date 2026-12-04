@@ -2,6 +2,8 @@ package com.er.erbackend.rdso.dto;
 
 import java.time.Instant;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+
 /**
  * {@code available} is false when the DB row exists but its bytes are not in
  * this server's RDSO storage (e.g. the file was downloaded by a crawler on
@@ -10,4 +12,5 @@ import java.time.Instant;
  */
 public record RdsoFileDto(Long id, Long drawingId, String originalFileName,
                           String contentType, Long fileSize, boolean current,
-                          Instant downloadedAt, boolean available) { }
+                          @JsonFormat(shape = JsonFormat.Shape.STRING) Instant downloadedAt,
+                          boolean available) { }

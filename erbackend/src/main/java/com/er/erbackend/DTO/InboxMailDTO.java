@@ -87,4 +87,11 @@ public class InboxMailDTO {
     
     private Long parentMailId;	
     private Long threadId;
+    private String correspondenceLetterNo;
+
+    private String projectId;
+    private String contractId;
+    private String contractShortName;
+    private String contractName;
+    private List<MailRecipientInfoDTO> recipients;
 }

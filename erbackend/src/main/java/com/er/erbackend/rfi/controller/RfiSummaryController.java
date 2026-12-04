@@ -1,6 +1,7 @@
 package com.er.erbackend.rfi.controller;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import com.er.erbackend.rfi.dto.RfiSummaryDTO;
 import com.er.erbackend.rfi.service.RfiSummaryService;
@@ -43,12 +45,24 @@ public class RfiSummaryController {
         return ResponseEntity.ok(service.getCategories(projectId, contractId));
     }
 
+    @GetMapping("/date-range")
+    public ResponseEntity<Map<String, String>> getDateRange(
+            @RequestParam("projectId") String projectId,
+            @RequestParam("contractId") String contractId,
+            @RequestParam(defaultValue = "ALL") String rfiCategory) {
+        return ResponseEntity.ok(service.getDateRange(projectId, contractId, rfiCategory));
+    }
+
     @GetMapping("/report")
     public List<RfiSummaryDTO> getReport(
             @RequestParam(required = false) String projectId,
             @RequestParam(required = false) String contractId,
-            @RequestParam(defaultValue = "ALL") String rfiCategory) {
-        return service.getRfiSummaryReport(projectId, contractId, rfiCategory);
+            @RequestParam(defaultValue = "ALL") String rfiCategory,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo) {
+        return service.getRfiSummaryReport(projectId, contractId, rfiCategory, dateFrom, dateTo);
     }
 
     /**
@@ -60,9 +74,13 @@ public class RfiSummaryController {
             @RequestParam(required = false) String projectId,
             @RequestParam(required = false) String contractId,
             @RequestParam(defaultValue = "ALL") String rfiCategory,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateFrom,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateTo,
             HttpServletResponse response) throws IOException {
 
-        byte[] workbook = service.generateExcelReport(projectId, contractId, rfiCategory);
+        byte[] workbook = service.generateExcelReport(projectId, contractId, rfiCategory, dateFrom, dateTo);
         String category = normalizeCategory(rfiCategory);
         String filename = "RFI_Summary_" + category + ".xlsx";
 

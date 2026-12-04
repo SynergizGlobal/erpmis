@@ -108,31 +108,23 @@ const fetchMailCounts = async () => {
             fetch(`${API_BASE_URL}/api/mail/inbox`, {
                 method: "GET",
                 credentials: "include",
-                headers: {
-                    Accept: "application/json",
-                },
+                headers: { Accept: "application/json" },
                 cache: "no-store",
             }),
             fetch(`${API_BASE_URL}/api/mail/drafts`, {
                 method: "GET",
                 credentials: "include",
-                headers: {
-                    Accept: "application/json",
-                },
+                headers: { Accept: "application/json" },
                 cache: "no-store",
             }),
         ]);
 
         if (!inboxResponse.ok) {
-            throw new Error(
-                `Inbox API failed: ${inboxResponse.status}`
-            );
+            throw new Error(`Inbox API failed: ${inboxResponse.status}`);
         }
 
         if (!draftsResponse.ok) {
-            throw new Error(
-                `Drafts API failed: ${draftsResponse.status}`
-            );
+            throw new Error(`Drafts API failed: ${draftsResponse.status}`);
         }
 
         const [inboxResult, draftsResult] = await Promise.all([
@@ -153,21 +145,42 @@ const fetchMailCounts = async () => {
                 : null;
 
         if (!inboxData || !draftsData) {
-            console.error("Unexpected mail count response:", {
-                inboxResult,
-                draftsResult,
-            });
-
-            throw new Error(
-                "Inbox or drafts API returned an unexpected response format."
-            );
+            throw new Error("Unexpected Inbox or Drafts API response format.");
         }
+
+        const unreadInboxCount = inboxData.filter((item) => {
+            const recipient = item?.originalRecipient || item;
+
+            const mail =
+                item?.mail ||
+                item?.mailEntity ||
+                item?.mailData ||
+                {};
+
+            const readValue =
+                recipient?.read ??
+                recipient?.isRead ??
+                recipient?.readStatus ??
+                recipient?.read_status ??
+                mail?.read ??
+                mail?.isRead ??
+                mail?.readStatus ??
+                mail?.read_status;
+
+            return (
+                readValue === false ||
+                readValue === "false" ||
+                readValue === 0 ||
+                readValue === "0"
+            );
+        }).length;
 
         setMailCounts((previous) => ({
             ...previous,
-            inbox: inboxData.length,
+            inbox: unreadInboxCount,
             drafts: draftsData.length,
         }));
+
     } catch (error) {
         console.error("Error fetching mail counts:", error);
     } finally {
@@ -242,16 +255,64 @@ const fetchMailCounts = async () => {
   // =========================================================
 
   useEffect(() => {
+    let isMounted = true;
+
+    const refreshCounts = () => {
+      if (isMounted) {
     fetchMailCounts();
+      }
+    };
+
+    refreshCounts();
     fetchLabels();
 
-    // Refresh counts every 30 seconds
-    const interval = setInterval(() => {
-      fetchMailCounts();
-    }, 30000);
+   const handleMailCountsUpdated = (event) => {
+    const unreadDelta = Number(event.detail?.unreadDelta);
 
-    return () => clearInterval(interval);
+    // If the event contains a count change, update immediately.
+    if (Number.isFinite(unreadDelta)) {
+        setMailCounts((previous) => ({
+            ...previous,
+            inbox: Math.max(0, previous.inbox + unreadDelta),
+        }));
+    } else {
+        // Fallback for events that do not contain a count change.
+        refreshCounts();
+    }
+};
+
+window.addEventListener(
+    "mailCountsUpdated",
+    handleMailCountsUpdated
+);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refreshCounts();
+      }
+    };
+
+    document.addEventListener(
+      "visibilitychange",
+      handleVisibilityChange
+    );
+
+    // const interval = setInterval(refreshCounts, 30000);
+
+    return () => {
+      isMounted = false;
+      // clearInterval(interval);
+      window.removeEventListener(
+        "mailCountsUpdated",
+        handleMailCountsUpdated
+      );
+      document.removeEventListener(
+        "visibilitychange",
+        handleVisibilityChange
+      );
+    };
   }, []);
+  
 
   // =========================================================
   // OPEN ADD LABEL
@@ -535,7 +596,7 @@ const fetchMailCounts = async () => {
 
         {/* TRASH */}
 
-        <NavLink
+        {/* <NavLink
           to="/mail/trash"
           onClick={handleNavigation}
           className={({ isActive }) =>
@@ -552,7 +613,7 @@ const fetchMailCounts = async () => {
           </div>
 
           {renderCount(mailCounts.trash)}
-        </NavLink>
+        </NavLink> */}
 
         {/* IMPORTANT */}
 

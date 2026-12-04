@@ -52,8 +52,17 @@ public class Measurements {
     @Column(name = "activity_id_fk")
     private Integer activityIdFk;
 
-    @Column(name = "activity_name", length = 500)
+    @Column(name = "activity_name")
     private String activityName;
+    
+    @Column(name = "component")
+    private String component;
+
+    @Column(name = "element")
+    private String element;
+    
+    @Column(name = "description", length = 500)   
+    private String description;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "rfi_id_fk", referencedColumnName = "id")

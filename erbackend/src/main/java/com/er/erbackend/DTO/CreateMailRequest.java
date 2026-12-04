@@ -38,4 +38,8 @@ public class CreateMailRequest {
     private String fromContractId;
     private String toContractId;
     private String contractShortName;
+    private String parentMailId;
+    private String threadId;
+    private String projectId;
+    
 }

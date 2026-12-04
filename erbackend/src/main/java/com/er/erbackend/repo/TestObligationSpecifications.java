@@ -7,12 +7,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 import java.time.LocalDate;
 
-/**
- * Dynamic filter predicates for the Quality Test Register grid, one per
- * filter-bar control (Project / Section / Contract / Material / Test Status /
- * Date Range). Combined with Specification.where(...).and(...) in the service
- * so any subset of filters can be null/absent.
- */
+
 public final class TestObligationSpecifications {
 
     private TestObligationSpecifications() {}
@@ -33,10 +28,6 @@ public final class TestObligationSpecifications {
         return (root, query, cb) -> materialCode == null ? null : cb.equal(root.get("materialCode"), materialCode);
     }
 
-    /**
-     * "Test Status" filter in the UI is a single dropdown that maps onto either
-     * ContractorStatus or EngineerStatus — matches whichever one the value belongs to.
-     */
     public static Specification<TestObligation> testStatus(String status) {
         return (root, query, cb) -> {
             if (status == null || status.isBlank() || status.equalsIgnoreCase("ALL")) return null;

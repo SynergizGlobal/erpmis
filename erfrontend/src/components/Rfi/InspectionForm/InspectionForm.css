@@ -424,6 +424,44 @@ label{
   text-align: center;
 }
 
+.confirm-inspection .confirm-inspection-fields {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    align-items: flex-start !important;
+    gap: 20px;
+    width: 100% !important;
+    margin: 0 auto !important;
+    box-sizing: border-box;
+}
+
+.confirm-inspection .confirm-inspection-fields > .form-fields {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 280px !important;
+    width: 280px !important;
+    min-width: 220px;
+    max-width: 100%;
+    margin: 0 !important;
+    box-sizing: border-box;
+}
+
+/* Do not let an empty optional Test Report wrapper occupy a flex column. */
+.confirm-inspection .confirm-inspection-fields > .form-fields:empty {
+    display: none !important;
+}
+
+.confirm-inspection .confirm-inspection-fields > .form-fields > label {
+    width: 100%;
+}
+
+.confirm-inspection .confirm-inspection-fields > .form-fields select,
+.confirm-inspection .confirm-inspection-fields > .form-fields input[type="file"] {
+    width: 100%;
+    box-sizing: border-box;
+}
+
 /* --- Measurements Section --- */
 
 .measurements-section {
@@ -1269,4 +1307,271 @@ label span {
         font-size: 12px;
     }
 
+}
+
+
+.form-loading-container {
+    min-height: 75vh;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background: #fff;
+}
+
+.form-spinner {
+    width: 50px;
+    height: 50px;
+    border: 5px solid #e9ecef;
+    border-top: 5px solid #007bff;
+    border-radius: 50%;
+    animation: formSpin 0.8s linear infinite;
+}
+
+.form-loading-container h5 {
+    margin-top: 20px;
+    font-size: 17px;
+    font-weight: 600;
+    color: #343a40;
+}
+
+.form-loading-container p {
+    font-size: 13px;
+    color: #6c757d;
+    margin-top: 5px;
+}
+
+@keyframes formSpin {
+    0% {
+        transform: rotate(0deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+.upload-file-label.disabled {
+    cursor: not-allowed !important;
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+
+/* Side-by-side Contractor and Engineer images */
+.site-images-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    margin-top: 15px;
+    align-items: start;
+}
+
+.site-image-column {
+    min-width: 0;
+    padding: 15px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    background: #fafafa;
+    text-align: center;
+}
+
+.site-image-column h4 {
+    text-align: center;
+    color: #004085;
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0 0 15px;
+}
+
+.site-images-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+}
+
+.site-image-wrapper {
+    position: relative;
+    width: 100px;
+    height: 100px;
+    overflow: hidden;
+    border-radius: 6px;
+}
+
+.site-uploaded-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.no-site-images {
+    color: #888;
+    font-size: 13px;
+    text-align: center;
+    width: 100%;
+}
+
+/* Show delete icon only on image hover */
+.site-image-wrapper .site-delete-btn {
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.site-image-wrapper:hover .site-delete-btn {
+    opacity: 1;
+}
+
+/* Disabled delete button */
+.site-image-wrapper .site-delete-btn:disabled {
+    opacity: 0 !important;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+/* Mobile responsive */
+@media (max-width: 768px) {
+    .site-images-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* =========================
+   CONFIRM INSPECTION FIELDS
+========================= */
+
+.confirm-inspection .d-flex.align-center.gap-20 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    justify-content: center;
+    gap: 30px;
+}
+
+/* Individual fields */
+.confirm-inspection .form-fields {
+    flex: 0 1 250px;
+    width: auto;
+    min-width: 200px;
+    max-width: 280px;
+    margin: 0;
+    padding: 12px 15px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+/* Labels */
+.confirm-inspection .form-fields label {
+    display: block;
+    width: 100%;
+    margin: 0 0 12px;
+    font-size: 14px;
+    font-weight: 600;
+    text-align: center;
+    color: #333;
+}
+
+/* Select fields */
+.confirm-inspection .form-fields select {
+    width: 100%;
+    max-width: 250px;
+    min-height: 38px;
+    padding: 7px 10px;
+    box-sizing: border-box;
+    text-align: center;
+}
+
+/* Test report existing and upload sections */
+.confirm-inspection .test-report-existing,
+.confirm-inspection .test-report-upload {
+    width: 100%;
+    max-width: 280px;
+    margin: 5px auto;
+    padding: 12px;
+    box-sizing: border-box;
+    border: 1px solid #e0e0e0;
+    border-radius: 6px;
+    background: #fff;
+    text-align: center;
+}
+
+/* Existing report links and buttons */
+.confirm-inspection .test-report-existing .d-flex {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+}
+
+.confirm-inspection .test-report-existing a,
+.confirm-inspection .test-report-existing button {
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+/* Test report file input */
+.confirm-inspection .test-report-upload input[type="file"] {
+    display: block;
+    width: 100%;
+    max-width: 250px;
+    min-height: 38px;
+    margin: 8px auto 0;
+    padding: 7px;
+    box-sizing: border-box;
+    font-size: 13px;
+    text-align: center;
+}
+
+/* Selected file name */
+.confirm-inspection .test-report-upload p {
+    font-size: 12px;
+    margin: 10px 0 0;
+    padding: 0;
+    background: transparent;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+/* Error messages */
+.confirm-inspection .form-fields .error-text {
+    width: 100%;
+    text-align: center;
+    margin-top: 8px;
+}
+
+/* Mobile responsive */
+@media (max-width: 768px) {
+    .confirm-inspection .d-flex.align-center.gap-20 {
+        gap: 15px;
+    }
+
+    .confirm-inspection .form-fields {
+        flex: 1 1 100%;
+        max-width: 100%;
+        padding: 10px;
+    }
+
+    .confirm-inspection .form-fields select,
+    .confirm-inspection .test-report-upload input[type="file"] {
+        max-width: 100%;
+    }
+
+    .confirm-inspection .test-report-existing,
+    .confirm-inspection .test-report-upload {
+        max-width: 100%;
+    }
+}
+
+
+/* Confirm Inspection: let the centered field group use the full available row. */
+.confirm-inspection > .d-flex {
+    display: block !important;
+    width: 100% !important;
 }

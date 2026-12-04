@@ -11,6 +11,10 @@ import com.er.erbackend.DTO.RfiPermissionDTO;
 //import com.er.erbackend.DTO.RfiPermissionDTO;
 import com.er.erbackend.DTO.Risk;
 import com.er.erbackend.DTO.Structure;
+import com.er.erbackend.DTO.StructureContractsDTO;
+import com.er.erbackend.DTO.StructureFilterDTO;
+import com.er.erbackend.DTO.StructureTypesDTO;
+import com.er.erbackend.DTO.StructuresDTO;
 import com.er.erbackend.DTO.User;
 import com.er.erbackend.DTO.UtilityShifting;
 import com.er.erbackend.dms.dto.UserSearchDto;
@@ -52,9 +56,13 @@ public interface IUserService {
 
 	List<Risk> getRiskList(User obj) throws Exception;
 
-	List<LandAcquisition> getLandList(User obj) throws Exception;
+	//List<LandAcquisition> getLandList(User obj) throws Exception;
+	
+	List<LandAcquisition> getLandListFromProject(User obj) throws Exception;
 
-	List<UtilityShifting> getUtilityList(User obj) throws Exception;
+	//List<UtilityShifting> getUtilityList(User obj) throws Exception;
+	
+	List<UtilityShifting> getUtilityListFromProject(User obj) throws Exception;
 
 	List<RandRMain> getRRList(User obj) throws Exception;
 
@@ -97,5 +105,12 @@ public interface IUserService {
 		List<TrainingType> getApprovalAuthorityList() throws Exception;
 		
 		List<OrganizationDTO> getOrganizationListUserForm() throws Exception;
+		
+		List<StructureContractsDTO> getStructurePermissionContracts() throws Exception;
+
+		List<StructureTypesDTO> getStructureTypesByContractId(String contractId) throws Exception;
+
+		List<StructuresDTO> getStructuresByContractAndType(
+		        StructureFilterDTO filterDTO) throws Exception;
 	 
 }

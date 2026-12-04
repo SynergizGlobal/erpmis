@@ -3,6 +3,7 @@ package com.er.erbackend.service;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.MalformedURLException;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -12,7 +13,14 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.ArrayList;
+import java.util.Set;
+import java.util.stream.Stream;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
+import org.springframework.core.env.Environment;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Service;
@@ -22,98 +30,418 @@ import org.springframework.web.multipart.MultipartFile;
 import com.er.erbackend.entity.DocumentRepository;
 import com.er.erbackend.repo.DocumentRepositoryRepository;
 
+import com.er.erbackend.entity.MailAttachment;
+import com.er.erbackend.repo.MailAttachmentRepository;
+
 @Service
 public class DocumentRepositoryService {
 
     private final DocumentRepositoryRepository repository;
 
+    private final MailAttachmentRepository mailAttachmentRepository;
+
     private final Path repositoryRoot;
+    private final Path mailAttachmentRoot;
 
-    public DocumentRepositoryService(
-            DocumentRepositoryRepository repository,
-            org.springframework.core.env.Environment environment) {
 
-        this.repository = repository;
 
-        String uploadDir = environment.getProperty("file.upload-dir", "uploads");
+        public DocumentRepositoryService(
+                DocumentRepositoryRepository repository,
+                MailAttachmentRepository mailAttachmentRepository,
+                Environment environment) {
 
-        this.repositoryRoot = Paths.get(uploadDir)
-                        .toAbsolutePath()
-                        .normalize()
-                        .resolve("Repository")
-                        .normalize();
-        try {
-            Files.createDirectories(this.repositoryRoot);
-        } catch (IOException e) {
-            throw new RuntimeException(
-                    "Unable to create repository storage directory",
-                    e
-            );
+                this.repository = repository;
+                this.mailAttachmentRepository = mailAttachmentRepository;
+
+            String uploadDir = environment.getProperty(
+                    "file.upload-dir", "uploads");
+
+            this.repositoryRoot = Paths.get(uploadDir)
+                    .toAbsolutePath()
+                    .normalize()
+                    .resolve("Repository")
+                    .normalize();
+
+            String mailPath = environment.getProperty(
+                    "mail.attachment.storage-path",
+                    Paths.get(System.getProperty("user.home"),
+                            "git", "erpmis", "mail-attachments").toString());
+
+            this.mailAttachmentRoot = Paths.get(mailPath)
+                    .toAbsolutePath()
+                    .normalize();
+
+            try {
+                Files.createDirectories(this.repositoryRoot);
+
+            } catch (IOException e) {
+                throw new RuntimeException(
+                        "Unable to create repository storage directory", e);
+            }
         }
-    }
 
-    public List<DocumentRepository> getRootItems() {
 
-        return repository.findByParentIdIsNullOrderByIsFolderDescDocumentNameAsc();
-    }
+        public List<DocumentRepository> getRootItems(String userId) {
+            requireUser(userId);
 
-    public List<DocumentRepository> getFolderItems(Long folderId) {
-        DocumentRepository folder = getRequiredItem(folderId);
-        if (!Boolean.TRUE.equals(folder.getIsFolder())) {
-            throw new IllegalArgumentException(
+            return repository
+                .findByOwnerUserIdAndParentIdIsNullOrderByIsFolderDescDocumentNameAsc(
+                    userId
+                );
+        }
+
+        public List<DocumentRepository> getFolderItems(
+                Long folderId,
+                String userId) {
+
+            DocumentRepository folder = getOwnedItem(folderId, userId);
+
+            if (!Boolean.TRUE.equals(folder.getIsFolder())) {
+                throw new IllegalArgumentException(
                     "Selected item is not a folder"
-            );
+                );
+            }
+
+            return repository
+                .findByOwnerUserIdAndParentIdOrderByIsFolderDescDocumentNameAsc(
+                    userId,
+                    folderId
+                );
         }
-        return repository.findByParentIdOrderByIsFolderDescDocumentNameAsc(folderId);
-    }
+
+        private void requireUser(String userId) {
+            if (userId == null || userId.isBlank()) {
+                throw new SecurityException("User session expired");
+            }
+        }
+
+        private DocumentRepository getOwnedItem(
+                Long itemId,
+                String userId) {
+
+            requireUser(userId);
+
+            return repository.findByIdAndOwnerUserId(itemId, userId)
+                .orElseThrow(() -> new SecurityException(
+                    "Item not found or access denied"
+                ));
+        }
+
+        @Transactional
+        public void syncMailAttachmentsToRepository() {
+            if (!Files.isDirectory(mailAttachmentRoot)) {
+                System.out.println(
+                        "Mail attachment directory not found: " + mailAttachmentRoot);
+                return;
+            }
+
+            try (Stream<Path> entries = Files.list(mailAttachmentRoot)) {
+                entries.filter(path -> !Files.isSymbolicLink(path))
+                        .filter(path ->
+                                Files.isDirectory(path)
+                                        || Files.isRegularFile(path))
+                        .forEach(path -> syncMailEntry(path, null));
+            } catch (IOException e) {
+                throw new RuntimeException(
+                        "Unable to synchronize mail attachments with repository", e);
+            }
+        }
+
+        private DocumentRepository syncMailEntry(Path path, Long parentId) {
+            String name = path.getFileName().toString();
+
+            DocumentRepository item = parentId == null
+                    ? repository.findByParentIdIsNullAndDocumentName(name)
+                    : repository.findByParentIdAndDocumentName(parentId, name);
+
+            boolean isDirectory = Files.isDirectory(path);
+
+            if (item == null) {
+                item = new DocumentRepository();
+                item.setDocumentName(name);
+                item.setParentId(parentId);
+                item.setCategory("Repository");
+                item.setCreatedAt(LocalDateTime.now());
+            }
+
+            item.setFilePath(path.toAbsolutePath().normalize().toString());
+            item.setIsFolder(isDirectory);
+            item.setFileName(isDirectory ? null : name);
+
+            if (isDirectory) {
+                item.setFileSize(null);
+                item.setMimeType(null);
+            } else {
+                try {
+                    item.setFileSize(Files.size(path));
+                    item.setMimeType(Files.probeContentType(path));
+                } catch (IOException e) {
+                    throw new RuntimeException(
+                            "Unable to read attachment: " + path, e);
+                }
+            }
+
+            item.setUpdatedAt(LocalDateTime.now());
+            DocumentRepository savedItem = repository.save(item);
+
+            if (isDirectory) {
+                try (Stream<Path> children = Files.list(path)) {
+                    children.filter(child -> !Files.isSymbolicLink(child))
+                            .filter(child ->
+                                    Files.isDirectory(child)
+                                            || Files.isRegularFile(child))
+                            .forEach(child ->
+                                    syncMailEntry(child, savedItem.getId()));
+                } catch (IOException e) {
+                    throw new RuntimeException(
+                            "Unable to synchronize folder: " + path, e);
+                }
+            }
+
+            return savedItem;
+        }
+
+
+        // @Transactional
+        // public int synchronizeMailAttachments() {
+        //     int[] registered = {0};
+
+        //     for (String direction : List.of("incoming", "outgoing")) {
+        //         Path directionRoot = mailAttachmentRoot.resolve(direction)
+        //                 .normalize();
+
+        //         if (!Files.isDirectory(directionRoot)) {
+        //             continue;
+        //         }
+
+        //         DocumentRepository directionFolder =
+        //                 findOrCreateMailFolder(direction, null, directionRoot);
+
+        //         try (Stream<Path> paths = Files.walk(directionRoot)) {
+        //             paths.filter(path -> !path.equals(directionRoot))
+        //                     .filter(path -> Files.isDirectory(path)
+        //                             || Files.isRegularFile(path))
+        //                     .forEach(path -> {
+        //                         Path parentPath = path.getParent();
+
+        //                         DocumentRepository parent =
+        //                                 findOrCreateMailFolder(
+        //                                         parentPath.getFileName().toString(),
+        //                                         null,
+        //                                         parentPath);
+
+        //                         // Register files in their existing mail/date folder.
+        //                         DocumentRepository item = findByAbsolutePath(
+        //                                 path.toAbsolutePath().normalize().toString());
+
+        //                         if (item == null) {
+        //                             item = new DocumentRepository();
+        //                             item.setDocumentName(path.getFileName().toString());
+        //                             item.setParentId(parent.getId());
+        //                             item.setCategory("Mail Attachments");
+        //                             item.setFilePath(
+        //                                     path.toAbsolutePath().normalize().toString());
+        //                             item.setIsFolder(Files.isDirectory(path));
+
+        //                             if (Files.isRegularFile(path)) {
+        //                                 item.setFileName(path.getFileName().toString());
+        //                                 try {
+        //                                     item.setFileSize(Files.size(path));
+        //                                     item.setMimeType(Files.probeContentType(path));
+        //                                 } catch (IOException e) {
+        //                                     throw new RuntimeException(e);
+        //                                 }
+        //                             }
+
+        //                             item.setCreatedAt(LocalDateTime.now());
+        //                             item.setUpdatedAt(LocalDateTime.now());
+        //                             repository.save(item);
+        //                             registered[0]++;
+        //                         }
+        //                     });
+        //         } catch (IOException e) {
+        //             throw new RuntimeException(
+        //                     "Unable to synchronize mail attachments from " + directionRoot,
+        //                     e);
+        //         }
+        //     }
+
+        //     return registered[0];
+        // }
+
+    // private DocumentRepository findByAbsolutePath(String absolutePath) {
+    //     if (absolutePath == null || absolutePath.isBlank()) {
+    //         return null;
+    //     }
+
+    //     Path targetPath = Paths.get(absolutePath)
+    //             .toAbsolutePath()
+    //             .normalize();
+
+    //     return repository.findAll().stream()
+    //             .filter(item -> item.getFilePath() != null)
+    //             .filter(item -> {
+    //                 try {
+    //                     Path storedPath = Paths.get(item.getFilePath())
+    //                             .toAbsolutePath()
+    //                             .normalize();
+
+    //                     return storedPath.equals(targetPath);
+    //                 } catch (RuntimeException ex) {
+    //                     return false;
+    //                 }
+    //             })
+    //             .findFirst()
+    //             .orElse(null);
+    // }
+
+    // private DocumentRepository findOrCreateMailFolder(
+    //         String folderName,
+    //         Long parentId,
+    //         Path folderPath) {
+
+    //     Path normalizedPath = folderPath.toAbsolutePath().normalize();
+
+    //     DocumentRepository existing =
+    //             findByAbsolutePath(normalizedPath.toString());
+
+    //     if (existing != null) {
+    //         return existing;
+    //     }
+
+    //     DocumentRepository folder = new DocumentRepository();
+
+    //     folder.setDocumentName(folderName);
+    //     folder.setFileName(null);
+    //     folder.setFilePath(normalizedPath.toString());
+    //     folder.setCategory("Mail Attachments");
+    //     folder.setParentId(parentId);
+    //     folder.setIsFolder(true);
+    //     folder.setFileSize(null);
+    //     folder.setMimeType(null);
+    //     folder.setCreatedAt(LocalDateTime.now());
+    //     folder.setUpdatedAt(LocalDateTime.now());
+
+    //     return repository.save(folder);
+    // }
+
+
+    // private DocumentRepository syncMailEntry(Path path, Long parentId) {
+    //     String name = path.getFileName().toString();
+
+    //     DocumentRepository item;
+
+    //     if (parentId == null) {
+    //         item = repository.findByParentIdIsNullAndDocumentName(name);
+    //     } else {
+    //         item = repository.findByParentIdAndDocumentName(parentId, name);
+    //     }
+
+    //     boolean isDirectory = Files.isDirectory(path);
+
+    //     if (item == null) {
+    //         item = new DocumentRepository();
+    //         item.setDocumentName(name);
+    //         item.setParentId(parentId);
+    //         item.setCategory("Repository");
+    //         item.setCreatedAt(LocalDateTime.now());
+    //     }
+
+    //     // Store the actual absolute path for mail attachment entries.
+    //     item.setFilePath(path.toAbsolutePath().normalize().toString());
+    //     item.setIsFolder(isDirectory);
+    //     item.setFileName(isDirectory ? null : name);
+
+    //     if (isDirectory) {
+    //         item.setFileSize(null);
+    //         item.setMimeType(null);
+    //     } else {
+    //         try {
+    //             item.setFileSize(Files.size(path));
+    //             item.setMimeType(Files.probeContentType(path));
+    //         } catch (IOException e) {
+    //             throw new RuntimeException(
+    //                     "Unable to read mail attachment metadata: " + path, e);
+    //         }
+    //     }
+
+    //     item.setUpdatedAt(LocalDateTime.now());
+    //     item = repository.save(item);
+
+    //     if (isDirectory) {
+    //         Long savedFolderId = item.getId();
+
+    //         try (Stream<Path> children = Files.list(path)) {
+    //             children.filter(child -> !Files.isSymbolicLink(child))
+    //                     .filter(child ->
+    //                             Files.isDirectory(child)
+    //                                     || Files.isRegularFile(child))
+    //                     .forEach(child ->
+    //                             syncMailEntry(child, savedFolderId));
+    //         } catch (IOException e) {
+    //             throw new RuntimeException(
+    //                     "Unable to synchronize mail attachment folder: " + path,
+    //                     e);
+    //         }
+    //     }
+
+    //     return item;
+    // }
 
     @Transactional
-    public DocumentRepository createFolder(String folderName, Long parentId) {
+    public DocumentRepository createFolder(
+            String folderName,
+            Long parentId,
+            String userId) {
+
+        requireUser(userId);
+
         String cleanName = sanitizeName(folderName);
         validateName(cleanName);
+
         if (parentId != null) {
-            DocumentRepository parent = getRequiredItem(parentId);
+            DocumentRepository parent = getOwnedItem(parentId, userId);
+
             if (!Boolean.TRUE.equals(parent.getIsFolder())) {
                 throw new IllegalArgumentException(
-                        "Parent item is not a folder"
+                    "Parent item is not a folder"
                 );
             }
-        }
-        if (parentId == null) {
-            if (repository.findByParentIdIsNullAndDocumentName(cleanName) != null) {
+
+            if (repository.existsByOwnerUserIdAndParentIdAndDocumentName(
+                    userId, parentId, cleanName)) {
                 throw new IllegalArgumentException(
-                        "A folder/file with this name already exists"
+                    "An item with this name already exists"
                 );
             }
-        } else {
-            if (repository.existsByParentIdAndDocumentName(parentId, cleanName)) {
-                throw new IllegalArgumentException(
-                        "A folder/file with this name already exists"
-                );
-            }
+        } else if (repository
+                .existsByOwnerUserIdAndParentIdIsNullAndDocumentName(
+                    userId, cleanName)) {
+            throw new IllegalArgumentException(
+                "An item with this name already exists"
+            );
         }
-        Path folderPath = resolveChildPath(parentId, cleanName);
+
+        Path folderPath = resolveChildPath(parentId, cleanName, userId);
+
         try {
             Files.createDirectories(folderPath);
         } catch (IOException e) {
-            throw new RuntimeException(
-                    "Unable to create folder",
-                    e
-            );
+            throw new RuntimeException("Unable to create folder", e);
         }
-        DocumentRepository folder = new DocumentRepository();
 
+        DocumentRepository folder = new DocumentRepository();
         folder.setDocumentName(cleanName);
         folder.setFileName(null);
         folder.setFilePath(getRelativePath(folderPath));
         folder.setCategory("Repository");
         folder.setParentId(parentId);
+        folder.setOwnerUserId(userId);
         folder.setIsFolder(true);
         folder.setFileSize(null);
         folder.setMimeType(null);
 
         LocalDateTime now = LocalDateTime.now();
-
         folder.setCreatedAt(now);
         folder.setUpdatedAt(now);
 
@@ -121,77 +449,109 @@ public class DocumentRepositoryService {
     }
 
 
+
     @Transactional
-    public DocumentRepository uploadFile(MultipartFile file, Long parentId) {
+    public DocumentRepository uploadFile(
+            MultipartFile file,
+            Long parentId,
+            String userId) {
+
+        requireUser(userId);
+
         if (file == null || file.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Please select a file"
-            );
+            throw new IllegalArgumentException("Please select a file");
         }
+
         if (parentId != null) {
-            DocumentRepository parent = getRequiredItem(parentId);
+            DocumentRepository parent = getOwnedItem(parentId, userId);
+
             if (!Boolean.TRUE.equals(parent.getIsFolder())) {
                 throw new IllegalArgumentException(
-                        "Upload location is not a folder"
-                );
+                        "Upload location is not a folder");
             }
         }
-        String originalName = Objects.requireNonNull(file.getOriginalFilename());
-        String cleanName = sanitizeName(Paths.get(originalName)
-                                .getFileName()
-                                .toString()
-                );
+
+        String originalName = Objects.requireNonNull(
+                file.getOriginalFilename(),
+                "File name is required");
+
+        String cleanName = sanitizeName(
+                Paths.get(originalName).getFileName().toString());
 
         validateName(cleanName);
+
+        // Check duplicates only for this user and this parent folder.
+        boolean duplicate;
+
         if (parentId == null) {
-            if (repository.findByParentIdIsNullAndDocumentName(cleanName) != null) {
-                throw new IllegalArgumentException(
-                        "A file/folder with this name already exists"
-                );
-            }
+            duplicate = repository
+                    .existsByOwnerUserIdAndParentIdIsNullAndDocumentName(
+                            userId, cleanName);
         } else {
-            if (repository.existsByParentIdAndDocumentName(parentId, cleanName)) {
-                throw new IllegalArgumentException(
-                        "A file/folder with this name already exists"
-                );
-            }
+            duplicate = repository
+                    .existsByOwnerUserIdAndParentIdAndDocumentName(
+                            userId, parentId, cleanName);
         }
-        Path target = resolveChildPath(parentId, cleanName);
+
+        if (duplicate) {
+            throw new IllegalArgumentException(
+                    "This file already exists in your folder");
+        }
+
+        // Each user has a separate physical storage location.
+        Path target = resolveChildPath(
+                parentId,
+                cleanName,
+                userId
+        );
+
+        if (Files.exists(target)) {
+            throw new IllegalArgumentException(
+                    "This file already exists in your folder");
+        }
+
         try {
             Files.createDirectories(target.getParent());
 
             try (InputStream inputStream = file.getInputStream()) {
-                Files.copy(
-                    inputStream,
-                    target,
-                    StandardCopyOption.REPLACE_EXISTING
-                );
+                Files.copy(inputStream, target);
             }
+
         } catch (IOException e) {
             throw new RuntimeException(
-                "Unable to store repository file",
-                e
-            );
+                    "Unable to store repository file", e);
         }
+
         DocumentRepository document = new DocumentRepository();
+
         document.setDocumentName(cleanName);
         document.setFileName(cleanName);
         document.setFilePath(getRelativePath(target));
         document.setCategory("Repository");
         document.setParentId(parentId);
+
+        // Associate the document with the logged-in user.
+        document.setOwnerUserId(userId);
+
         document.setIsFolder(false);
         document.setFileSize(file.getSize());
         document.setMimeType(file.getContentType());
+
         LocalDateTime now = LocalDateTime.now();
+
         document.setCreatedAt(now);
         document.setUpdatedAt(now);
+
         try {
             return repository.save(document);
+
         } catch (RuntimeException e) {
             try {
                 Files.deleteIfExists(target);
             } catch (IOException ignored) {
+                // Keep the original database exception.
             }
+
             throw e;
         }
     }
@@ -331,7 +691,7 @@ public class DocumentRepositoryService {
             }
         }
         Path oldPath = resolveStoredPath(item.getFilePath());
-        Path newPath = resolveChildPath(newParentId, item.getDocumentName());
+        Path newPath = resolveChildPath(newParentId, item.getDocumentName(), item.getOwnerUserId());
         try {
             Files.createDirectories(newPath.getParent());
             Files.move(oldPath, newPath);
@@ -385,57 +745,91 @@ public class DocumentRepositoryService {
                 );
     }
 
-    private Path resolveChildPath(Long parentId, String childName) {
+    private Path resolveChildPath(
+            Long parentId,
+            String childName,
+            String userId) {
+
+        requireUser(userId);
+
         Path parentPath;
+
         if (parentId == null) {
-            parentPath = repositoryRoot;
+            parentPath = getUserRepositoryRoot(userId);
+
         } else {
-            DocumentRepository parent = getRequiredItem(parentId);
+            DocumentRepository parent = getOwnedItem(parentId, userId);
+
             if (!Boolean.TRUE.equals(parent.getIsFolder())) {
                 throw new IllegalArgumentException(
-                        "Parent is not a folder"
-                );
+                        "Parent is not a folder");
             }
+
             parentPath = resolveStoredPath(parent.getFilePath());
         }
+
         Path result = parentPath.resolve(childName).normalize();
-        ensureInsideRepository(result);
+
+        if (!result.startsWith(getUserRepositoryRoot(userId))) {
+            throw new SecurityException("Invalid repository path");
+        }
 
         return result;
     }
 
-    private Path resolveStoredPath(String relativePath) {
-        if (relativePath == null || relativePath.isBlank()) {
+    private Path resolveStoredPath(String storedPath) {
+        if (storedPath == null || storedPath.isBlank()) {
             throw new IllegalArgumentException(
                     "Repository path is empty"
             );
         }
 
-        String normalized = relativePath.replace("\\", "/");
-        Path result = repositoryRoot.resolve(normalized).normalize();
-        ensureInsideRepository(result);
+        Path supplied = Paths.get(storedPath);
+        Path resolved = supplied.isAbsolute()
+            ? supplied.normalize()
+            : repositoryRoot.resolve(
+                    storedPath.replace("\\", "/")).normalize();
 
-        return result;
+    ensureInsideRepository(resolved);
+    return resolved;
     }
 
-    private void ensureInsideRepository(Path path) {
-        Path normalizedRoot = repositoryRoot.toAbsolutePath().normalize();
-        Path normalizedPath = path.toAbsolutePath().normalize();
-        if (!normalizedPath.startsWith(normalizedRoot)) {
-            throw new SecurityException(
-                    "Invalid repository path"
-            );
+        private void ensureInsideRepository(Path path) {
+            Path normalizedPath = path.toAbsolutePath().normalize();
+
+            Path normalizedRepositoryRoot =
+                    repositoryRoot.toAbsolutePath().normalize();
+
+            Path normalizedMailRoot =
+                    mailAttachmentRoot.toAbsolutePath().normalize();
+
+            if (!normalizedPath.startsWith(normalizedRepositoryRoot)
+                    && !normalizedPath.startsWith(normalizedMailRoot)) {
+                throw new SecurityException("Invalid repository path");
+            }
         }
-    }
 
-    private String getRelativePath(Path path) {
-        ensureInsideRepository(path);
-        return repositoryRoot.relativize(path.toAbsolutePath().normalize())
-                .toString()
-                .replace(FileSystems.getDefault().getSeparator(),
-                        "/"
-                );
-    }
+        private String getRelativePath(Path path) {
+            Path normalized = path.toAbsolutePath().normalize();
+            Path normalizedMailRoot = mailAttachmentRoot
+                    .toAbsolutePath()
+                    .normalize();
+
+            // Preserve absolute paths for files stored in mail attachments.
+            if (normalized.startsWith(normalizedMailRoot)) {
+                return normalized.toString();
+            }
+
+            // Repository files must remain inside the repository root.
+            ensureInsideRepository(normalized);
+
+            return repositoryRoot.relativize(normalized)
+                    .toString()
+                    .replace(
+                            FileSystems.getDefault().getSeparator(),
+                            "/"
+                    );
+        }
 
 
     private String sanitizeName(String name) {
@@ -464,4 +858,54 @@ public class DocumentRepositoryService {
             );
         }
     }
+
+
+    public List<Map<String, Object>> getUserMailAttachments(
+            String userId, String direction) {
+
+        List<Object[]> rows;
+
+        if ("incoming".equalsIgnoreCase(direction)) {
+            rows = mailAttachmentRepository
+                    .findIncomingAttachmentsWithReference(userId);
+        } else if ("outgoing".equalsIgnoreCase(direction)) {
+            rows = mailAttachmentRepository
+                    .findOutgoingAttachmentsWithReference(userId);
+        } else {
+            throw new IllegalArgumentException(
+                    "Invalid attachment direction: " + direction);
+        }
+
+        return rows.stream().map(row -> {
+            MailAttachment attachment = (MailAttachment) row[0];
+            String referenceId = (String) row[1];
+
+            Map<String, Object> item = new HashMap<>();
+            item.put("id", attachment.getId());
+            item.put("mailId", attachment.getMailId());
+            item.put("referenceId", referenceId);
+            item.put("fileName", attachment.getFileName());
+            item.put("fileType", attachment.getFileType());
+            item.put("fileExtension", attachment.getFileExtension());
+            item.put("fileSize", attachment.getFileSize());
+            item.put("createdAt", attachment.getCreatedAt());
+
+            return item;
+        }).toList();
+    }
+
+    private Path getUserRepositoryRoot(String userId) {
+        requireUser(userId);
+
+        String safeUserId = sanitizeName(userId);
+
+        Path userRoot = repositoryRoot.resolve(safeUserId).normalize();
+
+        if (!userRoot.startsWith(repositoryRoot)) {
+            throw new SecurityException("Invalid user repository path");
+        }
+
+        return userRoot;
+    }
+
 }

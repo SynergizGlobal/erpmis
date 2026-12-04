@@ -61,7 +61,6 @@ public class QualityOverdueNotificationJob {
         }
     }
 
-    /** AXEN/XEN executives assigned to this contract via contract_executive. */
     private List<String> resolveAxenXenEmailsForContract(String contractId) {
         if (contractId == null || contractId.isBlank()) return List.of();
         return jdbcTemplate.query(

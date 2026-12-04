@@ -270,7 +270,7 @@ public class NoRfiInspectionPdfService {
 
          ClassPathResource logoResource =
                  new ClassPathResource(
-                         "static/static/media/swr-logo.png"
+                         "static/static/media/er-logo.png"
                  );
 
          if (logoResource.exists()) {
@@ -279,7 +279,7 @@ public class NoRfiInspectionPdfService {
                      PDImageXObject.createFromByteArray(
                              ctx.document,
                              logoResource.getInputStream().readAllBytes(),
-                             "swr-logo"
+                             "er-logo"
                      );
 
              try (
@@ -629,7 +629,7 @@ public class NoRfiInspectionPdfService {
         drawText(
                 ctx,
                 safe(
-                        rfi.getContractorSubmittedOn()
+                        rfi.getDateOfSubmission()
                 ),
                 465,
                 rowY + 20,
@@ -675,7 +675,7 @@ public class NoRfiInspectionPdfService {
 
         drawText(
                 ctx,
-                currentTimestamp,
+                rfi.getDateOfInspection(),
                 465,
                 rowY + 40,
                 normal10,

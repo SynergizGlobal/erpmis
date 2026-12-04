@@ -8,6 +8,10 @@ import org.springframework.stereotype.Service;
 
 import com.er.erbackend.DTO.StripChart;
 import com.er.erbackend.repo.NewActivitiesUpdateDao;
+import com.er.erbackend.rfi.dto.ActivityOptionResponseDTO;
+import com.er.erbackend.rfi.dto.BulkActivityRequestDTO;
+import com.er.erbackend.rfi.dto.ComponentDTO;
+import com.er.erbackend.rfi.dto.ElementDTO;
 
 @Service
 public class NewActivitiesUpdateServiceImpl implements NewActivitiesUpdateService{
@@ -192,5 +196,51 @@ public class NewActivitiesUpdateServiceImpl implements NewActivitiesUpdateServic
 	@Override
 	public List<StripChart> getP6ActivityScopeDetails(StripChart obj) throws Exception {
 		return dao.getP6ActivityScopeDetails(obj);
+	}
+	
+	
+// RFI Related ServiceImpls	
+	
+	
+	@Override
+    public List<ComponentDTO> getComponents(
+            String contractId,
+            String structureTypeId,
+            Integer structureId,
+            String line,
+            String section) {
+
+        return dao.getComponents(
+                contractId,
+                structureTypeId,
+                structureId,
+                line,
+                section
+        );
+    }
+
+    @Override
+    public List<ElementDTO> getElements(
+            String contractId,
+            String structureTypeId,
+            Integer structureId,
+            String line,
+            String section) {
+
+        return dao.getElements(
+                contractId,
+                structureTypeId,
+                structureId,
+                line,
+                section
+        );
+    }
+	
+	
+	@Override
+	public List<ActivityOptionResponseDTO> getBulkActivitiesList(
+	        BulkActivityRequestDTO request) throws Exception {
+
+	    return dao.getBulkActivitiesList(request);
 	}
 }

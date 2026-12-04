@@ -996,6 +996,46 @@
     overflow-wrap: anywhere;
 }
 
+
+/* Project and Contract dropdown alignment */
+.formField select {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: 48px;
+    box-sizing: border-box;
+    padding: 0 36px 0 14px;
+    border: 1px solid var(--borders-inputs);
+    border-radius: 10px;
+    background-color: var(--white);
+    color: var(--primary-text);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: normal;
+    cursor: pointer;
+    position: relative;
+}
+
+/* Keep long contract names inside the dropdown field */
+.formField select[name="contractId"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.formField select:focus {
+    border-color: var(--accent-blue);
+    box-shadow: var(--shadows-inputs);
+    outline: none;
+}
+
+.formField select:disabled {
+    cursor: not-allowed;
+    opacity: 0.7;
+}
+
+
 /* ===========================
    RESPONSIVE
 =========================== */

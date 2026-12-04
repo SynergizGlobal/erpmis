@@ -81,7 +81,6 @@ public class DBConfig {
         // file-workers + ~10 if file-workers is ever changed again.
         ds.setMaximumPoolSize(23);
         ds.setPoolName("erpmis-hikari");
-        ds.setConnectionInitSql("SET search_path TO dbo, public");   // tables live in schema dbo
         return ds;
     }
  

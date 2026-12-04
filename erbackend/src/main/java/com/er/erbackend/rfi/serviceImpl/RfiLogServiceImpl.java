@@ -49,6 +49,9 @@ import com.er.erbackend.rfi.service.InspectionService;
 import com.er.erbackend.rfi.service.RFIService;
 import com.er.erbackend.rfi.service.RfiLogService;
 
+import com.er.erbackend.rfi.dto.ComponentFilterDto;
+import com.er.erbackend.rfi.dto.ElementFilterDto;
+
 import lombok.RequiredArgsConstructor;
 
 
@@ -63,7 +66,6 @@ public class RfiLogServiceImpl implements RfiLogService {
 	private final MeasurementsRepository measurementsRepository;
 	private final RfiSwrUserRepository userRepository;
 	private final InspectionService inspService;
-	private final RfiContractRepository contractRepository;
 	private final RfiContractorRepository contractorRepo;
 	private final RFIService rfiService;
 	private final RfiValidationRepository rfiValidationRepository;
@@ -163,6 +165,8 @@ public class RfiLogServiceImpl implements RfiLogService {
                 && request.getStructureType().trim().isEmpty()) {
             request.setStructureType(null);
         }
+        request.setComponentId(normalizeMultiSelectFilter(request.getComponentId()));
+        request.setElementId(normalizeMultiSelectFilter(request.getElementId()));
         if (request.getMaterialId() != null
                 && request.getMaterialId().trim().isEmpty()) {
             request.setMaterialId(null);
@@ -172,6 +176,18 @@ public class RfiLogServiceImpl implements RfiLogService {
             request.setQualityOrSafetyId(null);
         }
     }
+
+    private String normalizeMultiSelectFilter(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return java.util.Arrays.stream(value.split(","))
+                .map(String::trim)
+                .filter(part -> !part.isEmpty())
+                .distinct()
+                .collect(Collectors.joining(","));
+    }
+
     private String getRfiLogCategory(
             RfiLogFilterRequestDto request) {
         return request.getRfiCategory() != null
@@ -226,6 +242,8 @@ public class RfiLogServiceImpl implements RfiLogService {
                         ? request.getMaterialId().trim()
                         : null;
         Integer structureId = request.getStructureId();
+        String componentId = normalizeMultiSelectFilter(request.getComponentId());
+        String elementId = normalizeMultiSelectFilter(request.getElementId());
         Integer itemId = request.getItemId();
         Integer qualityOrSafetyId = request.getQualityOrSafetyId();
         String rfiCategory =
@@ -280,6 +298,8 @@ public class RfiLogServiceImpl implements RfiLogService {
                 contractId,
                 structureId,
                 structureType,
+                componentId,
+                elementId,
                 itemId,
                 materialId,
                 rfiCategory,
@@ -576,12 +596,17 @@ public class RfiLogServiceImpl implements RfiLogService {
 	    
 	    String rfiCategory = reportList.get(0).getRfiCategory();
 
-	    Optional<String> companyName =
-	            contractRepository.findContractCompanyNameByCreatedUser(contractor);
+	    String contractId = reportList.get(0).getContractId();
 
-	    contractor = companyName.isPresent()
-	            ? contractor + " - " + companyName.get()
-	            : contractor;
+	    List<String> companyNames =
+	    		contractorRepo.findContractorNameByContractId(contractId);
+
+	    if (companyNames != null && !companyNames.isEmpty()) {
+	        String companyName = companyNames.get(0);
+
+	        contractor = contractor + " - " + companyName;
+	    }
+
 	    reportList.get(0).setContractor(contractor);
 
 	    RfiDetailsLogDTO report = reportList.isEmpty() ? null : reportList.get(0);
@@ -723,6 +748,71 @@ public class RfiLogServiceImpl implements RfiLogService {
 	        "No PDF found for txnId: " + txnId + " in " + pdfStoragePath);
 	}
 
+
+
+
+	@Override
+	public List<ComponentFilterDto> getComponentsFilter(
+	        RfiLogFilterRequestDto request) {
+	    normalizeRfiLogFilter(request);
+	    String filterStatus = getRfiLogFilterStatus(request);
+	    String accessType =
+	            getRfiLogAccessType(request);
+	    List<String> contracts =
+	            getRfiLogContracts(request);
+	    String rfiCategory =
+	            getRfiLogCategory(request);
+	    List<Object[]> rows = rfiRepository.getRfiLogComponents(
+	            accessType,
+	            request.getUserId(),
+	            contracts,
+	            request.getProjectId(),
+	            request.getContractId(),
+	            request.getStructureType(),
+	            request.getStructureId(),
+	            rfiCategory,
+	            request.getElementId(),
+	            filterStatus,
+	            request.getRfiId()
+	    );
+	    return rows.stream()
+	            .map(row -> new ComponentFilterDto(
+	                    row[0] == null ? null : row[0].toString(),
+	                    row[1] == null ? null : row[1].toString()))
+	            .toList();
+	}
+
+
+	@Override
+	public List<ElementFilterDto> getElementsFilter(
+	        RfiLogFilterRequestDto request) {
+	    normalizeRfiLogFilter(request);
+	    String filterStatus = getRfiLogFilterStatus(request);
+	    String accessType =
+	            getRfiLogAccessType(request);
+	    List<String> contracts =
+	            getRfiLogContracts(request);
+	    String rfiCategory =
+	            getRfiLogCategory(request);
+	    List<Object[]> rows = rfiRepository.getRfiLogElements(
+	            accessType,
+	            request.getUserId(),
+	            contracts,
+	            request.getProjectId(),
+	            request.getContractId(),
+	            request.getStructureType(),
+	            request.getStructureId(),
+	            rfiCategory,
+	            request.getComponentId(),
+	            filterStatus,
+	            request.getRfiId()
+	    );
+	    return rows.stream()
+	            .map(row -> new ElementFilterDto(
+	                    row[0] == null ? null : row[0].toString(),
+	                    row[1] == null ? null : row[1].toString()))
+	            .toList();
+	}
 
 
 }

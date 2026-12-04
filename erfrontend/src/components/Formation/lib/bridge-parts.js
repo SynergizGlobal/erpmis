@@ -134,6 +134,7 @@ function culvert(g, M, lib, config) {
   const comps = [
     ['box_open_foundation', 'Open foundation', 'box_foundation', 'notstarted'],
     ['box_bottom', 'Bottom (octagon)', 'box_bottom', 'notstarted'],
+    ['box_bottom_haunch', 'Bottom haunch', 'box_bottom_haunch', 'notstarted'],
     ['box_side_wall', 'Side walls', 'box_side_wall', 'notstarted'],
     ...(cells >= 2 ? [['box_mid_wall', 'Middle partition wall', 'box_mid_wall', 'notstarted']] : []),
     ['box_top_haunch', 'Top haunch', 'box_top_haunch', 'notstarted'],

@@ -43,6 +43,25 @@ public interface RFIService {
 	RFI createRFI(RFI_DTO dto, String userName,  String userId, String emailId);
 	
 	List<ProjectDTO> getProjects(String userId, String ContractorId, String Dept);
+	
+	
+
+
+	List<ProjectFilterDto> getProjects(
+	        String userId,
+	        String userRole,
+	        String userType,
+	        String category
+	);
+	
+	
+	List<ContractFilterDto> getContracts(
+	        String userId,
+	        String userRole,
+	        String userType,
+	        String category,
+	        String projectId
+	);
 
 	List<ContractInfoProjection> getContractShortNamesByWorkId(String workId);
 
@@ -164,6 +183,10 @@ public interface RFIService {
             String rfiCategory
     );
 
+    boolean isCategoryViewOnly(
+            String userId,
+            String rfiCategory
+    );
 
 	RFI create(RFI_DTO  rfi, RfiCategory category);
 	

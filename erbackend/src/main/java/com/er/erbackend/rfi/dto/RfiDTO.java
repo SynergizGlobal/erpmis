@@ -51,6 +51,7 @@ public interface RfiDTO {
     String getTimeOfInspection();
 
     String getDateOfInspection();
+    String getDateOfSubmission();
 
     String getCreatedAt();
 

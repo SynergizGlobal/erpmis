@@ -75,7 +75,7 @@ public class RdsoCrawlerService {
 	private final boolean skipPostback;
 	private final boolean downloadFiles;
 	private final HttpClient http;
-	private static final String USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) erpmisRdsoCrawler/1.0";
+	private static final String USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) SwrPmisRdsoCrawler/1.0";
 	private final AtomicBoolean active = new AtomicBoolean(false);
 	private final ObjectMapper objectMapper;
 	/** id of the run currently held by {@link #active}, or null - lets an admin cancel it by id. */

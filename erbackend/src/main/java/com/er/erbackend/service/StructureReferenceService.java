@@ -9,7 +9,6 @@ import java.util.List;
 
 public interface StructureReferenceService {
 
-    /** Creates the master row AND triggers PER_STRUCTURE test generation for it in one step. */
     CreateResult create(StructureReferenceRequest request);
 
     List<StructureReference> listByContract(String contractId);

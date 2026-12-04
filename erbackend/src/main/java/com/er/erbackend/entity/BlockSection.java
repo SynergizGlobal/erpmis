@@ -5,11 +5,7 @@ import lombok.*;
 
 import java.time.LocalDate;
 
-/**
- * Plain master-data lookup: a block section under a project (e.g. "Nagda-Mathura"
- * under project P06). Read-only from this module's perspective — used to
- * resolve a display name for TestObligation.sectionId.
- */
+
 @Entity
 @Table(name = "block_section")
 @Getter

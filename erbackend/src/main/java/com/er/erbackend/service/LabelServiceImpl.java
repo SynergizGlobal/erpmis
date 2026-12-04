@@ -11,6 +11,8 @@ import com.er.erbackend.DTO.MailLabelRequest;
 import com.er.erbackend.entity.Label;
 import com.er.erbackend.entity.Mail;
 import com.er.erbackend.entity.MailLabel;
+import com.er.erbackend.entity.User;
+import com.er.erbackend.repo.LoginRepository;
 import com.er.erbackend.repo.LabelRepository;
 import com.er.erbackend.repo.MailLabelRepository;
 import com.er.erbackend.repo.MailRepository;
@@ -29,6 +31,8 @@ public class LabelServiceImpl implements LabelService {
     private final MailLabelRepository mailLabelRepository;
 
     private final MailRepository mailRepository;
+
+    private final LoginRepository loginRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -236,26 +240,20 @@ public class LabelServiceImpl implements LabelService {
         );
     }
 
+    
     @Override
     @Transactional(readOnly = true)
-    public List<InboxMailDTO> getMailsByLabel(
-        String labelName
-    ) {
+    public List<InboxMailDTO> getMailsByLabel(String labelName) {
 
-        if (labelName == null ||
-            labelName.trim().isEmpty()) {
-
+        if (labelName == null || labelName.trim().isEmpty()) {
             return List.of();
         }
 
-        Label label =
-            labelRepository
-                .findByNameIgnoreCase(labelName.trim())
-                .orElseThrow(() ->
-                    new RuntimeException(
-                        "Label not found: " + labelName
-                    )
-                );
+        Label label = labelRepository
+            .findByNameIgnoreCase(labelName.trim())
+            .orElseThrow(() ->
+                new RuntimeException("Label not found: " + labelName)
+            );
 
         return mailLabelRepository
             .findByLabelId(label.getId())
@@ -264,11 +262,27 @@ public class LabelServiceImpl implements LabelService {
             .filter(mail -> mail != null)
             .map(mail -> {
 
-                InboxMailDTO dto = InboxMailDTO.builder()
+                // Resolve the sender's username using senderId.
+                String senderName = null;
+
+                if (mail.getSenderId() != null
+                        && !mail.getSenderId().trim().isEmpty()) {
+
+                    User sender = loginRepository
+                        .findById(mail.getSenderId().trim())
+                        .orElse(null);
+
+                    if (sender != null) {
+                        senderName = sender.getUserName();
+                    }
+                }
+
+                return InboxMailDTO.builder()
                     .id(mail.getId())
                     .mailId(mail.getId())
 
                     .senderId(mail.getSenderId())
+                    .senderName(senderName)
 
                     .subject(mail.getSubject())
                     .body(mail.getBody())
@@ -283,53 +297,27 @@ public class LabelServiceImpl implements LabelService {
                     )
 
                     .requiredResponse(
-                        Boolean.TRUE.equals(
-                            mail.getRequiredResponse()
-                        )
+                        Boolean.TRUE.equals(mail.getRequiredResponse())
                     )
 
-                    .targetResponseDate(
-                        mail.getTargetResponseDate()
-                    )
+                    .targetResponseDate(mail.getTargetResponseDate())
 
                     .createdAt(mail.getCreatedAt())
                     .sentAt(mail.getSentAt())
 
-                    .starred(
-                        Boolean.TRUE.equals(
-                            mail.getStarred()
-                        )
-                    )
+                    .starred(Boolean.TRUE.equals(mail.getStarred()))
+                    .draft(Boolean.TRUE.equals(mail.getDraft()))
+                    .archived(Boolean.TRUE.equals(mail.getArchived()))
+                    .deleted(Boolean.TRUE.equals(mail.getDeleted()))
 
-                    .draft(
-                        Boolean.TRUE.equals(
-                            mail.getDraft()
-                        )
-                    )
-
-                    .archived(
-                        Boolean.TRUE.equals(
-                            mail.getArchived()
-                        )
-                    )
-
-                    .deleted(
-                        Boolean.TRUE.equals(
-                            mail.getDeleted()
-                        )
-                    )
-
-                    .parentMailId(
-                        mail.getParentMailId()
-                    )
-
+                    .parentMailId(mail.getParentMailId())
                     .threadId(
-                        mail.getThreadId()
+                        mail.getThreadId() != null
+                            ? mail.getThreadId()
+                            : mail.getId()
                     )
 
                     .build();
-
-                return dto;
             })
             .toList();
     }

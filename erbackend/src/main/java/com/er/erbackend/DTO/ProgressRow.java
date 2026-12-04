@@ -1,11 +1,6 @@
 package com.er.erbackend.DTO;
 
-/**
- * One row from dbo.progress, grouped by structure name inside
- * FormationService.fetchProgress(). Internal only - never serialized
- * directly in an API response (FormationStructureDTO.parts / .elements are the
- * public shape derived from these).
- */
+
 public class ProgressRow {
     public String structureType;
     public String element;

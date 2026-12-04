@@ -25,6 +25,30 @@ import hourGlassLogo from "../../../assets/images/rfi/hourglass.png";
 import removeLogo from "../../../assets/images/rfi/remove.png";
 
 
+// Maps one measurement from /rfi/rfi-details to the row shape the form uses.
+// component / element come from the response (names) so the table can show them.
+function toMeasurementRow(m) {
+    const measurementType = m?.measurementType ?? "";
+    return {
+        component: m?.component ?? "",
+        element: m?.element ?? "",
+        activityIdFk: m?.activityIdFk ?? "",
+        activityName: m?.activityName ?? "",
+        description: m?.description ?? "",      // <-- add
+        type: String(measurementType),
+        units: String(measurementType).toLowerCase() === "percent"
+            ? "%"
+            : String(m?.units ?? ""),
+        L: m?.l ?? "",
+        B: m?.b ?? "",
+        H: m?.h ?? "",
+        weight: m?.weight ?? "",
+        No: m?.no ?? "",
+        total: m?.totalQty ?? ""
+    };
+}
+
+
 
 
 
@@ -107,7 +131,7 @@ export default function InspectionForm() {
     const id = location.state?.rfi;
 
 
-
+	const [formDetailsLoading, setFormDetailsLoading] = useState(true);
     const [inspectionAccessType, setInspectionAccessType] = useState(null);
     const [inspectionAccessLoading, setInspectionAccessLoading] = useState(true);
 
@@ -135,6 +159,8 @@ export default function InspectionForm() {
     const [contractorRep, setContractorRep] = useState('');
     const [selfieImage, setSelfieImage] = useState(null);
     const [siteImage, setSiteImage] = useState(null);
+    const [siteMediaType, setSiteMediaType] = useState("image"); // "image" | "video" (preview only)
+    const [offlineSiteMediaQueued, setOfflineSiteMediaQueued] = useState(false);
     const [galleryImages, setGalleryImages] = useState([null, null, null, null]);
     const [enclosureStates, setEnclosureStates] = useState({});
     const [checklistPopup, setChecklistPopup] = useState(null);
@@ -166,6 +192,10 @@ export default function InspectionForm() {
     const [materialDetails, setMaterialDetails] = useState([]);
     const [workDetails, setWorkDetails] = useState([]);
     const [errors, setErrors] = useState({});
+	
+	   
+	const [rfiReportFilepath, setRfiReportFilepath] = useState("");
+
 
     const [testInSiteOrLab, setTestInSiteOrLab] = useState("");
 
@@ -230,40 +260,46 @@ export default function InspectionForm() {
     };
 
 
+	const userRole = localStorage.getItem("userRoleNameFk")?.toLowerCase();
 
-    const checkInspectionAccess = async (rfiCategory) => {
-        try {
-            const response = await axios.get(
-                `${API_BASE_URL}/inspection-access`,
-                {
-                    params: {
-                        rfiCategory
-                    },
-                    withCredentials: true
-                }
-            );
+	const isITAdmin = userRole?.trim().toLowerCase() === "it admin";
+	const isDataAdmin = userRole?.trim().toLowerCase() === "data admin";
+	const isAdmin = isITAdmin || isDataAdmin;
+	const [inspectionAccess, setInspectionAccess] = useState(null);
+	const hasInspectionAccess =
+        inspectionAccess?.hasAccess === true &&
+        ["ENGINEER", "CONTRACTOR"].includes(inspectionAccess?.accessType);
 
-            console.log("========== INSPECTION ACCESS ==========");
-            console.log("RFI Category:", rfiCategory);
-            console.log("Inspection Access:", response.data);
+	const checkInspectionAccess = async (rfiCategory) => {
+	    try {
+	        const response = await axios.get(
+	            `${API_BASE_URL}/inspection-access`,
+	            {
+	                params: {
+	                    rfiCategory
+	                },
+	                withCredentials: true
+	            }
+	        );
 
-            return response.data;
+	        console.log("========== INSPECTION ACCESS ==========");
+	        console.log("RFI Category:", rfiCategory);
+	        console.log("Inspection Access:", response.data);
 
-        } catch (error) {
+	        return response.data;
+	    } catch (error) {
+	        console.error(
+	            "Inspection permission check failed:",
+	            error
+	        );
 
-            console.error(
-                "Inspection permission check failed:",
-                error
-            );
-
-            return {
-                hasAccess: false,
-                accessType: "NO_ACCESS",
-                message: "Unable to verify inspection permission."
-            };
-        }
-    };
-
+	        return {
+	            hasAccess: false,
+	            accessType: "NO_ACCESS",
+	            message: "Unable to verify inspection permission."
+	        };
+	    }
+	};
 
 
 
@@ -370,52 +406,52 @@ export default function InspectionForm() {
                 access
             );
 
-            // ========================================================
-            // NO ACCESS
-            // ========================================================
+			// ========================================================
+			// NO ACCESS
+			// ========================================================
+			if (
+			    !access ||
+			    access.hasAccess !== true ||
+			    (
+			        access.accessType !== "ENGINEER" &&
+			        access.accessType !== "CONTRACTOR"
+			    )
+			) {
+			    const userRole = localStorage
+			        .getItem("userRoleNameFk")
+			        ?.toLowerCase()
+			        .trim();
 
-            if (
-                !access ||
-                access.hasAccess !== true ||
-                (
-                    access.accessType !== "ENGINEER" &&
-                    access.accessType !== "CONTRACTOR"
-                )
-            ) {
-                const userRole =
-                    localStorage
-                        .getItem("userRoleNameFk")
-                        ?.toLowerCase()
-                        .trim();
+			    const isITAdmin = userRole === "it admin";
+			    const isDataAdmin = userRole === "data admin";
+			    const isAdmin = isITAdmin || isDataAdmin;
 
-                const isITAdmin = userRole === "it admin";
-                const isDataAdmin = userRole === "data admin";
+			    // ====================================================
+			    // ADMIN WITHOUT ENGINEER / CONTRACTOR ASSIGNMENT
+			    // Stay on the current inspection page.
+			    // Do not grant inspection access.
+			    // ====================================================
+			    if (isAdmin) {
+			        setInspectionAccessType(null);
+			        setInspectionAccess(access);
+			        return;
+			    }
 
-                // ====================================================
-                // ADMIN WITHOUT ENGINEER / CONTRACTOR ASSIGNMENT
-                // Stay on the current inspection page
-                // ====================================================
+			    // ====================================================
+			    // OTHER USERS WITHOUT ACCESS
+			    // Go back to inspection list.
+			    // ====================================================
+			    setInspectionAccessType(null);
+			    setInspectionAccess(access);
 
-                if (isITAdmin || isDataAdmin) {
-                    setInspectionAccessType(null);
-                    return;
-                }
+			    alert(
+			        access?.message ||
+			        "You do not have permission to perform this inspection."
+			    );
 
-                // ====================================================
-                // OTHER USERS WITHOUT ACCESS
-                // Go back to inspection list
-                // ====================================================
-
-                setInspectionAccessType(null);
-
-                alert(
-                    access?.message ||
-                    "You do not have permission to perform this inspection."
-                );
-
-                navigate("/rfi/inspection");
-                return;
-            }
+			    navigate("/rfi/inspection");
+			    return;
+			}
 
             // ========================================================
             // SET PERMISSION-BASED ROLE
@@ -662,101 +698,23 @@ export default function InspectionForm() {
                 m
             );
 
-            if (
-                m &&
-                typeof m === "object"
-            ) {
+            // The API returns an array (one row per activity); older responses
+            // returned a single object, which is still supported.
+            const measurementList = Array.isArray(m)
+                ? m
+                : (m && typeof m === "object" ? [m] : []);
 
-                const measurementType =
-                    m.measurementType ?? "";
+            const formattedMeasurementRows = measurementList
+                .map(toMeasurementRow)
+                .filter(row =>
+                    row.activityName !== "" ||
+                    row.type !== "" ||
+                    row.units !== "" ||
+                    row.L !== "" || row.B !== "" || row.H !== "" ||
+                    row.weight !== "" || row.No !== "" || row.total !== ""
+                );
 
-                const units =
-                    m.units ?? "";
-
-                const L =
-                    m.l ?? "";
-
-                const B =
-                    m.b ?? "";
-
-                const H =
-                    m.h ?? "";
-
-                const weight =
-                    m.weight ?? "";
-
-                const No =
-                    m.no ?? "";
-
-                const total =
-                    m.totalQty ?? "";
-
-                const hasMeasurementData =
-                    measurementType !== "" ||
-                    units !== "" ||
-                    L !== "" ||
-                    B !== "" ||
-                    H !== "" ||
-                    weight !== "" ||
-                    No !== "" ||
-                    total !== "";
-
-                if (
-                    hasMeasurementData
-                ) {
-
-                    const formattedMeasurement = {
-
-                        type:
-                            String(
-                                measurementType
-                            ),
-
-                        units:
-                            String(measurementType).toLowerCase() === "percent"
-                                ? "%"
-                                : String(units),
-
-                        L:
-                            L,
-
-                        B:
-                            B,
-
-                        H:
-                            H,
-
-                        weight:
-                            weight,
-
-                        No:
-                            No,
-
-                        total:
-                            total
-
-                    };
-
-                    console.log(
-                        "FORMATTED MEASUREMENT:",
-                        formattedMeasurement
-                    );
-
-                    setMeasurements([
-                        formattedMeasurement
-                    ]);
-
-                } else {
-
-                    setMeasurements([]);
-
-                }
-
-            } else {
-
-                setMeasurements([]);
-
-            }
+            setMeasurements(formattedMeasurementRows);
 
             // ========================================================
             // MATERIAL / WORK DETAILS
@@ -1078,18 +1036,22 @@ export default function InspectionForm() {
     //	    API_BASE_URL,
     //	    navigationInspectionMode,
     //	    navigate
-    //	]);
+    //	]);	
 
 
 
+	
+	
+	
+	
+	
 
     useEffect(() => {
         if (!id) return;
 
-        let cancelled = false;
 
         const loadRfiDetails = async () => {
-            setInspectionAccessLoading(true);
+            setFormDetailsLoading(true);
 
             try {
                 const res = await fetch(
@@ -1111,7 +1073,6 @@ export default function InspectionForm() {
 
                 const rfi = data.rfi || {};
 
-                if (cancelled) return;
 
                 // ========================================================
                 // CHECK RFI CATEGORY
@@ -1140,64 +1101,7 @@ export default function InspectionForm() {
                     return;
                 }
 
-                // ========================================================
-                // CHECK USER INSPECTION PERMISSION
-                // ========================================================
-
-                const access =
-                    await checkInspectionAccess(
-                        rfiCategory
-                    );
-
-                if (cancelled) return;
-
-                console.log(
-                    "========== FORM INSPECTION ACCESS =========="
-                );
-
-                console.log(
-                    "RFI Category:",
-                    rfiCategory
-                );
-
-                console.log(
-                    "Inspection Access:",
-                    access
-                );
-
-                // ========================================================
-                // NO ACCESS
-                // ========================================================
-
-                if (
-                    !access ||
-                    access.hasAccess !== true ||
-                    (
-                        access.accessType !== "ENGINEER" &&
-                        access.accessType !== "CONTRACTOR"
-                    )
-                ) {
-                    alert(
-                        access?.message ||
-                        "You do not have permission to perform this inspection."
-                    );
-
-                    navigate("/rfi/inspection");
-                    return;
-                }
-
-                // ========================================================
-                // SET PERMISSION-BASED ROLE
-                // ========================================================
-
-                setInspectionAccessType(
-                    access.accessType
-                );
-
-                console.log(
-                    "Inspection Side:",
-                    access.accessType
-                );
+                // Inspection permission is checked in a separate useEffect.
 
                 // ========================================================
                 // SET RFI DATA
@@ -1515,15 +1419,7 @@ export default function InspectionForm() {
                     rfi.aeRemarks || ""
                 );
 
-                // ========================================================
-                // LOCATION
-                // ========================================================
-
-                setLocationText(
-                    access.accessType === "ENGINEER"
-                        ? (rfi.engineerLocation || "")
-                        : (rfi.conLocation || "")
-                );
+                // Location is populated by the permission-dependent useEffect.
 
                 // ========================================================
                 // MEASUREMENTS
@@ -1542,39 +1438,7 @@ export default function InspectionForm() {
                 ) {
 
                     const formattedMeasurements =
-                        measurementData.map((m) => ({
-                            activityIdFk:
-                                m.activityIdFk ?? "",
-
-                            activityName:
-                                m.activityName ?? "",
-
-                            type:
-                                m.measurementType ?? "",
-
-                            units:
-                                String(m.measurementType ?? "").toLowerCase() === "percent"
-                                    ? "%"
-                                    : (m.units ?? ""),
-
-                            L:
-                                m.l ?? "",
-
-                            B:
-                                m.b ?? "",
-
-                            H:
-                                m.h ?? "",
-
-                            weight:
-                                m.weight ?? "",
-
-                            No:
-                                m.no ?? "",
-
-                            total:
-                                m.totalQty ?? ""
-                        }));
+                        measurementData.map(toMeasurementRow);
 
                     console.log(
                         "FORMATTED MEASUREMENTS:",
@@ -1711,7 +1575,6 @@ export default function InspectionForm() {
                                 )
                             );
 
-                        if (cancelled) return;
 
                         const seededStates = {};
 
@@ -1796,40 +1659,10 @@ export default function InspectionForm() {
                         );
                     }
                 }
+				
+				setRfiReportFilepath( rfiData?.testReport || '');
 
-                // ========================================================
-                // INSPECTION ID
-                // ========================================================
-
-                if (
-                    access.accessType === "CONTRACTOR" &&
-                    rfi.conInspectionId
-                ) {
-                    setInspectionId(
-                        rfi.conInspectionId
-                    );
-                } else if (
-                    access.accessType === "ENGINEER" &&
-                    rfi.enggInspectionId
-                ) {
-                    setInspectionId(
-                        rfi.enggInspectionId
-                    );
-                } else {
-                    const savedId =
-                        localStorage.getItem(
-                            "latestInspectionId"
-                        );
-
-                    if (savedId) {
-                        setInspectionId(
-                            parseInt(
-                                savedId,
-                                10
-                            )
-                        );
-                    }
-                }
+                // Inspection ID is populated by the permission-dependent useEffect.
 
             } catch (err) {
                 console.error(
@@ -1842,17 +1675,12 @@ export default function InspectionForm() {
                 );
 
             } finally {
-                if (!cancelled) {
-                    setInspectionAccessLoading(false);
-                }
+                setFormDetailsLoading(false);
             }
         };
 
         loadRfiDetails();
 
-        return () => {
-            cancelled = true;
-        };
 
     }, [
         id,
@@ -1860,6 +1688,105 @@ export default function InspectionForm() {
         navigationInspectionMode,
         navigate
     ]);
+
+
+
+    // ========================================================
+    // CHECK INSPECTION ACCESS SEPARATELY FROM RFI DATA LOADING
+    // ========================================================
+    useEffect(() => {
+        const rfiCategory = String(rfiData?.rfiCategory || "")
+            .trim()
+            .toUpperCase();
+
+        if (!rfiCategory) {
+            return;
+        }
+
+        let cancelled = false;
+
+        const verifyInspectionAccess = async () => {
+            setInspectionAccessLoading(true);
+
+            try {
+                const access = await checkInspectionAccess(rfiCategory);
+
+                if (cancelled) return;
+
+                setInspectionAccess(access);
+
+                const hasValidAccess =
+                    access?.hasAccess === true &&
+                    ["ENGINEER", "CONTRACTOR"].includes(access?.accessType);
+
+                if (!hasValidAccess) {
+                    setInspectionAccessType(null);
+
+                    if (isAdmin) {
+                        console.log(
+                            "Admin has no inspection access. Staying on the inspection page."
+                        );
+                        return;
+                    }
+
+                    alert(
+                        access?.message ||
+                        "You do not have permission to perform this inspection."
+                    );
+                    navigate("/rfi/inspection");
+                    return;
+                }
+
+                setInspectionAccessType(access.accessType);
+                console.log("Inspection Side:", access.accessType);
+            } finally {
+                if (!cancelled) {
+                    setInspectionAccessLoading(false);
+                }
+            }
+        };
+
+        verifyInspectionAccess();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [rfiData?.rfiCategory, navigate, isAdmin]);
+
+    // ========================================================
+    // SET LOCATION AND INSPECTION ID AFTER ACCESS CHECK
+    // ========================================================
+    useEffect(() => {
+        if (!rfiData || Object.keys(rfiData).length === 0) {
+            return;
+        }
+
+        if (inspectionAccessType === "ENGINEER") {
+            setLocationText(rfiData.engineerLocation || "");
+            if (rfiData.enggInspectionId) {
+                setInspectionId(rfiData.enggInspectionId);
+                return;
+            }
+        } else if (inspectionAccessType === "CONTRACTOR") {
+            setLocationText(rfiData.conLocation || "");
+            if (rfiData.conInspectionId) {
+                setInspectionId(rfiData.conInspectionId);
+                return;
+            }
+        } else {
+            // Admins without inspection access may view the form, but are not
+            // assigned an inspection role and cannot use inspection actions.
+            setLocationText(
+                rfiData.engineerLocation || rfiData.conLocation || ""
+            );
+        }
+
+        const savedId = localStorage.getItem("latestInspectionId");
+        if (savedId) {
+            setInspectionId(parseInt(savedId, 10));
+        }
+    }, [rfiData, inspectionAccessType]);
+
 
 
 
@@ -2379,7 +2306,7 @@ export default function InspectionForm() {
 
 
     const [measurements, setMeasurements] = useState([
-        { activityIdFk: "", activityName: "", type: "", L: "", B: "", H: "", No: "", total: "", weight: "", units: "" },
+        {component: "", element: "", activityIdFk: "", activityName: "",  type: "", L: "", B: "", H: "", No: "", total: "", weight: "", units: "" },
     ]);
 
 
@@ -3175,6 +3102,12 @@ export default function InspectionForm() {
 
                         activityName:
                             row?.activityName || null,
+							
+							component:
+							    row?.component || null,
+
+							element:
+							    row?.element || null,
 
                         measurementType:
                             row?.type || null,
@@ -3453,85 +3386,101 @@ export default function InspectionForm() {
         // ========================================================
         // MEASUREMENT VALIDATION
         //
-        // Required for both Contractor and Engineer.
+        // Every row must be complete (not just one row).
+        // Contractor: all fields by type, No. mandatory except Percent.
+        // Engineer: cannot edit measurements, so only Total Qty is checked.
         // ========================================================
 
-        const hasValidMeasurement =
-            measurements.some((m) => {
+        const isValidNumber = (val) =>
+            val !== null &&
+            val !== undefined &&
+            String(val).trim() !== "" &&
+            !isNaN(val);
 
-                if (!m.type) {
-                    return false;
-                }
+        const getMeasurementError = (m, i) => {
 
-                const isValidNumber = (val) =>
-                    val !== null &&
-                    val !== "" &&
-                    !isNaN(val);
+            const label =
+                `Row ${i + 1}${m.activityName ? ` (${m.activityName})` : ""}`;
 
-                const hasUnit =
-                    m.units &&
-                    m.units !== "";
+            if (!m.type) return `Select Type of Measurement for ${label}.`;
+            if (!m.units) return `Select Units for ${label}.`;
 
-                switch (m.type) {
+            // Percent: No. not required, only Total Qty
+            if (m.type === "Percent") {
+                return m.units === "%" && isValidNumber(m.total)
+                    ? null
+                    : `Enter Total Qty for ${label}.`;
+            }
 
-                    case "Number":
+            // All other types: No. is mandatory
+            if (!isValidNumber(m.No)) return `Enter No. for ${label}.`;
 
-                        return (
-                            hasUnit &&
-                            isValidNumber(m.No)
-                        );
+            switch (m.type) {
 
-                    case "Length":
+                case "Number":
+                    break;
 
-                        return (
-                            hasUnit &&
-                            isValidNumber(m.L) &&
-                            isValidNumber(m.No)
-                        );
+                case "Length":
+                    if (!isValidNumber(m.L)) {
+                        return `Enter Length for ${label}.`;
+                    }
+                    break;
 
-                    case "Area":
+                case "Area":
+                    if (!isValidNumber(m.L) || !isValidNumber(m.B)) {
+                        return `Enter Length and Breadth for ${label}.`;
+                    }
+                    break;
 
-                        return (
-                            hasUnit &&
-                            isValidNumber(m.L) &&
-                            isValidNumber(m.B) &&
-                            isValidNumber(m.No)
-                        );
+                case "Volume":
+                    if (
+                        !isValidNumber(m.L) ||
+                        !isValidNumber(m.B) ||
+                        !isValidNumber(m.H)
+                    ) {
+                        return `Enter Length, Breadth and Height for ${label}.`;
+                    }
+                    break;
 
-                    case "Volume":
+                case "Weight":
+                    if (!isValidNumber(m.weight)) {
+                        return `Enter Weight for ${label}.`;
+                    }
+                    break;
 
-                        return (
-                            hasUnit &&
-                            isValidNumber(m.L) &&
-                            isValidNumber(m.B) &&
-                            isValidNumber(m.H) &&
-                            isValidNumber(m.No)
-                        );
+                default:
+                    return `Invalid measurement type for ${label}.`;
+            }
 
-                    case "Weight":
+            return null;
+        };
 
-                        return (
-                            hasUnit &&
-                            isValidNumber(m.weight)
-                        );
+        let measurementError = null;
 
-                    case "Percent":
-                        return (
-                            m.units === "%" &&
-                            isValidNumber(m.total)
-                        );
+        if (!Array.isArray(measurements) || measurements.length === 0) {
 
-                    default:
+            measurementError = "Please add at least one measurement";
 
-                        return false;
-                }
+        } else if (isEngineer) {
 
-            });
+            const bad = measurements.findIndex(
+                (m) => !(Number(m.total) > 0)
+            );
 
-        if (!hasValidMeasurement) {
+            if (bad >= 0) {
+                measurementError = `Row ${bad + 1} has no Total Qty.`;
+            }
 
-            newErrors.measurements =
-                "Please fill at least one measurement completely";
+        } else {
+
+            for (let i = 0; i < measurements.length; i++) {
+                measurementError = getMeasurementError(measurements[i], i);
+                if (measurementError) break;
+            }
+        }
+
+        if (measurementError) {
+            newErrors.measurements = measurementError;
         }
 
         // ========================================================
@@ -3546,7 +3495,6 @@ export default function InspectionForm() {
             Object.keys(newErrors).length === 0
         );
     };
-
 
 
 
@@ -3573,80 +3521,95 @@ export default function InspectionForm() {
     };
 
 
-    const validateMeasurements = () => {
+const validateMeasurements = () => {
 
-        const hasValidMeasurement = measurements.some((m) => {
+    const isValidNumber = (val) =>
+        val !== null &&
+        val !== undefined &&
+        String(val).trim() !== "" &&
+        !isNaN(val);
 
-            if (!m.type) return false;
+    // Returns an error message for one row, or null if the row is OK
+    const getMeasurementError = (m, i) => {
 
-            const isValidNumber = (val) =>
-                val !== null &&
-                val !== "" &&
-                !isNaN(val);
+        const label = `Row ${i + 1}${m.activityName ? ` (${m.activityName})` : ""}`;
 
-            const hasUnit =
-                m.units &&
-                m.units !== "";
+        if (!m.type) return `Select Type of Measurement for ${label}.`;
+        if (!m.units) return `Select Units for ${label}.`;
 
-            switch (m.type) {
-
-                case "Number":
-                    return hasUnit && isValidNumber(m.No);
-
-                case "Length":
-                    return (
-                        hasUnit &&
-                        isValidNumber(m.L) &&
-                        isValidNumber(m.No)
-                    );
-
-                case "Area":
-                    return (
-                        hasUnit &&
-                        isValidNumber(m.L) &&
-                        isValidNumber(m.B) &&
-                        isValidNumber(m.No)
-                    );
-
-                case "Volume":
-                    return (
-                        hasUnit &&
-                        isValidNumber(m.L) &&
-                        isValidNumber(m.B) &&
-                        isValidNumber(m.H) &&
-                        isValidNumber(m.No)
-                    );
-
-                case "Weight":
-                    return (
-                        hasUnit &&
-                        isValidNumber(m.weight)
-                    );
-
-                case "Percent":
-                    return (
-                        m.units === "%" &&
-                        isValidNumber(m.total)
-                    );
-
-                default:
-                    return false;
-            }
-        });
-
-        if (!hasValidMeasurement) {
-
-            setErrors(prev => ({
-                ...prev,
-                measurements:
-                    "Please fill at least one measurement completely"
-            }));
-
-            return false;
+        // Percent: No. is not required, only Total Qty
+        if (m.type === "Percent") {
+            return m.units === "%" && isValidNumber(m.total)
+                ? null
+                : `Enter Total Qty for ${label}.`;
         }
 
-        return true;
+        // All other types: No. is mandatory
+        if (!isValidNumber(m.No)) return `Enter No. for ${label}.`;
+
+        switch (m.type) {
+
+            case "Number":
+                break;
+
+            case "Length":
+                if (!isValidNumber(m.L)) return `Enter Length for ${label}.`;
+                break;
+
+            case "Area":
+                if (!isValidNumber(m.L) || !isValidNumber(m.B)) {
+                    return `Enter Length and Breadth for ${label}.`;
+                }
+                break;
+
+            case "Volume":
+                if (!isValidNumber(m.L) || !isValidNumber(m.B) || !isValidNumber(m.H)) {
+                    return `Enter Length, Breadth and Height for ${label}.`;
+                }
+                break;
+
+            case "Weight":
+                if (!isValidNumber(m.weight)) return `Enter Weight for ${label}.`;
+                break;
+
+            default:
+                return `Invalid measurement type for ${label}.`;
+        }
+
+        return null;
     };
+
+    let error = null;
+
+    if (!Array.isArray(measurements) || measurements.length === 0) {
+        error = "Please add at least one measurement";
+    } else if (isEngineer) {
+        // Engineer cannot edit measurements, so only check that a total exists
+        const bad = measurements.findIndex((m) => !(Number(m.total) > 0));
+        if (bad >= 0) error = `Row ${bad + 1} has no Total Qty.`;
+    } else {
+        // Contractor: every row must be complete
+        for (let i = 0; i < measurements.length; i++) {
+            error = getMeasurementError(measurements[i], i);
+            if (error) break;
+        }
+    }
+
+    if (error) {
+        setErrors(prev => ({
+            ...prev,
+            measurements: error
+        }));
+        return false;
+    }
+
+    setErrors(prev => ({
+        ...prev,
+        measurements: ""
+    }));
+
+    return true;
+};
 
 
 
@@ -4016,7 +3979,7 @@ export default function InspectionForm() {
     };
 
     const openSubmitModal = (engineerFlow, rectification) => {
-        console.log("🟢 openSubmitModal called", { engineerFlow, rectification });
+        console.log("openSubmitModal called", { engineerFlow, rectification });
 
         setSubmitModal({
             open: true,
@@ -4262,6 +4225,39 @@ export default function InspectionForm() {
                 if (!confirmAction) {
                     return;
                 }
+            }
+        }
+
+
+        // ========================================================
+        // CONTRACTOR: SITE IMAGE / VIDEO IS COMPULSORY
+        // At least one image/video must be uploaded by the contractor.
+        // ========================================================
+
+        if (isCon) {
+
+            const hasUploadedSiteMedia =
+                String(rfiData?.conSiteImgs || "")
+                    .split(",")
+                    .map(x => x.trim())
+                    .filter(Boolean)
+                    .length > 0;
+
+            if (!hasUploadedSiteMedia && !offlineSiteMediaQueued) {
+
+                if (galleryImages?.[0]) {
+                    alert(
+                        "You have selected a site image/video but not uploaded it yet. " +
+                        "Please click the Upload button next to it before submitting."
+                    );
+                } else {
+                    alert(
+                        "Site image/video is compulsory. " +
+                        "Please upload at least one site image or video before submitting."
+                    );
+                }
+
+                return;
             }
         }
 
@@ -5662,49 +5658,35 @@ export default function InspectionForm() {
                         rfiData?.structureType ||
                         "",
 
-                    chainageFrom:
-                        rfiData?.rfiCategory === "WORK" &&
-                            [
-                                "earthwork",
-                                "blanketing"
-                            ].includes(
-                                String(
-                                    rfiData?.structureType ||
-                                    ""
-                                )
-                                    .replace(
-                                        /\s+/g,
-                                        ""
-                                    )
-                                    .toLowerCase()
-                            )
-                            ? (
-                                rfiData?.chainageFrom ||
-                                ""
-                            )
-                            : "",
+						chainageFrom:
+						    rfiData?.rfiCategory === "WORK" &&
+						        [
+						            "earthwork",
+						            "blanketing",
+						            "tunnel",
+						            "trackwork"
+						        ].includes(
+						            String(rfiData?.structureType || "")
+						                .replace(/\s+/g, "")
+						                .toLowerCase()
+						        )
+						        ? (rfiData?.chainageFrom || "")
+						        : "",
 
-                    chainageTo:
-                        rfiData?.rfiCategory === "WORK" &&
-                            [
-                                "earthwork",
-                                "blanketing"
-                            ].includes(
-                                String(
-                                    rfiData?.structureType ||
-                                    ""
-                                )
-                                    .replace(
-                                        /\s+/g,
-                                        ""
-                                    )
-                                    .toLowerCase()
-                            )
-                            ? (
-                                rfiData?.chainageTo ||
-                                ""
-                            )
-                            : "",
+						chainageTo:
+						    rfiData?.rfiCategory === "WORK" &&
+						        [
+						            "earthwork",
+						            "blanketing",
+						            "tunnel",
+						            "trackwork"
+						        ].includes(
+						            String(rfiData?.structureType || "")
+						                .replace(/\s+/g, "")
+						                .toLowerCase()
+						        )
+						        ? (rfiData?.chainageTo || "")
+						        : "",
 
                     layer:
                         rfiData?.rfiCategory === "WORK" &&
@@ -5792,6 +5774,9 @@ export default function InspectionForm() {
                     measurements:
                         safeMeasurementsForPdf.map(
                             (m) => ({
+
+                                component: m?.component || "",
+                                element: m?.element || "",
 
                                 activityName:
                                     m?.activityName ||
@@ -7341,7 +7326,7 @@ export default function InspectionForm() {
 
     useEffect(() => {
         if (!measurements || measurements.length === 0) {
-            setMeasurements([{ activityIdFk: "", activityName: "", type: "", units: "", L: "", B: "", H: "", No: "", total: "" }]);
+            setMeasurements([{ component: "", element: "", activityIdFk: "", activityName: "", type: "", units: "", L: "", B: "", H: "", No: "", total: "" }]);
         }
     }, [measurements]);
 
@@ -7502,170 +7487,106 @@ export default function InspectionForm() {
                 wrap: true,
                 minWidth: '250px',
             },
-            {
-                name: 'Contractor Status',
-                cell: row => (
-                    <div
-                        style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '4px'
-                        }}
-                    >
-                        <label
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '4px'
-                            }}
-                        >
-                            <input
-                                type="radio"
-                                name={`contractorStatus-${row.id}`}
-                                checked={row.contractorStatus === 'YES'}
-                                onChange={() =>
-                                    handleChange(
-                                        row.id,
-                                        'contractorStatus',
-                                        'YES'
-                                    )
-                                }
-                                disabled={!isContractor || isReadOnly}
-                            />
-                            Yes
-                        </label>
-
-                        <label
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '4px'
-                            }}
-                        >
-                            <input
-                                type="radio"
-                                name={`contractorStatus-${row.id}`}
-                                checked={row.contractorStatus === 'NO'}
-                                onChange={() =>
-                                    handleChange(
-                                        row.id,
-                                        'contractorStatus',
-                                        'NO'
-                                    )
-                                }
-                                disabled={!isContractor || isReadOnly}
-                            />
-                            No
-                        </label>
-
-                        <label
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '4px'
-                            }}
-                        >
-                            <input
-                                type="radio"
-                                name={`contractorStatus-${row.id}`}
-                                checked={row.contractorStatus === 'NA'}
-                                onChange={() =>
-                                    handleChange(
-                                        row.id,
-                                        'contractorStatus',
-                                        'NA'
-                                    )
-                                }
-                                disabled={!isContractor || isReadOnly}
-                            />
-                            N/A
-                        </label>
-                    </div>
-                ),
-                minWidth: '180px',
-            },
-            {
-                name: 'Engineer Status',
-                cell: row => (
-                    <div
-                        style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '4px'
-                        }}
-                    >
-                        <label
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '4px'
-                            }}
-                        >
-                            <input
-                                type="radio"
-                                name={`engineerStatus-${row.id}`}
-                                checked={row.engineerStatus === 'YES'}
-                                onChange={() =>
-                                    handleChange(
-                                        row.id,
-                                        'engineerStatus',
-                                        'YES'
-                                    )
-                                }
-                                disabled={!isEngineer || engineerSubmitted}
-                            />
-                            Yes
-                        </label>
-
-                        <label
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '4px'
-                            }}
-                        >
-                            <input
-                                type="radio"
-                                name={`engineerStatus-${row.id}`}
-                                checked={row.engineerStatus === 'NO'}
-                                onChange={() =>
-                                    handleChange(
-                                        row.id,
-                                        'engineerStatus',
-                                        'NO'
-                                    )
-                                }
-                                disabled={!isEngineer || engineerSubmitted}
-                            />
-                            No
-                        </label>
-
-                        <label
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '4px'
-                            }}
-                        >
-                            <input
-                                type="radio"
-                                name={`engineerStatus-${row.id}`}
-                                checked={row.engineerStatus === 'NA'}
-                                onChange={() =>
-                                    handleChange(
-                                        row.id,
-                                        'engineerStatus',
-                                        'NA'
-                                    )
-                                }
-                                disabled={!isEngineer || engineerSubmitted}
-                            />
-                            N/A
-                        </label>
-                    </div>
-                ),
-                minWidth: '180px',
-            },
+			{
+			    name: 'Contractor Status',
+			    cell: row => (
+			        isContractor && !isReadOnly ? (
+			            <div
+			                style={{
+			                    display: 'flex',
+			                    flexDirection: 'column',
+			                    gap: '4px'
+			                }}
+			            >
+			                {['YES', 'NO', 'NA'].map(status => (
+			                    <label
+			                        key={status}
+			                        style={{
+			                            display: 'flex',
+			                            alignItems: 'center',
+			                            gap: '4px'
+			                        }}
+			                    >
+			                        <input
+			                            type="radio"
+			                            name={`contractorStatus-${row.id}`}
+			                            checked={row.contractorStatus === status}
+			                            onChange={() =>
+			                                handleChange(
+			                                    row.id,
+			                                    'contractorStatus',
+			                                    status
+			                                )
+			                            }
+			                        />
+			                        {status === 'NA' ? 'N/A' : status === 'YES' ? 'Yes' : 'No'}
+			                    </label>
+			                ))}
+			            </div>
+			        ) : (
+			            <span style={{ fontWeight: 600, color: '#333' }}>
+			                {row.contractorStatus === 'YES'
+			                    ? 'Yes'
+			                    : row.contractorStatus === 'NO'
+			                        ? 'No'
+			                        : row.contractorStatus === 'NA'
+			                            ? 'N/A'
+			                            : 'Not Updated'}
+			            </span>
+			        )
+			    ),
+			    minWidth: '180px',
+			},
+			{
+			    name: 'Engineer Status',
+			    cell: row => (
+			        isEngineer && !engineerSubmitted ? (
+			            <div
+			                style={{
+			                    display: 'flex',
+			                    flexDirection: 'column',
+			                    gap: '4px'
+			                }}
+			            >
+			                {['YES', 'NO', 'NA'].map(status => (
+			                    <label
+			                        key={status}
+			                        style={{
+			                            display: 'flex',
+			                            alignItems: 'center',
+			                            gap: '4px'
+			                        }}
+			                    >
+			                        <input
+			                            type="radio"
+			                            name={`engineerStatus-${row.id}`}
+			                            checked={row.engineerStatus === status}
+			                            onChange={() =>
+			                                handleChange(
+			                                    row.id,
+			                                    'engineerStatus',
+			                                    status
+			                                )
+			                            }
+			                        />
+			                        {status === 'NA' ? 'N/A' : status === 'YES' ? 'Yes' : 'No'}
+			                    </label>
+			                ))}
+			            </div>
+			        ) : (
+			            <span style={{ fontWeight: 600, color: '#333' }}>
+			                {row.engineerStatus === 'YES'
+			                    ? 'Yes'
+			                    : row.engineerStatus === 'NO'
+			                        ? 'No'
+			                        : row.engineerStatus === 'NA'
+			                            ? 'N/A'
+			                            : 'Not Updated'}
+			            </span>
+			        )
+			    ),
+			    minWidth: '180px',
+			},
             {
                 name: 'Contractor Remark',
                 cell: row => (
@@ -7779,16 +7700,47 @@ export default function InspectionForm() {
                             />
                         </div>
 
-                        <div className="form-fields flex-2">
-                            <label>Component:</label>
-                            <input
-                                type="text"
-                                name="component"
-                                value={rfiData.component || ''}
-                                readOnly
-                            />
-                        </div>
                     </div>
+
+                    {rfiData.rfiCategory === 'WORK' && (
+                        <>
+                            <div className="form-row">
+                                <div className="form-fields flex-1">
+                                    <label>Component:</label>
+                                    <input
+                                        type="text"
+                                        name="component"
+                                        value={rfiData.component || ''}
+                                        readOnly
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="form-row">
+                                <div className="form-fields flex-1">
+                                    <label>Element:</label>
+                                    <input
+                                        type="text"
+                                        name="element"
+                                        value={rfiData.element || ''}
+                                        readOnly
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="form-row">
+                                <div className="form-fields flex-1">
+                                    <label>Activity:</label>
+                                    <input
+                                        type="text"
+                                        name="activity"
+                                        value={rfiData.activity || ''}
+                                        readOnly
+                                    />
+                                </div>
+                            </div>
+                        </>
+                    )}
 
                     <div className="form-row">
                         <div className="form-fields flex-2">
@@ -8017,8 +7969,15 @@ export default function InspectionForm() {
     }
 
 
-    if (!rfiData)
-        return <div>Loading RFI details...</div>;
+	if (formDetailsLoading || inspectionAccessLoading) {
+	    return (
+	        <div className="form-loading-container">
+	            <div className="form-spinner"></div>
+	            <h5>Loading Inspection Form...</h5>
+	            <p>Please wait while we fetch inspection details.</p>
+	        </div>
+	    );
+	}
 
     return (
         <div className="dashboard create-rfi inspection-form">
@@ -8047,25 +8006,46 @@ export default function InspectionForm() {
                                                 <label>Structure:</label><input type="text" readOnly value={rfiData.structure} />
                                             </>
                                         )}
-                                        {rfiData.rfiCategory === "WORK" &&
-                                            ["earthwork", "blanketing"].includes(
-                                                (rfiData.structureType || "").replace(/\s+/g, "").toLowerCase()
-                                            ) && (
-                                                <>
-                                                    <label>Chainage From:</label>
-                                                    <input type="text" readOnly value={rfiData.chainageFrom || ""} />
+										{rfiData.rfiCategory === "WORK" &&
+										    ["earthwork", "blanketing", "tunnel", "trackwork"].includes(
+										        (rfiData.structureType || "").replace(/\s+/g, "").toLowerCase()
+										    ) && (
+										        <>
+										            <label>Chainage From:</label>
+										            <input
+										                type="text"
+										                readOnly
+										                value={rfiData.chainageFrom || ""}
+										            />
 
-                                                    <label>Chainage To:</label>
-                                                    <input type="text" readOnly value={rfiData.chainageTo || ""} />
+										            <label>Chainage To:</label>
+										            <input
+										                type="text"
+										                readOnly
+										                value={rfiData.chainageTo || ""}
+										            />
 
-                                                    <label>Layer:</label>
-                                                    <input type="text" readOnly value={rfiData.layer || ""} />
-                                                </>
-                                            )}
+										            {["earthwork", "blanketing"].includes(
+										                (rfiData.structureType || "").replace(/\s+/g, "").toLowerCase()
+										            ) && (
+										                <>
+										                    <label>Layer:</label>
+										                    <input
+										                        type="text"
+										                        readOnly
+										                        value={rfiData.layer || ""}
+										                    />
+										                </>
+										            )}
+										        </>
+										    )}
 
                                         {rfiData.rfiCategory === 'WORK' && (
                                             <>
-                                                <label>Activity:</label><input type="text" readOnly value={rfiData.activity} /> </>
+                                                <label>Component:</label><input type="text" readOnly value={rfiData.component || ""} />
+                                                <label>Element:</label><input type="text" readOnly value={rfiData.element || ""} />
+                                                <label>Activity:</label><input type="text" readOnly value={rfiData.activity || ""} />
+                                            </>
                                         )}
                                         <label>RFI Description:</label><input type="text" readOnly value={rfiData.rfiDescription} />
                                         <label>Description:</label><input type="text" readOnly value={rfiData.description} />
@@ -8119,6 +8099,90 @@ export default function InspectionForm() {
                         {step === 2 && (
                             <div className="form-step">
                                 <h2 className="inspection-step-title">RFI Inspection - Step 2</h2>
+
+                                {String(isRfiRequired ?? "").trim().toLowerCase() === "no" && (() => {
+                                    const structureTypeKey =
+                                        (rfiData.structureType || "").replace(/\s+/g, "").toLowerCase();
+
+                                    const showChainageRange =
+                                        rfiData.rfiCategory === "WORK" &&
+                                        ["earthwork", "blanketing", "tunnel", "trackwork"].includes(structureTypeKey);
+
+                                    const showLayer =
+                                        showChainageRange &&
+                                        ["earthwork", "blanketing"].includes(structureTypeKey);
+
+                                    const details = [
+                                        { label: "RFI ID", value: rfiData.rfi_Id },
+                                        { label: "Project", value: rfiData.project },
+                                        { label: "Contract", value: rfiData.contract },
+                                        ...(rfiData.rfiCategory === "MATERIAL"
+                                            ? [
+                                                { label: "Item", value: rfiData.item },
+                                                { label: "Material", value: rfiData.materials }
+                                            ]
+                                            : [
+                                                { label: "Structure Type", value: rfiData.structureType },
+                                                { label: "Structure", value: rfiData.structure }
+                                            ]),
+                                        ...(showChainageRange
+                                            ? [
+                                                { label: "Chainage From", value: rfiData.chainageFrom },
+                                                { label: "Chainage To", value: rfiData.chainageTo }
+                                            ]
+                                            : []),
+                                        ...(showLayer ? [{ label: "Layer", value: rfiData.layer }] : []),
+                                        ...(rfiData.rfiCategory === "WORK"
+                                            ? [
+                                                { label: "Component", value: rfiData.component },
+                                                { label: "Element", value: rfiData.element },
+                                                { label: "Activity", value: rfiData.activity }
+                                            ]
+                                            : []),
+                                        { label: "Chainage", value: chainage },
+                                        { label: "RFI Description", value: rfiData.rfiDescription, wide: true },
+                                        { label: "Description", value: rfiData.description, wide: true }
+                                    ];
+
+                                    return (
+                                        <div className="measurements-section rfi-details-section">
+                                            <h3 className="section-title">RFI Details</h3>
+
+                                            <div
+                                                style={{
+                                                    display: "grid",
+                                                    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                                                    gap: "12px 20px",
+                                                    padding: "10px 4px"
+                                                }}
+                                            >
+                                                {details.map(({ label, value, wide }) => (
+                                                    <div
+                                                        key={label}
+                                                        style={{
+                                                            display: "flex",
+                                                            flexDirection: "column",
+                                                            gap: "4px",
+                                                            gridColumn: wide ? "1 / -1" : undefined
+                                                        }}
+                                                    >
+                                                        <label style={{ fontWeight: 600, fontSize: "13px", color: "#1e3a8a" }}>
+                                                            {label}:
+                                                        </label>
+                                                        <input
+                                                            type="text"
+                                                            readOnly
+                                                            value={value ?? ""}
+                                                            title={value ?? ""}
+                                                            style={{ background: "#f5f7fa", cursor: "default" }}
+                                                        />
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    );
+                                })()}
+
                                 <div className="form-grid">
                                     {inspectionMode !== "OFFLINE" && (
                                         <div className="form-left">
@@ -8171,7 +8235,8 @@ export default function InspectionForm() {
                                     )}
                                     <div className="upload-section-site">
                                         <label>
-                                            Upload Site Image
+                                            Upload Site Image / Video
+                                            {isContractor && <span style={{ color: "#e11d48", marginLeft: 3, fontWeight: 700 }}>*</span>}
                                         </label>
 
                                         {!siteImage ? (
@@ -8193,54 +8258,67 @@ export default function InspectionForm() {
                                                 </button>
 
 
-                                                <div style={{ marginTop: '-20px', marginLeft: '25px' }}>
-                                                    <label
-                                                        className={`upload-file-label ${getDisabled() ? 'disabled' : ''}`}
-                                                        style={{
-                                                            display: 'inline-flex',
-                                                            alignItems: 'center',
-                                                            gap: '6px',
-                                                            cursor: getDisabled() ? 'not-allowed' : 'pointer',
-                                                        }}
-                                                    >
-                                                        <img
-                                                            src={folderLogo}
-                                                            alt="Folder"
-                                                            className="folder-icon"
-                                                        />
+												<div style={{ marginTop: '-20px', marginLeft: '25px' }}>
+												    <label
+												        className={`upload-file-label ${getDisabled() ? 'disabled' : ''}`}
+												        style={{
+												            display: 'inline-flex',
+												            alignItems: 'center',
+												            gap: '6px',
+												            cursor: getDisabled() ? 'not-allowed' : 'pointer',
+												            pointerEvents: getDisabled() ? 'none' : 'auto',
+												            opacity: getDisabled() ? 0.5 : 1,
+												        }}
+												    >
+												        <img
+												            src={folderLogo}
+												            alt="Folder"
+												            className="folder-icon"
+												        />
 
-                                                        <span>Choose File</span>
+												        <span>Choose File</span>
 
-                                                        <input
-                                                            type="file"
-                                                            name="siteImage"
-                                                            accept="image/*"
-                                                            onChange={e => {
-                                                                const file = e.target.files?.[0];
+												        <input
+												            type="file"
+												            name="siteImage"
+												            accept="image/*,video/*"
+												            disabled={getDisabled()}
+												            onChange={e => {
+												                const file = e.target.files?.[0];
 
-                                                                if (file && file.type.startsWith('image/')) {
-                                                                    const previewUrl = URL.createObjectURL(file);
-                                                                    setGalleryImages([file]);
-                                                                    setSiteImage(previewUrl);
-                                                                } else {
-                                                                    console.warn('Invalid file selected');
-                                                                }
-                                                            }}
-                                                            disabled={getDisabled()}
-                                                            style={{ display: 'none' }}
-                                                        />
-                                                    </label>
-                                                </div>
+												                if (file && (file.type.startsWith('image/') || file.type.startsWith('video/'))) {
+												                    const previewUrl = URL.createObjectURL(file);
+												                    setGalleryImages([file]);
+												                    setSiteMediaType(file.type.startsWith('video/') ? 'video' : 'image');
+												                    setSiteImage(previewUrl);
+												                } else {
+												                    alert('Please select an image or video file.');
+												                }
+
+												                e.target.value = '';
+												            }}
+												            style={{ display: 'none' }}
+												        />
+												    </label>
+												</div>
 
 
                                             </>
                                         ) : (
                                             <>
-                                                <img
-                                                    src={siteImage}
-                                                    alt="Site Preview"
-                                                    className="site-image-preview"
-                                                />
+                                                {siteMediaType === 'video' ? (
+                                                    <video
+                                                        src={siteImage}
+                                                        controls
+                                                        className="site-image-preview"
+                                                    />
+                                                ) : (
+                                                    <img
+                                                        src={siteImage}
+                                                        alt="Site Preview"
+                                                        className="site-image-preview"
+                                                    />
+                                                )}
 
                                                 <div
                                                     className="action-buttons"
@@ -8283,6 +8361,8 @@ export default function InspectionForm() {
                                                                         rfiId: rfiData.id,
                                                                         galleryImages: [galleryImages[0]]
                                                                     });
+
+                                                                    setOfflineSiteMediaQueued(true);
 
                                                                     setGalleryImages([]);
                                                                     setSiteImage(null);
@@ -8338,119 +8418,147 @@ export default function InspectionForm() {
                                 </div>
 
 
-                                <div className="measurements-section">
-                                    <h3 className="section-title">Site Images Uploaded</h3>
-                                    <div className="confirm-inspection w-100"
-                                        style={{
-                                            marginTop: "1rem",
-                                            padding: "12px",
-                                            border: "1px solid #ddd",
-                                            borderRadius: "8px",
-                                        }}
-                                    >
-                                        <table
-                                            style={{
-                                                width: "100%",
-                                                borderCollapse: "collapse",
-                                                textAlign: "left",
-                                            }}
-                                        >
-                                            <tbody>
-                                                {/* Contractor Images */}
-                                                <tr>
-                                                    <td style={{ padding: "8px", borderBottom: "1px solid #eee", width: "25%", verticalAlign: "top" }}>
-                                                        Contractor Site Images
-                                                    </td>
-                                                    <td style={{ padding: "8px", borderBottom: "1px solid #eee" }}>
-                                                        {rfiData?.conSiteImgs ? (
-                                                            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-                                                                {rfiData.conSiteImgs
-                                                                    .split(",")
-                                                                    .map(p => p.trim())
-                                                                    .filter(Boolean)
-                                                                    .map((imgPath, index) => {
-                                                                        const encodedPath = encodeURIComponent(imgPath);
-                                                                        const imageUrl = `${API_BASE_URL}/api/validation/previewFiles?filepath=${encodedPath}`;
 
-                                                                        return (
-                                                                            <div className="site-image-wrapper" key={index}>
-                                                                                <button
-                                                                                    className="site-delete-btn"
-                                                                                    onClick={(e) => {
-                                                                                        e.preventDefault();
-                                                                                        e.stopPropagation();
-                                                                                        deleteSiteImage(imgPath, "CON", rfiData.id);
-                                                                                    }}
-                                                                                >
-                                                                                    <img src={removeLogo} alt="Remove" className="remove-icon" />
-                                                                                </button>
+								<div className="measurements-section">
+								    <h3 className="section-title">Site Images Uploaded</h3>
 
-                                                                                <a href={imageUrl} target="_blank" rel="noopener noreferrer">
-                                                                                    <img
-                                                                                        src={imageUrl}
-                                                                                        alt={`Contractor Image ${index + 1}`}
-                                                                                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                                                                                    />
-                                                                                </a>
-                                                                            </div>
-                                                                        );
-                                                                    })}
-                                                            </div>
-                                                        ) : (
-                                                            <span style={{ color: "#888" }}>No images uploaded</span>
-                                                        )}
-                                                    </td>
-                                                </tr>
+								    <div className="site-images-grid">
 
-                                                {/* Engineer Images */}
-                                                <tr>
-                                                    <td style={{ padding: "8px", width: "25%", verticalAlign: "top" }}>
-                                                        Engineer Site Images
-                                                    </td>
-                                                    <td style={{ padding: "8px" }}>
-                                                        {rfiData?.enggSiteImgs ? (
-                                                            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-                                                                {rfiData.enggSiteImgs
-                                                                    .split(",")
-                                                                    .map(p => p.trim())
-                                                                    .filter(Boolean)
-                                                                    .map((imgPath, index) => {
-                                                                        const encodedPath = encodeURIComponent(imgPath);
-                                                                        const imageUrl = `${API_BASE_URL}/api/validation/previewFiles?filepath=${encodedPath}`;
+								        {/* Contractor Site Images */}
+								        <div className="site-image-column">
+								            <h4>Contractor Site Images</h4>
 
-                                                                        return (
-                                                                            <div className="site-image-wrapper" key={index}>
-                                                                                <button
-                                                                                    className="site-delete-btn"
-                                                                                    onClick={(e) => {
-                                                                                        e.preventDefault();
-                                                                                        e.stopPropagation();
-                                                                                        deleteSiteImage(imgPath, "Engg", rfiData.id);
-                                                                                    }}
-                                                                                >
-                                                                                    <img src={removeLogo} alt="Remove" className="remove-icon" />
-                                                                                </button>
+								            {rfiData?.conSiteImgs ? (
+								                <div className="site-images-list">
+								                    {rfiData.conSiteImgs
+								                        .split(",")
+								                        .map(p => p.trim())
+								                        .filter(Boolean)
+								                        .map((imgPath, index) => {
+								                            const encodedPath = encodeURIComponent(imgPath);
+								                            const imageUrl =
+								                                `${API_BASE_URL}/api/validation/previewFiles?filepath=${encodedPath}`;
 
-                                                                                <a href={imageUrl} target="_blank" rel="noopener noreferrer">
-                                                                                    <img
-                                                                                        src={imageUrl}
-                                                                                        alt={`Engineer Image ${index + 1}`}
-                                                                                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                                                                                    />
-                                                                                </a>
-                                                                            </div>
-                                                                        );
-                                                                    })}
-                                                            </div>
-                                                        ) : (
-                                                            <span style={{ color: "#888" }}>No images uploaded</span>
-                                                        )}
-                                                    </td>
-                                                </tr>
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
+								                            return (
+								                                <div className="site-image-wrapper" key={index}>
+
+								                                    <button
+								                                        type="button"
+								                                        className="site-delete-btn"
+								                                        disabled={getDisabled()}
+								                                        onClick={(e) => {
+								                                            e.preventDefault();
+								                                            e.stopPropagation();
+
+								                                            deleteSiteImage(
+								                                                imgPath,
+								                                                "CON",
+								                                                rfiData.id
+								                                            );
+								                                        }}
+								                                    >
+								                                        <img
+								                                            src={removeLogo}
+								                                            alt="Remove"
+								                                            className="remove-icon"
+								                                        />
+								                                    </button>
+
+								                                    {/\.(mp4|mov|webm|mkv|avi|3gp)$/i.test(imgPath) ? (
+								                                        <video
+								                                            src={imageUrl}
+								                                            controls
+								                                            className="site-uploaded-image"
+								                                        />
+								                                    ) : (
+								                                    <a
+								                                        href={imageUrl}
+								                                        target="_blank"
+								                                        rel="noopener noreferrer"
+								                                    >
+								                                        <img
+								                                            src={imageUrl}
+								                                            alt={`Contractor Image ${index + 1}`}
+								                                            className="site-uploaded-image"
+								                                        />
+								                                    </a>
+								                                    )}
+								                                </div>
+								                            );
+								                        })}
+								                </div>
+								            ) : (
+								                <span className="no-site-images">
+								                    No images uploaded
+								                </span>
+								            )}
+								        </div>
+
+								        {/* Engineer Site Images */}
+								        <div className="site-image-column">
+								            <h4>Engineer Site Images</h4>
+
+								            {rfiData?.enggSiteImgs ? (
+								                <div className="site-images-list">
+								                    {rfiData.enggSiteImgs
+								                        .split(",")
+								                        .map(p => p.trim())
+								                        .filter(Boolean)
+								                        .map((imgPath, index) => {
+								                            const encodedPath = encodeURIComponent(imgPath);
+								                            const imageUrl =
+								                                `${API_BASE_URL}/api/validation/previewFiles?filepath=${encodedPath}`;
+
+								                            return (
+								                                <div className="site-image-wrapper" key={index}>
+
+								                                    <button
+								                                        type="button"
+								                                        className="site-delete-btn"
+								                                        disabled={getDisabled()}
+								                                        onClick={(e) => {
+								                                            e.preventDefault();
+								                                            e.stopPropagation();
+
+								                                            deleteSiteImage(
+								                                                imgPath,
+								                                                "Engg",
+								                                                rfiData.id
+								                                            );
+								                                        }}
+								                                    >
+								                                        <img
+								                                            src={removeLogo}
+								                                            alt="Remove"
+								                                            className="remove-icon"
+								                                        />
+								                                    </button>
+
+								                                    <a
+								                                        href={imageUrl}
+								                                        target="_blank"
+								                                        rel="noopener noreferrer"
+								                                    >
+								                                        <img
+								                                            src={imageUrl}
+								                                            alt={`Engineer Image ${index + 1}`}
+								                                            className="site-uploaded-image"
+								                                        />
+								                                    </a>
+								                                </div>
+								                            );
+								                        })}
+								                </div>
+								            ) : (
+								                <span className="no-site-images">
+								                    No images uploaded
+								                </span>
+								            )}
+								        </div>
+
+								    </div>
+								</div>
+
 
 
                                 {String(isRfiRequired).trim().toLowerCase() !== "no" && (
@@ -8469,7 +8577,6 @@ export default function InspectionForm() {
                                                         <th>Enclosure</th>
                                                         <th>Action</th>
                                                         <th>Uploaded</th>
-                                                        <th>Test Report</th>
                                                     </tr>
                                                 </thead>
 
@@ -8480,8 +8587,6 @@ export default function InspectionForm() {
                                                         // Each row now already carries its own uploaded file inline (or null)
                                                         const hasFile = !!e.filePath;
 
-                                                        const rfiReportFilepath =
-                                                            rfiData?.testReport || '';
 
                                                         const stateKey = e.uniqueKey;
 
@@ -8679,58 +8784,6 @@ export default function InspectionForm() {
                                                                     )}
 
                                                                 </td>
-
-                                                                {/* Test Report */}
-                                                                {index === 0 && (
-
-                                                                    <td
-                                                                        rowSpan={
-                                                                            enclosuresData.length
-                                                                        }
-                                                                    >
-
-                                                                        {rfiReportFilepath ? (
-
-                                                                            <button
-                                                                                type="button"
-                                                                                className="hover-blue-btn"
-                                                                                onClick={() => {
-
-                                                                                    const downloadUrl =
-                                                                                        `${API_BASE_URL}/rfi/DownloadPrev?filepath=${encodeURIComponent(
-                                                                                            rfiReportFilepath
-                                                                                        )}`;
-
-                                                                                    const link =
-                                                                                        document.createElement(
-                                                                                            "a"
-                                                                                        );
-
-                                                                                    link.href =
-                                                                                        downloadUrl;
-
-                                                                                    document.body.appendChild(
-                                                                                        link
-                                                                                    );
-
-                                                                                    link.click();
-
-                                                                                    document.body.removeChild(
-                                                                                        link
-                                                                                    );
-                                                                                }}
-                                                                            >
-                                                                                Download
-                                                                            </button>
-
-                                                                        ) : (
-                                                                            "---"
-                                                                        )}
-
-                                                                    </td>
-
-                                                                )}
-
                                                             </tr>
                                                         );
                                                     })}
@@ -9364,7 +9417,7 @@ export default function InspectionForm() {
                                 </div>
 
 
-                                {String(isRfiRequired ?? "").toUpperCase() !== "NO" && (
+                                {(isContractor || Boolean(String(overallComments ?? "").trim())) && (
                                     <div className="enclosure-comments">
                                         <label htmlFor="enclosureComments">
                                             Description By Contractor
@@ -9504,7 +9557,7 @@ export default function InspectionForm() {
                                                         type="text"
                                                         value={fddTestPitNos}
                                                         onChange={(e) => setFddTestPitNos(e.target.value)}
-                                                        placeholder="Enter FDD test pit numbers"
+                                                        placeholder="Enter text"
                                                         disabled={
                                                             isEngineer ||
                                                             getDisabled()
@@ -9520,7 +9573,7 @@ export default function InspectionForm() {
                                                         min="0"
                                                         value={fieldCompactionPercentage}
                                                         onChange={(e) => setFieldCompactionPercentage(e.target.value)}
-                                                        placeholder="e.g. 98.50"
+                                                        placeholder="Enter data in (%)"
                                                         disabled={
                                                             isEngineer ||
                                                             getDisabled()
@@ -9536,7 +9589,7 @@ export default function InspectionForm() {
                                                         rows={3}
                                                         value={manpowerDeployment}
                                                         onChange={(e) => setManpowerDeployment(e.target.value)}
-                                                        placeholder="Enter manpower deployment details"
+                                                        placeholder="Enter text"
                                                         disabled={
                                                             isEngineer ||
                                                             getDisabled()
@@ -9550,7 +9603,7 @@ export default function InspectionForm() {
                                                         rows={3}
                                                         value={mpDeploymentDetails}
                                                         onChange={(e) => setMpDeploymentDetails(e.target.value)}
-                                                        placeholder="Enter machinery and plant deployment details"
+                                                        placeholder="Enter text"
                                                         disabled={
                                                             isEngineer ||
                                                             getDisabled()
@@ -9587,7 +9640,15 @@ export default function InspectionForm() {
 
                                         <thead>
                                             <tr>
-                                                <th>Activity Name</th>
+                                                {rfiData?.rfiCategory === "WORK" && (
+                                                    <>
+                                                        <th>Component</th>
+                                                        <th>Element</th>
+                                                        <th>Activity</th>
+        						<th>Description</th>
+                                                        
+                                                    </>
+                                                )}
                                                 <th>Type of Measurement</th>
                                                 <th>Units</th>
                                                 <th>Length</th>
@@ -9621,6 +9682,30 @@ export default function InspectionForm() {
                                                             {/* ================================= */}
                                                             {/* ACTIVITY NAME                     */}
                                                             {/* ================================= */}
+															
+                                                            {rfiData?.rfiCategory === "WORK" && (
+                                                            <>
+															<td>
+															    <input
+															        type="text"
+															        className="measurement-input"
+															        value={
+															            row.component || "N/A"
+															        }
+															        readOnly
+															    />
+															</td>
+															
+															<td>
+															    <input
+															        type="text"
+															        className="measurement-input"
+															        value={
+															            row.element || "N/A"
+															        }
+															        readOnly
+															    />
+															</td>
 
                                                             <td>
                                                                 <input
@@ -9632,6 +9717,17 @@ export default function InspectionForm() {
                                                                     readOnly
                                                                 />
                                                             </td>
+ <td>
+    <input
+        type="text"
+        className="measurement-input"
+        value={row.description || "-"}
+        title={row.description || ""}
+        readOnly
+    />
+</td>                                                           
+                                                            </>
+                                                            )}
 
                                                             {/* ================================= */}
                                                             {/* TYPE OF MEASUREMENT               */}
@@ -9944,7 +10040,7 @@ export default function InspectionForm() {
 
                                                 <tr>
                                                     <td
-                                                        colSpan="9"
+                                                        colSpan={rfiData?.rfiCategory === "WORK" ? 11 : 8}
                                                         style={{
                                                             textAlign: "center",
                                                             color: "#888"
@@ -9970,6 +10066,7 @@ export default function InspectionForm() {
                                     >
                                         <div className="d-flex align-center gap-20">
 
+										<div className="confirm-inspection-fields">
                                             {/* =========================
 									    TESTS IN SITE/LAB	
 									========================= */}
@@ -10036,51 +10133,144 @@ export default function InspectionForm() {
 
 
                                             {/* =========================
-									    TEST REPORT
-									========================= */}
+											    TEST REPORT
+											========================= */}
 
-                                            <div className="form-fields">
-                                                {!contractorSubmitted &&
+                                            {(rfiData?.testReport ||
+                                                (!contractorSubmitted &&
                                                     isContractor &&
-                                                    (
-                                                        testInSiteOrLab === "LAB_TEST" ||
-                                                        testInSiteOrLab === "SITE_TEST"
-                                                    ) && (
-                                                        <>
-                                                            <label>
-                                                                Upload Test Report Here
-                                                            </label>
+                                                    (testInSiteOrLab === "LAB_TEST" ||
+                                                        testInSiteOrLab === "SITE_TEST"))) && (
+                                                <div className="form-fields">
 
-                                                            <input
-                                                                type="file"
-                                                                accept="application/pdf"
-                                                                onChange={async (e) => {
-                                                                    const file = e.target.files[0];
+                                                    {/* Existing Test Report — visible to all users */}
+                                                {rfiData?.testReport && (
+                                                    <div className="test-report-existing">
 
-                                                                    if (!file) return;
+                                                        <label>Uploaded Test Report</label>
 
-                                                                    const result = await validatePdf(file);
+                                                        <div className="d-flex align-center gap-20">
+														{/* View */}
+														<button
+														    type="button"
+														    className="hover-blue-btn"
+														    onClick={() => {
+														        const fileUrl = `${API_BASE_URL}/api/validation/previewFiles?filepath=${encodeURIComponent(
+														            String(rfiData.testReport).trim()
+														        )}`;
 
-                                                                    if (!result.valid) {
-                                                                        alert(result.message);
-                                                                        e.target.value = "";
-                                                                        setTestReportFile(null);
-                                                                        return;
+														        window.open(fileUrl, "_blank", "noopener,noreferrer");
+														    }}
+														>
+														    View File
+														</button>
+
+                                                            {/* Download */}
+                                                            <button
+                                                                type="button"
+                                                                className="hover-blue-btn"
+                                                                onClick={async () => {
+                                                                    try {
+                                                                        const fileUrl =
+                                                                            `${API_BASE_URL}/api/validation/previewFiles?filepath=${encodeURIComponent(
+                                                                                String(rfiData.testReport).trim()
+                                                                            )}`;
+
+                                                                        const response = await fetch(fileUrl, {
+                                                                            credentials: "include"
+                                                                        });
+
+                                                                        if (!response.ok) {
+                                                                            throw new Error("Failed to download Test Report");
+                                                                        }
+
+                                                                        const blob = await response.blob();
+
+                                                                        const blobUrl =
+                                                                            URL.createObjectURL(blob);
+
+                                                                        const link =
+                                                                            document.createElement("a");
+
+                                                                        link.href = blobUrl;
+
+                                                                        link.download =
+                                                                            `Test_Report_${rfiData?.rfi_Id || "RFI"}.pdf`;
+
+                                                                        document.body.appendChild(link);
+
+                                                                        link.click();
+
+                                                                        document.body.removeChild(link);
+
+                                                                        URL.revokeObjectURL(blobUrl);
+
+                                                                    } catch (error) {
+                                                                        console.error(
+                                                                            "Test Report download error:",
+                                                                            error
+                                                                        );
+
+                                                                        alert("Unable to download Test Report.");
                                                                     }
-
-                                                                    setTestReportFile(file);
                                                                 }}
-                                                                disabled={!isContractor || getDisabled()}
-                                                            />
+                                                            >
+                                                                Download
+                                                            </button>
 
-                                                            {errors.testReportFile && (
-                                                                <p className="error-text">
-                                                                    {errors.testReportFile}
-                                                                </p>
-                                                            )}
-                                                        </>
-                                                    )}
-                                            </div>
+                                                        </div>
+                                                    </div>
+                                                )}
+
+											    {/* Upload Test Report — Contractor only */}
+											    {!contractorSubmitted &&
+											        isContractor &&
+											        (
+											            testInSiteOrLab === "LAB_TEST" ||
+											            testInSiteOrLab === "SITE_TEST"
+											        ) && (
+											            <div className="test-report-upload">
+
+											                <label>Upload Test Report Here</label>
+
+											                <input
+											                    type="file"
+											                    accept="application/pdf"
+											                    onChange={async (e) => {
+											                        const file = e.target.files[0];
+
+											                        if (!file) return;
+
+											                        const result = await validatePdf(file);
+
+											                        if (!result.valid) {
+											                            alert(result.message);
+											                            e.target.value = "";
+											                            setTestReportFile(null);
+											                            return;
+											                        }
+
+											                        setTestReportFile(file);
+											                    }}
+											                    disabled={!isContractor || getDisabled()}
+											                />
+
+											                {testReportFile && (
+											                    <p>
+											                        Selected file: {testReportFile.name}
+											                    </p>
+											                )}
+
+											                {errors.testReportFile && (
+											                    <p className="error-text">
+											                        {errors.testReportFile}
+											                    </p>
+											                )}
+
+											            </div>
+											        )}
+                                                    </div>
+                                            )}
 
                                             {isEngineer && (
                                                 <div className="form-fields">
@@ -10147,6 +10337,8 @@ export default function InspectionForm() {
                                             )}
 
                                         </div>
+										
+										</div>
 
                                         {(inspectionStatus === "Rejected" || inspectionStatus === "Returned_For_Rectification" || engineerRemarks) && (
                                             <div className="engineer-remarks">
@@ -10194,22 +10386,26 @@ export default function InspectionForm() {
                                         </button>
                                     )}
 
-                                    <button
-                                        className="btn btn-blue"
-                                        onClick={handleSaveDraft}
-                                        disabled={getDisabled() || isSaving}
-                                    >
-                                        {isSaving ? "Saving.." : "Save As Draft"}
-                                    </button>
+									{hasInspectionAccess && (
+									    <>
+									        <button
+									            className="btn btn-blue"
+									            onClick={handleSaveDraft}
+									            disabled={getDisabled() || isSaving}
+									        >
+									            {isSaving ? "Saving..." : "Save As Draft"}
+									        </button>
 
-                                    <button
-                                        type="button"
-                                        className="btn btn-green"
-                                        onClick={handleSubmitInspection}
-                                        disabled={getDisabled()}
-                                    >
-                                        {isSubmitting ? "Submitting.." : "Submit"}
-                                    </button>
+									        <button
+									            type="button"
+									            className="btn btn-green"
+									            onClick={handleSubmitInspection}
+									            disabled={getDisabled() || isSubmitting}
+									        >
+									            {isSubmitting ? "Submitting..." : "Submit"}
+									        </button>
+									    </>
+									)}
 
                                     <button
                                         type="button"
@@ -10288,6 +10484,7 @@ export default function InspectionForm() {
                                                 const updated = [...galleryImages];
                                                 updated[index] = file;
                                                 setGalleryImages(updated);
+                                                setSiteMediaType('image');
                                                 setSiteImage(img);
                                             }
                                         }
@@ -10329,8 +10526,8 @@ export default function InspectionForm() {
                                                         )}
 
                                                         <div className="step-icon">
-                                                            {s.status === "done" && "✓"}
-                                                            {s.status === "error" && "✕"}
+                                                            {s.status === "done" && "\u2713"}
+                                                            {s.status === "error" && "\u2715"}
                                                         </div>
 
                                                         <div className="step-text">
@@ -10446,7 +10643,7 @@ export default function InspectionForm() {
                                                     boxShadow: "0 4px 12px rgba(22,163,74,0.25)"
                                                 }}
                                             >
-                                                ✓
+                                                {"\u2713"}
                                             </div>
 
                                             <h3

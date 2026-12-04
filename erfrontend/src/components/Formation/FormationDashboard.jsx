@@ -1,12 +1,18 @@
 import React, { useMemo, useRef, useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { createPortal } from "react-dom";
+import BridgeViewer from "./BridgeViewer";
 import { useFormation } from "./hooks/useFormation";
 import { buildRows } from "./utils/formationRender";
 import { setBridgeSelection } from "./services/bridgeConfigStore";
-import { getSegmentDetail } from "./services/formationService";
+import { getSegmentDetail, getEarthworkPayments, openRfiDoc } from "./services/formationService";
 import "./styles/formation.css";
 
 const stCol = (p) => (p >= 0.999 ? "#1b8a3b" : p >= 0.9 ? "#4e8f2f" : p > 0 ? "#e08a1e" : "#5f6368");
+
+const _payThL = { textAlign: "left", padding: "8px 12px", fontWeight: 700, fontSize: 11.5, whiteSpace: "nowrap" };
+const _payThC = { textAlign: "center", padding: "8px 10px", fontWeight: 700, fontSize: 11.5, whiteSpace: "nowrap" };
+const _payTdL = { textAlign: "left", padding: "8px 12px", borderTop: "1px solid #e5eaf0", color: "#1f2937", whiteSpace: "nowrap" };
+const _payTdC = { textAlign: "center", padding: "8px 10px", borderTop: "1px solid #e5eaf0", color: "#1f2937", fontVariantNumeric: "tabular-nums" };
 
 const ZOOM_OPTIONS = [
   { value: 3000, label: "3 km / row" },
@@ -17,11 +23,12 @@ const ZOOM_OPTIONS = [
 
 export default function FormationDashboard({ projectId } = {}) {
   const { data, error, loading, reload } = useFormation(projectId);
-  const navigate = useNavigate();
   const rowsRef = useRef(null);
   const [section, setSection] = useState("__all__");
   const [mPerRow, setMPerRow] = useState(3000);
   const [pop, setPop] = useState(null); // right-click inspect popup: {x,y,from,to,kind,rows,loading}
+  const [show3d, setShow3d] = useState(false); // 3D opens as a full-screen overlay (covers the sidebar; instant Back)
+  const [pay, setPay] = useState(null); // earthwork payments summary table
 
   useEffect(() => {
     if (!pop) return;
@@ -32,6 +39,12 @@ export default function FormationDashboard({ projectId } = {}) {
     return () => { document.removeEventListener("pointerdown", close); window.removeEventListener("scroll", onScroll, true); };
   }, [pop]);
 
+  useEffect(() => {
+    let ok = true;
+    getEarthworkPayments(projectId).then((d) => ok && setPay(d)).catch(() => ok && setPay(null));
+    return () => { ok = false; };
+  }, [projectId]);
+
   async function handleRowsContextMenu(ev) {
     const t = ev.target.closest("[data-ew]");
     if (!t) return; // let the normal browser menu appear elsewhere
@@ -41,7 +54,7 @@ export default function FormationDashboard({ projectId } = {}) {
     const y = Math.min(ev.clientY + 4, window.innerHeight - 300);
     setPop({ x, y, from, to, kind, rows: null, loading: true });
     try {
-      const rows = await getSegmentDetail(from, to, kind);
+      const rows = await getSegmentDetail(from, to, kind, projectId);
       setPop((p) => (p && p.from === from && p.to === to && p.kind === kind ? { ...p, rows, loading: false } : p));
     } catch (e) {
       setPop((p) => (p ? { ...p, rows: [], loading: false, err: e.message } : p));
@@ -80,7 +93,7 @@ export default function FormationDashboard({ projectId } = {}) {
 
   const src = data.source || "PMIS";
   const title = /^SWR/.test(src)
-    ? "Godda-Mahagama Eastern Railway · Formation Alignment"
+    ? "South Western Railway · Formation Alignment"
     : /^WCR/.test(src)
     ? "West Central Railway · Formation Alignment"
     : "PMIS · Formation Alignment";
@@ -97,12 +110,12 @@ export default function FormationDashboard({ projectId } = {}) {
     setBridgeSelection({
       sel: { ...p.sel, project: data.project },
       cfg: p.cfg,
-      progress: p.rows && p.rows.length ? p.elements : null,
+      progress: p.elements && Object.keys(p.elements).length ? p.elements : null,
       progressRows: p.rows && p.rows.length ? p.rows : null,
-      returnTo: "/erpmis/formation",
+      returnTo: "/swrpmis/formation",
       info: p.info || {},
     });
-    navigate("/bridge-viewer");
+    setShow3d(true);   // open the 3D as a full-screen overlay instead of navigating away (instant Back, hides sidebar)
   }
 
   return (
@@ -216,6 +229,43 @@ export default function FormationDashboard({ projectId } = {}) {
         </defs>
       </svg>
 
+      {pay && pay.rows && pay.rows.length > 0 && (() => {
+        const ord = (m) => parseFloat(String(m).replace("%", "")) || 0;
+        const milestones = [...new Set(pay.rows.map((r) => r.milestone))].sort((a, b) => ord(a) - ord(b));
+        const byType = {};
+        pay.rows.forEach((r) => {
+          (byType[r.workType] || (byType[r.workType] = { unit: r.unit, cells: {} })).cells[r.milestone] = r.completed;
+        });
+        return (
+          <div style={{ margin: "0 0 16px", border: "1px solid #dbe2ea", borderRadius: 10, overflow: "hidden", overflowX: "auto" }}>
+            <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 12.5, minWidth: 720 }}>
+              <thead>
+                <tr style={{ background: "#13294b", color: "#fff" }}>
+                  <th rowSpan={2} style={_payThL}>Work Type</th>
+                  <th rowSpan={2} style={_payThL}>Unit</th>
+                  <th colSpan={milestones.length} style={{ ..._payThC, borderLeft: "1px solid #2b457a" }}>Progress (Cumulative %)</th>
+                </tr>
+                <tr style={{ background: "#1d3a6b", color: "#fff" }}>
+                  {milestones.map((m) => (<th key={m} style={_payThC}>{m}</th>))}
+                </tr>
+              </thead>
+              <tbody>
+                {Object.keys(byType).map((t) => (
+                  <tr key={t}>
+                    <td style={{ ..._payTdL, fontWeight: 700 }}>
+                      <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 2, background: t === "Earthwork" ? "#4e8f2f" : "#8d99ae", marginRight: 7, verticalAlign: "middle" }} />
+                      {t}
+                    </td>
+                    <td style={_payTdL}>{byType[t].unit || "Km"}</td>
+                    {milestones.map((m) => (<td key={m} style={_payTdC}>{byType[t].cells[m] != null ? byType[t].cells[m] : "\u2014"}</td>))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      })()}
+
       <div className="rows" ref={rowsRef} onClick={handleRowsClick} onContextMenu={handleRowsContextMenu}>
         {built.rows.map((svg, i) => (
           <div className="row" key={i} dangerouslySetInnerHTML={{ __html: svg }} />
@@ -223,7 +273,7 @@ export default function FormationDashboard({ projectId } = {}) {
       </div>
 
       {pop && (
-        <div id="ewpop" style={{ position: "fixed", left: pop.x, top: pop.y, zIndex: 50 }}>
+        <div id="ewpop" style={{ position: "fixed", left: pop.x, top: pop.y, zIndex: 10000 }}>
           <div className="ewpop-h">
             <span>
               CH {(pop.from / 1000).toFixed(3)} – {(pop.to / 1000).toFixed(3)} · {pop.kind}
@@ -240,7 +290,7 @@ export default function FormationDashboard({ projectId } = {}) {
             ) : (
               <table>
                 <thead>
-                  <tr><th>Layer / activity</th><th>Unit</th><th>Qty</th><th>%</th><th>RFI</th><th>Inspected</th></tr>
+                  <tr><th>Layer / activity</th><th>Unit</th><th>Qty</th><th>%</th><th>RFI</th><th>Inspected</th><th>Open</th></tr>
                 </thead>
                 <tbody>
                   {pop.rows.map((r, i) => (
@@ -251,6 +301,7 @@ export default function FormationDashboard({ projectId } = {}) {
                       <td><span className="pill" style={{ background: stCol(r.pct || 0), color: "#fff" }}>{Math.round((r.pct || 0) * 100)}</span></td>
                       <td className="rfi">{r.rfi || "—"}</td>
                       <td>{r.inspected || "—"}</td>
+                      <td>{r.rfi ? (<span onClick={() => openRfiDoc(r.rfi)} title="Open RFI PDF in a new tab" style={{ color: "#1d4ed8", fontWeight: 700, textDecoration: "underline", cursor: "pointer" }}>Open</span>) : "—"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -258,6 +309,15 @@ export default function FormationDashboard({ projectId } = {}) {
             )}
           </div>
         </div>
+      )}
+
+      {/* 3D model as a full-screen overlay on TOP of everything (covers the blue sidebar); the strip
+          chart stays mounted underneath so "← Back" (onBack) closes instantly — no reload. */}
+      {show3d && createPortal(
+        <div style={{ position: "fixed", inset: 0, zIndex: 2147483647, background: "#0b1320" }}>
+          <BridgeViewer onBack={() => setShow3d(false)} />
+        </div>,
+        document.body   // portal to <body> so it escapes the sidebar's backdrop-filter / Layout stacking context
       )}
     </div>
   );

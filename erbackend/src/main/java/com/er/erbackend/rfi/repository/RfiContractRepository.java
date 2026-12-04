@@ -163,6 +163,84 @@ public interface RfiContractRepository extends JpaRepository<Contract, String> {
 							select distinct contract_id_fk from contract_executive where executive_user_id_fk = :userId;
 				""", nativeQuery = true)
 		Optional<List<String>> getAssignedContractsForEngineerAuth(@Param("userId") String UserId);
+		
+		
+	
+
+			@Query(value = """
+			    SELECT DISTINCT
+			        CAST(p.project_id AS VARCHAR) AS project_id,
+			        p.project_name AS project_name
+			    FROM project p
+			    WHERE EXISTS (
+			        SELECT 1
+			        FROM contract c
+			        WHERE c.project_id_fk = p.project_id
+			          AND (
+			              :isAdmin = TRUE
+			              OR :viewOnly = TRUE
+			              OR EXISTS (
+			                  SELECT 1
+			                  FROM contract_executive ce
+			                  WHERE ce.contract_id_fk = c.contract_id
+			                    AND ce.executive_user_id_fk = :userId
+			              )
+			          )
+			          AND (
+			              :category <> 'WORK'
+			              OR EXISTS (
+			                  SELECT 1
+			                  FROM p6_activities a
+			                  WHERE a.contract_id_fk = c.contract_id
+			              )
+			          )
+			    )
+			    ORDER BY p.project_name
+			    """, nativeQuery = true)
+			List<Object[]> findFilteredProjects(
+			        @Param("userId") String userId,
+			        @Param("category") String category,
+			        @Param("isAdmin") boolean isAdmin,
+			        @Param("viewOnly") boolean viewOnly
+			);
+			
+			
+			
+			
+			@Query(value = """
+				    SELECT DISTINCT
+				        CAST(c.contract_id AS VARCHAR) AS contract_id,
+				        c.contract_short_name AS contract_name
+				    FROM contract c
+				    WHERE
+				        c.project_id_fk = :projectId
+				        AND (
+				            :isAdmin = TRUE
+				            OR :viewOnly = TRUE
+				            OR EXISTS (
+				                SELECT 1
+				                FROM contract_executive ce
+				                WHERE ce.contract_id_fk = c.contract_id
+				                  AND ce.executive_user_id_fk = :userId
+				            )
+				        )
+				        AND (
+				            :category <> 'WORK'
+				            OR EXISTS (
+				                SELECT 1
+				                FROM p6_activities a
+				                WHERE a.contract_id_fk = c.contract_id
+				            )
+				        )
+				    ORDER BY c.contract_short_name
+				    """, nativeQuery = true)
+				List<Object[]> findFilteredContracts(
+				        @Param("userId") String userId,
+				        @Param("category") String category,
+				        @Param("isAdmin") boolean isAdmin,
+				        @Param("viewOnly") boolean viewOnly,
+				        @Param("projectId") String projectId
+				);
 
 
 

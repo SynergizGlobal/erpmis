@@ -90,7 +90,7 @@ export default function BridgeList() {
       cfg: config,
       progress: null, 
       progressRows: null,
-      returnTo: "/erpmis/bridges",
+      returnTo: "/swrpmis/bridges",
     });
     navigate("/bridge-viewer");
   }
@@ -99,8 +99,8 @@ export default function BridgeList() {
     <div className="bridges-page">
       <header>
         <div>
-          <h1>Godda-Mahagama Eastern Railway · Bridges</h1>
-          <div className="sub">Live from ER PMIS · element progress</div>
+          <h1>South Western Railway · Bridges</h1>
+          <div className="sub">Live from SWR PMIS · element progress</div>
         </div>
         <div className="spacer" />
         <input

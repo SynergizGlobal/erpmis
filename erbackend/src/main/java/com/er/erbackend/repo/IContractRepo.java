@@ -107,6 +107,9 @@ public interface IContractRepo {
 		Optional<Contract> findByContractShortName(String contractShortName);
 
 		Optional<String> findContractorShortCodeByContractId(String contractId);
+
+		Optional<String> findContractorShortCodeByUserAndContract(String senderUserId,
+				String senderContractId);
 		
 		
 	    }

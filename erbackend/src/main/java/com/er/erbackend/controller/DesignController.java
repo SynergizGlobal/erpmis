@@ -6,7 +6,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Writer;
-import java.text.DateFormat;
+	import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
@@ -901,8 +901,11 @@ public class DesignController {
 	@PostMapping(value = "/update-design")
 	public ResponseEntity<String> updateDesign(@ModelAttribute Design obj, HttpSession session) {
 	    try {
-	        User uObj = (User) session.getAttribute("user");
-	        obj.setCreated_by_user_id_fk(uObj.getUserId());
+	    	User uObj = (User) session.getAttribute("user");
+	    	if (uObj == null) {
+	    	    return ResponseEntity.status(401).body("Session expired. Please log in again.");
+	    	}
+	    	obj.setCreated_by_user_id_fk(uObj.getUserId());
 	        obj.setUser_id(uObj.getUserId());
 	        obj.setUser_name(uObj.getUserName());
 	        obj.setDesignation(uObj.getDesignation());
@@ -984,7 +987,7 @@ public class DesignController {
 
 	            // ===== SHEET 1: Design =====
 	            XSSFRow headingRow = sheet.createRow(0);
-	            String headerString = "erpmisDrawingno.,Project,Contract,Approving Railway,Structure Type,Structure,"
+	            String headerString = "SWRPMISDrawingno.,Project,Contract,Approving Railway,Structure Type,Structure,"
 	                    + "Component,Prepared By,Consultant,Proof Consultant,3PVC,Drawing Type,Approval Authority,Required Date,"
 	                    + "GFC Release Date,Drawing Title,Agency Drawing No,SWR Drawing No,Divisional Drawing No,"
 	                    + "HQ Drawing No,Remarks";
@@ -1693,17 +1696,31 @@ public class DesignController {
 	        String msg = result.get("inserted") + " new design(s) added, " +
 	                     result.get("updated") + " design(s) updated, " +
 	                     result.get("statusRows") + " status row(s) saved.";
+
+	        // ONE log row per uploaded file, no matter how many designs it contained
+	        try {
+	            Design logObj = new Design();
+	            logObj.setStatus("Success");
+	            logObj.setRemarks(msg.length() > 100 ? msg.substring(0, 100) : msg);
+	            logObj.setUploaded_by_user_id_fk(userId);
+	            logObj.setDesignFile(designFile);
+	            designService.saveDesignDataUploadFile(logObj);
+	        } catch (Exception logEx) {
+	            logEx.printStackTrace();
+	        }
+
 	        return ResponseEntity.ok(Map.of("success", msg));
 	    } catch (Exception e) {
 	        e.printStackTrace();
 	        logger.error("uploadDesigns : " + e.getMessage());
 
 	        try {
+	            String failMsg = "Something went wrong: " + e.getMessage();
 	            Design logObj = new Design();
 	            logObj.setStatus("Failed");
-	            logObj.setRemarks("Something went wrong: " + e.getMessage());
+	            logObj.setRemarks(failMsg.length() > 100 ? failMsg.substring(0, 100) : failMsg);
 	            logObj.setUploaded_by_user_id_fk(userId);
-	            logObj.setUploaded_file(designFile.getOriginalFilename());
+	            logObj.setDesignFile(designFile);
 	            designService.saveDesignDataUploadFile(logObj);
 	        } catch (Exception logEx) {
 	            logEx.printStackTrace();

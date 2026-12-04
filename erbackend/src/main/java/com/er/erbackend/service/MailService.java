@@ -12,6 +12,7 @@ import com.er.erbackend.DTO.InboxMailDTO;
 import com.er.erbackend.DTO.MailActionRequest;
 import com.er.erbackend.DTO.MailActionResponse;
 import com.er.erbackend.DTO.MailDetailsDTO;
+import com.er.erbackend.DTO.MailThreadMessageDTO;
 import com.er.erbackend.DTO.SendMailRequest;
 import com.er.erbackend.DTO.SentMailDTO;
 import com.er.erbackend.DTO.StarredMailDTO;
@@ -40,6 +41,8 @@ public interface MailService {
 //	List<?> getInbox(String loggedInUserId);
 
 	void markAsRead(Long mailId, String userId);
+
+	void markAsUnread(Long mailId, String userId);
 
 //	void sendDirectMail(DirectSendMailRequest request, String loggedInUserId);
 
@@ -74,9 +77,9 @@ public interface MailService {
 
 	List<InboxMailDTO> getMailsByLabel(String labelName, String userId);
 
-	Resource getAttachment(Long attachmentId);
+	Resource getAttachment(Long attachmentId, String userId);
 
-	List<Mail> getThreadMessages(Long mailId);
+	List<MailThreadMessageDTO> getThreadMessages(Long mailId);
 
 //	String generateReferenceId(String contractShortName, String senderUserId);
 
@@ -88,7 +91,23 @@ public interface MailService {
 //	String generateReferenceId(String contractShortName, String senderUserId, String fromContractId,
 //			String toContractId);
 
-	String generateReferenceId(String contractShortName, String senderUserId);
+//	String generateReferenceId(String contractShortName, String senderUserId);
+
+	String generateReferenceId(String contractShortName, String contractId, String senderUserId, String recipientUserId);
+
+	MailActionResponse reply(
+			Long mailId,
+			MailActionRequest request,
+			String loggedInUserId,
+			List<MultipartFile> files) throws Exception;
+
+	MailActionResponse replyAll(
+			Long mailId,
+			MailActionRequest request,
+			String loggedInUserId,
+			List<MultipartFile> files) throws Exception;
+
+	Object getUserAndOrganizationDisplayName(String userId);
 
 	/**
 	 * Format: ContractId/FromContractorCode/ToContractorCode/00001

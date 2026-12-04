@@ -99,6 +99,9 @@ public class MailAttachment {
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
+    
+    @Column(name = "thread_message_id_fk")
+    private Long threadMessageId;
 
     @Column(name = "linked_document_id", length = 100)
     private Long linkedDocumentId;

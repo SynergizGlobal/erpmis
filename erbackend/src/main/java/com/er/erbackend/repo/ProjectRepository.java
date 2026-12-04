@@ -418,20 +418,12 @@ public class ProjectRepository implements IProjectRepository {
 					+ "\r\n"
 					+ "ORDER BY sr.project_id, sr.structure_type";	 */   
 			
-			String projectsQry ="select * from VW_Home_Page_Project_Summary ORDER BY \r\n"
-					+ "  CASE \r\n"
-					+ "    WHEN structure_type = 'Earth Filling' THEN 1\r\n"
-					+ "    WHEN structure_type = 'Earth Cutting' THEN 2\r\n"
-					+ "    WHEN structure_type = 'Rock Cutting' THEN 3\r\n"
-					+ "    WHEN structure_type = 'Blanketing' THEN 4\r\n"
-					+ "    WHEN structure_type = 'Important Bridge' THEN 5\r\n"
-					+ "    WHEN structure_type = 'Major Bridge' THEN 6\r\n"
-					+ "    WHEN structure_type = 'Minor Bridge' THEN 7\r\n"
-					+ "    WHEN structure_type = 'ROB' THEN 8\r\n"
-					+ "    WHEN structure_type = 'RUB' THEN 9\r\n"
-					+ "    WHEN structure_type = 'Track Work' THEN 10\r\n"
-					+ "    ELSE 99\r\n"
-					+ "  END ";
+			String projectsQry =
+				      "SELECT v.*, st.display_order AS structure_order "
+				    + "FROM VW_Home_Page_Project_Summary v "
+				    + "LEFT JOIN structure_type st "
+				    + "       ON LOWER(TRIM(st.structure_type)) = LOWER(TRIM(v.structure_type)) "
+				    + "ORDER BY COALESCE(st.display_order, 999), v.structure_type";
 			
 			objsList = jdbcTemplate.query(projectsQry, new BeanPropertyRowMapper<>(Project.class));
 

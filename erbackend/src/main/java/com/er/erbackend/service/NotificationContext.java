@@ -2,7 +2,6 @@ package com.er.erbackend.service;
 
 import lombok.*;
 
-/** Shared context so notification emails can show real Test/Material/Project/Contract details, not just the bare code. */
 @Getter
 @Setter
 @NoArgsConstructor

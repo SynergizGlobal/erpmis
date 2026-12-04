@@ -11,11 +11,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/**
- * Admin CRUD for the per-contract "Quality Test Applicability" override
- * (spec Slide 66) — a contract-specific frequency override layered on top
- * of the generic Quality Test Master.
- */
 @RestController
 @RequestMapping("/api/quality/test-applicability-admin")
 @RequiredArgsConstructor

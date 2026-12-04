@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.er.erbackend.DTO.ChangePasswordRequest;
 
 import com.er.erbackend.DTO.ForgotPasswordRequest;
 import com.er.erbackend.DTO.NewPasswordRequest;
@@ -54,6 +55,23 @@ public class ForgotPasswordController {
 
 	        ForgetApiResp response = forgotPasswordService.updatePassword(
 	                request.getEmailId(),
+	                request.getNewPassword(),
+	                request.getConfirmPassword()
+	        );
+
+	        if (!response.isSuccess()) {
+	            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+	        }
+
+	        return ResponseEntity.ok(response);
+	    }
+	    
+	    @PostMapping("/change-password")
+	    public ResponseEntity<ForgetApiResp> changePassword(@RequestBody ChangePasswordRequest request) {
+
+	        ForgetApiResp response = forgotPasswordService.changePassword(
+	                request.getEmailId(),
+	                request.getOldPassword(),
 	                request.getNewPassword(),
 	                request.getConfirmPassword()
 	        );

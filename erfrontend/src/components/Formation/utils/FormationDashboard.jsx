@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import BridgeViewer from "./BridgeViewer";
 import { useFormation } from "./hooks/useFormation";
 import { buildRows } from "./utils/formationRender";
@@ -21,7 +22,7 @@ export default function FormationDashboard({ projectId } = {}) {
   const [section, setSection] = useState("__all__");
   const [mPerRow, setMPerRow] = useState(3000);
   const [pop, setPop] = useState(null); // right-click inspect popup: {x,y,from,to,kind,rows,loading}
-  const [show3d, setShow3d] = useState(false); // 3D opens as an on-page overlay (keeps the PMIS tab chrome around this page)
+  const [show3d, setShow3d] = useState(false); // 3D opens as a full-screen overlay (covers the sidebar; instant Back)
 
   useEffect(() => {
     if (!pop) return;
@@ -80,7 +81,7 @@ export default function FormationDashboard({ projectId } = {}) {
 
   const src = data.source || "PMIS";
   const title = /^SWR/.test(src)
-    ? "Godda-Mahagama Eastern Railway · Formation Alignment"
+    ? "South Western Railway · Formation Alignment"
     : /^WCR/.test(src)
     ? "West Central Railway · Formation Alignment"
     : "PMIS · Formation Alignment";
@@ -99,10 +100,10 @@ export default function FormationDashboard({ projectId } = {}) {
       cfg: p.cfg,
       progress: p.rows && p.rows.length ? p.elements : null,
       progressRows: p.rows && p.rows.length ? p.rows : null,
-      returnTo: "/erpmis/formation",
+      returnTo: "/swrpmis/formation",
       info: p.info || {},
     });
-    setShow3d(true);   // open the 3D overlay in-page instead of navigating away (so PMIS's tabs stay)
+    setShow3d(true);   // open the 3D as a full-screen overlay instead of navigating away (instant Back, hides sidebar)
   }
 
   return (
@@ -181,7 +182,7 @@ export default function FormationDashboard({ projectId } = {}) {
               ))}
             </select>
           </label>
-          <button className="reload-btn" onClick={() => reload(true)} title="Re-query the live database now (normal loads use a fast cache)">
+          <button className="reload-btn" onClick={reload} title="Re-query the database">
             ⟳ Reload
           </button>
         </div>
@@ -260,12 +261,13 @@ export default function FormationDashboard({ projectId } = {}) {
         </div>
       )}
 
-      {/* 3D model as an ON-PAGE overlay: the dashboard never unmounts, so any PMIS tab chrome
-          wrapped around this page stays put. "← Back" (onBack) just closes the overlay. */}
-      {show3d && (
-        <div className="model3d-overlay" style={{ position: "fixed", inset: 0, zIndex: 1000, background: "#0b1320" }}>
+      {/* 3D model as a full-screen overlay on TOP of everything (covers the blue sidebar); the strip
+          chart stays mounted underneath so "← Back" (onBack) closes instantly — no reload. */}
+      {show3d && createPortal(
+        <div style={{ position: "fixed", inset: 0, zIndex: 2147483647, background: "#0b1320" }}>
           <BridgeViewer onBack={() => setShow3d(false)} />
-        </div>
+        </div>,
+        document.body   // portal to <body> so it escapes the sidebar's backdrop-filter / Layout stacking context
       )}
     </div>
   );

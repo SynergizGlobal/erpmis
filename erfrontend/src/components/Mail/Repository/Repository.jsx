@@ -36,6 +36,9 @@ export default function Repository() {
 
   const [currentFolder, setCurrentFolder] = useState(null);
 
+  const [mailAttachments, setMailAttachments] = useState([]);
+  const [mailDirection, setMailDirection] = useState(null);
+
   const [breadcrumbs, setBreadcrumbs] = useState([
     {
       id: null,
@@ -92,87 +95,299 @@ export default function Repository() {
 
     try {
 
-      const url = folderId
+      const url = folderId !== null && folderId !== undefined
         ? `${API_BASE_URL}/api/documents/repository/folder/${folderId}`
         : `${API_BASE_URL}/api/documents/repository`;
 
-      const response = await fetch(url);
+      const response = await fetch(url, {
+          method: "GET",
+          credentials: "include",
+          headers: {
+            Accept: "application/json",
+          },
+        });
 
       if (!response.ok) {
-        throw new Error("Unable to load repository");
+        const message = await response.text();
+        throw new Error(message || "Unable to load repository");
       }
 
       const data = await response.json();
+      const repositoryItems = Array.isArray(data) ? data : [];
 
-      setItems(
-        Array.isArray(data)
-          ? data
-          : []
-      );
-
+      if (folderId === null || folderId === undefined) {
+        setItems([
+          {
+            id: "mail-incoming",
+            documentName: "Incoming Attachments",
+            isFolder: true,
+            virtualType: "mail-direction",
+            direction: "incoming",
+          },
+          {
+            id: "mail-outgoing",
+            documentName: "Outgoing Attachments",
+            isFolder: true,
+            virtualType: "mail-direction",
+            direction: "outgoing",
+          },
+          ...repositoryItems,
+        ]);
+      } else {
+        setItems(repositoryItems);
+      }
     } catch (error) {
+      console.error("Repository loading failed:", error);
 
-      console.error(error);
+      if (folderId === null || folderId === undefined) {
+        setItems([
+          {
+            id: "mail-incoming",
+            documentName: "Incoming Attachments",
+            isFolder: true,
+            virtualType: "mail-direction",
+            direction: "incoming",
+          },
+          {
+            id: "mail-outgoing",
+            documentName: "Outgoing Attachments",
+            isFolder: true,
+            virtualType: "mail-direction",
+            direction: "outgoing",
+          },
+        ]);
+      } else {
+        setItems([]);
+        alert(error.message || "Unable to load repository");
+      }
+    } finally {
+        setLoading(false);
+      }
+  };
 
-      alert(
-        error.message ||
-        "Unable to load repository"
+  
+const getMailDate = (createdAt) => {
+  if (!createdAt) return "unknown-date";
+
+  // Java LocalDateTime may be serialized as an array:
+  // [2026, 10, 26, 19, 8, 18, 232832000]
+  if (Array.isArray(createdAt)) {
+    const [year, month, day] = createdAt;
+
+    return [
+      String(year),
+      String(month).padStart(2, "0"),
+      String(day).padStart(2, "0"),
+    ].join("-");
+  }
+
+  // ISO timestamp: 2026-10-26T19:08:18.232832
+  const match = String(createdAt).match(/^(\d{4})-(\d{2})-(\d{2})/);
+
+  return match ? `${match[1]}-${match[2]}-${match[3]}` : "unknown-date";
+};
+
+const getMailFolderName = (referenceId, date) =>
+  `${referenceId}_${date}`;
+
+
+  
+const loadMailAttachments = async (direction) => {
+    setLoading(true);
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/documents/repository/mail/${direction}`,
+        {
+          method: "GET",
+          credentials: "include",
+          headers: {
+            Accept: "application/json",
+          },
+        }
       );
 
+      if (!response.ok) {
+        const message = await response.text();
+        throw new Error(message || `Unable to load ${direction} attachments`);
+      }
+
+      const data = await response.json();
+      const attachments = Array.isArray(data) ? data : [];
+
+      setMailAttachments(attachments);
+      setMailDirection(direction);
+
+      // Group attachments by mail ID and date.
+      const groups = new Map();
+
+      attachments.forEach((attachment) => {
+        const date = getMailDate(attachment.createdAt);
+
+        const key = `${attachment.mailId}_${date}`;
+
+        const referenceId =
+            attachment.referenceId?.trim() || `Mail-${attachment.mailId}`;
+
+        if (!groups.has(key)) {
+          groups.set(key, {
+            id: `mail-group-${direction}-${key}`,
+            documentName: getMailFolderName(referenceId, date),
+            fileName: null,
+            filePath: null,
+            isFolder: true,
+            parentId: null,
+            category: "Mail Attachments",
+            virtualType: "mail-group",
+            mailId: attachment.mailId,
+            referenceId,
+            mailDate: date,
+            direction,
+          });
+        }
+      });
+
+      setItems(Array.from(groups.values()));
+    } catch (error) {
+      console.error(`Unable to load ${direction} attachments:`, error);
+      alert(error.message || "Unable to load mail attachments");
     } finally {
-
       setLoading(false);
-
     }
   };
+
 
   // ============================================================
   // OPEN FOLDER
   // ============================================================
 
-  const openFolder = async (folder) => {
+  
+const openFolder = async (folder) => {
+  if (!folder.isFolder) return;
 
-    if (!folder.isFolder) {
+  setActiveMenu(null);
+
+  // Open the user-specific incoming/outgoing attachment list.
+  
+    if (folder.virtualType === "mail-direction") {
+      const direction = folder.direction;
+
+      await loadMailAttachments(direction);
+      setCurrentFolder(folder.id);
+
+      setBreadcrumbs((prev) => [
+        ...prev,
+        {
+          id: folder.id,
+          name: folder.documentName,
+          virtualType: "mail-direction",
+          direction,
+        },
+      ]);
+
+      setSearch("");
       return;
     }
 
-    setActiveMenu(null);
 
-    await loadItems(folder.id);
+    if (folder.virtualType === "mail-group") {
+      const attachments = mailAttachments.filter((attachment) => {
+        return (
+          String(attachment.mailId) === String(folder.mailId) &&
+          getMailDate(attachment.createdAt) === folder.mailDate
+        );
+      });
 
-    setCurrentFolder(folder.id);
+      setItems(
+        attachments.map((attachment) => ({
+          id: attachment.id,
+          documentName: attachment.fileName || `Attachment ${attachment.id}`,
+          fileName: attachment.fileName,
+          fileSize: attachment.fileSize,
+          mimeType: attachment.fileType,
+          isFolder: false,
+          category: "Mail Attachments",
+          virtualType: "mail-attachment",
+          mailId: attachment.mailId,
+          direction: folder.direction,
+        }))
+      );
 
-    setBreadcrumbs(prev => [
-      ...prev,
-      {
-        id: folder.id,
-        name: folder.documentName,
-      },
-    ]);
-  };
+      setCurrentFolder(folder.id);
+
+      setBreadcrumbs((prev) => [
+        ...prev,
+        {
+          id: folder.id,
+          name: folder.documentName,
+          virtualType: "mail-group",
+          mailId: folder.mailId,
+          mailDate: folder.mailDate,
+          direction: folder.direction,
+        },
+      ]);
+
+      return;
+    }
+
+  // Preserve existing behavior for ordinary repository folders.
+  await loadItems(folder.id);
+  setCurrentFolder(folder.id);
+
+  setBreadcrumbs((prev) => [
+    ...prev,
+    {
+      id: folder.id,
+      name: folder.documentName,
+    },
+  ]);
+};
+
 
   // ============================================================
   // BREADCRUMB NAVIGATION
   // ============================================================
 
-  const navigateBreadcrumb = async (index) => {
+  
+const navigateBreadcrumb = async (index) => {
+  const target = breadcrumbs[index];
 
-    const target =
-      breadcrumbs[index];
+  setActiveMenu(null);
 
-    setActiveMenu(null);
+  if (target.virtualType === "mail-direction") {
+    await loadMailAttachments(target.direction);
+  } else if (target.virtualType === "mail-group") {
+    const attachments = mailAttachments.filter((attachment) => {
+    const date = getMailDate(attachment.createdAt);
 
-    await loadItems(target.id);
+      return (
+        String(attachment.mailId) === String(target.mailId) &&
+        date === target.mailDate
+      );
+    });
 
-    setCurrentFolder(target.id);
-
-    setBreadcrumbs(
-      breadcrumbs.slice(
-        0,
-        index + 1
-      )
+    setItems(
+      attachments.map((attachment) => ({
+        id: attachment.id,
+        documentName: attachment.fileName,
+        fileName: attachment.fileName,
+        fileSize: attachment.fileSize,
+        mimeType: attachment.fileType,
+        isFolder: false,
+        category: "Mail Attachments",
+        virtualType: "mail-attachment",
+        mailId: attachment.mailId,
+        direction: target.direction,
+      }))
     );
-  };
+  } else {
+    await loadItems(target.id);
+  }
+
+  setCurrentFolder(target.id);
+  setBreadcrumbs(breadcrumbs.slice(0, index + 1));
+};
+
 
   // ============================================================
   // CREATE FOLDER
@@ -271,87 +486,90 @@ export default function Repository() {
   // UPLOAD FILE
   // ============================================================
 
+  
   const handleFileUpload = async (event) => {
+      const files = Array.from(event.target.files || []);
 
-    const files =
-      Array.from(
-        event.target.files || []
-      );
-
-    if (!files.length) {
-      return;
-    }
-
-    setUploading(true);
-
-    try {
-
-      for (const file of files) {
-
-        const formData =
-          new FormData();
-
-        formData.append(
-          "file",
-          file
-        );
-
-        if (currentFolder !== null) {
-
-          formData.append(
-            "parentId",
-            currentFolder
-          );
-        }
-
-        const response =
-          await fetch(
-            `${API_BASE_URL}/api/documents/repository/upload`,
-            {
-              method: "POST",
-              credentials: "include",
-              body: formData,
-            }
-          );
-
-        const text =
-          await response.text();
-
-        if (!response.ok) {
-
-          throw new Error(
-            text ||
-            `Unable to upload ${file.name}`
-          );
-        }
-
-        const uploaded =
-          JSON.parse(text);
-
-        setItems(prev => [
-          uploaded,
-          ...prev,
-        ]);
+      if (!files.length) {
+          return;
       }
 
-    } catch (error) {
+      // Preserve the destination before starting the upload.
+      const destinationFolderId = currentFolder;
 
-      console.error(error);
+      setUploading(true);
 
-      alert(
-        error.message ||
-        "Unable to upload file"
-      );
+      try {
+          for (const file of files) {
+              const formData = new FormData();
 
-    } finally {
+              formData.append("file", file);
 
-      setUploading(false);
+              if (
+                  destinationFolderId !== null &&
+                  destinationFolderId !== undefined
+              ) {
+                  formData.append(
+                      "parentId",
+                      destinationFolderId
+                  );
+              }
 
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
+              const response = await fetch(
+                  `${API_BASE_URL}/api/documents/repository/upload`,
+                  {
+                      method: "POST",
+                      credentials: "include",
+                      body: formData,
+                  }
+              );
+
+              const responseText = await response.text();
+
+              if (!response.ok) {
+                  throw new Error(
+                      responseText ||
+                      `Unable to upload ${file.name}`
+                  );
+              }
+
+              console.log(
+                  `Uploaded successfully: ${file.name}`,
+                  responseText
+              );
+          }
+
+          // Reload actual data from the backend.
+          await loadItems(destinationFolderId);
+
+          alert("Files uploaded successfully.");
+
+      } catch (error) {
+          console.error("File upload failed:", error);
+
+          alert(
+              error.message || "Unable to upload files"
+          );
+
+          // Refresh even after a partial upload failure.
+          try {
+              await loadItems(destinationFolderId);
+          } catch (refreshError) {
+              console.error(
+                  "Unable to refresh repository:",
+                  refreshError
+              );
+          }
+
+      } finally {
+          setUploading(false);
+
+          if (fileInputRef.current) {
+              fileInputRef.current.value = "";
+          }
       }
-    }
   };
+
 
   // ============================================================
   // DOWNLOAD
@@ -367,13 +585,15 @@ export default function Repository() {
 
     try {
 
-      const response =
-        await fetch(
-          `${API_BASE_URL}/api/documents/repository/${item.id}/download`,
-          {
-            credentials: "include",
-          }
-        );
+      const downloadUrl =
+        item.virtualType === "mail-attachment"
+          ? `${API_BASE_URL}/api/mail/attachment/${item.id}/download`
+          : `${API_BASE_URL}/api/documents/repository/${item.id}/download`;
+
+      const response = await fetch(downloadUrl, {
+        method: "GET",
+        credentials: "include",
+      });
 
       if (!response.ok) {
 
@@ -386,22 +606,15 @@ export default function Repository() {
         );
       }
 
-      const blob =
-        await response.blob();
+      const blob = await response.blob();
 
-      const url =
-        window.URL.createObjectURL(
-          blob
-        );
+      const link = document.createElement("a");
 
-      const link =
-        document.createElement("a");
+      const url = window.URL.createObjectURL(blob);
 
       link.href = url;
 
-      link.download =
-        item.fileName ||
-        item.documentName;
+      link.download = item.fileName || item.documentName;
 
       document.body.appendChild(link);
 
@@ -533,6 +746,13 @@ export default function Repository() {
   const handleDelete = async () => {
 
     if (!deleteItem) {
+      return;
+    }
+    if (
+      deleteItem.virtualType === "mail-group" ||
+      deleteItem.virtualType === "mail-attachment"
+    ) {
+      alert("Mail attachment folders cannot be deleted from this view.");
       return;
     }
 
@@ -1192,7 +1412,8 @@ export default function Repository() {
 
                       )}
 
-
+                  {item.virtualType !== "mail-attachment" && (
+                    <>
                       <button
                         type="button"
                         onClick={() =>
@@ -1226,7 +1447,8 @@ export default function Repository() {
                         Delete
 
                       </button>
-
+                    </>
+                  )}
                     </div>
 
                   )}

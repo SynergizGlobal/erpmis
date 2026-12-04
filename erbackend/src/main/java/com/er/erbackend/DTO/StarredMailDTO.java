@@ -43,11 +43,17 @@ public class StarredMailDTO {
 
     private MailAction mailAction;
 
-    private List<String> to;
+    private List<String> toUserIds;
+    private List<String> ccUserIds;
+    private List<String> bccUserIds;
+    
+    private String senderName;
 
-    private List<String> cc;
 
-    private List<String> bcc;
+    private List<String> toUserNames;
+    private List<String> ccUserNames;
+    private List<String> bccUserNames;
+
 
     private List<String> tags;
 
@@ -57,5 +63,7 @@ public class StarredMailDTO {
 
     private List<Long> linkedDocumentIds;
     private Long threadId;
+    private String correspondenceLetterNo;
+
  
 }

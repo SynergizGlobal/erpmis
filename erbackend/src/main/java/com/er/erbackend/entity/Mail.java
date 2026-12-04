@@ -95,6 +95,14 @@ public class Mail {
     
     @Column(name = "contract_short_name", length = 100)
     private String contractShortName;
+    @Column(name = "project_id_fk", length = 15)
+    private String projectId;
+    
+    @Column(name = "contract_id_fk", length = 50)
+    private String contractId;
+    
+    
+    
 
     @Enumerated(EnumType.STRING)
     @Column(name = "mail_action", length = 20)
@@ -123,4 +131,5 @@ public class Mail {
     	)
     	private List<MailLinkedDocument> linkedDocuments =
     	        new ArrayList<>();
+	
 }

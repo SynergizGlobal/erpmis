@@ -1,15 +1,24 @@
 import { useEffect, useState, useCallback } from "react";
 import { getFormationData } from "../services/formationService";
 
-export function useFormation() {
+export function useFormation(projectId) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const reload = useCallback((force = false) => {
+  const reload = useCallback(() => {
+    // Don't fire until the caller has resolved a project. On first render
+    // projectId is null (ExecutionStripChart derives it from the URL in an
+    // effect); without this guard we'd fire a wasted no-param /api/p02 that
+    // cold-queries the default project on every mount and piles onto the
+    // shared DB alongside the real request.
+    if (!projectId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
-    getFormationData(undefined, force === true)   // force=true → ?refresh=1, re-query the live DB past the cache
+    getFormationData(projectId)
       .then((d) => setData(d))
       .catch((err) => {
         // Show the REAL failure instead of guessing. This is what actually
@@ -34,7 +43,7 @@ export function useFormation() {
         setError(msg);
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [projectId]);
 
   useEffect(() => {
     reload();

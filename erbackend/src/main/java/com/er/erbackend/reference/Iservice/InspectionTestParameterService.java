@@ -9,49 +9,45 @@ import com.er.erbackend.reference.model.InspectionTestParameter;
 
 import java.util.List;
 import java.util.NoSuchElementException;
- 
+
 @Service
 public class InspectionTestParameterService {
- 
+
     private final InspectionTestParameterRepository testParamRepo;
     private final InspectionSubCategoryRepository   subCatRepo;
- 
+
     public InspectionTestParameterService(InspectionTestParameterRepository testParamRepo,
                                           InspectionSubCategoryRepository subCatRepo) {
         this.testParamRepo = testParamRepo;
         this.subCatRepo    = subCatRepo;
     }
- 
-    // ── Read ──────────────────────────────────────────────────────────────
- 
+
+
     public List<InspectionTestParameter> getAll() {
         return testParamRepo.findAll();
     }
- 
+
     public InspectionTestParameter getById(Long id) {
         return testParamRepo.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("Test parameter not found with id: " + id));
     }
- 
-    /** Cascading dropdown – sub-categories filtered by item + category */
+
     public List<InspectionSubCategory> getSubCategories(Long itemId, Long categoryId) {
         return testParamRepo.findSubCategoriesByItemAndCategory(itemId, categoryId);
     }
- 
-    // ── Lookup lists (reuse from SubCategory repo) ────────────────────────
- 
-  
+
+
+
     public Object getAllCategories() { return subCatRepo.findAllCategories(); }
- 
-    // ── Write ─────────────────────────────────────────────────────────────
- 
+
+
     public InspectionTestParameter create(InspectionTestParameter tp) {
         validate(tp);
         Long generatedId = testParamRepo.save(tp);
         tp.setInspTestParameterId(generatedId);
         return tp;
     }
- 
+
     public InspectionTestParameter update(Long id, InspectionTestParameter tp) {
         getById(id);   // throws if not found
         validate(tp);
@@ -62,14 +58,13 @@ public class InspectionTestParameterService {
         }
         return tp;
     }
- 
+
     public void delete(Long id) {
         getById(id);
         testParamRepo.deleteById(id);
     }
- 
-    // ── Validation ────────────────────────────────────────────────────────
- 
+
+
     private void validate(InspectionTestParameter tp) {
         if (tp.getItemIdFk() == null) {
             throw new IllegalArgumentException("Item is required");
@@ -97,4 +92,3 @@ public class InspectionTestParameterService {
         }
     }
 }
- 

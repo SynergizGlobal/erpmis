@@ -8,6 +8,8 @@ public interface ForgotPasswordService {
 
 	ForgetApiResp verifyOtp(String email, String otp);
 
-    ForgetApiResp updatePassword(String email, String newPassword, String confirmPassword);
+	ForgetApiResp updatePassword(String email, String newPassword, String confirmPassword);
 
+	ForgetApiResp changePassword(String email, String oldPassword,
+	                             String newPassword, String confirmPassword);
 }

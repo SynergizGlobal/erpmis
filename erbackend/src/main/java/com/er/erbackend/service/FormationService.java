@@ -10,7 +10,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Java port of the updated run/serve_swr.py. VIEW-ONLY: everything (bridges,
+ * Java port of the updated run/serve_er.py. VIEW-ONLY: everything (bridges,
  * geometry, parts list, chainage, earthwork, sections) comes from
  * dbo.vw_execution_stripchart_overview - dbo.structure / dbo.progress are no
  * longer consulted for the main payload. A structure is only returned if the
@@ -23,21 +23,21 @@ public class FormationService {
     private static final String VIEW = "dbo.vw_execution_stripchart_overview";
 
     private final JdbcTemplate jdbc;
+    // The civil strip chart reads a ONCE-A-DAY snapshot of the heavy view directly (fast), with an
+    // automatic fallback to the live view. The backend creates + refreshes that snapshot daily
+    // (see StripchartExtractJob). Drill-down/detail queries stay on the live VIEW so a clicked
+    // bridge/segment is always current.
+    private final StripchartExtractJob extract;
 
     // simple one-shot caches, same as Python's module-level globals
     private volatile Object cachedTableProject; // dbo.structure-based pick, used only as the earthwork fallback (mirrors pick_project())
     private volatile String cachedProgCol = "__unset__"; // "__unset__" = not probed yet, null = probed and none found
 
-    // in-memory cache of the whole /api/p02 payload: buildP02() fires ~5 remote queries + heavy
-    // earthwork reconciliation, and the data changes slowly, so cache it. Normal loads are then
-    // instant; a ⟳ Reload (refresh=true) or the TTL backstop re-queries the live DB.
-    private volatile P02Response cachedP02;        // last assembled default (project=null) payload
-    private volatile long cachedP02At = 0L;        // when it was built (epoch ms)
-    private static final long P02_TTL_MS = 300_000L; // 5-min auto-expiry so it can't go stale forever
 
     @Autowired
-    public FormationService(JdbcTemplate jdbc) {
+    public FormationService(JdbcTemplate jdbc, StripchartExtractJob extract) {
         this.jdbc = jdbc;
+        this.extract = extract;
     }
 
     // ── dbo.structure-based project pick (kept ONLY because the Python
@@ -137,7 +137,7 @@ public class FormationService {
      * built, e.g. 1..16) and PLANNED layers (no rfi_id - the rest of the design depth, e.g. 17..39).
      * `completed` can't be trusted on the planned rows (broken constant there), so DONE = has an rfi_id. Per cell:
      *   depth = COUNT(distinct layer numbers, planned union executed); done = distinct EXECUTED layer numbers;
-     *   pct = done / depth   (e.g. 16 of 39 = 41%). Java port of serve_swr._earthwork_from_view().
+     *   pct = done / depth   (e.g. 16 of 39 = 41%). Java port of serve_er._earthwork_from_view().
      */
     List<EarthworkStretch> earthworkFromView(Object project) {
         Object proj = project != null ? project : pickProjectFromStructureTable();
@@ -145,7 +145,7 @@ public class FormationService {
                 "            WHEN component ILIKE '%cut%' THEN 'cut' ELSE 'fill' END AS kind, " +
                 "       from_chainage AS a, to_chainage AS b, activity_name AS act, " +
                 "       COALESCE(scope,0) AS scope, rfi_id AS rfi " +
-                "FROM " + VIEW + " " +
+                "FROM " + extract.activeView() + " " +
                 "WHERE structure_type IN ('Earthwork','Blanketing') " +
                 "  AND from_chainage IS NOT NULL AND to_chainage IS NOT NULL " +
                 "  AND (to_chainage - from_chainage) < 2000 " +               // drop whole-line data anomalies
@@ -240,8 +240,8 @@ public class FormationService {
      * Per-activity (layer) detail for ONE earthwork segment + kind - drives the strip's right-click INSPECT popup.
      * Straight from the view: activity/layer, unit, quantity (scope), % (completed), RFI id, inspection date.
      */
-    public List<SegmentRow> segmentDetail(double from, double to, String kind) {
-        Object proj = pickProjectFromStructureTable();
+    public List<SegmentRow> segmentDetail(double from, double to, String kind, Object projectArg) {
+        Object proj = projectArg != null ? projectArg : pickProjectFromStructureTable();
         String kfilter;
         if ("blanket".equals(kind))  kfilter = "structure_type = 'Blanketing'";
         else if ("cut".equals(kind)) kfilter = "structure_type = 'Earthwork' AND component ILIKE '%cut%'";
@@ -286,31 +286,222 @@ public class FormationService {
         }
     }
 
+    // ══════════════════════════════════════════════════════════════════
+    //  TRACK WORK  — same view, structure_type='Track Work'; works like
+    //  earthwork (DONE = has an rfi_id). 12 component-level activities per
+    //  chainage; chainages come straight from the view, so they auto-adjust
+    //  as RFIs are raised.
+    // ══════════════════════════════════════════════════════════════════
+    private static final String[] TRACK_ACTS = {
+        "Destressing", "Final Ballast Laying", "Machine Packing 3rd Round", "Machine Packing 2nd Round",
+        "Machine Packing 1st Round", "Flash Butt Welding", "Painting", "Rail Rack Unloading", "Manual Packing",
+        "Temporary Linking", "Sleeper Laying", "Ballast Spreading" };
+
+    private static String trackAct(String name) {
+        String n = name == null ? "" : name.toLowerCase();
+        for (String a : TRACK_ACTS) {
+            String al = a.toLowerCase();
+            if (n.contains(al) || (n.length() > 3 && al.contains(n))) return a;
+        }
+        if (n.contains("destress")) return "Destressing";
+        if (n.contains("final") && n.contains("ballast")) return "Final Ballast Laying";
+        if (n.contains("ballast")) return "Ballast Spreading";
+        if (n.contains("sleeper")) return "Sleeper Laying";
+        if (n.contains("link")) return "Temporary Linking";
+        if (n.contains("manual")) return "Manual Packing";
+        if (n.contains("unload") || n.contains("rack")) return "Rail Rack Unloading";
+        if (n.contains("paint")) return "Painting";
+        if (n.contains("weld") || n.contains("fbw")) return "Flash Butt Welding";
+        if (n.contains("pack")) {
+            if (n.contains("3") || n.contains("third")) return "Machine Packing 3rd Round";
+            if (n.contains("2") || n.contains("second")) return "Machine Packing 2nd Round";
+            return "Machine Packing 1st Round";
+        }
+        return name == null ? "Track Work" : name;
+    }
+
+    /** Per-activity, per-chainage track-work segments. DONE = has an rfi_id. */
+    public Map<String, Object> trackworkFromView(Object projectArg) {
+        Object proj = projectArg != null ? projectArg : pickProjectFromView();
+        String sql = "SELECT activity_name, component, from_chainage, to_chainage, " +
+                     "COALESCE(scope,0) AS scope, rfi_id, inspection_date, unit " +
+                     "FROM " + VIEW + " " +
+                     "WHERE structure_type = 'Track Work' " +
+                     "  AND from_chainage IS NOT NULL AND to_chainage IS NOT NULL " +
+                     "  AND project_id = ? ORDER BY from_chainage";
+        Map<String, List<Map<String, Object>>> segs = new LinkedHashMap<>();
+        Double mnA = null, mxB = null;
+        try {
+            List<Map<String, Object>> rows = jdbc.queryForList(sql, proj);
+            for (Map<String, Object> r : rows) {
+                Double a = toDouble(r.get("from_chainage"));
+                Double b = toDouble(r.get("to_chainage"));
+                if (a == null || b == null) continue;
+                if (b <= a) b = a + 0.001;
+                String an = str(r.get("activity_name"));
+                String name = trackAct(an.isEmpty() ? str(r.get("component")) : an);
+                boolean hasRfi = r.get("rfi_id") != null && !String.valueOf(r.get("rfi_id")).isEmpty();
+                boolean inspected = r.get("inspection_date") != null && !String.valueOf(r.get("inspection_date")).isEmpty();
+                // No RFI = PLANNED only (the view holds planned scope) => Not Started (grey).
+                // RFI raised, not yet inspected => In Progress (amber). RFI + inspected => Completed (green).
+                String status = !hasRfi ? "not_started" : (inspected ? "completed" : "in_progress");
+                Map<String, Object> seg = new HashMap<>();
+                seg.put("fromM", a);
+                seg.put("toM", b);
+                seg.put("status", status);
+                seg.put("rfi", str(r.get("rfi_id")));
+                seg.put("inspDate", r.get("inspection_date") == null ? "" : String.valueOf(r.get("inspection_date")));
+                seg.put("unit", str(r.get("unit")));
+                seg.put("qty", toDouble(r.get("scope")));
+                segs.computeIfAbsent(name, k -> new ArrayList<>()).add(seg);
+                if (mnA == null || a < mnA) mnA = a;
+                if (mxB == null || b > mxB) mxB = b;
+            }
+        } catch (Exception ignore) { }
+        List<String> acts = new ArrayList<>();
+        for (String a : TRACK_ACTS) if (segs.containsKey(a)) acts.add(a);
+        if (acts.isEmpty()) acts = new ArrayList<>(Arrays.asList(TRACK_ACTS));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("project", proj);
+        out.put("activities", acts);
+        out.put("fromM", mnA);
+        out.put("toM", mxB);
+        out.put("segments", segs);
+        return out;
+    }
+
+    /** Resolve an RFI's signed-PDF file name from rfi_data (view rfi_id == rfi_data.rfi_id).
+     *  Prefers the engineer-signed file path; falls back to signed_<txn>.pdf. Null if no signed PDF. */
+    public String rfiPdfFilename(String rfiId) {
+        if (rfiId == null || rfiId.isBlank()) return null;
+        try {
+            List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT txn_id, e_signed_file_path FROM rfi_data " +
+                "WHERE rfi_id = ? AND txn_id IS NOT NULL " +
+                "ORDER BY (e_sign_status = 'ENGG_SUCCESS') DESC, id DESC LIMIT 1", rfiId);
+            if (rows.isEmpty()) return null;
+            String path = str(rows.get(0).get("e_signed_file_path"));
+            if (path != null && !path.isBlank()) return path;   // e.g. signed_engineer_<txn>.pdf
+            String txn = str(rows.get(0).get("txn_id"));
+            return (txn == null || txn.isBlank()) ? null : "signed_" + txn + ".pdf";
+        } catch (Exception e) { return null; }
+    }
+
+    /** Per-activity detail for ONE chainage window — the black "Track Work Details" popup. */
+    public List<Map<String, Object>> trackSegmentDetail(double from, double to, Object projectArg) {
+        Object proj = projectArg != null ? projectArg : pickProjectFromView();
+        String sql = "SELECT activity_name, component, unit, scope, rfi_id, inspection_date, from_chainage, to_chainage " +
+                     "FROM " + VIEW + " WHERE project_id = ? AND structure_type = 'Track Work' " +
+                     "  AND from_chainage < ? AND to_chainage > ?";
+        Map<String, Map<String, Object>> byAct = new LinkedHashMap<>();
+        try {
+            List<Map<String, Object>> rows = jdbc.queryForList(sql, proj, to, from);
+            for (Map<String, Object> r : rows) {
+                String an = str(r.get("activity_name"));
+                String name = trackAct(an.isEmpty() ? str(r.get("component")) : an);
+                boolean hasRfi = r.get("rfi_id") != null && !String.valueOf(r.get("rfi_id")).isEmpty();
+                boolean inspected = r.get("inspection_date") != null && !String.valueOf(r.get("inspection_date")).isEmpty();
+                String status = !hasRfi ? "not_started" : (inspected ? "completed" : "in_progress");
+                Map<String, Object> row = new HashMap<>();
+                row.put("activity", name);
+                row.put("fromM", toDouble(r.get("from_chainage")));
+                row.put("toM", toDouble(r.get("to_chainage")));
+                row.put("unit", str(r.get("unit")));
+                row.put("qty", toDouble(r.get("scope")));
+                row.put("rfi", str(r.get("rfi_id")));
+                row.put("inspected", r.get("inspection_date") == null ? "" : String.valueOf(r.get("inspection_date")));
+                row.put("status", status);
+                Map<String, Object> prev = byAct.get(name);
+                boolean prevDone = prev != null && prev.get("rfi") != null && !String.valueOf(prev.get("rfi")).isEmpty();
+                if (prev == null || (hasRfi && !prevDone)) byAct.put(name, row);
+            }
+        } catch (Exception ignore) { }
+        List<Map<String, Object>> out = new ArrayList<>(byAct.values());
+        List<String> order = Arrays.asList(TRACK_ACTS);
+        out.sort(Comparator.comparingInt(m -> {
+            int i = order.indexOf(m.get("activity"));
+            return i < 0 ? 99 : i;
+        }));
+        return out;
+    }
+
     // ── STEP: build the full /api/p02 payload (view-only) ───────────────
-    public P02Response buildP02(Object projectArg) {
+    private static final long P02_TTL_MS = 5 * 60 * 1000L;  // short per-project cache to shield the shared DB
+    private final java.util.concurrent.ConcurrentHashMap<String, Object[]> p02Cache = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<String, Object> p02Locks = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public P02Response buildP02(Object projectArg) { return buildP02(projectArg, false); }
+
+    public P02Response buildP02(Object projectArg, boolean refresh) {
         Object project = projectArg != null ? projectArg : pickProjectFromView();
+        String key = String.valueOf(project);
+        if (!refresh) {
+            Object[] hit = p02Cache.get(key);
+            if (hit != null && System.currentTimeMillis() - (Long) hit[0] < P02_TTL_MS) return (P02Response) hit[1];
+        }
+        // concurrent requests for the same project share one DB computation (StrictMode double-fire safe)
+        synchronized (p02Locks.computeIfAbsent(key, k -> new Object())) {
+            if (!refresh) {
+                Object[] hit = p02Cache.get(key);
+                if (hit != null && System.currentTimeMillis() - (Long) hit[0] < P02_TTL_MS) return (P02Response) hit[1];
+            }
+            P02Response resp = buildP02Fresh(project);
+            p02Cache.put(key, new Object[]{ System.currentTimeMillis(), resp });
+            return resp;
+        }
+    }
+
+    private P02Response buildP02Fresh(Object project) {
 
         // 1. every structure: chainage, length, section, type
         List<Map<String, Object>> srows = jdbc.queryForList(
                 "SELECT structure, MAX(structure_type) AS structure_type, " +
                 "       MIN(from_chainage) AS fromm, MAX(to_chainage) AS tom, " +
                 "       MAX(structure_length) AS len, MAX(section) AS section " +
-                "FROM " + VIEW + " " +
-                "WHERE structure_type NOT IN ('Earthwork','Blanketing') " +
+                "FROM " + extract.activeView() + " " +
+                "WHERE structure_type NOT IN ('Earthwork','Blanketing','Track Work','Track Supply','Stations') AND project_id = ? " +
                 "GROUP BY structure " +
-                "ORDER BY MIN(from_chainage), structure");
+                "ORDER BY MIN(from_chainage), structure", project);
 
         // 2. component detail per structure (geometry + part list)
         List<Map<String, Object>> crows = jdbc.queryForList(
                 "SELECT structure, component, component_id " +
-                "FROM " + VIEW + " " +
-                "WHERE component IS NOT NULL AND structure_type NOT IN ('Earthwork','Blanketing')");
+                "FROM " + extract.activeView() + " " +
+                "WHERE component IS NOT NULL AND structure_type NOT IN ('Earthwork','Blanketing','Track Work','Track Supply','Stations') AND project_id = ?", project);
         Map<String, List<String[]>> comp = new LinkedHashMap<>();
         for (Map<String, Object> r : crows) {
             String st = str(r.get("structure"));
             comp.computeIfAbsent(st, k -> new ArrayList<>())
                 .add(new String[]{str(r.get("component")), str(r.get("component_id"))});
         }
+
+        // 2b. WEIGHTAGE-BASED progress from dbo.vw_work_actual_data (the official PMIS formula):
+        //       component level = SUM(component_per), element level = SUM(component_id_per),
+        //       bridge overall  = SUM(structure_per).  All are pre-weighted 0..1 fractions, so the
+        //     3D colours and the "Bridge %" match PMIS's weighted roll-up (not a raw qty average).
+        //     The elements map holds BOTH component and element (component_id) names so the viewer
+        //     can colour by whichever ROLE2ELEM candidate matches; "__overall" carries the bridge %.
+        Map<String, Map<String, Double>> progByStruct = new LinkedHashMap<>();
+        Map<String, Double> overallByStruct = new HashMap<>();
+        List<Map<String, Object>> prows = jdbc.queryForList(
+                "SELECT structure, component, component_id, " +
+                "       COALESCE(component_per,0) AS comp_per, COALESCE(component_id_per,0) AS el_per, COALESCE(structure_per,0) AS str_per " +
+                "FROM dbo.vw_work_actual_data " +
+                "WHERE project_id = ? AND structure_type NOT IN ('Earthwork','Blanketing','Track Work','Track Supply','Stations')", project);
+        for (Map<String, Object> r : prows) {
+            String st = str(r.get("structure"));
+            String cmp = str(r.get("component"));
+            String cid = str(r.get("component_id"));
+            Double cpD = toDouble(r.get("comp_per")), epD = toDouble(r.get("el_per")), spD = toDouble(r.get("str_per"));
+            double cp = cpD != null ? cpD : 0.0, ep = epD != null ? epD : 0.0, sp = spD != null ? spD : 0.0;
+            Map<String, Double> m = progByStruct.computeIfAbsent(st, k -> new LinkedHashMap<>());
+            if (cmp != null && !cmp.isEmpty()) m.merge(cmp, cp, Double::sum);                       // component-level %
+            if (cid != null && !cid.isEmpty() && !cid.equals(cmp)) m.merge(cid, ep, Double::sum);   // element-level %
+            overallByStruct.merge(st, sp, Double::sum);                                             // bridge overall %
+        }
+        for (Map.Entry<String, Double> e : overallByStruct.entrySet())
+            progByStruct.computeIfAbsent(e.getKey(), k -> new LinkedHashMap<>())
+                        .put("__overall", Math.max(0.0, Math.min(1.0, e.getValue())));
 
         // 3. build only what the view has enough data for; the rest = data incomplete (hidden)
         List<FormationStructureDTO> bridges = new ArrayList<>();
@@ -327,10 +518,15 @@ public class FormationService {
             Double fromM = toDouble(r.get("fromm"));
             Double toM = toDouble(r.get("tom"));
             Geometry geom = geomFromView(ptype, rows, length);
-            if (geom == null || fromM == null) {
-                incomplete.add(new IncompleteStructure(st, ptype, cls,
-                        fromM == null ? "no chainage in view" : "no component detail in view"));
+            if (fromM == null) {
+                // no chainage at all -> can't place it; keep it hidden
+                incomplete.add(new IncompleteStructure(st, ptype, cls, "no chainage in view"));
                 continue;
+            }
+            if (geom == null) {
+                // has a chainage but the view has no component/parts (e.g. RCC box culverts, RUBs):
+                // show it anyway as a simple default marker instead of hiding it
+                geom = new Geometry();
             }
             FormationStructureDTO o = new FormationStructureDTO();
             o.structure = st;
@@ -340,7 +536,9 @@ public class FormationService {
             o.length = length;
             o.fromM = fromM;
             o.toM = toM != null ? toM : fromM;
-            o.structPct = 0.0;
+            o.structPct = Math.max(0.0, Math.min(1.0, overallByStruct.getOrDefault(st, 0.0)));   // weighted bridge % (SUM structure_per)
+            Map<String, Double> progEl = progByStruct.get(st);
+            if (progEl != null && !progEl.isEmpty()) o.elements = progEl;
             o.spans = geom.spans;
             o.piers = geom.piers;
             o.supports = geom.supports;
@@ -385,16 +583,9 @@ public class FormationService {
         return resp;
     }
 
-    /** Cached default (project=null) payload. Normal loads reuse the cache (instant); force=true
-     *  (⟳ Reload) or an expired TTL re-queries the live DB. Mirrors the prototype's build_p02_cached(). */
+    /** No caching: every call runs the full build fresh against the live view. */
     public P02Response buildP02Cached(boolean force) {
-        long now = System.currentTimeMillis();
-        P02Response c = cachedP02;
-        if (!force && c != null && (now - cachedP02At) < P02_TTL_MS) return c;
-        P02Response fresh = buildP02(null);
-        cachedP02 = fresh;
-        cachedP02At = now;
-        return fresh;
+        return buildP02(null);
     }
 
     // ── flat-list endpoints (bridges.html / BridgeList.jsx) ─────────────
@@ -466,4 +657,121 @@ public class FormationService {
 
     /** Date -> ISO "yyyy-MM-dd" string (what the React viewer's fmtD expects), or null. */
     private static String dstr(Object o) { return o == null ? null : String.valueOf(o); }
+
+    /** Every RFI for a whole bridge, keyed by structure name (name -> structure_id -> rfi_data). */
+    public List<Map<String, Object>> bridgeRfis(String structureName) {
+        String sql =
+            "SELECT r.rfi_id AS \"rfiId\", r.component AS component, r.element AS element, " +
+            "       r.activity AS activity, r.status AS status, r.type_of_rfi AS type, " +
+            "       to_char(r.date_of_inspection,'YYYY-MM-DD') AS inspection, to_char(r.date_of_submission,'YYYY-MM-DD') AS submission " +
+            "FROM rfi_data r JOIN structure s ON r.structure = s.structure_id::text " +
+            "WHERE s.structure = ? AND r.deleted_at IS NULL " +
+            "ORDER BY r.component NULLS LAST, r.element NULLS LAST, r.rfi_id";
+        return jdbc.queryForList(sql, structureName);
+    }
+
+    /** Earthwork payments: scope + completed (upto last month + this month) per work_type/milestone. */
+    public Map<String, Object> earthworkPayments(Object project) {
+        Object p = project != null ? project : pickProjectFromView();
+        List<Map<String, Object>> raw = jdbc.queryForList(
+            "SELECT work_type AS \"workType\", milestone, MAX(unit) AS unit, " +
+            "ROUND(SUM(scope)::numeric, 2) AS scope, " +
+            "ROUND(SUM(COALESCE(completed_upto_last_month,0) + COALESCE(completed_this_month,0))::numeric, 2) AS completed " +
+            "FROM vw_earthwork_payments WHERE project_id = ? " +
+            "GROUP BY work_type, milestone", p);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("rows", raw);
+        return out;
+    }
+
+    /** Stations for a project (structure_type='Stations'): name, chainage, overall %. */
+    public List<Map<String, Object>> stations(Object project) {
+        Object p = project != null ? project : pickProjectFromView();
+        return jdbc.queryForList(
+            "SELECT structure, MIN(from_chainage) AS \"fromM\", MAX(to_chainage) AS \"toM\", " +
+            "MAX(section) AS section, " +
+            "ROUND((100.0 * SUM(COALESCE(completed,0)) / NULLIF(SUM(scope),0))::numeric, 0) AS pct " +
+            "FROM " + VIEW + " WHERE structure_type = 'Stations' AND project_id = ? " +
+            "GROUP BY structure ORDER BY MIN(from_chainage)", p);
+    }
+
+    /** Full nested station data (station -> component -> component_id -> activities) for the 2D station map. */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> stationDetail(Object project) {
+        Object p = project != null ? project : pickProjectFromView();
+        // Station RFIs are NOT carried by VIEW: its rfi link covers only earthwork/blanketing, so every
+        // 'Stations' row comes through with rfi_id = NULL and the map can never light up from RFIs.
+        // Pull station RFIs straight from the RFI source and match on task_code, which the rfi_id encodes
+        // (RFI_W_<task_code>_NNNN) — the same "resolve RFIs directly" approach the bridge viewer uses.
+        // Prefer an inspected RFI per task_code so a signed-off activity reads as done.
+        List<Map<String, Object>> rows = jdbc.queryForList(
+            "SELECT v.structure, v.component, v.component_id, v.activity_name, v.from_chainage, v.to_chainage, v.section, " +
+            "COALESCE(v.scope,0) AS scope, v.weightage, v.unit, v.completed, rf.rfi_id, rf.inspection_date " +
+            "FROM " + VIEW + " v " +
+            "LEFT JOIN ( " +
+            "  SELECT regexp_replace(regexp_replace(rfi_id, '^RFI_[A-Za-z]+_', ''), '_[0-9]+$', '') AS tc, " +
+            "         (array_agg(rfi_id ORDER BY (inspection_date IS NOT NULL) DESC, rfi_id DESC))[1] AS rfi_id, " +
+            "         max(inspection_date) AS inspection_date " +
+            "  FROM dbo.vw_rfi_stripchart WHERE structure_type = 'Stations' GROUP BY 1 " +
+            ") rf ON rf.tc = v.task_code " +
+            "WHERE v.structure_type = 'Stations' AND v.project_id = ? " +
+            "ORDER BY v.structure, v.component, v.component_id", p);
+
+        LinkedHashMap<String, Map<String, Object>> stations = new LinkedHashMap<>();
+        for (Map<String, Object> r : rows) {
+            String st = str(r.get("structure")), comp = str(r.get("component")), sub = str(r.get("component_id"));
+            boolean hasRfi = r.get("rfi_id") != null && !str(r.get("rfi_id")).isBlank();
+            boolean inspected = r.get("inspection_date") != null && !str(r.get("inspection_date")).isBlank();
+            String status = (hasRfi && inspected) ? "completed" : (hasRfi ? "in_progress" : "not_started");
+            double pct = status.equals("completed") ? 100.0 : (status.equals("in_progress") ? 50.0 : 0.0);
+            Map<String, Object> act = new LinkedHashMap<>();
+            act.put("name", str(r.get("activity_name"))); act.put("status", status); act.put("pct", pct);
+            act.put("unit", str(r.get("unit")));
+            Double wt = toDouble(r.get("weightage")); act.put("weightage", wt != null ? wt : 0.0);
+            act.put("rfi", str(r.get("rfi_id"))); act.put("inspected", str(r.get("inspection_date")));
+
+            Map<String, Object> s = stations.get(st);
+            if (s == null) {
+                s = new LinkedHashMap<>();
+                s.put("name", st); s.put("fromM", toDouble(r.get("from_chainage")));
+                s.put("toM", toDouble(r.get("to_chainage"))); s.put("section", str(r.get("section")));
+                s.put("_c", new LinkedHashMap<String, Map<String, Object>>());
+                stations.put(st, s);
+            }
+            Map<String, Map<String, Object>> cmap = (Map<String, Map<String, Object>>) s.get("_c");
+            Map<String, Object> c = cmap.get(comp);
+            if (c == null) { c = new LinkedHashMap<>(); c.put("name", comp); c.put("_s", new LinkedHashMap<String, Map<String, Object>>()); cmap.put(comp, c); }
+            Map<String, Map<String, Object>> smap = (Map<String, Map<String, Object>>) c.get("_s");
+            Map<String, Object> subO = smap.get(sub);
+            if (subO == null) { subO = new LinkedHashMap<>(); subO.put("name", sub); subO.put("activities", new ArrayList<Map<String, Object>>()); smap.put(sub, subO); }
+            ((List<Map<String, Object>>) subO.get("activities")).add(act);
+        }
+
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> s : stations.values()) {
+            Map<String, Map<String, Object>> cmap = (Map<String, Map<String, Object>>) s.remove("_c");
+            List<Map<String, Object>> comps = new ArrayList<>();
+            double stSum = 0; int stN = 0;
+            for (Map<String, Object> c : cmap.values()) {
+                Map<String, Map<String, Object>> smap = (Map<String, Map<String, Object>>) c.remove("_s");
+                List<Map<String, Object>> subs = new ArrayList<>();
+                double cSum = 0; int cN = 0;
+                for (Map<String, Object> subO : smap.values()) {
+                    List<Map<String, Object>> acts = (List<Map<String, Object>>) subO.get("activities");
+                    double aSum = 0; for (Map<String, Object> a : acts) aSum += (double) a.get("pct");
+                    subO.put("pct", acts.isEmpty() ? 0.0 : Math.round(aSum / acts.size() * 10.0) / 10.0);
+                    cSum += aSum; cN += acts.size(); subs.add(subO);
+                }
+                c.put("pct", cN == 0 ? 0.0 : Math.round(cSum / cN * 10.0) / 10.0); c.put("subs", subs);
+                stSum += cSum; stN += cN; comps.add(c);
+            }
+            s.put("overallPct", stN == 0 ? 0.0 : Math.round(stSum / stN * 10.0) / 10.0);
+            s.put("components", comps);
+            out.add(s);
+        }
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("project", p); resp.put("stations", out);
+        return resp;
+    }
+
 }

@@ -22,10 +22,8 @@ public class QualityTestMasterRequest {
     private String testMethodStandard;
     private String applicableLevel;
 
-    /** Only meaningful when applicableLevel = MATERIAL. */
     private String materialCode;
 
-    /** Only meaningful for non-material applicable levels. */
     private String materialGroup;
 
     @NotBlank

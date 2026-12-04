@@ -211,6 +211,31 @@
 	    }
 
 	   
-	
+
+public boolean canEditEpcBillBank(String userId) {
+
+    if (userId == null || userId.isBlank()) {
+        return false;
+    }
+
+    String sql = """
+        SELECT COUNT(*)
+        FROM "user" u
+        INNER JOIN contractor c
+            ON c.contractor_id = u.organization
+        WHERE u.user_id = ?
+          AND c.contractor_specilization_fk IN (
+              'Construction HQ',
+              'Construction Site Office'
+          )
+        """;
+
+    Integer count = jdbcTemplate.queryForObject(
+        sql, Integer.class, userId
+    );
+
+    return count != null && count > 0;
+}
+
 		
 	}

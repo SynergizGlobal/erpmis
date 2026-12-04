@@ -32,4 +32,6 @@ public class MailRecipientDTO {
     private Boolean replied;
 
     private LocalDateTime repliedAt;
+    
+    private String correspondenceLetterNo;
 }

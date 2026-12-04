@@ -77,6 +77,8 @@ public class User {
 	@Column(name = "is_test_env_enabled", length = 5)
 	private String isTestEnvEnabled;
 
+	@Column(name = "organization", length = 100)
+	private String organization;
 
 	
 	

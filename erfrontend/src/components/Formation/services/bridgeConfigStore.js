@@ -10,6 +10,7 @@ const KEYS = {
   progress: "bridge3d:progress",
   progressRows: "bridge3d:progressRows",
   returnTo: "bridge3d:return",
+  info: "bridge3d:info",
 };
 
 function safeParse(raw) {
@@ -20,7 +21,9 @@ function safeParse(raw) {
   }
 }
 
-export function setBridgeSelection({ sel, cfg, progress, progressRows, returnTo }) {
+export function setBridgeSelection({ sel, cfg, progress, progressRows, returnTo, info }) {
+  if (info) sessionStorage.setItem(KEYS.info, JSON.stringify(info));
+  else sessionStorage.removeItem(KEYS.info);
   if (sel) sessionStorage.setItem(KEYS.selection, JSON.stringify(sel));
   if (cfg) sessionStorage.setItem(KEYS.config, JSON.stringify(cfg));
   if (progress && Object.keys(progress).length) {
@@ -44,6 +47,10 @@ export function getBridgeSelection() {
   return safeParse(sessionStorage.getItem(KEYS.selection));
 }
 
+export function getBridgeInfo() {
+  return safeParse(sessionStorage.getItem(KEYS.info));
+}
+
 export function getBridgeProgress() {
   const p = safeParse(sessionStorage.getItem(KEYS.progress));
   return p && Object.keys(p).length ? p : null;
@@ -54,6 +61,6 @@ export function getBridgeProgressRows() {
   return Array.isArray(r) && r.length ? r : null;
 }
 
-export function getReturnPath(fallback = "/erpmis/formation") {
+export function getReturnPath(fallback = "/swrpmis/formation") {
   return sessionStorage.getItem(KEYS.returnTo) || fallback;
 }

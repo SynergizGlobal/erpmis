@@ -11,10 +11,12 @@ import {
   getBridgeProgress,
   getBridgeProgressRows,
   getBridgeSelection,
+  getBridgeInfo,
   getReturnPath,
 } from "./services/bridgeConfigStore";
 import { setRfiContext } from "./services/rfiContextStore";
 import "./styles/bridge-viewer.css";
+import { getBridgeRfis, openRfiDoc } from "./services/formationService";
 const SHAPES_BASE = process.env.PUBLIC_URL ? `${process.env.PUBLIC_URL}/shapes/` : "/shapes/";
 const SHAPES_MANIFEST = process.env.PUBLIC_URL ? `${process.env.PUBLIC_URL}/shapes/manifest.json` : "/shapes/manifest.json";
 
@@ -23,27 +25,28 @@ const STL = { completed: "Completed (100%)", almost: "Almost (90\u201399%)", inp
 const hex6 = (n) => "#" + (n == null ? 0x5f6368 : n).toString(16).padStart(6, "0");
 
 const ROLE2ELEM = {
-  abutment: ["Abutment"], pier_cap: ["Pier Cap", "Abutment Cap"], pier_lift: ["Pier"],
-  footing: ["Open Foundation", "Raft", "Foundation"], pile: ["Pile Foundation", "Pile"], pile_cap: ["Pile Cap"],
+  abutment: ["Abutment", "Abutment/Pier"], pier_cap: ["Pier Cap", "Abutment Cap", "Abutment/Pier Cap"], pier_lift: ["Pier", "Abutment/Pier"],
+  footing: ["Open Foundation", "Raft", "Foundation", "Excavation & Levelling", "PCC Work"], pile: ["Pile Foundation", "Pile"], pile_cap: ["Pile Cap"],
   well: ["Well Foundation"], bearing: ["Bearing/Pedestal"], composite_girder: ["Composite Girder"],
-  steel_girder: ["Steel Girder"], psc_girder: ["PSC Girder"], box_girder: ["Box Girder"],
-  psc_slab: ["PSC Slab"], rcc_slab: ["RCC Slab"], owg: ["OWG", "Open Web Girder"], deck_slab: ["Deck Slab", "Deck"],
-  diaphragm: ["Diaphragm"], parapet: ["Painting", "Parapet"],
+  steel_girder: ["Steel Girder"], psc_girder: ["PSC Girder", "PSC Slab Casting", "PSC Slab Launching"], box_girder: ["Box Girder"],
+  psc_slab: ["PSC Slab", "PSC Slab Casting", "PSC Slab Launching"], rcc_slab: ["RCC Slab"], owg: ["OWG", "Open Web Girder", "OWG Girder", "OWG Gider"], deck_slab: ["Deck Slab", "Deck", "Wearing Coat"],
+  diaphragm: ["Diaphragm"], parapet: ["Painting", "Parapet", "Finishes", "Misc. Works", "Slope Protection, Pitching, RE Wall etc."],
   return_wall: ["Return Wall", "Return Wall 1", "Return Wall 2", "Retaining Wall-1", "Retaining Wall-2", "Return wall", "Return/Wing Wall"],
   wing_wall: ["Wing/Dirt Wall", "Wing Wall", "Wing Wall 1", "Wing Wall 2", "Dirt Wall"],
   approach_slab: ["Approach Slab", "Approach Road"], track: ["Track"],
   rcc_box: ["Raft", "Deck", "Top Slab", "Wall 1"], rcc_twin_box: ["Raft", "Wall 1", "Wall 2"], box_slab: ["Deck", "Top Slab"],
-  box_foundation: ["Open Foundation", "Foundation", "Raft"], box_bottom: ["Bottom Slab", "Bottom Haunch", "Raft"],
-  box_side_wall: ["Side Wall 1", "Side Wall 2", "Side Wall", "Wall 1", "Wall 2"], box_mid_wall: ["Middle Wall", "Middle wall", "Wall 2"],
-  box_top_haunch: ["Top Haunch"], box_top_slab: ["Top Slab", "Deck"],
-  box_return_wall: ["Return Wall 1", "Return Wall 2", "Retaining Wall-1", "Retaining Wall-2", "Return wall", "Return/Wing Wall"],
+  // bottom-most layer (box_foundation, built first) shows PCC/levelling progress; the raft/foundation layer above it (box_bottom) shows Foundation progress
+  box_foundation: ["Levelling & PCC Work", "PCC Work", "PCC", "Excavation & Levelling", "Levelling"], box_bottom: ["Open Foundation", "Foundation", "Raft", "Bottom Slab", "Bottom Haunch"],
+  box_side_wall: ["Side Wall 1", "Side Wall 2", "Side Wall", "Wall 1", "Wall 2", "Haunch & Side Walls"], box_mid_wall: ["Middle Wall", "Middle wall", "Wall 2"],
+  box_bottom_haunch: ["Bottom Haunch", "Haunch & Side Walls"], box_top_haunch: ["Top Haunch", "Haunch & Side Walls"], box_top_slab: ["Top Slab", "Deck"],
+  box_return_wall: ["Return Wall", "Return Wall 1", "Return Wall 2", "Retaining Wall-1", "Retaining Wall-2", "Return wall", "Return/Wing Wall"],
   box_wing_wall: ["Wing Wall 1", "Wing Wall 2", "Wing Wall"],
 };
 const BUILD_RANK = {
   pile: 0, well: 0, pile_cap: 1, footing: 1, rcc_box: 2, rcc_twin_box: 2, abutment: 2, pier_lift: 2,
   return_wall: 3, pier_cap: 3, bearing: 4, psc_slab: 5, rcc_slab: 5, psc_girder: 5, steel_girder: 5,
   composite_girder: 5, box_girder: 5, owg: 5, box_slab: 5, hume_pipe: 5, deck_slab: 6, diaphragm: 6,
-  parapet: 7, track: 8, box_foundation: 0, box_bottom: 1, box_side_wall: 2, box_mid_wall: 2,
+  parapet: 7, track: 8, box_foundation: 0, box_bottom: 1, box_bottom_haunch: 2, box_side_wall: 2, box_mid_wall: 2,
   box_top_haunch: 4, box_top_slab: 5, box_return_wall: 7,
   wing_wall: 3, approach_slab: 6, box_wing_wall: 7,
 };
@@ -77,10 +80,11 @@ export default function BridgeViewer({ onBack }) {
   const [showInfoPanel, setShowInfoPanel] = useState(false);
   const [libInfo, setLibInfo] = useState(null);
   const [spinOn, setSpinOn] = useState(true);
+  const [rfiPanel, setRfiPanel] = useState(null);
   const [wireOn, setWireOn] = useState(false);
   const [progOn, setProgOn] = useState(false);
   const [groundMode, setGroundMode] = useState("xray");
-  const returnTo = useRef(getReturnPath("/erpmis/bridges"));
+  const returnTo = useRef(getReturnPath("/swrpmis/bridges"));
   const controlsApi = useRef({});
   const navigate = useNavigate();
 
@@ -213,14 +217,18 @@ export default function BridgeViewer({ onBack }) {
         camera.position.set(len * 0.55, h * 1.4 + 14, len * 0.62 + 24);
         controls.update();
 
-        const showInfo = !!(config.meta && config.meta.showInfo);
+        const showInfo = true;   // always show the HUD so the structure name/title appears top-left
         setShowInfoPanel(showInfo);
         if (showInfo) {
           const counts = {};
           parts.forEach((p) => (counts[p.role] = (counts[p.role] || 0) + 1));
+          const bInfo = getBridgeInfo();   // the clicked structure's name/type/class from the strip chart
+          const typeLine = (config.meta.type || "Bridge") + (config.meta.code ? " \u00b7 " + config.meta.code : "");
           setLibInfo({
-            title: (config.meta.type || "Bridge") + (config.meta.code ? " \u00b7 " + config.meta.code : ""),
-            sub: `${parts.length} parts`,
+            title: bInfo && bInfo.name ? bInfo.name : typeLine,   // show the STRUCTURE NAME as the 3D title
+            sub: bInfo && (bInfo.type || bInfo.cls)
+              ? [bInfo.type, bInfo.cls].filter(Boolean).join(" \u00b7 ") + ` \u00b7 ${parts.length} parts`
+              : `${parts.length} parts`,
             counts,
           });
         }
@@ -251,7 +259,7 @@ export default function BridgeViewer({ onBack }) {
           else if (!o.userData.status) {
             o.getWorldPosition(_pw);
             const f = (_pw.x - xmin) / xspan;
-            o.userData.status = f < 0.4 ? "completed" : f < 0.72 ? "inprogress" : "notstarted";
+            o.userData.status = "notstarted";
           }
         });
         partObjs = partObjsAll.filter((o) => !o.userData.__omit);
@@ -288,7 +296,7 @@ export default function BridgeViewer({ onBack }) {
           if (showAllBtn) showAllBtn.onclick = showAll;
         }
 
-        if (REALPROG) setProgress(true);
+        // Progress overlay starts OFF by default; user turns it on with the Progress button.
         setLoadState({ status: "ready" });
       } catch (err) {
         console.error("3D build failed:", err);
@@ -332,7 +340,8 @@ export default function BridgeViewer({ onBack }) {
       built.forEach((o) => (c[o.userData.status] = (c[o.userData.status] || 0) + 1));
       const objs = partObjs || [];
       const pv = (o) => (o.userData.pct != null ? o.userData.pct : o.userData.status === "completed" ? 1 : o.userData.status === "almost" ? 0.95 : o.userData.status === "inprogress" ? 0.5 : 0);
-      const overall = objs.length ? Math.round((objs.reduce((a, o) => a + pv(o), 0) / objs.length) * 100) : 0;
+      const overall = (REALPROG && REALPROG["__overall"] != null) ? Math.round(REALPROG["__overall"] * 100)
+        : (objs.length ? Math.round((objs.reduce((a, o) => a + pv(o), 0) / objs.length) * 100) : 0);   // weighted bridge % (SUM structure_per) when available
       if (proglegendRef.current) {
         proglegendRef.current.innerHTML =
           "<h3>PROGRESS" + (REALPROG ? " \u00b7 LIVE (PMIS)" : " \u00b7 DEMO") + "</h3>" +
@@ -353,8 +362,19 @@ export default function BridgeViewer({ onBack }) {
         return;
       }
       if (timelineRef.current) timelineRef.current.style.display = "flex";
-      if (tlnoteRef.current) tlnoteRef.current.textContent = REALPROG ? "live %; sequence simulated (no dated activities for P02)" : "demo sweep";
-      paint((tlRef.current ? +tlRef.current.value : 100) / 100);
+      // Open the timeline at the bridge's ACTUAL overall progress (not a 100% sweep), and label the
+      // scale with the real build window: min(actual start) -> max(actual finish) of the bridge.
+      const _pv = (o) => (o.userData.pct != null ? o.userData.pct : o.userData.status === "completed" ? 1 : o.userData.status === "almost" ? 0.95 : o.userData.status === "inprogress" ? 0.5 : 0);
+      const _ov = (REALPROG && REALPROG["__overall"] != null) ? Math.round(REALPROG["__overall"] * 100)
+        : (partObjs && partObjs.length ? Math.round((partObjs.reduce((a, o) => a + _pv(o), 0) / partObjs.length) * 100) : 0);
+      const _dp = (config && config.dbProgress) || {};
+      const _fmt = (d) => { if (!d) return null; try { return new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }); } catch (e) { return String(d); } };
+      const _d0 = _fmt(_dp.minDate), _d1 = _fmt(_dp.maxDate);
+      if (tlRef.current) tlRef.current.value = String(_ov);
+      if (tlpctRef.current) tlpctRef.current.textContent = _ov + "%";
+      if (tlnoteRef.current) tlnoteRef.current.textContent =
+        (_d0 && _d1) ? `${_d0} → ${_d1} · ${_ov}% complete` : (REALPROG ? `${_ov}% complete` : "demo sweep");
+      paint(_ov / 100);
     }
 
     const GST = ["xray", "solid", "off"];
@@ -436,7 +456,6 @@ export default function BridgeViewer({ onBack }) {
         `<div class="ctxlbl">${u.label || u.id}</div>` +
         `<button data-act="rfi">Create Work RFI</button>` +
         `<button data-act="issue">Create Issue</button>` +
-        `<button data-act="rfidetails">View RFI Details</button>` +
         `<button data-act="drawings">View Drawings</button>`;
       menu.querySelectorAll("button").forEach((btn) => {
         btn.onclick = () => {
@@ -451,7 +470,17 @@ export default function BridgeViewer({ onBack }) {
               component: u.role || "",
               element: u.kind || "",
             });
-            navigate("/rfi/work");
+            navigate("/rfi/create-work");
+          } else if (act === "rfidetails") {
+            setRfiContext({
+              project: bridgeSel && bridgeSel.project,
+              contract: bridgeSel && bridgeSel.contract,
+              structureType: (bridgeSel && bridgeSel.type) || u.kind || "",
+              structure: (bridgeSel && bridgeSel.code) || u.label || "",
+              component: u.role || "",
+              element: u.kind || "",
+            });
+            navigate("/rfi/work-list");
           }
         };
       });
@@ -562,33 +591,38 @@ export default function BridgeViewer({ onBack }) {
     };
   }, []);
 
+  async function openRfis() {
+    const info = getBridgeInfo();
+    const name = (info && info.name) || "";
+    setRfiPanel({ loading: true, name });
+    try {
+      const rows = await getBridgeRfis(name);
+      setRfiPanel({ rows: rows || [], name });
+    } catch (e) {
+      setRfiPanel({ error: (e && e.message) || "Failed to load RFIs", name });
+    }
+  }
+
   return (
     <div className="bridgeviewer-page">
       <canvas id="c" ref={canvasRef} />
       {showInfoPanel && (
         <div className="hud" ref={hudRef}>
           <h1 ref={titleRef}>{libInfo ? libInfo.title : "Bridge \u2014 realistic 3D"}</h1>
-          <p ref={subRef}>{libInfo ? libInfo.sub : "from your form"}</p>
-          <div className="lib" ref={libRef}>
-            {libInfo && (
-              <>
-                <div className="row" style={{ marginTop: 4, fontWeight: 800, color: "#90a4be" }}>PARTS USED</div>
-                {Object.keys(libInfo.counts).sort().map((r) => (
-                  <div className="row" key={r}><span>{r}</span><span className="ok">×{libInfo.counts[r]}</span></div>
-                ))}
-              </>
-            )}
-          </div>
+          {/* only the structure name is shown — no subtitle, no parts-used breakdown */}
+          <p ref={subRef} style={{ display: "none" }} />
+          <div className="lib" ref={libRef} style={{ display: "none" }} />
         </div>
       )}
+      <button className="backbtn" onClick={() => (onBack ? onBack(returnTo.current) : navigate(returnTo.current.replace(/^\/swrpmis/, "") || "/"))}>&larr; Back</button>
       <div className="btns">
-        <button onClick={() => (onBack ? onBack(returnTo.current) : (window.location.href = returnTo.current))}>← Back</button>
         <button className={progOn ? "on" : ""} onClick={() => controlsApi.current.toggleProgress?.()}>Progress</button>
         <button onClick={() => controlsApi.current.cycleGround?.()}>
           Ground: {groundMode === "xray" ? "X-ray" : groundMode === "solid" ? "Solid" : "Off"}
         </button>
         <button className={spinOn ? "on" : ""} onClick={() => controlsApi.current.toggleSpin?.()}>{spinOn ? "\u23f8" : "\u25b6"} Spin</button>
         <button className={wireOn ? "on" : ""} onClick={() => controlsApi.current.toggleWire?.()}>Wireframe</button>
+        <button onClick={openRfis}>RFIs</button>
       </div>
 
       {loadState.status === "loading" && <div className="loading">Loading model…</div>}
@@ -618,7 +652,6 @@ export default function BridgeViewer({ onBack }) {
         <span className="tlpct" ref={tlpctRef}>100%</span>
         <span className="note" ref={tlnoteRef} />
       </div>
-      <div className="legend" ref={legendRef} />
       <div className="proglegend" ref={proglegendRef} />
       <div className="partsbar" ref={partsbarRef} />
       <div className="pad">
@@ -631,6 +664,50 @@ export default function BridgeViewer({ onBack }) {
         </div>
         <button onClick={() => controlsApi.current.nudge?.(0, -1)}>↓</button>
       </div>
+      {rfiPanel && (
+        <div onClick={() => setRfiPanel(null)} style={{ position: "fixed", inset: 0, background: "rgba(6,12,22,.55)", zIndex: 60, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: "#0e1726", color: "#dbe6f3", border: "1px solid #2b3f5c", borderRadius: 12, width: "min(920px,94vw)", maxHeight: "82vh", overflow: "auto", padding: "14px 16px", boxShadow: "0 10px 40px rgba(0,0,0,.5)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+              <div style={{ fontWeight: 800, fontSize: 14.5 }}>RFIs: {rfiPanel.name || "Bridge"}{rfiPanel.rows ? ` (${rfiPanel.rows.length})` : ""}</div>
+              <button onClick={() => setRfiPanel(null)} style={{ background: "#2563eb", color: "#fff", border: 0, borderRadius: 7, padding: "6px 12px", fontWeight: 700, cursor: "pointer" }}>Close</button>
+            </div>
+            {rfiPanel.loading ? (
+              <div style={{ padding: "18px 4px", color: "#90a4be" }}>Loading RFIs...</div>
+            ) : rfiPanel.error ? (
+              <div style={{ padding: "18px 4px", color: "#ffb4b4" }}>{rfiPanel.error}</div>
+            ) : !rfiPanel.rows || !rfiPanel.rows.length ? (
+              <div style={{ padding: "18px 4px", color: "#90a4be" }}>No RFIs recorded for this structure.</div>
+            ) : (
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5 }}>
+                <thead>
+                  <tr>
+                    {["RFI ID", "Component", "Element", "Status", "Submitted", "Open"].map((h) => (
+                      <th key={h} style={{ textAlign: "left", padding: "6px 8px", borderBottom: "1px solid #2b3f5c", color: "#90a4be", position: "sticky", top: 0, background: "#0e1726" }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rfiPanel.rows.map((r, i) => (
+                    <tr key={i} style={{ borderBottom: "1px solid #1b2740" }}>
+                      <td style={{ padding: "6px 8px", fontFamily: "monospace", whiteSpace: "nowrap", color: "#cfe0f2" }}>{r.rfiId || "-"}</td>
+                      <td style={{ padding: "6px 8px" }}>{r.component || "-"}</td>
+                      <td style={{ padding: "6px 8px" }}>{r.element || "-"}</td>
+                      <td style={{ padding: "6px 8px" }}>{r.status || "-"}</td>
+                      <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{r.submission || "-"}</td>
+                      <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>
+                        {r.rfiId ? (
+                          <span onClick={() => openRfiDoc(r.rfiId)} title="Open RFI PDF in a new tab"
+                            style={{ color: "#7fc4ff", fontWeight: 700, textDecoration: "underline", cursor: "pointer" }}>Open</span>
+                        ) : "-"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

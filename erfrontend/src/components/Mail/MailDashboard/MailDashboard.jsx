@@ -1,5 +1,6 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
     Mail, MailWarning, CheckCircle2, Clock3, UsersRound,
     AlertTriangle, Search, CalendarDays, ChevronDown,
@@ -34,6 +35,7 @@ const formatDate = (value) => {
 };
 
 export default function MailDashboard() {
+    const navigate = useNavigate();
     const [mails, setMails] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -609,10 +611,10 @@ export default function MailDashboard() {
                         <thead>
                             <tr>
                                 <th>S.<br />No.</th>
-                                <th>Contract<br />Short Name</th>
+                                <th style={{ width: '15%'}}>Contract<br />Short Name</th>
                                 <th>Contractor Name</th>
                                 <th>Mail No.<small>Ref. Correspondence No.</small></th>
-                                <th>Date</th>
+                                <th style={{ width: '15%'}}>Date</th>
                                 <th>Reply<br />Reqd. (Y/N)</th>
                                 <th>Due Date</th>
                                 <th>Person to Reply<small>(Name, Designation)</small></th>
@@ -641,7 +643,16 @@ export default function MailDashboard() {
                                   <tr key={mail.id}>
                                     <td>{startRecord + index}</td>
                                     <td>{mail.contract}</td>
-                                    <td>{mail.contractor}</td>
+                                    <td>
+                                        <span className={styles.personName}>
+                                            {mail.contractorName || mail.contractor || "—"}
+                                        </span>
+                                        {mail.contractorId && (
+                                            <small className={styles.contractorId}>
+                                                {mail.contractorId}
+                                            </small>
+                                        )}
+                                    </td>
                                     <td>
                                         <span className={styles.mailNumber}>
                                             {mail.mailNo}
@@ -661,9 +672,14 @@ export default function MailDashboard() {
                                     </td>
                                     <td>
                                         <span className={styles.personName}>
-                                            {mail.person}
+                                            {mail.person || mail.personName || mail.assignedUserName || "—"}
                                         </span>
-                                        <small>{mail.designation}</small>
+
+                                        <small>
+                                            {mail.personId || mail.assignedUserId
+                                                ? `(${mail.personId || mail.assignedUserId})`
+                                                : mail.designation || ""}
+                                        </small>
                                     </td>
                                     <td className={
                                         mail.replied === "Yes"
@@ -874,6 +890,33 @@ export default function MailDashboard() {
 
                         <div className={styles.modalFooter}>
                             <button
+                            className="btn btn-primary"
+                                type="button"
+                                onClick={() => {
+                                    const mailId =
+                                        selectedMail.mailId ??
+                                        selectedMail.id;
+
+                                    if (!mailId) {
+                                        alert("Mail ID is missing. Unable to preview this mail.");
+                                        return;
+                                    }
+
+                                    setSelectedMail(null);
+
+                                    navigate("/mail/inbox", {
+                                        state: {
+                                            previewMailId: mailId
+                                        }
+                                    });
+                                }}
+                            >
+                                <Eye size={16} />
+                                Preview
+                            </button>
+                                &nbsp;
+                            <button
+                            className="btn btn-white"
                                 type="button"
                                 onClick={() => setSelectedMail(null)}
                             >

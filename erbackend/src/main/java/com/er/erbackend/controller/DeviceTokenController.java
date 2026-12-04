@@ -17,7 +17,7 @@ import com.er.erbackend.service.DeviceTokenService;
 import jakarta.servlet.http.HttpSession;
 
 @RestController
-@RequestMapping("/swr/device-tokens")
+@RequestMapping("/er/device-tokens")
 public class DeviceTokenController {
 
     private static final Logger logger = LoggerFactory.getLogger(DeviceTokenController.class);

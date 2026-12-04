@@ -1,41 +1,57 @@
 package com.er.erbackend.DTO;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.time.LocalDate;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-@Setter
-public class MailActionRequest{
+public class MailActionRequest {
 
-	  private List<String> to = new ArrayList<>();
+    @Builder.Default
+    private List<String> toUserIds = new ArrayList<>();
 
-	    private List<String> cc = new ArrayList<>();
+    @Builder.Default
+    private List<String> ccUserIds = new ArrayList<>();
 
-	    private List<String> bcc = new ArrayList<>();
+    @Builder.Default
+    private List<String> bccUserIds = new ArrayList<>();
 
-	    private String subject;
+    private String subject;
+    private String body;
 
-	    private String body;
+    private Long parentMailId;
+    private MailAction action;
 
-	    private Long parentMailId;
+    private String contractId;
+    private String fromContractId;
+    private String toContractId;
 
-	    private MailAction action;
+    private String departmentFk;
+    private String projectId;
 
-	    private String contractId;
-		
-		private String fromContractId;
-		private String toContractId;
-		public String departmentFk;
-		
+    private String contractShortName;
+    private String correspondenceLetterNo;
+
+    private String category;
+    private String priority;
+
+    private Boolean requiredResponse;
+    private LocalDate targetResponseDate;
+
+    @Builder.Default
+    private List<String> tags = new ArrayList<>();
+
+    @Builder.Default
+    private List<Long> repositoryDocumentIds = new ArrayList<>();
+
+    @Builder.Default
+    private List<Long> linkedDocumentIds = new ArrayList<>();
 }

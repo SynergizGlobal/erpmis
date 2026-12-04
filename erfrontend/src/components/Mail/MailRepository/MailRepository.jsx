@@ -26,10 +26,13 @@ import { API_BASE_URL } from "../../../config";
 
 export default function MailRepository() {
 
+  console.log("MAIL REPOSITORY COMPONENT IS RENDERING");
+
   const fileInputRef = useRef(null);
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [view, setView] = useState("my-files");
 
   const [currentFolder, setCurrentFolder] = useState(null);
 
@@ -65,45 +68,122 @@ export default function MailRepository() {
   /* ============================================================
      LOAD ITEMS
   ============================================================ */
+  
+    const INCOMING_FOLDER_ID = "mail-incoming";
+    const OUTGOING_FOLDER_ID = "mail-outgoing";
 
-  const loadItems = async (folderId) => {
+    const isMailVirtualFolder = (folderId) =>
+      folderId === INCOMING_FOLDER_ID ||
+      folderId === OUTGOING_FOLDER_ID;
 
+    const getVirtualFolders = () => [
+      {
+        id: INCOMING_FOLDER_ID,
+        documentName: "Incoming Attachments",
+        isFolder: true,
+        isVirtualFolder: true,
+      },
+      {
+        id: OUTGOING_FOLDER_ID,
+        documentName: "Outgoing Attachments",
+        isFolder: true,
+        isVirtualFolder: true,
+      },
+    ];
+
+    const loadItems = async (folderId) => {
+      setLoading(true);
+
+      try {
+        if (isMailVirtualFolder(folderId)) {
+          const direction =
+            folderId === INCOMING_FOLDER_ID ? "incoming" : "outgoing";
+
+          const response = await fetch(
+            `${API_BASE_URL}/api/documents/repository/mail/${direction}`,
+            { credentials: "include" }
+          );
+
+          if (!response.ok) {
+            throw new Error(`Unable to load ${direction} attachments`);
+          }
+
+          const data = await response.json();
+
+          setItems(
+            (Array.isArray(data) ? data : []).map((attachment) => ({
+              ...attachment,
+              documentName: attachment.fileName,
+              isFolder: false,
+              isMailAttachment: true,
+              mailDirection: direction,
+            }))
+          );
+
+          return;
+        }
+
+        const url =
+          folderId !== null
+            ? `${API_BASE_URL}/api/documents/repository/folder/${folderId}`
+            : `${API_BASE_URL}/api/documents/repository`;
+
+        const response = await fetch(url, {
+          credentials: "include",
+        });
+
+        if (!response.ok) {
+          throw new Error("Unable to load repository documents");
+        }
+
+        const data = await response.json();
+        const repositoryItems = Array.isArray(data) ? data : [];
+
+        console.log("Repository response:", data);
+        console.log("Current folder ID:", folderId);
+        console.log("Is root folder:", folderId === null);
+
+        setItems(
+          folderId === null
+            ? [...getVirtualFolders(), ...repositoryItems]
+            : repositoryItems
+        );
+      } catch (error) {
+        console.error("Repository loading error:", error);
+
+        // Keep the virtual folders visible at the root if the regular
+        // repository endpoint fails.
+        setItems(
+          folderId === null ? getVirtualFolders() : []
+        );
+
+        alert(error.message || "Unable to load repository");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+
+  const loadMailAttachments = async (direction) => {
     setLoading(true);
 
     try {
-
-      const url = folderId
-        ? `${API_BASE_URL}/api/documents/repository/folder/${folderId}`
-        : `${API_BASE_URL}/api/documents/repository`;
-
-      const response = await fetch(url, {
-        credentials: "include",
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/api/documents/repository/mail/${direction}`,
+        { credentials: "include" }
+      );
 
       if (!response.ok) {
-        throw new Error(
-          "Unable to load repository"
-        );
+        throw new Error("Unable to load mail attachments");
       }
 
       const data = await response.json();
-
-      setItems(
-        Array.isArray(data)
-          ? data
-          : []
-      );
-
+      setItems(Array.isArray(data) ? data : []);
     } catch (error) {
-
       console.error(error);
-
       setItems([]);
-
     } finally {
-
       setLoading(false);
-
     }
   };
 
@@ -111,17 +191,15 @@ export default function MailRepository() {
      OPEN FOLDER
   ============================================================ */
 
+  
   const openFolder = async (folder) => {
-
-    if (!folder.isFolder) {
-      return;
-    }
+    if (!folder.isFolder) return;
 
     await loadItems(folder.id);
 
     setCurrentFolder(folder.id);
 
-    setBreadcrumbs(prev => [
+    setBreadcrumbs((prev) => [
       ...prev,
       {
         id: folder.id,
@@ -133,14 +211,14 @@ export default function MailRepository() {
     setOpenMenu(null);
   };
 
+
   /* ============================================================
      BREADCRUMB NAVIGATION
   ============================================================ */
 
   const navigateBreadcrumb = async (index) => {
 
-    const target =
-      breadcrumbs[index];
+    const target = breadcrumbs[index];
 
     await loadItems(target.id);
 
@@ -161,13 +239,16 @@ export default function MailRepository() {
      UPLOAD
   ============================================================ */
 
-  const handleUploadClick = () => {
 
-    if (fileInputRef.current) {
-      fileInputRef.current.click();
-    }
+    const handleUploadClick = () => {
+      if (isMailVirtualFolder(currentFolder)) {
+        alert("Uploads are not supported inside mail attachment folders.");
+        return;
+      }
 
-  };
+      fileInputRef.current?.click();
+    };
+
 
   const handleFileUpload = async (event) => {
 
@@ -998,12 +1079,10 @@ export default function MailRepository() {
                       className={
                         styles.fileName
                       }
-                      title={
-                        item.documentName
-                      }
+                      title={item.documentName || item.fileName}
                     >
 
-                      {item.documentName}
+                      {item.documentName || item.fileName}
 
                     </div>
 

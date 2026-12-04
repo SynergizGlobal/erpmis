@@ -293,7 +293,6 @@
 }
 
 .mailTable {
-    width: 100%;
     border-collapse: separate;
     border-spacing: 0;
     color: #17345f;
@@ -319,6 +318,7 @@
     border-bottom: 1px solid #e5edf5;
     vertical-align: middle;
     white-space: nowrap;
+    white-space: break-spaces;
 }
 
 .mailTable th:first-child,
@@ -524,10 +524,10 @@
 
 .modalFooter button {
     padding: 9px 18px;
-    border: 0;
+    /* border: 0; */
     border-radius: 6px;
-    background: #123b70;
-    color: #fff;
+    /* background: #123b70;
+    color: #fff; */
     font-weight: 700;
     cursor: pointer;
 }
@@ -629,7 +629,14 @@
     cursor: pointer;
 }
 
-
+.contractorId {
+    display: block;
+    margin-top: 4px;
+    color: #64748b;
+    font-size: 11px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
 
 
 /* Responsive layout */

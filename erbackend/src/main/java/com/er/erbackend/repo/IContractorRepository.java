@@ -28,6 +28,8 @@ public interface IContractorRepository {
 
     Optional<Contractor> findByEmail(String email);
 	Optional<Contractor> findByContractorId(String contractorId);
+
+	boolean canEditEpcBillBank(String userId);
     
     
 }

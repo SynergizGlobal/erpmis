@@ -4945,47 +4945,57 @@ public class ContractRepository implements IContractRepo {
 
 
 
-	@Override
-	public List<Contract> findRecipientsByContractShortName(
-	        String contractShortName) {
 
-	    String sql = """
-	        SELECT DISTINCT
-	            u.user_id,
-	            u.user_name,
-	            u.email_id,
-	            c.contract_id,
-	            c.contract_name,
-	            c.contract_short_name,
-	            c.hod_user_id_fk
-	        FROM contract c
-	        JOIN "user" u
-	            ON u.user_id IN (
-	                c.hod_user_id_fk,
-	                c.dy_hod_user_id_fk
-	            )
-	        WHERE LOWER(TRIM(c.contract_short_name)) = LOWER(TRIM(?))
-	        """;
+@Override
+public List<Contract> findRecipientsByContractShortName(
+        String contractShortName) {
 
-	    return jdbcTemplate.query(sql, (rs, rowNum) -> {
-	        Contract contract = new Contract();
+    String sql = """
+        SELECT DISTINCT
+            u.user_id,
+            u.user_name,
+            c.contract_id,
+            c.contract_name,
+            c.contract_short_name,
+            c.hod_user_id_fk
+        FROM contract c
+        JOIN contractor ct
+            ON ct.contractor_id = c.contractor_id_fk
+        JOIN "user" u
+            ON (
+                u.user_id = c.hod_user_id_fk
+                OR u.user_id = c.dy_hod_user_id_fk
+                OR EXISTS (
+                    SELECT 1
+                    FROM contract_executive ce
+                    WHERE ce.contract_id_fk = c.contract_id
+                      AND ce.executive_user_id_fk = u.user_id
+                )
+            )
+        WHERE LOWER(TRIM(c.contract_short_name)) =
+              LOWER(TRIM(?))
+        ORDER BY u.user_name
+        """;
 
-	        contract.setContract_id(rs.getString("contract_id"));
-	        contract.setContract_name(rs.getString("contract_name"));
-	        contract.setContract_short_name(
-	                rs.getString("contract_short_name")
-	        );
-	        contract.setHod_user_id_fk(
-	                rs.getString("hod_user_id_fk")
-	        );
+    return jdbcTemplate.query(sql, (rs, rowNum) -> {
+        Contract contract = new Contract();
 
-	        contract.setUser_id(rs.getString("user_id"));
-	        contract.setUser_name(rs.getString("user_name"));
-	        contract.setEmail_id(rs.getString("email_id"));
+        contract.setContract_id(rs.getString("contract_id"));
+        contract.setContract_name(rs.getString("contract_name"));
+        contract.setContract_short_name(
+                rs.getString("contract_short_name")
+        );
+        contract.setHod_user_id_fk(
+                rs.getString("hod_user_id_fk")
+        );
 
-	        return contract;
-	    }, contractShortName);
-	}
+        contract.setUser_id(rs.getString("user_id"));
+        contract.setUser_name(rs.getString("user_name"));
+
+        return contract;
+    }, contractShortName);
+}
+
 
 	@Override
 	public Optional<Contract> findByContractShortName(String contractShortName) {
@@ -5021,6 +5031,36 @@ public class ContractRepository implements IContractRepo {
 	        (rs, rowNum) -> rs.getString("contractor_short_code"),
 	        contractId
 	    );
+
+	    return codes.stream().findFirst();
+	}
+	
+	@Override
+	public Optional<String> findContractorShortCodeByUserAndContract(
+	        String userId, String assignmentContractId) {
+
+	    String sql = """
+	        SELECT DISTINCT ct.contractor_short_code
+	        FROM "user" u
+	        INNER JOIN contractor ct
+	            ON ct.contractor_id = u.organization
+	        INNER JOIN contract c
+	            ON c.contract_id = ?
+	        WHERE u.user_id = ?
+	        """;
+
+	    List<String> codes = jdbcTemplate.query(
+	        sql,
+	        (rs, rowNum) -> rs.getString("contractor_short_code"),
+	        assignmentContractId,
+	        userId
+	    );
+
+	    if (codes.size() > 1) {
+	        throw new IllegalArgumentException(
+	            "Multiple contractor short codes found for user: " + userId
+	        );
+	    }
 
 	    return codes.stream().findFirst();
 	}

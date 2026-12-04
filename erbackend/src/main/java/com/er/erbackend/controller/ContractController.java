@@ -162,12 +162,15 @@ public class ContractController {
 			contract.setFinancial_eval_submission(DateParser.parse(contract.getFinancial_eval_submission()));
 			
 
-			String contractid =  contractService.updateContract(contract);
-			if(!StringUtils.isEmpty(contractid)) {
-				res.put("success", "Contract "+contractid+" Updated Succesfully.");
-			}else {
-				res.put("error","Updating Contract is failed. Try again.");
+			String contractid = contractService.updateContract(contract);
 
+			if (!StringUtils.isEmpty(contractid)) {
+			    res.put("success", true);
+			    res.put("contract_id", contractid);
+			    res.put("message", "Contract " + contractid + " Updated Successfully.");
+			} else {
+			    res.put("success", false);
+			    res.put("message", "Updating Contract failed. Try again.");
 			}
 		}catch (Exception e) {
 			e.printStackTrace();
@@ -486,15 +489,15 @@ public class ContractController {
 			contract.setTechnical_eval_submission(DateParser.parse(contract.getTechnical_eval_submission()));
 			contract.setFinancial_eval_submission(DateParser.parse(contract.getFinancial_eval_submission()));
 			
-			String contractid =  contractService.addContract(contract);			
-			if(!StringUtils.isEmpty(contractid)) {
-//				attributes.addFlashAttribute("success", "Contract "+contractid+" Added Succesfully.");
-				res.put("success", "Contract "+contractid+" Added Succesfully."); 
+			String contractid = contractService.addContract(contract);
 
+			if (!StringUtils.isEmpty(contractid)) {
+			    res.put("success", true);
+			    res.put("contract_id", contractid);
+			    res.put("message", "Contract " + contractid + " Added Successfully.");
 			} else {
-//				attributes.addFlashAttribute("error","Adding Contract is failed. Try again.");
-				res.put("error","Adding Contract is failed. Try again.");
-
+			    res.put("success", false);
+			    res.put("message", "Adding Contract failed. Try again.");
 			}
 		 }catch (Exception e) {
 //			attributes.addFlashAttribute("error","Adding Contract is failed. Try again.");

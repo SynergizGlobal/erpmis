@@ -29,6 +29,10 @@ public interface TestGenerationEngineService {
             String structureOrMaterialGroup, String structureKey,
             Long sourceReferenceId);
 
+    List<TestObligation> generateForRfi(com.er.erbackend.DTO.RfiTestRequest rfi);
+
+    int generateForPendingRfis();
+
 
     List<TestObligation> generateDueWeeklyObligations(LocalDate asOf);
 }

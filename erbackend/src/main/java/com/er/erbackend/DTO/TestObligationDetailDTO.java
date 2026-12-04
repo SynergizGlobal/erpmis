@@ -37,8 +37,7 @@ public class TestObligationDetailDTO {
     private LocalDate reviewDate;
     private String reviewComments;
     private Long ncrObservationId;
-    
- // ---- RFI linkage (set when the record was raised from an RFI) ----
+
     private Long rfiId;
     private String rfiNo;
     private LocalDate rfiDate;
@@ -48,7 +47,6 @@ public class TestObligationDetailDTO {
     private String rfiEngineer;
     private String rfiContractor;
 
-    /** 1 / 7 / 28 day entries - only for Cube Compressive Strength records. */
     private List<TestObligationStageDTO> stages;
 
     private BigDecimal quantityFrom;
@@ -57,6 +55,10 @@ public class TestObligationDetailDTO {
 
     private List<AttachmentDTO> attachments;
     private List<AttachmentDTO> engineerReviewAttachments;
+
+    private List<String> assignedContractors;
+    private List<String> assignedEngineers;
+    private Boolean canEdit;
 
     @Getter
     @Setter

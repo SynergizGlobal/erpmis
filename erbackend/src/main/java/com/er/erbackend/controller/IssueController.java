@@ -537,7 +537,7 @@ public class IssueController {
 			obj.setUser_type(user.getUserTypeFk());
 			obj.setUser_role_code(userService.getRoleCode(user.getUserRoleNameFk()));
 
-			// Same rule as the form's view-only mode: responsible person, escalated to,
+			// Same rule as the form's view-only mode: creator, responsible person, escalated to,
 			// the contract's HOD / Dy HOD, or IT Admin.
 			Issue access = new Issue();
 			access.setIssue_id(obj.getIssue_id());

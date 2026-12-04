@@ -1,7 +1,7 @@
 // MailLabel.jsx
 
 import React, { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 
 import {
 	Mail,
@@ -31,6 +31,7 @@ export default function MailLabel() {
 	// =====================================================
 
 	const { labelName } = useParams();
+	const navigate = useNavigate();
 
 	const label = decodeURIComponent(labelName || "")
 		.replace(/^#/, "")
@@ -178,6 +179,93 @@ export default function MailLabel() {
 			""
 		);
 	};
+
+	
+	
+	const resolveSenderEmail = async (mail, conversation = null) => {
+		const candidates = [
+			mail,
+			conversation,
+			...(Array.isArray(conversation?.messages)
+				? conversation.messages
+				: []),
+		].filter(Boolean);
+
+		// Prefer the latest message from someone other than the logged-in user.
+		const loggedInUserId =
+			sessionStorage.getItem("userId") ||
+			localStorage.getItem("userId") ||
+			"";
+
+		const incomingMessages = [...candidates].reverse().filter(
+			(message) =>
+				message.senderId &&
+				String(message.senderId) !== String(loggedInUserId)
+		);
+
+		const source = incomingMessages[0] || mail || conversation;
+
+		const existingEmail = candidates
+			.map((message) =>
+				message.senderEmail ||
+				message.sender?.emailId ||
+				message.sender?.email ||
+				""
+			)
+			.find((email) => email.includes("@"));
+
+		if (existingEmail) return existingEmail;
+
+		const senderId =
+			source?.senderId ||
+			source?.senderID ||
+			source?.sender_id ||
+			source?.sender?.userId ||
+			source?.userId ||
+			mail?.senderId ||
+			conversation?.senderId;
+
+		if (!senderId) {
+			console.error("Mail data has no sender ID:", {
+				mail,
+				conversation,
+			});
+			throw new Error(
+				"Sender user ID is missing from the selected mail."
+			);
+		}
+
+		const response = await fetch(
+			`${API_BASE_URL}/api/mail/recipients/search?q=${encodeURIComponent(senderId)}`,
+			{ credentials: "include" }
+		);
+
+		if (!response.ok) {
+			throw new Error(`Sender lookup failed: HTTP ${response.status}`);
+		}
+
+		const users = await response.json();
+
+		const sender = Array.isArray(users)
+			? users.find(
+				(user) =>
+					String(user.userId || "").toLowerCase() ===
+					String(senderId).toLowerCase()
+			)
+			: null;
+
+		const email = sender?.emailId || sender?.email || "";
+
+		if (!email.includes("@")) {
+			throw new Error(
+				`No email address found for sender ${senderId}.`
+			);
+		}
+
+		return email;
+	};
+
+
 
 	// =====================================================
 	// GET TO
@@ -1271,168 +1359,230 @@ export default function MailLabel() {
 		setActionSubject("");
 		setActionBody("");
 	};
+	
+  // =====================================================
+  // REPLY / REPLY ALL / FORWARD
+  // Open the dedicated Compose Mail page
+  // =====================================================
 
-	// =====================================================
-	// REPLY
-	// =====================================================
+	const getSenderUserId = (mail) => {
+		if (!mail) return "";
+
+		const value =
+		mail.senderId ??
+		mail.senderID ??
+		mail.sender_id ??
+		mail.sender?.userId ??
+		mail.originalMail?.senderId ??
+		mail.mail?.senderId ??
+		"";
+
+		return String(value).trim();
+	};
+
+	const getFirstNonEmpty = (...values) =>
+		values.find(
+		(value) =>
+			value !== undefined &&
+			value !== null &&
+			String(value).trim() !== ""
+		) ?? "";
+
+	const openComposeForMailAction = (mail, mode) => {
+		if (!mail) {
+		alert("Mail details are unavailable.");
+		return;
+		}
+
+		const latestMessage = getLatestMessage(mail);
+
+		if (!latestMessage) {
+		alert("The selected message could not be found.");
+		return;
+		}
+
+		// Use the actual message ID, not the thread ID.
+		const originalMailId = getMailId(latestMessage);
+
+		if (!originalMailId) {
+		alert("Original mail ID is missing.");
+		return;
+		}
+
+		const senderId = getSenderUserId(latestMessage);
+
+		const subject = getSubject(latestMessage);
+		const originalBody = String(getBody(latestMessage) || "")
+		.replace(/<br\s*\/?>/gi, "\n")
+		.replace(/<\/(p|div|li|tr)>/gi, "\n")
+		.replace(/<[^>]*>/g, "")
+		.replace(/&nbsp;/gi, " ")
+		.replace(/&amp;/gi, "&")
+		.replace(/&lt;/gi, "<")
+		.replace(/&gt;/gi, ">")
+		.replace(/&quot;/gi, '"')
+		.trim();
+
+		const dateValue = getDateValue(latestMessage);
+		const originalDate = formatDate(dateValue);
+
+		const quotedBody = [
+		"",
+		"",
+		"---------- Original Message ----------",
+		`From: ${latestMessage.senderName || senderId || "Unknown sender"}`,
+		`Date: ${originalDate}`,
+		`Subject: ${subject}`,
+		"",
+		originalBody,
+		].join("\n");
+
+		const mailDataSource =
+		latestMessage.mail ||
+		latestMessage.mailEntity ||
+		latestMessage.mailData ||
+		latestMessage;
+
+		const projectId = getFirstNonEmpty(
+		mailDataSource.projectId,
+		mailDataSource.project_id,
+		mailDataSource.project_id_fk,
+		mailDataSource.projectIdFk,
+		mailDataSource.project?.project_id,
+		mailDataSource.project?.projectId,
+		latestMessage.projectId,
+		latestMessage.project_id
+		);
+
+		const contractId = getFirstNonEmpty(
+		mailDataSource.contractId,
+		mailDataSource.contract_id,
+		mailDataSource.contract_id_fk,
+		mailDataSource.contractIdFk,
+		mailDataSource.contract?.contract_id,
+		mailDataSource.contract?.contractId,
+		latestMessage.contractId,
+		latestMessage.contract_id
+		);
+
+		const contractShortName = getFirstNonEmpty(
+		mailDataSource.contractShortName,
+		mailDataSource.contract_short_name,
+		mailDataSource.contract_shortname,
+		mailDataSource.contract?.contractShortName,
+		mailDataSource.contract?.contract_short_name,
+		latestMessage.contractShortName
+		);
+
+		const contractName = getFirstNonEmpty(
+		mailDataSource.contractName,
+		mailDataSource.contract_name,
+		mailDataSource.contract?.contractName,
+		mailDataSource.contract?.contract_name,
+		latestMessage.contractName
+		);
+
+		const normalizedMode =
+		mode === "REPLY_ALL"
+			? "REPLY_ALL"
+			: mode === "FORWARD"
+			? "FORWARD"
+			: "REPLY";
+
+		// Replies must use internal user IDs, not email addresses.
+		if (
+		(normalizedMode === "REPLY" ||
+			normalizedMode === "REPLY_ALL") &&
+		!senderId
+		) {
+		console.error("Sender user ID missing from message:", latestMessage);
+		alert(
+			"Sender user ID is missing from this message. Check the thread API response."
+		);
+		return;
+		}
+
+		const composeSubject =
+		normalizedMode === "REPLY" ||
+		normalizedMode === "REPLY_ALL"
+			? /^\s*re\s*:/i.test(subject)
+			? subject
+			: `Re: ${subject}`
+			: /^\s*fwd\s*:/i.test(subject)
+			? subject
+			: `Fwd: ${subject}`;
+
+		// Reply: address the original sender by user ID.
+		// Reply All: currently includes the sender's user ID.
+		// Add other recipients by user ID when the API supplies them.
+		const toUserIds =
+		normalizedMode === "REPLY" ||
+		normalizedMode === "REPLY_ALL"
+			? [senderId]
+			: [];
+
+		const state = {
+		composeMode: normalizedMode,
+		to: "",
+		cc: "",
+		bcc: "",
+		toUserIds,
+		ccUserIds: [],
+		bccUserIds: [],
+		subject: composeSubject,
+		body:
+			normalizedMode === "FORWARD"
+			? [
+				"",
+				"",
+				"---------- Forwarded message ----------",
+				`From: ${latestMessage.senderName || senderId || "Unknown sender"}`,
+				`Date: ${originalDate}`,
+				`Subject: ${subject}`,
+				"",
+				originalBody,
+				].join("\n")
+			: quotedBody,
+		projectId,
+		contractId,
+		contractShortName,
+		contractName,
+		originalMailId,
+		threadId:
+			latestMessage.threadId ??
+			mail.threadId ??
+			originalMailId,
+		originalAttachments: getAttachments(latestMessage),
+		};
+
+		console.log("Opening Compose Mail with state:", state);
+
+		// Navigate to the existing full-page Compose Mail component.
+		navigate("/mail/composemail", { state });
+
+		// Close the label's preview and clear the legacy inline composer.
+		setShowPreview(false);
+		setSelectedMail(null);
+		setActionMode(null);
+		setActionTo("");
+		setActionCc("");
+		setActionBcc("");
+		setActionSubject("");
+		setActionBody("");
+	};
 
 	const handleReply = () => {
-		if (!selectedMail) {
-			return;
-		}
-
-		const latestMessage =
-			getLatestMessage(selectedMail);
-
-		if (!latestMessage) {
-			return;
-		}
-
-		const sender =
-			getSenderEmail(latestMessage);
-
-		if (!sender) {
-			alert(
-				"Sender email address not found."
-			);
-
-			return;
-		}
-
-		const subject =
-			getSubject(latestMessage);
-
-		setActionMode("reply");
-
-		setActionTo(sender);
-
-		setActionCc("");
-
-		setActionBcc("");
-
-		setActionSubject(
-			subject
-				.toLowerCase()
-				.startsWith("re:")
-				? subject
-				: `Re: ${subject}`
-		);
-
-		setActionBody("");
+		openComposeForMailAction(selectedMail, "REPLY");
 	};
-
-	// =====================================================
-	// REPLY ALL
-	// =====================================================
 
 	const handleReplyAll = () => {
-		if (!selectedMail) {
-			return;
-		}
-
-		const latestMessage =
-			getLatestMessage(selectedMail);
-
-		if (!latestMessage) {
-			return;
-		}
-
-		const sender =
-			getSenderEmail(latestMessage);
-
-		const to =
-			getToArray(latestMessage);
-
-		const cc =
-			getCcArray(latestMessage);
-
-		const allTo = [
-			sender,
-			...to,
-		]
-			.filter(Boolean)
-			.filter(
-				(email, index, array) =>
-					array.findIndex(
-						(value) =>
-							value.toLowerCase() ===
-							email.toLowerCase()
-					) === index
-			);
-
-		setActionMode("reply-all");
-
-		setActionTo(
-			allTo.join(", ")
-		);
-
-		setActionCc(
-			cc.join(", ")
-		);
-
-		setActionBcc("");
-
-		const subject =
-			getSubject(latestMessage);
-
-		setActionSubject(
-			subject
-				.toLowerCase()
-				.startsWith("re:")
-				? subject
-				: `Re: ${subject}`
-		);
-
-		setActionBody("");
+		openComposeForMailAction(selectedMail, "REPLY_ALL");
 	};
-
-	// =====================================================
-	// FORWARD
-	// =====================================================
 
 	const handleForward = () => {
-		if (!selectedMail) {
-			return;
-		}
-
-		const latestMessage =
-			getLatestMessage(selectedMail);
-
-		if (!latestMessage) {
-			return;
-		}
-
-		const subject =
-			getSubject(latestMessage);
-
-		setActionMode("forward");
-
-		setActionTo("");
-
-		setActionCc("");
-
-		setActionBcc("");
-
-		setActionSubject(
-			subject
-				.toLowerCase()
-				.startsWith("fwd:")
-				? subject
-				: `Fwd: ${subject}`
-		);
-
-		setActionBody(
-			`\n\n---------- Forwarded message ----------\n` +
-			`From: ${getSenderEmail(
-				latestMessage
-			)}\n` +
-			`Date: ${formatDate(
-				getDateValue(latestMessage)
-			)}\n` +
-			`Subject: ${subject}\n\n` +
-			`${getBody(latestMessage)}`
-		);
+		openComposeForMailAction(selectedMail, "FORWARD");
 	};
+
 
 	// =====================================================
 	// CANCEL ACTION
@@ -2283,12 +2433,30 @@ export default function MailLabel() {
 											mail
 										);
 
+									const labelSource = mail?.labelSource || {};
+
 									const sender =
-										getSenderEmail(
-											latest
-										) ||
+										latest?.senderName ||
+										latest?.sender?.fullName ||
+										latest?.sender?.displayName ||
+										latest?.sender?.username ||
+										latest?.sender?.userName ||
 										latest?.senderId ||
+										latest?.senderID ||
+										latest?.sender_id ||
+										latest?.sender?.userId ||
+										latest?.sender?.user_id ||
+										mail?.senderName ||
+										mail?.senderId ||
+										mail?.senderID ||
+										mail?.sender_id ||
+										labelSource?.senderName ||
+										labelSource?.senderId ||
+										getSenderEmail(latest) ||
+										getSenderEmail(mail) ||
 										"Unknown sender";
+
+
 
 									const subject =
 										getSubject(

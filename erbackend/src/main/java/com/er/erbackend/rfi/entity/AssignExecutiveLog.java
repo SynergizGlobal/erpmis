@@ -53,4 +53,7 @@ public class AssignExecutiveLog {
 	@Temporal(TemporalType.TIMESTAMP)
 	@UpdateTimestamp
 	private Date assignedAt; 
+	
+	@Column(name = "assigned_by")
+	private String assignedBy;
 }

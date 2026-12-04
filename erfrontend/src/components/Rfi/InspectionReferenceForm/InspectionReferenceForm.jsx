@@ -1195,15 +1195,11 @@ const InspectionReferenceForm = () => {
 	                )
 	            ];
 
-	            /*
-	             * Load enclosure options for those
-	             * categories before finishing loading.
-	             */
-	            await Promise.all(
-	                categories.map((category) =>
-	                    fetchEnclosuresByCategory(category)
-	                )
-	            );
+				await Promise.all(
+				    categories.map((category) =>
+				        fetchEnclosuresByCategory(category, true)
+				    )
+				);
 
 	        } catch (error) {
 
@@ -2700,11 +2696,9 @@ const handleThirdCancelEdit = (sr_no) => {
 	                            );
 	                        }
 
-	                        if (category) {
-	                            await fetchEnclosuresByCategory(
-	                                category
-	                            );
-	                        }
+							if (category) {
+							    await fetchEnclosuresByCategory(category, true);
+							}
 	                    }}
 
 	                    className="form-select"

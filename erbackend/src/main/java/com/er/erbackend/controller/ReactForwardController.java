@@ -11,8 +11,11 @@ public class ReactForwardController {
         /* ===================== Common & Dashboards ===================== */
         "/",
         "/login",
+        "/forgot-password",
         "/home",
         "/admin",
+        "/support/chats",
+        "/helpandsupport",
         "/faq",
         "/tutorialvideos",
         "/chatbox",
@@ -41,8 +44,9 @@ public class ReactForwardController {
         "/execution-strip-chart/**",
         "/daily-progress-by-project-level",
         "/daily-progress-by-project-level/**",
+        "/exception-report",
         "/site-photos-by-project-level",
-        "/site-photos-by-project-level/**",        
+        "/site-photos-by-project-level/**",
         "/land-acquisition",
         "/land-acquisition/**",
         "/land-strip-chart",
@@ -55,6 +59,8 @@ public class ReactForwardController {
         "/utility-strip-chart/**",
         "/utility-shifting-details",
         "/utility-shifting-details/**",
+        "/drawing-wise-status",
+        "/drawing-wise-status/**",
         "/utility-shifting-map",
         "/utility-shifting-map/**",
         "/contracts-overview",
@@ -106,7 +112,7 @@ public class ReactForwardController {
         "/issuePriority",
         "/issueOtherOrganisation",
         "/issueStatus",
-        
+
 
         /* ===================== Reference Forms : Land Acquisition ===================== */
         "/LaCategory",
@@ -124,7 +130,7 @@ public class ReactForwardController {
         "/general-status",
         "/execution-status",
         "/execution-status/**",
-        
+
         "/executionStatus",
         "/executionStatus/**",
 
@@ -168,10 +174,17 @@ public class ReactForwardController {
         "/updateforms/ncr-observations",
         "/updateforms/project",
         "/updateforms/project/projectform",
+        
+        "/updateforms",
+        "/updateforms/epc-bill-bank",
+        "/updateforms/epc-bill-bank/**",
+        "/epc-bill-bank",
+        "/epc-bill-bank/**",
 
         "/updateforms/structure",
         "/updateforms/structure/addstructureform",
         "/updateforms/structure-form",
+        "/updateforms/structure-form/get-structure-form",
 
         "/updateforms/contract",
         "/updateforms/contract/add-contract-form",
@@ -187,7 +200,7 @@ public class ReactForwardController {
         "/erpmis/design/export-design",
 
         "/updateforms/issues",
-        "/updateforms/issues/issuesform",
+        "/updateforms/issues/issuesform/**",
 
         "/updateforms/dms/correspondence",
         "/updateforms/dms/dms-documents",
@@ -199,7 +212,11 @@ public class ReactForwardController {
         "/updateforms/qualitytestsummaryreport",
         "/updateforms/safety/safetyform",
 
-
+         "/updateforms/materialreceipts",
+         "/updateforms/quality-test-master",
+         "/updateforms/structure-reference-master",
+         "/updateforms/test-generation-simulator",
+         "/updateforms/quality-obligations",
 
 
         "/admin/reference-forms",
@@ -213,6 +230,8 @@ public class ReactForwardController {
         "/admin/web-links",
         "/admin/template-upload",
         "/admin/delete-activities",
+        "/admin/access-forms/formsform",
+        "/admin/get-report",
 
         "/updateforms/land-acquisition",
         "/updateforms/land-acquisition/landacquisitionform",
@@ -236,7 +255,7 @@ public class ReactForwardController {
         "/formation-activities/**",
         "/electrical-building-types",
         "/buildingType",
-        "/electrical-building-types/**", 
+        "/electrical-building-types/**",
         "/station-components",
         "/stationComponents",
         "/station-components/**",
@@ -254,32 +273,36 @@ public class ReactForwardController {
 
         "/rfi-material-form",
         "/rfi-material-form/**",
-        
-        /* =====================Reports ===================== */        
+
+        /* =====================Reports ===================== */
+        "/report/**",
+        "/reports",
         "/reports/contracts",
         "/reports/contracts/**",
         "/reports/bg-contractual-letters",
         "/reports/insurance-contractual-letters",
         "/reports/doc-contractual-letters",
+        "/reports/rfi-summary-report",
         "/issuesdetailsreport",
         "/pendingissuesreport",
         "/landacquisitionreport",
         "/activitiesexportreport",
         "/utility-report",
         "/admin/custom-report",
-        
+
         /* =====================Documents ===================== */
         "/documents",
         "/documents/codes-and-manuals",
         "/documents/faq",
         "/documents/policiesandcirculars",
-        
+
         /* =====================Quick Links ===================== */
         "/quicklinks",
-        
+
        /* =====================RDSO Digital Library ===================== */
         "/rdso-digital-library",
-        
+        "/rdso-revision-monitor",
+
         /* ===================== Mail Module ===================== */
 
         "/mailsidebar",
@@ -323,13 +346,13 @@ public class ReactForwardController {
 
         "/mail/mailrepository",
         "/mail/mailrepository/**",
-        
+
         "/mail/compose",
         "/mail/compose/**",
 
         "/mail/compose/*",
         "/mail/compose/*/**",
-        
+
         /* ===================== RFI ===================== */
 
         "/rfi",
@@ -340,10 +363,10 @@ public class ReactForwardController {
         "/rfi-log-List",
         "/rfi-assign-executive",
         "/rfi-inspection-reference-form"
-        
-        
+
+
     })
-    
+
     public String forwardReact() {
         return "forward:/index.html";
     }

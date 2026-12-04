@@ -1,14 +1,10 @@
 package com.er.erbackend.service;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.thymeleaf.util.StringUtils;
 
 import com.er.erbackend.DTO.Contract;
 import com.er.erbackend.DTO.LandAcquisition;
@@ -18,13 +14,15 @@ import com.er.erbackend.DTO.RfiPermissionDTO;
 //import com.er.erbackend.DTO.RfiPermissionDTO;
 import com.er.erbackend.DTO.Risk;
 import com.er.erbackend.DTO.Structure;
+import com.er.erbackend.DTO.StructureContractsDTO;
+import com.er.erbackend.DTO.StructureFilterDTO;
+import com.er.erbackend.DTO.StructureTypesDTO;
+import com.er.erbackend.DTO.StructuresDTO;
 import com.er.erbackend.DTO.User;
 import com.er.erbackend.DTO.UtilityShifting;
 import com.er.erbackend.dms.dto.UserSearchDto;
-import com.er.erbackend.entity.Contractor;
 import com.er.erbackend.reference.model.TrainingType;
 import com.er.erbackend.repo.IUserDao;
-import com.er.erbackend.repo.UserDao;
 
 import jakarta.transaction.Transactional;
 
@@ -121,14 +119,14 @@ public class UserService implements IUserService {
 		return userDoaService.getRiskList(obj);
 	}
 	@Override
-	public List<LandAcquisition> getLandList(User obj) throws Exception {
+	public List<LandAcquisition> getLandListFromProject(User obj) throws Exception {
 		// TODO Auto-generated method stub
-		return userDoaService.getLandList(obj);
+		return userDoaService.getLandListFromProject(obj);
 	}
 	@Override
-	public List<UtilityShifting> getUtilityList(User obj) throws Exception {
+	public List<UtilityShifting> getUtilityListFromProject(User obj) throws Exception {
 		// TODO Auto-generated method stub
-		return userDoaService.getUtilityList(obj);
+		return userDoaService.getUtilityListFromProject(obj);
 	}
 	@Override
 	public List<RandRMain> getRRList(User obj) throws Exception {
@@ -234,6 +232,28 @@ public class UserService implements IUserService {
 	@Override
 	public List<OrganizationDTO> getOrganizationListUserForm() throws Exception {
 	    return userDoaService.getOrganizationListUserForm();
+	}
+	
+	
+	@Override
+	public List<StructureContractsDTO> getStructurePermissionContracts()
+	        throws Exception {
+
+	    return userDoaService.getStructurePermissionContracts();
+	}
+
+	@Override
+	public List<StructureTypesDTO> getStructureTypesByContractId(String contractId)
+	        throws Exception {
+
+	    return userDoaService.getStructureTypesByContractId(contractId);
+	}
+
+	@Override
+	public List<StructuresDTO> getStructuresByContractAndType(
+	        StructureFilterDTO filterDTO) throws Exception {
+
+	    return userDoaService.getStructuresByContractAndType(filterDTO);
 	}
 	
 }

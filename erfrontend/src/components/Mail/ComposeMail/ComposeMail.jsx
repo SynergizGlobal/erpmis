@@ -42,7 +42,6 @@ export default function ComposeMail() {
 
 	const [message, setMessage] = useState("");
 
-	const [composeMode, setComposeMode] = useState(null);
 	const [originalMailId, setOriginalMailId] = useState(null);
 	const [originalAttachments, setOriginalAttachments] = useState([]);
 
@@ -153,6 +152,19 @@ export default function ComposeMail() {
 
 	const location = useLocation();
 
+	const replyData = location.state || {};
+
+	const [composeMode, setComposeMode] = useState(
+		String(replyData.composeMode || "").toUpperCase()
+	);
+
+	const lockProjectContract =
+		replyData.lockProjectContract === true ||
+		["REPLY", "REPLY_ALL"].includes(composeMode);
+
+	console.log("COMPOSE MODE:", composeMode);
+	console.log("LOCK PROJECT/CONTRACT:", lockProjectContract);
+	console.log("COMPOSE NAVIGATION STATE:", location.state);
 
 	useEffect(() => {
 		if (mailId) {
@@ -178,10 +190,6 @@ export default function ComposeMail() {
 	}, [mailId]);
 
 	const handleRepositorySelect = (selectedFiles) => {
-		console.log("==============================================");
-		console.log("REPOSITORY PICKER SELECTED FILES");
-		console.log("==============================================");
-		console.log("Selected files:", selectedFiles);
 
 		if (!Array.isArray(selectedFiles)) {
 			console.log("Selected files is not an array");
@@ -326,13 +334,19 @@ export default function ComposeMail() {
 		}
 	}, []);
 
+	useEffect(() => {
+		if (mailData.projectId) {
+			fetchContracts(mailData.projectId);
+		}
+	}, [mailData.projectId]);
+
 	const [contractRecipients, setContractRecipients] = useState([]);
 
 	const fetchContractRecipients = async (contractShortName) => {
 		if (!contractShortName?.trim()) {
 			setContractRecipients([]);
 			setRecipientSuggestions([]);
-			return;
+			return [];
 		}
 
 		setRecipientLoading(true);
@@ -348,41 +362,42 @@ export default function ComposeMail() {
 				}
 			);
 
-			console.log("Backend response:", response.data);
+			const rows = Array.isArray(response.data)
+				? response.data
+				: [];
 
-			const rows = Array.isArray(response.data) ? response.data : [];
-
-			// Keep all records. Do not remove duplicates.
 			const recipients = rows
 				.map((user, index) => ({
 					id: `${user.user_id || user.userId || "user"}-${index}`,
 					userId: String(
-						user.user_id || user.userId || ""
-					).trim(),
-					username: String(
-						user.user_name ||
-						user.username ||
-						user.userName ||
+						user.user_id ??
+						user.userId ??
 						""
 					).trim(),
-					emailId: String(
-						user.email_id || user.emailId || ""
+					username: String(
+						user.user_name ??
+						user.username ??
+						user.userName ??
+						""
 					).trim()
 				}))
 				.filter(user => user.userId);
-			console.log("All contract recipients:", recipients);
 
 			setContractRecipients(recipients);
 			setRecipientSuggestions([]);
 
+			return recipients;
+
 		} catch (error) {
 			console.error(
-				"Failed to fetch recipients:",
+				"Failed to fetch contract recipients:",
 				error.response?.data || error.message
 			);
 
 			setContractRecipients([]);
 			setRecipientSuggestions([]);
+
+			return [];
 
 		} finally {
 			setRecipientLoading(false);
@@ -416,19 +431,6 @@ export default function ComposeMail() {
 
 		try {
 
-			console.log(
-				"================================="
-			);
-
-			console.log(
-				"FETCH DRAFT:",
-				id
-			);
-
-			console.log(
-				"================================="
-			);
-
 			const response = await fetch(
 				`${API_BASE_URL}/api/mail/${id}`,
 				{
@@ -454,11 +456,6 @@ export default function ComposeMail() {
 			const draft =
 				await response.json();
 
-			console.log(
-				"DRAFT DETAILS:",
-				draft
-			);
-
 			// =================================================
 			// STORE DRAFT ID
 			// =================================================
@@ -472,39 +469,58 @@ export default function ComposeMail() {
 			// SET MAIL DATA
 			// =================================================
 
-			setMailData({
-				to: Array.isArray(draft.to)
-					? draft.to.join(", ")
-					: draft.to || "",
+			const toIds = Array.isArray(draft.toUserIds)
+				? draft.toUserIds.map(String)
+				: [];
 
-				cc: Array.isArray(draft.cc)
-					? draft.cc.join(", ")
-					: draft.cc || "",
+			const ccIds = Array.isArray(draft.ccUserIds)
+				? draft.ccUserIds.map(String)
+				: [];
 
-				bcc: Array.isArray(draft.bcc)
-					? draft.bcc.join(", ")
-					: draft.bcc || "",
+			const bccIds = Array.isArray(draft.bccUserIds)
+				? draft.bccUserIds.map(String)
+				: [];
 
-				subject:
-					draft.subject || "",
+			const toNames = Array.isArray(draft.toUserNames)
+				? draft.toUserNames
+				: toIds;
 
-				body:
-					draft.body || "",
+			const ccNames = Array.isArray(draft.ccUserNames)
+				? draft.ccUserNames
+				: ccIds;
 
-				referenceId:
-					draft.referenceId || "",
+			const bccNames = Array.isArray(draft.bccUserNames)
+				? draft.bccUserNames
+				: bccIds;
 
-				category:
-					draft.category || "Inspection",
+			// Restore internal recipient IDs
+			setRecipientUserIds({
+				to: toIds,
+				cc: ccIds,
+				bcc: bccIds
+			});
 
+			// Restore recipient names in the visible fields
+			setMailData(prev => ({
+				...prev,
+
+				to: toNames.join(", "),
+				cc: ccNames.join(", "),
+				bcc: bccNames.join(", "),
+
+				subject: draft.subject || "",
+				body: draft.body || "",
+				referenceId: draft.referenceId || "",
+				category: draft.category || "Inspection",
 				correspondenceLetterNo: draft.correspondenceLetterNo || "",
 
-				responseDate: formatLocalDate(
-					draft.targetResponseDate
-				),
-				priority:
-					draft.priority || "NORMAL"
-			});
+				projectId: String(draft.projectId ?? ""),
+				contractId: String(draft.contractId ?? ""),
+				contractShortName: draft.contractShortName || "",
+
+				responseDate: formatLocalDate(draft.targetResponseDate),
+				priority: draft.priority || "NORMAL"
+			}));
 
 			// =================================================
 			// REQUIRED RESPONSE
@@ -525,12 +541,6 @@ export default function ComposeMail() {
 						tag.trim() !== ""
 				)
 				: [];
-
-			console.log("=================================");
-			console.log("DRAFT TAGS FROM API:", draft.tags);
-			console.log("LOADED TAGS:", loadedTags);
-			console.log("=================================");
-
 			setSelectedTags(loadedTags);
 
 			// =================================================
@@ -566,16 +576,46 @@ export default function ComposeMail() {
 							)
 						: [];
 
-			console.log(
-				"LOADED REPOSITORY DOCUMENT IDS:",
-				loadedRepositoryDocumentIds
-			);
 
 			setRepositoryDocumentIds(
 				loadedRepositoryDocumentIds.map(id =>
 					Number(id)
 				)
 			);
+
+			const savedRepositoryDocuments = Array.isArray(draft.repositoryDocuments)
+				? draft.repositoryDocuments
+				: [];
+
+			const savedRepositoryIds = savedRepositoryDocuments
+				.map(document => Number(document.documentId ?? document.id))
+				.filter(Number.isFinite);
+
+			setRepositoryDocumentIds(savedRepositoryIds);
+
+			setSelectedRepositoryIds(savedRepositoryIds);
+
+			// Make the saved document details available to findRepositoryDocument()
+			setRepositoryDocuments(prev => {
+				const documentMap = new Map(
+					prev.map(document => [
+						Number(getDocumentId(document)),
+						document
+					])
+				);
+
+				savedRepositoryDocuments.forEach(document => {
+					const documentId = Number(document.documentId ?? document.id);
+
+					documentMap.set(documentId, {
+						...document,
+						id: documentId,
+						documentId
+					});
+				});
+
+				return [...documentMap.values()];
+			});
 			// =================================================
 			// LINKED DOCUMENTS
 			// =================================================
@@ -595,10 +635,6 @@ export default function ComposeMail() {
 
 		} catch (error) {
 
-			console.error(
-				"ERROR LOADING DRAFT:",
-				error
-			);
 
 			setMessage(
 				error.message ||
@@ -620,10 +656,20 @@ export default function ComposeMail() {
 
 
 
-	const generateReferenceId = async (shortNameOverride) => {
+	const generateReferenceId = async (shortNameOverride, contractIdOverride, recipientUserIdOverride) => {
 		try {
 			const contractShortName = String(
 				shortNameOverride ?? mailData.contractShortName ?? ""
+			).trim();
+
+			const contractId = String(
+				contractIdOverride ?? mailData.contractId ?? ""
+			).trim();
+
+			const recipientUserId = String(
+				recipientUserIdOverride ??
+				mailData.toUserIds?.[0] ??
+				""
 			).trim();
 
 			if (!contractShortName) {
@@ -631,8 +677,19 @@ export default function ComposeMail() {
 				return null;
 			}
 
+			if (!contractId) {
+				console.log("Reference generation skipped: no contract selected.");
+				return null;
+			}
+
+			if (!recipientUserId) {
+				console.log("Reference generation skipped: no recipient selected.");
+				return null;
+			}
+
 			const params = new URLSearchParams({
-				contractShortName,
+				contractId,
+				recipientUserId,
 			});
 
 			const response = await fetch(
@@ -662,7 +719,6 @@ export default function ComposeMail() {
 			return null;
 		}
 	};
-
 
 
 	const formatFileSize = (bytes) => {
@@ -764,22 +820,6 @@ export default function ComposeMail() {
 		}));
 	};
 
-	// =====================================================
-	// EMAIL ARRAY
-	// =====================================================
-
-	/*const convertEmailsToArray = (value) => {
-
-		if (!value || value.trim() === "") {
-			return [];
-		}
-
-		return value
-			.split(",")
-			.map(email => email.trim())
-			.filter(email => email !== "");
-	};*/
-
 	const getRecipientIds = (field) => {
 		return recipientUserIds[field] || [];
 	};
@@ -871,10 +911,6 @@ export default function ComposeMail() {
 			const responseText =
 				await response.text();
 
-			console.log("========== DRAFT SAVE RESPONSE ==========");
-			console.log("STATUS:", response.status);
-			console.log("RAW RESPONSE:", responseText);
-
 			if (!response.ok) {
 
 				throw new Error(
@@ -890,23 +926,7 @@ export default function ComposeMail() {
 				console.error("DRAFT RESPONSE IS NOT JSON:", e);
 				throw new Error("Invalid response from server.");
 			}
-			console.log("========== SAVED DRAFT ==========");
-			console.log("MAIL ID:", savedDraft.id);
-			console.log("SUBJECT:", savedDraft.subject);
-			console.log("BODY:", savedDraft.body);
-			console.log("REFERENCE:", savedDraft.referenceId);
-			console.log("CATEGORY:", savedDraft.category);
-			console.log("REQUIRED RESPONSE:", savedDraft.requiredResponse);
-			console.log("TARGET RESPONSE DATE:", savedDraft.targetResponseDate);
-			console.log("PRIORITY:", savedDraft.priority);
 
-			console.log("REPOSITORY DOCUMENTS:",);
-
-			console.log("LINKED DOCUMENTS:",
-				savedDraft.linkedDocuments
-			);
-
-			console.log("======================================");
 			const data =
 				responseText
 					? JSON.parse(responseText)
@@ -1119,11 +1139,6 @@ export default function ComposeMail() {
 
 	const handleAddTag = () => {
 		const value = newTag.trim();
-
-		console.log("========== ADD TAG ==========");
-		console.log("Input value:", value);
-		console.log("Before selectedTags:", selectedTags);
-
 		if (!value) {
 			alert("Please enter a tag.");
 			return;
@@ -1196,33 +1211,27 @@ export default function ComposeMail() {
 	// CREATE MAIL FORM DATA
 	// =====================================================
 
+
 	const createMailFormData = () => {
-
-		const toArray = getRecipientIds(mailData.to);
-		const ccArray = getRecipientIds(mailData.cc);
-		const bccArray = getRecipientIds(mailData.bcc);
-
 		const mailRequest = {
 			toUserIds: getRecipientIds("to"),
 			ccUserIds: getRecipientIds("cc"),
 			bccUserIds: getRecipientIds("bcc"),
+
 			subject: mailData.subject,
 			body: mailData.body,
-			contractId: mailData.contractId,
-			contractName: mailData.contractName,
-			contractShortName: mailData.contractShortName,
 
+			contractId: mailData.contractId || null,
+			contractShortName: mailData.contractShortName || null,
+			projectId: mailData.projectId
+				? String(mailData.projectId).trim()
+				: null,
 
 			referenceId: mailData.referenceId,
-
 			category: mailData.category,
-
 			requiredResponse: requiredResponse,
-
 			targetResponseDate: mailData.responseDate || null,
-
 			correspondenceLetterNo: mailData.correspondenceLetterNo,
-
 			priority: mailData.priority
 				? mailData.priority.toUpperCase()
 				: "NORMAL",
@@ -1230,12 +1239,12 @@ export default function ComposeMail() {
 			tags: selectedTags,
 
 			repositoryDocumentIds: repositoryDocumentIds
-				.map(id => Number(id))
-				.filter(id => Number.isFinite(id)),
+				.map(Number)
+				.filter(Number.isFinite),
 
 			linkedDocumentIds: linkedDocumentIds
-				.map(id => Number(id))
-				.filter(id => Number.isFinite(id)),
+				.map(Number)
+				.filter(Number.isFinite),
 
 			parentMailId: originalMailId ?? null,
 			threadId: location.state?.threadId ?? originalMailId ?? null,
@@ -1243,25 +1252,14 @@ export default function ComposeMail() {
 
 		console.log("MAIL REQUEST:", mailRequest);
 
-
-
 		const formData = new FormData();
 
-		formData.append(
-			"mailData",
-			JSON.stringify(mailRequest)
-		);
+		formData.append("mailData", JSON.stringify(mailRequest));
 
-		if (attachments && attachments.length > 0) {
-
-			attachments.forEach(file => {
-
+		if (attachments?.length > 0) {
+			attachments.forEach((file) => {
 				if (file instanceof File) {
-
-					formData.append(
-						"files",
-						file
-					);
+					formData.append("files", file);
 				}
 			});
 		}
@@ -1335,14 +1333,6 @@ export default function ComposeMail() {
 
 				url = `${API_BASE_URL}/api/mail/draft/${currentDraftId}`;
 				method = "PUT";
-
-				console.log("=================================");
-				console.log("AUTO SAVE - UPDATE EXISTING DRAFT");
-				console.log("DRAFT ID:", currentDraftId);
-				console.log("METHOD:", "PUT");
-				console.log("URL:", url);
-				console.log("=================================");
-
 			}
 
 			// =====================================================
@@ -1353,12 +1343,6 @@ export default function ComposeMail() {
 
 				url = `${API_BASE_URL}/api/mail/draft`;
 				method = "POST";
-
-				console.log("=================================");
-				console.log("AUTO SAVE - CREATE NEW DRAFT");
-				console.log("METHOD:", "POST");
-				console.log("URL:", url);
-				console.log("=================================");
 
 			}
 
@@ -1415,10 +1399,7 @@ export default function ComposeMail() {
 				}
 			}
 
-			console.log(
-				"AUTO SAVED DRAFT:",
-				savedDraft
-			);
+
 
 			// =================================================
 			// FIRST SAVE
@@ -1464,37 +1445,9 @@ export default function ComposeMail() {
 		}
 	};
 
-	/*	useEffect(() => {
-	
-			const timer = setTimeout(() => {
-	
-				autoSaveDraft();
-	
-			}, 1500);
-	
-			return () => {
-	
-				clearTimeout(timer);
-	
-			};
-	
-		},
-		 [
-			mailData.to,
-			mailData.cc,
-			mailData.bcc,
-			mailData.subject,
-			mailData.body,
-			mailData.referenceId,
-			mailData.category,
-			mailData.responseDate,
-			mailData.priority,
-			requiredResponse,
-			attachments,
-			repositoryDocumentIds,
-			linkedDocumentIds,
-			selectedTags
-		]);*/
+
+
+
 	// =====================================================
 	// SEND MAIL
 	// =====================================================
@@ -1510,119 +1463,383 @@ export default function ComposeMail() {
 		}
 
 		if (!mailData.subject.trim()) {
-
-			alert(
-				"Please enter subject."
-			);
-
+			alert("Please enter subject.");
 			return;
 		}
 
 		if (!mailData.body.trim()) {
-
-			alert(
-				"Please enter message."
-			);
-
+			alert("Please enter message.");
 			return;
 		}
 
-		if (
-			requiredResponse &&
-			!mailData.responseDate
-		) {
-
-			alert(
-				"Please select Target Response Date."
-			);
-
+		if (requiredResponse && !mailData.responseDate) {
+			alert("Please select Target Response Date.");
 			return;
 		}
 
 		try {
 
 			setSending(true);
-
 			setMessage("");
 
 			// =================================================
-			// CREATE FORM DATA
+			// FORWARD MAIL
 			// =================================================
 
-			const formData =
-				createMailFormData();
+			if (composeMode === "FORWARD") {
+
+				if (!originalMailId) {
+					throw new Error("Original mail ID is missing.");
+				}
+
+				const toUserIds = recipientUserIds.to || [];
+				const ccUserIds = recipientUserIds.cc || [];
+				const bccUserIds = recipientUserIds.bcc || [];
+
+				if (toUserIds.length === 0) {
+					throw new Error("Select at least one TO recipient.");
+				}
+
+				const contractId = String(
+					mailData.contractId || ""
+				).trim();
+
+				if (!contractId) {
+					throw new Error("Please select a valid contract.");
+				}
+
+				const forwardPayload = {
+
+					toUserIds,
+					ccUserIds,
+					bccUserIds,
+
+					subject: mailData.subject,
+					body: mailData.body,
+
+					parentMailId: Number(originalMailId),
+
+					action: "FORWARD",
+
+					projectId: mailData.projectId || null,
+
+					contractId,
+
+					contractShortName:
+						mailData.contractShortName || "",
+
+					correspondenceLetterNo:
+						mailData.correspondenceLetterNo || "",
+
+					category: mailData.category || "",
+
+					priority: mailData.priority || "NORMAL",
+
+					requiredResponse: requiredResponse,
+
+					targetResponseDate: requiredResponse
+						? (mailData.responseDate || null)
+						: null
+				};
+
+				console.log("FORWARD MAIL PAYLOAD:", forwardPayload);
+
+				const endpoint =
+					`${API_BASE_URL}/api/mail/${originalMailId}/forward`;
+
+				const response = await fetch(endpoint, {
+
+					method: "POST",
+
+					credentials: "include",
+
+					headers: {
+						"Content-Type": "application/json",
+						"Accept": "application/json"
+					},
+
+					body: JSON.stringify(forwardPayload)
+
+				});
+
+				const responseText = await response.text();
+
+				console.log("FORWARD MAIL RESPONSE:", responseText);
+
+				if (!response.ok) {
+					throw new Error(
+						responseText || "Failed to forward mail."
+					);
+				}
+
+				setMessage("Mail forwarded successfully.");
+
+				alert("Mail forwarded successfully.");
+
+				navigate("/mail/inbox");
+
+				return;
+			}
+
+			// =================================================
+			// REPLY / REPLY ALL
+			// =================================================
+
+			if (
+				composeMode === "REPLY" ||
+				composeMode === "REPLY_ALL"
+			) {
+
+				if (!originalMailId) {
+					throw new Error("Original mail ID is missing.");
+				}
+
+				const toUserIds = recipientUserIds.to || [];
+				const ccUserIds = recipientUserIds.cc || [];
+				const bccUserIds = recipientUserIds.bcc || [];
+
+				if (
+					toUserIds.length === 0 &&
+					ccUserIds.length === 0
+				) {
+					throw new Error(
+						"Select at least one internal recipient."
+					);
+				}
+
+				const endpoint =
+					composeMode === "REPLY"
+						? `${API_BASE_URL}/api/mail/${originalMailId}/reply`
+						: `${API_BASE_URL}/api/mail/${originalMailId}/reply-all`;
+
+				const replyPayload = {
+
+					toUserIds,
+					ccUserIds,
+					bccUserIds,
+
+					subject: mailData.subject,
+
+					body: mailData.body,
+
+					parentMailId: Number(originalMailId),
+
+					action: composeMode,
+
+					// Correspondence metadata
+
+					correspondenceLetterNo:
+						mailData.correspondenceLetterNo || "",
+
+					category: mailData.category || "",
+
+					priority: mailData.priority || "NORMAL",
+
+					requiredResponse: requiredResponse,
+
+					targetResponseDate: requiredResponse
+						? (mailData.responseDate || null)
+						: null,
+
+					// Project and contract
+
+					projectId: mailData.projectId || null,
+
+					contractId: String(
+						mailData.contractId || ""
+					).trim(),
+
+					contractShortName:
+						mailData.contractShortName || ""
+
+				};
+
+				if (!replyPayload.contractId) {
+					throw new Error(
+						"Please select a valid contract."
+					);
+				}
+
+				const formData = new FormData();
+
+				formData.append(
+					"mailData",
+					JSON.stringify(replyPayload)
+				);
+
+				// Upload only newly selected local files.
+
+				(attachments || []).forEach((file) => {
+
+					if (file instanceof File && file.size > 0) {
+						formData.append("files", file);
+					}
+
+				});
+
+				const response = await fetch(endpoint, {
+
+					method: "POST",
+
+					credentials: "include",
+
+					headers: {
+						Accept: "application/json"
+					},
+
+					body: formData
+
+				});
+
+				const responseText = await response.text();
+
+				if (!response.ok) {
+					throw new Error(
+						responseText || "Failed to send reply."
+					);
+				}
+
+				setMessage(
+					composeMode === "REPLY"
+						? "Reply sent successfully."
+						: "Reply All sent successfully."
+				);
+
+				alert(
+					composeMode === "REPLY"
+						? "Reply sent successfully."
+						: "Reply All sent successfully."
+				);
+
+				navigate("/mail/inbox");
+
+				return;
+			}
+
+			// =================================================
+			// NORMAL SEND / DRAFT SEND
+			// =================================================
+
+			const formData = createMailFormData();
 
 			for (const [key, value] of formData.entries()) {
 				console.log("FORM DATA:", key, value);
 			}
-			// Debug
-			console.log(
-				"LOCAL FILES:",
-				attachments
-			);
-
-			console.log(
-				"REPOSITORY ATTACHMENTS:",
-				repositoryDocumentIds
-			);
-
-			console.log(
-				"LINKED DOCUMENTS:",
-				linkedDocumentIds
-			);
 
 			// =================================================
-			// ONLY ONE FETCH
+			// SELECT CORRECT SEND ENDPOINT
 			// =================================================
 
-			const response =
-				await fetch(
-					`${API_BASE_URL}/api/mail/send`,
-					{
-						method: "POST",
+			const currentDraftId = draftIdRef.current;
 
-						credentials: "include",
+			let url;
 
-						// DO NOT SET CONTENT-TYPE
-						// Browser will create multipart boundary
+			if (currentDraftId) {
 
-						body: formData
-					}
-				);
+				// Existing draft: update and send the same mail ID.
 
-			const responseText =
-				await response.text();
+				url =
+					`${API_BASE_URL}/api/mail/draft/${currentDraftId}/send`;
 
-			console.log(
-				"SEND MAIL RESPONSE:",
-				responseText
-			);
+			} else {
+
+				// New mail: create a new sent mail.
+
+				url =
+					`${API_BASE_URL}/api/mail/send`;
+
+			}
+
+			console.log("CURRENT DRAFT ID:", currentDraftId);
+			console.log("SEND URL:", url);
+
+			// =================================================
+			// SEND REQUEST
+			// =================================================
+
+			const response = await fetch(url, {
+
+				method: "POST",
+
+				credentials: "include",
+
+				// Do not set Content-Type manually for FormData.
+
+				body: formData
+
+			});
+
+			const responseText = await response.text();
+
+			console.log("SEND MAIL RESPONSE:", responseText);
 
 			if (!response.ok) {
-
 				throw new Error(
-					responseText ||
-					"Failed to send mail."
+					responseText || "Failed to send mail."
 				);
 			}
 
-			alert(
-				"Mail sent successfully."
-			);
+			let sentMail = null;
 
-			setMessage(
-				"Mail sent successfully."
-			);
+			try {
+
+				sentMail = JSON.parse(responseText);
+
+			} catch {
+
+				console.warn("Send response was not JSON.");
+
+			}
+
+			// =================================================
+			// VERIFY MAIL ID
+			// =================================================
+
+			if (currentDraftId && sentMail?.id != null) {
+
+				console.log("ORIGINAL DRAFT ID:", currentDraftId);
+				console.log("SENT MAIL ID:", sentMail.id);
+
+				if (
+					Number(sentMail.id) !== Number(currentDraftId)
+				) {
+
+					console.error(
+						"Mail ID changed unexpectedly:",
+						{
+							originalDraftId: currentDraftId,
+							sentMailId: sentMail.id
+						}
+					);
+
+					// Backend already returned success.
+					// Do not report the send as failed here.
+
+				}
+
+			}
+
+			// =================================================
+			// CLEAR DRAFT ID AFTER SUCCESS
+			// =================================================
+
+			setDraftId(null);
+
+			draftIdRef.current = null;
+
+			autoCreatedDraftRef.current = false;
 
 			// =================================================
 			// CLEAR FORM
 			// =================================================
 
 			setMailData(prev => ({
+
 				...prev,
 
-				contractId: mailData.contractId,
-				contractShortName: mailData.contractShortName,
+				contractId: prev.contractId,
+
+				contractShortName: prev.contractShortName,
 
 				to: "",
 
@@ -1634,7 +1851,10 @@ export default function ComposeMail() {
 
 				body: "",
 
-				responseDate: ""
+				responseDate: "",
+
+				referenceId: ""
+
 			}));
 
 			setRequiredResponse(true);
@@ -1647,42 +1867,41 @@ export default function ComposeMail() {
 
 			setSelectedTags([]);
 
-			// Generate next reference
-			generateReferenceId();
+			setMessage("Mail sent successfully.");
+
+			alert("Mail sent successfully.");
+
+			// Generate a reference for the next mail.
+			// Contract information is retained above.
+
+			await generateReferenceId();
 
 		} catch (error) {
 
-			console.error(
-				"SEND MAIL ERROR:",
-				error
+			console.error("SEND MAIL ERROR:", error);
+
+			setMessage(
+				error.message || "Failed to send mail."
 			);
 
 			alert(
-				error.message ||
-				"Failed to send mail."
-			);
-
-			setMessage(
-				error.message ||
-				"Failed to send mail."
+				error.message || "Failed to send mail."
 			);
 
 		} finally {
 
 			setSending(false);
+
 		}
+
 	};
 
-	// =====================================================
-	// SAVE DRAFT
-	// =====================================================
 
 	// =====================================================
 	// SAVE / UPDATE DRAFT
 	// =====================================================
 
 	const handleSaveDraft = async () => {
-
 		if (savingDraft) {
 			return;
 		}
@@ -1702,215 +1921,89 @@ export default function ComposeMail() {
 		}
 
 		try {
-
 			setSavingDraft(true);
 			setMessage("");
 
 			const formData = createMailFormData();
-
 			const currentDraftId = draftIdRef.current;
 
 			let url;
 			let method;
 
 			if (currentDraftId) {
-
-				// ==========================================
-				// EXISTING DRAFT
-				// ==========================================
-
-				url =
-					`${API_BASE_URL}/api/mail/draft/${currentDraftId}`;
-
+				// Update the existing draft.
+				url = `${API_BASE_URL}/api/mail/draft/${currentDraftId}`;
 				method = "PUT";
-
-				console.log("=================================");
-				console.log("SAVE DRAFT -> UPDATE");
-				console.log("DRAFT ID:", currentDraftId);
-				console.log("METHOD:", method);
-				console.log("URL:", url);
-				console.log("=================================");
-
 			} else {
-
-				// ==========================================
-				// NEW DRAFT
-				// ==========================================
-
-				url =
-					`${API_BASE_URL}/api/mail/draft`;
-
+				// Create a draft only when no draft ID exists.
+				url = `${API_BASE_URL}/api/mail/draft`;
 				method = "POST";
-
-				console.log("=================================");
-				console.log("SAVE DRAFT -> CREATE");
-				console.log("METHOD:", method);
-				console.log("URL:", url);
-				console.log("=================================");
 			}
 
-			// =================================================
-			// API CALL
-			// =================================================
+			console.log("SAVE DRAFT METHOD:", method);
+			console.log("CURRENT DRAFT ID:", currentDraftId);
+			console.log("SAVE DRAFT URL:", url);
 
-			const response = await fetch(
-				url,
-				{
-					method: method,
-					credentials: "include",
-					body: formData
-				}
-			);
+			const response = await fetch(url, {
+				method,
+				credentials: "include",
+				body: formData
+			});
 
 			const responseText = await response.text();
 
-			console.log("MANUAL SAVE RESPONSE:", responseText);
+			console.log("SAVE DRAFT RESPONSE:", responseText);
 
 			if (!response.ok) {
-
 				throw new Error(
 					responseText || "Failed to save draft."
 				);
 			}
 
-			// =================================================
-			// PARSE RESPONSE
-			// =================================================
-
 			let savedDraft = null;
 
 			try {
-
 				savedDraft = JSON.parse(responseText);
-
-			} catch (error) {
-
-				console.warn(
-					"Response is not JSON"
-				);
+			} catch {
+				console.warn("Draft response was not JSON.");
 			}
 
-			// =================================================
-			// POST CREATED NEW DRAFT
-			// =================================================
+			// Keep the original ID for both POST and PUT.
+			if (savedDraft?.id != null) {
+				const savedId = Number(savedDraft.id);
 
-			if (method === "POST" && savedDraft?.id) {
+				setDraftId(savedId);
+				draftIdRef.current = savedId;
 
-				const newId = Number(savedDraft.id);
-
-				setDraftId(newId);
-
-				draftIdRef.current = newId;
-
-				console.log(
-					"NEW DRAFT CREATED:",
-					newId
-				);
-
-				// IMPORTANT:
-				// Do NOT change this to true here.
-				//
-				// isEditingDraft stays FALSE.
+				console.log("SAVED DRAFT ID:", savedId);
+			} else if (currentDraftId) {
+				// PUT updates the existing draft, so retain its ID.
+				setDraftId(Number(currentDraftId));
+				draftIdRef.current = Number(currentDraftId);
 			}
 
-			// =================================================
-			// SUCCESS MESSAGE
-			// =================================================
+			const successMessage =
+				method === "POST"
+					? "Draft saved successfully."
+					: "Draft updated successfully.";
 
-			if (method === "POST") {
-
-				setMessage(
-					"Draft saved successfully."
-				);
-
-				alert(
-					"Draft saved successfully."
-				);
-
-			} else if (method === "PUT") {
-
-				setMessage(
-					"Draft updated successfully."
-				);
-
-				alert(
-					"Draft updated successfully."
-				);
-			}
+			setMessage(successMessage);
+			alert(successMessage);
 
 		} catch (error) {
-
-			console.error(
-				"SAVE DRAFT ERROR:",
-				error
-			);
+			console.error("SAVE DRAFT ERROR:", error);
 
 			setMessage(
-				error.message ||
-				"Failed to save draft."
+				error.message || "Failed to save draft."
 			);
 
+			alert(
+				error.message || "Failed to save draft."
+			);
 		} finally {
-
 			setSavingDraft(false);
 		}
 	};
-	/*
-		useEffect(() => {
-			if (!activeRecipientField || recipientQuery.trim().length < 2) {
-				setRecipientSuggestions([]);
-				setRecipientLoading(false);
-				return;
-			}
-	
-			let cancelled = false;
-	
-			const timer = setTimeout(async () => {
-				try {
-					setRecipientLoading(true);
-	
-					const response = await fetch(
-						`${API_BASE_URL}/api/mail/recipients/search?q=${encodeURIComponent(
-							recipientQuery.trim()
-						)}`,
-						{
-							method: "GET",
-							credentials: "include",
-							headers: {
-								Accept: "application/json",
-							},
-						}
-					);
-	
-					if (!response.ok) {
-						throw new Error("Failed to search recipients");
-					}
-	
-					const data = await response.json();
-	
-					if (!cancelled) {
-						setRecipientSuggestions(
-							Array.isArray(data) ? data : []
-						);
-					}
-				} catch (error) {
-					if (!cancelled) {
-						console.error("Recipient search error:", error);
-						setRecipientSuggestions([]);
-					}
-				} finally {
-					if (!cancelled) {
-						setRecipientLoading(false);
-					}
-				}
-			}, 250);
-	
-			return () => {
-				cancelled = true;
-				clearTimeout(timer);
-			};
-			}, [recipientQuery, activeRecipientField]);*/
-
 
 
 	const handleContractChange = async (e) => {
@@ -1926,7 +2019,6 @@ export default function ComposeMail() {
 			setMailData((prev) => ({
 				...prev,
 				contractId: "",
-				contractName: "",
 				contractShortName: "",
 				to: "",
 				cc: "",
@@ -1939,11 +2031,11 @@ export default function ComposeMail() {
 			return;
 		}
 
+
+
+
 		const contractId =
 			selectedContract.contract_id ?? selectedContract.contractId;
-
-		const contractName =
-			selectedContract.contract_name ?? selectedContract.contractName ?? "";
 
 		const contractShortName = String(
 			selectedContract.contract_short_name ??
@@ -1953,15 +2045,9 @@ export default function ComposeMail() {
 			""
 		).trim();
 
-		console.log("Selected contract:", selectedContract);
-		console.log("Contract ID:", contractId);
-		console.log("Contract Name:", contractName);
-		console.log("Contract Short Name:", contractShortName);
-
 		setMailData((prev) => ({
 			...prev,
 			contractId,
-			contractName,
 			contractShortName,
 			to: "",
 			cc: "",
@@ -1984,7 +2070,6 @@ export default function ComposeMail() {
 
 		await fetchContractRecipients(contractShortName);
 	};
-
 	const handleRecipientChange = (e) => {
 		const { name, value } = e.target;
 
@@ -2087,37 +2172,267 @@ export default function ComposeMail() {
 			return;
 		}
 
-		setComposeMode(replyData.composeMode);
-		setOriginalMailId(replyData.originalMailId ?? null);
-		setOriginalAttachments(
-			Array.isArray(replyData.originalAttachments)
-				? replyData.originalAttachments
-				: []
-		);
+		let cancelled = false;
 
-		setQuotedOriginalMessage(replyData.body || "");
+		const initializeReply = async () => {
 
-		setMailData((previous) => ({
-			...previous,
-			to: replyData.to || "",
-			cc: replyData.cc || "",
-			bcc: replyData.bcc || "",
-			subject: replyData.subject || "",
-			body: "",
-		}));
+			setComposeMode(replyData.composeMode);
 
-		setRequiredResponse(false);
-		setAttachments([]);
-		setRepositoryDocumentIds([]);
-		setLinkedDocumentIds([]);
-		setSelectedTags([]);
+			setRecipientUserIds({
+				to: Array.isArray(replyData.toUserIds)
+					? replyData.toUserIds.map(String)
+					: [],
+				cc: Array.isArray(replyData.ccUserIds)
+					? replyData.ccUserIds.map(String)
+					: [],
+				bcc: Array.isArray(replyData.bccUserIds)
+					? replyData.bccUserIds.map(String)
+					: [],
+			});
 
-		// Consume navigation state so refreshing the page doesn't
-		// unexpectedly prefill the same reply again.
-		navigate(location.pathname, {
-			replace: true,
-			state: null,
+			setOriginalMailId(replyData.originalMailId ?? null);
+			setOriginalAttachments(
+				Array.isArray(replyData.originalAttachments)
+					? replyData.originalAttachments
+					: []
+			);
+
+			setQuotedOriginalMessage(replyData.body || "");
+
+			const projectId = replyData.projectId ?? "";
+			const contractId = replyData.contractId ?? "";
+			const contractShortName = replyData.contractShortName ?? "";
+			const contractName = replyData.contractName ?? "";
+
+			setMailData(previous => ({
+				...previous,
+				to: replyData.to || "",
+				cc: replyData.cc || "",
+				bcc: replyData.bcc || "",
+				subject: replyData.subject || "",
+				body: "",
+				projectId: String(replyData.projectId || ""),
+				contractId: String(replyData.contractId || ""),
+				contractName: replyData.contractName || "",
+				contractShortName: replyData.contractShortName || "",
+				// ...
+			}));
+
+			let loadedContracts = [];
+
+			if (projectId) {
+				try {
+					const params = new URLSearchParams();
+					params.append("project_id_fk", String(projectId));
+
+					const response = await api.post(
+						`${API_BASE_URL}/contract/ajax/getContracts`,
+						params,
+						{ withCredentials: true }
+					);
+
+					loadedContracts = Array.isArray(response.data)
+						? response.data.filter((contract) => contract.contract_id)
+						: [];
+
+					setContracts(loadedContracts);
+				} catch (error) {
+					console.error("Failed to load contracts for reply:", error);
+					setContracts([]);
+				}
+			} else {
+				setContracts([]);
+			}
+
+			if (cancelled) return;
+
+
+			const normalize = (value) =>
+				String(value ?? "").trim().toLowerCase();
+
+			const getId = (contract) =>
+				String(contract.contract_id ?? contract.contractId ?? "");
+
+			const getFullName = (contract) =>
+				String(
+					contract.contract_name ??
+					contract.contractName ??
+					""
+				).trim();
+
+			const getShortName = (contract) =>
+				String(
+					contract.contract_short_name ??
+					contract.contractShortName ??
+					contract.contract_shortname ??
+					contract.contractShortname ??
+					""
+				).trim();
+
+			const requestedId = normalize(replyData.contractId);
+			const requestedName = normalize(replyData.contractName);
+			const requestedShortName = normalize(replyData.contractShortName);
+
+			let matchedContract = loadedContracts.find(
+				(contract) =>
+					requestedId && normalize(getId(contract)) === requestedId
+			);
+
+			// Fall back to the saved contract name if the ID wasn't passed.
+			if (!matchedContract && requestedName) {
+				matchedContract = loadedContracts.find(
+					(contract) =>
+						normalize(getFullName(contract)) === requestedName ||
+						normalize(getShortName(contract)) === requestedName
+				);
+			}
+
+			// Also support a saved value that contains the contract's display name.
+			if (!matchedContract && requestedShortName) {
+				matchedContract = loadedContracts.find(
+					(contract) =>
+						normalize(getFullName(contract)) === requestedShortName ||
+						normalize(getShortName(contract)) === requestedShortName
+				);
+			}
+			if (matchedContract) {
+				const matchedId = getId(matchedContract);
+				const matchedName = getFullName(matchedContract);
+				const matchedShortName = getShortName(matchedContract);
+
+				console.log("Reply contract selected:", {
+					matchedId,
+					matchedName,
+					matchedShortName,
+				});
+
+				setMailData((previous) => ({
+					...previous,
+
+					projectId: String(projectId || previous.projectId || ""),
+					contractId: matchedId,
+					contractName: matchedName,
+					contractShortName: matchedShortName,
+
+					correspondenceLetterNo:
+						replyData.correspondenceLetterNo || "",
+
+					category: replyData.category || "",
+					priority: replyData.priority || "NORMAL",
+
+					responseDate:
+						formatLocalDate(replyData.responseDate) || "",
+
+					referenceId: replyData.referenceId || "",
+				}));
+
+				if (matchedShortName) {
+					const recipients = await fetchContractRecipients(matchedShortName);
+
+					if (cancelled) return;
+
+					const getNamesByIds = (ids) => {
+						const idSet = new Set(
+							(Array.isArray(ids) ? ids : []).map((id) =>
+								String(id).trim()
+							)
+						);
+
+						return recipients
+							.filter((user) => idSet.has(user.userId))
+							.map((user) => user.username)
+							.filter(Boolean)
+							.join(", ");
+					};
+
+					const toNames = getNamesByIds(replyData.toUserIds);
+					const ccNames = getNamesByIds(replyData.ccUserIds);
+					const bccNames = getNamesByIds(replyData.bccUserIds);
+
+					setRecipientUserIds({
+						to: replyData.toUserIds || [],
+						cc: replyData.ccUserIds || [],
+						bcc: replyData.bccUserIds || [],
+					});
+
+
+					setMailData((previous) => ({
+						...previous,
+
+						// Keep the matched contract values.
+						projectId: String(projectId || previous.projectId || ""),
+						contractId: matchedId,
+						contractName: matchedName,
+						contractShortName: matchedShortName,
+
+						// Display recipient names if these fields are used by your UI.
+						to: toNames,
+						cc: ccNames,
+						bcc: bccNames,
+					}));
+
+					console.log("AUTO POPULATED REPLY ALL:", {
+						toUserIds: replyData.toUserIds,
+						ccUserIds: replyData.ccUserIds,
+						bccUserIds: replyData.bccUserIds,
+
+						toNames,
+						ccNames,
+						bccNames,
+					});
+				}
+
+				setRequiredResponse(Boolean(replyData.requiredResponse));
+
+			} else {
+				console.error("Could not match reply contract", {
+					replyData: {
+						projectId: replyData.projectId,
+						contractId: replyData.contractId,
+						contractName: replyData.contractName,
+						contractShortName: replyData.contractShortName,
+					},
+					availableContracts: loadedContracts.map((contract) => ({
+						id: getId(contract),
+						name: getFullName(contract),
+						shortName: getShortName(contract),
+					})),
+				});
+
+				// Preserve the original contract details if matching fails.
+				setMailData((previous) => ({
+					...previous,
+					projectId: String(projectId || ""),
+					contractId: contractId,
+					contractName: contractName,
+					contractShortName: contractShortName,
+				}));
+
+				setRequiredResponse(Boolean(replyData.requiredResponse));
+			}
+
+			if (cancelled) return;
+
+			setAttachments([]);
+			setRepositoryDocumentIds([]);
+			setLinkedDocumentIds([]);
+			setSelectedTags([]);
+
+			// Consume navigation state so refreshing the page doesn't
+			// unexpectedly prefill the same reply again.
+			navigate(location.pathname, {
+				replace: true,
+				state: null,
+			});
+		};
+
+		initializeReply().catch((error) => {
+			console.error("Failed to initialize reply:", error);
 		});
+
+		return () => {
+			cancelled = true;
+		};
 	}, [location.key, mailId]);
 
 	// =====================================================
@@ -2192,6 +2507,8 @@ export default function ComposeMail() {
 					<select
 						name="projectId"
 						value={mailData.projectId || ""}
+						disabled={lockProjectContract}
+
 						onChange={(e) => {
 							const projectId = e.target.value;
 
@@ -2245,18 +2562,46 @@ export default function ComposeMail() {
 						name="contractId"
 						value={mailData.contractId || ""}
 						onChange={handleContractChange}
-						disabled={!mailData.projectId || loadingContracts}
+						disabled={lockProjectContract ||
+							!mailData.projectId || loadingContracts}
 					>
-						<option value="">Select Contract</option>
+						<option value="">
+							{loadingContracts ? "Loading contracts..." : "Select Contract"}
+						</option>
 
-						{contracts.map(contract => (
-							<option
-								key={contract.contract_id}
-								value={contract.contract_id}
-							>
-								{contract.contract_name}
-							</option>
-						))}
+						{contracts.map((contract) => {
+							const id = contract.contract_id ?? contract.contractId;
+
+							const fullName =
+								contract.contract_name ??
+								contract.contractName ??
+								"";
+
+							const shortName =
+								fullName.length > 65
+									? `${fullName.slice(0, 62)}...`
+									: fullName;
+
+							return (
+								<option
+									key={id}
+									value={id}
+									title={fullName}
+								>
+									{shortName}
+								</option>
+							);
+
+							// return (
+							// 	<option
+							// 		key={id}
+							// 		value={id}
+							// 		title={fullName}
+							// 	>
+							// 		{fullName}
+							// 	</option>
+							// );
+						})}
 					</select>
 				</div>
 

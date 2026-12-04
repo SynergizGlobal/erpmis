@@ -4,6 +4,10 @@ import java.sql.ResultSet;
 import java.util.List;
 
 import com.er.erbackend.DTO.StripChart;
+import com.er.erbackend.rfi.dto.ActivityOptionResponseDTO;
+import com.er.erbackend.rfi.dto.BulkActivityRequestDTO;
+import com.er.erbackend.rfi.dto.ComponentDTO;
+import com.er.erbackend.rfi.dto.ElementDTO;
 
 public interface NewActivitiesUpdateDao {
 
@@ -74,8 +78,16 @@ public interface NewActivitiesUpdateDao {
 	public List<StripChart> bindData(StripChart obj) throws Exception;
 
 	public List<StripChart> getLastUpdateRows(StripChart obj) throws Exception;
-	
+
 	public List<StripChart> getP6ActivityScopeDetails(StripChart obj) throws Exception;
 
+	List<ComponentDTO> getComponents(String contractId, String structureTypeId, Integer structureId, String line,
+			String section);
 
+	List<ElementDTO> getElements(String contractId, String structureTypeId, Integer structureId, String line,
+			String section);
+
+	List<ActivityOptionResponseDTO> getBulkActivitiesList(BulkActivityRequestDTO request) throws Exception;
+	
+	
 }

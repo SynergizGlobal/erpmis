@@ -35,11 +35,13 @@ public class SentMailDTO {
 
     private String sentAt;
 
-    private List<String> to;
+    private String senderUserId;
+    private String senderUserName;
 
-    private List<String> cc;
 
-    private List<String> bcc;
+    private List<String> toUserIds;
+    private List<String> ccUserIds;
+    private List<String> bccUserIds;
 
     private Boolean attachment;
     
@@ -50,4 +52,16 @@ public class SentMailDTO {
     private MailAction mailAction;
 
     private String senderEmail;
+    private String correspondenceLetterNo;
+    
+    private String projectId;
+    
+    private String contractId;
+    private String fromContractId;
+    private String toContractId;
+    private String contractShortName;
+    
+    
+    private List<MailThreadMessageDTO> messages;
+
 }

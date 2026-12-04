@@ -174,6 +174,7 @@ export default function QualitySafetyRFIList() {
 	
 	
 	const [canCreateQuality, setCanCreateQuality] = useState(false);
+    const [viewOnlyByPermission, setViewOnlyByPermission] = useState(null);
 
 	const checkCreatePermission = async (category, setPermission) => {
 	    try {
@@ -201,10 +202,27 @@ export default function QualitySafetyRFIList() {
 
 	const checkQualityCreatePermission = () =>
 	    checkCreatePermission("QUALITY_OR_SAFETY", setCanCreateQuality);
-	
-	useEffect(() => {
-	    checkQualityCreatePermission();
-	}, []);
+
+    const checkCategoryViewOnlyPermission = async () => {
+        try {
+            const response = await api.get(
+                `${API_BASE_URL}/rfi/api/category-view-only`,
+                {
+                    params: { rfiCategory: "QUALITY_OR_SAFETY" },
+                    withCredentials: true,
+                }
+            );
+            setViewOnlyByPermission(response.data?.viewOnly === true);
+        } catch (error) {
+            console.error("QUALITY_OR_SAFETY view-only permission check failed:", error);
+            setViewOnlyByPermission(true);
+        }
+    };
+
+    useEffect(() => {
+        checkQualityCreatePermission();
+        checkCategoryViewOnlyPermission();
+    }, []);
 	
 	
 	const addButtonStyle = {
@@ -274,8 +292,31 @@ export default function QualitySafetyRFIList() {
     const endIndex = startIndex + entriesPerPage;
     const paginatedData = filtered.slice(startIndex, endIndex);
 
-    const handleEdit = (id, rfiCategory) => {
-        navigate(`/rfi/create-quality?qualitysafetyrfiid=${id}&rfiCategory=${rfiCategory}`);
+    const editableStatuses = new Set([
+        "CREATED",
+        "UPDATED",
+        "RESCHEDULED",
+        "REASSIGNED",
+        "CANCELLED",
+    ]);
+
+    const isEditableStatus = (item) => {
+        const status = String(item?.rfiStatus ?? item?.rfi_status ?? item?.status ?? "")
+            .trim()
+            .toUpperCase();
+        return editableStatuses.has(status);
+    };
+
+    const canEditRfi = (item) =>
+        viewOnlyByPermission === false && isEditableStatus(item);
+
+    const handleOpenRfi = (item) => {
+        const id = item?.id ?? item?.rfiId ?? item?.rfi_id;
+        const rfiCategory = item?.rfiCategory ?? "QUALITY_OR_SAFETY";
+        const viewOnly = !canEditRfi(item);
+        navigate(
+            `/rfi/create-quality?qualitysafetyrfiid=${id}&rfiCategory=${encodeURIComponent(rfiCategory)}${viewOnly ? "&viewOnly=true" : ""}`
+        );
     };
 
     const handleDelete = (rowObj) => {
@@ -968,42 +1009,39 @@ const deleteModalContent = (
 						                    }}
 						                >
 						                    <button
-						                        onClick={() =>
-						                            handleEdit(
-						                                item.id,
-						                                item.rfiCategory
-						                            )
-						                        }
-						                        style={{
-						                            background: "#ecfdf5",
-						                            color: "#047857",
-						                            border: "1px solid #a7f3d0",
-						                            borderRadius: 6,
-						                            padding: "5px 13px",
-						                            marginRight: 6,
-						                            fontWeight: 600,
-						                            fontSize: 12.5,
-						                            cursor: "pointer",
-						                        }}
-						                    >
-						                        Edit
-						                    </button>
+                                onClick={() => handleOpenRfi(item)}
+                                style={{
+                                    background: canEditRfi(item) ? "#ecfdf5" : "#eff6ff",
+                                    color: canEditRfi(item) ? "#047857" : "#1d4ed8",
+                                    border: canEditRfi(item) ? "1px solid #a7f3d0" : "1px solid #bfdbfe",
+                                    borderRadius: 6,
+                                    padding: "5px 13px",
+                                    marginRight: 6,
+                                    fontWeight: 600,
+                                    fontSize: 12.5,
+                                    cursor: "pointer",
+                                }}
+                            >
+                                {canEditRfi(item) ? "Edit" : "View"}
+                            </button>
 
-						                    <button
-						                        onClick={() => handleDelete(item)}
-						                        style={{
-						                            background: "#fef2f2",
-						                            color: "#b91c1c",
-						                            border: "1px solid #fecaca",
-						                            borderRadius: 6,
-						                            padding: "5px 13px",
-						                            fontWeight: 600,
-						                            fontSize: 12.5,
-						                            cursor: "pointer",
-						                        }}
-						                    >
-						                        Delete
-						                    </button>
+                            {canEditRfi(item) && (
+                                <button
+                                    onClick={() => handleDelete(item)}
+                                    style={{
+                                        background: "#fef2f2",
+                                        color: "#b91c1c",
+                                        border: "1px solid #fecaca",
+                                        borderRadius: 6,
+                                        padding: "5px 13px",
+                                        fontWeight: 600,
+                                        fontSize: 12.5,
+                                        cursor: "pointer",
+                                    }}
+                                >
+                                    Delete
+                                </button>
+                            )}
 						                </td>
 						            </tr>
 						        ))}

@@ -9,10 +9,12 @@ import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
 import org.apache.log4j.Logger;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
@@ -33,9 +35,12 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.propertyeditors.StringTrimmerEditor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -43,18 +48,25 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
 import com.er.erbackend.DTO.FormHistory;
 import com.er.erbackend.DTO.StripChart;
 import com.er.erbackend.constants.PageConstants;
 import com.er.erbackend.entity.User;
 import com.er.erbackend.repo.FormsHistoryDao;
+import com.er.erbackend.rfi.dto.ActivityOptionResponseDTO;
+import com.er.erbackend.rfi.dto.BulkActivityRequestDTO;
+import com.er.erbackend.rfi.dto.ComponentDTO;
+import com.er.erbackend.rfi.dto.ElementDTO;
 import com.er.erbackend.service.NewActivitiesUpdateService;
 import com.er.erbackend.service.UserService;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -792,6 +804,8 @@ public class NewActivitiesUpdateController {
 	    return activities;
 	}
 	
+
+	
 	@RequestMapping(value = "/ajax/getNewActivitiesUpdateDetails", method = {RequestMethod.GET,RequestMethod.POST},produces=MediaType.APPLICATION_JSON_VALUE)
 	@ResponseBody
 	public StripChart getNewActivitiesUpdateDetails(@ModelAttribute StripChart obj){
@@ -1330,5 +1344,83 @@ public class NewActivitiesUpdateController {
 		return fileterData;
 	}	
 	
+	
+	
+	
+	
+	
+	
+	
+	
+// RFI Related Controllers 	
+	
+	
+	
+	
+	
+	// APIs Used in WORK RFI filter dropdown StructureType, Structure, Component, ComponentID (Element)
+
+	
+	
+	@GetMapping("/getNewActivitiesUpdateComponentsList")
+	public ResponseEntity<List<ComponentDTO>> getComponents(
+	        @RequestParam String contractId,
+	        @RequestParam String structureTypeId,
+	        @RequestParam Integer structureId,
+	        @RequestParam(required = false) String line,
+	        @RequestParam(required = false) String section) {
+
+	    List<ComponentDTO> components = newActivitiesUpdateService.getComponents(
+	            contractId,
+	            structureTypeId,
+	            structureId,
+	            line,
+	            section
+	    );
+
+	    return ResponseEntity.ok(components);
+	}
+
+
+	@GetMapping("/getNewActivitiesUpdateComponentIds")
+	public ResponseEntity<List<ElementDTO>> getElements(
+	        @RequestParam String contractId,
+	        @RequestParam String structureTypeId,
+	        @RequestParam Integer structureId,
+	        @RequestParam(required = false) String line,
+	        @RequestParam(required = false) String section) {
+
+	    List<ElementDTO> elements = newActivitiesUpdateService.getElements(
+	            contractId,
+	            structureTypeId,
+	            structureId,
+	            line,
+	            section
+	    );
+
+	    return ResponseEntity.ok(elements);
+	}
+	
+	
+	
+	@PostMapping("/getNewActivitiesUpdateActivitiesLists")
+	public ResponseEntity<List<ActivityOptionResponseDTO>> getBulkActivitiesList(
+	        @RequestBody BulkActivityRequestDTO request) {
+
+	    try {
+
+	        List<ActivityOptionResponseDTO> activities =
+	        		newActivitiesUpdateService.getBulkActivitiesList(request);
+
+	        return ResponseEntity.ok(activities);
+
+	    } catch (Exception e) {
+
+	        e.printStackTrace();
+
+	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+	                .body(Collections.emptyList());
+	    }
+	}
 }
 

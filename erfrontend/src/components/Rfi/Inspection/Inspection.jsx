@@ -18,11 +18,41 @@ import { useParams } from "react-router-dom";
 
 
 
+const EMPTY_INSPECTION_FILTERS = {
+	rfiCategory: "",
+	projectId: "",
+	contractId: "",
+	structureType: "",
+	structureId: "",
+	itemId: "",
+	materialId: "",
+	qualityOrSafetyId: ""
+};
+
+const inspectionFilterStorageKey = () =>
+	`inspectionListFilters_${localStorage.getItem("userId") || "anon"}`;
+
+const readSavedInspectionFilters = () => {
+	try {
+		const raw = sessionStorage.getItem(inspectionFilterStorageKey());
+		if (!raw) return null;
+		const parsed = JSON.parse(raw);
+		return {
+			filters: { ...EMPTY_INSPECTION_FILTERS, ...(parsed.filters || {}) },
+			searchText: parsed.searchText || "",
+			pageSize: Number(parsed.pageSize) || 5
+		};
+	} catch (e) {
+		return null;
+	}
+};
+
 const Inspection = () => {
+	const [savedView] = useState(() => readSavedInspectionFilters());
 	const [selectedRfi, setSelectedRfi] = useState(null);
 	const [error, setError] = useState(null);
 	const [assignedPersons, setAssignedPersons] = useState({});
-	const [pageSize, setPageSize] = useState(5);
+	const [pageSize, setPageSize] = useState(savedView?.pageSize ?? 5);
 	const [openDropdownRow, setOpenDropdownRow] = useState(null);
 	const [dropdownInfo, setDropdownInfo] = useState({ rowId: null, targetRef: null });
 	const buttonRefs = useRef({});
@@ -39,7 +69,6 @@ const Inspection = () => {
 
 	const userRole = localStorage.getItem("userRoleNameFk")?.toLowerCase();
 	const userType = localStorage.getItem("userTypeFk")?.toLowerCase();
-	const deptFK = localStorage.getItem("departmentFk")?.toLowerCase();
 	
 	const [showAssignPopup, setShowAssignPopup] = useState(false);
 	const [selectedPerson, setSelectedPerson] = useState('');
@@ -58,13 +87,15 @@ const Inspection = () => {
 	const [isUploadingTestRep, setIsUploadingTestRep] = useState(false);
 	
 	const [isFetchingEngineers, setIsFetchingEngineers] = useState(false);
+	const [inspectionAccessByCategory, setInspectionAccessByCategory] = useState({});
+	const [isInspectionAccessLoading, setIsInspectionAccessLoading] = useState(true);
 
 
 	const { id } = useParams();
 
 	
 	
-	const [searchText, setSearchText] = useState("");
+	const [searchText, setSearchText] = useState(savedView?.searchText ?? "");
 	
 	const isITAdmin = userRole === "it admin";
 	const isDataAdmin = userRole === "data admin";
@@ -73,16 +104,7 @@ const Inspection = () => {
 	
 	const accessToAssignExecutive = isITAdmin || isDataAdmin || isDyHOD ;
 
-	const [formState, setFormState] = useState({
-	    rfiCategory: "",
-	    projectId: "",
-	    contractId: "",
-	    structureType: "",
-	    structureId: "",
-	    itemId: "",
-	    materialId: "",
-	    qualityOrSafetyId: ""
-	});
+	const [formState, setFormState] = useState(savedView?.filters ?? { ...EMPTY_INSPECTION_FILTERS });
 
 	const [rfiCategoryOptions, setRfiCategoryOptions] = useState([]);
 	const [projectOptions, setProjectOptions] = useState([]);
@@ -130,7 +152,7 @@ const handleNoRfiBulkSubmission = async () => {
     if (bulkSubmitting) return;
 
     const confirmed = window.confirm(
-        "Generate and submit the next 15 RFI Required = NO RFIs that are pending from Engineer side?"
+        "Generate and submit the next 50 RFI Required = NO RFIs that are pending from Engineer side?"
     );
 
     if (!confirmed) return;
@@ -1060,7 +1082,7 @@ const handleNoRfiBulkSubmission = async () => {
 	
 	useEffect(() => {
 
-	    const initialFilters = {
+	    const initialFilters = savedView?.filters ?? {
 
 	        rfiCategory: "",
 
@@ -1153,6 +1175,16 @@ const handleNoRfiBulkSubmission = async () => {
 	
 	
 	
+	useEffect(() => {
+	    try {
+	        sessionStorage.setItem(
+	            inspectionFilterStorageKey(),
+	            JSON.stringify({ filters: formState, searchText, pageSize })
+	        );
+	    } catch (e) {
+	    }
+	}, [formState, searchText, pageSize]);
+
 	const handleClearFilters = async () => {
 
 	    const clearedFilters = {
@@ -1288,52 +1320,107 @@ const handleNoRfiBulkSubmission = async () => {
 	
 	
 	
+	const normalizeRfiCategory = (rfiCategory) => {
+	    const category = String(rfiCategory || "").trim().toUpperCase();
+	    return ["QUALITY", "SAFETY", "QUALITY_OR_SAFETY"].includes(category)
+	        ? "QUALITY_OR_SAFETY"
+	        : category;
+	};
+
 	const checkInspectionAccess = async (rfiCategory) => {
+	    const category = normalizeRfiCategory(rfiCategory);
 	    try {
 	        const response = await axios.get(
 	            `${API_BASE_URL}/inspection-access`,
 	            {
-	                params: {
-	                    rfiCategory: rfiCategory
-	                },
+	                params: { rfiCategory: category },
 	                withCredentials: true
 	            }
 	        );
-
 	        return response.data;
-
 	    } catch (error) {
-	        console.error(
-	            "Inspection permission check failed:",
-	            error
-	        );
-
+	        console.error(`Inspection permission check failed for ${category}:`, error);
 	        return {
 	            hasAccess: false,
 	            accessType: "NO_ACCESS",
-	            message: "Unable to verify inspection permission."
+	            message: error?.response?.data?.message ||
+	                "Unable to verify inspection permission."
 	        };
 	    }
 	};
 
+	// Load role-based inspection access for every supported RFI category on page load.
+	useEffect(() => {
+	    let cancelled = false;
+
+	    const loadInspectionAccess = async () => {
+	        setIsInspectionAccessLoading(true);
+	        const categories = ["WORK", "MATERIAL", "QUALITY_OR_SAFETY"];
+
+	        try {
+	            const results = await Promise.all(
+	                categories.map(async (category) => ({
+	                    category,
+	                    access: await checkInspectionAccess(category)
+	                }))
+	            );
+
+	            if (cancelled) return;
+
+	            const accessMap = {};
+	            results.forEach(({ category, access }) => {
+	                accessMap[category] = access;
+	            });
+
+	            setInspectionAccessByCategory(accessMap);
+	            console.log("Inspection access by category:", accessMap);
+	        } finally {
+	            if (!cancelled) setIsInspectionAccessLoading(false);
+	        }
+	    };
+
+	    loadInspectionAccess();
+	    return () => {
+	        cancelled = true;
+	    };
+	}, []);
+
+	const getInspectionAccessForCategory = async (rfiCategory) => {
+	    const category = normalizeRfiCategory(rfiCategory);
+	    const cachedAccess = inspectionAccessByCategory[category];
+
+	    if (cachedAccess) return cachedAccess;
+
+	    const access = await checkInspectionAccess(category);
+	    setInspectionAccessByCategory((previous) => ({
+	        ...previous,
+	        [category]: access
+	    }));
+	    return access;
+	};
+
+
 
 	const isDscRequired = (rfi) => {
-	    const category = rfi?.rfiCategory?.trim()?.toLowerCase() || "";
+	    const category = rfi?.rfiCategory?.trim()?.toUpperCase() || "";
 	    const rfiRequired = rfi?.isRfiRequired?.trim()?.toLowerCase() || "";
 
-	    // Work RFI has an rfi_required flag.
-	    if (category === "work rfi" || category === "work-rfi") {
+	    // WORK RFI: DSC required only when isRfiRequired is YES.
+	    if (category === "WORK") {
 	        return rfiRequired === "yes";
 	    }
 
-	    // Work and Material RFI do not have rfi_required.
-	    // DSC is always required for these categories.
-	    if (category === "work" || category === "material rfi" || category === "material") {
+	    // MATERIAL RFI: DSC is always required.
+	    if (category === "MATERIAL") {
 	        return true;
 	    }
+		
+		// MATERIAL RFI: DSC is always required.
+		if (category === "QUALITY_OR_SAFETY") {
+		    return true;
+		}
 
-	    // Keep DSC enabled for any future/unknown category rather than
-	    // accidentally bypassing authentication.
+	    // Other categories: DSC required by default.
 	    return true;
 	};
 
@@ -1779,6 +1866,7 @@ const handleNoRfiBulkSubmission = async () => {
 	    }
 	};
 
+
 	const handleInspectionComplete = async (
 	    rfi,
 	    status,
@@ -1790,154 +1878,12 @@ const handleNoRfiBulkSubmission = async () => {
 	) => {
 
 	    // ------------------------------------------------
-	    // 1. Scheduled date/time validation
-	    // ------------------------------------------------
-
-	    if (!isInspectionTimeValid(
-	        dateOfInspection,
-	        timeOfInspection
-	    )) {
-	        alert(
-	            "Inspection cannot be started before the scheduled date and time."
-	        );
-	        return;
-	    }
-
-	    // ------------------------------------------------
-	    // 2. Check user permission from backend
-	    // ------------------------------------------------
-
-	    const access = await checkInspectionAccess(rfiCategory);
-
-	    console.log("Inspection Permission:", access);
-
-	    if (!access?.hasAccess) {
-	        alert(
-	            access?.message ||
-	            "You do not have permission to perform inspection."
-	        );
-	        return;
-	    }
-
-	    // ------------------------------------------------
-	    // 3. Inspection already completed
-	    // ------------------------------------------------
-
-	    if (status === "INSPECTION_DONE") {
-	        alert(
-	            "Inspection is already closed. Further inspection not allowed."
-	        );
-	        return;
-	    }
-
-	    // ------------------------------------------------
-	    // 4. Validation pending
-	    // ------------------------------------------------
-
-	    if (status === "VALIDATION_PENDING") {
-	        alert(
-	            "Inspection is under validation process. Further inspection not allowed."
-	        );
-	        return;
-	    }
-
-	    // ------------------------------------------------
-	    // 5. ENGINEER INSPECTION
-	    // ------------------------------------------------
-
-	    if (access.accessType === "ENGINEER") {
-
-	        if (status === "INSPECTED_BY_AE") {
-	            alert(
-	                "Inspection Submitted. Further inspection not allowed."
-	            );
-	            return;
-	        }
-
-	        const allowedStatuses = [
-	            "INSPECTED_BY_CON",
-	            "AE_INSP_ONGOING",
-	            "UPDATED",
-	            "RESCHEDULED",
-	            "REASSIGNED",
-	            "UNDER_ENGG_RECTIFICATION"
-	        ];
-
-        if (
-	            status === "RESCHEDULED" ||
-	            status === "UPDATED" ||
-	            status === "REASSIGNED"
-	        ) {
-            if (!inspectionStatus) {
-                alert(
-                    "Inspection not allowed until Contractor completes inspection."
-                );
-                return;
-            }
-        }
-
-        if (!allowedStatuses.includes(status)) {
-            alert(
-                "Inspection not allowed until Contractor completes inspection."
-            );
-            return;
-        }
-    }
-
-    // ------------------------------------------------
-    // 6. CONTRACTOR INSPECTION
-    // ------------------------------------------------
-
-    else if (access.accessType === "CONTRACTOR") {
-
-        if (status === "INSPECTED_BY_CON") {
-            alert(
-                "Inspection Submitted. Further inspection not allowed."
-            );
-            return;
-        }
-
-        const allowedStatuses = [
-            "CREATED",
-            "CON_INSP_ONGOING",
-            "UPDATED",
-            "RESCHEDULED",
-            "REASSIGNED",
-            "UNDER_CON_RECTIFICATION"
-        ];
-
-        if (!allowedStatuses.includes(status)) {
-            alert(
-                "Inspection Submitted. Further inspection not allowed."
-            );
-            return;
-        }
-    }
-
-    // ------------------------------------------------
-    // 7. DSC decision
-    // ------------------------------------------------
-
-    startInspectionAfterValidation({
-        rfiId: rfi,
-        inspectionMode: "ONLINE",
-        accessType: access.accessType,
-        rfi: rfiRow || {
-            id: rfi,
-            rfiCategory
-        }
-    });
-};
-
-	const handleOfflineInspection = async (r) => {
-
-	    // ------------------------------------------------
 	    // 1. CHECK USER PERMISSION FIRST
 	    // ------------------------------------------------
 
-	    const access = await checkInspectionAccess(r.rfiCategory);
+	    const access = await getInspectionAccessForCategory(rfiCategory);
 
-	    console.log("RFI Category:", r.rfiCategory);
+	    console.log("RFI Category:", rfiCategory);
 	    console.log("Inspection Access:", access);
 
 	    if (!access?.hasAccess) {
@@ -1949,26 +1895,66 @@ const handleNoRfiBulkSubmission = async () => {
 	    }
 
 	    // ------------------------------------------------
-	    // 2. Scheduled date/time
+	    // 2. IDENTIFY ENGINEER / CONTRACTOR
 	    // ------------------------------------------------
 
-	    if (
-	        !isInspectionTimeValid(
-	            r.dateOfInspection,
-	            r.timeOfInspection
-	        )
-	    ) {
+	    const isEngineer = access.accessType === "ENGINEER";
+	    const isContractor = access.accessType === "CONTRACTOR";
+
+	    // Use complete RFI row to identify rfi_required.
+	    const rawRfiRequired =
+	        rfiRow?.isRfiRequired ??
+	        rfiRow?.rfiRequired ??
+	        rfiRow?.rfi_required;
+
+	    const isRfiNotRequired =
+	        String(rawRfiRequired ?? "")
+	            .trim()
+	            .toUpperCase() === "NO";
+
+	    console.log("Raw rfi_required value:", rawRfiRequired);
+	    console.log("Is RFI Required NO:", isRfiNotRequired);
+	    console.log("Access Type:", access.accessType);
+	    console.log("RFI Status:", status);
+
+	    // ------------------------------------------------
+	    // 3. CONTRACTOR + RFI_REQUIRED = NO
+	    // Contractor inspection is skipped.
+	    // ------------------------------------------------
+
+	    if (isContractor && isRfiNotRequired) {
 	        alert(
-	            "Inspection cannot be started before the scheduled date and time."
+	            "This RFI does not require contractor inspection. It is already submitted and is awaiting engineer inspection."
 	        );
 	        return;
 	    }
 
 	    // ------------------------------------------------
-	    // 3. Inspection completed
+	    // 4. SCHEDULED DATE/TIME VALIDATION
+	    // Only contractors must follow the schedule.
+	    // Engineers can start without this validation.
 	    // ------------------------------------------------
 
-	    if (r.status === "INSPECTION_DONE") {
+	    if (isContractor && !isRfiNotRequired) {
+
+	        if (
+	            !isInspectionTimeValid(
+	                dateOfInspection,
+	                timeOfInspection
+	            )
+	        ) {
+	            alert(
+	                "Inspection cannot be started before the scheduled date and time."
+	            );
+	            return;
+	        }
+	    }
+
+	    // ------------------------------------------------
+	    // 5. INSPECTION ALREADY COMPLETED
+	    // ------------------------------------------------
+
+	    if (status === "INSPECTION_DONE") {
 	        alert(
 	            "Inspection is already closed. Further inspection not allowed."
 	        );
@@ -1976,10 +1962,10 @@ const handleNoRfiBulkSubmission = async () => {
 	    }
 
 	    // ------------------------------------------------
-	    // 4. Validation pending
+	    // 6. VALIDATION PENDING
 	    // ------------------------------------------------
 
-	    if (r.status === "VALIDATION_PENDING") {
+	    if (status === "VALIDATION_PENDING") {
 	        alert(
 	            "Inspection is under validation process. Further inspection not allowed."
 	        );
@@ -1987,19 +1973,21 @@ const handleNoRfiBulkSubmission = async () => {
 	    }
 
 	    // ------------------------------------------------
-	    // 5. ENGINEER
+	    // 7. ENGINEER WORKFLOW
 	    // ------------------------------------------------
 
-	    if (access.accessType === "ENGINEER") {
+	    if (isEngineer) {
 
-	        if (r.status === "INSPECTED_BY_AE") {
+	        // Engineer has already submitted inspection.
+	        if (status === "INSPECTED_BY_AE") {
 	            alert(
 	                "Inspection Submitted. Further inspection not allowed."
 	            );
 	            return;
 	        }
 
-	        const allowedStatuses = [
+	        // Normal engineer inspection statuses.
+	        const allowedEngineerStatuses = [
 	            "INSPECTED_BY_CON",
 	            "AE_INSP_PENDING",
 	            "AE_INSP_ONGOING",
@@ -2009,31 +1997,54 @@ const handleNoRfiBulkSubmission = async () => {
 	            "UNDER_ENGG_RECTIFICATION"
 	        ];
 
-	        if (!allowedStatuses.includes(r.status)) {
-	            alert(
-	                "Inspection not allowed until Contractor completes inspection."
-	            );
-	            return;
+	        if (!isRfiNotRequired) {
+
+	            // Normal RFI workflow.
+	            if (!allowedEngineerStatuses.includes(status)) {
+	                alert(
+	                    "Inspection not allowed until Contractor completes inspection."
+	                );
+	                return;
+	            }
+
+	        } else {
+
+	            // RFI Required = NO
+	            // Contractor inspection is skipped.
+	            const allowedEngineerStatusesForNoRfi = [
+	                "AE_INSP_PENDING",
+	                "AE_INSP_ONGOING",
+	                "UPDATED",
+	                "RESCHEDULED",
+	                "REASSIGNED",
+	                "UNDER_ENGG_RECTIFICATION"
+	            ];
+
+	            if (!allowedEngineerStatusesForNoRfi.includes(status)) {
+	                alert(
+	                    "Inspection cannot be started in the current status."
+	                );
+	                return;
+	            }
 	        }
+
 	    }
 
 	    // ------------------------------------------------
-	    // 6. CONTRACTOR
+	    // 8. CONTRACTOR WORKFLOW
 	    // ------------------------------------------------
 
-	    else if (access.accessType === "CONTRACTOR") {
+	    else if (isContractor) {
 
-	        // rfi_required = NO must NOT block inspection.
-        // It only means DSC is skipped for Work RFI.
-
-	        if (r.status === "INSPECTED_BY_CON") {
+	        // Contractor has already submitted inspection.
+	        if (status === "INSPECTED_BY_CON") {
 	            alert(
 	                "Inspection Submitted. Further inspection not allowed."
 	            );
 	            return;
 	        }
 
-	        const allowedStatuses = [
+	        const allowedContractorStatuses = [
 	            "CREATED",
 	            "CON_INSP_ONGOING",
 	            "UPDATED",
@@ -2042,26 +2053,213 @@ const handleNoRfiBulkSubmission = async () => {
 	            "UNDER_CON_RECTIFICATION"
 	        ];
 
-	        if (!allowedStatuses.includes(r.status)) {
+	        if (!allowedContractorStatuses.includes(status)) {
 	            alert(
 	                "Inspection Submitted. Further inspection not allowed."
-            );
+	            );
 	            return;
 	        }
+
+	    } else {
+	        alert("Invalid inspection access type.");
+	        return;
 	    }
 
 	    // ------------------------------------------------
-	    // 7. DSC decision
+	    // 9. START ONLINE INSPECTION / DSC DECISION
 	    // ------------------------------------------------
 
 	    startInspectionAfterValidation({
-	        rfiId: r.id,
-	        inspectionMode: "OFFLINE",
+	        rfiId: rfi,
+	        inspectionMode: "ONLINE",
 	        accessType: access.accessType,
-	        r
+	        r: rfiRow || {
+	            id: rfi,
+	            rfiCategory
+	        }
 	    });
+
 	};
 
+
+const handleOfflineInspection = async (r) => {
+    // ------------------------------------------------
+    // 1. CHECK USER PERMISSION FIRST
+    // ------------------------------------------------
+    const access = await getInspectionAccessForCategory(r.rfiCategory);
+
+    console.log("RFI Category:", r.rfiCategory);
+    console.log("Inspection Access:", access);
+    console.log("RFI Required:", r.rfiRequired ?? r.rfi_required);
+
+    if (!access?.hasAccess) {
+        alert(
+            access?.message ||
+            "You do not have permission to perform inspection."
+        );
+        return;
+    }
+
+    // ------------------------------------------------
+    // 2. IDENTIFY ENGINEER / CONTRACTOR
+    // ------------------------------------------------
+    const isEngineer = access.accessType === "ENGINEER";
+    const isContractor = access.accessType === "CONTRACTOR";
+
+    // Normalize the RFI required value
+	const rawRfiRequired =
+	    r.isRfiRequired ?? r.rfiRequired ?? r.rfi_required;
+    const isRfiNotRequired =
+        String(rawRfiRequired ?? "")
+            .trim()
+            .toUpperCase() === "NO";
+
+    console.log("Raw rfi_required value:", rawRfiRequired);
+    console.log("Is RFI Required NO:", isRfiNotRequired);
+    console.log("Access Type:", access.accessType);
+    console.log("RFI Status:", r.status);
+
+    // ------------------------------------------------
+    // 3. CONTRACTOR + RFI_REQUIRED = NO
+    // Already considered submitted when the RFI is created.
+    // Contractor must not start inspection.
+    // ------------------------------------------------
+    if (isContractor && isRfiNotRequired) {
+        alert(
+            "This RFI does not require contractor inspection. It is already submitted and is awaiting engineer inspection."
+        );
+        return;
+    }
+
+    // ------------------------------------------------
+    // 4. SCHEDULED DATE/TIME
+    // Only contractors must follow the schedule.
+    // Engineers do not require scheduled date/time validation.
+    // ------------------------------------------------
+    if (isContractor && !isRfiNotRequired) {
+        if (
+            !isInspectionTimeValid(
+                r.dateOfInspection,
+                r.timeOfInspection
+            )
+        ) {
+            alert(
+                "Inspection cannot be started before the scheduled date and time."
+            );
+            return;
+        }
+    }
+
+    // ------------------------------------------------
+    // 5. INSPECTION COMPLETED
+    // ------------------------------------------------
+    if (r.status === "INSPECTION_DONE") {
+        alert(
+            "Inspection is already closed. Further inspection not allowed."
+        );
+        return;
+    }
+
+    // ------------------------------------------------
+    // 6. VALIDATION PENDING
+    // ------------------------------------------------
+    if (r.status === "VALIDATION_PENDING") {
+        alert(
+            "Inspection is under validation process. Further inspection not allowed."
+        );
+        return;
+    }
+
+    // ------------------------------------------------
+    // 7. ENGINEER WORKFLOW
+    // ------------------------------------------------
+    if (isEngineer) {
+        // Inspection has already been submitted by the engineer.
+        if (r.status === "INSPECTED_BY_AE") {
+            alert(
+                "Inspection Submitted. Further inspection not allowed."
+            );
+            return;
+        }
+
+        // Engineer-eligible statuses when contractor inspection
+        // has been completed or the RFI is not required.
+        const allowedEngineerStatuses = [
+            "INSPECTED_BY_CON",
+            "AE_INSP_PENDING",
+            "AE_INSP_ONGOING",
+            "UNDER_ENGG_RECTIFICATION"
+        ];
+
+        if (!isRfiNotRequired) {
+            // For normal RFIs, follow the existing engineer status rules.
+            if (!allowedEngineerStatuses.includes(r.status)) {
+                alert(
+                    "Inspection not allowed until Contractor completes inspection."
+                );
+                return;
+            }
+        } else {
+            // For rfi_required = NO, contractor inspection is skipped.
+            // Engineer can proceed only from these statuses.
+            const allowedEngineerStatusesForNoRfi = [
+                "AE_INSP_PENDING",
+                "AE_INSP_ONGOING",
+                "UPDATED",
+                "RESCHEDULED",
+                "REASSIGNED",
+                "UNDER_ENGG_RECTIFICATION"
+            ];
+
+            if (!allowedEngineerStatusesForNoRfi.includes(r.status)) {
+                alert(
+                    "Inspection cannot be started in the current status."
+                );
+                return;
+            }
+        }
+    }
+
+    // ------------------------------------------------
+    // 8. CONTRACTOR WORKFLOW
+    // ------------------------------------------------
+    else if (isContractor) {
+        // An already-submitted contractor inspection cannot
+        // be started again.
+        if (r.status === "INSPECTED_BY_CON") {
+            alert(
+                "Inspection Submitted. Further inspection not allowed."
+            );
+            return;
+        }
+
+        const allowedContractorStatuses = [
+            "CREATED",
+            "CON_INSP_ONGOING",
+            "UPDATED",
+            "RESCHEDULED",
+            "REASSIGNED",
+            "UNDER_CON_RECTIFICATION"
+        ];
+
+        if (!allowedContractorStatuses.includes(r.status)) {
+            alert(
+                "Inspection Submitted. Further inspection not allowed."
+            );
+            return;
+        }
+    }
+
+    // ------------------------------------------------
+    // 9. START INSPECTION / DSC DECISION
+    // ------------------------------------------------
+    startInspectionAfterValidation({
+        rfiId: r.id,
+        inspectionMode: "OFFLINE",
+        accessType: access.accessType,
+        r
+    });
+};
 
 	// Initialize assignedPersons from fetched data
 	useEffect(() => {
@@ -2537,6 +2735,11 @@ const handleNoRfiBulkSubmission = async () => {
 				}, [row.id]);
 
 				const isDropdownOpen = openDropdownRow === row.id;
+				const rowCategory = normalizeRfiCategory(row.original.rfiCategory);
+				const rowInspectionAccess = inspectionAccessByCategory[rowCategory];
+				const isEngineer = rowInspectionAccess?.accessType === "ENGINEER";
+				const isContractor = rowInspectionAccess?.accessType === "CONTRACTOR";
+				const isAdmin = isITAdmin || isDataAdmin;
 
 				return (
 					<div className="action-dropdown">
@@ -2566,27 +2769,13 @@ const handleNoRfiBulkSubmission = async () => {
 									setDropdownInfo({ rowId: null, targetRef: null });
 								}}
 							>
+
 							{row.original.inspectionMode?.toUpperCase() !== "OFFLINE" && (
-
 							    <button
+							        type="button"
+							        disabled={isInspectionAccessLoading || !rowInspectionAccess?.hasAccess}
 							        onClick={() => {
-
-							            console.log(
-							                "Full Row Data:",
-							                row.original
-							            );
-
-							            if (
-							                !isInspectionTimeValid(
-							                    row.original.dateOfInspection,
-							                    row.original.timeOfInspection
-							                )
-							            ) {
-							                alert(
-							                    "Inspection cannot be started before the scheduled date and time."
-							                );
-							                return;
-							            }
+							            console.log("Full Row Data:", row.original);
 
 							            handleInspectionComplete(
 							                row.original.id,
@@ -2607,6 +2796,8 @@ const handleNoRfiBulkSubmission = async () => {
 							{row.original.inspectionMode?.toUpperCase() !== "ONLINE" && (
 
 							    <button
+							        type="button"
+							        disabled={isInspectionAccessLoading || !rowInspectionAccess?.hasAccess || row.original.status === "CANCELLED"}
 							        onClick={() => {
 
 							            const r = row.original;
@@ -2616,7 +2807,6 @@ const handleNoRfiBulkSubmission = async () => {
 							            handleOfflineInspection(r);
 							        }}
 
-							        disabled={row.original.status === "CANCELLED"}
 
 							        style={
 							            row.original.status === "CANCELLED"
@@ -2646,7 +2836,7 @@ const handleNoRfiBulkSubmission = async () => {
 								)}
 
 
-								{(deptFK === 'engg' || userRole === 'it admin') &&
+								{(isEngineer || isITAdmin) &&
 									row.original.status === 'INSPECTED_BY_AE' &&
 									row.original.approvalStatus?.toLowerCase() === 'accepted' && (
 										<button onClick={() => openSendValidationPopup(row.original)}>
@@ -2677,7 +2867,7 @@ const handleNoRfiBulkSubmission = async () => {
 
 
 
-								{(deptFK === 'engg' || userRole === 'it admin' || userRole === 'data admin') &&
+								{(isEngineer || isAdmin) &&
 									row.original.status === 'INSPECTED_BY_AE' &&
 									row.original.approvalStatus?.toLowerCase() === 'accepted' && (
 										<button
@@ -2715,8 +2905,21 @@ const handleNoRfiBulkSubmission = async () => {
 										</button>
 									)}
 
-								{(userRole === 'it admin') ? (
+								{(isAdmin || (
+									isEngineer &&
+									[
+										'INSPECTED_BY_AE',
+										'AE_INSP_ONGOING',
+										'VALIDATION_PENDING',
+										'UNDER_ENGG_RECTIFICATION',
+										'INSPECTION_DONE'
+									].includes(row.original.status)
+								) || (
+									isContractor && row.original.status !== 'CREATED'
+								)) && (
 									<button
+										type="button"
+										className="inspection-dropdown-item"
 										onClick={() => {
 											navigate('/rfi/inspection-form', {
 												state: { rfi: row.original.id, skipSelfie: true, viewMode: true },
@@ -2727,66 +2930,33 @@ const handleNoRfiBulkSubmission = async () => {
 									>
 										View
 									</button>
-								) : (
-									<>
-										{deptFK === 'engg' &&
-											(row.original.status === 'INSPECTED_BY_AE' ||
-												row.original.status === 'AE_INSP_ONGOING' ||
-												row.original.status === 'VALIDATION_PENDING' ||
-												row.original.status === 'UNDER_ENGG_RECTIFICATION' ||
-												row.original.status === 'INSPECTION_DONE') && (
-												<button
-													onClick={() => {
-														navigate('/rfi/inspection-form', {
-															state: { rfi: row.original.id, skipSelfie: true, viewMode: true },
-														});
-														setOpenDropdownRow(null);
-														setDropdownInfo({ rowId: null, targetRef: null });
-													}}
-												>
-													View
-												</button>
-											)}
-
-										{deptFK !== 'engg' && row.original.status !== 'CREATED' && (
-											<button
-												onClick={() => {
-													navigate('/rfi/inspection-form', {
-														state: { rfi: row.original.id, skipSelfie: true, viewMode: true },
-													});
-													setOpenDropdownRow(null);
-													setDropdownInfo({ rowId: null, targetRef: null });
-												}}
-											>
-												View
-											</button>
-										)}
-									</>
 								)}
 
 
-								{deptFK === 'engg' ? (
-									row.original.status === "INSPECTION_DONE" && (row.original.testResEngg === null || row.original.testResEngg === "") && (
-										<button
-											onClick={() => {
-												setSelectedRfi(row.original);
-												setShowUploadPopup(true);
-											}}
-										>
-											Upload Test Results
-										</button>
-									)
-								) : (
-									row.original.status === "INSPECTION_DONE" && row.original.testResCon === null && (
-										<button
-											onClick={() => {
-												setSelectedRfi(row.original);
-												setShowUploadPopup(true);
-											}}
-										>
-											Upload Test Results
-										</button>
-									)
+								{isEngineer && row.original.status === "INSPECTION_DONE" &&
+									(row.original.testResEngg == null || row.original.testResEngg === "") && (
+									<button
+									 type="button"
+									 onClick={() => {
+										setSelectedRfi(row.original);
+										setShowUploadPopup(true);
+									}}
+									>
+									Upload Test Results
+								</button>
+								)}
+
+								{isContractor && row.original.status === "INSPECTION_DONE" &&
+									row.original.testResCon == null && (
+									<button
+									 type="button"
+									 onClick={() => {
+										setSelectedRfi(row.original);
+										setShowUploadPopup(true);
+									}}
+									>
+									Upload Test Results
+								</button>
 								)}
 
 
@@ -2796,7 +2966,7 @@ const handleNoRfiBulkSubmission = async () => {
 				);
 			}
 		}
-	], [openDropdownRow, data]);
+	], [openDropdownRow, data, inspectionAccessByCategory, isInspectionAccessLoading, isITAdmin, isDataAdmin]);
 	
 	
 	
@@ -3391,8 +3561,8 @@ const handleNoRfiBulkSubmission = async () => {
 							        disabled={bulkSubmitting}
 							    >
 								{bulkSubmitting
-								    ? "Submitting 15 RFIs..."
-								    : "Submit Next 15 Ready RFIs"}
+								    ? "Submitting..."
+								    : "Submit Next 50 Ready RFIs"}
 							    </button>
 							)}
 
@@ -3888,6 +4058,7 @@ const handleNoRfiBulkSubmission = async () => {
 				                </button>
 
 				                {/* Proceed with DSC */}
+								{false && (
 				                <button
 				                    type="button"
 				                    disabled={dscLoading || esignLoading}
@@ -3915,6 +4086,7 @@ const handleNoRfiBulkSubmission = async () => {
 				                        ? "Signing..."
 				                        : "Proceed with DSC"}
 				                </button>
+								)}
 				            </div>
 				        </div>
 				    </div>

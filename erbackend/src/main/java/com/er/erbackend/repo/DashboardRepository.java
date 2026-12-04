@@ -258,9 +258,20 @@ public class DashboardRepository implements IDashboardRepository {
 	        });
 	}
 	@Override
-	public List<Project> getDailyProgressReport(String date, String projectId) {
-	    String sql = "SELECT * FROM dbo.fn_daily_progress_report(?, CAST(? AS date)) "
-	               + "ORDER BY section_chainage DESC";
+	public List<Project> getDailyProgressReport(String fromDate, String toDate, String projectId) {
+	    String sql =
+	        "SELECT * FROM dbo.fn_daily_progress_report(?, CAST(? AS date), CAST(? AS date)) " +
+	        "ORDER BY " +
+	        "  CASE " +
+	        "    WHEN activity_display ILIKE '%earthwork%' THEN 1 " +
+	        "    WHEN activity_display ILIKE '%blanket%'   THEN 2 " +
+	        "    WHEN structure_type ILIKE '%bridge%' " +
+	        "      OR structure_type IN ('ROB', 'RUB')    THEN 3 " +
+	        "    ELSE 4 " +
+	        "  END, " +
+	        "  activity_display, " +         
+	        "  section_chainage DESC, " +    
+	        "  structure";
 
 	    return jdbcTemplate.query(sql, (rs, rowNum) -> {
 	        BigDecimal actualTillDate = rs.getBigDecimal("actual_till_date");
@@ -276,14 +287,12 @@ public class DashboardRepository implements IDashboardRepository {
 	            .actual_till_date(actualTillDate)
 	            .asking_rate_per_day(rs.getBigDecimal("asking_rate_per_day"))
 	            .actual_for_day(actualForDay)
-	            .cumulative_actual(
-	                (actualTillDate != null ? actualTillDate : BigDecimal.ZERO)
-	                    .add(actualForDay != null ? actualForDay : BigDecimal.ZERO))
+	            .cumulative_actual(actualTillDate)
 	            .mp_deployment(rs.getString("mp_deployment"))
 	            .manpower_deployment(rs.getString("manpower_deployment"))
 	            .tdc(rs.getObject("tdc", LocalDate.class))
 	            .build();
-	    }, projectId, date);
+	    }, projectId, fromDate, toDate);
 	}
 
 }

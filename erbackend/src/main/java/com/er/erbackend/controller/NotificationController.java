@@ -21,7 +21,7 @@ import com.er.erbackend.rfi.dto.ErrorResponse;
 import jakarta.servlet.http.HttpSession;
 
 @RestController
-@RequestMapping("/swr/notifications")
+@RequestMapping("/er/notifications")
 public class NotificationController {
 
     private static final int MAX_LIMIT = 200;

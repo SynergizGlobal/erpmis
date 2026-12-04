@@ -6,7 +6,6 @@ import com.er.erbackend.enums.NcrType;
 import com.er.erbackend.enums.Severity;
 import org.springframework.data.jpa.domain.Specification;
 
-/** Dynamic filters for the NCR / Observation register grid. */
 public final class NcrObservationSpecifications {
 
     private NcrObservationSpecifications() {}

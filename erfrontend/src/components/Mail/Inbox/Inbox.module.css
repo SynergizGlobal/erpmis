@@ -1,64 +1,107 @@
 .container {
-  background-color: #fff;
-  border-radius: 8px;
+	background-color: #fff;
+	border-radius: 8px;
 }
+
 /* ===========================
    MAIN LAYOUT
 =========================== */
 
-.container{
-    display:flex;
-    gap:20px;
-    height:calc(100vh - 165px);
+.container {
+	display: flex;
+	gap: 20px;
+	height: calc(100vh - 165px);
 }
 
-.mailListPanel{
-    width:36%;
-    min-width:420px;
-    background:var(--white);
-    border:1px solid var(--borders-cards);
-    border-radius:12px;
-    box-shadow:var(--shadows-cards);
-    display:flex;
-    flex-direction:column;
-    overflow:hidden;
+/* Gmail-style unread mail */
+.unreadRow {
+	background-color: #f3f3f3;
+	border-bottom: 1px solid #e5e5e5;
+}
+
+.unreadRow:hover {
+	background-color: #ebebeb;
+}
+
+/* Read mail */
+.readRow {
+	background-color: #ffffff;
+	border-bottom: 1px solid #e5e7eb;
+}
+
+.readRow:hover {
+	background-color: #f8fafc;
+}
+
+/* Unread sender and subject */
+.unreadText {
+	font-weight: 700 !important;
+	color: #202124 !important;
+}
+
+/* Read sender and subject */
+.readText {
+	font-weight: 400;
+	color: #5f6368;
+}
+
+/* Unread indicator */
+.unreadDot {
+	width: 8px;
+	height: 8px;
+	min-width: 8px;
+	border-radius: 50%;
+	background-color: #1a73e8;
+	display: inline-block;
+}
+
+.mailListPanel {
+	width: 36%;
+	min-width: 420px;
+	background: var(--white);
+	border: 1px solid var(--borders-cards);
+	border-radius: 12px;
+	box-shadow: var(--shadows-cards);
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
 }
 
 
 .successMessage {
-    padding: 10px 16px;
-    margin: 10px 20px;
-    border-radius: 6px;
-    background: #e8f5e9;
-    color: #2e7d32;
-    border: 1px solid #a5d6a7;
-    font-size: 14px;
-    font-weight: 500;
+	padding: 10px 16px;
+	margin: 10px 20px;
+	border-radius: 6px;
+	background: #e8f5e9;
+	color: #2e7d32;
+	border: 1px solid #a5d6a7;
+	font-size: 14px;
+	font-weight: 500;
 }
 
 .errorMessage {
-    padding: 10px 16px;
-    margin: 10px 20px;
-    border-radius: 6px;
-    background: #ffebee;
-    color: #c62828;
-    border: 1px solid #ef9a9a;
-    font-size: 14px;
-    font-weight: 500;
+	padding: 10px 16px;
+	margin: 10px 20px;
+	border-radius: 6px;
+	background: #ffebee;
+	color: #c62828;
+	border: 1px solid #ef9a9a;
+	font-size: 14px;
+	font-weight: 500;
 }
 
-.mailPreviewPanel{
-    flex:1;
-    min-width:0;
-    height:100%;
-    min-height:0;
-    background:var(--white);
-    border:1px solid var(--borders-cards);
-    border-radius:12px;
-    box-shadow:var(--shadows-cards);
-    display:flex;
-    flex-direction:column;
-    overflow:hidden;
+.mailPreviewPanel {
+	flex: 1;
+	min-width: 0;
+	height: 100%;
+	min-height: 0;
+	background: var(--white);
+	border: 1px solid var(--borders-cards);
+	border-radius: 12px;
+	box-shadow: var(--shadows-cards);
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
 
 }
 
@@ -80,7 +123,7 @@
 ========================================================= */
 
 .attachmentSection {
-    flex: none;
+	flex: none;
 }
 
 /* =========================================================
@@ -88,804 +131,825 @@
 ========================================================= */
 
 .replyComposer {
-    margin: 20px 24px 24px;
-    border: 1px solid var(--borders-cards);
-    border-radius: 10px;
-    background: var(--white);
-    overflow: hidden;
+	margin: 20px 24px 24px;
+	border: 1px solid var(--borders-cards);
+	border-radius: 10px;
+	background: var(--white);
+	overflow: hidden;
 }
 
 .replyComposerHeader {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 14px 16px;
-    border-bottom: 1px solid var(--table-borders);
-    background: var(--background);
-    color: var(--primary-text);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 14px 16px;
+	border-bottom: 1px solid var(--table-borders);
+	background: var(--background);
+	color: var(--primary-text);
 }
 
 .replyField {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 16px;
-    border-bottom: 1px solid var(--table-borders);
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 8px 16px;
+	border-bottom: 1px solid var(--table-borders);
 }
 
 .replyField label {
-    width: 60px;
-    flex-shrink: 0;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--secondary-text);
+	width: 60px;
+	flex-shrink: 0;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--secondary-text);
 }
 
 .replyField input {
-    flex: 1;
-    border: none;
-    outline: none;
-    padding: 8px 0;
-    font-size: 14px;
-    color: var(--primary-text);
-    background: transparent;
+	flex: 1;
+	border: none;
+	outline: none;
+	padding: 8px 0;
+	font-size: 14px;
+	color: var(--primary-text);
+	background: transparent;
 }
 
 .replyBodyWrapper {
-    padding: 16px;
+	padding: 16px;
 }
 
 .replyBody {
-    width: 100%;
-    min-height: 180px;
-    resize: vertical;
-    box-sizing: border-box;
-    border: 1px solid var(--borders-inputs);
-    border-radius: 8px;
-    padding: 12px;
-    outline: none;
-    font-family: inherit;
-    font-size: 14px;
-    line-height: 1.6;
-    color: var(--primary-text);
+	width: 100%;
+	min-height: 180px;
+	resize: vertical;
+	box-sizing: border-box;
+	border: 1px solid var(--borders-inputs);
+	border-radius: 8px;
+	padding: 12px;
+	outline: none;
+	font-family: inherit;
+	font-size: 14px;
+	line-height: 1.6;
+	color: var(--primary-text);
 }
 
 .replyBody:focus {
-    border-color: var(--accent-blue);
-    box-shadow: var(--shadows-inputs);
+	border-color: var(--accent-blue);
+	box-shadow: var(--shadows-inputs);
 }
 
 .quotedMessage {
-    margin-top: 15px;
-    padding: 12px 15px;
-    border-left: 3px solid #cbd5e1;
-    background: #f8fafc;
-    color: var(--secondary-text);
-    font-size: 13px;
-    line-height: 1.6;
+	margin-top: 15px;
+	padding: 12px 15px;
+	border-left: 3px solid #cbd5e1;
+	background: #f8fafc;
+	color: var(--secondary-text);
+	font-size: 13px;
+	line-height: 1.6;
 }
 
 .replyActions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 14px 16px;
-    border-top: 1px solid var(--table-borders);
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 14px 16px;
+	border-top: 1px solid var(--table-borders);
 }
 
 .replyActions button {
-    display: flex;
-    align-items: center;
-    gap: 7px;
+	display: flex;
+	align-items: center;
+	gap: 7px;
 }
 
 .replyAttachments {
-    padding: 10px 16px;
-    border-top: 1px solid var(--table-borders);
-    background: #f8fafc;
-    font-size: 13px;
+	padding: 10px 16px;
+	border-top: 1px solid var(--table-borders);
+	background: #f8fafc;
+	font-size: 13px;
 }
 
 .replyAttachmentItem {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    margin: 6px 8px 0 0;
-    padding: 5px 9px;
-    border: 1px solid var(--borders-cards);
-    border-radius: 6px;
-    background: white;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	margin: 6px 8px 0 0;
+	padding: 5px 9px;
+	border: 1px solid var(--borders-cards);
+	border-radius: 6px;
+	background: white;
 }
 
 /* ===========================
    TOOLBAR
 =========================== */
 
-.toolbar{
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    padding:14px 18px;
-    border-bottom:1px solid var(--table-borders);
-    background:var(--background);
+.toolbar {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 14px 18px;
+	border-bottom: 1px solid var(--table-borders);
+	background: var(--background);
 }
 
 .toolbarLeft,
-.toolbarRight{
-    display:flex;
-    gap:8px;
-    align-items: center;
+.toolbarRight {
+	display: flex;
+	gap: 8px;
+	align-items: center;
 }
 
-.toolButton{
-    width:38px;
-    height:38px;
-    border:1px solid var(--borders-inputs);
-    background:var(--white);
-    border-radius:8px;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    cursor:pointer;
-    color:var(--secondary-text);
-    transition:.25s;
+.toolButton {
+	width: 38px;
+	height: 38px;
+	border: 1px solid var(--borders-inputs);
+	background: var(--white);
+	border-radius: 8px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	color: var(--secondary-text);
+	transition: .25s;
 }
 
-.toolButton:hover{
-    background:var(--accent-blue);
-    color:var(--white);
-    border-color:var(--accent-blue);
-    box-shadow:var(--shadows-inputs);
+.toolButton:hover {
+	background: var(--accent-blue);
+	color: var(--white);
+	border-color: var(--accent-blue);
+	box-shadow: var(--shadows-inputs);
 }
 
 /* ===========================
    SEARCH
 =========================== */
 
-.searchBox{
-    position:relative;
-    padding:16px;
-    border-bottom:1px solid var(--table-borders);
+.searchBox {
+	position: relative;
+	padding: 16px;
+	border-bottom: 1px solid var(--table-borders);
 }
 
-.searchBox input{
-    width:100%;
-    height:44px;
-    border:1px solid var(--borders-inputs);
-    border-radius:25px;
-    padding:0 18px 0 45px;
-    background:var(--white);
-    color:var(--primary-text);
-    outline:none;
-    transition:.25s;
+.searchBox input {
+	width: 100%;
+	height: 44px;
+	border: 1px solid var(--borders-inputs);
+	border-radius: 25px;
+	padding: 0 18px 0 45px;
+	background: var(--white);
+	color: var(--primary-text);
+	outline: none;
+	transition: .25s;
 }
 
-.searchBox input:focus{
-    border-color:var(--accent-blue);
-    box-shadow:var(--shadows-inputs);
+.searchBox input:focus {
+	border-color: var(--accent-blue);
+	box-shadow: var(--shadows-inputs);
 }
 
-.searchIcon{
-    position:absolute;
-    left:30px;
-    top:50%;
-    transform:translateY(-50%);
-    color:var(--secondary-text);
+.searchIcon {
+	position: absolute;
+	left: 30px;
+	top: 50%;
+	transform: translateY(-50%);
+	color: var(--secondary-text);
 }
 
 /* ===========================
    MAIL LIST
 =========================== */
 
-.mailList{
-    flex:1;
-    overflow-y:auto;
+.mailList {
+	flex: 1;
+	overflow-y: auto;
 }
 
-.mailRow{
-    padding:16px 18px;
-    border-bottom:1px solid var(--table-borders);
-    cursor:pointer;
-    transition:.25s;
-    background:var(--table-odd-rows);
+.mailRow {
+	position: relative;
+	padding: 16px 18px 16px 46px !important;
+	border-bottom: 1px solid var(--table-borders);
+	cursor: pointer;
+	transition: background-color 0.2s ease;
+	background-color: #ffffff;
 }
 
-.mailRow:nth-child(even){
-    background:var(--table-even-rows);
+/* Unread mail */
+.mailRow.unreadRow {
+	background-color: #f2f2f2 !important;
 }
 
-.mailRow:hover{
-    background:var(--table-hover);
+/* Read mail */
+.mailRow.readRow {
+	background-color: #ffffff !important;
 }
 
-.activeRow{
-    background:#EDF4FF !important;
-    border-left:5px solid var(--accent-blue);
+/* Hover */
+.mailRow.unreadRow:hover {
+	background-color: #eaeaea !important;
 }
 
-.mailTop{
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
-    margin-bottom:8px;
+.mailRow.readRow:hover {
+	background-color: #f8f8f8 !important;
 }
 
-.mailSender{
-    display:flex;
-    align-items:center;
-    gap:8px;
-    font-size:15px;
-    font-weight:700;
-    color:var(--primary-text);
+.activeRow {
+	background: #EDF4FF !important;
+	border-left: 5px solid var(--accent-blue);
 }
 
-.mailTime{
-    font-size:12px;
-    color:var(--secondary-text);
+/* Selected unread mail */
+.mailRow.activeRow.unreadRow {
+	background-color: #e5e5e5 !important;
 }
 
-.unreadDot{
-    width:9px;
-    height:9px;
-    border-radius:50%;
-    background:var(--railway-red);
+.mailRow.activeRow.readRow {
+	background-color: #edf4ff !important;
 }
 
-.mailSubject{
-    font-size:15px;
-    font-weight:600;
-    color:var(--primary-text);
-    margin-bottom:6px;
+.mailTop {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 8px;
 }
 
-.mailSubjectRow{
-    display:flex;
-    align-items:center;
-    gap:10px;
-    margin-top:5px;
+.mailSender {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 15px;
+	font-weight: 700;
+	color: var(--primary-text);
 }
 
-.mailPreview{
-    font-size:13px;
-    color:var(--secondary-text);
-    line-height:1.5;
-    margin-bottom:12px;
+.mailTime {
+	font-size: 12px;
+	color: var(--secondary-text);
+}
+
+.unreadDot {
+	width: 9px;
+	height: 9px;
+	border-radius: 50%;
+	background: var(--railway-red);
+}
+
+.mailSubject {
+	font-size: 15px;
+	font-weight: 600;
+	color: var(--primary-text);
+	margin-bottom: 6px;
+}
+
+.mailSubjectRow {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-top: 5px;
+}
+
+.mailPreview {
+	font-size: 13px;
+	color: var(--secondary-text);
+	line-height: 1.5;
+	margin-bottom: 12px;
 }
 
 /* ===========================
    TAGS
 =========================== */
 
-.mailBottom{
-    display:flex;
-    justify-content:space-between;
-    align-items:center;
+.mailBottom {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
 }
 
-.tags{
-    display:flex;
-    flex-wrap:wrap;
-    gap:6px;
+.tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
 }
 
-.tag{
-    padding:5px 10px;
-    border-radius:20px;
-    background:#EEF5FF;
-    color:var(--accent-blue);
-    font-size:11px;
-    font-weight:600;
+.tag {
+	padding: 5px 10px;
+	border-radius: 20px;
+	background: #EEF5FF;
+	color: var(--accent-blue);
+	font-size: 11px;
+	font-weight: 600;
 }
 
 .tag,
-.previewTag{
-    background:#eef5ff;
-    color:var(--accent-blue);
-    padding:4px 10px;
-    border-radius:999px;
-    font-size:11px;
-    font-weight:600;
+.previewTag {
+	background: #eef5ff;
+	color: var(--accent-blue);
+	padding: 4px 10px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 600;
 }
 
-.rightIcons{
-    display:flex;
-    align-items:center;
-    gap:10px;
-    color:var(--secondary-text);
+.rightIcons {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	color: var(--secondary-text);
 }
 
-.rightIcons svg{
-    cursor:pointer;
-    transition:.25s;
+.rightIcons svg {
+	cursor: pointer;
+	transition: .25s;
 }
 
-.rightIcons svg:hover{
-    color:var(--railway-red);
-    transform:scale(1.1);
+.rightIcons svg:hover {
+	color: var(--railway-red);
+	transform: scale(1.1);
 }
 
 /* ===========================
    SCROLLBAR
 =========================== */
 
-.mailList::-webkit-scrollbar{
-    width:8px;
+.mailList::-webkit-scrollbar {
+	width: 8px;
 }
 
-.mailList::-webkit-scrollbar-thumb{
-    background:#cbd5e1;
-    border-radius:20px;
+.mailList::-webkit-scrollbar-thumb {
+	background: #cbd5e1;
+	border-radius: 20px;
 }
 
-.mailList::-webkit-scrollbar-track{
-    background:transparent;
+.mailList::-webkit-scrollbar-track {
+	background: transparent;
 }
 
 /* ===========================
    PREVIEW HEADER
 =========================== */
 
-.previewHeader{
-    display:flex;
-    justify-content:space-between;
-    align-items:flex-start;
-    gap:16px;
-    padding:17px 20px 14px;
-    border-bottom:1px solid var(--table-borders);
-    background:var(--white);
+.previewHeader {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 16px;
+	padding: 17px 20px 14px;
+	border-bottom: 1px solid var(--table-borders);
+	background: var(--white);
 }
 
-.previewHeader > div:first-child{
-    min-width:0;
+.previewHeader>div:first-child {
+	min-width: 0;
 }
 
-.previewSubject{
-    margin:0;
-    color:var(--primary-text);
-    font-size:20px;
-    font-weight:700;
-    line-height:1.35;
-    word-break:break-word;
+.previewSubject {
+	margin: 0;
+	color: var(--primary-text);
+	font-size: 20px;
+	font-weight: 700;
+	line-height: 1.35;
+	word-break: break-word;
 }
 
-.mailInfo{
-    display:flex;
-    align-items:center;
-    gap:9px;
-    margin-top:7px;
-    flex-wrap:wrap;
+.mailInfo {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	margin-top: 7px;
+	flex-wrap: wrap;
 }
 
-.mailId{
-    display:inline-flex;
-    align-items:center;
-    padding:4px 10px;
-    border-radius:999px;
-    background:#EEF5FF;
-    color:var(--accent-blue);
-    font-size:11px;
-    font-weight:700;
+.mailId {
+	display: inline-flex;
+	align-items: center;
+	padding: 4px 10px;
+	border-radius: 999px;
+	background: #EEF5FF;
+	color: var(--accent-blue);
+	font-size: 11px;
+	font-weight: 700;
 }
 
-.mailDate{
-    color:var(--secondary-text);
-    font-size:12px;
+.mailDate {
+	color: var(--secondary-text);
+	font-size: 12px;
 }
 
-.moreBtn{
-    width:40px;
-    height:40px;
-    border:1px solid var(--borders-inputs);
-    border-radius:8px;
-    background:var(--white);
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    cursor:pointer;
-    color:var(--secondary-text);
-    transition:.25s;
+.moreBtn {
+	width: 40px;
+	height: 40px;
+	border: 1px solid var(--borders-inputs);
+	border-radius: 8px;
+	background: var(--white);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	color: var(--secondary-text);
+	transition: .25s;
 }
 
-.moreBtn:hover{
-    background:var(--accent-blue);
-    color:var(--white);
+.moreBtn:hover {
+	background: var(--accent-blue);
+	color: var(--white);
 }
 
 /* =========================================================
    PREVIEW CONTENT SCROLL AREA
 ========================================================= */
 
-.previewContent{
-    flex:1;
-    min-height:0;
-    overflow-y:auto;
-    overflow-x:hidden;
-    background:var(--white);
+.previewContent {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	overflow-x: hidden;
+	background: var(--white);
 }
 
-.previewContent::-webkit-scrollbar{
-    width:8px;
+.previewContent::-webkit-scrollbar {
+	width: 8px;
 }
 
-.previewContent::-webkit-scrollbar-thumb{
-    background:#CBD5E1;
-    border-radius:20px;
+.previewContent::-webkit-scrollbar-thumb {
+	background: #CBD5E1;
+	border-radius: 20px;
 }
 
-.previewContent::-webkit-scrollbar-track{
-    background:transparent;
+.previewContent::-webkit-scrollbar-track {
+	background: transparent;
 }
 
 /* ===========================
    SENDER
 =========================== */
 
-.senderCard{
-    display:flex;
-    align-items:center;
-    gap:12px;
-    padding:14px 20px;
-    border-bottom:1px solid var(--table-borders);
-    background:var(--white);
+.senderCard {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 14px 20px;
+	border-bottom: 1px solid var(--table-borders);
+	background: var(--white);
 }
 
-.avatar{
-    width:44px;
-    height:44px;
-    border-radius:50%;
-    background:var(--accent-blue);
-    color:var(--white);
-    font-size:17px;
-    font-weight:700;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    flex-shrink:0;
+.avatar {
+	width: 44px;
+	height: 44px;
+	border-radius: 50%;
+	background: var(--accent-blue);
+	color: var(--white);
+	font-size: 17px;
+	font-weight: 700;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
 }
 
-.senderDetails{
-    min-width:0;
-    display:flex;
-    flex-direction:column;
-    gap:2px;
+.senderDetails {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
 }
 
-.senderDetails h4{
-    margin:0;
-    color:var(--primary-text);
-    font-size:14px;
-    font-weight:700;
-    overflow:hidden;
-    text-overflow:ellipsis;
-    white-space:nowrap;
+.senderDetails h4 {
+	margin: 0;
+	color: var(--primary-text);
+	font-size: 14px;
+	font-weight: 700;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-.senderDetails span{
-    color:var(--secondary-text);
-    font-size:12px;
-    overflow:hidden;
-    text-overflow:ellipsis;
-    white-space:nowrap;
+.senderDetails span {
+	color: var(--secondary-text);
+	font-size: 12px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-.senderDetails small{
-    color:var(--secondary-text);
-    font-size:11px;
+.senderDetails small {
+	color: var(--secondary-text);
+	font-size: 11px;
 }
 
-.senderDetails{
-    display:flex;
-    flex-direction:column;
-    gap:4px;
+.senderDetails {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
 }
 
-.senderDetails h4{
-    margin:0;
-    color:var(--primary-text);
-    font-size:17px;
+.senderDetails h4 {
+	margin: 0;
+	color: var(--primary-text);
+	font-size: 17px;
 }
 
-.senderDetails span{
-    color:var(--secondary-text);
-    font-size:14px;
+.senderDetails span {
+	color: var(--secondary-text);
+	font-size: 14px;
 }
 
-.senderDetails small{
-    color:var(--secondary-text);
-    font-size:12px;
+.senderDetails small {
+	color: var(--secondary-text);
+	font-size: 12px;
 }
 
 /* ===========================
    TAGS
 =========================== */
 
-.tagSection{
-    display:flex;
-    flex-wrap:wrap;
-    gap:10px;
-    padding:18px 24px;
+.tagSection {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	padding: 18px 24px;
 }
 
-.previewTag{
-    padding:6px 12px;
-    border-radius:20px;
-    background:#EEF5FF;
-    color:var(--accent-blue);
-    font-size:12px;
-    font-weight:600;
+.previewTag {
+	padding: 6px 12px;
+	border-radius: 20px;
+	background: #EEF5FF;
+	color: var(--accent-blue);
+	font-size: 12px;
+	font-weight: 600;
 }
 
-.statusTag{
-    padding:6px 12px;
-    border-radius:20px;
-    background:#ECFDF3;
-    color:var(--success);
-    font-size:12px;
-    font-weight:700;
+.statusTag {
+	padding: 6px 12px;
+	border-radius: 20px;
+	background: #ECFDF3;
+	color: var(--success);
+	font-size: 12px;
+	font-weight: 700;
 }
 
 /* =========================================================
    CONVERSATION / THREAD
 ========================================================= */
 
-.conversationContainer{
-    width:100%;
-    box-sizing:border-box;
-    padding:16px 20px 20px;
-    background:var(--white);
+.conversationContainer {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 16px 20px 20px;
+	background: var(--white);
 }
 
-.conversationMessage{
-    padding:0 0 18px;
-    margin-bottom:18px;
-    border-bottom:1px solid var(--table-borders);
+.conversationMessage {
+	padding: 0 0 18px;
+	margin-bottom: 18px;
+	border-bottom: 1px solid var(--table-borders);
 }
 
-.conversationMessage:last-child{
-    margin-bottom:0;
-    border-bottom:none;
+.conversationMessage:last-child {
+	margin-bottom: 0;
+	border-bottom: none;
 }
 
-.conversationHeader{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:12px;
-    margin-bottom:9px;
+.conversationHeader {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 9px;
 }
 
-.conversationSender{
-    display:flex;
-    align-items:center;
-    gap:10px;
-    min-width:0;
+.conversationSender {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
 }
 
-.conversationSender .avatar{
-    width:38px;
-    height:38px;
-    font-size:14px;
+.conversationSender .avatar {
+	width: 38px;
+	height: 38px;
+	font-size: 14px;
 }
 
-.conversationSender strong{
-    display:block;
-    color:var(--primary-text);
-    font-size:13px;
-    font-weight:700;
+.conversationSender strong {
+	display: block;
+	color: var(--primary-text);
+	font-size: 13px;
+	font-weight: 700;
 }
 
-.conversationEmail{
-    margin-top:2px;
-    color:var(--secondary-text);
-    font-size:11px;
-    overflow:hidden;
-    text-overflow:ellipsis;
-    white-space:nowrap;
+.conversationEmail {
+	margin-top: 2px;
+	color: var(--secondary-text);
+	font-size: 11px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-.conversationDate{
-    flex-shrink:0;
-    color:var(--secondary-text);
-    font-size:11px;
+.conversationDate {
+	flex-shrink: 0;
+	color: var(--secondary-text);
+	font-size: 11px;
 }
 
-.conversationRecipients{
-    margin:0 0 12px;
-    padding:7px 10px;
-    border-radius:6px;
-    background:#F8FAFC;
-    color:var(--secondary-text);
-    font-size:11px;
-    line-height:1.5;
+.conversationRecipients {
+	margin: 0 0 12px;
+	padding: 7px 10px;
+	border-radius: 6px;
+	background: #F8FAFC;
+	color: var(--secondary-text);
+	font-size: 11px;
+	line-height: 1.5;
 }
 
-.conversationRecipients strong{
-    color:var(--primary-text);
+.conversationRecipients strong {
+	color: var(--primary-text);
 }
 
 /* ===========================
    BODY
 =========================== */
 
-.mailBody{
-    padding:2px 0;
-    color:var(--table-text);
-    line-height:1.7;
-    font-size:14px;
-    word-break:break-word;
+.mailBody {
+	padding: 2px 0;
+	color: var(--table-text);
+	line-height: 1.7;
+	font-size: 14px;
+	word-break: break-word;
 }
 
-.mailBody p{
-    margin:0 0 12px;
+.mailBody p {
+	margin: 0 0 12px;
 }
 
-.mailBody p:last-child{
-    margin-bottom:0;
+.mailBody p:last-child {
+	margin-bottom: 0;
 }
 
-.mailBody img{
-    max-width:100%;
-    height:auto;
+.mailBody img {
+	max-width: 100%;
+	height: auto;
 }
 
 /* ===========================
    ATTACHMENTS
 =========================== */
 
-.attachmentSection{
-    padding:14px 0 0;
-    border-top:1px solid var(--table-borders);
-    margin-top:14px;
+.attachmentSection {
+	padding: 14px 0 0;
+	border-top: 1px solid var(--table-borders);
+	margin-top: 14px;
 }
 
-.attachmentSection h4{
-    margin:0 0 9px;
-    color:var(--primary-text);
-    font-size:12px;
-    font-weight:700;
+.attachmentSection h4 {
+	margin: 0 0 9px;
+	color: var(--primary-text);
+	font-size: 12px;
+	font-weight: 700;
 }
 
-.attachments{
-    display:flex;
-    gap:9px;
-    flex-wrap:wrap;
+.attachments {
+	display: flex;
+	gap: 9px;
+	flex-wrap: wrap;
 }
 
-.attachmentCard{
-    display:flex;
-    align-items:center;
-    gap:9px;
-    width:240px;
-    min-width:0;
-    padding:8px 10px;
-    border:1px solid var(--borders-cards);
-    border-radius:8px;
-    background:var(--white);
-    transition:.2s;
-    cursor:pointer;
-    box-sizing:border-box;
+.attachmentCard {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	width: 240px;
+	min-width: 0;
+	padding: 8px 10px;
+	border: 1px solid var(--borders-cards);
+	border-radius: 8px;
+	background: var(--white);
+	transition: .2s;
+	cursor: pointer;
+	box-sizing: border-box;
 }
 
-.attachmentCard:hover{
-    border-color:var(--accent-blue);
-    box-shadow:var(--shadows-inputs);
+.attachmentCard:hover {
+	border-color: var(--accent-blue);
+	box-shadow: var(--shadows-inputs);
 }
 
-.fileIcon{
-    width:34px;
-    height:34px;
-    border-radius:7px;
-    background:#EEF5FF;
-    color:var(--accent-blue);
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    font-size:16px;
-    flex-shrink:0;
+.fileIcon {
+	width: 34px;
+	height: 34px;
+	border-radius: 7px;
+	background: #EEF5FF;
+	color: var(--accent-blue);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 16px;
+	flex-shrink: 0;
 }
 
-.fileName{
-    min-width:0;
-    color:var(--primary-text);
-    font-size:12px;
-    font-weight:600;
-    overflow:hidden;
-    text-overflow:ellipsis;
-    white-space:nowrap;
+.fileName {
+	min-width: 0;
+	color: var(--primary-text);
+	font-size: 12px;
+	font-weight: 600;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-.fileSize{
-    color:var(--secondary-text);
-    font-size:10px;
+.fileSize {
+	color: var(--secondary-text);
+	font-size: 10px;
 }
 
 /* ===========================
    BOTTOM BUTTONS
 =========================== */
 
-.bottomActions{
-    display:flex;
-    align-items:center;
-    gap:8px;
-    padding:11px 20px;
-    border-top:1px solid var(--table-borders);
-    background:var(--white);
+.bottomActions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 11px 20px;
+	border-top: 1px solid var(--table-borders);
+	background: var(--white);
 }
 
 .primaryBtn,
-.secondaryBtn{
-    display:inline-flex;
-    align-items:center;
-    justify-content:center;
+.secondaryBtn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 
-    min-height:35px;
-    padding:7px 15px;
+	min-height: 35px;
+	padding: 7px 15px;
 
-    border-radius:7px;
+	border-radius: 7px;
 
-    font-family:inherit;
-    font-size:12px;
-    font-weight:600;
+	font-family: inherit;
+	font-size: 12px;
+	font-weight: 600;
 
-    cursor:pointer;
-    transition:.2s;
+	cursor: pointer;
+	transition: .2s;
 }
 
-.primaryBtn{
-    border:1px solid var(--accent-blue);
-    background:var(--accent-blue);
-    color:var(--white);
+.primaryBtn {
+	border: 1px solid var(--accent-blue);
+	background: var(--accent-blue);
+	color: var(--white);
 }
 
-.primaryBtn:hover{
-    background:var(--secondary-blue);
-    border-color:var(--secondary-blue);
+.primaryBtn:hover {
+	background: var(--secondary-blue);
+	border-color: var(--secondary-blue);
 }
 
-.secondaryBtn{
-    border:1px solid var(--borders-inputs);
-    background:var(--white);
-    color:var(--primary-text);
+.secondaryBtn {
+	border: 1px solid var(--borders-inputs);
+	background: var(--white);
+	color: var(--primary-text);
 }
 
-.secondaryBtn:hover{
-    background:var(--background);
-    border-color:var(--accent-blue);
-    color:var(--accent-blue);
+.secondaryBtn:hover {
+	background: var(--background);
+	border-color: var(--accent-blue);
+	color: var(--accent-blue);
 }
 
 /* ===========================
    PAGINATION
 =========================== */
 
-.pagination{
-    display:flex;
-    justify-content:flex-end;
-    align-items:center;
-    gap:14px;
-    padding:16px 24px;
-    border-top:1px solid var(--table-borders);
-    background:var(--background);
-    color:var(--secondary-text);
-    font-size:13px;
+.pagination {
+	display: flex;
+	justify-content: flex-end;
+	align-items: center;
+	gap: 14px;
+	padding: 16px 24px;
+	border-top: 1px solid var(--table-borders);
+	background: var(--background);
+	color: var(--secondary-text);
+	font-size: 13px;
 }
 
-.pageBtn{
-    width:36px;
-    height:36px;
-    border:1px solid var(--borders-inputs);
-    border-radius:8px;
-    background:var(--white);
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    cursor:pointer;
-    transition:.25s;
+.pageBtn {
+	width: 36px;
+	height: 36px;
+	border: 1px solid var(--borders-inputs);
+	border-radius: 8px;
+	background: var(--white);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+	transition: .25s;
 }
 
-.pageBtn:hover{
-    background:var(--accent-blue);
-    color:var(--white);
+.pageBtn:hover {
+	background: var(--accent-blue);
+	color: var(--white);
 }
 
 /* ===========================
@@ -905,74 +969,74 @@
     background:transparent;
 } */
 
-.mailListPanel{
-    flex:0 0 42%;
-    transition:.3s;
+.mailListPanel {
+	flex: 0 0 42%;
+	transition: .3s;
 }
 
-.fullWidth{
-    flex:1;
-    max-width:100%;
+.fullWidth {
+	flex: 1;
+	max-width: 100%;
 }
 
-.previewButtons{
-    display:flex;
-    align-items:center;
-    gap:8px;
+.previewButtons {
+	display: flex;
+	align-items: center;
+	gap: 8px;
 }
 
-.closePreview{
-    width:38px;
-    height:38px;
-    border:none;
-    border-radius:8px;
-    background:white;
-    cursor:pointer;
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    transition:.25s;
+.closePreview {
+	width: 38px;
+	height: 38px;
+	border: none;
+	border-radius: 8px;
+	background: white;
+	cursor: pointer;
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	transition: .25s;
 }
 
-.closePreview:hover{
-    background:#eef2ff;
+.closePreview:hover {
+	background: #eef2ff;
 }
 
-.emptyPreview{
-    width:60%;
-    display:flex;
-    flex-direction:column;
-    justify-content:center;
-    align-items:center;
-    color:#94a3b8;
-    gap:15px;
+.emptyPreview {
+	width: 60%;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	color: #94a3b8;
+	gap: 15px;
 }
 
-.emptyPreview h2{
-    color:var(--primary-text);
+.emptyPreview h2 {
+	color: var(--primary-text);
 }
 
-.emptyPreview p{
-    color:var(--secondary-text);
+.emptyPreview p {
+	color: var(--secondary-text);
 }
 
-.documentInfoSection{
-    padding:11px 20px;
-    border-top:1px solid var(--table-borders);
-    background:var(--white);
+.documentInfoSection {
+	padding: 11px 20px;
+	border-top: 1px solid var(--table-borders);
+	background: var(--white);
 }
 
-.documentInfoSection strong{
-    display:block;
-    color:var(--primary-text);
-    font-size:12px;
+.documentInfoSection strong {
+	display: block;
+	color: var(--primary-text);
+	font-size: 12px;
 }
 
-.documentInfoSection > div{
-    margin-top:5px;
-    color:var(--secondary-text);
-    font-size:11px;
-    word-break:break-word;
+.documentInfoSection>div {
+	margin-top: 5px;
+	color: var(--secondary-text);
+	font-size: 11px;
+	word-break: break-word;
 }
 
 /* =====================================================
@@ -980,592 +1044,586 @@
 ===================================================== */
 
 .mailCheckboxWrapper {
-    position: absolute;
+	position: absolute;
 
-    left: 12px;
-    top: 18px;
+	left: 12px;
+	top: 18px;
 
-    width: 18px;
-    height: 18px;
+	width: 18px;
+	height: 18px;
 
-    display: flex;
-    align-items: center;
-    justify-content: center;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 
-    cursor: pointer;
+	cursor: pointer;
 
-    z-index: 5;
+	z-index: 5;
 }
 
 
 .mailCheckboxWrapper input,
 .selectAllWrapper input {
-    position: absolute;
+	position: absolute;
 
-    opacity: 0;
+	opacity: 0;
 
-    width: 1px;
-    height: 1px;
+	width: 1px;
+	height: 1px;
 }
 
 
 .customCheckbox {
-    width: 16px;
-    height: 16px;
+	width: 16px;
+	height: 16px;
 
-    display: inline-flex;
+	display: inline-flex;
 
-    align-items: center;
-    justify-content: center;
+	align-items: center;
+	justify-content: center;
 
-    box-sizing: border-box;
+	box-sizing: border-box;
 
-    border: 1.5px solid #9ca8b7;
+	border: 1.5px solid #9ca8b7;
 
-    border-radius: 4px;
+	border-radius: 4px;
 
-    background: #ffffff;
+	background: #ffffff;
 
-    transition:
-        background 0.15s ease,
-        border-color 0.15s ease;
+	transition:
+		background 0.15s ease,
+		border-color 0.15s ease;
 }
 
 
-.mailCheckboxWrapper input:checked
-+ .customCheckbox,
-.selectAllWrapper input:checked
-+ .customCheckbox {
-    background: #2563a6;
+.mailCheckboxWrapper input:checked+.customCheckbox,
+.selectAllWrapper input:checked+.customCheckbox {
+	background: #2563a6;
 
-    border-color: #2563a6;
+	border-color: #2563a6;
 }
 
 
-.mailCheckboxWrapper input:checked
-+ .customCheckbox::after,
-.selectAllWrapper input:checked
-+ .customCheckbox::after {
-    content: "";
+.mailCheckboxWrapper input:checked+.customCheckbox::after,
+.selectAllWrapper input:checked+.customCheckbox::after {
+	content: "";
 
-    width: 8px;
-    height: 4px;
+	width: 8px;
+	height: 4px;
 
-    border-left: 2px solid #ffffff;
-    border-bottom: 2px solid #ffffff;
+	border-left: 2px solid #ffffff;
+	border-bottom: 2px solid #ffffff;
 
-    transform: rotate(-45deg);
+	transform: rotate(-45deg);
 
-    margin-top: -2px;
+	margin-top: -2px;
 }
 
 .mailRow {
-    position: relative;
+	position: relative;
 
-    padding-left: 46px !important;
+	padding-left: 46px !important;
 }
 
 
 .mailRow.selectedRow {
-    background: #eef5ff;
+	background: #eef5ff;
 }
 
 
 .mailRow.selectedRow:hover {
-    background: #e6f0ff;
+	background: #e6f0ff;
 }
 
 .bulkActionWrapper {
-    position: relative;
+	position: relative;
 
-    display: inline-flex;
-    align-items: center;
+	display: inline-flex;
+	align-items: center;
 }
 
 
 .bulkMoreButton {
-    position: relative;
+	position: relative;
 }
 
 
 .bulkActionMenu {
-    position: absolute;
+	position: absolute;
 
-    top: calc(100% + 8px);
-    left: 0;
+	top: calc(100% + 8px);
+	left: 0;
 
-    width: 210px;
+	width: 210px;
 
-    padding: 6px;
+	padding: 6px;
 
-    background: #ffffff;
+	background: #ffffff;
 
-    border: 1px solid #e1e6ed;
+	border: 1px solid #e1e6ed;
 
-    border-radius: 8px;
+	border-radius: 8px;
 
-    box-shadow:
-        0 8px 24px rgba(15, 23, 42, 0.14);
+	box-shadow:
+		0 8px 24px rgba(15, 23, 42, 0.14);
 
-    z-index: 5000;
+	z-index: 5000;
 }
 
 
-.bulkActionMenu > button,
+.bulkActionMenu>button,
 .labelMenuButton {
-    width: 100%;
+	width: 100%;
 
-    min-height: 38px;
+	min-height: 38px;
 
-    display: flex;
+	display: flex;
 
-    align-items: center;
+	align-items: center;
 
-    gap: 10px;
+	gap: 10px;
 
-    padding: 0 10px;
+	padding: 0 10px;
 
-    border: none;
+	border: none;
 
-    border-radius: 6px;
+	border-radius: 6px;
 
-    background: transparent;
+	background: transparent;
 
-    color: #344054;
+	color: #344054;
 
-    font-family: inherit;
+	font-family: inherit;
 
-    font-size: 12px;
+	font-size: 12px;
 
-    text-align: left;
+	text-align: left;
 
-    cursor: pointer;
+	cursor: pointer;
 }
 
 
-.bulkActionMenu > button:hover,
+.bulkActionMenu>button:hover,
 .labelMenuButton:hover {
-    background: #f3f6fa;
+	background: #f3f6fa;
 
-    color: #1d3557;
+	color: #1d3557;
 }
 
 
 .bulkActionMenu svg {
-    flex-shrink: 0;
+	flex-shrink: 0;
 
-    color: #667085;
+	color: #667085;
 }
 
 
 .bulkActionMenu button:hover svg {
-    color: #2563a6;
+	color: #2563a6;
 }
 
 
 .deleteBulkAction:hover {
-    color: #dc3545 !important;
+	color: #dc3545 !important;
 
-    background: #fff1f2 !important;
+	background: #fff1f2 !important;
 }
 
 
 .deleteBulkAction:hover svg {
-    color: #dc3545 !important;
+	color: #dc3545 !important;
 }
 
 .labelMenuWrapper {
-    position: relative;
+	position: relative;
 }
 
 
 .labelMenuButton {
-    position: relative;
+	position: relative;
 }
 
 
 .labelArrow {
-    margin-left: auto;
+	margin-left: auto;
 
-    font-size: 18px;
+	font-size: 18px;
 
-    line-height: 1;
+	line-height: 1;
 
-    color: #8994a5;
+	color: #8994a5;
 }
 
 
 .labelSubMenu {
-    position: absolute;
+	position: absolute;
 
-    left: calc(100% + 5px);
-    top: -6px;
+	left: calc(100% + 5px);
+	top: -6px;
 
-    width: 180px;
+	width: 180px;
 
-    padding: 6px;
+	padding: 6px;
 
-    background: #ffffff;
+	background: #ffffff;
 
-    border: 1px solid #e1e6ed;
+	border: 1px solid #e1e6ed;
 
-    border-radius: 8px;
+	border-radius: 8px;
 
-    box-shadow:
-        0 8px 24px rgba(15, 23, 42, 0.14);
+	box-shadow:
+		0 8px 24px rgba(15, 23, 42, 0.14);
 
-    z-index: 6000;
+	z-index: 6000;
 }
 
 
 .labelSubMenuTitle {
-    padding: 8px 10px;
+	padding: 8px 10px;
 
-    font-size: 10px;
+	font-size: 10px;
 
-    font-weight: 700;
+	font-weight: 700;
 
-    text-transform: uppercase;
+	text-transform: uppercase;
 
-    letter-spacing: 0.04em;
+	letter-spacing: 0.04em;
 
-    color: #8a96a7;
+	color: #8a96a7;
 
-    border-bottom: 1px solid #edf0f4;
+	border-bottom: 1px solid #edf0f4;
 
-    margin-bottom: 4px;
+	margin-bottom: 4px;
 }
 
 
 .labelSubMenu button {
-    width: 100%;
+	width: 100%;
 
-    min-height: 34px;
+	min-height: 34px;
 
-    display: flex;
+	display: flex;
 
-    align-items: center;
+	align-items: center;
 
-    gap: 9px;
+	gap: 9px;
 
-    padding: 0 10px;
+	padding: 0 10px;
 
-    border: none;
+	border: none;
 
-    border-radius: 6px;
+	border-radius: 6px;
 
-    background: transparent;
+	background: transparent;
 
-    color: #344054;
+	color: #344054;
 
-    font-family: inherit;
+	font-family: inherit;
 
-    font-size: 11px;
+	font-size: 11px;
 
-    text-align: left;
+	text-align: left;
 
-    cursor: pointer;
+	cursor: pointer;
 }
 
 
 .labelSubMenu button:hover {
-    background: #f3f6fa;
+	background: #f3f6fa;
 
-    color: #2563a6;
+	color: #2563a6;
 }
 
 
 .labelDot {
-    width: 7px;
-    height: 7px;
+	width: 7px;
+	height: 7px;
 
-    flex-shrink: 0;
+	flex-shrink: 0;
 
-    border-radius: 50%;
+	border-radius: 50%;
 
-    background: #2563a6;
+	background: #2563a6;
 }
 
 .selectAllWrapper {
-    position: relative;
+	position: relative;
 
-    width: 18px;
-    height: 18px;
+	width: 18px;
+	height: 18px;
 
-    display: inline-flex;
+	display: inline-flex;
 
-    align-items: center;
-    justify-content: center;
+	align-items: center;
+	justify-content: center;
 
-    cursor: pointer;
+	cursor: pointer;
 }
 
 
-.selectAllWrapper
-.customCheckbox {
-    width: 16px;
-    height: 16px;
+.selectAllWrapper .customCheckbox {
+	width: 16px;
+	height: 16px;
 }
 
 
-.selectAllWrapper input:indeterminate
-+ .customCheckbox {
-    background: #2563a6;
+.selectAllWrapper input:indeterminate+.customCheckbox {
+	background: #2563a6;
 
-    border-color: #2563a6;
+	border-color: #2563a6;
 }
 
 
-.selectAllWrapper input:indeterminate
-+ .customCheckbox::after {
-    content: "";
+.selectAllWrapper input:indeterminate+.customCheckbox::after {
+	content: "";
 
-    width: 7px;
-    height: 2px;
+	width: 7px;
+	height: 2px;
 
-    background: #ffffff;
+	background: #ffffff;
 
-    border: none;
+	border: none;
 
-    transform: none;
+	transform: none;
 
-    margin: 0;
+	margin: 0;
 }
 
 .selectedCount {
-    font-size: 11px;
-    color: #667085;
-    margin-left: 4px;
-    white-space: nowrap;
+	font-size: 11px;
+	color: #667085;
+	margin-left: 4px;
+	white-space: nowrap;
 }
 
 .attachmentPreviewOverlay {
-    position: fixed;
-    inset: 0;
-    z-index: 10000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    background: rgba(15, 23, 42, 0.55);
+	position: fixed;
+	inset: 0;
+	z-index: 10000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 20px;
+	background: rgba(15, 23, 42, 0.55);
 }
 
 .attachmentPreviewContainer {
-    position: relative;
-    z-index: 10001;
-    display: flex;
-    flex-direction: column;
-    width: min(100%, 1000px);
-    height: min(85vh, 800px);
-    overflow: hidden;
-    background: #fff;
-    border-radius: 12px;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+	position: relative;
+	z-index: 10001;
+	display: flex;
+	flex-direction: column;
+	width: min(100%, 1000px);
+	height: min(85vh, 800px);
+	overflow: hidden;
+	background: #fff;
+	border-radius: 12px;
+	box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
 }
 
 .attachmentPreviewBody {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
 }
 
 .attachmentPreviewFrame {
-    display: block;
-    width: 100%;
-    height: 100%;
-    min-height: 400px;
-    border: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	min-height: 400px;
+	border: 0;
 }
 
 .attachmentPreviewImage {
-    display: block;
-    max-width: 100%;
-    max-height: 100%;
-    margin: auto;
-    object-fit: contain;
+	display: block;
+	max-width: 100%;
+	max-height: 100%;
+	margin: auto;
+	object-fit: contain;
 }
 
 /* ===========================
    RESPONSIVE
 =========================== */
 
-@media (max-width:1200px){
+@media (max-width:1200px) {
 
-    .container{
-         display:flex;
-        gap:20px;
-        height:calc(100vh - 165px);
-        min-height:0;
-    }
+	.container {
+		display: flex;
+		gap: 20px;
+		height: calc(100vh - 165px);
+		min-height: 0;
+	}
 
-    .mailListPanel{
-        width:100%;
-        min-width:100%;
-    }
+	.mailListPanel {
+		width: 100%;
+		min-width: 100%;
+	}
 
-    .mailPreviewPanel{
-        width:100%;
-    }
+	.mailPreviewPanel {
+		width: 100%;
+	}
+
+}
+
+@media (max-width:768px) {
+
+	.previewHeader {
+		padding: 16px;
+	}
+
+	.senderCard {
+		padding: 16px;
+	}
+
+	.tagSection {
+		padding: 16px;
+	}
+
+	.mailBody {
+		padding: 0 16px 16px;
+	}
+
+	.attachmentSection {
+		padding: 16px;
+	}
+
+	.bottomActions {
+		padding: 16px;
+		flex-wrap: wrap;
+	}
+
+	.pagination {
+		padding: 14px 16px;
+	}
+
+	.attachments {
+		flex-direction: column;
+	}
+
+	.attachmentCard {
+		width: 100%;
+		min-width: 100%;
+	}
 
 }
 
-@media (max-width:768px){
-
-    .previewHeader{
-        padding:16px;
-    }
-
-    .senderCard{
-        padding:16px;
-    }
-
-    .tagSection{
-        padding:16px;
-    }
-
-    .mailBody{
-        padding:0 16px 16px;
-    }
-
-    .attachmentSection{
-        padding:16px;
-    }
-
-    .bottomActions{
-        padding:16px;
-        flex-wrap:wrap;
-    }
-
-    .pagination{
-        padding:14px 16px;
-    }
-
-    .attachments{
-        flex-direction:column;
-    }
-
-    .attachmentCard{
-        width:100%;
-        min-width:100%;
-    }
-
-}
 .actionComposer {
-    width: 100%;
-    margin-top: 20px;
-    padding: 20px;
-    background: #ffffff;
-    border: 1px solid #d9d9d9;
-    border-radius: 8px;
-    box-sizing: border-box;
+	width: 100%;
+	margin-top: 20px;
+	padding: 20px;
+	background: #ffffff;
+	border: 1px solid #d9d9d9;
+	border-radius: 8px;
+	box-sizing: border-box;
 }
 
 .actionComposerHeader {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 20px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid #e5e5e5;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 20px;
+	padding-bottom: 12px;
+	border-bottom: 1px solid #e5e5e5;
 }
 
 .actionComposerHeader h3 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 600;
+	margin: 0;
+	font-size: 18px;
+	font-weight: 600;
 }
 
 .closeActionButton {
-    width: 32px;
-    height: 32px;
-    border: none;
-    background: transparent;
-    font-size: 24px;
-    cursor: pointer;
+	width: 32px;
+	height: 32px;
+	border: none;
+	background: transparent;
+	font-size: 24px;
+	cursor: pointer;
 }
 
 .actionField {
-    display: flex;
-    flex-direction: column;
-    margin-bottom: 15px;
+	display: flex;
+	flex-direction: column;
+	margin-bottom: 15px;
 }
 
 .actionField label {
-    margin-bottom: 6px;
-    font-size: 14px;
-    font-weight: 600;
+	margin-bottom: 6px;
+	font-size: 14px;
+	font-weight: 600;
 }
 
 .actionField input,
 .actionField textarea {
-    width: 100%;
-    padding: 10px 12px;
-    border: 1px solid #cccccc;
-    border-radius: 5px;
-    outline: none;
-    box-sizing: border-box;
-    font-size: 14px;
+	width: 100%;
+	padding: 10px 12px;
+	border: 1px solid #cccccc;
+	border-radius: 5px;
+	outline: none;
+	box-sizing: border-box;
+	font-size: 14px;
 }
 
 .actionField input:focus,
 .actionField textarea:focus {
-    border-color: #888888;
+	border-color: #888888;
 }
 
 .actionField textarea {
-    min-height: 180px;
-    resize: vertical;
-    font-family: inherit;
+	min-height: 180px;
+	resize: vertical;
+	font-family: inherit;
 }
 
 .quotedMail {
-    margin-top: 15px;
-    padding: 12px;
-    border-left: 3px solid #cccccc;
-    background: #f8f8f8;
+	margin-top: 15px;
+	padding: 12px;
+	border-left: 3px solid #cccccc;
+	background: #f8f8f8;
 }
 
 .quotedHeader {
-    margin-bottom: 10px;
-    font-size: 13px;
-    color: #666666;
+	margin-bottom: 10px;
+	font-size: 13px;
+	color: #666666;
 }
 
 .quotedBody {
-    font-size: 14px;
-    color: #444444;
+	font-size: 14px;
+	color: #444444;
 }
 
 .actionComposerFooter {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    margin-top: 20px;
-    padding-top: 15px;
-    border-top: 1px solid #e5e5e5;
+	display: flex;
+	justify-content: flex-end;
+	gap: 10px;
+	margin-top: 20px;
+	padding-top: 15px;
+	border-top: 1px solid #e5e5e5;
 }
 
 .cancelActionButton {
-    padding: 9px 18px;
-    border: 1px solid #cccccc;
-    background: #ffffff;
-    border-radius: 5px;
-    cursor: pointer;
+	padding: 9px 18px;
+	border: 1px solid #cccccc;
+	background: #ffffff;
+	border-radius: 5px;
+	cursor: pointer;
 }
 
 .sendActionButton {
-    padding: 9px 20px;
-    border: none;
-    background: #1976d2;
-    color: white;
-    border-radius: 5px;
-    cursor: pointer;
+	padding: 9px 20px;
+	border: none;
+	background: #1976d2;
+	color: white;
+	border-radius: 5px;
+	cursor: pointer;
 }
 
 .sendActionButton:disabled,
 .cancelActionButton:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
+	opacity: 0.6;
+	cursor: not-allowed;
 }
 
 /* =====================================================
@@ -1573,70 +1631,70 @@
 ===================================================== */
 
 .attachmentCard {
-  display: flex;
-  align-items: center;
+	display: flex;
+	align-items: center;
 
-  width: 270px;
-  min-height: 54px;
+	width: 270px;
+	min-height: 54px;
 
-  padding: 8px 10px;
+	padding: 8px 10px;
 
-  border: 1px solid #dfe3e8;
-  border-radius: 8px;
+	border: 1px solid #dfe3e8;
+	border-radius: 8px;
 
-  background: #ffffff;
+	background: #ffffff;
 
-  cursor: pointer;
+	cursor: pointer;
 
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+	transition:
+		background 0.15s ease,
+		border-color 0.15s ease,
+		box-shadow 0.15s ease;
 }
 
 .attachmentCard:hover {
-  background: #f8fafc;
-  border-color: #cbd5e1;
+	background: #f8fafc;
+	border-color: #cbd5e1;
 
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 .fileIcon {
-  width: 36px;
-  height: 36px;
+	width: 36px;
+	height: 36px;
 
-  display: flex;
-  align-items: center;
-  justify-content: center;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 
-  margin-right: 9px;
+	margin-right: 9px;
 
-  font-size: 20px;
+	font-size: 20px;
 
-  flex-shrink: 0;
+	flex-shrink: 0;
 }
 
 .fileNameWrapper {
-  min-width: 0;
-  flex: 1;
+	min-width: 0;
+	flex: 1;
 
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
 
-  gap: 8px;
+	gap: 8px;
 }
 
 .fileName {
-  min-width: 0;
-  flex: 1;
+	min-width: 0;
+	flex: 1;
 
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 
-  font-size: 13px;
-  color: #1f2937;
+	font-size: 13px;
+	color: #1f2937;
 }
 
 /* =====================================================
@@ -1644,44 +1702,44 @@
 ===================================================== */
 
 .downloadButton {
-  width: 30px;
-  height: 30px;
+	width: 30px;
+	height: 30px;
 
-  display: flex;
-  align-items: center;
-  justify-content: center;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 
-  padding: 0;
+	padding: 0;
 
-  border: none;
-  border-radius: 5px;
+	border: none;
+	border-radius: 5px;
 
-  background: transparent;
-  color: #64748b;
+	background: transparent;
+	color: #64748b;
 
-  cursor: pointer;
+	cursor: pointer;
 
-  opacity: 0;
-  visibility: hidden;
+	opacity: 0;
+	visibility: hidden;
 
-  flex-shrink: 0;
+	flex-shrink: 0;
 
-  transition:
-    opacity 0.15s ease,
-    visibility 0.15s ease,
-    background 0.15s ease,
-    color 0.15s ease;
+	transition:
+		opacity 0.15s ease,
+		visibility 0.15s ease,
+		background 0.15s ease,
+		color 0.15s ease;
 }
 
 /* Show only when mouse is over attachment */
 .attachmentCard:hover .downloadButton {
-  opacity: 1;
-  visibility: visible;
+	opacity: 1;
+	visibility: visible;
 }
 
 .downloadButton:hover {
-  background: #e5e7eb;
-  color: #111827;
+	background: #e5e7eb;
+	color: #111827;
 }
 
 /* =====================================================
@@ -1689,38 +1747,38 @@
 ===================================================== */
 
 .attachmentPreviewOverlay {
-  position: fixed;
+	position: fixed;
 
-  inset: 0;
+	inset: 0;
 
-  z-index: 99999;
+	z-index: 99999;
 
-  background: rgba(0, 0, 0, 0.55);
+	background: rgba(0, 0, 0, 0.55);
 
-  display: flex;
-  align-items: center;
-  justify-content: center;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 
-  padding: 30px;
+	padding: 30px;
 }
 
 .attachmentPreviewContainer {
-  width: 92vw;
-  height: 92vh;
+	width: 92vw;
+	height: 92vh;
 
-  max-width: 1400px;
+	max-width: 1400px;
 
-  background: #ffffff;
+	background: #ffffff;
 
-  border-radius: 8px;
+	border-radius: 8px;
 
-  overflow: hidden;
+	overflow: hidden;
 
-  display: flex;
-  flex-direction: column;
+	display: flex;
+	flex-direction: column;
 
-  box-shadow:
-    0 20px 60px rgba(0, 0, 0, 0.3);
+	box-shadow:
+		0 20px 60px rgba(0, 0, 0, 0.3);
 }
 
 /* =====================================================
@@ -1728,69 +1786,69 @@
 ===================================================== */
 
 .attachmentPreviewHeader {
-  height: 54px;
+	height: 54px;
 
-  padding: 0 12px 0 18px;
+	padding: 0 12px 0 18px;
 
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
 
-  border-bottom: 1px solid #e5e7eb;
+	border-bottom: 1px solid #e5e7eb;
 
-  background: #ffffff;
+	background: #ffffff;
 
-  flex-shrink: 0;
+	flex-shrink: 0;
 }
 
 .attachmentPreviewTitle {
-  display: flex;
-  align-items: center;
+	display: flex;
+	align-items: center;
 
-  gap: 9px;
+	gap: 9px;
 
-  min-width: 0;
+	min-width: 0;
 
-  font-size: 14px;
-  font-weight: 500;
+	font-size: 14px;
+	font-weight: 500;
 
-  color: #202124;
+	color: #202124;
 }
 
 .attachmentPreviewTitle span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .attachmentPreviewActions {
-  display: flex;
-  align-items: center;
+	display: flex;
+	align-items: center;
 
-  gap: 4px;
+	gap: 4px;
 }
 
 .previewActionButton {
-  width: 36px;
-  height: 36px;
+	width: 36px;
+	height: 36px;
 
-  display: flex;
-  align-items: center;
-  justify-content: center;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 
-  border: none;
-  border-radius: 50%;
+	border: none;
+	border-radius: 50%;
 
-  background: transparent;
+	background: transparent;
 
-  color: #5f6368;
+	color: #5f6368;
 
-  cursor: pointer;
+	cursor: pointer;
 }
 
 .previewActionButton:hover {
-  background: #f1f3f4;
-  color: #202124;
+	background: #f1f3f4;
+	color: #202124;
 }
 
 /* =====================================================
@@ -1798,49 +1856,49 @@
 ===================================================== */
 
 .attachmentPreviewBody {
-  flex: 1;
+	flex: 1;
 
-  min-height: 0;
+	min-height: 0;
 
-  display: flex;
-  align-items: center;
-  justify-content: center;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 
-  background: #f8f9fa;
+	background: #f8f9fa;
 
-  overflow: auto;
+	overflow: auto;
 }
 
 .attachmentPreviewLoading {
-  font-size: 14px;
+	font-size: 14px;
 
-  color: #5f6368;
+	color: #5f6368;
 }
 
 .attachmentPreviewError {
-  padding: 30px;
+	padding: 30px;
 
-  text-align: center;
+	text-align: center;
 
-  color: #dc2626;
+	color: #dc2626;
 
-  font-size: 14px;
+	font-size: 14px;
 }
 
 .attachmentPreviewImage {
-  max-width: 95%;
-  max-height: 95%;
+	max-width: 95%;
+	max-height: 95%;
 
-  object-fit: contain;
+	object-fit: contain;
 
-  display: block;
+	display: block;
 }
 
 .attachmentPreviewFrame {
-  width: 100%;
-  height: 100%;
+	width: 100%;
+	height: 100%;
 
-  border: none;
+	border: none;
 
-  background: #ffffff;
+	background: #ffffff;
 }

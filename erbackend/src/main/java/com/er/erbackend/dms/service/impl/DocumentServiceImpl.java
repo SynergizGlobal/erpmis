@@ -91,7 +91,7 @@ public class DocumentServiceImpl implements DocumentService {
     @Lazy
     @Autowired
     private  DocumentService documentService;
-    
+
     private final DocumentFileRepository documentFileRepository;
     private final DocumentRevisionRepository documentRevisionRepository;
     private final FolderRepository folderRepository;
@@ -124,13 +124,13 @@ public class DocumentServiceImpl implements DocumentService {
 
     private final String uploadDir = "uploads/";
 
-	
+
 	@PersistenceContext(unitName = "dmsPU")
 	private EntityManager entityManager;
-    
+
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    
+
 @Override
 @Transactional
 public void saveDocument(DocumentDTO dto, MultipartFile file) throws Exception {
@@ -172,36 +172,36 @@ public void saveDocument(DocumentDTO dto, MultipartFile file) throws Exception {
     if (file != null && !file.isEmpty()) {
         // Use the configured DMS directory from application.properties (C:\DMS)
         Path uploadPath = Paths.get(basePath);
-        
+
         if (!Files.exists(uploadPath)) {
             Files.createDirectories(uploadPath);
         }
-        
+
         // Generate a unique filename
         String originalFilename = file.getOriginalFilename();
         String extension = "";
         String baseName = originalFilename;
-        
+
         if (originalFilename != null && originalFilename.contains(".")) {
             extension = originalFilename.substring(originalFilename.lastIndexOf("."));
             baseName = originalFilename.substring(0, originalFilename.lastIndexOf("."));
         }
-        
+
         String storedFileName = System.currentTimeMillis() + "_" + baseName + extension;
-        
+
         Path filePath = uploadPath.resolve(storedFileName);
-        
+
         Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
-        
+
         DocumentFile docFile = new DocumentFile();
         docFile.setFileName(storedFileName);
         docFile.setFileType(file.getContentType());
         // Store the FULL ABSOLUTE path
         docFile.setFilePath(filePath.toAbsolutePath().toString());
         docFile.setDocument(document);
-        
+
         documentFileRepository.save(docFile);
-        
+
         System.out.println("File saved to: " + filePath.toAbsolutePath().toString());
     }
 
@@ -256,7 +256,7 @@ public void saveDocument(DocumentDTO dto, MultipartFile file) throws Exception {
 
         while (current != null) {
 
-            parts.add(0, current.getName().trim()); 
+            parts.add(0, current.getName().trim());
 
             if (current.getParentId() != null) {
                 current = folderRepository.findById(current.getParentId()).orElse(null);
@@ -265,7 +265,7 @@ public void saveDocument(DocumentDTO dto, MultipartFile file) throws Exception {
             }
         }
 
-        return String.join("/", parts); 
+        return String.join("/", parts);
     }
 
     private Folder getOrCreateFolderByPath(String path) {
@@ -300,7 +300,7 @@ public void saveDocument(DocumentDTO dto, MultipartFile file) throws Exception {
 
         return parent;
     }
-    
+
   @Override
 @Transactional
 public DocumentDTO uploadFileWithMetaData(DocumentDTO documentDto, List<MultipartFile> files, String userId) {
@@ -313,7 +313,7 @@ public DocumentDTO uploadFileWithMetaData(DocumentDTO documentDto, List<Multipar
 
     Optional<Document> documentInDBOptional = documentRepository.findByFileName(documentDto.getFileName());
 
-    
+
     if (documentInDBOptional.isPresent()) {
 
         Document document = documentInDBOptional.get();
@@ -338,7 +338,7 @@ public DocumentDTO uploadFileWithMetaData(DocumentDTO documentDto, List<Multipar
 
     documentInDBOptional = documentRepository.findByFileNumber(documentDto.getFileNumber());
 
-    
+
     if (documentInDBOptional.isPresent()) {
 
         Document document = documentInDBOptional.get();
@@ -550,7 +550,7 @@ public DocumentDTO uploadFileWithMetaData(DocumentDTO documentDto, List<Multipar
         User user = userRepository.findById(userId).get();
 
         try {
-            newDocumentFiles = saveNewFilesToPath(path, files); 
+            newDocumentFiles = saveNewFilesToPath(path, files);
         } catch (IOException e) {
             return DocumentDTO.builder()
                     .errorMessage("Error saving files to filesystem")
@@ -562,7 +562,7 @@ public DocumentDTO uploadFileWithMetaData(DocumentDTO documentDto, List<Multipar
                 .fileNumber(documentDto.getFileNumber())
                 .revisionNo("R01")
                 .revisionDate(documentDto.getRevisionDate())
-                .path(path)  
+                .path(path)
                 .department(department)
                 .currentStatus(status)
                 .fileDBNumber(UUID.randomUUID().toString())
@@ -583,7 +583,7 @@ public DocumentDTO uploadFileWithMetaData(DocumentDTO documentDto, List<Multipar
         return mapTODto(savedDocument, department, status);
     }
 
-    
+
     @Override
     @Transactional
     public void saveMultipleDocuments(DocumentDTO dto, List<MultipartFile> files) throws Exception {
@@ -643,7 +643,7 @@ public DocumentDTO uploadFileWithMetaData(DocumentDTO documentDto, List<Multipar
         throws IOException {
 
     List<DocumentFile> savedFiles = new ArrayList<>();
-    
+
     String fullPath;
     if (path != null && !path.trim().isEmpty()) {
         // Clean the path - replace forward slashes with backslashes
@@ -651,19 +651,19 @@ public DocumentDTO uploadFileWithMetaData(DocumentDTO documentDto, List<Multipar
                 .replace(" / ", File.separator)
                 .replace("/", File.separator)
                 .replace("\\\\", File.separator);
-        
+
         // Remove trailing separator if exists
         if (cleanPath.endsWith(File.separator)) {
             cleanPath = cleanPath.substring(0, cleanPath.length() - 1);
         }
-        
+
         fullPath = basePath + File.separator + cleanPath + File.separator;
     } else {
         fullPath = basePath + File.separator;
     }
 
     System.out.println("Saving files to path: " + fullPath);
-    
+
     File directory = new File(fullPath);
     if (!directory.exists()) {
         boolean created = directory.mkdirs();
@@ -678,9 +678,9 @@ public DocumentDTO uploadFileWithMetaData(DocumentDTO documentDto, List<Multipar
             String newFileName = name + "_" + System.currentTimeMillis() + "." + ext;
             Path filePath = Paths.get(fullPath + newFileName);
             Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
-            
+
             System.out.println("File saved to: " + filePath.toString());
-            
+
             DocumentFile docFile = new DocumentFile();
             docFile.setFileName(newFileName);
             docFile.setFilePath(filePath.toString());
@@ -688,7 +688,7 @@ public DocumentDTO uploadFileWithMetaData(DocumentDTO documentDto, List<Multipar
             savedFiles.add(docFile);
         }
     }
-    
+
     return savedFiles;
 }
 
@@ -698,9 +698,9 @@ public DocumentDTO uploadFileWithMetaData(DocumentDTO documentDto, List<Multipar
 
         return path
                 .trim()
-                .replaceAll("\\s*/\\s*", "\\\\")  
-                .replaceAll("\\\\+", "\\\\")    
-                .replaceAll("\\s+$", "");       
+                .replaceAll("\\s*/\\s*", "\\\\")
+                .replaceAll("\\\\+", "\\\\")
+                .replaceAll("\\s+$", "");
     }
 
 	public static String getExtension(File file) {
@@ -743,13 +743,13 @@ public void updateDocument(Long id, DocumentDTO dto, MultipartFile file) throws 
     if (dto.getContractName() != null) {
         document.setContractName(dto.getContractName());
     }
-    
+
     // CRITICAL: Update the path from DTO
     if (dto.getPath() != null && !dto.getPath().isEmpty()) {
         document.setPath(dto.getPath());
         System.out.println("Updated document path to: " + document.getPath());
     }
-    
+
     if (dto.getDepartment() != null) {
         Department department = departmentRepository
                 .findById(Long.parseLong(dto.getDepartment()))
@@ -781,7 +781,7 @@ public void updateDocument(Long id, DocumentDTO dto, MultipartFile file) throws 
 
     // Handle new file upload
     if (file != null && !file.isEmpty()) {
-        
+
         // STEP 1: Delete old physical files
         if (document.getDocumentFiles() != null && !document.getDocumentFiles().isEmpty()) {
             for (DocumentFile oldDocFile : document.getDocumentFiles()) {
@@ -795,17 +795,17 @@ public void updateDocument(Long id, DocumentDTO dto, MultipartFile file) throws 
                     System.out.println("Could not delete old file: " + e.getMessage());
                 }
             }
-            
+
             // STEP 2: Remove old file records from database
             documentFileRepository.deleteAll(document.getDocumentFiles());
             document.getDocumentFiles().clear();
             System.out.println("Cleared old file records from database");
         }
-        
+
         // STEP 3: Determine where to save the new file
         Path uploadPath;
         String docPath = document.getPath();
-        
+
         if (docPath != null && !docPath.trim().isEmpty() && !docPath.equals("/")) {
             String cleanPath = docPath.trim();
             if (cleanPath.startsWith("/")) cleanPath = cleanPath.substring(1);
@@ -817,37 +817,37 @@ public void updateDocument(Long id, DocumentDTO dto, MultipartFile file) throws 
             uploadPath = Paths.get(basePath);
             System.out.println("Saving to root DMS folder: " + uploadPath.toString());
         }
-        
+
         if (!Files.exists(uploadPath)) {
             Files.createDirectories(uploadPath);
             System.out.println("Created directory: " + uploadPath.toString());
         }
-        
+
         // STEP 4: Save the new file
         String originalFilename = file.getOriginalFilename();
         String extension = "";
         String baseName = originalFilename;
-        
+
         if (originalFilename != null && originalFilename.contains(".")) {
             extension = originalFilename.substring(originalFilename.lastIndexOf("."));
             baseName = originalFilename.substring(0, originalFilename.lastIndexOf("."));
         }
-        
+
         String storedFileName = System.currentTimeMillis() + "_" + baseName + extension;
         Path newFilePath = uploadPath.resolve(storedFileName);
         Files.copy(file.getInputStream(), newFilePath, StandardCopyOption.REPLACE_EXISTING);
         System.out.println("New file saved to: " + newFilePath.toAbsolutePath().toString());
-        
+
         // STEP 5: Create new DocumentFile record
         DocumentFile docFile = new DocumentFile();
         docFile.setFileName(storedFileName);
         docFile.setFileType(file.getContentType());
         docFile.setFilePath(newFilePath.toAbsolutePath().toString());
         docFile.setDocument(document);
-        
+
         DocumentFile savedFile = documentFileRepository.save(docFile);
         System.out.println("New file record saved with ID: " + savedFile.getId());
-        
+
         // STEP 6: Add to document's collection
         if (document.getDocumentFiles() == null) {
             document.setDocumentFiles(new ArrayList<>());
@@ -872,7 +872,7 @@ public void updateDocument(Long id, DocumentDTO dto, MultipartFile file) throws 
     revision.setDocument(document);
 
     documentRevisionRepository.save(revision);
-    
+
     System.out.println("=== UPDATE COMPLETE ===");
 }
 
@@ -885,7 +885,7 @@ public void updateDocument(Long id, DocumentDTO dto, MultipartFile file) throws 
 
     @Override
     public void sendDocument(SendDocumentDTO dto) {
-        
+
     }
 
 
@@ -935,7 +935,7 @@ public void updateDocument(Long id, DocumentDTO dto, MultipartFile file) throws 
             frontendBaseUrl = "https://" + host;
         }
 
-        
+
 
         if ("Send".equals(dto.getStatus()) && (dto.getSendToUserId() == null || dto.getSendToUserId().isBlank())) {
             throw new RuntimeException("Recipient is required to send document");
@@ -1380,7 +1380,7 @@ public void updateDocument(Long id, DocumentDTO dto, MultipartFile file) throws 
 			UploadedMetaData uploadMetaData = uploadedMetaDataRepository
 				    .findByIdWithMetadatas(uploadId)
 				    .orElseThrow(() -> new RuntimeException("UploadedMetaData not found for id: " + uploadId));
-			
+
 			Map<String, String> fileNameAndPathMap = getFileNamePathMap(extractPath);
 
 			for (MetaData metadata : uploadMetaData.getMetadatas()) {
@@ -1464,7 +1464,7 @@ public void updateDocument(Long id, DocumentDTO dto, MultipartFile file) throws 
 			return Map.of(); // return empty map on error
 		}
 	}
-	
+
 	@Override
 	public List<DocumentGridDTO> getFilteredDocuments(Map<Integer, List<String>> columnFilters, int start, int length,
 			User user) {

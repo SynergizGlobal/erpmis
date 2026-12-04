@@ -49,7 +49,7 @@ public class EmailServiceImpl {
 
     @Async
     public void sendCorrespondenceEmail(CorrespondenceLetter letter,
-                                        String baseUrl, 
+                                        String baseUrl,
                                         String loggedUserName)
             throws IOException, MessagingException, UnsupportedEncodingException {
 
@@ -145,11 +145,11 @@ public class EmailServiceImpl {
         );
     }
 
-    private void sendViaApi(List<String> toEmails, List<String> ccEmails, 
+    private void sendViaApi(List<String> toEmails, List<String> ccEmails,
                             String subject, String body, String fromName) {
         try {
             boolean sent = apiEmailService.sendEmail(toEmails, ccEmails, subject, body, fromName);
-            
+
             if (sent) {
                 log.info("Email sent successfully via API to: {}", toEmails);
             } else {
@@ -162,10 +162,10 @@ public class EmailServiceImpl {
         }
     }
 
-    private void sendViaSmtp(List<String> toEmails, List<String> ccEmails, 
-                             String subject, String body, String fromName) 
+    private void sendViaSmtp(List<String> toEmails, List<String> ccEmails,
+                             String subject, String body, String fromName)
             throws MessagingException, UnsupportedEncodingException {
-        
+
         if (javaMailSender == null) {
             throw new IllegalStateException("SMTP is configured but JavaMailSender is not available");
         }

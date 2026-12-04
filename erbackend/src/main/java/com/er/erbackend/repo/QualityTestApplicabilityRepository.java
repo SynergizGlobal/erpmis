@@ -8,7 +8,6 @@ import java.util.Optional;
 
 public interface QualityTestApplicabilityRepository extends JpaRepository<QualityTestApplicability, Long> {
 
-    /** Used by the Test Generation Engine to find an active per-contract frequency override, if any. */
     Optional<QualityTestApplicability> findByContractIdAndQualityTestMasterIdAndActiveTrue(
             String contractId, Long qualityTestMasterId);
 

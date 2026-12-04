@@ -61,6 +61,7 @@ import com.er.erbackend.rfi.repository.RFIInspectionDetailsRepository;
 import com.er.erbackend.rfi.repository.RFIRepository;
 import com.er.erbackend.rfi.repository.RfiAttachmentRepository;
 import com.er.erbackend.rfi.repository.RfiContractRepository;
+import com.er.erbackend.rfi.repository.RfiContractorRepository;
 import com.er.erbackend.rfi.repository.RfiDescriptionRepository;
 import com.er.erbackend.rfi.repository.RfiValidationRepository;
 import com.er.erbackend.rfi.service.RfiValidationService;
@@ -82,7 +83,7 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	private final RFIEnclosureRepository enclosureRepository;
 	private final MeasurementsRepository measurementsRepository;
 	private final RFIInspectionDetailsRepository inspRepo;
-	private final RfiContractRepository contractRepository;
+	private final RfiContractorRepository contractorRepo;
 	private final ValidationPdfGenerationService validationPdfGenerationService;
 	private final RfiDescriptionRepository rfiDescriptionRepository;
 	private final NotificationService notificationService;
@@ -92,14 +93,7 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 	
     @Value("${rfi.pdf.storage-path}")
     private String pdfStoragePath;
-
-
-	@Autowired
-	private RFIEmailService emailService;
-	
-	
-	
-	
+		
 	
 	@Override
 	public ValidationAccessResponseDto getValidationAccess(
@@ -1189,12 +1183,17 @@ public class RfiValidationServiceImpl implements RfiValidationService {
 		 
 		 String rfiCategory = reportList.get(0).getRfiCategory();
 
-		    Optional<String> companyName =
-		            contractRepository.findContractCompanyNameByCreatedUser(contractor);
+		    String contractId = reportList.get(0).getContractId();
 
-		    contractor = companyName.isPresent()
-		            ? contractor + " - " + companyName.get()
-		            : contractor;
+		    List<String> companyNames =
+		    		contractorRepo.findContractorNameByContractId(contractId);
+
+		    if (companyNames != null && !companyNames.isEmpty()) {
+		        String companyName = companyNames.get(0);
+
+		        contractor = contractor + " - " + companyName;
+		    }
+
 		    reportList.get(0).setContractor(contractor);
 		    
 		RfiReportDTO report = reportList.isEmpty() ? null : reportList.get(0);

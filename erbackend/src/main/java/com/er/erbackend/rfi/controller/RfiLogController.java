@@ -37,6 +37,8 @@ import com.er.erbackend.rfi.dto.RfiLogWrappedDTO;
 import com.er.erbackend.rfi.dto.StructureFilterDto;
 import com.er.erbackend.rfi.dto.StructureTypeFilterDto;
 import com.er.erbackend.rfi.service.RfiLogService;
+import com.er.erbackend.rfi.dto.ComponentFilterDto;
+import com.er.erbackend.rfi.dto.ElementFilterDto;
 
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
@@ -241,6 +243,49 @@ public class RfiLogController {
 
 	    return ResponseEntity.ok(
 	            logService.getStructuresFilter(request)
+	    );
+	}
+	
+	@PostMapping("/filter-list-component")
+	public ResponseEntity<List<ComponentFilterDto>>
+	getComponentFilter(
+
+	        @RequestBody(required = false)
+	        RfiLogFilterRequestDto request,
+
+	        HttpSession session) {
+
+	    if (request == null) {
+	        request = new RfiLogFilterRequestDto();
+	    }
+
+	    setUserDetails(request, session);
+
+	    return ResponseEntity.ok(
+	            logService.getComponentsFilter(request)
+	    );
+	}
+
+
+	// ===================== ELEMENT =====================
+
+	@PostMapping("/filter-list-element")
+	public ResponseEntity<List<ElementFilterDto>>
+	getElementFilter(
+
+	        @RequestBody(required = false)
+	        RfiLogFilterRequestDto request,
+
+	        HttpSession session) {
+
+	    if (request == null) {
+	        request = new RfiLogFilterRequestDto();
+	    }
+
+	    setUserDetails(request, session);
+
+	    return ResponseEntity.ok(
+	            logService.getElementsFilter(request)
 	    );
 	}
 

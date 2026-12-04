@@ -10,6 +10,7 @@ import java.util.Date;
 import java.util.List;
 import java.io.InputStream;
 import java.io.FileInputStream;
+import java.io.IOException;
 
 import org.apache.log4j.Logger;
 import org.apache.poi.ss.usermodel.BorderStyle;
@@ -328,7 +329,7 @@ public Hdr getHdr(
     try (InputStream is = new FileInputStream(file)) {
 
         String filenameHint = null;
-        String altText = "erpmis Report Logo";
+        String altText = "SWRPMIS Report Logo";
 
         int id1 = 0;
         int id2 = 1;
@@ -1055,9 +1056,11 @@ public Hdr getHdr(
 		}
 		return objList;
 	}
+	
+	
 
 	@GetMapping("/projects")
-	public ResponseEntity<?> getProjectList(HttpSession session) {
+	public ResponseEntity<?> getProjectList(@RequestParam(required = false) String contract_id, HttpSession session) {
 		try {
 			User uObj = (User) session.getAttribute("user");
 
@@ -1066,6 +1069,7 @@ public Hdr getHdr(
 			}
 
 			StripChart obj = new StripChart();
+			obj.setContract_id_fk(contract_id);
 			obj.setUser_type_fk(uObj.getUserTypeFk());
 			obj.setUser_role_code(userService.getRoleCode(uObj.getUserRoleNameFk()));
 			obj.setUser_name(uObj.getUserName());
@@ -1107,307 +1111,946 @@ public Hdr getHdr(
 		}
 	}
 
-@PostMapping("/generate")
-public ResponseEntity<?> generateActivitiesExportReport(
-        @RequestBody StripChart obj,
-        HttpSession session) {
+//@PostMapping("/generate")
+//public ResponseEntity<?> generateActivitiesExportReport(
+//        @RequestBody StripChart obj,
+//        HttpSession session) {
+//
+//    try {
+//
+//        User uObj = (User) session.getAttribute("user");
+//        if (uObj == null) {
+//            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+//                    .body("Session expired");
+//        }
+//
+//        obj.setUser_type_fk(uObj.getUserTypeFk());
+//        obj.setUser_role_code(userService.getRoleCode(uObj.getUserRoleNameFk()));
+//        obj.setUser_id(uObj.getUserId());
+//
+//        StripChart reportData =
+//                service.generateActivitiesExportReport(obj);
+//
+//        if (reportData == null ||
+//            reportData.getReport1List() == null ||
+//            reportData.getReport1List().isEmpty()) {
+//
+//            return ResponseEntity.badRequest()
+//                    .body("No data found");
+//        }
+//			
+//			XSSFWorkbook  workBook = new XSSFWorkbook();
+//			
+//			/***************************************************************************/
+//	        
+//			byte[] blueRGB = new byte[]{(byte)214, (byte)255, (byte)255};
+//			byte[] yellowRGB = new byte[]{(byte)255, (byte)255, (byte)153};
+//	        byte[] greenRGB = new byte[]{(byte)146, (byte)208, (byte)80};
+//	        byte[] redRGB = new byte[]{(byte)255, (byte)0, (byte)0};
+//	        byte[] whiteRGB = new byte[]{(byte)255, (byte)255, (byte)255};
+//	        byte[] greyRGB = new byte[]{(byte)211, (byte)211, (byte)211};
+//	        
+//	        
+//	        boolean isWrapText = true;boolean isBoldText = true;boolean isItalicText = false; int fontSize = 11;String fontName = "Calibri";
+//	        CellStyle greenStyle = cellFormating(workBook,greenRGB,HorizontalAlignment.LEFT,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
+//	        CellStyle greenStyle1 = cellFormating(workBook,greenRGB,HorizontalAlignment.CENTER,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
+//	        CellStyle bluetyle = cellFormating(workBook,blueRGB,HorizontalAlignment.CENTER,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
+//
+//	        CellStyle whiteStyle = cellFormating(workBook,whiteRGB,HorizontalAlignment.CENTER,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
+//	        
+//	        CellStyle indexWhiteStyle = cellFormating(workBook,whiteRGB,HorizontalAlignment.LEFT,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
+//	       
+//	        CellStyle indexWhiteStyle1 = cellFormating(workBook,whiteRGB,HorizontalAlignment.LEFT,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
+//	        CellStyle indexWhiteStyle2 = cellFormating(workBook,whiteRGB,HorizontalAlignment.RIGHT,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
+//	        CellStyle activityNameStyle3 = cellFormating(workBook,whiteRGB,HorizontalAlignment.CENTER,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
+//
+//	        
+//	        isWrapText = true;isBoldText = false;isItalicText = false; fontSize = 11;fontName = "Calibri";
+//	        CellStyle numberStyle = cellFormating(workBook,whiteRGB,HorizontalAlignment.CENTER,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
+//	        CellStyle activityNameStyle = cellFormating(workBook,whiteRGB,HorizontalAlignment.LEFT,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
+//	        CellStyle activityNameStyle1 = cellFormating(workBook,whiteRGB,HorizontalAlignment.CENTER,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
+//
+//	        CellStyle activityNameStyle2 = cellFormating(workBook,whiteRGB,HorizontalAlignment.RIGHT,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
+//
+//	        CellStyle indexShadedStyle = cellFormating(workBook,greyRGB,HorizontalAlignment.LEFT,VerticalAlignment.CENTER,isWrapText,true,isItalicText,11,fontName);
+//
+//
+//	        /********************************************************/
+//          
+//	        if(!(StringUtils.isEmpty(reportData))){
+//	        	
+//       		 	XSSFSheet rrSheet1 = workBook.createSheet(WorkbookUtil.createSafeSheetName(obj.getContract_id_fk() +" - Activities Report"));
+//		        XSSFRow headRow = rrSheet1.createRow(0);
+//		        
+//		        Cell cell = headRow.createCell(0);
+//		        
+//		        XSSFRow mainHeadingRow = rrSheet1.createRow(1);
+//		        
+//		        cell = mainHeadingRow.createCell(0);
+//		        cell.setCellStyle(bluetyle);
+//		        String contract_d = "";
+//				if(!StringUtils.isEmpty(obj.getContract_id_fk())) {
+//					contract_d = reportData.getReport1List().get(0).getContract_short_name()+" - " ;
+//				}
+//		        cell.setCellValue(contract_d+"Activities Report");
+//		        
+//		        for (int i = 1; i < 5; i++) {		        	
+//			        cell = mainHeadingRow.createCell(i);
+//			        cell.setCellStyle(bluetyle);
+//					cell.setCellValue("");
+//				}	
+//		        rrSheet1.addMergedRegion(new CellRangeAddress(1, 1, 0,4));
+//		int rowNo = 3;
+//
+//        XSSFRow structureRow = rrSheet1.createRow(rowNo);
+//
+//        /**********************************************************************/
+//		String headerString = "Primavera Activity Code^Type of Structure^Unique Structure ID " + 
+//				"(X axis in Strip Chart) ^Type of Component" + 
+//				"(Y axis in Strip Chart) ^Unique Component ID (Structure to Structure ID)" + 
+//				" ^Name of the Activity ^Unit of scope^Scope Quantity^Completed Quantity^"
+//				+ "Weightage points of the Activity in structure^Baseline start date of the activity (dd-mm-yyyy)\"\r\n" + 
+//				"				+ \"^Baseline finish date of the activity (dd-mm-yyyy)^Actual start date of the activity (dd-mm-yyyy)^"
+//				+ "Actual finish date of the activity (dd-mm-yyyy)^Expected Start date of the activity (dd-mm-yyyy)"
+//				+ "^Expected finish date of the activity (dd-mm-yyyy)^Status^Detail of component if Any^for filtering of Section of Line  on Map	^^^"
+//				+ "Line of the activity (eg Up Line Down Line)^Any Additional Remarks";
+//        String[] headerStringArr = headerString.split("\\^");
+//        
+//        XSSFRow headingRow = rrSheet1.createRow(rowNo);
+//        for (int i = 0; i < headerStringArr.length ; i++) {	
+//        	
+//    			 cell = headingRow.createCell(i);
+//    	    	 cell.setCellStyle(whiteStyle);
+//				 cell.setCellValue(headerStringArr[i]);
+//		}	
+//
+//        rowNo++;
+//        structureRow = rrSheet1.createRow(rowNo);
+//        
+//        String headerString1 = "P6 Task Code^Structure Type^Structure ID^Component^Component ID^Activity^Unit^"
+//        		+ "Total Scope^Completed^Weightage Point^Baseline Start Date^Baseline Finish Date^Actual Start Date^Actual Finish Date"
+//        		+ "^Expected Start Date^Expected  Finish Date^P6 Status^Components Detail^"
+//        		+ "Section^From Structure ID^To Structure ID^Line^Remarks";
+//        String[] headerStringArr1 = headerString1.split("\\^");
+//        
+//        XSSFRow headingRow1 = rrSheet1.createRow(rowNo);
+//        for (int i = 0; i < headerStringArr1.length ; i++) {	
+//        	
+//    			 cell = headingRow1.createCell(i);
+//    	    	 cell.setCellStyle(greenStyle1);
+//				 cell.setCellValue(headerStringArr1[i]);
+//		}	
+//        rowNo++;
+//        int x = 0,z=0;
+//	        	 for (StripChart zObj : reportData.getReport1List()) {  
+//	        		  XSSFRow row = rrSheet1.createRow(rowNo);
+//				            int c = 0;
+//				       
+//							cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getP6_task_code());
+//						
+//						    cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getStructure_type_fk());
+//							
+//							cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getStructure());
+//						
+//						    cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getComponent());
+//							
+//							cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getComponent_id());
+//						
+//						    cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getActivity_name());
+//							
+//							cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getUnit());
+//						
+//						    cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getScope());
+//							
+//							cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getCompleted());
+//						
+//						    cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getWeightage());
+//							
+//							cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getBaseline_start());
+//						
+//						    cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getBaseline_finish());
+//							
+//							cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getActual_start());
+//							
+//							cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getActual_finish());							
+//
+//						    cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getStart());
+//						
+//						    cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getFinish());
+//							
+//							cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getStatus());
+//						
+//							cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getComponent_details());
+//							
+//							cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getSection());
+//						
+//						    cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getFrom_structure_id());
+//							
+//							cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getTo_structure_id());
+//						
+//						    cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getLine());
+//							
+//							cell = row.createCell(c++);
+//							cell.setCellStyle(activityNameStyle);
+//							cell.setCellValue(zObj.getRemarks());
+//						
+//					        rowNo++;
+//	        	 }
+//				  for(int columnIndex = 1; columnIndex < headerStringArr.length; columnIndex++) {
+//				  	rrSheet1.setColumnWidth(columnIndex, 25 * 150);
+//				  	//rrSheet1.autoSizeColumn(columnIndex);
+//				  	rrSheet1.setColumnWidth(4, 35 * 235);
+//					rrSheet1.setColumnWidth(5, 35 * 235);
+//				   }
+//
+//            /*******************************************************************************/
+//            
+//            DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd-HHmmss");
+//            Date date = new Date();
+//           // String fileName = "Activities_Export_Report_"+dateFormat.format(date);
+//            
+//           /* try{
+//                FileOutputStream fos = new FileOutputStream(fileDirectory +fileName+".xls");
+//                workBook.write(fos);
+//                fos.flush();
+//            	
+//               response.setContentType("application/.csv");
+// 			   response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+// 			   response.setContentType("application/vnd.ms-excel");
+// 			   // add response header
+// 			   response.addHeader("Content-Disposition", "attachment; filename=" + fileName+".xlsx");
+// 			   
+// 			    //copies all bytes from a file to an output stream
+// 			   workBook.write(response.getOutputStream()); // Write workbook to response.
+//	           workBook.close();
+// 			    //flushes output stream
+// 			    response.getOutputStream().flush();
+//            	
+//                
+//                //attributes.addFlashAttribute("success",dataExportSucess);
+//            	//response.setContentType("application/vnd.ms-excel");
+//            	//response.setHeader("Content-Disposition", "attachment; filename=filename.xls");
+//            	//XSSFWorkbook  workbook = new XSSFWorkbook ();
+//            	// ...
+//            	// Now populate workbook the usual way.
+//            	// ...
+//            	//workbook.write(response.getOutputStream()); // Write workbook to response.
+//            	//workbook.close();
+//            }catch(FileNotFoundException e){
+//                e.printStackTrace();
+//                logger.error("generateActivitiesExportMain : " + e.getMessage());
+//                //attributes.addFlashAttribute("error",dataExportInvalid);
+//            }catch(IOException e){
+//                e.printStackTrace();
+//                logger.error("generateActivitiesExportMain : " + e.getMessage());
+//                //attributes.addFlashAttribute("error",dataExportError);
+//            }*/
+//	      }
+//            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+//            workBook.write(bos);
+//            workBook.close();
+//
+//            byte[] excelBytes = bos.toByteArray();
+//
+//            String fileName = "Activities_Export_Report_" +
+//                    new SimpleDateFormat("yyyyMMddHHmmss").format(new Date())
+//                    + ".xlsx";
+//
+//            return ResponseEntity.ok()
+//                    .header(HttpHeaders.CONTENT_DISPOSITION,
+//                            "attachment; filename=" + fileName)
+//                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+//                    .body(excelBytes);
+//		}catch (Exception e) {
+//			e.printStackTrace();
+//			logger.error("generateActivitiesExportMain : " + e.getMessage());
+//	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+//	                .body("Error generating report");
+//		}
+//    }
+	
+	
+	private void setNumericCellValue(
+	        org.apache.poi.ss.usermodel.Cell cell,
+	        String value) {
 
-    try {
+	    if (value == null || value.trim().isEmpty()) {
+	        cell.setCellValue("");
+	        return;
+	    }
 
-        User uObj = (User) session.getAttribute("user");
-        if (uObj == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body("Session expired");
-        }
+	    try {
+	        cell.setCellValue(Double.parseDouble(value.trim()));
+	    } catch (NumberFormatException e) {
+	        // Preserve the original value if it is not numeric.
+	        cell.setCellValue(value);
+	    }
+	}
+	
+	
+	
+	
+	
+	
+	@PostMapping("/generate")
+	public ResponseEntity<?> generateActivitiesExportReport(
+	        @RequestBody StripChart obj,
+	        HttpSession session) {
 
-        obj.setUser_type_fk(uObj.getUserTypeFk());
-        obj.setUser_role_code(userService.getRoleCode(uObj.getUserRoleNameFk()));
-        obj.setUser_id(uObj.getUserId());
+	    XSSFWorkbook workBook = null;
 
-        StripChart reportData =
-                service.generateActivitiesExportReport(obj);
+	    try {
 
-        if (reportData == null ||
-            reportData.getReport1List() == null ||
-            reportData.getReport1List().isEmpty()) {
+	        // Validate session
+	        User uObj = (User) session.getAttribute("user");
 
-            return ResponseEntity.badRequest()
-                    .body("No data found");
-        }
-			
-			XSSFWorkbook  workBook = new XSSFWorkbook();
-			
-			/***************************************************************************/
-	        
-			byte[] blueRGB = new byte[]{(byte)214, (byte)255, (byte)255};
-			byte[] yellowRGB = new byte[]{(byte)255, (byte)255, (byte)153};
-	        byte[] greenRGB = new byte[]{(byte)146, (byte)208, (byte)80};
-	        byte[] redRGB = new byte[]{(byte)255, (byte)0, (byte)0};
-	        byte[] whiteRGB = new byte[]{(byte)255, (byte)255, (byte)255};
-	        byte[] greyRGB = new byte[]{(byte)211, (byte)211, (byte)211};
-	        
-	        
-	        boolean isWrapText = true;boolean isBoldText = true;boolean isItalicText = false; int fontSize = 11;String fontName = "Calibri";
-	        CellStyle greenStyle = cellFormating(workBook,greenRGB,HorizontalAlignment.LEFT,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
-	        CellStyle greenStyle1 = cellFormating(workBook,greenRGB,HorizontalAlignment.CENTER,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
-	        CellStyle bluetyle = cellFormating(workBook,blueRGB,HorizontalAlignment.CENTER,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
+	        if (uObj == null) {
+	            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+	                    .body("Session expired");
+	        }
 
-	        CellStyle whiteStyle = cellFormating(workBook,whiteRGB,HorizontalAlignment.CENTER,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
-	        
-	        CellStyle indexWhiteStyle = cellFormating(workBook,whiteRGB,HorizontalAlignment.LEFT,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
-	       
-	        CellStyle indexWhiteStyle1 = cellFormating(workBook,whiteRGB,HorizontalAlignment.LEFT,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
-	        CellStyle indexWhiteStyle2 = cellFormating(workBook,whiteRGB,HorizontalAlignment.RIGHT,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
-	        CellStyle activityNameStyle3 = cellFormating(workBook,whiteRGB,HorizontalAlignment.CENTER,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
+	        // Set user details
+	        obj.setUser_type_fk(uObj.getUserTypeFk());
+	        obj.setUser_role_code(
+	                userService.getRoleCode(uObj.getUserRoleNameFk()));
+	        obj.setUser_id(uObj.getUserId());
 
-	        
-	        isWrapText = true;isBoldText = false;isItalicText = false; fontSize = 11;fontName = "Calibri";
-	        CellStyle numberStyle = cellFormating(workBook,whiteRGB,HorizontalAlignment.CENTER,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
-	        CellStyle activityNameStyle = cellFormating(workBook,whiteRGB,HorizontalAlignment.LEFT,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
-	        CellStyle activityNameStyle1 = cellFormating(workBook,whiteRGB,HorizontalAlignment.CENTER,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
+	        // Generate report data
+	        StripChart reportData =
+	                service.generateActivitiesExportReport(obj);
 
-	        CellStyle activityNameStyle2 = cellFormating(workBook,whiteRGB,HorizontalAlignment.RIGHT,VerticalAlignment.CENTER,isWrapText,isBoldText,isItalicText,fontSize,fontName);
+	        if (reportData == null
+	                || reportData.getReport1List() == null
+	                || reportData.getReport1List().isEmpty()) {
 
-	        CellStyle indexShadedStyle = cellFormating(workBook,greyRGB,HorizontalAlignment.LEFT,VerticalAlignment.CENTER,isWrapText,true,isItalicText,11,fontName);
+	            return ResponseEntity.badRequest()
+	                    .body("No data found");
+	        }
 
+	        workBook = new XSSFWorkbook();
 
-	        /********************************************************/
-          
-	        if(!(StringUtils.isEmpty(reportData))){
-	        	
-       		 	XSSFSheet rrSheet1 = workBook.createSheet(WorkbookUtil.createSafeSheetName(obj.getContract_id_fk() +" - Activities Report"));
-		        XSSFRow headRow = rrSheet1.createRow(0);
-		        
-		        Cell cell = headRow.createCell(0);
-		        
-		        XSSFRow mainHeadingRow = rrSheet1.createRow(1);
-		        
-		        cell = mainHeadingRow.createCell(0);
-		        cell.setCellStyle(bluetyle);
-		        String contract_d = "";
-				if(!StringUtils.isEmpty(obj.getContract_id_fk())) {
-					contract_d = reportData.getReport1List().get(0).getContract_short_name()+" - " ;
-				}
-		        cell.setCellValue(contract_d+"Activities Report");
-		        
-		        for (int i = 1; i < 5; i++) {		        	
-			        cell = mainHeadingRow.createCell(i);
-			        cell.setCellStyle(bluetyle);
-					cell.setCellValue("");
-				}	
-		        rrSheet1.addMergedRegion(new CellRangeAddress(1, 1, 0,4));
-		int rowNo = 3;
+	        // ---------------------------------------------------------
+	        // COLORS
+	        // ---------------------------------------------------------
 
-        XSSFRow structureRow = rrSheet1.createRow(rowNo);
+	        byte[] blueRGB = new byte[]{
+	                (byte) 214, (byte) 255, (byte) 255
+	        };
 
-        /**********************************************************************/
-		String headerString = "Primavera Activity Code^Type of Structure^Unique Structure ID " + 
-				"(X axis in Strip Chart) ^Type of Component" + 
-				"(Y axis in Strip Chart) ^Unique Component ID (Structure to Structure ID)" + 
-				" ^Name of the Activity ^Unit of scope^Scope Quantity^Completed Quantity^"
-				+ "Weightage points of the Activity in structure^Baseline start date of the activity (dd-mm-yyyy)\"\r\n" + 
-				"				+ \"^Baseline finish date of the activity (dd-mm-yyyy)^Actual start date of the activity (dd-mm-yyyy)^"
-				+ "Actual finish date of the activity (dd-mm-yyyy)^Expected Start date of the activity (dd-mm-yyyy)"
-				+ "^Expected finish date of the activity (dd-mm-yyyy)^Status^Detail of component if Any^for filtering of Section of Line  on Map	^^^"
-				+ "Line of the activity (eg Up Line Down Line)^Any Additional Remarks";
-        String[] headerStringArr = headerString.split("\\^");
-        
-        XSSFRow headingRow = rrSheet1.createRow(rowNo);
-        for (int i = 0; i < headerStringArr.length ; i++) {	
-        	
-    			 cell = headingRow.createCell(i);
-    	    	 cell.setCellStyle(whiteStyle);
-				 cell.setCellValue(headerStringArr[i]);
-		}	
+	        byte[] greenRGB = new byte[]{
+	                (byte) 146, (byte) 208, (byte) 80
+	        };
 
-        rowNo++;
-        structureRow = rrSheet1.createRow(rowNo);
-        
-        String headerString1 = "P6 Task Code^Structure Type^Structure ID^Component^Component ID^Activity^Unit^"
-        		+ "Total Scope^Completed^Weightage Point^Baseline Start Date^Baseline Finish Date^Actual Start Date^Actual Finish Date"
-        		+ "^Expected Start Date^Expected  Finish Date^P6 Status^Components Detail^"
-        		+ "Section^From Structure ID^To Structure ID^Line^Remarks";
-        String[] headerStringArr1 = headerString1.split("\\^");
-        
-        XSSFRow headingRow1 = rrSheet1.createRow(rowNo);
-        for (int i = 0; i < headerStringArr1.length ; i++) {	
-        	
-    			 cell = headingRow1.createCell(i);
-    	    	 cell.setCellStyle(greenStyle1);
-				 cell.setCellValue(headerStringArr1[i]);
-		}	
-        rowNo++;
-        int x = 0,z=0;
-	        	 for (StripChart zObj : reportData.getReport1List()) {  
-	        		  XSSFRow row = rrSheet1.createRow(rowNo);
-				            int c = 0;
-				       
-							cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getP6_task_code());
-						
-						    cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getStructure_type_fk());
-							
-							cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getStructure());
-						
-						    cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getComponent());
-							
-							cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getComponent_id());
-						
-						    cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getActivity_name());
-							
-							cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getUnit());
-						
-						    cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getScope());
-							
-							cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getCompleted());
-						
-						    cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getWeightage());
-							
-							cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getBaseline_start());
-						
-						    cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getBaseline_finish());
-							
-							cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getActual_start());
-							
-							cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getActual_finish());							
+	        byte[] whiteRGB = new byte[]{
+	                (byte) 255, (byte) 255, (byte) 255
+	        };
 
-						    cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getStart());
-						
-						    cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getFinish());
-							
-							cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getStatus());
-						
-							cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getComponent_details());
-							
-							cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getSection());
-						
-						    cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getFrom_structure_id());
-							
-							cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getTo_structure_id());
-						
-						    cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getLine());
-							
-							cell = row.createCell(c++);
-							cell.setCellStyle(activityNameStyle);
-							cell.setCellValue(zObj.getRemarks());
-						
-					        rowNo++;
-	        	 }
-				  for(int columnIndex = 1; columnIndex < headerStringArr.length; columnIndex++) {
-				  	rrSheet1.setColumnWidth(columnIndex, 25 * 150);
-				  	//rrSheet1.autoSizeColumn(columnIndex);
-				  	rrSheet1.setColumnWidth(4, 35 * 235);
-					rrSheet1.setColumnWidth(5, 35 * 235);
-				   }
+	        // ---------------------------------------------------------
+	        // CELL STYLES
+	        // ---------------------------------------------------------
 
-            /*******************************************************************************/
-            
-            DateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd-HHmmss");
-            Date date = new Date();
-           // String fileName = "Activities_Export_Report_"+dateFormat.format(date);
-            
-           /* try{
-                FileOutputStream fos = new FileOutputStream(fileDirectory +fileName+".xls");
-                workBook.write(fos);
-                fos.flush();
-            	
-               response.setContentType("application/.csv");
- 			   response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
- 			   response.setContentType("application/vnd.ms-excel");
- 			   // add response header
- 			   response.addHeader("Content-Disposition", "attachment; filename=" + fileName+".xlsx");
- 			   
- 			    //copies all bytes from a file to an output stream
- 			   workBook.write(response.getOutputStream()); // Write workbook to response.
-	           workBook.close();
- 			    //flushes output stream
- 			    response.getOutputStream().flush();
-            	
-                
-                //attributes.addFlashAttribute("success",dataExportSucess);
-            	//response.setContentType("application/vnd.ms-excel");
-            	//response.setHeader("Content-Disposition", "attachment; filename=filename.xls");
-            	//XSSFWorkbook  workbook = new XSSFWorkbook ();
-            	// ...
-            	// Now populate workbook the usual way.
-            	// ...
-            	//workbook.write(response.getOutputStream()); // Write workbook to response.
-            	//workbook.close();
-            }catch(FileNotFoundException e){
-                e.printStackTrace();
-                logger.error("generateActivitiesExportMain : " + e.getMessage());
-                //attributes.addFlashAttribute("error",dataExportInvalid);
-            }catch(IOException e){
-                e.printStackTrace();
-                logger.error("generateActivitiesExportMain : " + e.getMessage());
-                //attributes.addFlashAttribute("error",dataExportError);
-            }*/
-	      }
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            workBook.write(bos);
-            workBook.close();
+	        boolean isWrapText = true;
+	        boolean isBoldText = true;
+	        boolean isItalicText = false;
+	        int fontSize = 11;
+	        String fontName = "Calibri";
 
-            byte[] excelBytes = bos.toByteArray();
+	        CellStyle blueStyle = cellFormating(
+	                workBook,
+	                blueRGB,
+	                HorizontalAlignment.CENTER,
+	                VerticalAlignment.CENTER,
+	                isWrapText,
+	                isBoldText,
+	                isItalicText,
+	                fontSize,
+	                fontName
+	        );
 
-            String fileName = "Activities_Export_Report_" +
-                    new SimpleDateFormat("yyyyMMddHHmmss").format(new Date())
-                    + ".xlsx";
+	        CellStyle whiteStyle = cellFormating(
+	                workBook,
+	                whiteRGB,
+	                HorizontalAlignment.CENTER,
+	                VerticalAlignment.CENTER,
+	                isWrapText,
+	                isBoldText,
+	                isItalicText,
+	                fontSize,
+	                fontName
+	        );
 
-            return ResponseEntity.ok()
-                    .header(HttpHeaders.CONTENT_DISPOSITION,
-                            "attachment; filename=" + fileName)
-                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                    .body(excelBytes);
-		}catch (Exception e) {
-			e.printStackTrace();
-			logger.error("generateActivitiesExportMain : " + e.getMessage());
+	        CellStyle greenStyle = cellFormating(
+	                workBook,
+	                greenRGB,
+	                HorizontalAlignment.CENTER,
+	                VerticalAlignment.CENTER,
+	                isWrapText,
+	                isBoldText,
+	                isItalicText,
+	                fontSize,
+	                fontName
+	        );
+
+	        isBoldText = false;
+
+	        CellStyle activityNameStyle = cellFormating(
+	                workBook,
+	                whiteRGB,
+	                HorizontalAlignment.LEFT,
+	                VerticalAlignment.CENTER,
+	                isWrapText,
+	                isBoldText,
+	                isItalicText,
+	                fontSize,
+	                fontName
+	        );
+
+	        // ---------------------------------------------------------
+	        // SHEET NAME
+	        // ---------------------------------------------------------
+
+	        String sheetName = "Activities Report";
+
+	        if (obj.getContract_id_fk() != null
+	                && !obj.getContract_id_fk().toString().trim().isEmpty()) {
+
+	            sheetName = obj.getContract_id_fk() + " - Activities Report";
+
+	        } else if (obj.getProject_id() != null
+	                && !obj.getProject_id().toString().trim().isEmpty()) {
+
+	            sheetName = obj.getProject_id() + " - Activities Report";
+	        }
+
+	        XSSFSheet rrSheet1 = workBook.createSheet(
+	                WorkbookUtil.createSafeSheetName(sheetName)
+	        );
+
+	     // ---------------------------------------------------------
+	     // REPORT TITLE
+	     // ---------------------------------------------------------
+
+	     XSSFRow headRow = rrSheet1.createRow(0);
+	     headRow.createCell(0);
+
+	     XSSFRow mainHeadingRow = rrSheet1.createRow(1);
+
+	     Cell cell = mainHeadingRow.createCell(0);
+	     cell.setCellStyle(blueStyle);
+
+	     String projectName = "";
+	     String contractName = "";
+
+	     if (obj.getProject_id() != null
+	             && !obj.getProject_id().toString().trim().isEmpty()) {
+
+	         if (reportData.getReport1List() != null
+	                 && !reportData.getReport1List().isEmpty()) {
+
+	             projectName = reportData.getReport1List()
+	                     .get(0).getProject_name();
+	         }
+	     }
+
+	     if (obj.getContract_id_fk() != null
+	             && !obj.getContract_id_fk().toString().trim().isEmpty()) {
+
+	         if (reportData.getReport1List() != null
+	                 && !reportData.getReport1List().isEmpty()) {
+
+	             contractName = reportData.getReport1List()
+	                     .get(0).getContract_short_name();
+	         }
+	     }
+
+	     StringBuilder reportTitle = new StringBuilder();
+
+	     if (projectName != null && !projectName.trim().isEmpty()) {
+	         reportTitle.append(projectName.trim()).append(" - ");
+	     }
+
+	     if (contractName != null && !contractName.trim().isEmpty()) {
+	         reportTitle.append(contractName.trim()).append(" - ");
+	     }
+
+	     reportTitle.append("Activities Report");
+
+	     cell.setCellValue(reportTitle.toString());
+
+	     // ---------------------------------------------------------
+	     // DESCRIPTIVE HEADER
+	     // Project and Contract added after Primavera Activity Code
+	     // ---------------------------------------------------------
+
+	     String headerString =
+	             "Primavera Activity Code^Project^Contract^" +
+	             "Type of Structure^Unique Structure ID " +
+	             "(X axis in Strip Chart) ^Type of Component " +
+	             "(Y axis in Strip Chart) ^Unique Component ID " +
+	             "(Structure to Structure ID) ^Name of the Activity " +
+	             "^Unit of scope^Scope Quantity^Completed Quantity^" +
+	             "Weightage points of the Activity in structure^" +
+	             "Baseline start date of the activity (dd-mm-yyyy)^" +
+	             "Baseline finish date of the activity (dd-mm-yyyy)^" +
+	             "Actual start date of the activity (dd-mm-yyyy)^" +
+	             "Actual finish date of the activity (dd-mm-yyyy)^" +
+	             "Expected Start date of the activity (dd-mm-yyyy)^" +
+	             "Expected finish date of the activity (dd-mm-yyyy)^" +
+	             "Status^Detail of component if Any^" +
+	             "for filtering of Section of Line on Map^^^" +
+	             "Line of the activity (eg Up Line Down Line)^" +
+	             "Any Additional Remarks";
+
+	     String[] headerStringArr = headerString.split("\\^", -1);
+
+	     XSSFRow headingRow = rrSheet1.createRow(3);
+
+	     for (int i = 0; i < headerStringArr.length; i++) {
+	         cell = headingRow.createCell(i);
+	         cell.setCellStyle(whiteStyle);
+	         cell.setCellValue(headerStringArr[i]);
+	     }
+
+	     // ---------------------------------------------------------
+	     // COLUMN HEADER
+	     // Project and Contract added after P6 Task Code
+	     // ---------------------------------------------------------
+
+	     int rowNo = 4;
+
+	     String headerString1 =
+	             "P6 Task Code^Project^Contract^" +
+	             "Structure Type^Structure ID^Component^Component ID^" +
+	             "Activity^Unit^Total Scope^Completed^Weightage Point^" +
+	             "Baseline Start Date^Baseline Finish Date^" +
+	             "Actual Start Date^Actual Finish Date^" +
+	             "Expected Start Date^Expected Finish Date^" +
+	             "P6 Status^Components Detail^Section^" +
+	             "From Structure ID^To Structure ID^Line^Remarks";
+
+	     String[] headerStringArr1 = headerString1.split("\\^", -1);
+
+	     XSSFRow headingRow1 = rrSheet1.createRow(rowNo);
+
+	     for (int i = 0; i < headerStringArr1.length; i++) {
+	         cell = headingRow1.createCell(i);
+	         cell.setCellStyle(greenStyle);
+	         cell.setCellValue(headerStringArr1[i]);
+	     }
+
+	     // ---------------------------------------------------------
+	     // MERGE REPORT TITLE USING MAXIMUM HEADER LENGTH
+	     // ---------------------------------------------------------
+
+	     int maxHeaderLength = Math.max(
+	             headerStringArr.length,
+	             headerStringArr1.length
+	     );
+
+	     // Create and style the remaining title cells
+	     for (int i = 1; i < maxHeaderLength; i++) {
+	         cell = mainHeadingRow.createCell(i);
+	         cell.setCellStyle(blueStyle);
+	         cell.setCellValue("");
+	     }
+
+	     // Merge the title from column 0 to the last required column
+	     rrSheet1.addMergedRegion(
+	             new CellRangeAddress(
+	                     1,
+	                     1,
+	                     0,
+	                     maxHeaderLength - 1
+	             )
+	     );
+
+	     // Remember the Excel header row for AutoFilter
+	     int excelHeaderRow = rowNo;
+
+	     rowNo++;
+
+	        // ---------------------------------------------------------
+	        // DATA ROWS
+	        // ---------------------------------------------------------
+
+	        for (StripChart zObj : reportData.getReport1List()) {
+
+	            XSSFRow row = rrSheet1.createRow(rowNo);
+	            int c = 0;
+
+	            // 1. P6 Task Code
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getP6_task_code() != null
+	                            ? zObj.getP6_task_code()
+	                            : ""
+	            );
+
+	            // 2. Project
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getProject_name() != null
+	                            ? zObj.getProject_name()
+	                            : ""
+	            );
+
+	            // 3. Contract
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getContract_short_name() != null
+	                            ? zObj.getContract_short_name()
+	                            : ""
+	            );
+
+	            // 4. Structure Type
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getStructure_type_fk() != null
+	                            ? zObj.getStructure_type_fk()
+	                            : ""
+	            );
+
+	            // 5. Structure ID
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getStructure() != null
+	                            ? zObj.getStructure()
+	                            : ""
+	            );
+
+	            // 6. Component
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getComponent() != null
+	                            ? zObj.getComponent()
+	                            : ""
+	            );
+
+	            // 7. Component ID
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getComponent_id() != null
+	                            ? zObj.getComponent_id()
+	                            : ""
+	            );
+
+	            // 8. Activity
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getActivity_name() != null
+	                            ? zObj.getActivity_name()
+	                            : ""
+	            );
+
+	            // 9. Unit
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getUnit() != null
+	                            ? zObj.getUnit()
+	                            : ""
+	            );
+
+	         // 10. Total Scope
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            setNumericCellValue(cell, zObj.getScope());
+
+	            // 11. Completed
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            setNumericCellValue(cell, zObj.getCompleted());
+
+	            // 12. Weightage Point
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            setNumericCellValue(cell, zObj.getWeightage());
+
+	            // 13. Baseline Start Date
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getBaseline_start() != null
+	                            ? zObj.getBaseline_start()
+	                            : ""
+	            );
+
+	            // 14. Baseline Finish Date
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getBaseline_finish() != null
+	                            ? zObj.getBaseline_finish()
+	                            : ""
+	            );
+
+	            // 15. Actual Start Date
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getActual_start() != null
+	                            ? zObj.getActual_start()
+	                            : ""
+	            );
+
+	            // 16. Actual Finish Date
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getActual_finish() != null
+	                            ? zObj.getActual_finish()
+	                            : ""
+	            );
+
+	            // 17. Expected Start Date
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getStart() != null
+	                            ? zObj.getStart()
+	                            : ""
+	            );
+
+	            // 18. Expected Finish Date
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getFinish() != null
+	                            ? zObj.getFinish()
+	                            : ""
+	            );
+
+	            // 19. P6 Status
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getStatus() != null
+	                            ? zObj.getStatus()
+	                            : ""
+	            );
+
+	            // 20. Components Detail
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getComponent_details() != null
+	                            ? zObj.getComponent_details()
+	                            : ""
+	            );
+
+	            // 21. Section
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getSection() != null
+	                            ? zObj.getSection()
+	                            : ""
+	            );
+
+	            // 22. From Structure ID
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getFrom_structure_id() != null
+	                            ? zObj.getFrom_structure_id()
+	                            : ""
+	            );
+
+	            // 23. To Structure ID
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getTo_structure_id() != null
+	                            ? zObj.getTo_structure_id()
+	                            : ""
+	            );
+
+	            // 24. Line
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getLine() != null
+	                            ? zObj.getLine()
+	                            : ""
+	            );
+
+	            // 25. Remarks
+	            cell = row.createCell(c++);
+	            cell.setCellStyle(activityNameStyle);
+	            cell.setCellValue(
+	                    zObj.getRemarks() != null
+	                            ? zObj.getRemarks()
+	                            : ""
+	            );
+
+	            rowNo++;
+	        }
+
+	        // ---------------------------------------------------------
+	        // EXCEL FILTER
+	        // ---------------------------------------------------------
+
+	        if (rowNo > excelHeaderRow + 1) {
+
+	            rrSheet1.setAutoFilter(
+	                    new CellRangeAddress(
+	                            excelHeaderRow,
+	                            rowNo - 1,
+	                            0,
+	                            headerStringArr1.length - 1
+	                    )
+	            );
+	        }
+
+	        // ---------------------------------------------------------
+	        // COLUMN WIDTHS
+	        // ---------------------------------------------------------
+
+	        for (int columnIndex = 0;
+	             columnIndex < headerStringArr1.length;
+	             columnIndex++) {
+
+	            rrSheet1.setColumnWidth(columnIndex, 25 * 256);
+	        }
+
+	        // P6 Task Code
+	        rrSheet1.setColumnWidth(0, 22 * 256);
+
+	        // Project
+	        rrSheet1.setColumnWidth(1, 30 * 256);
+
+	        // Contract
+	        rrSheet1.setColumnWidth(2, 30 * 256);
+
+	        // Structure ID
+	        rrSheet1.setColumnWidth(4, 25 * 256);
+
+	        // Component ID
+	        rrSheet1.setColumnWidth(6, 30 * 256);
+
+	        // Activity
+	        rrSheet1.setColumnWidth(7, 40 * 256);
+
+	        // Components Detail
+	        rrSheet1.setColumnWidth(19, 40 * 256);
+
+	        // Remarks
+	        rrSheet1.setColumnWidth(24, 35 * 256);
+
+	     // Freeze header rows only; allow all columns to scroll horizontally
+	        rrSheet1.createFreezePane(0, excelHeaderRow + 1);
+
+	        // ---------------------------------------------------------
+	        // GENERATE EXCEL FILE
+	        // ---------------------------------------------------------
+
+	        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+
+	        workBook.write(bos);
+	        workBook.close();
+	        workBook = null;
+
+	        byte[] excelBytes = bos.toByteArray();
+
+	        String fileName = "Activities_Export_Report_"
+	                + new SimpleDateFormat("yyyyMMddHHmmss")
+	                .format(new Date())
+	                + ".xlsx";
+
+	        return ResponseEntity.ok()
+	                .header(
+	                        HttpHeaders.CONTENT_DISPOSITION,
+	                        "attachment; filename=\"" + fileName + "\""
+	                )
+	                .contentType(
+	                        MediaType.parseMediaType(
+	                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+	                        )
+	                )
+	                .body(excelBytes);
+
+	    } catch (Exception e) {
+
+	        e.printStackTrace();
+
+	        logger.error(
+	                "generateActivitiesExportReport: " + e.getMessage(),
+	                e
+	        );
+
 	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
 	                .body("Error generating report");
-		}
-    }
+
+	    } finally {
+
+	        if (workBook != null) {
+	            try {
+	                workBook.close();
+	            } catch (IOException closeException) {
+	                logger.error(
+	                        "Error closing activities export workbook",
+	                        closeException
+	                );
+	            }
+	        }
+	    }
+	}
+	
+	
+	
+	
 
 	private ModelAndView noDataAlertCall(RedirectAttributes attributes) {
 		ModelAndView model = new ModelAndView();

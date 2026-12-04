@@ -7,7 +7,6 @@ import lombok.*;
 
 import java.time.LocalDate;
 
-/** Row shape for the NCR / Observation register grid. */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -32,6 +31,5 @@ public class NcrObservationDTO {
     private String contractId;
     private String materialReceiptId;
 
-    /** Business user code (e.g. "PMIS_CO_001") — NOT a numeric id. */
     private String responsibleContractorId;
 }

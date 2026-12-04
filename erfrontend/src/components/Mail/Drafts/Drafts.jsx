@@ -511,42 +511,16 @@ const handleToggleStar = async (draft, event) => {
 
 		starred = Boolean(starred);
 
-		console.log("========================================");
-		console.log("⭐ FINAL STAR VALUE");
-		console.log("MAIL ID:", mailId);
-		console.log("STARRED:", starred);
-		console.log("TYPE:", typeof starred);
-		console.log("========================================");
-
-		// =====================================================
 		// UPDATE FRONTEND STATE
 		// =====================================================
 
 		setDrafts((previous) => {
-			console.log(
-				"========================================"
-			);
-			console.log(
-				"🔄 UPDATING DRAFT STATE"
-			);
-
-			console.log(
-				"OLD DRAFTS:",
-				previous
-			);
+		
 
 			const updated = previous.map(
 				(item) => {
 					const itemId =
 						getMailId(item);
-
-					console.log(
-						"CHECKING ITEM:",
-						itemId,
-						"TARGET:",
-						mailId
-					);
-
 					if (
 						String(itemId) !==
 						String(mailId)
@@ -554,20 +528,7 @@ const handleToggleStar = async (draft, event) => {
 						return item;
 					}
 
-					console.log(
-						"✅ MATCHED DRAFT"
-					);
-
-					console.log(
-						"OLD STARRED:",
-						item.starred
-					);
-
-					console.log(
-						"NEW STARRED:",
-						starred
-					);
-
+				
 					return {
 						...item,
 						starred: starred,
@@ -575,14 +536,6 @@ const handleToggleStar = async (draft, event) => {
 				}
 			);
 
-			console.log(
-				"UPDATED DRAFTS:",
-				updated
-			);
-
-			console.log(
-				"========================================"
-			);
 
 			return updated;
 		});

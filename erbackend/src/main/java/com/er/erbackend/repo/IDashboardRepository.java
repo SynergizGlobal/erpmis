@@ -15,6 +15,6 @@ public interface IDashboardRepository {
 
 	 List<DashboardMenuDTO> getDashboardLink(String levelType, String menuName);
 	 
-	 List<Project> getDailyProgressReport(String date,String projectId);
+	 List<Project> getDailyProgressReport(String fromDate, String toDate, String projectId);
 
 }

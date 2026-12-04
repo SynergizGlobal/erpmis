@@ -1999,12 +1999,12 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 
 	        String insertQry =
 	                "INSERT INTO utility_shifting " +
-	                "(utility_shifting_id, project_id_fk, execution_agency_fk, hod_user_id_fk, utility_type_fk, utility_description, " +
+	                "(utility_shifting_id, project_id_fk, execution_agency_fk, hod_user_id_fk, utility_type_fk,  utility_category_fk,utility_description, " +
 	                "location_name, custodian, identification, reference_number, chainage, executed_by, impacted_contract_id_fk, requirement_stage_fk, " +
 	                "impacted_element, affected_structures, planned_completion_date, scope, completed, unit_fk, start_date, shifting_status_fk, " +
 	                "shifting_completion_date, remarks, created_by, created_date, latitude, longitude) " +
 	                "VALUES (" +
-	                ":utility_shifting_id, :project_id_fk, :execution_agency_fk, :hod_user_id_fk, :utility_type_fk, :utility_description, " +
+	                ":utility_shifting_id, :project_id_fk, :execution_agency_fk, :hod_user_id_fk, :utility_type_fk, :utility_category_fk,:utility_description, " +
 	                ":location_name, :custodian, CAST(NULLIF(:identification,'') AS DATE), :reference_number, :chainage, :executed_by, :impacted_contract_id_fk, :requirement_stage_fk, " +
 	                ":impacted_element, :affected_structures, " +
 	                "CAST(NULLIF(:planned_completion_date,'') AS DATE), " +
@@ -2015,7 +2015,7 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	                ":remarks, :created_by_user_id_fk, CURRENT_TIMESTAMP, :latitude, :longitude)";
 
 	        String updatetQry = "UPDATE utility_shifting SET project_id_fk = :project_id_fk, execution_agency_fk = :execution_agency_fk, "
-	                + "hod_user_id_fk = :hod_user_id_fk, utility_type_fk = :utility_type_fk, utility_description = :utility_description, location_name = :location_name, "
+	                + "hod_user_id_fk = :hod_user_id_fk, utility_type_fk = :utility_type_fk, utility_category_fk = :utility_category_fk, utility_description = :utility_description, location_name = :location_name, "
 	                + "custodian = :custodian, identification = CAST(NULLIF(:identification,'') AS DATE), reference_number = :reference_number, chainage = :chainage, executed_by = :executed_by, "
 	                + "impacted_contract_id_fk = :impacted_contract_id_fk, requirement_stage_fk = :requirement_stage_fk, impacted_element = :impacted_element, "
 	                + "affected_structures = :affected_structures, planned_completion_date = CAST(NULLIF(:planned_completion_date,'') AS DATE), scope = :scope, completed = :completed, "
@@ -2108,6 +2108,8 @@ public class UtilityShiftingRepo implements IUtilityShiftingRepo {
 	            paramSource.addValue("execution_agency_fk", obj.getExecution_agency_fk());
 	            paramSource.addValue("hod_user_id_fk", obj.getHod_user_id_fk());
 	            paramSource.addValue("utility_type_fk", obj.getUtility_type_fk());
+	            paramSource.addValue("utility_category_fk",
+	                    StringUtils.hasText(obj.getUtility_category_fk()) ? obj.getUtility_category_fk() : null);
 	            paramSource.addValue("utility_description", obj.getUtility_description());
 	            paramSource.addValue("location_name", obj.getLocation_name());
 	            paramSource.addValue("custodian", obj.getCustodian());

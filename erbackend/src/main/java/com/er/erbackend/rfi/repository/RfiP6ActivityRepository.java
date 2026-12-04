@@ -98,5 +98,13 @@ public interface RfiP6ActivityRepository extends JpaRepository<P6Activity, Integ
 				LIMIT 1;
 		    """, nativeQuery = true)
 		Optional<String> getTaskCodeforSelectedDetails(@Param("dto") TaskCodeRequestDto dto);
+	
+	
+	@Query(value = "SELECT p.p6_activity_id, p.p6_activity_name, p.component, p.component_id " +
+	        "FROM p6_activities p " +
+	        "WHERE p.p6_activity_id IN (:activityIds)",
+	        nativeQuery = true)
+	List<Object[]> findQualityTestActivityDetails(
+	        @Param("activityIds") List<Long> activityIds);
 
 }

@@ -46,17 +46,6 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
 	private final JdbcTemplate jdbcTemplate;
 	private final com.er.erbackend.repo.TestObligationStageRepository stageRepo;
 
-    /**
-     * Resolves "the Engineer" for a contract — the contract's dy_hod_user_id_fk
-     * (Deputy HOD) — confirmed against real data (contract P01EN02 ->
-     * dy_hod_user_id_fk = "PMIS_DA_001", which matches the real recipient of
-     * NCR "Engineer" emails). Queried directly via JdbcTemplate rather than
-     * through the app's existing JDBC-based ContractRepository (which is a
-     * hand-written class implementing IContractRepo, not a Spring Data
-     * repository, and returns a heavier Contract DTO than needed here).
-     * Returns null (notification silently skipped) if the contract or its
-     * dy_hod_user_id_fk isn't found.
-     */
     private String resolveEngineerEmailForContract(String contractId) {
         if (contractId == null || contractId.isBlank()) return null;
         try {
@@ -69,21 +58,7 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
         }
     }
 
-    /**
-     * Resolves "the Contractor" for a contract — contract.contractor_id_fk
-     * points at the CONTRACTOR MASTER (organization), not a PMIS user login
-     * directly. This mirrors the exact join your own ContractRepository
-     * already uses in findContractsByUserId (contractor_id_fk -> contractor
-     * table -> contractor_name matched against user.user_name), since that
-     * is the only existing, working link from a contract to a Contractor
-     * user account in this codebase.
-     *
-     * CAVEAT: this match is on contractor_name = user_name (text match, not
-     * an FK), same as the app's existing query — if that ever returns no
-     * rows or the wrong user for a given contract, this notification is the
-     * symptom, not the root cause; the underlying join is inherited as-is
-     * from ContractRepository.findContractsByUserId.
-     */
+
     private String resolveContractorEmailForContract(String contractId) {
         if (contractId == null || contractId.isBlank()) return null;
         List<String> emails = jdbcTemplate.query(
@@ -95,15 +70,7 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
         return emails.isEmpty() ? null : emails.get(0);
     }
 
-    /**
-     * Resolves a business user code (e.g. "PMIS_CO_001") to their email
-     * address via the real IUserService.findById(userId). Returns null
-     * (notification silently skipped) if the user isn't found or has no
-     * email on file, rather than throwing and breaking the calling action.
-     *
-     * NOTE: assumes the User entity's email accessor is getEmail() — if
-     * that's not the real getter name, this is a one-line fix.
-     */
+
     private String resolveEmail(String userCode) {
         if (userCode == null || userCode.isBlank()) return null;
         return userService.findById(userCode)
@@ -114,8 +81,24 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
     @Override
     public PagedResponse<TestObligationDTO> search(String projectId, Long sectionId, String contractId, String materialCode,
                                                      String testStatus, String searchText,
-                                                     LocalDate dateFrom, LocalDate dateTo, Pageable pageable) {
-        Specification<TestObligation> spec = Specification.where(TestObligationSpecifications.projectId(projectId))
+                                                     LocalDate dateFrom, LocalDate dateTo,
+                                                     java.util.Set<String> allowedContractIds, Pageable pageable) {
+        // Contract-level access: no visible contracts -> no rows.
+        if (allowedContractIds == null || allowedContractIds.isEmpty()) {
+            return PagedResponse.<TestObligationDTO>builder()
+                    .data(List.of())
+                    .currentPage(pageable.getPageNumber())
+                    .pageSize(pageable.getPageSize())
+                    .totalRecords(0L)
+                    .totalPages(0)
+                    .build();
+        }
+
+        Specification<TestObligation> accessSpec =
+                (root, query, cb) -> root.get("contractId").in(allowedContractIds);
+
+        Specification<TestObligation> spec = Specification.where(accessSpec)
+                .and(TestObligationSpecifications.projectId(projectId))
                 .and(TestObligationSpecifications.sectionId(sectionId))
                 .and(TestObligationSpecifications.contractId(contractId))
                 .and(TestObligationSpecifications.materialCode(materialCode))
@@ -212,8 +195,7 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
                         .build())
                 .collect(Collectors.toList());
 
-        // Engineer's uploaded document from Raise NCR (if any) — lives on the
-        // linked NcrObservation's attachments, not on this TestObligation.
+
         List<TestObligationDetailDTO.AttachmentDTO> engineerReviewAttachments = o.getNcrObservationId() != null
                 ? ncrAttachmentrepo.findByNcrObservationId(o.getNcrObservationId()).stream()
                         .map(a -> TestObligationDetailDTO.AttachmentDTO.builder()
@@ -272,12 +254,7 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
                 .build();
     }
 
-    /**
-     * Contractor enters one stage (1 / 7 / 28 day) of a Cube Compressive Strength record.
-     * The record becomes SUBMITTED for the Engineer only once every stage has a result;
-     * until then it stays PENDING with the contractor. Its test date is the last stage's
-     * test date, so the summary report counts it in the period the 28-day result was tested.
-     */
+
     @Override
     @Transactional
     public TestObligationDetailDTO saveStage(Long obligationId, Long stageId, StageResultRequest request) {
@@ -582,17 +559,6 @@ public class QualityTestRegisterServiceImpl implements QualityTestRegisterServic
             throw new IllegalArgumentException("Attachment does not belong to this test obligation.");
         }
 
-        // Per-attachment check, not per-obligation: an attachment uploaded
-        // BEFORE the engineer's last review action is locked history (e.g.
-        // from before a "Return for Correction"); one uploaded AFTER that
-        // review — i.e. during the current correction attempt — is still
-        // freely deletable until the next submit. If the obligation has
-        // never been reviewed at all (reviewDate is null), everything
-        // uploaded so far is fair game.
-        //
-        // ASSUMPTION: TestObligationAttachment has an uploadedAt timestamp
-        // (the column was confirmed renamed to uploaded_at earlier this
-        // session) — if the real getter name differs, this is a one-line fix.
         if (obligation.getReviewDate() != null && attachment.getUploadedAt() != null
                 && !attachment.getUploadedAt().isAfter(obligation.getReviewDate().atStartOfDay())) {
             throw new IllegalArgumentException(

@@ -7,7 +7,6 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** Evidence attached to an NCR/Observation — issue evidence or corrective-action evidence, image/video/pdf/excel/word. */
 @Entity
 @Table(name = "ncr_attachment")
 @Getter

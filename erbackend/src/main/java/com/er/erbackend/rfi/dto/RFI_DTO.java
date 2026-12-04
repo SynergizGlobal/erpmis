@@ -50,6 +50,8 @@ public class RFI_DTO {
 	
 	private String structureId;   
 	
+	private String structureName;
+	
 	private String item;
 	private List<String> materialIds;
 	private String batchNo;
@@ -68,6 +70,7 @@ public class RFI_DTO {
 	private String measurementValue;
 	private String assignedPersonUserId;
 	
+	private String createdByUserName;
 	private String createdByUserId;
 
 
@@ -103,6 +106,12 @@ public class RFI_DTO {
 	    private String activity;
 
 	    private String activityName;
+	    
+	    private String component;
+	    
+	    private String element;
+	    
+	    private String description; 
 
 	    private String measurementType;
 	    private String units;

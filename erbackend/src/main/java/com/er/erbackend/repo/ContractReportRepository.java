@@ -382,64 +382,71 @@ public class ContractReportRepository implements IContractReportRepository {
 
 	@Override
 	public List<Contract> getContractListInContractReport(Contract obj) throws Exception {
+
 		List<Contract> objsList = null;
+
 		try {
-			String qry = "select contract_id,contract_name,contract_short_name " + "from contract c "
-					+ "left join \"user\" u ON hod_user_id_fk = user_id "
-					+ "where contract_id IS NOT NULL and contract_id <> ''";
+			String qry = "select c.contract_id, c.contract_name, c.contract_short_name " + "from contract c "
+					+ "left join \"user\" u ON c.hod_user_id_fk = u.user_id " + "where c.contract_id IS NOT NULL "
+					+ "and c.contract_id <> '' ";
 
-			int arrSize = 0;
+			List<Object> pValues = new ArrayList<>();
 
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getHod_designations())) {
-				qry = qry + " and u.designation in (?";
-				int length = obj.getHod_designations().length;
-				if (length > 1) {
-					for (int i = 0; i < (length - 1); i++) {
-						qry = qry + ",?";
-						arrSize++;
+			// Project filter
+			if (obj != null && obj.getProject_id_fk() != null && !obj.getProject_id_fk().trim().isEmpty()) {
+
+				qry += " and c.project_id_fk = ? ";
+				pValues.add(obj.getProject_id_fk());
+			}
+
+			// HOD designation filter
+			if (obj != null && obj.getHod_designations() != null && obj.getHod_designations().length > 0) {
+
+				String[] hodDesignations = obj.getHod_designations();
+
+				qry += " and u.designation in (";
+
+				for (int i = 0; i < hodDesignations.length; i++) {
+					if (i > 0) {
+						qry += ",";
 					}
+					qry += "?";
+					pValues.add(hodDesignations[i]);
 				}
 
-				qry = qry + " ) ";
-				arrSize++;
+				qry += ") ";
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContractor_id_fk())) {
-				qry = qry + " and c.contractor_id_fk = ?";
-				arrSize++;
-			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_status_fk())) {
-				qry = qry + " and c.contract_status_fk = ?";
-				arrSize++;
-			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id())) {
-				qry = qry + " and c.contract_id = ?";
-				arrSize++;
-			}
-			qry = qry + " group by contract_id,contract_name,contract_short_name order by contract_id ";
 
-			Object[] pValues = new Object[arrSize];
-			int i = 0;
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getHod_designations())) {
-				int length = obj.getHod_designations().length;
-				if (length >= 1) {
-					for (int j = 0; j <= (length - 1); j++) {
-						pValues[i++] = obj.getHod_designations()[j];
-					}
-				}
+			// Contractor filter
+			if (obj != null && obj.getContractor_id_fk() != null && !obj.getContractor_id_fk().trim().isEmpty()) {
+
+				qry += " and c.contractor_id_fk = ? ";
+				pValues.add(obj.getContractor_id_fk());
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContractor_id_fk())) {
-				pValues[i++] = obj.getContractor_id_fk();
+
+			// Contract status filter
+			if (obj != null && obj.getContract_status_fk() != null && !obj.getContract_status_fk().trim().isEmpty()) {
+
+				qry += " and c.contract_status_fk = ? ";
+				pValues.add(obj.getContract_status_fk());
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_status_fk())) {
-				pValues[i++] = obj.getContract_status_fk();
+
+			// Contract ID filter
+			if (obj != null && obj.getContract_id() != null && !obj.getContract_id().trim().isEmpty()) {
+
+				qry += " and c.contract_id = ? ";
+				pValues.add(obj.getContract_id());
 			}
-			if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id())) {
-				pValues[i++] = obj.getContract_id();
-			}
-			objsList = jdbcTemplate.query(qry, pValues, new BeanPropertyRowMapper<Contract>(Contract.class));
+
+			qry += " group by c.contract_id, c.contract_name, c.contract_short_name ";
+			qry += " order by c.contract_id ";
+
+			objsList = jdbcTemplate.query(qry, pValues.toArray(), new BeanPropertyRowMapper<Contract>(Contract.class));
+
 		} catch (Exception e) {
-			throw new Exception(e);
+			throw new Exception("Error fetching contracts for Contract Report", e);
 		}
+
 		return objsList;
 	}
 
@@ -2905,44 +2912,24 @@ public class ContractReportRepository implements IContractReportRepository {
 					+ "      AND revision_no ~ '^R[0-9]+$' "
 					+ "      AND revision_planned_date_of_completion IS NOT NULL " + "  ) " + "  LIMIT 1 " + " ), "
 					+ " c.planned_date_of_completion " + ") " + "ELSE c.doc " + "END, "
-					+ "'DD-MM-YYYY') AS original_completion_date, " 
-					+"TO_CHAR( "
-					+ "CASE "
+					+ "'DD-MM-YYYY') AS original_completion_date, " + "TO_CHAR( " + "CASE "
 					+ "WHEN c.contract_status_fk='Completed' THEN c.actual_completion_date "
-					+ "WHEN c.contract_status_fk='Not Awarded' THEN NULL "
-					+ "ELSE ( "
-					+ " SELECT revised_doc "
-					+ " FROM contract_revision "
-					+ " WHERE contract_id_fk=c.contract_id "
-					+ " AND revision_number=( "
+					+ "WHEN c.contract_status_fk='Not Awarded' THEN NULL " + "ELSE ( " + " SELECT revised_doc "
+					+ " FROM contract_revision " + " WHERE contract_id_fk=c.contract_id " + " AND revision_number=( "
 					+ "     SELECT 'R'||MAX(CAST(SUBSTRING(revision_number FROM 2) AS INTEGER)) "
-					+ "     FROM contract_revision "
-					+ "     WHERE contract_id_fk=c.contract_id "
-					+ "     AND revision_number ~ '^R[0-9]+$' "
-					+ "     AND revised_doc IS NOT NULL "
-					+ " ) "
-					+ " LIMIT 1 "
-					+ ") "
-					+ "END,'DD-MM-YYYY') AS Revised_date_of_completion, "
+					+ "     FROM contract_revision " + "     WHERE contract_id_fk=c.contract_id "
+					+ "     AND revision_number ~ '^R[0-9]+$' " + "     AND revised_doc IS NOT NULL " + " ) "
+					+ " LIMIT 1 " + ") " + "END,'DD-MM-YYYY') AS Revised_date_of_completion, "
 					+ " COALESCE( (    SELECT ROUND(CAST(SUM(contract_per) AS NUMERIC),2)"
 					+ "FROM activities_scurve ac    WHERE ac.contract_id = c.contract_id   AND category='Actual'"
-					+ "),0 ) * 100 AS percent_progress,"
-					+ "COALESCE( "
-					+ " (SELECT CAST(NULLIF(revision_estimated_cost,'') AS NUMERIC) "
-					+ "  FROM contract_revisions "
-					+ "  WHERE contract_id_fk=c.contract_id "
-					+ "  AND revision_no=("
+					+ "),0 ) * 100 AS percent_progress," + "COALESCE( "
+					+ " (SELECT CAST(NULLIF(revision_estimated_cost,'') AS NUMERIC) " + "  FROM contract_revisions "
+					+ "  WHERE contract_id_fk=c.contract_id " + "  AND revision_no=("
 					+ "      SELECT 'R'||MAX(CAST(SUBSTRING(revision_no FROM 2) AS INTEGER)) "
-					+ "      FROM contract_revisions "
-					+ "      WHERE contract_id_fk=c.contract_id "
-					+ "      AND revision_no ~ '^R[0-9]+$' "
-					+ "      AND revision_estimated_cost IS NOT NULL "
-					+ "  ) "
-					+ "  LIMIT 1 "
-					+ " ), "
-					+ " c.estimated_cost * c.estimated_cost_units "
-					+ ") AS estimated_cost, "+ "CASE "
-					+ "WHEN c.contract_status_fk='Not Awarded' THEN NULL "
+					+ "      FROM contract_revisions " + "      WHERE contract_id_fk=c.contract_id "
+					+ "      AND revision_no ~ '^R[0-9]+$' " + "      AND revision_estimated_cost IS NOT NULL " + "  ) "
+					+ "  LIMIT 1 " + " ), " + " c.estimated_cost * c.estimated_cost_units " + ") AS estimated_cost, "
+					+ "CASE " + "WHEN c.contract_status_fk='Not Awarded' THEN NULL "
 					+ "WHEN c.contract_status_fk='In Progress' THEN (" + "SELECT revised_amount * revised_amount_units "
 					+ "FROM contract_revision " + "WHERE contract_id_fk=c.contract_id " + "AND revision_number=("
 					+ "SELECT 'R' || MAX(CAST(SUBSTRING(revision_number FROM 2) AS INTEGER)) "
@@ -2950,9 +2937,9 @@ public class ContractReportRepository implements IContractReportRepository {
 					+ "AND revision_number ~ '^R[0-9]+$' " + "AND revised_amount IS NOT NULL" + ") " + "LIMIT 1" + ") "
 					+ "ELSE (c.completed_cost * c.completed_cost_units) " + "END AS revised_cost, " + "(SELECT "
 					+ "CASE " + "WHEN c.contract_status_fk = 'Not Awarded' THEN NULL "
-					+ "ELSE SUM(e.gross_work_done * CAST(NULLIF(e.gross_work_done_units,'') AS NUMERIC)) " + "END " + "FROM expenditure e "
-					+ "WHERE e.contract_id_fk = c.contract_id" + ") AS expenditure, " + "(SELECT " + "CASE "
-					+ "WHEN c.contract_status_fk='Completed' THEN MAX(b.release_date) "
+					+ "ELSE SUM(e.gross_work_done * CAST(NULLIF(e.gross_work_done_units,'') AS NUMERIC)) " + "END "
+					+ "FROM expenditure e " + "WHERE e.contract_id_fk = c.contract_id" + ") AS expenditure, "
+					+ "(SELECT " + "CASE " + "WHEN c.contract_status_fk='Completed' THEN MAX(b.release_date) "
 					+ "WHEN c.contract_status_fk='Not Awarded' THEN NULL " + "ELSE MIN(b.valid_upto) " + "END "
 					+ "FROM bank_guarantee b " + "WHERE b.contract_id_fk=c.contract_id" + ") AS bg_valid_upto, "
 					+ "(SELECT " + "CASE " + "WHEN c.contract_status_fk='Not Awarded' THEN NULL "

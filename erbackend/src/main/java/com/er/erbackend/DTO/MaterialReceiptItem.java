@@ -5,11 +5,7 @@ import lombok.*;
 
 import java.math.BigDecimal;
 
-/**
- * A single material line item within a Material Receipt.
- * Batch/Lot No. is captured here so downstream quality tests can be linked
- * to the exact received material.
- */
+
 @Entity
 @Table(name = "material_receipt_item")
 @Getter
@@ -48,7 +44,6 @@ public class MaterialReceiptItem {
     @Column(name = "source", length = 120)
     private String source;
 
-    /** Accept / Partially Accept / Reject / Return for Correction, per item */
     @Column(name = "item_status", length = 30)
     private String itemStatus;
 

@@ -8,6 +8,5 @@ import lombok.Data;
 public class StructureFilterDto {
 
     private Integer structureId;
-
     private String structure;
 }

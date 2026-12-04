@@ -1,11 +1,13 @@
 package com.er.erbackend.controller;
 
 import java.io.FileNotFoundException;
-
 import java.io.IOException;
 import java.io.Writer;
-import java.text.SimpleDateFormat;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.text.DateFormat;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
@@ -15,18 +17,6 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.apache.log4j.Logger;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.ResponseEntity;
-import org.springframework.util.StringUtils;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -41,6 +31,24 @@ import org.apache.poi.xssf.usermodel.XSSFColor;
 import org.apache.poi.xssf.usermodel.XSSFRow;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
 import com.er.erbackend.DTO.Contract;
 import com.er.erbackend.DTO.FileFormatModel;
 import com.er.erbackend.DTO.LandAcquisition;
@@ -49,12 +57,15 @@ import com.er.erbackend.DTO.RandRMain;
 import com.er.erbackend.DTO.RfiPermissionDTO;
 import com.er.erbackend.DTO.Risk;
 import com.er.erbackend.DTO.Structure;
+import com.er.erbackend.DTO.StructureContractsDTO;
+import com.er.erbackend.DTO.StructureFilterDTO;
+import com.er.erbackend.DTO.StructureTypesDTO;
+import com.er.erbackend.DTO.StructuresDTO;
 import com.er.erbackend.DTO.User;
 import com.er.erbackend.DTO.UtilityShifting;
 import com.er.erbackend.common.CommonConstants2;
 import com.er.erbackend.common.FileUploads;
 import com.er.erbackend.dms.dto.UserSearchDto;
-import com.er.erbackend.reference.model.TrainingType;
 import com.er.erbackend.service.IUserService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -251,10 +262,7 @@ public class UserController {
 		//ModelAndView model = new ModelAndView();
 		Map<String,List<Structure>> map = new HashMap<>();
 		try {
-			//model.setViewName(PageConstants2.addEditUser);
-			
-			//model.addObject("action", "add");
-			
+	
 			List<Structure> structuresList = userService.getStructuresList(obj);
 			map.put("structuresList", structuresList);
 			
@@ -266,13 +274,10 @@ public class UserController {
 	
 	@PostMapping(value="/ajax/form/add-user-form/getRiskList")
 	public Map<String,List<Risk>> addUserForm3(HttpSession session, @RequestBody User obj) {
-		//ModelAndView model = new ModelAndView();
+
 		Map<String,List<Risk>> map = new HashMap<>();
 		try {
-			//model.setViewName(PageConstants2.addEditUser);
-			
-			//model.addObject("action", "add");
-			
+		
 			List<Risk> riskList = userService.getRiskList(obj);
 			map.put("riskList", riskList);
 			
@@ -287,11 +292,9 @@ public class UserController {
 		//ModelAndView model = new ModelAndView();
 		Map<String,List<LandAcquisition>> map = new HashMap<>();
 		try {
-			//model.setViewName(PageConstants2.addEditUser);
+	
 			
-			//model.addObject("action", "add");
-			
-			List<LandAcquisition> landList = userService.getLandList(obj);
+			List<LandAcquisition> landList = userService.getLandListFromProject(obj);
 			map.put("landList", landList);
 			
 		} catch (Exception e) {
@@ -302,14 +305,11 @@ public class UserController {
 	
 	@PostMapping(value="/ajax/form/add-user-form/getUtilityList")
 	public Map<String,List<UtilityShifting>> addUserForm5(HttpSession session, @RequestBody User obj) {
-		//ModelAndView model = new ModelAndView();
+
 		Map<String,List<UtilityShifting>> map = new HashMap<>();
 		try {
-			//model.setViewName(PageConstants2.addEditUser);
 			
-			//model.addObject("action", "add");
-			
-			List<UtilityShifting> utilityList = userService.getUtilityList(obj);
+			List<UtilityShifting> utilityList = userService.getUtilityListFromProject(obj);
 			map.put("utilityList", utilityList);
 			
 		} catch (Exception e) {
@@ -320,12 +320,9 @@ public class UserController {
 	
 	@PostMapping(value="/ajax/form/add-user-form/getRRList")
 	public Map<String,List<RandRMain>> addUserForm6(HttpSession session, @RequestBody User obj) {
-		//ModelAndView model = new ModelAndView();
+		
 		Map<String,List<RandRMain>> map = new HashMap<>();
 		try {
-			//model.setViewName(PageConstants2.addEditUser);
-			
-			//model.addObject("action", "add");
 			
 			List<RandRMain> rrList = userService.getRRList(obj);
 			map.put("rrList", rrList);
@@ -336,54 +333,60 @@ public class UserController {
 		return map;
 	}
 	
-	@PostMapping(value="/add-user")
-	public ResponseEntity<?> addUser(@ModelAttribute User obj,HttpSession session,
+	@PostMapping(value = "/add-user")
+	public ResponseEntity<?> addUser(
+	        @ModelAttribute User obj,
+	        HttpSession session,
 	        @RequestParam(value = "rfi_type", required = false) String[] rfiTypes,
 	        @RequestParam(value = "rfi_create", required = false) String[] rfiCreate,
 	        @RequestParam(value = "rfi_inspect", required = false) String[] rfiInspect,
 	        @RequestParam(value = "rfi_verify", required = false) String[] rfiVerify,
-	        @RequestParam(value = "rfi_validate_type", required = false)
-	        String[] rfiValidateType,
+	        @RequestParam(value = "rfi_validate_type", required = false) String[] rfiValidateType,
 	        @RequestParam(value = "rfi_validate", required = false) String[] rfiValidate,
 	        @RequestParam(value = "rfi_view", required = false) String[] rfiView,
 	        @RequestParam(value = "rfi_contract_scope", required = false) String[] rfiContractScope) {
-		//ModelAndView model = new ModelAndView();
-		String attributeMsg = null;
-		String attributeKey = null;
-		String user_Id = null;
-		String userName = null;
-		
-		try {
-			//model.setViewName("redirect:/users");
-			com.er.erbackend.entity.User uObj = (com.er.erbackend.entity.User) session.getAttribute("user");
-			user_Id = uObj.getUserId();
-			userName = uObj.getUserName();
 
-			
-			String fileDirectory = CommonConstants2.USER_IMAGE_SAVING_PATH ;
-			MultipartFile file = obj.getFileName();
-			if (null != file && !file.isEmpty()){
-				String fileName = file.getOriginalFilename();
-				obj.setUser_image(fileName);
-			}
-			String userId = userService.addUser(obj);
-			
+	    String attributeMsg = null;
+	    String attributeKey = null;
+	    String user_Id = null;
+	    String userName = null;
+	    String userId = null;
+
+	    try {
+	        com.er.erbackend.entity.User uObj =
+	                (com.er.erbackend.entity.User) session.getAttribute("user");
+
+	        user_Id = uObj.getUserId();
+	        userName = uObj.getUserName();
+
+	        String fileDirectory = CommonConstants2.USER_IMAGE_SAVING_PATH;
+	        MultipartFile file = obj.getFileName();
+
+	        // Set image filename before saving user details
+	        if (file != null && !file.isEmpty()) {
+	            String fileName = file.getOriginalFilename();
+	            obj.setUser_image(fileName);
+	        }
+
+	        // Add user
+	        userId = userService.addUser(obj);
+
 	        if (!StringUtils.isEmpty(userId)) {
 
 	            // Save RFI Permissions
-	        	userService.saveRfiPermissions(
-	        	        userId,
-	        	        rfiTypes,
-	        	        rfiCreate,
-	        	        rfiInspect,
-	        	        rfiVerify,
-	        	        rfiValidate,
-	        	        rfiValidateType,
-	        	        rfiView,
-	        	        rfiContractScope
-	        	);
+	            userService.saveRfiPermissions(
+	                    userId,
+	                    rfiTypes,
+	                    rfiCreate,
+	                    rfiInspect,
+	                    rfiVerify,
+	                    rfiValidate,
+	                    rfiValidateType,
+	                    rfiView,
+	                    rfiContractScope
+	            );
 
-	            // Save Image
+	            // Save Image only once
 	            if (file != null && !file.isEmpty()) {
 	                String fileName = file.getOriginalFilename();
 	                FileUploads.singleFileSaving(file, fileDirectory, fileName);
@@ -395,28 +398,32 @@ public class UserController {
 	        } else {
 	            attributeKey = "error";
 	            attributeMsg = "Adding user failed. Try again.";
-	        }			
-			
-			if(!StringUtils.isEmpty(userId)) {
-				if (null != file && !file.isEmpty()){
-					String fileName = file.getOriginalFilename();
-					FileUploads.singleFileSaving(file, fileDirectory, fileName);
-				}
-				attributeKey = "success";
-				attributeMsg = "User added successfully";
-			}else {
-				attributeKey = "error";
-				attributeMsg = "Adding user is failed. Try again.";
-				//attributes.addFlashAttribute("", "");
-			}
-		} catch (Exception e) {
-			e.printStackTrace();
-			//attributes.addFlashAttribute("error", commonError);
-			attributeKey = "error";
-			attributeMsg = commonError;
-			logger.error("addUser : " + e.getMessage());
-		}
-		return ResponseEntity.ok(Map.of(attributeKey, attributeMsg));
+	        }
+
+	    } catch (Exception e) {
+	        e.printStackTrace();
+
+	        attributeKey = "error";
+	        attributeMsg = commonError;
+
+	        logger.error("addUser : " + e.getMessage());
+	    }
+
+	    // Include assigned user ID in successful response
+	    if ("success".equals(attributeKey)) {
+	        return ResponseEntity.ok(
+	                Map.of(
+	                        "success", attributeMsg,
+	                        "userId", userId
+	                )
+	        );
+	    }
+
+	    return ResponseEntity.ok(
+	            Map.of(
+	                    "error", attributeMsg != null ? attributeMsg : commonError
+	            )
+	    );
 	}
 	
 	@RequestMapping(value="/ajax/form/get-user/getUser")
@@ -895,4 +902,124 @@ public class UserController {
 		
 		return count;
 	}
+	
+	
+	@PostMapping("/ajax/form/add-user-form/get-structure-contracts")
+	public ResponseEntity<?> getStructurePermissionContracts() {
+
+	    try {
+
+	        List<StructureContractsDTO> contracts =
+	                userService.getStructurePermissionContracts();
+
+	        return ResponseEntity.ok(contracts);
+
+	    } catch (Exception e) {
+
+	        logger.error("Error fetching structure permission contracts", e);
+
+	        return ResponseEntity.internalServerError()
+	                .body("Unable to fetch contracts");
+	    }
+	}
+	
+	
+	@PostMapping("/ajax/form/add-user-form/get-structure-structuretypes")
+	public ResponseEntity<?> getStructureTypesByContractId(
+	        @RequestBody StructureFilterDTO filterDTO) {
+
+	    try {
+
+	        if (filterDTO.getContractId() == null
+	                || filterDTO.getContractId().trim().isEmpty()) {
+
+	            return ResponseEntity.badRequest()
+	                    .body("Contract ID is required");
+	        }
+
+	        List<StructureTypesDTO> structureTypes =
+	                userService.getStructureTypesByContractId(
+	                        filterDTO.getContractId());
+
+	        return ResponseEntity.ok(structureTypes);
+
+	    } catch (Exception e) {
+
+	        logger.error("Error fetching structure types", e);
+
+	        return ResponseEntity.internalServerError()
+	                .body("Unable to fetch structure types");
+	    }
+	}
+	
+	
+	@PostMapping("/ajax/form/add-user-form/getStructure")
+	public ResponseEntity<?> getStructuresByContractAndType(
+	        @RequestBody StructureFilterDTO filterDTO) {
+
+	    try {
+	        if (filterDTO.getContractId() == null ||
+	                filterDTO.getContractId().trim().isEmpty()) {
+	            return ResponseEntity.badRequest()
+	                    .body("Contract ID is required");
+	        }
+
+	        if (filterDTO.getStructureTypeFks() == null ||
+	                filterDTO.getStructureTypeFks().isEmpty()) {
+	            return ResponseEntity.badRequest()
+	                    .body("At least one structure type is required");
+	        }
+
+	        List<StructuresDTO> structures =
+	                userService.getStructuresByContractAndType(filterDTO);
+
+	        return ResponseEntity.ok(structures);
+
+	    } catch (Exception e) {
+	        logger.error("Error fetching structures", e);
+	        return ResponseEntity.internalServerError()
+	                .body("Unable to fetch structures");
+	    }
+	}
+	
+	@GetMapping("/previewFiles/user-image")
+	public ResponseEntity<Resource> previewUserImage(
+	        @RequestParam String fileName) throws IOException {
+
+	    if (fileName == null || fileName.trim().isEmpty()) {
+	        return ResponseEntity.badRequest().build();
+	    }
+
+	    Path baseDir = Paths.get(CommonConstants2.USER_IMAGE_SAVING_PATH)
+	            .toAbsolutePath()
+	            .normalize();
+
+	    // Resolve only the filename inside USER_IMAGES directory
+	    Path filePath = baseDir.resolve(fileName).normalize();
+
+	    // Prevent directory traversal
+	    if (!filePath.startsWith(baseDir)) {
+	        return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+	    }
+
+	    if (!Files.exists(filePath) || !Files.isRegularFile(filePath)
+	            || !Files.isReadable(filePath)) {
+	        return ResponseEntity.notFound().build();
+	    }
+
+	    Resource resource = new UrlResource(filePath.toUri());
+
+	    String contentType = Files.probeContentType(filePath);
+
+	    if (contentType == null) {
+	        contentType = "application/octet-stream";
+	    }
+
+	    return ResponseEntity.ok()
+	            .contentType(MediaType.parseMediaType(contentType))
+	            .header(HttpHeaders.CONTENT_DISPOSITION,
+	                    "inline; filename=\"" + filePath.getFileName() + "\"")
+	            .body(resource);
+	}
+	
 }

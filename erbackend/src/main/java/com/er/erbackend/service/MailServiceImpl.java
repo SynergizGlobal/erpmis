@@ -1,5 +1,6 @@
 package com.er.erbackend.service;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,8 +50,10 @@ import com.er.erbackend.DTO.MailDetailsDTO;
 import com.er.erbackend.DTO.MailLinkedDocumentDTO;
 import com.er.erbackend.DTO.MailPriority;
 import com.er.erbackend.DTO.MailRecipientDTO;
+import com.er.erbackend.DTO.MailRecipientInfoDTO;
 import com.er.erbackend.DTO.MailRepositoryDocumentDTO;
 import com.er.erbackend.DTO.MailStatus;
+import com.er.erbackend.DTO.MailThreadMessageDTO;
 import com.er.erbackend.DTO.RecipientType;
 import com.er.erbackend.DTO.SendMailRequest;
 import com.er.erbackend.DTO.SentMailDTO;
@@ -65,6 +68,8 @@ import com.er.erbackend.entity.MailRecipient;
 import com.er.erbackend.entity.MailRepositoryDocument;
 import com.er.erbackend.entity.MailTag;
 import com.er.erbackend.entity.MailTagMapping;
+import com.er.erbackend.entity.MailThreadMessage;
+import com.er.erbackend.entity.MailThreadRecipient;
 import com.er.erbackend.entity.User;
 import com.er.erbackend.repo.ContractRepository;
 import com.er.erbackend.repo.ContractorRepository;
@@ -79,6 +84,8 @@ import com.er.erbackend.repo.MailRepository;
 import com.er.erbackend.repo.MailRepositoryDocumentRepository;
 import com.er.erbackend.repo.MailTagMappingRepository;
 import com.er.erbackend.repo.MailTagRepository;
+import com.er.erbackend.repo.MailThreadMessageRepository;
+import com.er.erbackend.repo.MailThreadRecipientRepository;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -134,6 +141,12 @@ public class MailServiceImpl implements MailService {
 
 	@Autowired
 	private IContractorRepository contractorRepository;
+
+	@Autowired
+	private MailThreadMessageRepository mailThreadMessageRepository;
+
+	@Autowired
+	private MailThreadRecipientRepository mailThreadRecipientRepository;
 
 	@Value("${mail.attachment.max-size:26214400}")
 	private long maxAttachmentSize;
@@ -192,7 +205,29 @@ public class MailServiceImpl implements MailService {
 
 		mail.setCreatedAt(LocalDateTime.now());
 		mail.setCorrespondenceLetterNo(request.getCorrespondenceLetterNo());
-		mail.setContractShortName(request.getContractId());
+		mail.setProjectId(request.getProjectId());
+
+		String contractShortName = request.getContractShortName();
+
+		if ((contractShortName == null || contractShortName.isBlank()) && request.getContractId() != null
+				&& !request.getContractId().isBlank()) {
+
+			Contract contract = contractRepository.findContractById(request.getContractId());
+
+			if (contract != null) {
+				contractShortName = contract.getContract_short_name();
+			}
+		}
+//		mail.setContractShortName(request.getContractId());
+
+		mail.setContractId(request.getContractId());
+		mail.setContractShortName(contractShortName);
+
+		// Generate and save Reference ID while saving the draft.
+		String referenceId = resolveDraftReferenceId(null, request.getReferenceId(), request.getContractId(),
+				contractShortName, userId, request.getToUserIds());
+
+		mail.setReferenceId(referenceId);
 
 		// =====================================================
 		// SAVE MAIL FIRST
@@ -202,7 +237,7 @@ public class MailServiceImpl implements MailService {
 
 		log.info("Draft mail saved. Mail ID: {}", savedMail.getId());
 
-		saveRepositoryDocuments(mail, request.getRepositoryDocumentIds());
+//		saveRepositoryDocuments(mail, request.getRepositoryDocumentIds());
 
 		// =====================================================
 		// SAVE RECIPIENTS - TO
@@ -260,8 +295,6 @@ public class MailServiceImpl implements MailService {
 		return savedMail;
 	}
 
-	
-
 	private String findUserIdByEmail(String emailId) {
 
 		List<User> users = loginRepository.findByEmailId(emailId);
@@ -281,129 +314,80 @@ public class MailServiceImpl implements MailService {
 
 	private void saveMailAttachment(Mail mail, MultipartFile file) throws IOException {
 
-		// =====================================================
-		// VALIDATE FILE
-		// =====================================================
+		if (mail == null || mail.getId() == null) {
+			throw new IllegalArgumentException("Mail ID is required");
+		}
 
 		if (file == null || file.isEmpty()) {
 			return;
 		}
 
-		// =====================================================
-		// ORIGINAL FILE NAME
-		// =====================================================
+		// Validate the uploaded file.
+		validateAttachment(file);
 
+		// Safely extract the original filename.
 		String originalFileName = file.getOriginalFilename();
 
-		if (originalFileName == null || originalFileName.trim().isEmpty()) {
-
+		if (originalFileName == null || originalFileName.isBlank()) {
 			originalFileName = "attachment";
 		}
 
-		// Remove path information
-		originalFileName = Paths.get(originalFileName).getFileName().toString();
+		originalFileName = Paths.get(originalFileName.replace("\\", "/")).getFileName().toString();
 
-		// =====================================================
-		// FILE EXTENSION
-		// =====================================================
+		// Extract the extension.
+		String extension = getFileExtension(originalFileName);
 
-		String extension = "";
-
-		int dotIndex = originalFileName.lastIndexOf(".");
-
-		if (dotIndex > 0 && dotIndex < originalFileName.length() - 1) {
-
-			extension = originalFileName.substring(dotIndex + 1);
-		}
-
-		// =====================================================
-		// UNIQUE STORAGE FILE NAME
-		// =====================================================
-
-		String storageFileName = UUID.randomUUID().toString();
-
-		if (!extension.isEmpty()) {
-
-			storageFileName += "." + extension;
-		}
-
-		// =====================================================
-		// UPLOAD DIRECTORY
-		// =====================================================
-
-		Path uploadDirectory = Paths.get(storagePath).toAbsolutePath().normalize();
-
-		Files.createDirectories(uploadDirectory);
-
-		// =====================================================
-		// TARGET PATH
-		// =====================================================
-
-		Path targetPath = uploadDirectory.resolve(storageFileName).normalize();
-
-		// Security check
-		if (!targetPath.startsWith(uploadDirectory)) {
-
-			throw new IOException("Invalid attachment file path");
-		}
-
-		// =====================================================
-		// SAVE PHYSICAL FILE
-		// =====================================================
-
-		Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
-
-		// =====================================================
-		// CREATE DATABASE RECORD
-		// =====================================================
-
-		MailAttachment attachment = new MailAttachment();
-
-		// Current entity uses mailId
-		attachment.setMailId(mail.getId());
-
-		attachment.setAttachmentType("LOCAL");
-
-		attachment.setFileName(originalFileName);
-
-		// IMPORTANT:
-		// Don't allow a very long MIME value
-		String contentType = file.getContentType();
+		// Determine the MIME type and calculate the file hash.
+		String contentType = getSafeContentType(file);
 
 		if (contentType != null && contentType.length() > 150) {
-
 			contentType = contentType.substring(0, 150);
 		}
 
+		String fileHash = calculateHash(file);
+
+		// Save the physical file through the existing storage service.
+		LocalDateTime createdAt = LocalDateTime.now();
+
+		String storedPath = mailAttachmentStorageService.save(file, "outgoing", mail.getId(), createdAt);
+
+		// Create the database attachment record.
+		MailAttachment attachment = new MailAttachment();
+
+		attachment.setMailId(mail.getId());
+		attachment.setAttachmentType("LOCAL");
+		attachment.setFileName(originalFileName);
 		attachment.setFileType(contentType);
-
 		attachment.setFileExtension(extension);
-
 		attachment.setFileSize(file.getSize());
 
-		attachment.setFilePath(targetPath.toString());
-
-		attachment.setStorageFileName(storageFileName);
+		// Store the actual path returned by the storage service.
+		attachment.setFilePath(storedPath);
+		attachment.setStorageFileName(storedPath);
+		attachment.setFileHash(fileHash);
 
 		attachment.setRepositoryDocumentId(null);
-
 		attachment.setLinkedDocumentId(null);
-
-		attachment.setCreatedAt(LocalDateTime.now());
-
-		// =====================================================
-		// SAVE
-		// =====================================================
+		attachment.setCreatedAt(createdAt);
 
 		mailAttachmentRepository.save(attachment);
 
-		log.info("Mail attachment saved. " + "Mail ID: {}, File: {}, Type: {}", mail.getId(), originalFileName,
-				contentType);
+		log.info("Mail attachment saved. Mail ID: {}, File: {}, Type: {}, Path: {}", mail.getId(), originalFileName,
+				contentType, storedPath);
 	}
 
 	private void saveRepositoryDocument(Mail mail, Long documentId) {
 
-		if (documentId == null) {
+		if (mail == null || mail.getId() == null || documentId == null) {
+			return;
+		}
+
+		// Prevent duplicate mail-document links
+		boolean alreadyLinked = mailRepositoryDocumentRepository.existsByMail_IdAndDocument_Id(mail.getId(),
+				documentId);
+
+		if (alreadyLinked) {
+			log.info("Repository document already linked. Mail ID: {}, Document ID: {}", mail.getId(), documentId);
 			return;
 		}
 
@@ -413,14 +397,12 @@ public class MailServiceImpl implements MailService {
 		MailRepositoryDocument link = new MailRepositoryDocument();
 
 		link.setMail(mail);
-
 		link.setDocument(document);
-
 		link.setCreatedAt(LocalDateTime.now());
 
 		mailRepositoryDocumentRepository.save(link);
 
-		log.info("Repository document linked. " + "Mail ID: {}, Document ID: {}", mail.getId(), documentId);
+		log.info("Repository document linked. Mail ID: {}, Document ID: {}", mail.getId(), documentId);
 	}
 
 	private void saveLinkedDocument(Mail mail, Long documentId) {
@@ -445,262 +427,233 @@ public class MailServiceImpl implements MailService {
 		log.info("Linked document saved. " + "Mail ID: {}, Document ID: {}", mail.getId(), documentId);
 	}
 
+	@Override
+	@Transactional
+	public Mail sendDraft(Long mailId, CreateMailRequest request, List<MultipartFile> files, String userId)
+			throws Exception {
 
-@Override
-@Transactional
-public Mail sendDraft(
-        Long mailId,
-        CreateMailRequest request,
-        List<MultipartFile> files,
-        String userId) throws Exception {
+		// 1. Validate request and sender.
+		if (userId == null || userId.isBlank()) {
+			throw new RuntimeException("User ID is required");
+		}
 
-    // 1. Validate request and sender.
-    if (userId == null || userId.isBlank()) {
-        throw new RuntimeException("User ID is required");
-    }
+		if (mailId == null) {
+			throw new RuntimeException("Draft ID is required");
+		}
 
-    if (mailId == null) {
-        throw new RuntimeException("Draft ID is required");
-    }
+		if (request == null) {
+			throw new RuntimeException("Mail request is required");
+		}
 
-    if (request == null) {
-        throw new RuntimeException("Mail request is required");
-    }
+		User sender = loginRepository.findById(userId.trim())
+				.orElseThrow(() -> new RuntimeException("User not found: " + userId));
 
-    User sender = loginRepository.findById(userId.trim())
-            .orElseThrow(() ->
-                    new RuntimeException("User not found: " + userId));
+		// 2. Find existing draft.
+		Mail mail = mailRepository.findById(mailId)
+				.orElseThrow(() -> new RuntimeException("Draft not found: " + mailId));
 
-    // 2. Find existing draft.
-    Mail mail = mailRepository.findById(mailId)
-            .orElseThrow(() ->
-                    new RuntimeException("Draft not found: " + mailId));
+		// 3. Verify draft ownership.
+		if (mail.getSenderId() == null || !mail.getSenderId().equals(sender.getUserId())) {
+			throw new RuntimeException("You are not allowed to send this draft");
+		}
 
-    // 3. Verify draft ownership.
-    if (mail.getSenderId() == null
-            || !mail.getSenderId().equals(sender.getUserId())) {
-        throw new RuntimeException(
-                "You are not allowed to send this draft");
-    }
+		if (!Boolean.TRUE.equals(mail.getDraft())) {
+			throw new RuntimeException("Mail " + mailId + " is already sent");
+		}
 
-    if (!Boolean.TRUE.equals(mail.getDraft())) {
-        throw new RuntimeException(
-                "Mail " + mailId + " is already sent");
-    }
+		// 4. Validate message.
+		if (request.getToUserIds() == null
+				|| request.getToUserIds().stream().noneMatch(id -> id != null && !id.isBlank())) {
+			throw new RuntimeException("At least one TO recipient user ID is required");
+		}
 
-    // 4. Validate message.
-    if (request.getToUserIds() == null
-            || request.getToUserIds().stream()
-                    .noneMatch(id -> id != null && !id.isBlank())) {
-        throw new RuntimeException(
-                "At least one TO recipient user ID is required");
-    }
+		if (request.getSubject() == null || request.getSubject().isBlank()) {
+			throw new RuntimeException("Subject is required");
+		}
 
-    if (request.getSubject() == null
-            || request.getSubject().isBlank()) {
-        throw new RuntimeException("Subject is required");
-    }
+		if (request.getBody() == null || request.getBody().isBlank()) {
+			throw new RuntimeException("Message body is required");
+		}
 
-    if (request.getBody() == null
-            || request.getBody().isBlank()) {
-        throw new RuntimeException("Message body is required");
-    }
+		// 5. Validate all recipient user IDs before changing the draft.
+		List<String> toUserIds = request.getToUserIds() != null ? request.getToUserIds() : new ArrayList<>();
 
-    // 5. Validate all recipient user IDs before changing the draft.
-    List<String> toUserIds = request.getToUserIds() != null
-            ? request.getToUserIds() : new ArrayList<>();
+		List<String> ccUserIds = request.getCcUserIds() != null ? request.getCcUserIds() : new ArrayList<>();
 
-    List<String> ccUserIds = request.getCcUserIds() != null
-            ? request.getCcUserIds() : new ArrayList<>();
+		List<String> bccUserIds = request.getBccUserIds() != null ? request.getBccUserIds() : new ArrayList<>();
 
-    List<String> bccUserIds = request.getBccUserIds() != null
-            ? request.getBccUserIds() : new ArrayList<>();
+		Map<String, User> recipientUsers = new LinkedHashMap<>();
 
-    Map<String, User> recipientUsers = new LinkedHashMap<>();
+		List<String> allUserIds = new ArrayList<>();
+		allUserIds.addAll(toUserIds);
+		allUserIds.addAll(ccUserIds);
+		allUserIds.addAll(bccUserIds);
 
-    List<String> allUserIds = new ArrayList<>();
-    allUserIds.addAll(toUserIds);
-    allUserIds.addAll(ccUserIds);
-    allUserIds.addAll(bccUserIds);
+		for (String recipientUserId : allUserIds) {
+			if (recipientUserId == null || recipientUserId.isBlank()) {
+				continue;
+			}
 
-    for (String recipientUserId : allUserIds) {
-        if (recipientUserId == null || recipientUserId.isBlank()) {
-            continue;
-        }
+			String normalizedId = recipientUserId.trim();
 
-        String normalizedId = recipientUserId.trim();
+			User recipientUser = loginRepository.findById(normalizedId)
+					.orElseThrow(() -> new RuntimeException("Recipient user not found: " + normalizedId));
 
-        User recipientUser = loginRepository.findById(normalizedId)
-                .orElseThrow(() ->
-                        new RuntimeException(
-                                "Recipient user not found: " + normalizedId));
+			recipientUsers.put(recipientUser.getUserId(), recipientUser);
+		}
 
-        recipientUsers.put(recipientUser.getUserId(), recipientUser);
-    }
+		// 6. Update the existing draft.
+		mail.setSubject(request.getSubject().trim());
+		mail.setBody(request.getBody());
+		mail.setReferenceId(request.getReferenceId());
+		mail.setCategory(request.getCategory());
+		mail.setRequiredResponse(request.getRequiredResponse());
+		mail.setTargetResponseDate(request.getTargetResponseDate());
 
-    // 6. Update the existing draft.
-    mail.setSubject(request.getSubject().trim());
-    mail.setBody(request.getBody());
-    mail.setReferenceId(request.getReferenceId());
-    mail.setCategory(request.getCategory());
-    mail.setRequiredResponse(request.getRequiredResponse());
-    mail.setTargetResponseDate(request.getTargetResponseDate());
+		mail.setPriority(request.getPriority() != null ? request.getPriority() : MailPriority.NORMAL);
 
-    mail.setPriority(
-            request.getPriority() != null
-                    ? request.getPriority()
-                    : MailPriority.NORMAL);
+		mail.setDraft(false);
+		mail.setStatus(MailStatus.SENT);
+		mail.setSentAt(LocalDateTime.now());
 
-    mail.setDraft(false);
-    mail.setStatus(MailStatus.SENT);
-    mail.setSentAt(LocalDateTime.now());
+		mail.setCorrespondenceLetterNo(request.getCorrespondenceLetterNo());
+		mail.setProjectId(request.getProjectId());
 
-    mail.setCorrespondenceLetterNo(
-            request.getCorrespondenceLetterNo());
+		String contractShortName = request.getContractShortName();
 
-    // Use the short name, not the contract ID.
-    mail.setContractShortName(request.getContractShortName());
+		if ((contractShortName == null || contractShortName.isBlank()) && request.getContractId() != null
+				&& !request.getContractId().isBlank()) {
 
-    // Preserve the existing createdAt and senderId.
-    Mail savedMail = mailRepository.save(mail);
+			Contract contract = contractRepository.findContractById(request.getContractId());
 
-    // 7. Remove previous recipients from the draft.
-    mailRecipientRepository.deleteByMailId(savedMail.getId());
+			if (contract != null) {
+				contractShortName = contract.getContract_short_name();
+			}
+		}
+		mail.setContractShortName(request.getContractShortName());
 
-    // 8. Create TO, CC, and BCC recipients using user IDs.
-    List<MailRecipient> recipients = new ArrayList<>();
+		// Preserve the existing createdAt and senderId.
+		Mail savedMail = mailRepository.save(mail);
 
-    addDraftInternalRecipients(
-            savedMail.getId(),
-            toUserIds,
-            RecipientType.TO,
-            recipientUsers,
-            recipients);
+		// 7. Remove previous recipients from the draft.
+		mailRecipientRepository.deleteByMailId(savedMail.getId());
 
-    addDraftInternalRecipients(
-            savedMail.getId(),
-            ccUserIds,
-            RecipientType.CC,
-            recipientUsers,
-            recipients);
+		// 8. Create TO, CC, and BCC recipients using user IDs.
+		List<MailRecipient> recipients = new ArrayList<>();
 
-    addDraftInternalRecipients(
-            savedMail.getId(),
-            bccUserIds,
-            RecipientType.BCC,
-            recipientUsers,
-            recipients);
+		addDraftInternalRecipients(savedMail.getId(), toUserIds, RecipientType.TO, recipientUsers, recipients);
 
-    if (recipients.isEmpty()) {
-        throw new RuntimeException(
-                "At least one recipient is required");
-    }
+		addDraftInternalRecipients(savedMail.getId(), ccUserIds, RecipientType.CC, recipientUsers, recipients);
 
-    // Internal delivery: no external email notification.
-    for (MailRecipient recipient : recipients) {
-        recipient.setDelivered(true);
-    }
+		addDraftInternalRecipients(savedMail.getId(), bccUserIds, RecipientType.BCC, recipientUsers, recipients);
 
-    mailRecipientRepository.saveAll(recipients);
+		if (recipients.isEmpty()) {
+			throw new RuntimeException("At least one recipient is required");
+		}
 
-    // 9. Save tags.
-    if (request.getTags() != null) {
-        saveMailTags(savedMail.getId(), request.getTags());
-    }
+		// Internal delivery: no external email notification.
+		for (MailRecipient recipient : recipients) {
+			recipient.setDelivered(true);
+		}
 
-    // 10. Save repository document links.
-    if (request.getRepositoryDocumentIds() != null
-            && !request.getRepositoryDocumentIds().isEmpty()) {
+		mailRecipientRepository.saveAll(recipients);
 
-        saveRepositoryDocuments(
-                savedMail,
-                request.getRepositoryDocumentIds());
+		// 12. Save uploaded files to outgoing storage first.
+		if (files != null && !files.isEmpty()) {
+			for (MultipartFile file : files) {
+				if (file != null && !file.isEmpty()) {
+					saveLocalAttachment(mail.getId(), file);
+				}
+			}
+		}
 
-        for (Long documentId : request.getRepositoryDocumentIds()) {
-            if (documentId != null) {
-                linkRepositoryAttachment(
-                        savedMail.getId(), documentId);
-            }
-        }
-    }
+		// 13. Copy saved attachments to incoming storage.
+		copyAttachmentsToIncoming(savedMail.getId());
 
-    // 11. Save linked documents.
-    if (request.getLinkedDocumentIds() != null
-            && !request.getLinkedDocumentIds().isEmpty()) {
+		log.info("Draft sent internally. Mail ID: {}, recipient count: {}", savedMail.getId(), recipients.size());
 
-        for (Long documentId : request.getLinkedDocumentIds()) {
-            if (documentId != null) {
-                saveLinkedDocument(savedMail, documentId);
-                linkDocument(savedMail.getId(), documentId);
-            }
-        }
-    }
+		// 9. Save tags.
+		if (request.getTags() != null) {
+			saveMailTags(savedMail.getId(), request.getTags());
+		}
 
-    // 12. Save uploaded files.
-    if (files != null) {
-        for (MultipartFile file : files) {
-            if (file != null && !file.isEmpty()) {
-                saveLocalAttachment(savedMail.getId(), file);
-            }
-        }
-    }
+		// 10. Save repository document links.
+		if (request.getRepositoryDocumentIds() != null && !request.getRepositoryDocumentIds().isEmpty()) {
 
-    log.info(
-            "Draft sent internally. Mail ID: {}, recipient count: {}",
-            savedMail.getId(),
-            recipients.size());
+			saveRepositoryDocuments(savedMail, request.getRepositoryDocumentIds());
 
-    return savedMail;
-}
+			for (Long documentId : request.getRepositoryDocumentIds()) {
+				if (documentId != null) {
+					linkRepositoryAttachment(savedMail.getId(), documentId);
+				}
+			}
+		}
 
+		// 11. Save linked documents.
+		if (request.getLinkedDocumentIds() != null && !request.getLinkedDocumentIds().isEmpty()) {
 
-private void addDraftInternalRecipients(
-        Long mailId,
-        List<String> userIds,
-        RecipientType recipientType,
-        Map<String, User> recipientUsers,
-        List<MailRecipient> recipients) {
+			for (Long documentId : request.getLinkedDocumentIds()) {
+				if (documentId != null) {
+					saveLinkedDocument(savedMail, documentId);
+					linkDocument(savedMail.getId(), documentId);
+				}
+			}
+		}
 
-    if (userIds == null) {
-        return;
-    }
+		// 12. Save uploaded files.
+		if (files != null) {
+			for (MultipartFile file : files) {
+				if (file != null && !file.isEmpty()) {
+					saveLocalAttachment(mail.getId(), file);
+				}
+			}
+		}
 
-    Set<String> addedUserIds = new HashSet<>();
+		log.info("Draft sent internally. Mail ID: {}, recipient count: {}", savedMail.getId(), recipients.size());
 
-    for (String recipientUserId : userIds) {
-        if (recipientUserId == null || recipientUserId.isBlank()) {
-            continue;
-        }
+		return savedMail;
+	}
 
-        String normalizedId = recipientUserId.trim();
-        User recipientUser = recipientUsers.get(normalizedId);
+	private void addDraftInternalRecipients(Long mailId, List<String> userIds, RecipientType recipientType,
+			Map<String, User> recipientUsers, List<MailRecipient> recipients) {
 
-        if (recipientUser == null) {
-            throw new RuntimeException(
-                    "Recipient user not found: " + normalizedId);
-        }
+		if (userIds == null) {
+			return;
+		}
 
-        String actualUserId = recipientUser.getUserId();
+		Set<String> addedUserIds = new HashSet<>();
 
-        if (!addedUserIds.add(actualUserId)) {
-            continue;
-        }
+		for (String recipientUserId : userIds) {
+			if (recipientUserId == null || recipientUserId.isBlank()) {
+				continue;
+			}
 
-        MailRecipient recipient = new MailRecipient();
-        recipient.setMailId(mailId);
-        recipient.setUserId(actualUserId);
-        recipient.setRecipientType(recipientType);
-        recipient.setDelivered(true);
-        recipient.setRead(false);
-        recipient.setStarred(false);
-        recipient.setAcknowledged(false);
-        recipient.setReplied(false);
+			String normalizedId = recipientUserId.trim();
+			User recipientUser = recipientUsers.get(normalizedId);
 
-        recipients.add(recipient);
-    }
-}
+			if (recipientUser == null) {
+				throw new RuntimeException("Recipient user not found: " + normalizedId);
+			}
 
+			String actualUserId = recipientUser.getUserId();
 
+			if (!addedUserIds.add(actualUserId)) {
+				continue;
+			}
+
+			MailRecipient recipient = new MailRecipient();
+			recipient.setMailId(mailId);
+			recipient.setUserId(actualUserId);
+			recipient.setRecipientType(recipientType);
+			recipient.setDelivered(true);
+			recipient.setRead(false);
+			recipient.setStarred(false);
+			recipient.setAcknowledged(false);
+			recipient.setReplied(false);
+
+			recipients.add(recipient);
+		}
+	}
 
 	@Override
 	public Mail updateDraft(Long mailId, CreateMailRequest request, List<MultipartFile> files, String userId)
@@ -774,15 +727,42 @@ private void addDraftInternalRecipients(
 
 		mail.setDraft(true);
 		mail.setStatus(MailStatus.DRAFT);
-		mail.setCorrespondenceLetterNo(request.getCorrespondenceLetterNo());
-		mail.setContractShortName(request.getContractId());
 
-		// Save main mail first
+		mail.setCorrespondenceLetterNo(request.getCorrespondenceLetterNo());
+		mail.setProjectId(request.getProjectId());
+
+		String contractId = request.getContractId();
+
+		if (contractId == null || contractId.isBlank()) {
+			contractId = mail.getContractId();
+		}
+
+		String contractShortName = request.getContractShortName();
+
+		if (contractShortName == null || contractShortName.isBlank()) {
+			contractShortName = mail.getContractShortName();
+		}
+
+		if ((contractShortName == null || contractShortName.isBlank()) && contractId != null && !contractId.isBlank()) {
+
+			Contract contract = contractRepository.findContractById(contractId);
+
+			if (contract != null) {
+				contractShortName = contract.getContract_short_name();
+			}
+		}
+
+		mail.setContractId(contractId);
+		mail.setContractShortName(contractShortName);
+
+		// Generate only if the draft does not already have a reference ID.
+		String referenceId = resolveDraftReferenceId(mail.getReferenceId(), request.getReferenceId(), contractId,
+				contractShortName, userId, request.getToUserIds());
+
+		mail.setReferenceId(referenceId);
 		Mail savedMail = mailRepository.save(mail);
 
 		log.info("Draft updated. Mail ID: {}", savedMail.getId());
-
-		saveRepositoryDocuments(mail, request.getRepositoryDocumentIds());
 		// =====================================================
 		// DELETE OLD RECIPIENTS
 		// =====================================================
@@ -872,18 +852,17 @@ private void addDraftInternalRecipients(
 		// LOG FINAL DATA
 		// =====================================================
 
-		
 		return savedMail;
 	}
 
 	@Override
 	public List<Mail> getDrafts(String userId) {
-
 		if (userId == null || userId.trim().isEmpty()) {
 			throw new RuntimeException("User session expired");
 		}
 
-		return mailRepository.findBySenderIdAndStatusOrderByCreatedAtDesc(userId, MailStatus.DRAFT);
+		return mailRepository.findBySenderIdAndStatusAndDraftTrueAndDeletedFalseOrderByCreatedAtDesc(userId,
+				MailStatus.DRAFT);
 	}
 
 	@Override
@@ -924,7 +903,36 @@ private void addDraftInternalRecipients(
 
 //		mail.setReferenceId(generateReferenceId());
 
-		String referenceId = generateReferenceId(request.getContractShortName(), loggedInUserId);
+//		String referenceId = generateReferenceId(request.getContractShortName(), loggedInUserId);
+
+		// Get recipient user IDs from the request
+		List<String> toUserIds = request.getToUserIds();
+
+		if (toUserIds == null || toUserIds.stream().noneMatch(id -> id != null && !id.isBlank())) {
+			throw new IllegalArgumentException("At least one TO user ID is required");
+		}
+
+		// Get contract ID from the request
+		String contractId = request.getContractId();
+
+		if (contractId == null || contractId.isBlank()) {
+			throw new IllegalArgumentException("Contract ID is required");
+		}
+
+		// Validate contract
+		Contract contract = contractRepository.findContractById(contractId);
+
+		if (contract == null) {
+			throw new IllegalArgumentException("Contract not found: " + contractId);
+		}
+
+		// Get the first valid recipient user ID
+		String firstRecipientUserId = toUserIds.stream().filter(id -> id != null && !id.isBlank()).findFirst()
+				.orElseThrow(() -> new IllegalArgumentException("Recipient user ID is required"));
+
+		String contractShortName = contract.getContract_short_name();
+
+		String referenceId = generateReferenceId(contractShortName, contractId, loggedInUserId, firstRecipientUserId);
 
 		mail.setReferenceId(referenceId);
 		mail.setCategory(request.getCategory());
@@ -950,6 +958,7 @@ private void addDraftInternalRecipients(
 		mail.setSentAt(LocalDateTime.now());
 		mail.setCorrespondenceLetterNo(request.getCorrespondenceLetterNo());
 		mail.setContractShortName(request.getContractShortName());
+		mail.setProjectId(request.getProjectId());
 
 		// =====================================================
 		// 3. SAVE MAIL
@@ -1017,7 +1026,7 @@ private void addDraftInternalRecipients(
 						continue;
 					}
 
-					saveLocalAttachment(savedMail.getId(), file);
+					saveLocalAttachment(mail.getId(), file);
 				}
 			}
 
@@ -1079,9 +1088,10 @@ private void addDraftInternalRecipients(
 		// =====================================================
 
 		try {
-			emailSenderService.sendMail(request.getToUserIds(), request.getCcUserIds(), request.getBccUserIds(), request.getSubject(),
-					request.getBody(), attachments, request.getCategory(), request.getRequiredResponse(),
-					request.getTargetResponseDate(), request.getPriority(), request.getTags()
+			emailSenderService.sendMail(request.getToUserIds(), request.getCcUserIds(), request.getBccUserIds(),
+					request.getSubject(), request.getBody(), attachments, request.getCategory(),
+					request.getRequiredResponse(), request.getTargetResponseDate(), request.getPriority(),
+					request.getTags()
 
 			);
 			// =================================================
@@ -1094,6 +1104,9 @@ private void addDraftInternalRecipients(
 			}
 
 			mailRecipientRepository.saveAll(recipients);
+
+			// Copy only after successful delivery.
+			copyAttachmentsToIncoming(savedMail.getId());
 
 			log.info("Mail sent successfully. Mail ID: {}", savedMail.getId());
 
@@ -1197,93 +1210,70 @@ private void addDraftInternalRecipients(
 	// =========================================================
 	// SAVE LOCAL COMPUTER ATTACHMENT
 	// =========================================================
+
 	private void saveLocalAttachment(Long mailId, MultipartFile file) {
 
 		if (mailId == null) {
-			throw new RuntimeException("Mail ID is required");
+			throw new IllegalArgumentException("Mail ID is required");
 		}
 
-		// Validate file size, extension, filename, etc.
+		if (file == null || file.isEmpty()) {
+			return;
+		}
+
 		validateAttachment(file);
 
 		try {
-
 			String originalFileName = file.getOriginalFilename();
 
-			if (originalFileName == null || originalFileName.trim().isEmpty()) {
-
-				throw new RuntimeException("Attachment filename is missing");
+			if (originalFileName == null || originalFileName.isBlank()) {
+				throw new IllegalArgumentException("Attachment filename is missing");
 			}
 
-			originalFileName = originalFileName.trim();
+			originalFileName = originalFileName.trim().replace("\\", "/");
 
-			// Remove path information
-			originalFileName = originalFileName.replace("\\", "/");
+			originalFileName = originalFileName.substring(originalFileName.lastIndexOf("/") + 1);
 
-			if (originalFileName.contains("/")) {
-				originalFileName = originalFileName.substring(originalFileName.lastIndexOf("/") + 1);
+			if (originalFileName.isBlank()) {
+				throw new IllegalArgumentException("Attachment filename is missing");
 			}
 
 			String extension = getFileExtension(originalFileName);
-
 			String contentType = getSafeContentType(file);
-
 			String fileHash = calculateHash(file);
 
-			// =====================================================
-			// STORE FILE
-			// =====================================================
+			LocalDateTime createdAt = LocalDateTime.now();
 
-			/*
-			 * This method should return the actual stored filename/path generated by your
-			 * MailAttachmentStorageService.
-			 */
-			String storageFileName = mailAttachmentStorageService.save(file);
-
-			// =====================================================
-			// SAVE ATTACHMENT RECORD
-			// =====================================================
+			String storedPath = mailAttachmentStorageService.save(file, "outgoing", mailId, createdAt);
 
 			MailAttachment attachment = new MailAttachment();
 
 			attachment.setMailId(mailId);
 
-			// Local computer attachment
-			attachment.setAttachmentType("LOCAL");
+			// Single mail table: attachment belongs directly to this mail.
+			attachment.setThreadMessageId(null);
 
+			attachment.setAttachmentType("LOCAL");
 			attachment.setFileName(originalFileName);
 			attachment.setFileType(contentType);
 			attachment.setFileExtension(extension);
 			attachment.setFileSize(file.getSize());
-
-			attachment.setStorageFileName(storageFileName);
-
-			/*
-			 * If your storage service returns only a filename, filePath can be set to the
-			 * same value.
-			 *
-			 * If it returns an object/path separately, use that path here.
-			 */
-			attachment.setFilePath(storageFileName);
-
+			attachment.setFilePath(storedPath);
+			attachment.setStorageFileName(storedPath);
 			attachment.setFileHash(fileHash);
-
 			attachment.setRepositoryDocumentId(null);
 			attachment.setLinkedDocumentId(null);
-
-			attachment.setCreatedAt(LocalDateTime.now());
+			attachment.setCreatedAt(createdAt);
 
 			mailAttachmentRepository.save(attachment);
 
-			log.info("Local attachment saved successfully. Mail ID: {}, File: {}", mailId, originalFileName);
+			log.info("Mail attachment saved. Mail ID: {}, File: {}", mailId, originalFileName);
 
 		} catch (Exception e) {
 
-			log.error("Failed to save local attachment. Mail ID: {}, File: {}", mailId,
-					file != null ? file.getOriginalFilename() : null, e);
+			log.error("Failed to save attachment for mail ID: {}", mailId, e);
 
-			throw new RuntimeException(
-					"Failed to save attachment: " + (file != null ? file.getOriginalFilename() : "unknown"), e);
+			throw new RuntimeException("Failed to save attachment: " + file.getOriginalFilename(), e);
 		}
 	}
 
@@ -1348,7 +1338,7 @@ private void addDraftInternalRecipients(
 		}
 	}
 
-	private static final long MAX_ATTACHMENT_SIZE = 25 * 1024 * 1024; // 25 MB
+	private static final long MAX_ATTACHMENT_SIZE = 100L * 1024 * 1024; // 100 MB
 
 	private static final Set<String> ALLOWED_EXTENSIONS = Set.of("pdf", "doc", "docx", "xls", "xlsx", "ppt", "jpg",
 			"jpeg", "png", "dwg", "dgn", "zip", "mp4");
@@ -1385,6 +1375,7 @@ private void addDraftInternalRecipients(
 			throw new RuntimeException("Attachment file is empty: " + originalFileName);
 		}
 
+		
 		if (fileSize > maxAttachmentSize) {
 
 			long maxMB = maxAttachmentSize / (1024 * 1024);
@@ -1522,10 +1513,22 @@ private void addDraftInternalRecipients(
 		mail.setStatus(MailStatus.SENT);
 		mail.setSentAt(LocalDateTime.now());
 		mail.setCorrespondenceLetterNo(request.getCorrespondenceLetterNo());
+		mail.setProjectId(request.getProjectId());
 
 		mailRepository.save(mail);
 
 		saveRepositoryDocuments(mail, request.getRepositoryDocumentIds());
+
+		// Save newly uploaded attachments to outgoing storage first.
+		if (files != null && !files.isEmpty()) {
+			for (MultipartFile file : files) {
+				if (file != null && !file.isEmpty()) {
+					saveLocalAttachment(mail.getId(), file);
+				}
+			}
+		}
+
+		log.info("Outgoing attachment storage completed for mail ID: {}", mailId);
 
 		// =====================================================
 		// SEND EMAIL THROUGH API
@@ -1549,6 +1552,8 @@ private void addDraftInternalRecipients(
 
 			mailRecipientRepository.saveAll(recipients);
 
+			copyAttachmentsToIncoming(mailId);
+
 			log.info("Draft mail sent successfully. Mail ID: {}", mailId);
 
 		} catch (Exception e) {
@@ -1570,6 +1575,28 @@ private void addDraftInternalRecipients(
 			// Mail and recipients remain in DB.
 
 			log.warn("Draft mail remains saved with delivered=false. Mail ID: {}", mailId);
+		}
+	}
+
+	private void copyAttachmentsToIncoming(Long mailId) {
+		List<MailAttachment> attachments = mailAttachmentRepository.findByMailIdOrderByIdAsc(mailId);
+
+		for (MailAttachment attachment : attachments) {
+			if (!"LOCAL".equalsIgnoreCase(attachment.getAttachmentType())) {
+				continue;
+			}
+
+			String sourcePath = attachment.getFilePath();
+			
+			
+
+			if (sourcePath == null || sourcePath.isBlank()) {
+				continue;
+			}
+
+			String incomingPath = mailAttachmentStorageService.copyToIncoming(sourcePath, mailId, LocalDateTime.now());
+
+			log.info("Incoming attachment copy created. Mail ID: {}, Path: {}", mailId, incomingPath);
 		}
 	}
 
@@ -1600,61 +1627,47 @@ private void addDraftInternalRecipients(
 		return recipient;
 	}
 
+	private void saveDraftRecipients(Mail mail, List<String> recipientUserIds, RecipientType recipientType) {
 
-private void saveDraftRecipients(
-        Mail mail,
-        List<String> recipientUserIds,
-        RecipientType recipientType) {
+		if (recipientUserIds == null || recipientUserIds.isEmpty()) {
+			return;
+		}
 
-    if (recipientUserIds == null || recipientUserIds.isEmpty()) {
-        return;
-    }
+		Set<String> processedUserIds = new HashSet<>();
 
-    Set<String> processedUserIds = new HashSet<>();
+		for (String recipientUserId : recipientUserIds) {
 
-    for (String recipientUserId : recipientUserIds) {
+			if (recipientUserId == null || recipientUserId.isBlank()) {
+				continue;
+			}
 
-        if (recipientUserId == null || recipientUserId.isBlank()) {
-            continue;
-        }
+			String normalizedUserId = recipientUserId.trim();
 
-        String normalizedUserId = recipientUserId.trim();
+			// Prevent duplicate recipients of the same type.
+			if (!processedUserIds.add(normalizedUserId)) {
+				continue;
+			}
 
-        // Prevent duplicate recipients of the same type.
-        if (!processedUserIds.add(normalizedUserId)) {
-            continue;
-        }
+			// Validate that the recipient user exists.
+			User recipientUser = loginRepository.findById(normalizedUserId)
+					.orElseThrow(() -> new RuntimeException("Recipient user not found: " + normalizedUserId));
 
-        // Validate that the recipient user exists.
-        User recipientUser = loginRepository.findById(normalizedUserId)
-                .orElseThrow(() -> new RuntimeException(
-                        "Recipient user not found: " + normalizedUserId));
+			MailRecipient recipient = new MailRecipient();
 
-        MailRecipient recipient = new MailRecipient();
+			recipient.setMailId(mail.getId());
+			recipient.setUserId(recipientUser.getUserId());
+			recipient.setRecipientType(recipientType);
+			recipient.setDelivered(false);
+			recipient.setRead(false);
 
-        recipient.setMailId(mail.getId());
-        recipient.setUserId(recipientUser.getUserId());
-        recipient.setRecipientType(recipientType);
-        recipient.setDelivered(false);
-        recipient.setRead(false);
+			mailRecipientRepository.save(recipient);
 
-        mailRecipientRepository.save(recipient);
-
-        log.info(
-                "Draft recipient saved. Mail ID: {}, Type: {}, User ID: {}",
-                mail.getId(),
-                recipientType,
-                recipientUser.getUserId()
-        );
-    }
-}
-
+		}
+	}
 
 	private void saveRepositoryDocuments(Mail mail, List<Long> repositoryDocumentIds) {
 
 		if (repositoryDocumentIds == null || repositoryDocumentIds.isEmpty()) {
-
-			System.out.println("NO REPOSITORY DOCUMENTS TO SAVE");
 
 			return;
 		}
@@ -1943,9 +1956,94 @@ private void saveDraftRecipients(
 //	private Contractor findContractorById(String contractorId) {
 //		return contractorRepository.findByContractorId(contractorId).orElse(null);
 //	}
-	@Override
+//	@Override
+//	@Transactional
+//	public String generateReferenceId(String contractShortName, String senderUserId) {
+//
+//		if (contractShortName == null || contractShortName.isBlank()) {
+//			throw new IllegalArgumentException("Contract short name is required");
+//		}
+//
+//		if (senderUserId == null || senderUserId.isBlank()) {
+//			throw new IllegalArgumentException("Sender user ID is required");
+//		}
+//
+//		Contract contract = contractRepository.findByContractShortName(contractShortName.trim())
+//				.orElseThrow(() -> new IllegalArgumentException("Contract not found: " + contractShortName));
+//
+//		String contractId = contract.getContract_id();
+//
+//		String contractorCode = contractRepository.findContractorShortCodeByContractId(contractId).orElseThrow(
+//				() -> new IllegalArgumentException("Contractor code not found for contract: " + contractId));
+//
+//		long nextNumber = mailRepository.countByContractShortName(contractShortName.trim()) + 1;
+//
+//		return String.format("%s/%s/%s/%05d", contractId, contractorCode, contractorCode, nextNumber);
+//	}
+
+	private String resolveReferenceId(String existingReferenceId, String requestedReferenceId, String contractId,
+			String contractShortName, String senderUserId, List<String> toUserIds) {
+
+		// Keep the reference ID already saved in the database.
+		if (existingReferenceId != null && !existingReferenceId.isBlank()) {
+			return existingReferenceId.trim();
+		}
+
+		// Use the reference ID supplied by the frontend, if available.
+		if (requestedReferenceId != null && !requestedReferenceId.isBlank()) {
+			return requestedReferenceId.trim();
+		}
+
+		// A reference ID cannot be generated until these fields are available.
+		if (contractId == null || contractId.isBlank() || contractShortName == null || contractShortName.isBlank()
+				|| senderUserId == null || senderUserId.isBlank() || toUserIds == null) {
+			return null;
+		}
+
+		String firstRecipientUserId = toUserIds.stream().filter(id -> id != null && !id.isBlank()).map(String::trim)
+				.findFirst().orElse(null);
+
+		if (firstRecipientUserId == null) {
+			return null;
+		}
+
+		return generateReferenceId(contractShortName, contractId, senderUserId, firstRecipientUserId);
+	}
+
+	private String resolveDraftReferenceId(String existingReferenceId, String requestedReferenceId, String contractId,
+			String contractShortName, String senderUserId, List<String> toUserIds) {
+
+		// 1. Preserve an existing reference ID.
+		if (existingReferenceId != null && !existingReferenceId.isBlank()) {
+			return existingReferenceId.trim();
+		}
+
+		// 2. Use a reference ID already supplied by the frontend.
+		if (requestedReferenceId != null && !requestedReferenceId.isBlank()) {
+			return requestedReferenceId.trim();
+		}
+
+		// 3. Draft may be incomplete. Generate later when details are available.
+		if (contractId == null || contractId.isBlank() || contractShortName == null || contractShortName.isBlank()
+				|| senderUserId == null || senderUserId.isBlank() || toUserIds == null) {
+			return null;
+		}
+
+		// 4. Find the first valid TO recipient.
+		String recipientUserId = toUserIds.stream().filter(id -> id != null && !id.isBlank()).map(String::trim)
+				.findFirst().orElse(null);
+
+		if (recipientUserId == null) {
+			return null;
+		}
+
+		// 5. Generate the reference ID.
+		return generateReferenceId(contractShortName, contractId, senderUserId, recipientUserId);
+	}
+
 	@Transactional
-	public String generateReferenceId(String contractShortName, String senderUserId) {
+	public String generateReferenceId(String contractShortName, String contractId, String senderUserId,
+			String recipientUserId) {
 
 		if (contractShortName == null || contractShortName.isBlank()) {
 			throw new IllegalArgumentException("Contract short name is required");
@@ -1955,21 +2053,67 @@ private void saveDraftRecipients(
 			throw new IllegalArgumentException("Sender user ID is required");
 		}
 
-		Contract contract = contractRepository.findByContractShortName(contractShortName.trim())
-				.orElseThrow(() -> new IllegalArgumentException("Contract not found: " + contractShortName));
+		// Resolve the contract using the supplied contract ID or short name
+		Contract contract;
 
-		String contractId = contract.getContract_id();
+		if (contractId != null && !contractId.isBlank()) {
+			contract = contractRepository.findContractById(contractId.trim());
 
-		String contractorCode = contractRepository.findContractorShortCodeByContractId(contractId).orElseThrow(
-				() -> new IllegalArgumentException("Contractor code not found for contract: " + contractId));
+			if (contract == null) {
+				throw new IllegalArgumentException("Contract not found: " + contractId);
+			}
+		} else {
+			contract = contractRepository.findByContractShortName(contractShortName.trim())
+					.orElseThrow(() -> new IllegalArgumentException("Contract not found: " + contractShortName));
+		}
 
-		long nextNumber = mailRepository.countByContractShortName(contractShortName.trim()) + 1;
+		String resolvedContractId = contract.getContract_id();
+		String resolvedContractShortName = contract.getContract_short_name();
 
-		return String.format("%s/%s/%s/%05d", contractId, contractorCode, contractorCode, nextNumber);
+		if (resolvedContractShortName == null || resolvedContractShortName.isBlank()) {
+			throw new IllegalArgumentException("Contract short name not found: " + resolvedContractId);
+		}
+
+		// Generate contractor codes based on the available user IDs
+		String fromCode;
+		String toCode;
+
+		if (recipientUserId != null && !recipientUserId.isBlank()) {
+
+			fromCode = contractRepository
+					.findContractorShortCodeByUserAndContract(senderUserId.trim(), resolvedContractId)
+					.orElseThrow(() -> new IllegalArgumentException(
+							"Sender contractor code not found for user: " + senderUserId));
+
+			toCode = contractRepository
+					.findContractorShortCodeByUserAndContract(recipientUserId.trim(), resolvedContractId)
+					.orElseThrow(() -> new IllegalArgumentException(
+							"Recipient contractor code not found for user: " + recipientUserId));
+
+		} else {
+			// Fallback when the recipient user ID is not available
+			String contractorCode = contractRepository.findContractorShortCodeByContractId(resolvedContractId)
+					.orElseThrow(() -> new IllegalArgumentException(
+							"Contractor code not found for contract: " + resolvedContractId));
+
+			fromCode = contractorCode;
+			toCode = contractorCode;
+		}
+
+		// Get the next reference number
+		Long maxNumber = mailRepository.findMaxReferenceNumberByContractShortName(resolvedContractShortName);
+
+		long nextNumber = (maxNumber != null ? maxNumber : 0L) + 1;
+
+		return String.format("%s/%s/%s/%05d", resolvedContractId, fromCode, toCode, nextNumber);
 	}
 
 	@Override
 	public List<SentMailDTO> getSentMails(String userId) {
+
+		if (userId == null || userId.trim().isEmpty()) {
+			throw new RuntimeException("User session expired");
+		}
 
 		List<Mail> mails = mailRepository.findBySenderIdAndStatusOrderByCreatedAtDesc(userId, MailStatus.SENT);
 
@@ -1978,42 +2122,19 @@ private void saveDraftRecipients(
 			SentMailDTO dto = new SentMailDTO();
 
 			dto.setId(mail.getId());
-
 			dto.setSubject(mail.getSubject());
-
 			dto.setBody(mail.getBody());
+			dto.setReferenceId(mail.getReferenceId());
+			dto.setCategory(mail.getCategory());
+			dto.setRequiredResponse(mail.getRequiredResponse());
+			dto.setPriority(mail.getPriority());
 
 			dto.setStatus(mail.getStatus() != null ? mail.getStatus().name() : null);
 
-			dto.setReferenceId(mail.getReferenceId());
+			// Sender
+			dto.setSenderUserId(mail.getSenderId());
 
-			dto.setCategory(mail.getCategory());
-
-			dto.setPriority(mail.getPriority());
-			mail.setCorrespondenceLetterNo(mail.getCorrespondenceLetterNo());
-
-			dto.setRequiredResponse(mail.getRequiredResponse());
-			dto.setThreadId(mail.getThreadId());
-			dto.setParentMailId(mail.getParentMailId());
-			dto.setMailAction(mail.getMailAction());
-
-			// =========================================================
-			// SENDER EMAIL
-			// =========================================================
-
-			String senderEmail = "";
-
-			if (mail.getSenderId() != null && !mail.getSenderId().trim().isEmpty()) {
-
-				senderEmail = loginRepository.findByUserId(mail.getSenderId()).map(User::getEmailId).orElse("");
-			}
-
-			dto.setSenderEmail(senderEmail);
-
-			// =========================================
-			// DATE
-			// =========================================
-
+			// Dates
 			dto.setCreatedAt(mail.getCreatedAt() != null ? mail.getCreatedAt().toString() : null);
 
 			dto.setSentAt(mail.getSentAt() != null ? mail.getSentAt().toString() : null);
@@ -2021,39 +2142,86 @@ private void saveDraftRecipients(
 			dto.setTargetResponseDate(
 					mail.getTargetResponseDate() != null ? mail.getTargetResponseDate().toString() : null);
 
+			dto.setCorrespondenceLetterNo(mail.getCorrespondenceLetterNo());
+
+			dto.setThreadId(mail.getThreadId());
+			dto.setParentMailId(mail.getParentMailId());
+			dto.setMailAction(mail.getMailAction());
+
 			// =========================================
-			// RECIPIENTS
+			// PROJECT AND CONTRACT DETAILS
 			// =========================================
 
-			List<String> to = new ArrayList<>();
-			List<String> cc = new ArrayList<>();
-			List<String> bcc = new ArrayList<>();
+			dto.setContractId(mail.getContractId());
+			dto.setContractShortName(mail.getContractShortName());
+			dto.setProjectId(mail.getProjectId());
 
-			List<MailRecipient> recipients = mailRecipientRepository.findByMailId(mail.getId());
+			// Fallback: retrieve missing project information from contract
+			if (mail.getContractId() != null && !mail.getContractId().isBlank()) {
 
-			for (MailRecipient recipient : recipients) {
+				Contract contract = contractRepository.findByContractId(mail.getContractId().trim()).orElse(null);
 
-				if (recipient.getRecipientType() == RecipientType.TO) {
+				if (contract != null) {
 
-					to.add(recipient.getEmailId());
+					if (dto.getContractShortName() == null || dto.getContractShortName().isBlank()) {
 
-				} else if (recipient.getRecipientType() == RecipientType.CC) {
+						dto.setContractShortName(contract.getContract_short_name());
+					}
 
-					cc.add(recipient.getEmailId());
+					if (dto.getProjectId() == null || dto.getProjectId().isBlank()) {
 
-				} else if (recipient.getRecipientType() == RecipientType.BCC) {
-
-					bcc.add(recipient.getEmailId());
+						dto.setProjectId(contract.getProject_id_fk());
+					}
 				}
 			}
 
-			dto.setTo(to);
-			dto.setCc(cc);
-			dto.setBcc(bcc);
+			// =========================================
+			// RECIPIENT USER IDS
+			// =========================================
 
-			// =========================================
-			// ATTACHMENT
-			// =========================================
+			List<String> toUserIds = new ArrayList<>();
+			List<String> ccUserIds = new ArrayList<>();
+			List<String> bccUserIds = new ArrayList<>();
+
+			List<MailRecipient> recipients = mailRecipientRepository.findByMailId(mail.getId());
+
+			if (recipients != null) {
+
+				for (MailRecipient recipient : recipients) {
+
+					if (recipient == null || recipient.getUserId() == null || recipient.getRecipientType() == null) {
+						continue;
+					}
+
+					String recipientUserId = recipient.getUserId();
+
+					switch (recipient.getRecipientType()) {
+
+					case TO:
+						toUserIds.add(recipientUserId);
+						break;
+
+					case CC:
+						ccUserIds.add(recipientUserId);
+						break;
+
+					case BCC:
+						bccUserIds.add(recipientUserId);
+						break;
+
+					default:
+						break;
+					}
+				}
+			}
+
+			dto.setToUserIds(toUserIds);
+			dto.setCcUserIds(ccUserIds);
+			dto.setBccUserIds(bccUserIds);
+
+			List<MailThreadMessageDTO> threadMessages = getThreadMessages(mail.getId());
+
+			dto.setMessages(threadMessages);
 
 			dto.setAttachment(false);
 
@@ -2131,93 +2299,106 @@ private void saveDraftRecipients(
 			throw new RuntimeException("User session expired");
 		}
 
-		// =========================================================
-		// GET LOGGED-IN USER
-		// =========================================================
+		String normalizedUserId = userId.trim();
 
-		User user = loginRepository.findById(userId)
-				.orElseThrow(() -> new RuntimeException("User not found: " + userId));
+		// Validate logged-in user
+		loginRepository.findById(normalizedUserId)
+				.orElseThrow(() -> new RuntimeException("User not found: " + normalizedUserId));
 
-		String emailId = user.getEmailId();
-
-		if (emailId == null || emailId.trim().isEmpty()) {
-			throw new RuntimeException("Email ID not configured for user: " + userId);
-		}
-
-		// =========================================================
-		// GET RECIPIENT RECORDS
-		// =========================================================
-
-		List<MailRecipient> recipients = mailRecipientRepository.findByEmailIdOrderByMailIdDesc(emailId.trim());
-
-		// =========================================================
-		// RESULT
-		// =========================================================
+		// Fetch inbox recipient records using logged-in user ID
+		List<MailRecipient> recipients = mailRecipientRepository.findByUserIdOrderByMailIdDesc(normalizedUserId);
 
 		List<InboxMailDTO> result = new ArrayList<>();
 
-		// =========================================================
-		// LOOP RECIPIENTS
-		// =========================================================
-
 		for (MailRecipient recipient : recipients) {
 
-			if (recipient == null) {
+			if (recipient == null || recipient.getMailId() == null) {
 				continue;
 			}
 
-			// =====================================================
-			// GET MAIL
-			// =====================================================
-
+			// Fetch associated mail
 			Mail mail = mailRepository.findById(recipient.getMailId()).orElse(null);
 
 			if (mail == null) {
 				continue;
 			}
 
-			// =====================================================
-			// GET SENDER EMAIL
-			// =====================================================
-
-			String senderEmail = null;
-
-			if (mail.getSenderId() != null) {
-
-				User sender = loginRepository.findById(mail.getSenderId()).orElse(null);
-
-				if (sender != null) {
-					senderEmail = sender.getEmailId();
-				}
+			// Do not display deleted mails
+			if (Boolean.TRUE.equals(mail.getDeleted()) || Boolean.TRUE.equals(recipient.getDeleted())) {
+				continue;
 			}
 
-			// =====================================================
-			// GET SENDER DETAILS
-			// =====================================================
+			// Do not display drafts in inbox
+			if (Boolean.TRUE.equals(mail.getDraft())) {
+				continue;
+			}
+
+			// -------------------------------------------------
+			// 1. FETCH SENDER NAME USING SENDER USER ID
+			// -------------------------------------------------
 
 			String senderName = null;
+			String senderId = mail.getSenderId();
 
-			if (mail.getSenderId() != null) {
+			if (senderId != null && !senderId.isBlank()) {
 
-				User sender = loginRepository.findById(mail.getSenderId()).orElse(null);
+				User sender = loginRepository.findById(senderId.trim()).orElse(null);
 
 				if (sender != null) {
-					senderEmail = sender.getEmailId();
 					senderName = sender.getUserName();
+				}
+
+				if (senderName == null || senderName.isBlank()) {
+					senderName = senderId;
 				}
 			}
 
-			// =====================================================
-			// GET ATTACHMENTS
-			// =====================================================
+			// -------------------------------------------------
+			// 2. FETCH ALL RECIPIENTS OF THIS MAIL
+			// TO, CC AND BCC
+			// -------------------------------------------------
 
-			List<MailAttachment> attachmentEntities = mailAttachmentRepository.findByMailId(mail.getId());
+			List<MailRecipient> allMailRecipients = mailRecipientRepository.findByMailId(mail.getId());
 
-			// =====================================================
-			// CONVERT ATTACHMENT ENTITY -> DTO
-			// =====================================================
+			List<MailRecipientInfoDTO> recipientInfoList = new ArrayList<>();
+
+			if (allMailRecipients != null) {
+
+				for (MailRecipient mailRecipient : allMailRecipients) {
+
+					if (mailRecipient == null || mailRecipient.getUserId() == null
+							|| mailRecipient.getUserId().isBlank()) {
+						continue;
+					}
+
+					// Fetch recipient user details using user ID
+					String recipientUserId = mailRecipient.getUserId().trim();
+
+					User recipientUser = loginRepository.findById(recipientUserId).orElse(null);
+
+					String recipientUserName = recipientUser != null ? recipientUser.getUserName() : recipientUserId;
+
+					if (recipientUserName == null || recipientUserName.isBlank()) {
+						recipientUserName = recipientUserId;
+					}
+
+					// Add recipient information
+					recipientInfoList
+							.add(MailRecipientInfoDTO.builder().userId(recipientUserId).userName(recipientUserName)
+									.recipientType(mailRecipient.getRecipientType() != null
+											? mailRecipient.getRecipientType().name()
+											: null)
+									.build());
+				}
+			}
+
+			// -------------------------------------------------
+			// 3. FETCH ATTACHMENTS
+			// -------------------------------------------------
 
 			List<MailAttachmentDTO> attachments = new ArrayList<>();
+
+			List<MailAttachment> attachmentEntities = mailAttachmentRepository.findByMailId(mail.getId());
 
 			if (attachmentEntities != null) {
 
@@ -2227,37 +2408,20 @@ private void saveDraftRecipients(
 						continue;
 					}
 
-					MailAttachmentDTO attachmentDTO = MailAttachmentDTO.builder()
-
-							.id(attachment.getId())
-
-							.attachmentType(attachment.getAttachmentType())
-
-							.fileName(attachment.getFileName())
-
-							.fileType(attachment.getFileType())
-
-							.fileExtension(attachment.getFileExtension())
-
-							.fileSize(attachment.getFileSize())
-
-							.filePath(attachment.getFilePath())
-
-							.storageFileName(attachment.getStorageFileName())
-
-							.fileHash(attachment.getFileHash())
-
-							.createdAt(attachment.getCreatedAt())
-
-							.build();
+					MailAttachmentDTO attachmentDTO = MailAttachmentDTO.builder().id(attachment.getId())
+							.attachmentType(attachment.getAttachmentType()).fileName(attachment.getFileName())
+							.fileType(attachment.getFileType()).fileExtension(attachment.getFileExtension())
+							.fileSize(attachment.getFileSize()).filePath(attachment.getFilePath())
+							.storageFileName(attachment.getStorageFileName()).fileHash(attachment.getFileHash())
+							.createdAt(attachment.getCreatedAt()).build();
 
 					attachments.add(attachmentDTO);
 				}
 			}
 
-			// =====================================================
-			// GET TAGS
-			// =====================================================
+			// -------------------------------------------------
+			// 4. FETCH TAGS
+			// -------------------------------------------------
 
 			List<String> tags = new ArrayList<>();
 
@@ -2279,110 +2443,72 @@ private void saveDraftRecipients(
 				}
 			}
 
-			// =====================================================
-			// BUILD DTO
-			// =====================================================
+			// -------------------------------------------------
+			// 5. GET PROJECT AND CONTRACT DETAILS FROM MAIL
+			// -------------------------------------------------
+
+			String projectId = mail.getProjectId();
+			String contractId = mail.getContractId();
+			String contractShortName = mail.getContractShortName();
+			String contractName = contractShortName;
+
+			// -------------------------------------------------
+			// 6. BUILD INBOX RESPONSE
+			// -------------------------------------------------
 
 			InboxMailDTO dto = InboxMailDTO.builder()
 
-					// =====================================
-					// RECIPIENT INFORMATION
-					// =====================================
-
-					.id(recipient.getId())
-
-					.mailId(recipient.getMailId()).parentMailId(mail.getParentMailId())
-
-					.threadId(mail.getThreadId() != null ? mail.getThreadId() : mail.getId())
-					.userId(recipient.getUserId())
+					// Recipient record information
+					.id(recipient.getId()).mailId(recipient.getMailId()).userId(recipient.getUserId())
 
 					.recipientType(recipient.getRecipientType() != null ? recipient.getRecipientType().name() : null)
 
-					.emailId(recipient.getEmailId())
-
 					.delivered(Boolean.TRUE.equals(recipient.getDelivered()))
-
-					.read(Boolean.TRUE.equals(recipient.getRead()))
-
-					.readAt(recipient.getReadAt())
+					.read(Boolean.TRUE.equals(recipient.getRead())).readAt(recipient.getReadAt())
 
 					.acknowledged(Boolean.TRUE.equals(recipient.getAcknowledged()))
-
 					.acknowledgedAt(recipient.getAcknowledgedAt())
 
-					.replied(Boolean.TRUE.equals(recipient.getReplied()))
+					.replied(Boolean.TRUE.equals(recipient.getReplied())).repliedAt(recipient.getRepliedAt())
 
-					.repliedAt(recipient.getRepliedAt())
+					// All recipients: TO, CC and BCC
+					.recipients(recipientInfoList)
 
-					// =====================================
-					// MAIL INFORMATION
-					// =====================================
+					// Thread information
+					.parentMailId(mail.getParentMailId())
+					.threadId(mail.getThreadId() != null ? mail.getThreadId() : mail.getId())
 
-					.subject(mail.getSubject())
+					// Project and contract information
+					.projectId(projectId).contractId(contractId).contractShortName(contractShortName)
+					.contractName(contractName)
 
-					.body(mail.getBody())
+					// Mail information
+					.subject(mail.getSubject()).body(mail.getBody()).referenceId(mail.getReferenceId())
 
-					.referenceId(mail.getReferenceId())
+					// Sender information
+					.senderId(mail.getSenderId()).senderName(senderName)
 
-					.senderId(mail.getSenderId())
-
-					.senderName(senderName)
-
-					.senderEmail(senderEmail)
-
-					.createdAt(mail.getCreatedAt())
-
+					.correspondenceLetterNo(mail.getCorrespondenceLetterNo()).createdAt(mail.getCreatedAt())
 					.sentAt(mail.getSentAt())
 
-					.starred(Boolean.TRUE.equals(mail.getStarred()))
+					// Mail status
+					.starred(Boolean.TRUE.equals(mail.getStarred())).draft(Boolean.TRUE.equals(mail.getDraft()))
+					.archived(Boolean.TRUE.equals(mail.getArchived())).deleted(Boolean.TRUE.equals(mail.getDeleted()))
 
-					.draft(Boolean.TRUE.equals(mail.getDraft()))
-
-					.archived(Boolean.TRUE.equals(mail.getArchived()))
-
-					.deleted(Boolean.TRUE.equals(mail.getDeleted()))
-
-					// =====================================
-					// CATEGORY
-					// =====================================
-
+					// Category
 					.category(mail.getCategory())
 
-					// =====================================
-					// RESPONSE DATE
-					// =====================================
-
+					// Response information
 					.targetResponseDate(mail.getTargetResponseDate())
-
-					// =====================================
-					// REQUIRED RESPONSE
-					// =====================================
-
 					.requiredResponse(Boolean.TRUE.equals(mail.getRequiredResponse()))
 
-					// =====================================
-					// PRIORITY
-					// =====================================
-
+					// Priority
 					.priority(mail.getPriority() != null ? mail.getPriority().name() : null)
 
-					// =====================================
-					// TAGS
-					// =====================================
-
-					.tags(tags)
-
-					// =====================================
-					// ATTACHMENTS
-					// =====================================
-
-					.attachments(attachments)
+					// Tags and attachments
+					.tags(tags).attachments(attachments)
 
 					.build();
-
-			// =====================================================
-			// ADD RESULT
-			// =====================================================
 
 			result.add(dto);
 		}
@@ -2401,7 +2527,6 @@ private void saveDraftRecipients(
 	private MailRecipientDTO convertRecipientToDTO(MailRecipient recipient) {
 
 		MailRecipientDTO dto = new MailRecipientDTO();
-
 		dto.setId(recipient.getId());
 		dto.setUserId(recipient.getUserId());
 		dto.setEmailId(recipient.getEmailId());
@@ -2485,6 +2610,10 @@ private void saveDraftRecipients(
 		dto.setSubject(mail.getSubject());
 		dto.setBody(mail.getBody());
 		dto.setSenderId(mail.getSenderId());
+		// Sender ID and username
+		String senderId = mail.getSenderId();
+		dto.setSenderId(senderId);
+		dto.setSenderName(getUserNameById(senderId));
 
 		dto.setStatus(mail.getStatus() != null ? mail.getStatus().name() : null);
 
@@ -2498,6 +2627,26 @@ private void saveDraftRecipients(
 
 		dto.setReferenceId(mail.getReferenceId());
 		dto.setCategory(mail.getCategory());
+		dto.setCorrespondenceLetterNo(mail.getCorrespondenceLetterNo());
+
+		dto.setProjectId(mail.getProjectId());
+		dto.setContractId(mail.getContractId());
+		dto.setContractShortName(mail.getContractShortName());
+
+		// Fallback if the short name was not stored
+		if (mail.getContractId() != null && !mail.getContractId().isBlank()) {
+			Contract contract = contractRepository.findContractById(mail.getContractId());
+
+			if (contract != null) {
+				if (dto.getContractShortName() == null || dto.getContractShortName().isBlank()) {
+					dto.setContractShortName(contract.getContract_short_name());
+				}
+
+				if (dto.getProjectId() == null || dto.getProjectId().isBlank()) {
+					dto.setProjectId(contract.getProject_id_fk());
+				}
+			}
+		}
 
 		dto.setRequiredResponse(mail.getRequiredResponse());
 		dto.setTargetResponseDate(mail.getTargetResponseDate());
@@ -2511,23 +2660,22 @@ private void saveDraftRecipients(
 
 		for (MailRecipient recipient : recipients) {
 
-			if (recipient.getRecipientType() == RecipientType.TO) {
+			String recipientUserId = recipient.getUserId();
+			String recipientUserName = getUserNameById(recipientUserId);
 
-				if (recipient.getEmailId() != null) {
-					dto.getTo().add(recipient.getEmailId());
-				}
+			if (recipient.getRecipientType() == RecipientType.TO) {
+				dto.getToUserIds().add(recipientUserId);
+				dto.getToUserNames().add(recipientUserName);
 
 			} else if (recipient.getRecipientType() == RecipientType.CC) {
 
-				if (recipient.getEmailId() != null) {
-					dto.getCc().add(recipient.getEmailId());
-				}
+				dto.getCcUserIds().add(recipientUserId);
+				dto.getCcUserNames().add(recipientUserName);
 
 			} else if (recipient.getRecipientType() == RecipientType.BCC) {
 
-				if (recipient.getEmailId() != null) {
-					dto.getBcc().add(recipient.getEmailId());
-				}
+				dto.getBccUserIds().add(recipientUserId);
+				dto.getBccUserNames().add(recipientUserName);
 			}
 		}
 
@@ -2708,115 +2856,465 @@ private void saveDraftRecipients(
 
 	@Override
 	@Transactional
+	public void markAsUnread(Long mailId, String userId) {
+		updateReadStatus(mailId, userId, false);
+	}
+
+	private void updateReadStatus(Long mailId, String userId, boolean read) {
+
+		if (mailId == null) {
+			throw new IllegalArgumentException("Mail ID is required");
+		}
+
+		if (userId == null || userId.isBlank()) {
+			throw new IllegalArgumentException("User ID is required");
+		}
+
+		MailRecipient recipient = mailRecipientRepository.findByMailIdAndUserId(mailId, userId.trim())
+				.orElseThrow(() -> new RuntimeException("Mail recipient not found for mail ID: " + mailId));
+
+		recipient.setRead(read);
+		recipient.setReadAt(read ? LocalDateTime.now() : null);
+
+		mailRecipientRepository.save(recipient);
+
+		log.info("Mail read status updated. Mail ID: {}, User ID: {}, Read: {}", mailId, userId, read);
+	}
+
+	@Override
 	public MailActionResponse reply(Long mailId, MailActionRequest request, String loggedInUserId) throws Exception {
 
-		// ============================================================
-		// LOAD THE MAIL BEING REPLIED TO
-		// ============================================================
+		return reply(mailId, request, loggedInUserId, java.util.Collections.emptyList());
+	}
 
-		Mail repliedToMail = mailRepository.findById(mailId)
+	@Override
+	public MailActionResponse replyAll(Long mailId, MailActionRequest request, String loggedInUserId) throws Exception {
+
+		return replyAll(mailId, request, loggedInUserId, java.util.Collections.emptyList());
+	}
+
+//	@Override
+//	@Transactional
+//	public MailActionResponse reply(
+//			Long mailId,
+//			MailActionRequest request,
+//			String loggedInUserId,
+//			List<MultipartFile> files) throws Exception {
+//
+//		// ============================================================
+//		// VALIDATE REQUEST
+//		// ============================================================
+//
+//		if (loggedInUserId == null || loggedInUserId.isBlank()) {
+//			throw new RuntimeException("User session expired");
+//		}
+//
+//		if (request == null) {
+//			throw new RuntimeException("Reply request is required");
+//		}
+//
+//		// ============================================================
+//		// LOAD THE MAIL BEING REPLIED TO
+//		// ============================================================
+//
+//		Mail repliedToMail = mailRepository.findById(mailId)
+//				.orElseThrow(() ->
+//						new RuntimeException("Mail not found: " + mailId));
+//
+//		// ============================================================
+//		// DETERMINE ROOT THREAD
+//		// ============================================================
+//
+//		Mail rootMail = getThreadRoot(mailId);
+//		Long threadId = rootMail.getId();
+//
+//		if (rootMail.getThreadId() == null) {
+//			rootMail.setThreadId(threadId);
+//			mailRepository.save(rootMail);
+//		}
+//
+//		// ============================================================
+//		// FIND AND VALIDATE TO RECIPIENTS
+//		// ============================================================
+//
+//		List<String> toUserIds = request.getToUserIds() != null
+//				? new ArrayList<>(request.getToUserIds())
+//				: new ArrayList<>();
+//
+//		toUserIds.removeIf(userId ->
+//				userId == null || userId.isBlank());
+//
+//		// Fallback to the original sender if TO recipients are missing
+//		if (toUserIds.isEmpty()) {
+//			String originalSenderId = repliedToMail.getSenderId();
+//
+//			if (originalSenderId == null || originalSenderId.isBlank()) {
+//				throw new RuntimeException(
+//						"Original sender user ID is not available");
+//			}
+//
+//			// Do not send the reply to yourself
+//			if (!originalSenderId.equals(loggedInUserId)) {
+//				toUserIds.add(originalSenderId);
+//			}
+//		}
+//
+//		if (toUserIds.isEmpty()) {
+//			throw new RuntimeException(
+//					"At least one TO recipient user ID is required");
+//		}
+//
+//		// ============================================================
+//		// CC RECIPIENTS
+//		// ============================================================
+//
+//		List<String> ccUserIds = request.getCcUserIds() != null
+//				? new ArrayList<>(request.getCcUserIds())
+//				: new ArrayList<>();
+//
+//		ccUserIds.removeIf(userId ->
+//				userId == null || userId.isBlank());
+//
+//		// ============================================================
+//		// BCC RECIPIENTS
+//		// ============================================================
+//
+//		List<String> bccUserIds = request.getBccUserIds() != null
+//				? new ArrayList<>(request.getBccUserIds())
+//				: new ArrayList<>();
+//
+//		bccUserIds.removeIf(userId ->
+//				userId == null || userId.isBlank());
+//
+//		// ============================================================
+//		// VALIDATE CONTRACT
+//		// ============================================================
+//
+//		String contractId = request.getContractId();
+//
+//		if (contractId == null || contractId.isBlank()) {
+//			throw new RuntimeException("Contract ID is required");
+//		}
+//
+//		// ============================================================
+//		// SUBJECT
+//		// ============================================================
+//
+//		String subject = buildReplySubject(repliedToMail.getSubject());
+//
+//		// ============================================================
+//		// BODY
+//		// ============================================================
+//
+//		String body = request.getBody() != null
+//				? request.getBody()
+//				: "";
+//
+//		if (body.isBlank()) {
+//			throw new RuntimeException("Reply body is required");
+//		}
+//
+//		// ============================================================
+//		// CREATE REPLY MAIL
+//		// ============================================================
+//
+//		Mail newMail = createNewMail(
+//				repliedToMail,
+//				loggedInUserId,
+//				subject,
+//				body,
+//				MailAction.REPLY,
+//				contractId,
+//				toUserIds
+//		);
+//
+//		// ============================================================
+//		// SET PARENT MAIL AND THREAD
+//		// ============================================================
+//
+//		newMail.setParentMailId(repliedToMail.getId());
+//		newMail.setThreadId(threadId);
+//
+//		// ============================================================
+//		// SAVE REPLY MAIL
+//		// ============================================================
+//
+//		Mail savedMail = mailRepository.save(newMail);
+//
+//		if (savedMail.getId() == null) {
+//			throw new RuntimeException(
+//					"Reply mail was saved but its ID was not generated");
+//		}
+//
+//		log.info(
+//				"Reply mail saved. Mail ID: {}, Reference ID: {}",
+//				savedMail.getId(),
+//				savedMail.getReferenceId()
+//		);
+//
+//		// ============================================================
+//		// SAVE UPLOADED ATTACHMENTS
+//		// ============================================================
+//
+//		if (files != null && !files.isEmpty()) {
+//			for (MultipartFile file : files) {
+//				if (file != null && !file.isEmpty()) {
+//					saveLocalAttachment(savedMail.getId(), file);
+//				}
+//			}
+//		}
+//
+//		// ============================================================
+//		// SAVE RECIPIENTS
+//		// ============================================================
+//
+//		saveRecipients(
+//				savedMail.getId(),
+//				toUserIds,
+//				ccUserIds,
+//				bccUserIds
+//		);
+//
+//		// ============================================================
+//		// SEND EMAIL WITH SAVED ATTACHMENTS
+//		// ============================================================
+//
+//		List<MailAttachment> attachments =
+//				mailAttachmentRepository
+//						.findByMailIdOrderByIdAsc(savedMail.getId());
+//
+//		emailSenderService.sendMail(
+//				toUserIds,
+//				ccUserIds,
+//				bccUserIds,
+//				subject,
+//				body,
+//				attachments,
+//				repliedToMail.getCategory(),
+//				Boolean.FALSE,
+//				null,
+//				repliedToMail.getPriority(),
+//				new ArrayList<String>()
+//		);
+//
+//		// ============================================================
+//		// MARK ORIGINAL MAIL AS REPLIED
+//		// ============================================================
+//
+//		markOriginalAsReplied(
+//				repliedToMail.getId(),
+//				loggedInUserId
+//		);
+//
+//		// ============================================================
+//		// RESPONSE
+//		// ============================================================
+//
+//		return buildResponse(
+//				savedMail,
+//				toUserIds,
+//				ccUserIds,
+//				bccUserIds,
+//				"Reply sent successfully"
+//		);
+//	}
+
+	@Override
+	@Transactional
+	public MailActionResponse reply(Long mailId, MailActionRequest request, String loggedInUserId,
+			List<MultipartFile> files) throws Exception {
+
+		if (loggedInUserId == null || loggedInUserId.isBlank()) {
+			throw new RuntimeException("User session expired");
+		}
+
+		if (mailId == null || request == null) {
+			throw new RuntimeException("Mail ID and reply request are required");
+		}
+
+		Mail originalMail = mailRepository.findById(mailId)
 				.orElseThrow(() -> new RuntimeException("Mail not found: " + mailId));
-
-// ============================================================
-// DETERMINE ROOT THREAD
-// ============================================================
 
 		Mail rootMail = getThreadRoot(mailId);
 		Long threadId = rootMail.getId();
 
-// Ensure the original/root mail has a thread ID too
 		if (rootMail.getThreadId() == null) {
 			rootMail.setThreadId(threadId);
 			mailRepository.save(rootMail);
 		}
 
-		// ============================================================
-		// FIND RECIPIENT
-		// ============================================================
+		List<String> toUserIds = cleanUserIds(request.getToUserIds());
+		List<String> ccUserIds = cleanUserIds(request.getCcUserIds());
+		List<String> bccUserIds = cleanUserIds(request.getBccUserIds());
 
-		List<String> to = new ArrayList<>();
+		// If TO is empty, reply to the sender of the selected mail.
+		if (toUserIds.isEmpty()) {
+			String originalSenderId = originalMail.getSenderId();
 
-		if (request.getTo() != null && !request.getTo().isEmpty()) {
-
-			to.addAll(request.getTo());
-
-		} else {
-
-			if (repliedToMail.getSenderId() == null || repliedToMail.getSenderId().trim().isEmpty()) {
-
-				throw new RuntimeException("Original sender not available");
+			if (originalSenderId != null && !originalSenderId.isBlank() && !originalSenderId.equals(loggedInUserId)) {
+				toUserIds.add(originalSenderId);
 			}
-
-			String senderEmail = getEmailFromUserId(repliedToMail.getSenderId());
-
-			to.add(senderEmail);
 		}
 
-		List<String> cc = request.getCc() != null ? new ArrayList<>(request.getCc()) : new ArrayList<>();
+		if (toUserIds.isEmpty()) {
+			throw new RuntimeException("At least one TO recipient is required");
+		}
 
-		List<String> bcc = request.getBcc() != null ? new ArrayList<>(request.getBcc()) : new ArrayList<>();
+		validateRecipientUserIds(toUserIds);
+		validateRecipientUserIds(ccUserIds);
+		validateRecipientUserIds(bccUserIds);
 
-		// ============================================================
-		// SUBJECT
-		// ============================================================
+		String subject = request.getSubject();
 
-		String subject = buildReplySubject(repliedToMail.getSubject());
+		if (subject == null || subject.isBlank()) {
+			subject = buildReplySubject(originalMail.getSubject());
+		}
 
-		// ============================================================
-		// BODY
-		// ============================================================
+		String body = request.getBody();
 
-		String body = request.getBody() != null ? request.getBody() : "";
-
-		if (body.trim().isEmpty()) {
+		if (body == null || body.isBlank()) {
 			throw new RuntimeException("Reply body is required");
 		}
 
-		// ============================================================
-		// CREATE REPLY MAIL
-		// ============================================================
+		// Use request contract ID when supplied; otherwise inherit from original.
+		String contractId = hasText(request.getContractId()) ? request.getContractId().trim()
+				: originalMail.getContractId();
 
-		Mail newMail = createNewMail(repliedToMail, loggedInUserId, subject, body, MailAction.REPLY,
-				request.getContractId(), to);
-		// ============================================================
-		// IMPORTANT RELATIONSHIP
-		// ============================================================
+		Mail newMail = createNewMail(originalMail, loggedInUserId, subject, body, MailAction.REPLY, contractId,
+				toUserIds);
 
-		newMail.setParentMailId(repliedToMail.getId());
+		// Copy project and correspondence information to the new mail.
+		copyMailContext(originalMail, newMail, request);
 
-		// SAME THREAD
+		newMail.setParentMailId(originalMail.getId());
 		newMail.setThreadId(threadId);
 
-		// ============================================================
-		// SAVE MAIL
-		// ============================================================
+		Mail savedMail = mailRepository.save(newMail);
 
-		mailRepository.save(newMail);
+		if (savedMail.getId() == null) {
+			throw new RuntimeException("Reply mail ID was not generated");
+		}
 
-		// ============================================================
-		// SAVE RECIPIENTS
-		// ============================================================
+		saveRecipients(savedMail.getId(), toUserIds, ccUserIds, bccUserIds);
 
-		saveRecipients(newMail.getId(), to, cc, bcc);
+		// Save newly uploaded attachments against this mail ID.
+		if (files != null) {
+			for (MultipartFile file : files) {
+				if (file != null && !file.isEmpty()) {
+					saveLocalAttachment(savedMail.getId(), file);
+				}
+			}
+		}
 
-		// ============================================================
-		// SEND EMAIL
-		// ============================================================
+		// Keep correspondence metadata updated on the root mail.
+//	    updateCorrespondenceData(rootMail, request, threadId);
 
-		emailSenderService.sendMail(to, cc, bcc, subject, body, new ArrayList<>(), repliedToMail.getCategory(), false,
-				null, repliedToMail.getPriority(), new ArrayList<>());
+		markOriginalAsReplied(originalMail.getId(), loggedInUserId);
 
-		// ============================================================
-		// MARK ORIGINAL AS REPLIED
-		// ============================================================
+		return buildResponse(savedMail, toUserIds, ccUserIds, bccUserIds, "Reply sent successfully");
+	}
 
-		markOriginalAsReplied(repliedToMail.getId(), loggedInUserId);
+	@Transactional
+	private void saveThreadMessageAttachment(Long threadMessageId, Long mailId, MultipartFile file) {
 
-		// ============================================================
-		// RESPONSE
-		// ============================================================
+		if (threadMessageId == null) {
+			throw new IllegalArgumentException("Thread message ID is required");
+		}
 
-		return buildResponse(newMail, to, cc, bcc, "Reply sent successfully");
+		if (mailId == null) {
+			throw new IllegalArgumentException("Mail ID is required");
+		}
+
+		if (file == null || file.isEmpty()) {
+			return;
+		}
+
+		MailThreadMessage threadMessage = mailThreadMessageRepository.findById(threadMessageId)
+				.orElseThrow(() -> new RuntimeException("Thread message not found: " + threadMessageId));
+
+		if (!mailId.equals(threadMessage.getMailId())) {
+			throw new RuntimeException("Thread message does not belong to mail: " + mailId);
+		}
+
+		saveLocalAttachment(mailId, file);
+	}
+
+	private List<String> cleanUserIds(List<String> userIds) {
+
+		if (userIds == null || userIds.isEmpty()) {
+			return new ArrayList<>();
+		}
+
+		return userIds.stream().filter(userId -> userId != null && !userId.trim().isEmpty()).map(String::trim)
+				.distinct().collect(Collectors.toCollection(ArrayList::new));
+	}
+
+	private void validateRecipientUserIds(List<String> userIds) {
+
+		if (userIds == null || userIds.isEmpty()) {
+			return;
+		}
+
+		for (String userId : userIds) {
+
+			loginRepository.findById(userId)
+					.orElseThrow(() -> new RuntimeException("Recipient user not found: " + userId));
+		}
+	}
+
+	private Mail updateCorrespondenceData(Mail mail, MailActionRequest request, Long threadId) {
+
+		if (mail == null || request == null) {
+			throw new IllegalArgumentException("Mail and request are required");
+		}
+
+		// Preserve the existing root thread ID
+		if (mail.getThreadId() == null) {
+			mail.setThreadId(threadId);
+		}
+
+		// Correspondence letter number
+		if (request.getCorrespondenceLetterNo() != null) {
+			mail.setCorrespondenceLetterNo(request.getCorrespondenceLetterNo().trim());
+		}
+
+		// Category
+		if (request.getCategory() != null) {
+			mail.setCategory(request.getCategory().trim());
+		}
+
+		// Project
+		if (request.getProjectId() != null) {
+			mail.setProjectId(request.getProjectId());
+		}
+
+		// Contract
+		if (request.getContractId() != null) {
+			mail.setContractId(request.getContractId());
+		}
+
+		if (request.getContractShortName() != null) {
+			mail.setContractShortName(request.getContractShortName());
+		}
+
+		// Priority
+		if (request.getPriority() != null && !request.getPriority().isBlank()) {
+
+			mail.setPriority(MailPriority.valueOf(request.getPriority().trim().toUpperCase()));
+		}
+
+		// Response requirement
+		if (request.getRequiredResponse() != null) {
+			mail.setRequiredResponse(request.getRequiredResponse());
+		}
+
+		// Target response date
+		if (request.getTargetResponseDate() != null || Boolean.FALSE.equals(request.getRequiredResponse())) {
+
+			mail.setTargetResponseDate(request.getTargetResponseDate());
+		}
+
+		return mailRepository.save(mail);
 	}
 
 	private String getEmailFromUserId(String userId) {
@@ -2836,100 +3334,272 @@ private void saveDraftRecipients(
 		return user.getEmailId().trim();
 	}
 
-	public List<Mail> getThreadMessages(Long mailId) {
-		Mail rootMail = getThreadRoot(mailId);
-		Long threadId = rootMail.getId();
+	@Transactional
+	public List<MailThreadMessageDTO> getThreadMessages(Long mailId) {
 
-		List<Mail> messages = mailRepository.findByThreadIdOrderByCreatedAtAsc(threadId);
-
-		// Include the root message if it has not been assigned
-		// a thread ID yet.
-		boolean rootIncluded = messages.stream().anyMatch(mail -> mail.getId().equals(threadId));
-
-		if (!rootIncluded) {
-			messages.add(rootMail);
-			messages.sort(Comparator.comparing(Mail::getCreatedAt));
+		if (mailId == null) {
+			throw new RuntimeException("Mail ID is required");
 		}
 
-		return messages;
+		Mail rootMail = getThreadRoot(mailId);
+		Long rootId = rootMail.getId();
+
+		// Ensure the original mail also has the root thread ID.
+		if (rootMail.getThreadId() == null) {
+			rootMail.setThreadId(rootId);
+			mailRepository.save(rootMail);
+		}
+
+		// Fetch every original/reply/reply-all/forward from the mail table.
+		List<Mail> messages = mailRepository.findByThreadIdOrderBySentAtAsc(rootId);
+
+		// Include the root if it was not returned by the repository query.
+		boolean rootExists = messages.stream().anyMatch(mail -> mail.getId().equals(rootId));
+
+		if (!rootExists) {
+			messages.add(rootMail);
+		}
+
+		return messages.stream().distinct()
+				.sorted(Comparator.comparing(Mail::getSentAt, Comparator.nullsLast(Comparator.naturalOrder())))
+				.map(this::convertMailToThreadMessageDTO).collect(Collectors.toList());
 	}
-	// ============================================================
-	// REPLY ALL
-	// ============================================================
+
+	private MailThreadMessageDTO convertMailToThreadMessageDTO(Mail mail) {
+
+		MailThreadMessageDTO dto = new MailThreadMessageDTO();
+
+		dto.setId(mail.getId());
+		dto.setMailId(mail.getId());
+		dto.setThreadId(mail.getThreadId());
+		dto.setParentMessageId(mail.getParentMailId());
+		dto.setSenderId(mail.getSenderId());
+
+		dto.setSubject(mail.getSubject());
+		dto.setBody(mail.getBody());
+
+		dto.setAction(mail.getMailAction() != null ? mail.getMailAction().name()
+				: (mail.getParentMailId() == null ? "ORIGINAL" : null));
+
+		dto.setSentAt(mail.getSentAt());
+
+		// Resolve sender name using user ID.
+		if (mail.getSenderId() != null) {
+			loginRepository.findById(mail.getSenderId()).ifPresent(user -> dto.setSenderName(user.getUserName()));
+		}
+
+		// Get recipients from the existing mail_recipient table.
+		List<MailRecipient> recipients = mailRecipientRepository.findByMailId(mail.getId());
+
+		dto.setToUserIds(recipients.stream()
+				.filter(r -> r.getRecipientType() != null && "TO".equalsIgnoreCase(r.getRecipientType().toString()))
+				.map(MailRecipient::getUserId).filter(Objects::nonNull).collect(Collectors.toList()));
+
+		dto.setCcUserIds(recipients.stream()
+				.filter(r -> r.getRecipientType() != null && "CC".equalsIgnoreCase(r.getRecipientType().toString()))
+				.map(MailRecipient::getUserId).filter(Objects::nonNull).collect(Collectors.toList()));
+
+		dto.setBccUserIds(recipients.stream()
+				.filter(r -> r.getRecipientType() != null && "BCC".equalsIgnoreCase(r.getRecipientType().toString()))
+				.map(MailRecipient::getUserId).filter(Objects::nonNull).collect(Collectors.toList()));
+
+		// Get attachments from the existing mail_attachment table.
+		List<MailAttachment> attachments = mailAttachmentRepository.findByMailIdOrderByIdAsc(mail.getId());
+
+		dto.setAttachments(attachments.stream().map(attachment -> {
+			MailAttachmentDTO attachmentDTO = new MailAttachmentDTO();
+
+			attachmentDTO.setId(attachment.getId());
+			attachmentDTO.setFileName(attachment.getFileName());
+			attachmentDTO.setFilePath(attachment.getFilePath());
+
+			return attachmentDTO;
+		}).collect(Collectors.toList()));
+
+		return dto;
+	}
+
+	private void copyMailContext(Mail originalMail, Mail newMail, MailActionRequest request) {
+
+		if (originalMail == null || newMail == null || request == null) {
+			throw new IllegalArgumentException("Original mail, new mail and request are required.");
+		}
+
+		// Project
+		newMail.setProjectId(
+				hasText(request.getProjectId()) ? request.getProjectId().trim() : originalMail.getProjectId());
+
+		// Contract
+		newMail.setContractId(
+				hasText(request.getContractId()) ? request.getContractId().trim() : originalMail.getContractId());
+
+		// Contract short name
+		newMail.setContractShortName(hasText(request.getContractShortName()) ? request.getContractShortName().trim()
+				: originalMail.getContractShortName());
+
+		// Correspondence letter number
+		if (request.getCorrespondenceLetterNo() != null) {
+			newMail.setCorrespondenceLetterNo(request.getCorrespondenceLetterNo().trim());
+		} else {
+			newMail.setCorrespondenceLetterNo(originalMail.getCorrespondenceLetterNo());
+		}
+
+		// Category
+		newMail.setCategory(hasText(request.getCategory()) ? request.getCategory().trim() : originalMail.getCategory());
+
+		// Priority
+		if (request.getPriority() != null && !request.getPriority().isBlank()) {
+			newMail.setPriority(MailPriority.valueOf(request.getPriority().trim().toUpperCase()));
+		} else {
+			newMail.setPriority(originalMail.getPriority());
+		}
+
+		// Required response
+		Boolean requiredResponse = request.getRequiredResponse() != null ? request.getRequiredResponse()
+				: originalMail.getRequiredResponse();
+
+		newMail.setRequiredResponse(requiredResponse);
+
+		// Target response date
+		if (Boolean.TRUE.equals(requiredResponse)) {
+			newMail.setTargetResponseDate(request.getTargetResponseDate() != null ? request.getTargetResponseDate()
+					: originalMail.getTargetResponseDate());
+		} else {
+			newMail.setTargetResponseDate(null);
+		}
+
+		log.info(
+				"New reply metadata: originalMailId={}, newCorrespondenceLetterNo={}, originalCorrespondenceLetterNo={}",
+				originalMail.getId(), newMail.getCorrespondenceLetterNo(), originalMail.getCorrespondenceLetterNo());
+	}
+
+	private boolean hasText(String value) {
+		return value != null && !value.isBlank();
+	}
 
 	@Override
 	@Transactional
-	public MailActionResponse replyAll(Long mailId, MailActionRequest request, String loggedInUserId) throws Exception {
+	public MailActionResponse replyAll(Long mailId, MailActionRequest request, String loggedInUserId,
+			List<MultipartFile> files) throws Exception {
 
-		// 1. Get the mail being replied to
-		Mail repliedToMail = mailRepository.findById(mailId)
+		// 1. Validate session and request
+		if (loggedInUserId == null || loggedInUserId.isBlank()) {
+			throw new RuntimeException("User session expired");
+		}
+
+		if (mailId == null || request == null) {
+			throw new RuntimeException("Mail ID and Reply All request are required");
+		}
+
+		// 2. Get selected mail
+		Mail originalMail = mailRepository.findById(mailId)
 				.orElseThrow(() -> new RuntimeException("Mail not found: " + mailId));
 
-		// 2. Resolve the existing thread
-		Long threadId;
+		// 3. Get root mail of conversation
+		Mail rootMail = getThreadRoot(mailId);
+		Long threadId = rootMail.getId();
 
-		if (repliedToMail.getThreadId() != null) {
-			threadId = repliedToMail.getThreadId();
-		} else {
-			threadId = repliedToMail.getId();
-		}
-		// 3. Build recipients
-		List<String> to = new ArrayList<>();
-		List<String> cc = new ArrayList<>();
-		List<String> bcc = new ArrayList<>();
-
-		if (request.getTo() != null) {
-			to.addAll(request.getTo());
+		if (rootMail.getThreadId() == null) {
+			rootMail.setThreadId(threadId);
+			mailRepository.save(rootMail);
 		}
 
-		if (request.getCc() != null) {
-			cc.addAll(request.getCc());
+		// 4. Prepare recipient user IDs
+		List<String> toUserIds = cleanUserIds(request.getToUserIds());
+		List<String> ccUserIds = cleanUserIds(request.getCcUserIds());
+		List<String> bccUserIds = cleanUserIds(request.getBccUserIds());
+
+		// 5. Add original sender if TO is empty
+		if (toUserIds.isEmpty()) {
+			String originalSenderId = originalMail.getSenderId();
+
+			if (originalSenderId != null && !originalSenderId.isBlank() && !originalSenderId.equals(loggedInUserId)) {
+
+				toUserIds.add(originalSenderId);
+			}
 		}
 
-		if (request.getBcc() != null) {
-			bcc.addAll(request.getBcc());
+		// 6. Remove logged-in user from recipient lists
+		toUserIds.removeIf(loggedInUserId::equals);
+		ccUserIds.removeIf(loggedInUserId::equals);
+		bccUserIds.removeIf(loggedInUserId::equals);
+
+		// 7. Remove duplicate recipients across TO, CC and BCC
+		Set<String> uniqueRecipients = new LinkedHashSet<>();
+
+		toUserIds.removeIf(id -> !uniqueRecipients.add(id));
+		ccUserIds.removeIf(id -> !uniqueRecipients.add(id));
+		bccUserIds.removeIf(id -> !uniqueRecipients.add(id));
+
+		if (toUserIds.isEmpty()) {
+			throw new RuntimeException("At least one TO recipient is required for Reply All");
 		}
 
-		if (to.isEmpty() && cc.isEmpty()) {
-			throw new RuntimeException("No recipient available for Reply All");
+		// 8. Validate recipient user IDs
+		validateRecipientUserIds(toUserIds);
+		validateRecipientUserIds(ccUserIds);
+		validateRecipientUserIds(bccUserIds);
+
+		// 9. Prepare subject
+		String subject = request.getSubject();
+
+		if (subject == null || subject.isBlank()) {
+			subject = buildReplySubject(originalMail.getSubject());
 		}
 
-		// 4. Subject
-		String subject = buildReplySubject(repliedToMail.getSubject());
+		// 10. Validate body
+		String body = request.getBody();
 
-		// 5. Body
-		String body = request.getBody() != null ? request.getBody() : "";
-
-		if (body.trim().isEmpty()) {
+		if (body == null || body.isBlank()) {
 			throw new RuntimeException("Reply body is required");
 		}
 
-		// 6. Create new mail
-		Mail newMail = createNewMail(repliedToMail, loggedInUserId, subject, body, MailAction.REPLY_ALL,
-				request.getContractId(), to);
-		// =====================================================
-		// THIS IS THE IMPORTANT PART
-		// =====================================================
+		// 11. Resolve contract ID
+		String contractId = hasText(request.getContractId()) ? request.getContractId().trim()
+				: originalMail.getContractId();
 
-		newMail.setParentMailId(repliedToMail.getId());
+		// 12. Create new mail record
+		Mail newMail = createNewMail(originalMail, loggedInUserId, subject, body, MailAction.REPLY_ALL, contractId,
+				toUserIds);
+
+		// 13. Copy project and contract information
+		copyMailContext(originalMail, newMail, request);
+
+		// 14. Set parent and root thread relationship
+		newMail.setParentMailId(originalMail.getId());
 		newMail.setThreadId(threadId);
 
-		// =====================================================
-
-		// 7. Save mail
+		// 15. Save in mail table
 		Mail savedMail = mailRepository.save(newMail);
-		// 8. Save recipients
-		saveRecipients(savedMail.getId(), to, cc, bcc);
 
-		// 9. Send email
-		emailSenderService.sendMail(to, cc, bcc, subject, body, new ArrayList<>(), repliedToMail.getCategory(), false,
-				null, repliedToMail.getPriority(), new ArrayList<>());
+		if (savedMail.getId() == null) {
+			throw new RuntimeException("Reply All mail ID was not generated");
+		}
 
-		// 10. Mark original as replied
-		markOriginalAsReplied(repliedToMail.getId(), loggedInUserId);
+		// 16. Save recipients in mail_recipient
+		saveRecipients(savedMail.getId(), toUserIds, ccUserIds, bccUserIds);
 
-		// 11. Response
-		return buildResponse(savedMail, to, cc, bcc, "Reply All sent successfully");
+		// 17. Save newly uploaded attachments
+		if (files != null) {
+			for (MultipartFile file : files) {
+				if (file != null && !file.isEmpty()) {
+					saveLocalAttachment(savedMail.getId(), file);
+				}
+			}
+		}
+
+		// 18. Update correspondence details on root mail
+//	    updateCorrespondenceData(
+//	            rootMail,
+//	            request,
+//	            threadId
+//	    );
+
+		// 19. Mark selected mail as replied
+		markOriginalAsReplied(originalMail.getId(), loggedInUserId);
+
+		// 20. Return response
+		return buildResponse(savedMail, toUserIds, ccUserIds, bccUserIds, "Reply All sent successfully");
 	}
 
 	private boolean isEmail(String value) {
@@ -2946,148 +3616,97 @@ private void saveDraftRecipients(
 	@Transactional
 	public MailActionResponse forward(Long mailId, MailActionRequest request, String loggedInUserId) throws Exception {
 
-		// ============================================================
-		// 1. LOAD ORIGINAL MAIL
-		// ============================================================
+		// 1. Validate session and request
+		if (loggedInUserId == null || loggedInUserId.isBlank()) {
+			throw new RuntimeException("User session expired");
+		}
 
-		Mail repliedToMail = mailRepository.findById(mailId)
+		if (mailId == null || request == null) {
+			throw new RuntimeException("Mail ID and Forward request are required");
+		}
+
+		// 2. Get original mail
+		Mail originalMail = mailRepository.findById(mailId)
 				.orElseThrow(() -> new RuntimeException("Mail not found: " + mailId));
 
-		// ============================================================
-		// 2. DETERMINE THREAD ID
-		// ============================================================
+		// 3. Get root mail of conversation
+		Mail rootMail = getThreadRoot(mailId);
+		Long threadId = rootMail.getId();
 
-		Long threadId = repliedToMail.getThreadId();
-
-		if (threadId == null) {
-			threadId = repliedToMail.getId();
+		if (rootMail.getThreadId() == null) {
+			rootMail.setThreadId(threadId);
+			mailRepository.save(rootMail);
 		}
 
-		// ============================================================
-		// 3. TO RECIPIENTS
-		// ============================================================
+		// 4. Prepare recipients using user IDs
+		List<String> toUserIds = cleanUserIds(request.getToUserIds());
+		List<String> ccUserIds = cleanUserIds(request.getCcUserIds());
+		List<String> bccUserIds = cleanUserIds(request.getBccUserIds());
 
-		List<String> to = request.getTo() != null ? new ArrayList<>(request.getTo()) : new ArrayList<>();
-
-		if (to.isEmpty()) {
-			throw new RuntimeException("Forward recipient is required");
+		if (toUserIds.isEmpty()) {
+			throw new RuntimeException("At least one TO recipient user ID is required for Forward");
 		}
 
-		// ============================================================
-		// 4. VALIDATE TO RECIPIENTS
-		// ============================================================
+		// 5. Remove duplicates across recipient lists
+		Set<String> uniqueRecipients = new LinkedHashSet<>();
 
-		for (String email : to) {
+		toUserIds.removeIf(id -> !uniqueRecipients.add(id));
+		ccUserIds.removeIf(id -> !uniqueRecipients.add(id));
+		bccUserIds.removeIf(id -> !uniqueRecipients.add(id));
 
-			if (email == null || email.trim().isEmpty()) {
-				throw new RuntimeException("Forward recipient cannot be empty");
-			}
+		// 6. Validate recipient user IDs
+		validateRecipientUserIds(toUserIds);
+		validateRecipientUserIds(ccUserIds);
+		validateRecipientUserIds(bccUserIds);
 
-			if (!isEmail(email)) {
-				throw new RuntimeException("Invalid forward recipient email: " + email);
-			}
+		// 7. Prepare subject
+		String subject = request.getSubject();
+
+		if (subject == null || subject.isBlank()) {
+			subject = buildForwardSubject(originalMail.getSubject());
 		}
 
-		// ============================================================
-		// 5. CC
-		// ============================================================
+		// 8. Prepare body
+		String body = request.getBody();
 
-		List<String> cc = request.getCc() != null ? new ArrayList<>(request.getCc()) : new ArrayList<>();
-
-		// ============================================================
-		// 6. BCC
-		// ============================================================
-
-		List<String> bcc = request.getBcc() != null ? new ArrayList<>(request.getBcc()) : new ArrayList<>();
-
-		// ============================================================
-		// 7. SUBJECT
-		// ============================================================
-
-		String subject = buildForwardSubject(repliedToMail.getSubject());
-
-		// ============================================================
-		// 8. BODY
-		// ============================================================
-
-		String body = request.getBody() != null ? request.getBody() : "";
-
-		/*
-		 * If frontend did not send a body, use the original mail body.
-		 */
-		if (body.trim().isEmpty()) {
-			body = repliedToMail.getBody();
+		if (body == null || body.isBlank()) {
+			body = originalMail.getBody();
 		}
 
-		if (body == null || body.trim().isEmpty()) {
+		if (body == null || body.isBlank()) {
 			throw new RuntimeException("Forward body is required");
 		}
 
-		// ============================================================
-		// 9. CREATE NEW MAIL
-		// ============================================================
+		// 9. Resolve contract ID
+		String contractId = hasText(request.getContractId()) ? request.getContractId().trim()
+				: originalMail.getContractId();
 
-		Mail newMail = createNewMail(repliedToMail, loggedInUserId, subject, body, MailAction.FORWARD,
-				request.getContractId(), to);
+		// 10. Create new forward mail
+		Mail newMail = createNewMail(originalMail, loggedInUserId, subject, body, MailAction.FORWARD, contractId,
+				toUserIds);
 
-		// ============================================================
-		// 10. SET THREAD RELATIONSHIP
-		// ============================================================
+		// 11. Copy project and contract information
+		copyMailContext(originalMail, newMail, request);
 
-		newMail.setParentMailId(repliedToMail.getId());
-
+		// 12. Set parent and root thread relationship
+		newMail.setParentMailId(originalMail.getId());
 		newMail.setThreadId(threadId);
 
-		// ============================================================
-		// 11. DEBUG BEFORE SAVE
-		// ============================================================
-
-		// ============================================================
-		// 12. SAVE MAIL
-		// ============================================================
-
+		// 13. Save forward mail in mail table
 		Mail savedMail = mailRepository.save(newMail);
 
-		// ============================================================
-		// 14. VALIDATE GENERATED ID
-		// ============================================================
-
 		if (savedMail.getId() == null) {
-			throw new RuntimeException("Forward mail was saved but ID was not generated");
+			throw new RuntimeException("Forward mail ID was not generated");
 		}
 
-		// ============================================================
-		// 15. SAVE RECIPIENTS
-		// ============================================================
+		// 14. Save recipients in mail_recipient
+		saveRecipients(savedMail.getId(), toUserIds, ccUserIds, bccUserIds);
 
-		saveRecipients(savedMail.getId(), to, cc, bcc);
+		// 15. Copy original attachments to the new mail ID
+		copyAttachments(originalMail.getId(), savedMail.getId());
 
-		// ============================================================
-		// 16. COPY ATTACHMENTS
-		// ============================================================
-
-		copyAttachments(repliedToMail.getId(), savedMail.getId());
-
-		// ============================================================
-		// 17. LOAD COPIED ATTACHMENTS
-		// ============================================================
-
-		List<MailAttachment> attachments = mailAttachmentRepository.findByMailId(savedMail.getId());
-
-		System.out.println("Forward attachments: " + attachments.size());
-
-		// ============================================================
-		// 18. SEND EMAIL
-		// ============================================================
-
-		emailSenderService.sendMail(to, cc, bcc, subject, body, attachments, repliedToMail.getCategory(), false, null,
-				repliedToMail.getPriority(), new ArrayList<>());
-
-		// ============================================================
-		// 20. RESPONSE
-		// ============================================================
-
-		return buildResponse(savedMail, to, cc, bcc, "Mail forwarded successfully");
+		// 16. Return response
+		return buildResponse(savedMail, toUserIds, ccUserIds, bccUserIds, "Mail forwarded successfully");
 	}
 
 	private Mail getThreadRoot(Long mailId) {
@@ -3139,54 +3758,167 @@ private void saveDraftRecipients(
 	// CREATE NEW MAIL
 	// ============================================================
 
+//	private Mail createNewMail(Mail originalMail, String loggedInUserId, String subject, String body, MailAction action,
+//			String contractId, List<String> recipientUserIds) {
+//
+//		Mail mail = new Mail();
+//
+//		mail.setSenderId(loggedInUserId);
+//
+//		mail.setSubject(subject);
+//
+//		mail.setBody(body);
+//
+//		mail.setStatus(MailStatus.SENT);
+//
+//		mail.setDraft(false);
+//
+//		mail.setStarred(false);
+//
+//		mail.setArchived(false);
+//
+//		mail.setDeleted(false);
+//
+//		LocalDateTime now = LocalDateTime.now();
+//		mail.setCreatedAt(now);
+//		mail.setSentAt(now);
+//
+////		mail.setReferenceId(generateReferenceId(loggedInUserId, toEmails));
+////		mail.setReferenceId(generateReferenceId());
+//
+//		if (contractId == null || contractId.isBlank()) {
+//			throw new RuntimeException("Contract ID is required");
+//		}
+//
+//		Contract contract = contractRepository.findContractById(contractId);
+//
+//		if (contract == null) {
+//			throw new RuntimeException("Contract not found: " + contractId);
+//		}
+//
+//		String contractShortName = contract.getContract_short_name();
+//
+//		if (contractShortName == null || contractShortName.isBlank()) {
+//			throw new RuntimeException("Contract information is missing from the original mail");
+//		}
+//
+//		String recipientUserId = recipientUserIds == null ? null
+//				: recipientUserIds.stream().filter(id -> id != null && !id.isBlank()).findFirst().orElse(null);
+//
+//		if (recipientUserId == null) {
+//			throw new RuntimeException("At least one recipient user ID is required to generate the reference ID");
+//		}
+//
+//		String referenceId = generateReferenceId(contractShortName, contractId, loggedInUserId, recipientUserId);
+//
+//		mail.setReferenceId(referenceId);
+//		mail.setContractShortName(contractShortName);
+//
+//		mail.setCategory(originalMail.getCategory());
+//
+//		mail.setRequiredResponse(false);
+//
+//		mail.setPriority(originalMail.getPriority());
+//
+//		mail.setMailAction(action);
+//		return mail;
+//	}
+
 	private Mail createNewMail(Mail originalMail, String loggedInUserId, String subject, String body, MailAction action,
-			String contractId, List<String> toEmails) {
+			String contractId, List<String> recipientUserIds) {
 
-		Mail mail = new Mail();
-
-		mail.setSenderId(loggedInUserId);
-
-		mail.setSubject(subject);
-
-		mail.setBody(body);
-
-		mail.setStatus(MailStatus.SENT);
-
-		mail.setDraft(false);
-
-		mail.setStarred(false);
-
-		mail.setArchived(false);
-
-		mail.setDeleted(false);
-
-		mail.setCreatedAt(LocalDateTime.now());
-		mail.setSentAt(LocalDateTime.now());
-
-//		mail.setReferenceId(generateReferenceId(loggedInUserId, toEmails));
-//		mail.setReferenceId(generateReferenceId());
-
-		Contract contract = contractRepository.findContractById(contractId);
-
-		if (contract == null) {
-			throw new RuntimeException("Contract not found: " + contractId);
+		if (originalMail == null) {
+			throw new IllegalArgumentException("Original mail not found.");
 		}
 
-		String contractShortName = contract.getContract_short_name();
+		if (loggedInUserId == null || loggedInUserId.isBlank()) {
+			throw new IllegalArgumentException("Logged-in user ID is required.");
+		}
 
-		String referenceId = generateReferenceId(contractShortName, loggedInUserId);
+		if (recipientUserIds == null || recipientUserIds.isEmpty()) {
+			throw new IllegalArgumentException("At least one TO recipient is required.");
+		}
 
-		mail.setReferenceId(referenceId);
-		mail.setContractShortName(contractShortName);
+		// Validate logged-in user
+		User loggedInUser = loginRepository.findById(loggedInUserId.trim())
+				.orElseThrow(() -> new RuntimeException("Logged-in user not found: " + loggedInUserId));
 
-		mail.setCategory(originalMail.getCategory());
+		// Resolve contract ID from request or original mail
+		String resolvedContractId = contractId != null && !contractId.isBlank() ? contractId.trim()
+				: originalMail.getContractId();
 
-		mail.setRequiredResponse(false);
+		if (resolvedContractId == null || resolvedContractId.isBlank()) {
+			throw new IllegalArgumentException("Contract ID is required to generate the mail reference ID.");
+		}
 
-		mail.setPriority(originalMail.getPriority());
+		// Validate contract
+		Contract contract = contractRepository.findByContractId(resolvedContractId)
+				.orElseThrow(() -> new RuntimeException("Contract not found: " + resolvedContractId));
 
-		mail.setMailAction(action);
-		return mail;
+		// First get the short name from the original mail
+		String contractShortName = originalMail.getContractShortName();
+
+		// If not available, get it from the contract table
+		if (contractShortName == null || contractShortName.isBlank()) {
+			contractShortName = contract.getContract_short_name();
+		}
+
+		// Final validation
+		if (contractShortName == null || contractShortName.isBlank()) {
+			throw new RuntimeException(
+					"Contract short name is missing in both original mail and contract: " + resolvedContractId);
+		}
+
+		// Get first valid TO recipient user ID
+		String recipientUserId = recipientUserIds.stream().filter(id -> id != null && !id.isBlank()).map(String::trim)
+				.findFirst().orElseThrow(() -> new RuntimeException(
+						"At least one recipient user ID is required to generate the reference ID."));
+
+		// Validate recipient
+		loginRepository.findById(recipientUserId)
+				.orElseThrow(() -> new RuntimeException("Recipient user not found: " + recipientUserId));
+
+		// Generate reference ID
+		String referenceId = generateReferenceId(contractShortName, resolvedContractId, loggedInUserId.trim(),
+				recipientUserId);
+
+		// Create new mail record
+		Mail newMail = new Mail();
+
+		newMail.setSenderId(loggedInUser.getUserId());
+		newMail.setSubject(subject);
+		newMail.setBody(body);
+
+		newMail.setStatus(MailStatus.SENT);
+		newMail.setDraft(false);
+		newMail.setDeleted(false);
+		newMail.setArchived(false);
+		newMail.setStarred(false);
+
+		newMail.setCreatedAt(LocalDateTime.now());
+		newMail.setSentAt(LocalDateTime.now());
+
+		// Thread relationship
+		newMail.setParentMailId(originalMail.getId());
+
+		// Copy original mail context
+		newMail.setProjectId(originalMail.getProjectId());
+		newMail.setContractId(resolvedContractId);
+		newMail.setContractShortName(contractShortName);
+		newMail.setCorrespondenceLetterNo(originalMail.getCorrespondenceLetterNo());
+
+		// Reference and mail properties
+		newMail.setReferenceId(referenceId);
+		newMail.setCategory(originalMail.getCategory());
+		newMail.setPriority(originalMail.getPriority());
+
+		newMail.setRequiredResponse(false);
+		newMail.setTargetResponseDate(null);
+
+		// Action type
+		newMail.setMailAction(action);
+
+		return newMail;
 	}
 
 	// ============================================================
@@ -3252,6 +3984,101 @@ private void saveDraftRecipients(
 
 			mailRecipientRepository.save(recipient);
 		}
+	}
+
+	// ============================================================
+// INTERNAL RECIPIENTS - USER ID BASED
+// ============================================================
+
+	private void saveInternalRecipients(Long mailId, List<String> toUserIds, List<String> ccUserIds,
+			List<String> bccUserIds) {
+
+		saveInternalRecipientType(mailId, toUserIds, RecipientType.TO);
+		saveInternalRecipientType(mailId, ccUserIds, RecipientType.CC);
+		saveInternalRecipientType(mailId, bccUserIds, RecipientType.BCC);
+	}
+
+	private void saveInternalRecipientType(Long mailId, List<String> userIds, RecipientType type) {
+
+		if (userIds == null || userIds.isEmpty()) {
+			return;
+		}
+
+		Set<String> processedUserIds = new HashSet<>();
+
+		for (String value : userIds) {
+			if (value == null || value.isBlank()) {
+				continue;
+			}
+
+			String userId = value.trim();
+
+			// Validate the exact user ID.
+			User user = loginRepository.findByUserId(userId)
+					.orElseThrow(() -> new RuntimeException("Recipient not found for user ID: " + userId));
+
+			String actualUserId = user.getUserId();
+
+			if (actualUserId == null || actualUserId.isBlank()) {
+				throw new RuntimeException("Recipient user ID is missing: " + userId);
+			}
+
+			// Prevent duplicate recipients within the same type.
+			if (!processedUserIds.add(actualUserId)) {
+				continue;
+			}
+
+			MailRecipient recipient = new MailRecipient();
+			recipient.setMailId(mailId);
+			recipient.setUserId(actualUserId);
+			recipient.setEmailId(user.getEmailId());
+			recipient.setRecipientType(type);
+			recipient.setDelivered(true);
+			recipient.setRead(false);
+			recipient.setAcknowledged(false);
+			recipient.setReplied(false);
+
+			mailRecipientRepository.save(recipient);
+		}
+	}
+
+	// ============================================================
+	// RESOLVE USER IDS TO EMAILS FOR NOTIFICATIONS ONLY
+	// ============================================================
+
+	private List<String> resolveEmailsFromUserIds(List<String> userIds) {
+
+		if (userIds == null || userIds.isEmpty()) {
+			return new ArrayList<>();
+		}
+
+		List<String> emails = new ArrayList<>();
+		Set<String> processedUserIds = new HashSet<>();
+
+		for (String value : userIds) {
+			if (value == null || value.isBlank()) {
+				continue;
+			}
+
+			String userId = value.trim();
+
+			if (!processedUserIds.add(userId)) {
+				continue;
+			}
+
+			User user = loginRepository.findByUserId(userId)
+					.orElseThrow(() -> new RuntimeException("Recipient not found for user ID: " + userId));
+
+			String email = user.getEmailId();
+
+			if (email == null || email.isBlank()) {
+				throw new RuntimeException("Email address not found for user ID: " + userId);
+			}
+
+			emails.add(email.trim());
+		}
+
+		return emails;
 	}
 
 	private String getUserIdByEmail(String email) {
@@ -3474,14 +4301,9 @@ private void saveDraftRecipients(
 	@Transactional
 	public List<StarredMailDTO> getStarredMails(String userId) {
 
-		System.out.println("========== GET STARRED THREADS ==========");
-
 		Set<Long> threadIds = new HashSet<>();
 
-		// =====================================================
-		// 1. FIND STARRED RECEIVED MAILS
-		// =====================================================
-
+		// 1. Find starred received mails
 		List<MailRecipient> recipientStars = mailRecipientRepository.findStarredRecipients(userId);
 
 		for (MailRecipient recipient : recipientStars) {
@@ -3496,19 +4318,12 @@ private void saveDraftRecipients(
 				continue;
 			}
 
-			Long threadId = mail.getThreadId();
-
-			if (threadId == null) {
-				threadId = mail.getId();
-			}
+			Long threadId = mail.getThreadId() != null ? mail.getThreadId() : mail.getId();
 
 			threadIds.add(threadId);
 		}
 
-		// =====================================================
-		// 2. FIND STARRED SENT MAILS
-		// =====================================================
-
+		// 2. Find starred sent mails
 		List<Mail> sentStars = mailRepository.findStarredSentMails(userId);
 
 		for (Mail mail : sentStars) {
@@ -3517,39 +4332,19 @@ private void saveDraftRecipients(
 				continue;
 			}
 
-			Long threadId = mail.getThreadId();
-
-			if (threadId == null) {
-				threadId = mail.getId();
-			}
+			Long threadId = mail.getThreadId() != null ? mail.getThreadId() : mail.getId();
 
 			threadIds.add(threadId);
 		}
-
-		System.out.println("STARRED THREAD IDS: " + threadIds);
 
 		if (threadIds.isEmpty()) {
 			return new ArrayList<>();
 		}
 
-		// =====================================================
-		// 3. LOAD ALL MAILS IN THOSE THREADS
-		// =====================================================
-
+		// 3. Load all messages in those threads
 		List<Mail> threadMails = mailRepository.findAllMessagesByThreadIds(threadIds);
 
-		System.out.println("TOTAL THREAD MAILS: " + threadMails.size());
-
-		for (Mail mail : threadMails) {
-
-			System.out.println("MAIL ID=" + mail.getId() + " | THREAD=" + mail.getThreadId() + " | PARENT="
-					+ mail.getParentMailId() + " | ACTION=" + mail.getMailAction() + " | STARRED=" + mail.getStarred());
-		}
-
-		// =====================================================
-		// 4. BUILD DTO FOR EVERY MESSAGE
-		// =====================================================
-
+		// 4. Build DTOs
 		List<StarredMailDTO> result = new ArrayList<>();
 
 		for (Mail mail : threadMails) {
@@ -3560,44 +4355,28 @@ private void saveDraftRecipients(
 
 			boolean starredByUser = false;
 
-			// -------------------------------------------------
-			// SENT MAIL
-			// -------------------------------------------------
-
 			if (userId.equals(mail.getSenderId())) {
 
+				// Sent mail: starred status belongs to the mail
 				starredByUser = Boolean.TRUE.equals(mail.getStarred());
 
-			}
+			} else {
 
-			// -------------------------------------------------
-			// RECEIVED MAIL
-			// -------------------------------------------------
-
-			else {
-
+				// Received mail: starred status belongs to this recipient
 				Optional<MailRecipient> recipientOptional = mailRecipientRepository.findByMailIdAndUserId(mail.getId(),
 						userId);
 
 				if (recipientOptional.isPresent()) {
-
 					starredByUser = Boolean.TRUE.equals(recipientOptional.get().getStarred());
 				}
 			}
 
 			StarredMailDTO dto = buildStarredMailDTO(mail, userId, starredByUser);
 
-			// IMPORTANT:
-			// We are returning the complete thread,
-			// not only starred messages.
-
 			result.add(dto);
 		}
 
-		// =====================================================
-		// 5. SORT NEWEST FIRST
-		// =====================================================
-
+		// 5. Sort newest first
 		result.sort((a, b) -> {
 
 			if (a.getSentAt() == null && b.getSentAt() == null) {
@@ -3615,10 +4394,6 @@ private void saveDraftRecipients(
 			return b.getSentAt().compareTo(a.getSentAt());
 		});
 
-		System.out.println("RETURNING STARRED THREAD MESSAGES: " + result.size());
-
-		System.out.println("========================================");
-
 		return result;
 	}
 
@@ -3626,55 +4401,54 @@ private void saveDraftRecipients(
 
 		StarredMailDTO dto = new StarredMailDTO();
 
-		// =========================================================
+		// =========================================
 		// BASIC MAIL DETAILS
-		// =========================================================
+		// =========================================
 
 		dto.setId(mail.getId());
-
 		dto.setSubject(mail.getSubject());
-
 		dto.setBody(mail.getBody());
 
 		dto.setSenderId(mail.getSenderId());
+		dto.setSenderName(getUserNameById(mail.getSenderId()));
 
 		dto.setReferenceId(mail.getReferenceId());
-
 		dto.setCategory(mail.getCategory());
 
 		dto.setRequiredResponse(Boolean.TRUE.equals(mail.getRequiredResponse()));
 
 		dto.setResponseDate(mail.getTargetResponseDate());
-
 		dto.setPriority(mail.getPriority());
-
+		dto.setCorrespondenceLetterNo(mail.getCorrespondenceLetterNo());
 		dto.setCreatedAt(mail.getCreatedAt());
-
 		dto.setSentAt(mail.getSentAt());
-
 		dto.setParentMailId(mail.getParentMailId());
 		dto.setThreadId(mail.getThreadId());
-
 		dto.setMailAction(mail.getMailAction());
 
-		// =========================================================
-		// STARRED
-		// =========================================================
+		// =========================================
+		// STARRED STATUS
+		// =========================================
 
 		dto.setStarred(recipientStarred);
-		// =========================================================
-		// RECIPIENTS
-		// =========================================================
+
+		// =========================================
+		// RECIPIENTS: USER IDs AND USERNAMES ONLY
+		// =========================================
 
 		List<MailRecipient> recipients = mailRecipientRepository.findAllByMailId(mail.getId());
 
-		List<String> to = new ArrayList<>();
-		List<String> cc = new ArrayList<>();
-		List<String> bcc = new ArrayList<>();
+		List<String> toUserIds = new ArrayList<>();
+		List<String> ccUserIds = new ArrayList<>();
+		List<String> bccUserIds = new ArrayList<>();
+
+		List<String> toUserNames = new ArrayList<>();
+		List<String> ccUserNames = new ArrayList<>();
+		List<String> bccUserNames = new ArrayList<>();
 
 		for (MailRecipient recipient : recipients) {
 
-			if (recipient == null) {
+			if (recipient == null || recipient.getUserId() == null || recipient.getUserId().isBlank()) {
 				continue;
 			}
 
@@ -3684,57 +4458,53 @@ private void saveDraftRecipients(
 				continue;
 			}
 
+			String recipientUserId = recipient.getUserId();
+			String recipientUserName = getUserNameById(recipientUserId);
+
 			if (recipient.getRecipientType() == RecipientType.TO) {
 
-				to.add(emailId);
+				toUserIds.add(recipientUserId);
+				toUserNames.add(recipientUserName);
 
 			} else if (recipient.getRecipientType() == RecipientType.CC) {
 
-				cc.add(emailId);
+				ccUserIds.add(recipientUserId);
+				ccUserNames.add(recipientUserName);
 
 			} else if (recipient.getRecipientType() == RecipientType.BCC) {
 
-				bcc.add(emailId);
+				bccUserIds.add(recipientUserId);
+				bccUserNames.add(recipientUserName);
 			}
 		}
 
-		dto.setTo(to);
-		dto.setCc(cc);
-		dto.setBcc(bcc);
+		dto.setToUserIds(toUserIds);
+		dto.setCcUserIds(ccUserIds);
+		dto.setBccUserIds(bccUserIds);
 
-		String senderEmail = "";
+		dto.setToUserNames(toUserNames);
+		dto.setCcUserNames(ccUserNames);
+		dto.setBccUserNames(bccUserNames);
 
-		if (mail.getSenderId() != null && !mail.getSenderId().trim().isEmpty()) {
-
-			senderEmail = loginRepository.findByUserId(mail.getSenderId()).map(User::getEmailId).orElse("");
-		}
-
-		dto.setSenderEmail(senderEmail);
-
-		// =========================================================
+		// =========================================
 		// TAGS
-		// =========================================================
+		// =========================================
 
-		List<String> tags = new ArrayList<>();
+		dto.setTags(new ArrayList<>());
 
-		dto.setTags(tags);
-
-		// =========================================================
+		// =========================================
 		// ATTACHMENTS
-		// =========================================================
+		// =========================================
 
-		List<Object> attachments = new ArrayList<>();
+		dto.setAttachments(new ArrayList<>());
 
-		dto.setAttachments(attachments);
-
-		// =========================================================
+		// =========================================
 		// REPOSITORY DOCUMENT IDS
-		// =========================================================
+		// =========================================
 
 		List<Long> repositoryDocumentIds = new ArrayList<>();
 
 		if (mail.getRepositoryDocuments() != null) {
-
 			repositoryDocumentIds = mail.getRepositoryDocuments().stream()
 					.filter(document -> document != null && document.getId() != null).map(document -> document.getId())
 					.collect(Collectors.toList());
@@ -3742,14 +4512,13 @@ private void saveDraftRecipients(
 
 		dto.setRepositoryDocumentIds(repositoryDocumentIds);
 
-		// =========================================================
+		// =========================================
 		// LINKED DOCUMENT IDS
-		// =========================================================
+		// =========================================
 
 		List<Long> linkedDocumentIds = new ArrayList<>();
 
 		if (mail.getLinkedDocuments() != null) {
-
 			linkedDocumentIds = mail.getLinkedDocuments().stream()
 					.filter(document -> document != null && document.getId() != null).map(document -> document.getId())
 					.collect(Collectors.toList());
@@ -3757,11 +4526,17 @@ private void saveDraftRecipients(
 
 		dto.setLinkedDocumentIds(linkedDocumentIds);
 
-		// =========================================================
-		// RETURN
-		// =========================================================
-
 		return dto;
+	}
+
+	private String getUserNameById(String userId) {
+
+		if (userId == null || userId.isBlank()) {
+			return "Unknown User";
+		}
+
+		return loginRepository.findByUserId(userId).map(User::getUserName)
+				.filter(name -> name != null && !name.isBlank()).orElse(userId);
 	}
 
 	@Override
@@ -4194,11 +4969,36 @@ private void saveDraftRecipients(
 		return result;
 	}
 
+	private void verifyAttachmentAccess(MailAttachment attachment, String userId) {
+
+		if (userId == null || userId.isBlank()) {
+			throw new SecurityException("User session expired");
+		}
+
+		if (attachment == null || attachment.getMailId() == null) {
+			throw new IllegalArgumentException("Invalid attachment");
+		}
+
+		Mail mail = mailRepository.findById(attachment.getMailId())
+				.orElseThrow(() -> new IllegalArgumentException("Mail not found"));
+
+		boolean isSender = userId.equals(mail.getSenderId());
+
+		boolean isRecipient = mailRecipientRepository.findByMailId(mail.getId()).stream()
+				.anyMatch(recipient -> userId.equals(recipient.getUserId()));
+
+		if (!isSender && !isRecipient) {
+			throw new SecurityException("You are not authorized to access this attachment");
+		}
+	}
+
 	@Override
-	public Resource getAttachment(Long attachmentId) {
+	public Resource getAttachment(Long attachmentId, String userId) {
 
 		MailAttachment attachment = mailAttachmentRepository.findById(attachmentId)
 				.orElseThrow(() -> new RuntimeException("Attachment not found: " + attachmentId));
+
+		verifyAttachmentAccess(attachment, userId);
 
 		Path filePath;
 
@@ -4209,12 +5009,22 @@ private void saveDraftRecipients(
 		if ("LOCAL".equalsIgnoreCase(attachment.getAttachmentType())) {
 
 			String path = attachment.getFilePath();
+		    File file = new File(path);
+
 
 			if (path == null || path.trim().isEmpty()) {
 				throw new RuntimeException("File path not found for attachment: " + attachmentId);
 			}
 
 			filePath = Paths.get(path);
+			
+			  System.out.println("========== ATTACHMENT DEBUG ==========");
+			    System.out.println("Attachment ID: " + attachment.getId());
+			    System.out.println("File path: " + path);
+			    System.out.println("File exists: " + file.exists());
+			    System.out.println("Is file: " + file.isFile());
+			    System.out.println("Can read: " + file.canRead());
+			    System.out.println("======================================");
 
 			// If filePath points to directory and storage_file_name
 			// contains actual generated filename
@@ -4283,5 +5093,177 @@ private void saveDraftRecipients(
 
 			throw new RuntimeException("Failed to read attachment: " + e.getMessage(), e);
 		}
+	}
+
+	@Override
+	public String getUserAndOrganizationDisplayName(String userId) {
+
+		if (userId == null || userId.isBlank()) {
+			return "Unknown User";
+		}
+
+		User user = loginRepository.findById(userId.trim()).orElse(null);
+
+		if (user == null) {
+			return "Unknown User";
+		}
+
+		String userName = user.getUserName() != null ? user.getUserName() : "Unknown User";
+
+		String organizationName = "Unknown Organisation";
+
+		// Get contractor ID from user's organization column
+		String organizationId = user.getOrganization();
+
+		if (organizationId != null && !organizationId.isBlank()) {
+
+			Contractor contractor = contractorRepository.findByContractorId(organizationId.trim()).orElse(null);
+
+			if (contractor != null) {
+				organizationName = contractor.getContractorName();
+			}
+		}
+
+		return userName + " (" + organizationName + ")";
+	}
+
+	private Long saveThreadMessage(Mail mail, String senderId, String subject, String body, MailAction action,
+			List<String> toUserIds, List<String> ccUserIds, List<String> bccUserIds) {
+
+		// Initialize the thread ID once.
+		if (mail.getThreadId() == null) {
+			mail.setThreadId(mail.getId());
+		}
+
+		Long threadId = mail.getThreadId();
+
+		List<MailThreadMessage> existingMessages = mailThreadMessageRepository
+				.findByMailIdOrderBySentAtAsc(mail.getId());
+
+		// Preserve the original message before updating the main Mail.
+		if (existingMessages.isEmpty()) {
+
+			MailThreadMessage original = new MailThreadMessage();
+
+			original.setMailId(mail.getId());
+			original.setThreadId(threadId);
+			original.setParentMessageId(null);
+			original.setSenderId(mail.getSenderId());
+			original.setSubject(mail.getSubject());
+			original.setBody(mail.getBody());
+			original.setAction(null);
+
+			MailThreadMessage savedOriginal = mailThreadMessageRepository.save(original);
+
+			// Save original recipient snapshot.
+			List<MailRecipient> originalRecipients = mailRecipientRepository.findByMailId(mail.getId());
+
+			for (MailRecipient recipient : originalRecipients) {
+				MailThreadRecipient threadRecipient = new MailThreadRecipient();
+
+				threadRecipient.setThreadMessageId(savedOriginal.getId());
+				threadRecipient.setUserId(recipient.getUserId());
+				threadRecipient.setRecipientType(recipient.getRecipientType());
+
+				mailThreadRecipientRepository.save(threadRecipient);
+			}
+		}
+
+		// Determine the previous message in this thread.
+		List<MailThreadMessage> messages = mailThreadMessageRepository.findByMailIdOrderBySentAtAsc(mail.getId());
+
+		Long parentMessageId = messages.isEmpty() ? null : messages.get(messages.size() - 1).getId();
+
+		// Save the new reply.
+		MailThreadMessage reply = new MailThreadMessage();
+
+		reply.setMailId(mail.getId());
+		reply.setThreadId(threadId);
+		reply.setParentMessageId(parentMessageId);
+		reply.setSenderId(senderId);
+		reply.setSubject(subject);
+		reply.setBody(body);
+		reply.setAction(action);
+
+		MailThreadMessage savedReply = mailThreadMessageRepository.save(reply);
+
+		// Save this reply's recipient snapshot.
+		saveThreadRecipients(savedReply.getId(), toUserIds, ccUserIds, bccUserIds);
+
+		return savedReply.getId();
+	}
+
+	private void saveThreadRecipients(Long threadMessageId, List<String> toUserIds, List<String> ccUserIds,
+			List<String> bccUserIds) {
+
+		saveThreadRecipientType(threadMessageId, toUserIds, RecipientType.TO);
+
+		saveThreadRecipientType(threadMessageId, ccUserIds, RecipientType.CC);
+
+		saveThreadRecipientType(threadMessageId, bccUserIds, RecipientType.BCC);
+	}
+
+	private void saveThreadRecipientType(Long threadMessageId, List<String> userIds, RecipientType type) {
+
+		if (userIds == null) {
+			return;
+		}
+
+		for (String userId : userIds) {
+
+			if (userId == null || userId.isBlank()) {
+				continue;
+			}
+
+			MailThreadRecipient recipient = new MailThreadRecipient();
+
+			recipient.setThreadMessageId(threadMessageId);
+			recipient.setUserId(userId.trim());
+			recipient.setRecipientType(type);
+
+			mailThreadRecipientRepository.save(recipient);
+		}
+	}
+
+	@Transactional
+	public List<MailThreadMessageDTO> getMailThread(Long mailId) {
+
+		Mail mail = mailRepository.findById(mailId).orElseThrow(() -> new RuntimeException("Mail not found"));
+
+		Long threadId = mail.getThreadId() != null ? mail.getThreadId() : mail.getId();
+
+		List<MailThreadMessage> messages = mailThreadMessageRepository.findByThreadIdOrderBySentAtAsc(threadId);
+
+		List<MailThreadMessageDTO> result = new ArrayList<>();
+
+		for (MailThreadMessage message : messages) {
+
+			MailThreadMessageDTO dto = new MailThreadMessageDTO();
+
+			dto.setId(message.getId());
+			dto.setMailId(message.getMailId());
+			dto.setThreadId(message.getThreadId());
+			dto.setParentMessageId(message.getParentMessageId());
+			dto.setSenderId(message.getSenderId());
+			dto.setSubject(message.getSubject());
+			dto.setBody(message.getBody());
+			dto.setAction(message.getAction() == null ? "ORIGINAL" : message.getAction().name());
+			dto.setSentAt(message.getSentAt());
+
+			List<MailThreadRecipient> recipients = mailThreadRecipientRepository.findByThreadMessageId(message.getId());
+
+			dto.setToUserIds(recipients.stream().filter(r -> r.getRecipientType() == RecipientType.TO)
+					.map(MailThreadRecipient::getUserId).toList());
+
+			dto.setCcUserIds(recipients.stream().filter(r -> r.getRecipientType() == RecipientType.CC)
+					.map(MailThreadRecipient::getUserId).toList());
+
+			dto.setBccUserIds(recipients.stream().filter(r -> r.getRecipientType() == RecipientType.BCC)
+					.map(MailThreadRecipient::getUserId).toList());
+
+			result.add(dto);
+		}
+
+		return result;
 	}
 }

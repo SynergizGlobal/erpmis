@@ -86,11 +86,48 @@ public interface RFIInspectionDetailsRepository extends JpaRepository<RFIInspect
 			@Param("siteImage") String siteImage
 	);
 	
+//	@Modifying
+//	@Query(value = """
+//	    WITH inserted AS (
+//	        INSERT INTO p6_activity_progress (
+//	            progress_date,
+//	            p6_activity_id_fk,
+//	            completed_scope,
+//	            created_date,
+//	            created_by_user_id_fk,
+//	            remarks
+//	        )
+//	        SELECT
+//	            r.date_of_submission,
+//	            m.activity_id_fk,
+//	            m.total_qty,
+//	            CURRENT_TIMESTAMP,
+//	            :userId,
+//	            'from RFI - ' || CAST(r.id AS TEXT)
+//	        FROM rfi_data r
+//	        JOIN measurements m ON m.rfi_id_fk = r.id
+//	        WHERE r.id = :Id
+//	          AND r.status = 'INSPECTION_DONE'
+//	          AND r.is_deleted = FALSE
+//	          AND r.rfi_category = 'WORK'
+//	          AND m.activity_id_fk IS NOT NULL
+//	          AND m.total_qty IS NOT NULL
+//	        RETURNING p6_activity_id_fk
+//	    )
+//	    SELECT DISTINCT p6_activity_id_fk
+//	    FROM inserted
+//	    """, nativeQuery = true)
+//	List<Long> addP6ActivityProgress(
+//	        @Param("Id") long Id,
+//	        @Param("userId") String userId
+//	);
+//	
+	
+	
 	@Modifying
-	@Transactional
 	@Query(value = """
-	    INSERT INTO p6_activity_progress
-	        (
+	    WITH inserted AS (
+	        INSERT INTO p6_activity_progress (
 	            progress_date,
 	            p6_activity_id_fk,
 	            completed_scope,
@@ -98,73 +135,86 @@ public interface RFIInspectionDetailsRepository extends JpaRepository<RFIInspect
 	            created_by_user_id_fk,
 	            remarks
 	        )
-	    SELECT
-	        :createdAt,
-	        p.p6_activity_id,
-	        :totalQty,
-	        :now,
-	        :userId,
-	        'from RFI - ' || CAST(:Id AS text) AS remarks 
-	    FROM p6_activities p
-	    INNER JOIN structure s
-	        ON s.structure_id = p.structure_id_fk
-	    WHERE s.structure_id = (
-	        SELECT structure_id
-	        FROM rfi_data
-	        WHERE id = :Id
+	        SELECT
+	            r.date_of_submission,
+	            p.p6_activity_id,
+	            m.total_qty,
+	            CURRENT_TIMESTAMP,
+	            'PMIS_IT_001',
+	            'from RFI - ' || CAST(r.id AS TEXT)
+	        FROM rfi_data r
+	        JOIN measurements m ON m.rfi_id_fk = r.id
+	        JOIN p6_activities p
+	            ON p.structure_id_fk = r.structure_id
+	           AND p.component = r.component
+	           AND p.component_id = r.element
+	           AND p.contract_id_fk = r.contract_id
+	        WHERE r.id = :Id
+	          AND LOWER(TRIM(r.structure_type))
+	              IN ('earthwork', 'earth work', 'blanketing', 'track work')
+	          AND r.status = 'INSPECTION_DONE'
+	          AND r.is_deleted = FALSE
+	          AND r.rfi_category = 'WORK'
+	          AND m.total_qty IS NOT NULL
+	        RETURNING p6_activity_id_fk
 	    )
-	    AND s.structure_type_fk = (
-	        SELECT structure_type
-	        FROM rfi_data
-	        WHERE id = :Id
-	    )
-	    AND p.component = (
-	        SELECT component
-	        FROM rfi_data
-	        WHERE id = :Id
-	    )
-	    AND p.component_id = (
-	        SELECT element
-	        FROM rfi_data
-	        WHERE id = :Id
-	    )
+	    SELECT DISTINCT p6_activity_id_fk
+	    FROM inserted
 	    """, nativeQuery = true)
-	void addP6ActivityProgressForEarthWorkORBlanketing(
-	    @Param("createdAt") LocalDate createdAt,
-	    @Param("totalQty") Double totalQty,
-	    @Param("now") LocalDateTime now,
-	    @Param("userId") String userId,
-	    @Param("Id") long Id
+	List<Long> addP6ActivityProgressForEarthWorkORBlanketing(
+	        @Param("Id") long Id);
+	
+	
+	
+	
+	@Transactional
+	@Query(value = """
+	    WITH inserted AS (
+	        INSERT INTO p6_activity_progress (
+	            progress_date,
+	            p6_activity_id_fk,
+	            completed_scope,
+	            created_date,
+	            created_by_user_id_fk,
+	            remarks
+	        )
+	        SELECT
+	            r.date_of_submission,
+	            m.activity_id_fk,
+	            m.total_qty,
+	            CURRENT_TIMESTAMP,
+	            :userId,
+	            'from RFI - ' || CAST(r.id AS TEXT)
+	        FROM rfi_data r
+	        JOIN measurements m ON m.rfi_id_fk = r.id
+	        WHERE r.id = :Id
+	          AND r.status = 'INSPECTION_DONE'
+	          AND r.is_deleted = FALSE
+	          AND r.rfi_category = 'WORK'
+	          AND m.activity_id_fk IS NOT NULL
+	          AND m.total_qty IS NOT NULL
+	        RETURNING p6_activity_id_fk
+	    )
+	    SELECT DISTINCT p6_activity_id_fk
+	    FROM inserted
+	    """, nativeQuery = true)
+	List<Long> addP6ActivityProgress(
+	        @Param("Id") long Id,
+	        @Param("userId") String userId
 	);
 	
 	@Modifying
-	@Transactional
 	@Query(value = """
-	    INSERT INTO p6_activity_progress
-	    (
-	        progress_date,
-	        p6_activity_id_fk,
-	        completed_scope,
-	        created_date,
-	        created_by_user_id_fk,
-	        remarks
+	    UPDATE p6_activities p
+	    SET completed = (
+	        SELECT COALESCE(SUM(pg.completed_scope), 0)
+	        FROM p6_activity_progress pg
+	        WHERE pg.p6_activity_id_fk = p.p6_activity_id
 	    )
-	    SELECT
-	        :createdAt,
-	        m.activity_id_fk,
-	        m.total_qty,
-	        :now,
-	        :userId,
-	        'from RFI - ' || CAST(:Id AS text)
-	    FROM measurements m
-	    WHERE m.rfi_id_fk = :Id
-	      AND m.activity_id_fk IS NOT NULL
-	      AND m.total_qty IS NOT NULL
+	    WHERE p.p6_activity_id IN (:activityIds)
 	    """, nativeQuery = true)
-	void addP6ActivityProgress(
-	        @Param("createdAt") LocalDate createdAt,
-	        @Param("now") LocalDateTime now,
-	        @Param("userId") String userId,
-	        @Param("Id") long Id
-	);
+	int updateP6ActivityCompletedFromProgress(
+	        @Param("activityIds") List<Long> activityIds);
+	
+	
 }

@@ -1,5 +1,7 @@
 package com.er.erbackend.controller;
 
+import jakarta.servlet.http.HttpSession;
+import java.util.Map;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,62 +38,148 @@ public class DocumentRepositoryController {
         this.repositoryService = repositoryService;
     }
 
-	@GetMapping("/repository")
-	public ResponseEntity<List<DocumentRepository>> getRepositoryDocuments() {
+        @GetMapping("/repository")
+        public ResponseEntity<?> getRepositoryDocuments(HttpSession session) {
+            Object userId = session.getAttribute("userId");
 
-		// return ResponseEntity.ok(repository.findAll());
+            if (userId == null) {
+                return ResponseEntity.status(401)
+                    .body("User session expired");
+            }
 
-		// return ResponseEntity.ok(
-        //     repository.findByParentIdIsNullOrderByIsFolderDescDocumentNameAsc()
-        // );
-		return ResponseEntity.ok(
-                repositoryService.getRootItems()
-        );
-	}
+            return ResponseEntity.ok(
+                repositoryService.getRootItems(userId.toString())
+            );
+        }
 
-	@GetMapping("/repository/{folderId}")
-    public ResponseEntity<List<DocumentRepository>> getFolderDocuments(
-            @PathVariable Long folderId) {
+    
+@GetMapping("/repository/{folderId}")
+public ResponseEntity<?> getFolderDocuments(
+        @PathVariable Long folderId,
+        HttpSession session) {
 
+    Object userId = session.getAttribute("userId");
+
+    if (userId == null) {
+        return ResponseEntity.status(401)
+                .body("User session expired");
+    }
+
+    try {
         return ResponseEntity.ok(
-            repository.findByParentIdOrderByIsFolderDescDocumentNameAsc(folderId)
-        );
+                repositoryService.getFolderItems(
+                        folderId,
+                        userId.toString()));
+    } catch (SecurityException e) {
+        return ResponseEntity.status(403)
+                .body("Access denied");
+    } catch (IllegalArgumentException e) {
+        return ResponseEntity.badRequest()
+                .body(e.getMessage());
     }
+}
 
-	@GetMapping("/repository/folder/{folderId}")
-    public ResponseEntity<List<DocumentRepository>> getFolderItems(
-            @PathVariable Long folderId) {
 
-        return ResponseEntity.ok(repositoryService.getFolderItems(folderId));
-    }
+    // @PostMapping("/repository/sync-mail-attachments")
+    // public ResponseEntity<?> syncMailAttachments() {
+    //     try {
+    //         repositoryService.syncMailAttachmentsToRepository();
+
+    //         return ResponseEntity.ok(
+    //                 "Mail attachments synchronized successfully");
+    //     } catch (Exception e) {
+    //         e.printStackTrace();
+
+    //         return ResponseEntity.internalServerError()
+    //                 .body("Unable to synchronize mail attachments: "
+    //                         + e.getMessage());
+    //     }
+    // }
+
+        @GetMapping("/repository/folder/{folderId}")
+        public ResponseEntity<?> getFolderItems(
+                @PathVariable Long folderId,
+                HttpSession session) {
+
+            Object userId = session.getAttribute("userId");
+
+            if (userId == null) {
+                return ResponseEntity.status(401)
+                    .body("User session expired");
+            }
+
+            try {
+                return ResponseEntity.ok(
+                    repositoryService.getFolderItems(
+                        folderId,
+                        userId.toString()
+                    )
+                );
+            } catch (SecurityException e) {
+                return ResponseEntity.status(403).body("Access denied");
+            } catch (IllegalArgumentException e) {
+                return ResponseEntity.badRequest().body(e.getMessage());
+            }
+        }
 
 	@PostMapping("/repository/folder")
     public ResponseEntity<?> createFolder(
             @RequestParam String folderName,
-            @RequestParam(required = false) Long parentId) {
+            @RequestParam(required = false) Long parentId,
+            HttpSession session) {
+
+        Object userId = session.getAttribute("userId");
+
+        if (userId == null) {
+            return ResponseEntity.status(401)
+                .body("User session expired");
+        }
+
         try {
-            DocumentRepository folder = repositoryService.createFolder(folderName, parentId);
-            return ResponseEntity.ok(folder);
+            return ResponseEntity.ok(
+                repositoryService.createFolder(
+                    folderName,
+                    parentId,
+                    userId.toString()
+                )
+            );
+        } catch (SecurityException e) {
+            return ResponseEntity.status(403).body("Access denied");
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
-        } catch (Exception e) {
-            return ResponseEntity.internalServerError().body("Unable to create folder");
         }
     }
 
-	 @PostMapping(value = "/repository/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<?> uploadFile(
-            @RequestParam("file") MultipartFile file,
-            @RequestParam(required = false) Long parentId) {
-        try {
-            DocumentRepository document = repositoryService.uploadFile(file, parentId);
-            return ResponseEntity.ok(document);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        } catch (Exception e) {
-            return ResponseEntity.internalServerError().body("Unable to upload file" + e.getMessage());
+	@PostMapping(
+            value = "/repository/upload",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+        )
+        public ResponseEntity<?> uploadFile(
+                @RequestParam("file") MultipartFile file,
+                @RequestParam(required = false) Long parentId,
+                HttpSession session) {
+
+            Object userId = session.getAttribute("userId");
+
+            if (userId == null) {
+                return ResponseEntity.status(401)
+                    .body("User session expired");
+            }
+
+            try {
+                return ResponseEntity.ok(
+                    repositoryService.uploadFile(
+                        file,
+                        parentId,
+                        userId.toString()
+                    )
+                );
+            } catch (SecurityException e) {
+                return ResponseEntity.status(403).body("Access denied");
+            } catch (IllegalArgumentException e) {
+                return ResponseEntity.badRequest().body(e.getMessage());
+            }
         }
-    }
 
 	@GetMapping("/repository/{id}/download")
     public ResponseEntity<Resource> downloadFile(@PathVariable Long id) {
@@ -115,8 +203,11 @@ public class DocumentRepositoryController {
 										.build();
 
         return ResponseEntity.ok()
-                .contentType(mediaType)
-                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .contentType(MediaType.parseMediaType(document.getMimeType()))
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"" + document.getFileName() + "\""
+                )
                 .body(resource);
     }
 
@@ -190,5 +281,53 @@ public class DocumentRepositoryController {
                         .toList();
 
         return ResponseEntity.ok(results);
+    }
+
+    @GetMapping("/repository/mail/incoming")
+    public ResponseEntity<?> getIncomingMailAttachments(
+            HttpSession session) {
+
+        Object sessionUserId = session.getAttribute("userId");
+
+        if (sessionUserId == null) {
+            return ResponseEntity.status(401)
+                    .body("User session expired");
+        }
+
+        try {
+            return ResponseEntity.ok(
+                    repositoryService.getUserMailAttachments(
+                            sessionUserId.toString(),
+                            "incoming"));
+        } catch (Exception e) {
+            e.printStackTrace();
+
+            return ResponseEntity.internalServerError()
+                    .body("Unable to load incoming attachments");
+        }
+    }
+
+    @GetMapping("/repository/mail/outgoing")
+    public ResponseEntity<?> getOutgoingMailAttachments(
+            HttpSession session) {
+
+        Object sessionUserId = session.getAttribute("userId");
+
+        if (sessionUserId == null) {
+            return ResponseEntity.status(401)
+                    .body("User session expired");
+        }
+
+        try {
+            return ResponseEntity.ok(
+                    repositoryService.getUserMailAttachments(
+                            sessionUserId.toString(),
+                            "outgoing"));
+        } catch (Exception e) {
+            e.printStackTrace();
+
+            return ResponseEntity.internalServerError()
+                    .body("Unable to load outgoing attachments");
+        }
     }
 }

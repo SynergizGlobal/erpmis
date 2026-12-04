@@ -172,6 +172,7 @@ function exportToCsv(rows) {
 	
 	
 	const [canCreateWork, setCanCreateWork] = useState(false);
+	const [viewOnlyByPermission, setViewOnlyByPermission] = useState(null);
 	
 	const checkCreatePermission = async (category, setPermission) => {
 	    try {
@@ -199,9 +200,23 @@ function exportToCsv(rows) {
 
 	const checkWorkCreatePermission = () =>
 	    checkCreatePermission("WORK", setCanCreateWork);
-	
+
+    const checkCategoryViewOnlyPermission = async () => {
+        try {
+            const response = await api.get(
+                `${API_BASE_URL}/rfi/api/category-view-only`,
+                { params: { rfiCategory: "WORK" }, withCredentials: true }
+            );
+            setViewOnlyByPermission(response.data?.viewOnly === true);
+        } catch (error) {
+            // Keep the UI read-only if permission verification fails.
+            console.error("WORK view-only permission check failed:", error);
+        }
+    };
+
 	useEffect(() => {
 	    checkWorkCreatePermission();
+        checkCategoryViewOnlyPermission();
 	}, []);
 	
 	
@@ -283,8 +298,18 @@ function exportToCsv(rows) {
 	    const endIndex = startIndex + entriesPerPage;
 	    const paginatedData = filtered.slice(startIndex, endIndex);
 	
-	    const handleEdit = (id) => {
-	        navigate(`/rfi/create-work?workrfiid=${id}`);
+	    const editableStatuses = new Set([
+	        "CREATED",
+	        "UPDATED",
+	        "RESCHEDULED",
+	        "REASSIGNED",
+	        "CANCELLED",
+	    ]);
+
+	    const handleOpenRfi = (item) => {
+	        const status = String(item.rfiStatus ?? item.status ?? "").trim().toUpperCase();
+	        const canEdit = viewOnlyByPermission === false && editableStatuses.has(status);
+	        navigate(`/rfi/create-work?workrfiid=${item.id}${canEdit ? "" : "&mode=view"}`);
 	    };
 	
 	    const handleDelete = (rowObj) => {
@@ -984,7 +1009,7 @@ function exportToCsv(rows) {
 							                    }}
 							                >
 							                    <button
-							                        onClick={() => handleEdit(item.id)}
+							                        onClick={() => handleOpenRfi(item)}
 							                        style={{
 							                            background: "#ecfdf5",
 							                            color: "#047857",
@@ -997,10 +1022,11 @@ function exportToCsv(rows) {
 							                            cursor: "pointer",
 							                        }}
 							                    >
-							                        Edit
+							                        {viewOnlyByPermission === false && editableStatuses.has(String(item.rfiStatus ?? item.status ?? "").trim().toUpperCase()) ? "Edit" : "View"}
 							                    </button>
 
-							                    <button
+							                    {viewOnlyByPermission === false && (
+<button
 							                        onClick={() => handleDelete(item)}
 							                        style={{
 							                            background: "#fef2f2",
@@ -1015,6 +1041,7 @@ function exportToCsv(rows) {
 							                    >
 							                        Delete
 							                    </button>
+)}
 							                </td>
 							            </tr>
 							        ))}

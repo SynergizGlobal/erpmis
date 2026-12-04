@@ -50,13 +50,14 @@ public class MailDetailsDTO {
     // ==========================
     // RECIPIENTS
     // ==========================
+    private List<String> toUserIds = new ArrayList<>();
+    private List<String> toUserNames = new ArrayList<>();
 
-    private List<String> to = new ArrayList<>();
+    private List<String> ccUserIds = new ArrayList<>();
+    private List<String> ccUserNames = new ArrayList<>();
 
-    private List<String> cc = new ArrayList<>();
-
-    private List<String> bcc = new ArrayList<>();
-
+    private List<String> bccUserIds = new ArrayList<>();
+    private List<String> bccUserNames = new ArrayList<>();
     // Tags
     private List<String> tags = new ArrayList<>();
 
@@ -82,5 +83,18 @@ public class MailDetailsDTO {
     private List<MailLinkedDocumentDTO> linkedDocuments;
     
     private String contractShortName;
+    
+    private String senderUserId;
+    private String senderUserName;
+    
+    private String senderName;
+
+    private String correspondenceLetterNo;
+    private String contractId;
+    private String fromContractId;
+    private String toContractId;
+    private String parentMailId;
+    private String threadId;
+    private String projectId;
 
 }

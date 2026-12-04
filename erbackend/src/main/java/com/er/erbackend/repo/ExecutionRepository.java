@@ -164,6 +164,12 @@ public class ExecutionRepository implements IExecutionRepository {
 
 	                obj.setPhotos_count(
 	                        rs.getInt("photos_count"));
+	                
+	                obj.setActivity_name(
+	                        rs.getString("activity_name"));
+
+	                obj.setRfi_description(
+	                        rs.getString("rfi_description"));	                
 
 	                String photos =
 	                        rs.getString("photos");

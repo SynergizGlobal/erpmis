@@ -75,7 +75,7 @@ import org.apache.pdfbox.io.IOUtils;
 @RequiredArgsConstructor
 @CrossOrigin(origins = {
 	    "http://localhost:3000",
-	    "http://115.124.125.151:8444",
+	    "https://pmis-clfprojects-er.org/erpmis",
 	    "https://es-staging.cdac.in"
 	})
 public class InspectionController {
@@ -99,10 +99,10 @@ public class InspectionController {
 
 	@Value("${supporting.docs.upload-dir}")
 	private String supportingDocsUploadDir;
-	
+
 	@Value("${rfi.attachments.upload-dir}")
 	private String attachmentFileUploadDir;
-	
+
 	@Value("${file.site.test.dir}")
 	private String rfiTestReportUploadDir;
 
@@ -169,9 +169,9 @@ public class InspectionController {
 	                .body(null);
 	    }
 	}
-	
-	
-	
+
+
+
 
 	@PostMapping(
 	        value = "/rfi/finalSubmit",
@@ -213,6 +213,16 @@ public class InspectionController {
 	                    .body("Invalid uploadedBy value.");
 	        }
 
+	        // Contractor must have uploaded at least one site image/video.
+	        if ("CON".equalsIgnoreCase(uploadedBy)
+	                && !contractorHasSiteMedia(dto.getRfiId())) {
+
+	            return ResponseEntity
+	                    .badRequest()
+	                    .body("Site image/video is compulsory. "
+	                            + "Please upload at least one site image or video before submitting.");
+	        }
+
 	        InspectionSubmitResult result =
 	                inspectionService.finalizeInspection(
 	                        dto,
@@ -252,6 +262,52 @@ public class InspectionController {
 	    }
 	}
 
+	// ---------------------------------------------------------------
+	// SITE IMAGE / VIDEO HELPERS
+	// ---------------------------------------------------------------
+
+	private static final long MAX_SITE_MEDIA_BYTES = 100L * 1024 * 1024; // 100 MB per file
+	private static final java.util.Set<String> SITE_MEDIA_EXTENSIONS = java.util.Set.of(
+			"jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif",
+			"mp4", "mov", "webm", "mkv", "avi", "3gp");
+
+	/** Returns null if the file is an acceptable image/video, otherwise the error message. */
+	private String validateSiteMedia(MultipartFile file) {
+		if (file == null || file.isEmpty()) {
+			return "Please select an image or video to upload.";
+		}
+		if (file.getSize() > MAX_SITE_MEDIA_BYTES) {
+			return "File is too large. Maximum allowed size is 100 MB.";
+		}
+		String type = file.getContentType() == null ? "" : file.getContentType().toLowerCase();
+		String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase();
+		String ext = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1) : "";
+
+		boolean typeOk = type.startsWith("image/") || type.startsWith("video/");
+		boolean extOk = SITE_MEDIA_EXTENSIONS.contains(ext);
+		if (!typeOk || !extOk) {
+			return "Only image or video files are allowed.";
+		}
+		return null;
+	}
+
+	/** True if the contractor has at least one site image/video saved for this RFI. */
+	private boolean contractorHasSiteMedia(Long rfiId) {
+		if (rfiId == null) {
+			return false;
+		}
+		List<RFIInspectionDetails> rows = inspectionRepository.findAllByRfiId(rfiId);
+		for (RFIInspectionDetails row : rows) {
+			if (row.getUploadedBy() != null
+					&& "CON".equalsIgnoreCase(row.getUploadedBy().trim())
+					&& row.getSiteImage() != null
+					&& !row.getSiteImage().trim().isEmpty()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	@PostMapping(
 		    value = "/rfi/inspection/uploadSiteImage",
 		    consumes = MediaType.MULTIPART_FORM_DATA_VALUE
@@ -261,6 +317,11 @@ public class InspectionController {
 		        @RequestParam("RfiId") Long rfiId,
 		        @RequestParam("uploadedBy") String uploadedBy,
 		        HttpSession session) {
+
+		    String mediaError = validateSiteMedia(siteImage);
+		    if (mediaError != null) {
+		        return ResponseEntity.badRequest().body(mediaError);
+		    }
 
 		    try {
 		        String message = inspectionService.UploadSiteImage(
@@ -279,7 +340,7 @@ public class InspectionController {
 		                .body("Error uploading site image: " + e.getMessage());
 		    }
 		}
-	
+
 	@PostMapping("/rfi/delete-site-img")
 	public ResponseEntity<String> deleteSiteImg(
 			@RequestParam long rfiId,
@@ -338,8 +399,8 @@ public class InspectionController {
 //		}
 //	}
 
-	
-	
+
+
 	@GetMapping("/rfi/supporting-docs")
 	public ResponseEntity<Resource> getSupportingDoc(@RequestParam String fileName) {
 
@@ -377,8 +438,8 @@ public class InspectionController {
 	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
 	    }
 	}
-	
-	
+
+
 	@GetMapping("/rfi/attachments")
 	public ResponseEntity<Resource> getAttachmentFile(@RequestParam String fileName) {
 
@@ -530,7 +591,7 @@ public class InspectionController {
 	}
 
 
-	
+
 	@DeleteMapping("/rfi/enclosure/files")
 	public ResponseEntity<String> deleteSingleFile(
 	        @RequestParam("enclosureUploadedFileId") Long enclosureUploadedFileId,
@@ -568,10 +629,10 @@ public class InspectionController {
 	                .body("File delete failed");
 	    }
 	}
-	
-	
-	 
-	 
+
+
+
+
 	@GetMapping("/rfi/autofill/{rfiId}")
 	public ResponseEntity<RFIInspectionAutofillDTO> getAutofillDetails(@PathVariable Long rfiId) {
 		RFIInspectionAutofillDTO dto = rfiEnclosureService.getAutofillData(rfiId);
@@ -670,7 +731,7 @@ public class InspectionController {
 	public List<String> getChecklistDescription(@RequestParam(name = "enclosureName") String enclosureName) {
 		return checklistDescriptionService.getChecklistDescription(enclosureName);
 	}
-	
+
 	public String saveFilePostTestResult(Long rfiId, String testType, MultipartFile file) {
 		try {
 			Path uploadDir = Paths.get(rfiTestReportUploadDir).toAbsolutePath().normalize();
@@ -1207,7 +1268,7 @@ public class InspectionController {
 	/*
 	 * private String buildHtmlMessage(String message, boolean success) { String
 	 * color = success ? "green" : "red";
-	 * 
+	 *
 	 * return
 	 * "<html><body style='font-family:Arial; text-align:center; padding-top:40px;'>"
 	 * + "<h2 style='color:" + color + ";'>" + message + "</h2>" +
@@ -1413,7 +1474,7 @@ public class InspectionController {
 	                .body(null);
 	    }
 	}
-	
+
 
 	@PostMapping("/rfi/upload-attachment")
 	public ResponseEntity<String> uploadUploadAttachment(@RequestParam("rfiId") Long rfiId,
@@ -1434,8 +1495,8 @@ public class InspectionController {
             return ResponseEntity.badRequest().body(result);
         }
     }
-	
-	
+
+
 	 @GetMapping("/inspection-access")
 	    public ResponseEntity<?> getInspectionAccess(
 	            @RequestParam String rfiCategory,

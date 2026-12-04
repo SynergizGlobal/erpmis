@@ -18,6 +18,8 @@ import {
 	Download
 } from "lucide-react";
 
+import { useNavigate } from "react-router-dom";
+
 import styles from "./Important.module.css";
 import { API_BASE_URL } from "../../../config.js";
 
@@ -54,6 +56,8 @@ export default function Starred() {
 	const [actionSending, setActionSending] = useState(false);
 
 	const [expandedMessages, setExpandedMessages] = useState({});
+
+	const navigate = useNavigate();
 
 	// =========================================================
 	// LOGGED-IN USER
@@ -268,6 +272,56 @@ export default function Starred() {
 		};
 	};
 
+
+	const formatMessageDate = (dateValue) => {
+		if (!dateValue) {
+			return { date: "-", time: "" };
+		}
+
+		let date;
+
+		if (Array.isArray(dateValue)) {
+			const [
+				year,
+				month,
+				day,
+				hour = 0,
+				minute = 0,
+				second = 0,
+				nanoseconds = 0,
+			] = dateValue;
+
+			date = new Date(
+				year,
+				month - 1,
+				day,
+				hour,
+				minute,
+				second,
+				Math.floor(nanoseconds / 1_000_000)
+			);
+		} else {
+			date = new Date(dateValue);
+		}
+
+		if (Number.isNaN(date.getTime())) {
+			return { date: "-", time: "" };
+		}
+
+		return {
+			date: date.toLocaleDateString("en-IN", {
+				day: "2-digit",
+				month: "short",
+				year: "numeric",
+			}),
+			time: date.toLocaleTimeString("en-IN", {
+				hour: "2-digit",
+				minute: "2-digit",
+				hour12: true,
+			}),
+		};
+	};
+
 	// =========================================================
 	// RESPONSE DATE
 	// =========================================================
@@ -452,6 +506,23 @@ export default function Starred() {
 				"senderID",
 				"sender_id",
 			]);
+
+		const senderName =
+			getValue(mail, [
+				"senderName",
+				"userName",
+				"sender_name",
+				"senderUserName",
+			]) ||
+			getValue(item, [
+				"senderName",
+				"userName",
+				"sender_name",
+				"senderUserName",
+			]) ||
+			mail.sender?.userName ||
+			item.sender?.userName ||
+			"";
 
 		// -----------------------------------------------------
 		// SUBJECT
@@ -778,6 +849,8 @@ export default function Starred() {
 
 			senderId:
 				senderId || "",
+			senderName: senderName || senderId || "Unknown User",
+
 
 			subject:
 				String(subject),
@@ -1350,201 +1423,589 @@ export default function Starred() {
 		return thread;
 	};
 
-	// =========================================================
-	// REPLY
-	// =========================================================
 
-	const handleReply = () => {
 
+	const openComposeForMailAction = async (mode) => {
 		if (!selectedMail) {
+			alert("Please select a mail.");
 			return;
 		}
 
-		const latestMail =
-			getLatestMessage(selectedMail);
+		const latestMail = getLatestMessage(selectedMail);
 
-		if (!latestMail?.id) {
+		if (!latestMail) {
+			alert("Mail details are missing.");
+			return;
+		}
+
+		// ID of the latest message being replied to.
+		const originalMailId =
+			latestMail.id ??
+			latestMail.mailId ??
+			latestMail.mailID ??
+			latestMail.mail_id ??
+			selectedMail.id ??
+			selectedMail.mailId;
+
+		if (!originalMailId) {
 			alert("Mail ID is missing.");
 			return;
 		}
 
-		const senderEmail =
-			getSenderEmail(latestMail);
+		// All messages in the current thread.
+		const allMessages = Array.isArray(selectedMail.messages)
+			? selectedMail.messages
+			: [];
 
-		setActionMode("REPLY");
+		// Root thread ID.
+		const threadId =
+			latestMail.threadId ??
+			latestMail.thread_id ??
+			selectedMail.threadId ??
+			selectedMail.thread_id ??
+			originalMailId;
 
-		setActionTo(
-			senderEmail || ""
-		);
+		// Find the original/root message.
+		const rootMail =
+			allMessages.find((message) =>
+				String(
+					message.id ??
+					message.mailId ??
+					message.mail_id
+				) === String(threadId)
+			) ||
+			latestMail.originalMail ||
+			selectedMail.originalMail ||
+			selectedMail;
 
-		setActionCc("");
-		setActionBcc("");
+		console.log("IMPORTANT LATEST MAIL:", latestMail);
+		console.log("IMPORTANT ROOT MAIL:", rootMail);
 
-		setActionSubject(
-			latestMail.subject?.startsWith("Re:")
-				? latestMail.subject
-				: `Re: ${latestMail.subject || ""}`
-		);
+		// ---------------------------------------------------------
+		// FETCH COMPLETE ROOT MAIL DETAILS
+		// ---------------------------------------------------------
 
-		setActionBody("");
+		let rootMailDetails = rootMail;
 
-		prepareQuotedMail(
-			latestMail
-		);
-	};
-	// =========================================================
-	// REPLY ALL
-	// =========================================================
-
-	const handleReplyAll = () => {
-		if (!selectedMail) {
-			return;
-		}
-
-
-		const latestMail =
-			getLatestMessage(selectedMail);
-
-		if (!latestMail?.id) {
-			alert("Mail ID is missing.");
-			return;
-		}
-
-		const currentUserEmail =
-			getLoggedInUserEmail()
-				.trim()
-				.toLowerCase();
-
-		const senderEmail =
-			getSenderEmail(
-				selectedMail
+		try {
+			const rootResponse = await fetch(
+				`${API_BASE_URL}/api/mail/${threadId}`,
+				{
+					method: "GET",
+					credentials: "include",
+					headers: {
+						Accept: "application/json"
+					}
+				}
 			);
 
-		const toList =
-			convertEmailsToArray(
-				selectedMail.to
+			if (rootResponse.ok) {
+				const rootPayload = await rootResponse.json();
+
+				rootMailDetails =
+					rootPayload?.data ??
+					rootPayload?.mail ??
+					rootPayload?.mailData ??
+					rootPayload;
+
+				console.log(
+					"IMPORTANT REPLY - ROOT MAIL FULL DETAILS:",
+					rootMailDetails
+				);
+			} else {
+				console.error(
+					"Failed to fetch original mail details:",
+					rootResponse.status
+				);
+			}
+		} catch (error) {
+			console.error(
+				"Error fetching original mail details:",
+				error
 			);
-
-		const ccList =
-			convertEmailsToArray(
-				selectedMail.cc
-			);
-
-		const recipients = [
-			senderEmail,
-			...toList,
-		].filter(Boolean);
-
-		const uniqueTo = [
-			...new Set(
-				recipients
-					.map((email) =>
-						email.trim()
-					)
-					.filter(
-						(email) =>
-							email
-								.toLowerCase() !==
-							currentUserEmail
-					)
-			),
-		];
-
-		const uniqueCc = [
-			...new Set(
-				ccList
-					.map((email) =>
-						email.trim()
-					)
-					.filter(
-						(email) =>
-							email
-								.toLowerCase() !==
-							currentUserEmail
-					)
-			),
-		];
-
-		console.log(
-			"REPLY ALL TO:",
-			uniqueTo
-		);
-
-		console.log(
-			"REPLY ALL CC:",
-			uniqueCc
-		);
-
-		setActionMode(
-			"REPLY_ALL"
-		);
-
-		setActionTo(
-			uniqueTo.join(", ")
-		);
-
-		setActionCc(
-			uniqueCc.join(", ")
-		);
-
-		setActionBcc("");
-
-		setActionSubject(
-			selectedMail.subject?.startsWith(
-				"Re:"
-			)
-				? selectedMail.subject
-				: `Re: ${selectedMail.subject ||
-				""
-				}`
-		);
-
-		setActionBody("");
-
-		prepareQuotedMail(
-			selectedMail
-		);
-	};
-
-	// =========================================================
-	// FORWARD
-	// =========================================================
-
-	const handleForward = () => {
-		if (!selectedMail) {
-			return;
 		}
 
-		const latestMail =
-			getLatestMessage(selectedMail);
+		// ---------------------------------------------------------
+		// HELPER: GET FIRST NON-EMPTY VALUE
+		// ---------------------------------------------------------
 
-		if (!latestMail?.id) {
-			alert("Mail ID is missing.");
-			return;
+		const firstValue = (...values) =>
+			values.find(
+				(value) =>
+					value !== undefined &&
+					value !== null &&
+					String(value).trim() !== ""
+			) ?? "";
+
+		// ---------------------------------------------------------
+		// LOGGED-IN USER
+		// ---------------------------------------------------------
+
+		const currentUserId = String(getLoggedInUserId() || "")
+			.trim()
+			.toLowerCase();
+
+		// ---------------------------------------------------------
+		// NORMALIZE RECIPIENT USER IDS
+		// ---------------------------------------------------------
+
+		const normalizeRecipients = (value) => {
+			if (!value) return [];
+
+			const items = Array.isArray(value)
+				? value
+				: String(value).split(/[;,]/);
+
+			return items
+				.map((item) => {
+					if (item && typeof item === "object") {
+						return String(
+							item.userId ??
+							item.recipientUserId ??
+							item.user_id ??
+							item.user_id_fk ??
+							item.id ??
+							""
+						).trim();
+					}
+
+					return String(item).trim();
+				})
+				.filter(Boolean);
+		};
+
+		const toUserIds = [];
+		const ccUserIds = [];
+		const bccUserIds = [];
+
+		const addUnique = (list, value) => {
+			const userId = String(value || "").trim();
+			const normalized = userId.toLowerCase();
+
+			if (
+				userId &&
+				normalized !== currentUserId &&
+				!list.some(
+					(existing) =>
+						existing.toLowerCase() === normalized
+				)
+			) {
+				list.push(userId);
+			}
+		};
+
+		// ---------------------------------------------------------
+		// SENDER OF LATEST MESSAGE
+		// ---------------------------------------------------------
+
+		const senderId = String(
+			latestMail.senderId ??
+			latestMail.sender_id ??
+			latestMail.senderUserId ??
+			latestMail.fromUserId ??
+			latestMail.sender?.userId ??
+			""
+		).trim();
+
+		// Reply and Reply All: send to the latest message sender.
+		if (mode === "REPLY" || mode === "REPLY_ALL") {
+			addUnique(toUserIds, senderId);
 		}
 
-		setActionMode("FORWARD");
+		// ---------------------------------------------------------
+		// REPLY ALL RECIPIENTS
+		// ---------------------------------------------------------
 
-		setActionTo("");
-		setActionCc("");
-		setActionBcc("");
+		if (mode === "REPLY_ALL") {
+			// Original TO recipients.
+			normalizeRecipients(
+				latestMail.toUserIds ??
+				latestMail.toRecipients ??
+				latestMail.to ??
+				selectedMail.toUserIds ??
+				rootMailDetails.toUserIds ??
+				rootMail.toUserIds
+			).forEach((userId) => {
+				addUnique(toUserIds, userId);
+			});
 
-		setActionSubject(
-			selectedMail.subject?.startsWith(
-				"Fwd:"
-			)
-				? selectedMail.subject
-				: `Fwd: ${selectedMail.subject ||
-				""
-				}`
+			// Original CC recipients.
+			normalizeRecipients(
+				latestMail.ccUserIds ??
+				latestMail.ccRecipients ??
+				latestMail.cc ??
+				selectedMail.ccUserIds ??
+				rootMailDetails.ccUserIds ??
+				rootMail.ccUserIds
+			).forEach((userId) => {
+				if (
+					!toUserIds.some(
+						(existing) =>
+							existing.toLowerCase() === userId.toLowerCase()
+					)
+				) {
+					addUnique(ccUserIds, userId);
+				}
+			});
+
+			// Original BCC recipients.
+			normalizeRecipients(
+				latestMail.bccUserIds ??
+				latestMail.bccRecipients ??
+				latestMail.bcc ??
+				selectedMail.bccUserIds ??
+				rootMailDetails.bccUserIds ??
+				rootMail.bccUserIds
+			).forEach((userId) => {
+				const normalized = userId.toLowerCase();
+
+				const alreadyInToOrCc =
+					toUserIds.some(
+						(existing) =>
+							existing.toLowerCase() === normalized
+					) ||
+					ccUserIds.some(
+						(existing) =>
+							existing.toLowerCase() === normalized
+					);
+
+				if (!alreadyInToOrCc) {
+					addUnique(bccUserIds, userId);
+				}
+			});
+		}
+
+		// ---------------------------------------------------------
+		// SUBJECT
+		// ---------------------------------------------------------
+
+		const rawSubject =
+			latestMail.subject ||
+			selectedMail.subject ||
+			"";
+
+		const prefix = mode === "FORWARD" ? "Fwd:" : "Re:";
+
+		const subject = rawSubject.toLowerCase().startsWith(
+			prefix.toLowerCase()
+		)
+			? rawSubject
+			: `${prefix} ${rawSubject}`.trim();
+
+		// ---------------------------------------------------------
+		// PROJECT DETAILS
+		// ROOT MAIL DETAILS HAVE FIRST PRIORITY.
+		// ---------------------------------------------------------
+
+		const projectId = firstValue(
+			rootMailDetails.projectId,
+			rootMailDetails.project_id,
+			rootMailDetails.project_id_fk,
+			rootMailDetails.projectIdFk,
+
+			rootMail.projectId,
+			rootMail.project_id,
+			rootMail.project_id_fk,
+
+			latestMail.projectId,
+			latestMail.project_id,
+			latestMail.project_id_fk,
+			latestMail.projectIdFk,
+
+			selectedMail.projectId,
+			selectedMail.project_id,
+			selectedMail.project_id_fk
 		);
 
-		setActionBody("");
+		// ---------------------------------------------------------
+		// CONTRACT ID
+		// ---------------------------------------------------------
 
-		prepareQuotedMail(
-			selectedMail
+		const contractId = firstValue(
+			rootMailDetails.contractId,
+			rootMailDetails.contract_id,
+			rootMailDetails.contract_id_fk,
+			rootMailDetails.contractIdFk,
+			rootMailDetails.contract?.contractId,
+			rootMailDetails.contract?.contract_id,
+
+			rootMail.contractId,
+			rootMail.contract_id,
+			rootMail.contract_id_fk,
+			rootMail.contractIdFk,
+			rootMail.contract?.contractId,
+			rootMail.contract?.contract_id,
+
+			latestMail.contractId,
+			latestMail.contract_id,
+			latestMail.contract_id_fk,
+			latestMail.contractIdFk,
+			latestMail.contract?.contractId,
+			latestMail.contract?.contract_id,
+
+			selectedMail.contractId,
+			selectedMail.contract_id,
+			selectedMail.contract_id_fk,
+			selectedMail.contract?.contractId,
+			selectedMail.contract?.contract_id
 		);
+
+		// ---------------------------------------------------------
+		// CONTRACT NAME
+		// ---------------------------------------------------------
+
+		const contractName = firstValue(
+			rootMailDetails.contractName,
+			rootMailDetails.contract_name,
+			rootMailDetails.contract?.contractName,
+			rootMailDetails.contract?.contract_name,
+
+			rootMail.contractName,
+			rootMail.contract_name,
+			rootMail.contract?.contractName,
+
+			latestMail.contractName,
+			latestMail.contract_name,
+			latestMail.contract?.contractName,
+			latestMail.contract?.contract_name,
+
+			selectedMail.contractName,
+			selectedMail.contract_name,
+			selectedMail.contract?.contractName
+		);
+
+		// ---------------------------------------------------------
+		// CONTRACT SHORT NAME
+		// ---------------------------------------------------------
+
+		const contractShortName = firstValue(
+			rootMailDetails.contractShortName,
+			rootMailDetails.contract_short_name,
+			rootMailDetails.contract_shortname,
+			rootMailDetails.contract?.contractShortName,
+			rootMailDetails.contract?.contract_short_name,
+
+			rootMail.contractShortName,
+			rootMail.contract_short_name,
+			rootMail.contract?.contractShortName,
+
+			latestMail.contractShortName,
+			latestMail.contract_short_name,
+			latestMail.contract?.contractShortName,
+
+			selectedMail.contractShortName,
+			selectedMail.contract_short_name
+		);
+
+		// ---------------------------------------------------------
+		// CORRESPONDENCE AND OTHER MAIL METADATA
+		// ---------------------------------------------------------
+
+		const referenceId = firstValue(
+			rootMailDetails.referenceId,
+			rootMailDetails.reference_id,
+			rootMail.referenceId,
+			latestMail.referenceId,
+			selectedMail.referenceId
+		);
+
+		const correspondenceLetterNo = firstValue(
+			rootMailDetails.correspondenceLetterNo,
+			rootMailDetails.correspondence_letter_no,
+			rootMailDetails.correspondence_letter_no_fk,
+
+			rootMail.correspondenceLetterNo,
+			rootMail.correspondence_letter_no,
+
+			latestMail.correspondenceLetterNo,
+			latestMail.correspondence_letter_no,
+
+			selectedMail.correspondenceLetterNo,
+			selectedMail.correspondence_letter_no
+		);
+
+		const category = firstValue(
+			rootMailDetails.category,
+			rootMail.category,
+			latestMail.category,
+			selectedMail.category,
+			"Inspection"
+		);
+
+		const priority = firstValue(
+			rootMailDetails.priority,
+			rootMail.priority,
+			latestMail.priority,
+			selectedMail.priority,
+			"NORMAL"
+		);
+
+		const requiredResponseValue = firstValue(
+			rootMailDetails.requiredResponse,
+			rootMailDetails.required_response,
+			rootMail.requiredResponse,
+			rootMail.required_response,
+			latestMail.requiredResponse,
+			latestMail.required_response,
+			selectedMail.requiredResponse,
+			selectedMail.required_response,
+			false
+		);
+
+		const requiredResponse =
+			requiredResponseValue === true ||
+			requiredResponseValue === "true" ||
+			requiredResponseValue === 1 ||
+			requiredResponseValue === "1";
+
+		const responseDate = firstValue(
+			rootMailDetails.targetResponseDate,
+			rootMailDetails.responseDate,
+			rootMailDetails.target_response_date,
+			rootMailDetails.response_date,
+
+			rootMail.targetResponseDate,
+			rootMail.responseDate,
+			rootMail.target_response_date,
+			rootMail.response_date,
+
+			latestMail.targetResponseDate,
+			latestMail.responseDate,
+			latestMail.target_response_date,
+			latestMail.response_date,
+
+			selectedMail.targetResponseDate,
+			selectedMail.responseDate,
+			selectedMail.target_response_date,
+			selectedMail.response_date
+		);
+
+		// ---------------------------------------------------------
+		// ATTACHMENTS
+		// ---------------------------------------------------------
+
+		const originalAttachments = Array.isArray(
+			latestMail.attachments
+		)
+			? latestMail.attachments
+			: Array.isArray(rootMailDetails.attachments)
+				? rootMailDetails.attachments
+				: [];
+
+		// ---------------------------------------------------------
+		// DEBUG
+		// ---------------------------------------------------------
+
+		console.log("IMPORTANT COMPOSE METADATA:", {
+			mode,
+			originalMailId,
+			threadId,
+			projectId,
+			contractId,
+			contractName,
+			contractShortName,
+			referenceId,
+			correspondenceLetterNo,
+			category,
+			priority,
+			requiredResponse,
+			responseDate,
+			toUserIds,
+			ccUserIds,
+			bccUserIds,
+			rootMailDetails
+		});
+
+		// ---------------------------------------------------------
+		// NAVIGATE TO COMPOSE
+		// ---------------------------------------------------------
+
+		navigate("/mail/composemail", {
+			state: {
+				composeMode: mode,
+
+				// Disable Project and Contract for Reply / Reply All.
+				lockProjectContract:
+					mode === "REPLY" || mode === "REPLY_ALL",
+
+				// Threading information.
+				originalMailId,
+
+				parentMailId:
+					mode === "FORWARD"
+						? null
+						: originalMailId,
+
+				threadId:
+					mode === "FORWARD"
+						? null
+						: threadId,
+
+				// Recipients.
+				toUserIds:
+					mode === "FORWARD" ? [] : toUserIds,
+
+				ccUserIds:
+					mode === "REPLY_ALL" ? ccUserIds : [],
+
+				bccUserIds:
+					mode === "REPLY_ALL" ? bccUserIds : [],
+
+				to:
+					mode === "FORWARD"
+						? ""
+						: toUserIds.join(", "),
+
+				cc:
+					mode === "REPLY_ALL"
+						? ccUserIds.join(", ")
+						: "",
+
+				bcc:
+					mode === "REPLY_ALL"
+						? bccUserIds.join(", ")
+						: "",
+
+				subject,
+
+				body:
+					mode === "FORWARD"
+						? latestMail.body ||
+						latestMail.content ||
+						selectedMail.body ||
+						""
+						: "",
+
+				// Project and Contract.
+				projectId,
+				contractId,
+				contractName,
+				contractShortName,
+
+				// Correspondence details.
+				referenceId,
+				correspondenceLetterNo,
+				category,
+				priority,
+				requiredResponse,
+				responseDate,
+				targetResponseDate: responseDate,
+
+				// Original attachments.
+				originalAttachments
+			}
+		});
+
+		setShowPreview(false);
+		setSelectedMail(null);
+		setActionMode(null);
 	};
+	const handleReply = () => openComposeForMailAction("REPLY");
+
+	const handleReplyAll = () => openComposeForMailAction("REPLY_ALL");
+
+	const handleForward = () => openComposeForMailAction("FORWARD");
+
 
 	// =========================================================
 	// SEND ACTION
@@ -1734,32 +2195,7 @@ export default function Starred() {
 			return;
 		}
 
-		console.log(
-			"========================================"
-		);
 
-		console.log(
-			"STAR CLICKED"
-		);
-
-		console.log(
-			"MAIL ID:",
-			mail.id
-		);
-
-		console.log(
-			"CURRENT FRONTEND STARRED:",
-			mail.starred
-		);
-
-		console.log(
-			"CURRENT FRONTEND STARRED TYPE:",
-			typeof mail.starred
-		);
-
-		console.log(
-			"========================================"
-		);
 
 		try {
 			const response =
@@ -1780,27 +2216,6 @@ export default function Starred() {
 			const responseText =
 				await response.text();
 
-			console.log(
-				"========================================"
-			);
-
-			console.log(
-				"STAR API RESPONSE"
-			);
-
-			console.log(
-				"HTTP STATUS:",
-				response.status
-			);
-
-			console.log(
-				"RAW RESPONSE:",
-				responseText
-			);
-
-			console.log(
-				"========================================"
-			);
 
 			if (!response.ok) {
 				throw new Error(
@@ -1834,37 +2249,6 @@ export default function Starred() {
 				starred === 1 ||
 				starred === "1";
 
-			console.log(
-				"========================================"
-			);
-
-			console.log(
-				"STAR STATUS AFTER API"
-			);
-
-			console.log(
-				"MAIL ID:",
-				mail.id
-			);
-
-			console.log(
-				"BACKEND STARRED:",
-				starred
-			);
-
-			console.log(
-				"BACKEND STARRED TYPE:",
-				typeof starred
-			);
-
-			console.log(
-				"FINAL STARRED BOOLEAN:",
-				isStarred
-			);
-
-			console.log(
-				"========================================"
-			);
 
 			// -------------------------------------------------
 			// UNSTARRED
@@ -1927,14 +2311,7 @@ export default function Starred() {
 			// STARRED TRUE
 			// -------------------------------------------------
 
-			console.log(
-				"MAIL IS STARRED = TRUE"
-			);
 
-			console.log(
-				"UPDATING FRONTEND STATE:",
-				mail.id
-			);
 
 			setMails((prev) => {
 				const updated =
@@ -2167,16 +2544,13 @@ export default function Starred() {
 		setPreviewError("");
 	};
 
-
-	// =========================================================
-	// OPEN THREAD
-	// =========================================================
-
 	// =========================================================
 	// OPEN TRASH MAIL / LOAD FULL DETAILS
 	// =========================================================
 
+
 	const openMail = async (mail) => {
+
 		if (!mail) {
 			return;
 		}
@@ -2187,14 +2561,30 @@ export default function Starred() {
 			mail?.mail_id ??
 			mail?.id;
 
-		if (!mailId) {
+		if (mailId == null) {
 			alert("Mail ID is missing.");
 			return;
 		}
 
+		const firstNonEmpty = (...values) =>
+			values.find(
+				value =>
+					value !== null &&
+					value !== undefined &&
+					String(value).trim() !== ""
+			);
+
+		const asArray = (value) =>
+			Array.isArray(value) ? value : [];
+
 		try {
+
 			setDetailsLoading(true);
 			setError("");
+
+			// -------------------------------------------------
+			// FETCH MAIL DETAILS
+			// -------------------------------------------------
 
 			const response = await fetch(
 				`${API_BASE_URL}/api/mail/${mailId}`,
@@ -2202,13 +2592,12 @@ export default function Starred() {
 					method: "GET",
 					credentials: "include",
 					headers: {
-						Accept: "application/json",
-					},
+						Accept: "application/json"
+					}
 				}
 			);
 
-			const responseText =
-				await response.text();
+			const responseText = await response.text();
 
 			if (!response.ok) {
 				throw new Error(
@@ -2217,179 +2606,555 @@ export default function Starred() {
 				);
 			}
 
-			const fullMail =
-				JSON.parse(responseText);
+			const detailPayload = JSON.parse(responseText);
 
-			console.log(
-				"TRASH MAIL FULL DETAILS:",
-				fullMail
+			const fullMail =
+				detailPayload?.data ??
+				detailPayload;
+
+			// -------------------------------------------------
+			// FETCH THREAD MESSAGES
+			// -------------------------------------------------
+
+			const threadResponse = await fetch(
+				`${API_BASE_URL}/api/mail/${mailId}/thread`,
+				{
+					method: "GET",
+					credentials: "include",
+					headers: {
+						Accept: "application/json"
+					}
+				}
 			);
 
+			let threadMessages = [];
+
+			if (threadResponse.ok) {
+
+				const threadPayload = await threadResponse.json();
+
+				threadMessages = Array.isArray(threadPayload)
+					? threadPayload
+					: Array.isArray(threadPayload?.data)
+						? threadPayload.data
+						: Array.isArray(threadPayload?.messages)
+							? threadPayload.messages
+							: [];
+			}
+
+			console.log(
+				"IMPORTANT THREAD API RESPONSE:",
+				threadMessages
+			);
+
+			// -------------------------------------------------
+			// SENDER DETAILS
+			// -------------------------------------------------
+
+			const senderId =
+				firstNonEmpty(
+					fullMail.senderId,
+					fullMail.sender_id,
+					mail.senderId,
+					mail.sender_id
+				) ?? "";
+
+			const senderName =
+				firstNonEmpty(
+					fullMail.senderName,
+					fullMail.sender_name,
+					mail.senderName,
+					mail.sender_name,
+					fullMail.sender?.userName,
+					mail.sender?.userName
+				) ?? "Unknown User";
+
+			// -------------------------------------------------
+			// RECIPIENT DETAILS
+			// -------------------------------------------------
+
+			const toUserIds = asArray(
+				fullMail.toUserIds ??
+				mail.toUserIds
+			);
+
+			const toUserNames = asArray(
+				fullMail.toUserNames ??
+				mail.toUserNames
+			);
+
+			const ccUserIds = asArray(
+				fullMail.ccUserIds ??
+				mail.ccUserIds
+			);
+
+			const ccUserNames = asArray(
+				fullMail.ccUserNames ??
+				mail.ccUserNames
+			);
+
+			const bccUserIds = asArray(
+				fullMail.bccUserIds ??
+				mail.bccUserIds
+			);
+
+			const bccUserNames = asArray(
+				fullMail.bccUserNames ??
+				mail.bccUserNames
+			);
+
+			// -------------------------------------------------
+			// GET ALL THREAD MESSAGES
+			// -------------------------------------------------
+
+			const rawMessages =
+				threadMessages.length > 0
+					? threadMessages
+					: (
+						Array.isArray(fullMail.messages) &&
+							fullMail.messages.length > 0
+							? fullMail.messages
+							: [fullMail]
+					);
+
+			// -------------------------------------------------
+			// FIND ORIGINAL / ROOT MAIL
+			// -------------------------------------------------
+
+			const threadId =
+				fullMail.threadId ??
+				fullMail.thread_id ??
+				mail.threadId ??
+				mail.thread_id ??
+				fullMail.id ??
+				mailId;
+
+
+			const rootMail =
+				rawMessages.find(message =>
+					String(
+						message.id ??
+						message.mailId ??
+						message.mail_id
+					) === String(threadId)
+				) ||
+				fullMail.originalMail ||
+				mail.originalMail ||
+				fullMail;
+
+			// Fetch the original mail's FULL details.
+			// The thread API returns basic message information only.
+			let rootMailDetails = rootMail;
+
+			const rootMailId =
+				rootMail.id ??
+				rootMail.mailId ??
+				rootMail.mail_id ??
+				threadId;
+
+			if (String(rootMailId) !== String(mailId)) {
+
+				const rootResponse = await fetch(
+					`${API_BASE_URL}/api/mail/${rootMailId}`,
+					{
+						method: "GET",
+						credentials: "include",
+						headers: {
+							Accept: "application/json"
+						}
+					}
+				);
+
+				if (rootResponse.ok) {
+					const rootPayload = await rootResponse.json();
+
+					rootMailDetails =
+						rootPayload?.data ??
+						rootPayload;
+				}
+			}
+
+			console.log(
+				"IMPORTANT ORIGINAL MAIL FULL DETAILS:",
+				rootMailDetails
+			);
+
+
+			// -------------------------------------------------
+			// HELPER FOR METADATA
+			// -------------------------------------------------
+
+			const getMetadata = (...values) =>
+				firstNonEmpty(...values) ?? "";
+
+			// -------------------------------------------------
+			// PROJECT
+			// -------------------------------------------------
+
+			const projectId = getMetadata(
+				rootMailDetails.projectId,
+				rootMailDetails.project_id,
+				rootMailDetails.project_id_fk,
+				rootMailDetails.projectIdFk,
+
+				fullMail.projectId,
+				fullMail.project_id,
+				fullMail.project_id_fk,
+
+				mail.projectId,
+				mail.project_id,
+				mail.project_id_fk
+			);
+
+			const contractId = getMetadata(
+				rootMailDetails.contractId,
+				rootMailDetails.contract_id,
+				rootMailDetails.contract_id_fk,
+				rootMailDetails.contractIdFk,
+
+				fullMail.contractId,
+				fullMail.contract_id,
+				fullMail.contract_id_fk,
+
+				mail.contractId,
+				mail.contract_id,
+				mail.contract_id_fk
+			);
+
+			const contractName = getMetadata(
+				rootMailDetails.contractName,
+				rootMailDetails.contract_name,
+				rootMailDetails.contract?.contractName,
+
+				fullMail.contractName,
+				fullMail.contract_name,
+
+				mail.contractName,
+				mail.contract_name
+			);
+
+			const contractShortName = getMetadata(
+				rootMailDetails.contractShortName,
+				rootMailDetails.contract_short_name,
+
+				fullMail.contractShortName,
+				fullMail.contract_short_name,
+
+				mail.contractShortName,
+				mail.contract_short_name
+			);
+
+			const correspondenceLetterNo = getMetadata(
+				rootMailDetails.correspondenceLetterNo,
+				rootMailDetails.correspondence_letter_no,
+				rootMailDetails.correspondenceNo,
+
+				fullMail.correspondenceLetterNo,
+				fullMail.correspondence_letter_no,
+				fullMail.correspondenceNo,
+
+				mail.correspondenceLetterNo,
+				mail.correspondence_letter_no,
+				mail.correspondenceNo
+			);
+
+			const category = getMetadata(
+				rootMailDetails.category,
+				rootMailDetails.mailCategory,
+
+				fullMail.category,
+				fullMail.mailCategory,
+
+				mail.category,
+				mail.mailCategory
+			);
+
+			const requiredResponse =
+				rootMailDetails.requiredResponse ??
+				rootMailDetails.required_response ??
+				rootMailDetails.responseRequired ??
+				rootMailDetails.response_required ??
+
+				fullMail.requiredResponse ??
+				fullMail.required_response ??
+
+				mail.requiredResponse ??
+				mail.required_response ??
+				false;
+
+			const responseDate = getMetadata(
+				rootMailDetails.targetResponseDate,
+				rootMailDetails.target_response_date,
+				rootMailDetails.responseDate,
+				rootMailDetails.response_date,
+
+				fullMail.targetResponseDate,
+				fullMail.target_response_date,
+				fullMail.responseDate,
+				fullMail.response_date,
+
+				mail.targetResponseDate,
+				mail.target_response_date,
+				mail.responseDate,
+				mail.response_date
+			) || null;
+
+
+			// -------------------------------------------------
+			// NORMALIZE THREAD MESSAGES
+			// -------------------------------------------------
+
+			const messages = rawMessages.map((message) => {
+
+				const messageSenderId =
+					firstNonEmpty(
+						message.senderId,
+						message.sender_id,
+						message.senderUserId
+					) ?? "";
+
+				const messageSenderName =
+					firstNonEmpty(
+						message.senderName,
+						message.sender_name,
+						message.sender?.userName,
+						message.from,
+						messageSenderId
+					) ?? "Unknown User";
+
+				const messageId = String(
+					message.id ??
+					message.mailId ??
+					message.mail_id ??
+					""
+				);
+
+				const selectedDetailId = String(
+					fullMail.id ??
+					fullMail.mailId ??
+					mailId
+				);
+
+				const isSelectedDetail =
+					messageId === selectedDetailId;
+
+				return {
+
+					...message,
+
+					id:
+						message.id ??
+						message.mailId ??
+						message.mail_id,
+
+					senderId: messageSenderId,
+					senderName: messageSenderName,
+
+					toUserIds: asArray(
+						message.toUserIds ??
+						(isSelectedDetail ? toUserIds : [])
+					),
+
+					toUserNames: asArray(
+						message.toUserNames ??
+						(isSelectedDetail ? toUserNames : [])
+					),
+
+					ccUserIds: asArray(
+						message.ccUserIds ??
+						(isSelectedDetail ? ccUserIds : [])
+					),
+
+					ccUserNames: asArray(
+						message.ccUserNames ??
+						(isSelectedDetail ? ccUserNames : [])
+					),
+
+					bccUserIds: asArray(
+						message.bccUserIds ??
+						(isSelectedDetail ? bccUserIds : [])
+					),
+
+					bccUserNames: asArray(
+						message.bccUserNames ??
+						(isSelectedDetail ? bccUserNames : [])
+					),
+
+					correspondenceLetterNo:
+						firstNonEmpty(
+							message.correspondenceLetterNo,
+							message.correspondence_letter_no,
+							message.correspondenceNo,
+							message.correspondenceNumber
+						) ?? "",
+
+					projectId:
+						message.projectId ??
+						message.project_id ??
+						message.project_id_fk ??
+						projectId,
+
+					contractId:
+						message.contractId ??
+						message.contract_id ??
+						message.contract_id_fk ??
+						contractId,
+
+					contractName:
+						message.contractName ??
+						message.contract_name ??
+						contractName,
+
+					contractShortName:
+						message.contractShortName ??
+						message.contract_short_name ??
+						contractShortName,
+
+					category:
+						message.category ??
+						message.mailCategory ??
+						category,
+
+					requiredResponse:
+						message.requiredResponse ??
+						message.required_response ??
+						requiredResponse,
+
+					responseDate:
+						message.responseDate ??
+						message.response_date ??
+						message.targetResponseDate ??
+						responseDate,
+
+					targetResponseDate:
+						message.targetResponseDate ??
+						message.target_response_date ??
+						message.responseDate ??
+						responseDate
+				};
+			});
+
+			// -------------------------------------------------
+			// BUILD COMPLETE MAIL
+			// -------------------------------------------------
+
 			const completeMail = {
+
 				...mail,
 				...fullMail,
 
-				id:
-					fullMail.id ||
-					mailId,
-
-				mailId:
-					fullMail.id ||
-					mailId,
+				id: fullMail.id ?? mailId,
+				mailId: fullMail.id ?? mailId,
 
 				subject:
-					fullMail.subject ||
-					mail.subject ||
+					fullMail.subject ??
+					mail.subject ??
 					"",
 
 				body:
-					fullMail.body ||
-					mail.body ||
+					fullMail.body ??
+					mail.body ??
 					"",
 
-				senderEmail:
-					fullMail.senderEmail ||
-					fullMail.emailId ||
-					fullMail.sender ||
-					mail.senderEmail ||
-					"",
+				senderId,
+				senderName,
 
-				from:
-					fullMail.senderEmail ||
-					fullMail.emailId ||
-					fullMail.sender ||
-					mail.from ||
-					"",
+				// Sender name only.
+				from: senderName,
 
-				to:
-					Array.isArray(fullMail.to)
-						? fullMail.to
-						: convertEmailsToArray(
-							fullMail.to
-						),
+				toUserIds,
+				toUserNames,
 
-				cc:
-					Array.isArray(fullMail.cc)
-						? fullMail.cc
-						: convertEmailsToArray(
-							fullMail.cc
-						),
+				ccUserIds,
+				ccUserNames,
 
-				bcc:
-					Array.isArray(fullMail.bcc)
-						? fullMail.bcc
-						: convertEmailsToArray(
-							fullMail.bcc
-						),
+				bccUserIds,
+				bccUserNames,
 
 				referenceId:
-					fullMail.referenceId ||
-					mail.referenceId ||
+					fullMail.referenceId ??
+					mail.referenceId ??
 					"",
 
-				category:
-					fullMail.category ||
-					mail.category ||
-					"",
+				// Project and contract.
+				projectId,
+				contractId,
+				contractName,
+				contractShortName,
+
+				// Correspondence.
+				correspondenceLetterNo,
+
+				// Category and priority.
+				category,
 
 				priority:
-					fullMail.priority ||
-					mail.priority ||
+					fullMail.priority ??
+					mail.priority ??
 					"NORMAL",
 
-				requiredResponse:
-					fullMail.requiredResponse ??
-					mail.requiredResponse ??
-					false,
+				// Response settings.
+				requiredResponse,
+				responseDate,
+				targetResponseDate: responseDate,
 
-				targetResponseDate:
-					fullMail.targetResponseDate ||
-					fullMail.responseDate ||
-					mail.targetResponseDate ||
-					mail.responseDate ||
-					null,
+				tags: Array.isArray(fullMail.tags)
+					? fullMail.tags
+					: asArray(mail.tags),
 
-				responseDate:
-					fullMail.targetResponseDate ||
-					fullMail.responseDate ||
-					mail.targetResponseDate ||
-					mail.responseDate ||
-					null,
-
-				tags:
-					Array.isArray(fullMail.tags)
-						? fullMail.tags.map(
-							(tag) =>
-								String(tag)
-									.replace(
-										/^#/,
-										""
-									)
-						)
-						: Array.isArray(
-							mail.tags
-						)
-							? mail.tags.map(
-								(tag) =>
-									String(tag)
-										.replace(
-											/^#/,
-											""
-										)
-							)
-							: [],
-
-				attachments:
-					Array.isArray(
-						fullMail.attachments
-					)
-						? fullMail.attachments
-						: [],
+				attachments: Array.isArray(fullMail.attachments)
+					? fullMail.attachments
+					: asArray(mail.attachments),
 
 				repositoryDocuments:
-					Array.isArray(
-						fullMail.repositoryDocuments
-					)
-						? fullMail.repositoryDocuments
-						: [],
+					fullMail.repositoryDocuments ??
+					mail.repositoryDocuments ??
+					[],
 
 				linkedDocuments:
-					Array.isArray(
-						fullMail.linkedDocuments
-					)
-						? fullMail.linkedDocuments
-						: [],
+					fullMail.linkedDocuments ??
+					mail.linkedDocuments ??
+					[],
 
-				messages:
-					Array.isArray(
-						fullMail.messages
-					) &&
-						fullMail.messages.length > 0
-						? fullMail.messages
-						: [
-							fullMail
-						],
+				threadId,
+
+				messages
 			};
 
-			setSelectedMail(
-				completeMail
-			);
+			console.log("IMPORTANT ROOT MAIL:", rootMail);
 
+			console.log("IMPORTANT COMPLETE METADATA:", {
+				projectId,
+				contractId,
+				contractName,
+				contractShortName,
+				correspondenceLetterNo,
+				category,
+				requiredResponse,
+				responseDate
+			});
+
+			console.log("NORMALIZED MAIL:", completeMail);
+			console.log("NORMALIZED THREAD MESSAGES:", messages);
+
+			setSelectedMail(completeMail);
 			setShowPreview(true);
+
 		} catch (error) {
-			console.error(
-				"Failed to open trash mail:",
-				error
-			);
+
+			console.error("Failed to open mail:", error);
 
 			setError(
 				error?.message ||
 				"Failed to load mail details."
 			);
+
 		} finally {
+
 			setDetailsLoading(false);
 		}
 	};
+
 
 
 
@@ -2576,6 +3341,21 @@ export default function Starred() {
 								</div>
 							</div>
 
+							<div>
+								<strong>Correspondence No.:</strong>
+								<div
+									style={{
+										marginTop: "3px",
+										color: "#4b5563",
+									}}
+								>
+									{selectedMail?.correspondenceLetterNo ||
+										selectedMail?.correspondenceNo ||
+										selectedMail?.correspondenceNumber ||
+										"-"}
+								</div>
+							</div>
+
 							{/* CATEGORY */}
 							<div>
 								<strong>Category:</strong>
@@ -2644,77 +3424,52 @@ export default function Starred() {
 						</div>
 
 						{/* TO */}
-						<div
-							style={{
-								marginTop: "12px",
-								fontSize: "13px",
-							}}
-						>
+						<div style={{ marginTop: "12px", fontSize: "13px" }}>
 							<strong>To:</strong>
 
-							<div
-								style={{
-									marginTop: "3px",
-									color: "#4b5563",
-								}}
-							>
-								{formatEmailList(
-									selectedMail.to
-								) || "-"}
+							<div style={{ marginTop: "3px", color: "#4b5563" }}>
+								{(selectedMail.toUserIds || []).length > 0
+									? selectedMail.toUserIds.map((id, index) => (
+										<div key={id}>
+											{selectedMail.toUserNames?.[index] || id}
+											{" ("}{id}{")"}
+										</div>
+									))
+									: "-"}
 							</div>
 						</div>
-
 						{/* CC */}
-						{selectedMail.cc &&
-							(Array.isArray(selectedMail.cc)
-								? selectedMail.cc.length > 0
-								: true) && (
-								<div
-									style={{
-										marginTop: "8px",
-										fontSize: "13px",
-									}}
-								>
-									<strong>CC:</strong>
+						{/* CC */}
+						{(selectedMail.ccUserIds || []).length > 0 && (
+							<div style={{ marginTop: "8px", fontSize: "13px" }}>
+								<strong>CC:</strong>
 
-									<div
-										style={{
-											marginTop: "3px",
-											color: "#4b5563",
-										}}
-									>
-										{formatEmailList(
-											selectedMail.cc
-										)}
-									</div>
+								<div style={{ marginTop: "3px", color: "#4b5563" }}>
+									{selectedMail.ccUserIds.map((id, index) => (
+										<div key={id}>
+											{selectedMail.ccUserNames?.[index] || id}
+											{" ("}{id}{")"}
+										</div>
+									))}
 								</div>
-							)}
+							</div>
+						)}
 
 						{/* BCC */}
-						{selectedMail.bcc &&
-							(Array.isArray(selectedMail.bcc)
-								? selectedMail.bcc.length > 0
-								: true) && (
-								<div
-									style={{
-										marginTop: "8px",
-										fontSize: "13px",
-									}}
-								>
-									<strong>BCC:</strong>
+						{(selectedMail.bccUserIds || []).length > 0 && (
+							<div style={{ marginTop: "8px", fontSize: "13px" }}>
+								<strong>BCC:</strong>
 
-									<div
-										style={{
-											marginTop: "3px",
-											color: "#4b5563",
-										}}
-									>
-										{formatEmailList(
-											selectedMail.bcc
-										)}
-									</div>
+								<div style={{ marginTop: "3px", color: "#4b5563" }}>
+									{selectedMail.bccUserIds.map((id, index) => (
+										<div key={id}>
+											{selectedMail.bccUserNames?.[index] || id}
+											{" ("}{id}{")"}
+										</div>
+									))}
 								</div>
-							)}
+							</div>
+						)}
 					</div>
 
 					{/* =====================================================
@@ -2760,15 +3515,18 @@ export default function Starred() {
 								message.id ||
 								index;
 
-							const messageDate = formatDate(
+							const messageDate = formatMessageDate(
 								message.sentAt || message.createdAt
 							);
-
-							const sender =
-								message.senderEmail ||
+							const senderId =
+								message.senderId || "-";
+							const senderName =
+								message.senderName ||
+								message.sender_name ||
 								message.from ||
-								message.senderId ||
-								"Unknown sender";
+								message.sender?.userName ||
+								message.sender?.userName ||
+								"Unknown User";
 
 							// Latest message is expanded by default
 							const isLatest =
@@ -2798,28 +3556,30 @@ export default function Starred() {
 									>
 										<div className={styles.senderSection}>
 											<div className={styles.senderAvatar}>
-												{sender
-													.charAt(0)
-													.toUpperCase()}
+												{senderName.charAt(0).toUpperCase()}
 											</div>
 
 											<div>
 												<div className={styles.senderName}>
-													{sender}
+													{senderName}
+												</div>
+
+												<div className={styles.messageTo}>
+													User ID: {senderId}
 												</div>
 
 												{/* Show recipient when expanded */}
 												{isExpanded && (
 													<>
-														<div
-															className={
-																styles.messageTo
-															}
-														>
-															To:{" "}
-															{formatEmailList(
-																message.to
-															)}
+														<div className={styles.messageTo}>
+															To: {(message.toUserIds || []).length > 0
+																? message.toUserIds.map((id, index) => (
+																	<span key={id}>
+																		{index > 0 ? ", " : ""}
+																		{message.toUserNames?.[index] || id} ({id})
+																	</span>
+																))
+																: "-"}
 														</div>
 
 														{message.cc &&
@@ -3047,163 +3807,6 @@ export default function Starred() {
 
 					</div>*/}
 
-
-					{/* =================================================
-                    ACTION COMPOSER
-                ================================================= */}
-
-					{actionMode && (
-						<div
-							className={
-								styles.actionComposer
-							}
-						>
-
-							<div
-								className={
-									styles.actionHeader
-								}
-							>
-
-								<strong>
-									{actionMode ===
-										"REPLY"
-										? "Reply"
-										: actionMode ===
-											"REPLY_ALL"
-											? "Reply All"
-											: "Forward"}
-								</strong>
-
-								<button
-									onClick={
-										closeActionComposer
-									}
-								>
-									<X size={18} />
-								</button>
-
-							</div>
-
-							<div
-								className={
-									styles.actionFields
-								}
-							>
-
-								<input
-									value={actionTo}
-									onChange={(e) =>
-										setActionTo(
-											e.target.value
-										)
-									}
-									placeholder="To"
-								/>
-
-								<input
-									value={actionCc}
-									onChange={(e) =>
-										setActionCc(
-											e.target.value
-										)
-									}
-									placeholder="Cc"
-								/>
-
-								<input
-									value={actionBcc}
-									onChange={(e) =>
-										setActionBcc(
-											e.target.value
-										)
-									}
-									placeholder="Bcc"
-								/>
-
-								<input
-									value={actionSubject}
-									onChange={(e) =>
-										setActionSubject(
-											e.target.value
-										)
-									}
-									placeholder="Subject"
-								/>
-
-								<textarea
-									value={actionBody}
-									onChange={(e) =>
-										setActionBody(
-											e.target.value
-										)
-									}
-									placeholder="Write your message..."
-									rows={8}
-								/>
-
-							</div>
-
-							{/* QUOTED MAIL */}
-
-							{quotedBody && (
-								<div
-									className={
-										styles.quotedMail
-									}
-								>
-
-									<div>
-										On{" "}
-										{quotedDate},{" "}
-										{quotedSender} wrote:
-									</div>
-
-									<div
-										className={
-											styles.quoteContent
-										}
-										dangerouslySetInnerHTML={{
-											__html:
-												quotedBody,
-										}}
-									/>
-
-								</div>
-							)}
-
-							{/* SEND */}
-
-							<div
-								className={
-									styles.actionFooter
-								}
-							>
-
-								<button
-									className={
-										styles.sendButton
-									}
-									onClick={
-										handleActionSend
-									}
-									disabled={
-										actionSending
-									}
-								>
-
-									<Send size={17} />
-
-									{actionSending
-										? "Sending..."
-										: "Send"}
-
-								</button>
-
-							</div>
-
-						</div>
-					)}
 
 					{/* =================================================
                     BOTTOM ACTIONS
@@ -3449,10 +4052,15 @@ export default function Starred() {
 											styles.sender
 										}
 									>
-										{latest?.senderEmail ||
-											latest?.from ||
-											latest?.senderId ||
-											"Unknown sender"}
+										<div>
+											<strong>
+												{latest?.senderName || "Unknown User"}
+											</strong>
+
+											<div style={{ fontSize: "11px", color: "#6b7280" }}>
+												{latest?.senderId || "-"}
+											</div>
+										</div>
 									</div>
 
 									{/* =================================

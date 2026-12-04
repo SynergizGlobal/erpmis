@@ -348,3 +348,102 @@
 	}
 }
 
+
+
+/* =========================================================
+   RFI PREVIEW - aligned with RfiLogList preview styling
+========================================================= */
+
+.validation .validation-preview-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 16px !important;
+    box-sizing: border-box !important;
+    background: rgba(0, 0, 0, 0.5) !important;
+    z-index: 999999 !important;
+}
+
+.validation .validation-preview-content {
+    position: relative !important;
+    width: 90% !important;
+    max-width: 100% !important;
+    max-height: 90vh !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    background: #fff !important;
+    padding: 20px !important;
+    border-radius: 8px !important;
+    box-sizing: border-box !important;
+}
+
+.validation .previewTable-section {
+    margin-top: 20px;
+    padding: 0;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    background-color: #fff;
+    overflow-x: auto;
+}
+
+.validation .previewTable-section h3 {
+    background-color: #808080;
+    color: #fff;
+    margin: 0;
+    padding: 10px 15px;
+    border-radius: 8px 8px 0 0;
+    font-size: 16px;
+    text-align: center;
+}
+
+.validation .previewTable-section table,
+.validation .measurements-table-prev {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0;
+}
+
+.validation .previewTable-section th,
+.validation .previewTable-section td {
+    border: 1px solid #ddd;
+    padding: 8px 10px;
+    font-size: 14px;
+    text-align: center;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+}
+
+.validation .previewTable-section th {
+    background-color: #f5f7fa;
+    font-weight: 600;
+    color: #333;
+}
+
+.validation .previewTable-section tr:nth-child(even) {
+    background-color: #fafafa;
+}
+
+.validation .previewTable-section tr:nth-child(odd) {
+    background-color: #fff;
+}
+
+.validation .previewTable-section p {
+    text-align: center;
+    margin: 10px 0;
+}
+
+.validation .validation-preview-content .measurements-table-prev {
+    min-width: 700px;
+}
+
+@media (max-width: 768px) {
+    .validation .validation-preview-content {
+        width: 96% !important;
+        max-height: 92vh !important;
+        padding: 14px !important;
+    }
+}

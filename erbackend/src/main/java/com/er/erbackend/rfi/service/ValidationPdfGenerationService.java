@@ -736,7 +736,7 @@ public class ValidationPdfGenerationService {
 
          ClassPathResource logoResource =
                  new ClassPathResource(
-                         "static/static/media/swr-logo.png"
+                         "static/static/media/er-logo.png"
                  );
 
          if (logoResource.exists()) {
@@ -745,7 +745,7 @@ public class ValidationPdfGenerationService {
                      PDImageXObject.createFromByteArray(
                              ctx.document,
                              logoResource.getInputStream().readAllBytes(),
-                             "swr-logo"
+                             "er-logo"
                      );
 
              try (
@@ -1095,7 +1095,7 @@ public class ValidationPdfGenerationService {
         drawText(
                 ctx,
                 safe(
-                        rfi.getContractorSubmittedOn()
+                        rfi.getDateOfSubmission()
                 ),
                 465,
                 rowY + 20,
@@ -1141,7 +1141,7 @@ public class ValidationPdfGenerationService {
 
         drawText(
                 ctx,
-                currentTimestamp,
+                rfi.getDateOfInspection(),
                 465,
                 rowY + 40,
                 normal10,

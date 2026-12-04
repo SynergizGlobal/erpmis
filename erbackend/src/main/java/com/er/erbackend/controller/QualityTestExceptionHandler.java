@@ -12,11 +12,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Turns the business-rule violations enforced across this module (mandatory
- * review comments, mandatory attachments, mandatory Applicable Requirement
- * for an NCR, etc.) into clean 400/404 JSON instead of a generic 500.
- */
 @RestControllerAdvice(basePackages = "com.er.erbackend.qualitytest")
 public class QualityTestExceptionHandler {
 

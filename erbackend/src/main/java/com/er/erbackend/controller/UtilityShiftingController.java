@@ -1147,7 +1147,7 @@ private XSSFWorkbook buildWorkbook(List<UtilityShifting> dataList) throws Except
 
     // --- Utility Shifting header ---
     XSSFRow headingRow = utilityShiftingSheet.createRow(0);
-    String headerString = "Utility ID ^Project ^Execution Agency ^HOD ^Utility Type ^Utility Description ^Location ^Custodian ^Identification Date ^Reference No. "
+    String headerString = "Utility ID ^Project ^Execution Agency ^HOD ^Utility Type ^Utility Category ^Utility Description ^Location ^Custodian ^Identification Date ^Reference No. "
             + "^Chainage ^Executed By ^Impacted Contract  ^Requirement stage "
             + "^Impacted Element ^Affected Structures  ^Target Date ^Scope ^Completed ^Unit ^Start Date ^Status ^Completetion Date ^Remarks";
     String[] firstHeaderStringArr = headerString.split("\\^");
@@ -1209,10 +1209,6 @@ private XSSFWorkbook buildWorkbook(List<UtilityShifting> dataList) throws Except
         cell.setCellStyle(sectionStyle);
         cell.setCellValue(nullSafe(obj.getProject_name()));
 
-//        cell = row.createCell(c++);
-//        cell.setCellStyle(sectionStyle);
-//        cell.setCellValue(nullSafe(obj.getWork_short_name()));
-
         cell = row.createCell(c++);
         cell.setCellStyle(sectionStyle);
         cell.setCellValue(nullSafe(obj.getExecution_agency_fk()));
@@ -1224,6 +1220,10 @@ private XSSFWorkbook buildWorkbook(List<UtilityShifting> dataList) throws Except
         cell = row.createCell(c++);
         cell.setCellStyle(sectionStyle);
         cell.setCellValue(nullSafe(obj.getUtility_type_fk()));
+        
+        cell = row.createCell(c++);
+        cell.setCellStyle(sectionStyle);
+        cell.setCellValue(nullSafe(obj.getUtility_category_fk()));
 
         cell = row.createCell(c++);
         cell.setCellStyle(sectionStyle);
@@ -1311,7 +1311,8 @@ private XSSFWorkbook buildWorkbook(List<UtilityShifting> dataList) throws Except
     List<UtilityShifting> impactedContractsList = utilityShiftingService.getImpactedContractsListForUtilityShifting(null);
     List<UtilityShifting> reqStageList = utilityShiftingService.getReqStageList(null);
     List<UtilityShifting> impactedElementList = utilityShiftingService.getImpactedElementList(null);
-
+    List<UtilityShifting> utilityCategoryList = utilityShiftingService.getUtilityCategoryList(null);
+    
     XSSFRow headerRow = refSheet.createRow(0);
     refSheet.createFreezePane(0, 1);
 
@@ -1379,6 +1380,22 @@ private XSSFWorkbook buildWorkbook(List<UtilityShifting> dataList) throws Except
     }
     refSheet.setColumnWidth(col, 25 * 256);
 
+ // Utility Category
+    col = col + 2;
+    cell = headerRow.createCell(col);
+    cell.setCellStyle(greenStyle);
+    cell.setCellValue("Utility Category");
+    refRowNo = 1;
+    for (UtilityShifting p : safeList(utilityCategoryList)) {
+        XSSFRow r = refSheet.getRow(refRowNo);
+        if (r == null) r = refSheet.createRow(refRowNo);
+        Cell ccell = r.createCell(col);
+        ccell.setCellStyle(sectionStyle);
+        ccell.setCellValue(nullSafe(p.getUtility_category_fk()));
+        refRowNo++;
+    }
+    refSheet.setColumnWidth(col, 25 * 256);
+    
     // Impacted Contract
     col = col + 2;
     cell = headerRow.createCell(col);
@@ -1769,6 +1786,9 @@ private CellStyle cellFormating(XSSFWorkbook workBook, byte[] rgb,
 							if(!StringUtils.isEmpty(val)) { us.setUtility_type_fk(val);}
 							
 							val = formatter.formatCellValue(row.getCell(p++)).trim();
+							if(!StringUtils.isEmpty(val)) { us.setUtility_category_fk(val);}
+							
+							val = formatter.formatCellValue(row.getCell(p++)).trim();
 							if(!StringUtils.isEmpty(val)) { us.setUtility_description(val);}
 							
 							val = formatter.formatCellValue(row.getCell(p++)).trim();
@@ -2084,6 +2104,12 @@ private CellStyle cellFormating(XSSFWorkbook workBook, byte[] rgb,
 	    if (StringUtils.isEmpty(us.getDesignation())) {
 	        return "Row " + rowNum + ": HOD is required";
 	    }
+	    
+	    
+	 // 4a. Utility Category
+	    if (StringUtils.isEmpty(us.getUtility_category_fk())) {
+	        return "Row " + rowNum + ": Utility Category is required";
+	    }
 
 	    // 4. Utility Type
 	    if (StringUtils.isEmpty(us.getUtility_type_fk())) {
@@ -2198,7 +2224,7 @@ private CellStyle cellFormating(XSSFWorkbook workBook, byte[] rgb,
 	    return false; // no format matched
 	}
 	@GetMapping(value = "/utility-shifting-template")
-	public ResponseEntity<?> utilityShiftingTemplate(HttpServletRequest request, HttpServletResponse response,HttpSession session,RedirectAttributes attributes){
+	public ResponseEntity<Void> utilityShiftingTemplate(HttpServletRequest request, HttpServletResponse response,HttpSession session,RedirectAttributes attributes){
 		//ModelAndView view = new ModelAndView(PageConstants.utilityShifting);
 		String attributeMsg ="";
 		String attributeKey ="";
@@ -2234,7 +2260,7 @@ private CellStyle cellFormating(XSSFWorkbook workBook, byte[] rgb,
 	        
 	        
             XSSFRow headingRow = utilityShiftingSheet.createRow(0);
-            String headerString = "Project  ^Execution Agency ^HOD ^Utility Type ^Utility Description ^Location ^Custodian ^Identification Date ^Reference No. "
+            String headerString = "Project  ^Execution Agency ^HOD ^Utility Type ^Utility Category ^Utility Description ^Location ^Custodian ^Identification Date ^Reference No. "
             		+ "^Chainage ^Executed By ^Impacted Contract  ^Requirement stage "
             		+ "^Impacted Element ^Affected Structures  ^Target Date ^Scope ^Completed ^Unit ^Start Date ^Status ^Completetion Date ^Remarks";
             
@@ -2256,14 +2282,7 @@ private CellStyle cellFormating(XSSFWorkbook workBook, byte[] rgb,
 			List<UtilityShifting> impactedContractsList = utilityShiftingService.getImpactedContractsListForUtilityShifting(null);
 			List<UtilityShifting> reqStageList = utilityShiftingService.getReqStageList(null);
 			List<UtilityShifting> impactedElementList = utilityShiftingService.getImpactedElementList(null);
-			
-			/*List<UtilityShifting> contractsList = utilityShiftingService.getContractsListForUtilityShifting(null);
 			List<UtilityShifting> utilityCategoryList = utilityShiftingService.getUtilityCategoryList(null);
-			List<UtilityShifting> impactedContractList = utilityShiftingService.getImpactedContractList(null);
-			List<UtilityShifting> requirementStageList = utilityShiftingService.getRequirementStageList(null);
-			List<UtilityShifting> unitList = utilityShiftingService.getUnitListForUtilityShifting(null);
-			List<UtilityShifting> utilityshiftingfiletypeList = utilityShiftingService.getUtilityTypeListForUtilityShifting(null);
-			*/
 				
 	        XSSFRow headerRow = refSheet.createRow(0);
             refSheet.createFreezePane(0,1);
@@ -2335,6 +2354,21 @@ private CellStyle cellFormating(XSSFWorkbook workBook, byte[] rgb,
 			}
 			refSheet.setColumnWidth(b, 25 * 200);
 			
+			b = b+2;
+			cell = headerRow.createCell(b);
+			cell.setCellStyle(greenStyle);
+			cell.setCellValue("Utility Category");
+			p = 1;
+			for (UtilityShifting obj : utilityCategoryList) {
+			    row = refSheet.getRow(p++);
+			    if(row == null) {
+			        row = refSheet.createRow(rowNoRef++);
+			    }
+			    cell = row.createCell(b);
+			    cell.setCellStyle(sectionStyle);
+			    cell.setCellValue(obj.getUtility_category_fk());  
+			}
+			refSheet.setColumnWidth(b, 25 * 200);
 			b = b+2;
 			cell = headerRow.createCell(b);
 	        cell.setCellStyle(greenStyle);
@@ -2449,7 +2483,8 @@ private CellStyle cellFormating(XSSFWorkbook workBook, byte[] rgb,
 		}catch (Exception e) {
 			e.printStackTrace();
 		}
-		return ResponseEntity.ok(Map.of(attributeKey,attributeMsg));
+		//return ResponseEntity.ok(Map.of(attributeKey,attributeMsg));
+		return null;
 	}
 	
 }

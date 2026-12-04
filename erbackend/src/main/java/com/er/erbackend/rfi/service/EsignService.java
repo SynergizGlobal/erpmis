@@ -93,30 +93,30 @@ import jakarta.xml.bind.DatatypeConverter;
 @Service
 public class EsignService {
 	Logger logger = Logger.getLogger(InspectionController.class);
-	
+
 	@Value("${rfi.pdf.storage-path}")
 	private String pdfStoragePath;
-	
+
 	@Value("${rfi.dsc.storage-path}")
 	private String dscStoragePath;
-	
+
 	static {
         Init.init();
     }
-	
+
 	final String ASP_PRIVATE_KEY = "MIIEpQIBAAKCAQEA2uK9rC+rvgBJpnrZt2uwRIxssXCxiViyV3ab109s3ez0sMtSHPIAIavedM4LaqM23XLJSL2XVVTij+ixvR9OEANKoz82FKfQ4TaO6CRvHRNyrrmJW3O0GY+/PmAZeEU8GwDqClU4RJXWbKr/Oq/7lPS7WFGrZqN5q1x5US8MtiGrYLv3KrmsxBjKgGb00hyhEtw7GPXSoxyZbjFVdK6csxqbzmUYpMkQJUs36+sFoj9U2u3LyT2ZguMmfZ3A1dEPqxBtK2tYhPIiCPwdYGDrdf8XfTOskQ5XIe8ptkHhuJA4OrMdQ5FNoS20GbZ7y8Z1I0v514e7XU4ILiyH1mCU8wIDAQABAoIBAQChXOqrV3Fq3tds7cA3IiKORl+S6BtZv5OqOvxkXF9Ls/Ynp5xfTmCecg/LWGK+OJin5IlTIMHB3JQxtz/gxoVL9ME/W8hIrfalMQ1lQgbQDphLCuiiDMhG19wK5dmg+pl25tOiznRuy2+KKP2DjF0R0OGUGJEdV4LIu6GMIf1i/k5JpoDPG8tuev/VuJRFwgBRn0rQ0KkwN3VcqixlbKj4IfcUoL1Lvb9oX71HlF2Z0kV2lUMm/E9MAw4nTa9vVxvV4Nuwgnk7cqanaUZX60k7DzPxH+Vvr1YC5Y4JM9mtfT9EDS3Xfl0Gc7iJ9DnjRbN0gP/TKImwMgNKb/ugFHQhAoGBAO8E2j866+WGLn61X1fSrYtKfuWkeUaNaqMcw0cVnyP449IZ4duQYKTSeM/ugrNi+JHhIpQ25+7uPwFcymUznkM/xZ4HJwGGEL55OZ9KlWmpOHWvHNc/xA2gEb2MYm1TAtuMsIxmLtxdJW7o6bML8C5KbGVDdqk40Kn3zq7bYThJAoGBAOpvtzs3+qe5UakvA3LURP32O2CqnCNLJ8O0W8qSWJHpv62OMZC2HihWSrAZCWJPzxbxz2eIrDacuZ/97e6ibb7L2f38OrVNQk0S3B5B9L7sbYjubCuy3c3CyVtXcSnZDu6GKWJvK8y/j8M8tRFzJW9ezNewxeDUR69CKk/3kvtbAoGBAO3O4SoqAIyD3Xy6Dht+BKbivrDS3MriZufU9UGjdIvA1UKz97CRzGYQ9pzDDI1YekICQno+yrJBnrRHUyQvoFX+fCsHqLpuXfh0+mzPMytGb2M/kC1lRzXbPeteYoutHNm99+YowJUFo/neiK5YwWX9LC3wWn5xhcKmSKBWqzrpAoGAWX5QGkEiZIiwDb+ut1UlCTXIMPywIiD8iw78w3XebcUnsN9JOI7tMETQuiy0kl0ZFw80N7fK1gY6LkNHYwOKlX1IOFbjKnbVyopakQponcGvhshNbtkXJwcmysG0p17+/jsk7Ti3JbAy9zrjfEfSkJNF60jGIS+oNdUyRdiiuWUCgYEA2gHseob1QdI6PL8tQKSmcoIo5b2L1ZLOi/lklYFNPpScE1kAIyoSZ2mbCk9oNj0rTmgXnz6wUjVGKCsxr3exzXVR/LcC/CyDuE8kX27C2rkBUcXvQEzbwa2Gic+LHGG5r2ZmgekQjAct/OsSo2lO00zBM/leRNfPCi8YHtiJXwo=";
 	final String ESP_PUBLIC_CERTIFICATE = "MIIDOjCCAiICCQDy1hy4bTK08TANBgkqhkiG9w0BAQUFADBfMQswCQYDVQQGEwJJTjEUMBIGA1UECAwLTWFoYXJhc2h0cmExDTALBgNVBAcMBFB1bmUxDjAMBgNVBAoMBUMtREFDMRswGQYDVQQDDBJlcy1zdGFnaW5nLmNkYWMuaW4wHhcNMjIwMzA5MDcyMjIzWhcNMjcwMzA4MDcyMjIzWjBfMQswCQYDVQQGEwJJTjEUMBIGA1UECAwLTWFoYXJhc2h0cmExDTALBgNVBAcMBFB1bmUxDjAMBgNVBAoMBUMtREFDMRswGQYDVQQDDBJlcy1zdGFnaW5nLmNkYWMuaW4wggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQC4BeZ6vgBnxDeByj8hV6ou9WxL3XZrbRWsIXCjmWxAbe6/9C4XHuJF+7SjT2HikJ7F7Z6V/gCETUP2rwqOEPWrk5AW5FbosmX6pLzWUL6EE4xHaWUX5GIBwRIQvIIVN66Mct0TzO/JzyG5WtC1siS8jFHbkgpPG81rxHvAcv6WARCjlP6wBoVmFZj/BRw6EpHcu7q3Xp6POdB/Th9AIC+OlCKVfBtwz1BW9Lrqvxus4vqhYYK9544G/KMCjpoti4kTs0gCnHu6m8HwYpQ+SVeAbzxYGIYNXQrqt+GMHkZzf/GESIvnBtHxUYSuw4K6zeyzLm8C2/TKG1wUCuuvRFINAgMBAAEwDQYJKoZIhvcNAQEFBQADggEBADyKTAHyz1MeuT8UAkD181GO6IDT02FzV/BFzCuRhBmJTT6s9KQ/T1/hfX+K6XLFV6K0li3juEtnuxpmNrHX13DkwHmbM5NAi+LBgqSMc/8qWSBNPkKlr5GfwJh+Ar+RNvhZU1jSdAwJZAs8qDJCN/9ugnWzoHFMAPVpSqdXL+moqHCY+tM1yyEoaaIb9A1dpkasbt5IUMezUa8/R80SplFWmBmldS5pGf2AI7cDb08zi3T0rD7K/VGxSXJR+/3ThB2r3ysaiHntautOtdX+6EyabZcfxPAIG+vePGOKnCByH32rlOI2jCMBNFbhyn2ey18qBKlNgzmnhzEHIf61fo8=";
-	
+
 	private PdfStamper stamper;
     private PdfSignatureAppearance appearance;
     private File tempSignedPdfFile;
-	
+
 	@Autowired
 	private InspectionService inspectionService;
-	
+
 	@Autowired
 	private PdfService pdfService;
-	
+
 	public void signWithDS(String txnId, String eSignResponse, String conName) throws Exception {
 	    RFI rfi = inspectionService.getRFIIdTxnId(txnId, "Contractor");
 
@@ -196,7 +196,7 @@ public class EsignService {
 
 	    System.out.println("Contractor-signed PDF created at: " + signedPdfPath);
 	}
-	
+
 	private X509Certificate convertBase64ToX509(String base64) throws Exception {
 
 	    byte[] decoded;
@@ -238,8 +238,8 @@ public class EsignService {
 //
 //	    File pdfDir = new File(pdfStoragePath);
 //	    if (!pdfDir.exists()) pdfDir.mkdirs();
-//	    
-//	    long rfiIdLong = Long.parseLong(rfiId); 
+//
+//	    long rfiIdLong = Long.parseLong(rfiId);
 //
 //		boolean isSave = inspectionService.SaveTxnIdSetEStatusCon(txnId, rfiIdLong, ESignStatus.CON_SUCCESS);
 //
@@ -317,9 +317,9 @@ public class EsignService {
 //	    String engineerSignedPdfPath = pdfDir + "/signed_engineer_" + txnId + ".pdf";
 //	    String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date());
 //
-//	    String finalPdfPath = pdfDir + "/signed_engineer_" 
+//	    String finalPdfPath = pdfDir + "/signed_engineer_"
 //	            + txnId + "_" + timestamp + "_final.pdf";
-//	    String finalEnggSigned = "signed_engineer_" 
+//	    String finalEnggSigned = "signed_engineer_"
 //	            + txnId + "_" + timestamp + "_final.pdf";
 //	    try {
 //	        // ==============================
@@ -416,11 +416,11 @@ public class EsignService {
 //	        }
 //	    }
 //	}
-	
-	
-	
-	
-	
+
+
+
+
+
 	public void stampPdfFromXml(String rfiId, String xmlFilePath, String userId, String txnId) throws Exception {
 
 	    File xmlFile = new File(xmlFilePath);
@@ -704,8 +704,8 @@ public class EsignService {
 	        }
 	    }
 	}
-	
-	
+
+
 
 	/* ********************************************************************
 	   Extract field from DN
@@ -764,7 +764,7 @@ public class EsignService {
 	    try (FileOutputStream fos = new FileOutputStream(tempPdfFile)) {
 	        fos.write(pdfData);
 	    }
-	    
+
 	    String documentHash = pdfSignerWithConAppearance(tempPdfFile, signerName, companyName, signY);
 
 		String xmlRequest = generateEsignXmlRequest(documentHash, sc, txnId);
@@ -783,8 +783,8 @@ public class EsignService {
 	    if (!pdfDir.exists()) pdfDir.mkdirs();
 
 	    String inputPdfPath = pdfDir + "/signed_" + txnId + "_temp.pdf";               // Contractor signed
-	    String engineerSignedPdfPath = pdfDir + "/signed_engineer_" + txnId + ".pdf"; 
-	    String finalPdfPath = pdfDir + "/signed_engineer_" + txnId + "_final.pdf";    
+	    String engineerSignedPdfPath = pdfDir + "/signed_engineer_" + txnId + ".pdf";
+	    String finalPdfPath = pdfDir + "/signed_engineer_" + txnId + "_final.pdf";
 
 	    PdfReader reader = new PdfReader(inputPdfPath);
 	    FileOutputStream fos = new FileOutputStream(engineerSignedPdfPath);
@@ -851,10 +851,10 @@ public class EsignService {
             float pageHeight = reader2.getPageSize(i).getHeight();
             float bottomMargin = 12f; // Safe margin above the physical footer
             float maxWidth = pageWidth - 100f; // left-right padding
- 
+
             Font footerFont = new Font(Font.FontFamily.HELVETICA, 8);
             Phrase footerPhrase = new Phrase(disclaimerText, footerFont);
- 
+
             // Wrap long text to fit inside the page
             ColumnText ct = new ColumnText(canvas);
             ct.setSimpleColumn(
@@ -867,7 +867,7 @@ public class EsignService {
             ct.setText(footerPhrase);
             ct.go();
         }
- 
+
 
 	    stamper2.close();
 	    reader2.close();
@@ -877,8 +877,8 @@ public class EsignService {
 
 
 	private String buildDisclaimer(RFI rfi, boolean isApproved, String approvedDate) {
-	    String submissionDate = (rfi.getDateOfInspection() != null) 
-	            ? rfi.getDateOfInspection().toString() 
+	    String submissionDate = (rfi.getDateOfInspection() != null)
+	            ? rfi.getDateOfInspection().toString()
 	            : "xx-xx-202x";
 
 	    if (isApproved) {
@@ -893,7 +893,7 @@ public class EsignService {
 	            + "It is a digitally generated document and is electronically signed on 1st page of this RFI.";
 	    }
 	}
-	
+
 	private byte[] loadPdfBytes(String signerName) throws Exception {
 
 	    // Path where user PDFs are stored
@@ -933,7 +933,7 @@ public class EsignService {
 
 	        document.save(out);
 	    } finally {
-	        document.close();		
+	        document.close();
 	    }
 
 	    // Save this newly created PDF to user folder
@@ -953,8 +953,8 @@ public class EsignService {
 
 	        String xml = "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" "
 	                + "ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" "
-//				    + "responseUrl=\"http://115.124.125.151:8444/erpmis/rfiSystem/rfi/signedResponse\">"
-	                + "responseUrl=\"http://localhost:8080/rfiSystem/rfi/signedResponse\">"
+				    + "responseUrl=\"https://pmis-clfprojects-er.org/erpmis/rfiSystem/rfi/signedResponse\">"
+//	                + "responseUrl=\"http://localhost:8080/rfiSystem/rfi/signedResponse\">"
 
 	                + "<Docs>"
 	                + "<InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Image only\">" + documentHash + "</InputHash>"
@@ -988,7 +988,7 @@ public class EsignService {
 	    } catch (Exception e) {
 	        throw new RuntimeException("Failed to save signed XML", e);
 	    }
-	    
+
 	    /*
 	    if (espTxnID != null && !espTxnID.isEmpty()) {
 	        File txnFile = new File(folder, "txnId.txt");
@@ -999,7 +999,7 @@ public class EsignService {
 	        } catch (Exception e) {
 	            throw new RuntimeException("Failed to save txnId", e);
 	        }
-	    }*/	    
+	    }*/
 
 	    //saveSignaturePng(userId, xml);
 	}
@@ -1040,7 +1040,7 @@ public class EsignService {
 
 
 
-	
+
 	public void applyEsignResponseToPdf(String eSignResponse, String srcPdf, String destPdf) throws Exception {
 
 	    PdfReader reader = new PdfReader(srcPdf);
@@ -1093,7 +1093,7 @@ public class EsignService {
 		File pdfDir = new File(pdfStoragePath);
 		if (!pdfDir.exists()) pdfDir.mkdirs();
 //	    String tempPath = "C:/Users/OSuvarna/git/rfi/frontend/pdfs/unsigned_" + txnId + ".pdf";
-//	    
+//
 //	    File tempSignedPdfFile = new File(tempPath);
 		 File tempSignedPdfFile = new File(pdfStoragePath,"unsigned_" + txnId + ".pdf");
 
@@ -1123,7 +1123,7 @@ public class EsignService {
 
 
 
-	
+
 	public void signPdf(String srcPdf, String destPdf, PrivateKey privateKey, Certificate[] chain) throws Exception {
 	    PdfReader reader = new PdfReader(srcPdf);
 	    FileOutputStream fos = new FileOutputStream(destPdf);
@@ -1145,28 +1145,28 @@ public class EsignService {
 
 
 
-	
+
 	public SignedXmlResponse getSignedXmlRequestFromDocument (byte[] pdfData, String sc, String txnId, String signerName, String companyName, Integer signY) throws Exception {
 		File tempPdfFile = File.createTempFile("temp", ".pdf");
 	    try (FileOutputStream fos = new FileOutputStream(tempPdfFile)) {
 	        fos.write(pdfData);
 	    }
-	    
+
 	    String documentHash = pdfSignerWithConAppearance(tempPdfFile, signerName, companyName, signY);
 
 		String xmlRequest = generateEsignXmlRequest(documentHash, sc, txnId);
 		String signedXmlRequest = generateSignedXMLRequest(xmlRequest, ASP_PRIVATE_KEY);
 		return new SignedXmlResponse (signedXmlRequest, txnId);
 	}
-	
+
 	public SignedXmlResponse getEngSignedXmlRequestFromDocument (byte[] pdfData, String sc, String txnId, String signerName, String companyName, Integer signY) throws Exception {
-	    
-		
+
+
 		 File signedPdfFile = new File(pdfStoragePath,"signed_" + txnId + ".pdf");
 		    if (!signedPdfFile.exists()) {
 		        throw new FileNotFoundException("Signed PDF not found: " + signedPdfFile.getAbsolutePath());
-		    }	
-		
+		    }
+
 		 	String documentHash = pdfSignerWithEngAppearance(signedPdfFile, signerName, companyName, signY);
 
 		    String xmlRequest = generateEngEsignXmlRequest(documentHash, sc, txnId);
@@ -1174,9 +1174,9 @@ public class EsignService {
 		    String signedXmlRequest = generateSignedXMLRequest(xmlRequest, ASP_PRIVATE_KEY);
 
 		    return new SignedXmlResponse(signedXmlRequest, txnId);
-	}	
-	
-	
+	}
+
+
 	public String pdfSignerWithEngAppearance(File file, String signerName, String departmentName, Integer signY) throws Exception {
 	    String hashDocument = null;
 	    PdfReader reader = null;
@@ -1244,9 +1244,9 @@ public class EsignService {
 	    return hashDocument;
 	}
 
-	
 
-	
+
+
 	public String pdfSignerWithConAppearance(File file, String signerName, String companyName, Integer signY) throws Exception {
 	    String hashDocument = null;
 	    PdfReader reader = null;
@@ -1308,28 +1308,28 @@ public class EsignService {
 
 		private String generateEsignXmlRequest(String documentHash, String sc, String txnId) {
 		    String ts = getCurrentTimestampIST();
-		    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"http://localhost:8080/rfi/signedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
-//		    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"http://115.124.125.151:8444/erpmis/rfi/signedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
+//		    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"http://localhost:8080/rfi/signedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
+		    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"https://pmis-clfprojects-er.org/erpmis/rfi/signedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
 		}
-		
+
 	private String generateEngEsignXmlRequest(String documentHash, String sc, String txnId) {
 	    String ts = getCurrentTimestampIST();
-	    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"https://localhost:8080/rfi/engineerSignedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
-//	    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"http://115.124.125.151:8444/erpmis/rfiSystem/rfi/engineerSignedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
-	}	
-	
+//	    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"https://localhost:8080/rfi/engineerSignedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
+	    return "<Esign ver=\"2.1\" sc=\"" + sc + "\" ts=\"" + ts + "\" txn=\"" + txnId + "\" ekycIdType=\"A\" aspId=\"MRVC-902\" AuthMode=\"1\" responseSigType=\"pkcs7\" responseUrl=\"https://pmis-clfprojects-er.org/erpmis/rfiSystem/rfi/engineerSignedResponse\"><Docs><InputHash id=\"1\" hashAlgorithm=\"SHA256\" docInfo=\"Bill data\">" + documentHash + "</InputHash></Docs></Esign>";
+	}
+
 	public String generateSignedXMLRequest(String xmlContent, String privateKeyString) {
 	    try {
 	        XMLSignatureFactory signatureFactory = XMLSignatureFactory.getInstance("DOM");
 	        PrivateKey privateKey = loadPrivateKeyFromString (privateKeyString);
 
 	        Reference ref = signatureFactory.newReference(
-	            "", 
+	            "",
 	            signatureFactory.newDigestMethod(DigestMethod.SHA256, null),
 	            Collections.singletonList(
 	                signatureFactory.newTransform(Transform.ENVELOPED, (TransformParameterSpec) null)
 	            ),
-	            null, 
+	            null,
 	            null
 	        );
 
@@ -1363,33 +1363,33 @@ public class EsignService {
 	        throw new RuntimeException("Failed to generate signed XML request: " + e.getMessage(), e);
 	    }
 	}
-	
+
 	private String getCurrentTimestampIST() {
         SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS");
         dateFormat.setTimeZone(TimeZone.getTimeZone("Asia/Kolkata"));
 
         return dateFormat.format(Calendar.getInstance().getTime());
     }
-	
+
 	private PrivateKey loadPrivateKeyFromString(String privateKeyString) throws Exception {
 	    try {
 	        String rsaPem = privateKeyString
 	            .replace("-----BEGIN RSA PRIVATE KEY-----", "")
 	            .replace("-----END RSA PRIVATE KEY-----", "")
 	            .replaceAll("\\s+", "");
-	        
+
 	        byte[] encodedBytes = Base64.getDecoder().decode(rsaPem);
-	        
+
 	        RSAPrivateKey asn1PrivKey = RSAPrivateKey.getInstance(ASN1Sequence.fromByteArray(encodedBytes));
-	        
+
 	        RSAPrivateKeySpec rsaPrivKeySpec = new RSAPrivateKeySpec(
 	            asn1PrivKey.getModulus(),
 	            asn1PrivKey.getPrivateExponent()
 	        );
-	        
+
 	        KeyFactory kf = KeyFactory.getInstance("RSA");
 	        return kf.generatePrivate(rsaPrivKeySpec);
-	        
+
 	    } catch (Exception e) {
 	        throw new Exception("Failed to load private key: " + e.getMessage(), e);
 	    }

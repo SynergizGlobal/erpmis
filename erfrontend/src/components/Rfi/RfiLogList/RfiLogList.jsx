@@ -16,6 +16,22 @@ import swrLogo from "../../../assets/images/rfi/swrlogo.png";
 import { useParams } from "react-router-dom";
 
 
+const EMPTY_FILTERS = {
+    rfiCategory: "",
+    projectId: "",
+    contractId: "",
+    structureId: null,
+    structureType: "",
+    componentId: "",
+    elementId: "",
+    itemId: null,
+    materialId: "",
+    qualityOrSafetyId: null
+};
+
+// Filters whose "empty" value is null rather than "".
+const NULLABLE_FILTER_FIELDS = ["structureId", "itemId", "qualityOrSafetyId"];
+
 export default function RfiLogList() {
 	
 	const { id } = useParams();
@@ -45,6 +61,8 @@ export default function RfiLogList() {
 	    contractId: "",
 	    structureId: null,
 	    structureType: "",
+	    componentId: "",
+	    elementId: "",
 	    itemId: null,
 	    materialId: "",
 	    qualityOrSafetyId: null
@@ -57,6 +75,9 @@ export default function RfiLogList() {
 
     const [structureTypeOptions, setStructureTypeOptions] = useState([]);
     const [structureOptions, setStructureOptions] = useState([]);
+
+    const [componentOptions, setComponentOptions] = useState([]);
+    const [elementOptions, setElementOptions] = useState([]);
 
     const [itemOptions, setItemOptions] = useState([]);
     const [materialOptions, setMaterialOptions] = useState([]);
@@ -101,6 +122,14 @@ export default function RfiLogList() {
 	                ? filters.structureType.trim()
 	                : null,
 
+	        componentId: Array.isArray(filters.componentId)
+                ? filters.componentId.map(option => String(option)).join(",") || null
+                : (filters.componentId ? String(filters.componentId) : null),
+
+	        elementId: Array.isArray(filters.elementId)
+                ? filters.elementId.map(option => String(option)).join(",") || null
+                : (filters.elementId ? String(filters.elementId) : null),
+
 	        itemId:
 	            filters.itemId !== null &&
 	            filters.itemId !== undefined &&
@@ -136,12 +165,30 @@ export default function RfiLogList() {
 
 
 	
-	const fetchRfiLogs = async (filters = formState) => {
+
+	// Payload for ONE filter's option list. The filter's OWN selection is
+	// removed, so every dropdown is filtered only by the OTHER filters and
+	// never by itself (selecting a value must not hide the other choices).
+	const buildFilterOptionsPayload = (filters, excludedField, statusFilter = dashboardFilterStatus) => {
+	    const optionFilters = {
+	        ...filters,
+	        [excludedField]: NULLABLE_FILTER_FIELDS.includes(excludedField) ? null : ""
+	    };
+	    return buildRfiLogFilterPayload(optionFilters, statusFilter);
+	};
+
+	// Latest-request guards: older responses must never overwrite newer ones
+	// (fast select / deselect / clear).
+	const filterRequestRef = useRef(0);
+	const logRequestRef = useRef(0);
+
+	const fetchRfiLogs = async (filters = formState, statusFilter = dashboardFilterStatus) => {
+	    const token = ++logRequestRef.current;
 	    try {
 	        setIsDataLoading(true);
 
 	        // Build payload, including filterStatus
-	        const payload = buildRfiLogFilterPayload(filters);
+	        const payload = buildRfiLogFilterPayload(filters, statusFilter);
 
 	        console.log("========== RFI LOG FILTER PAYLOAD ==========");
 	        console.log(JSON.stringify(payload, null, 2));
@@ -157,6 +204,8 @@ export default function RfiLogList() {
 	                }
 	            }
 	        );
+
+	        if (token !== logRequestRef.current) return;
 
 	        /*
 	         * Handle empty response
@@ -187,6 +236,7 @@ export default function RfiLogList() {
 	        );
 
 	    } catch (err) {
+	        if (token !== logRequestRef.current) return;
 	        /*
 	         * Handle empty response or other errors
 	         */
@@ -200,509 +250,204 @@ export default function RfiLogList() {
 	            setMessage("Error loading RFI data.");
 	        }
 	    } finally {
-	        setIsDataLoading(false);
+	        if (token === logRequestRef.current) setIsDataLoading(false);
 	    }
 	};
 
-
-
-
-
-    const loadRfiCategories = async (
-        filters = formState
-    ) => {
-
-        try {
-
-            const payload =
-                buildRfiLogFilterPayload(filters);
-
-            const res = await axios.post(
-                `${API_BASE_URL}/api/rfiLog/filter-list-rfi-category`,
-                payload,
-                {
-                    withCredentials: true
-                }
-            );
-
-            setRfiCategoryOptions(
-                (res.data || []).map(item => ({
-                    value:
-                        item.rfiCategory ??
-                        item,
-                    label:
-                        item.rfiCategory ??
-                        item
-                }))
-            );
-
-        } catch (err) {
-
-            console.error(
-                "RFI Category filter error:",
-                err
-            );
-
-            setRfiCategoryOptions([]);
-        }
-    };
-
-    const loadProjects = async (
-        filters = formState
-    ) => {
-
-        try {
-
-            const payload =
-                buildRfiLogFilterPayload(filters);
-
-            const res = await axios.post(
-                `${API_BASE_URL}/api/rfiLog/filter-list-project`,
-                payload,
-                {
-                    withCredentials: true
-                }
-            );
-
-
-            setProjectOptions(
-                (res.data || []).map(item => ({
-                    value:
-                        item.projectId ??
-                        item.projectName ??
-                        item,
-                    label:
-                        item.projectName ??
-                        item
-                }))
-            );
-
-        } catch (err) {
-
-            console.error(
-                "Project filter error:",
-                err
-            );
-
-            setProjectOptions([]);
-        }
-    };
-
-
-    const loadContracts = async (
-        filters = formState
-    ) => {
-
-        try {
-
-            const payload =
-                buildRfiLogFilterPayload(filters);
-
-            const res = await axios.post(
-                `${API_BASE_URL}/api/rfiLog/filter-list-contract`,
-                payload,
-                {
-                    withCredentials: true
-                }
-            );
-
-
-            setContractOptions(
-                (res.data || []).map(item => ({
-                    value:
-                        item.contractId ??
-                        item.contractName ??
-                        item,
-                    label:
-                        item.contractName ??
-                        item
-                }))
-            );
-
-        } catch (err) {
-
-            console.error(
-                "Contract filter error:",
-                err
-            );
-
-            setContractOptions([]);
-        }
-    };
-
-
-    const loadStructureTypes = async (
-        filters = formState
-    ) => {
-
-        try {
-
-            const payload =
-                buildRfiLogFilterPayload(filters);
-
-            const res = await axios.post(
-                `${API_BASE_URL}/api/rfiLog/filter-list-structure-type`,
-                payload,
-                {
-                    withCredentials: true
-                }
-            );
-
-
-            setStructureTypeOptions(
-                (res.data || []).map(item => ({
-                    value:
-                        item.structureType,
-                    label:
-                        item.structureType
-                }))
-            );
-
-        } catch (err) {
-
-            console.error(
-                "Structure Type filter error:",
-                err
-            );
-
-            setStructureTypeOptions([]);
-        }
-    };
-
-
-
-    const loadStructures = async (
-        filters = formState
-    ) => {
-
-        try {
-
-            const payload =
-                buildRfiLogFilterPayload(filters);
-
-            const res = await axios.post(
-                `${API_BASE_URL}/api/rfiLog/filter-list-structure`,
-                payload,
-                {
-                    withCredentials: true
-                }
-            );
-
-
-            setStructureOptions(
-                (res.data || []).map(item => ({
-                    value:
-                        item.structureId,
-                    label:
-                        item.structure
-                }))
-            );
-
-        } catch (err) {
-
-            console.error(
-                "Structure filter error:",
-                err
-            );
-
-            setStructureOptions([]);
-        }
-    };
-
-
-    const loadItems = async (
-        filters = formState
-    ) => {
-
-        try {
-
-            const payload =
-                buildRfiLogFilterPayload(filters);
-
-            const res = await axios.post(
-                `${API_BASE_URL}/api/rfiLog/filter-list-item`,
-                payload,
-                {
-                    withCredentials: true
-                }
-            );
-
-
-            setItemOptions(
-                (res.data || []).map(item => ({
-                    value:
-                        item.itemId,
-                    label:
-                        item.itemName
-                }))
-            );
-
-        } catch (err) {
-
-            console.error(
-                "Item filter error:",
-                err
-            );
-
-            setItemOptions([]);
-        }
-    };
-
-
-
-    const loadMaterials = async (
-        filters = formState
-    ) => {
-
-        try {
-
-            const payload =
-                buildRfiLogFilterPayload(filters);
-
-            const res = await axios.post(
-                `${API_BASE_URL}/api/rfiLog/filter-list-material`,
-                payload,
-                {
-                    withCredentials: true
-                }
-            );
-
-
-            setMaterialOptions(
-                (res.data || []).map(item => ({
-                    value:
-                        item.id ??
-                        item.materialId,
-                    label:
-                        item.name ??
-                        item.materialName
-                }))
-            );
-
-        } catch (err) {
-
-            console.error(
-                "Material filter error:",
-                err
-            );
-
-            setMaterialOptions([]);
-        }
-    };
-	
-	
-	const loadQualitySafety = async (filters = formState) => {
-
+	/*
+	 * One entry per filter dropdown.
+	 *   field  -> key in formState (also the field removed from its own options payload)
+	 *   url    -> option-list endpoint
+	 *   map    -> API row -> { value, label }
+	 */
+	const filterConfigs = {
+	    rfiCategory: {
+	        url: "filter-list-rfi-category",
+	        setter: setRfiCategoryOptions,
+	        map: item => ({
+	            value: item.rfiCategory ?? item,
+	            label: item.rfiCategory ?? item
+	        })
+	    },
+	    projectId: {
+	        url: "filter-list-project",
+	        setter: setProjectOptions,
+	        map: item => ({
+	            value: item.projectId ?? item.projectName ?? item,
+	            label: item.projectName ?? item
+	        })
+	    },
+	    contractId: {
+	        url: "filter-list-contract",
+	        setter: setContractOptions,
+	        map: item => ({
+	            value: item.contractId ?? item.contractName ?? item,
+	            label: item.contractName ?? item
+	        })
+	    },
+	    structureType: {
+	        url: "filter-list-structure-type",
+	        setter: setStructureTypeOptions,
+	        map: item => ({
+	            value: item.structureType,
+	            label: item.structureType
+	        })
+	    },
+	    structureId: {
+	        url: "filter-list-structure",
+	        setter: setStructureOptions,
+	        map: item => ({
+	            value: item.structureId,
+	            label: item.structure
+	        })
+	    },
+	    componentId: {
+	        url: "filter-list-component",
+	        setter: setComponentOptions,
+	        map: item => ({
+	            value: String(item.componentId),
+	            label: item.componentName
+	        })
+	    },
+	    elementId: {
+	        url: "filter-list-element",
+	        setter: setElementOptions,
+	        map: item => ({
+	            value: String(item.elementId),
+	            label: item.elementName
+	        })
+	    },
+	    itemId: {
+	        url: "filter-list-item",
+	        setter: setItemOptions,
+	        map: item => ({
+	            value: item.itemId,
+	            label: item.itemName
+	        })
+	    },
+	    materialId: {
+	        url: "filter-list-material",
+	        setter: setMaterialOptions,
+	        map: item => ({
+	            value: item.id ?? item.materialId,
+	            label: item.name ?? item.materialName
+	        })
+	    },
+	    qualityOrSafetyId: {
+	        url: "filter-list-quality-safety",
+	        setter: setQualitySafetyOptions,
+	        map: item => ({
+	            value: item.id,
+	            label: item.description
+	        })
+	    }
+	};
+
+	// Which dropdowns are visible for the selected RFI category.
+	const activeFilterFields = (filters) => {
+	    const fields = ["rfiCategory", "projectId", "contractId"];
+	    if (filters.rfiCategory === "WORK") {
+	        fields.push("structureType", "structureId", "componentId", "elementId");
+	    } else if (filters.rfiCategory === "MATERIAL") {
+	        fields.push("itemId", "materialId");
+	    } else if (filters.rfiCategory === "QUALITY_OR_SAFETY") {
+	        fields.push("structureType", "structureId", "qualityOrSafetyId");
+	    }
+	    return fields;
+	};
+
+	// Loads the options of ONE filter, each filtered by all the OTHER filters.
+	// Returns the options, or null when the request failed.
+	const loadFilterOptions = async (field, filters, statusFilter, token) => {
+	    const { url, setter, map } = filterConfigs[field];
 	    try {
-
-	        const payload =
-	            buildRfiLogFilterPayload(filters);
-
-	        console.log(
-	            "========== QUALITY / SAFETY FILTER =========="
-	        );
-
-	        console.log(
-	            JSON.stringify(payload, null, 2)
-	        );
-
+	        const payload = buildFilterOptionsPayload(filters, field, statusFilter);
 	        const res = await axios.post(
-	            `${API_BASE_URL}/api/rfiLog/filter-list-quality-safety`,
+	            `${API_BASE_URL}/api/rfiLog/${url}`,
 	            payload,
-	            {
-	                withCredentials: true,
-	                headers: {
-	                    "Content-Type": "application/json",
-	                    Accept: "application/json"
-	                }
-	            }
+	            { withCredentials: true }
 	        );
-
-	        const options =
-	            Array.isArray(res.data)
-	                ? res.data
-	                : [];
-
-	        setQualitySafetyOptions(
-	            options.map(item => ({
-	                value: item.id,
-	                label: item.description
-	            }))
-	        );
-
+	        const options = (Array.isArray(res.data) ? res.data : []).map(map);
+	        if (token === filterRequestRef.current) setter(options);
+	        return options;
 	    } catch (err) {
-
-	        console.error(
-	            "Error loading Quality/Safety:",
-	            err
-	        );
-
-	        setQualitySafetyOptions([]);
+	        console.error(`${field} filter error:`, err);
+	        if (token === filterRequestRef.current) setter([]);
+	        return null;
 	    }
 	};
-	
-	
-		
 
+	// Reloads every visible dropdown; hidden (other-category) ones are emptied.
+	const loadAllFilterOptions = async (filters, statusFilter, token) => {
+	    const active = activeFilterFields(filters);
+	    Object.keys(filterConfigs).forEach(field => {
+	        if (!active.includes(field)) filterConfigs[field].setter([]);
+	    });
+	    const results = await Promise.all(
+	        active.map(field => loadFilterOptions(field, filters, statusFilter, token))
+	    );
+	    const lists = {};
+	    active.forEach((field, i) => { lists[field] = results[i]; });
+	    return lists;
+	};
+
+	// Drops any selection that is no longer offered by its own (refreshed) list.
+	// Returns the corrected filters, or null when nothing had to change.
+	const pruneInvalidSelections = (filters, lists) => {
+	    let changed = false;
+	    const next = { ...filters };
+	    Object.keys(lists).forEach(field => {
+	        const options = lists[field];
+	        const current = filters[field];
+	        const hasSelection =
+	            current !== null && current !== undefined && String(current).trim() !== "";
+	        if (!options || !hasSelection) return;
+	        const stillValid = options.some(o => String(o.value) === String(current));
+	        if (!stillValid) {
+	            next[field] = EMPTY_FILTERS[field];
+	            changed = true;
+	        }
+	    });
+	    return changed ? next : null;
+	};
+
+	// Single entry point for EVERY select / deselect / clear.
+	const refreshFilters = async (nextFilters, statusFilter = dashboardFilterStatus) => {
+	    const token = ++filterRequestRef.current;
+	    setFormState(nextFilters);
+
+	    const logsPromise = fetchRfiLogs(nextFilters, statusFilter);
+	    const lists = await loadAllFilterOptions(nextFilters, statusFilter, token);
+	    await logsPromise;
+	    if (token !== filterRequestRef.current) return;
+
+	    const pruned = pruneInvalidSelections(nextFilters, lists);
+	    if (pruned) {
+	        setFormState(pruned);
+	        await Promise.all([
+	            loadAllFilterOptions(pruned, statusFilter, token),
+	            fetchRfiLogs(pruned, statusFilter)
+	        ]);
+	    }
+	};
 
 	useEffect(() => {
-
-	    const loadInitialFilters = async () => {
-
-	        const emptyFilters = {
-
-	            rfiCategory: "",
-
-	            projectId: "",
-
-	            contractId: "",
-
-	            structureId: null,
-
-	            structureType: "",
-
-	            itemId: null,
-
-	            materialId: "",
-
-	            qualityOrSafety: ""
-	        };
-
-	        await Promise.all([
-
-	            loadRfiCategories(emptyFilters),
-
-	            loadProjects(emptyFilters),
-
-	            loadContracts(emptyFilters),
-
-	            loadStructureTypes(emptyFilters),
-
-	            loadStructures(emptyFilters),
-
-	            loadItems(emptyFilters),
-
-	            loadMaterials(emptyFilters),
-
-	            loadQualitySafety(emptyFilters)
-	        ]);
-	    };
-
-	    loadInitialFilters();
-
+	    // Initial load: common filters + RFI log. Category-specific filters
+	    // load only after the user selects an RFI category.
+	    refreshFilters({ ...EMPTY_FILTERS });
 	}, [id]);
 
 
-	useEffect(() => {
-
-	    const initialFilters = {
-
-	        rfiCategory: "",
-
-	        projectId: "",
-
-	        contractId: "",
-
-	        structureId: null,
-
-	        structureType: "",
-
-	        itemId: null,
-
-	        materialId: "",
-
-	        qualityOrSafety: ""
-	    };
-
-	    fetchRfiLogs(initialFilters);
-
-	}, []);
-
-
 	const handleClearFilters = async () => {
-
-	    const clearedFilters = {
-
-	        rfiCategory: "",
-
-	        projectId: "",
-
-	        contractId: "",
-
-	        structureId: null,
-
-	        structureType: "",
-
-	        itemId: null,
-
-	        materialId: "",
-
-	        qualityOrSafety: ""
-	    };
-
-	    setFormState(clearedFilters);
-
 	    setGlobalFilter("");
 
-	    /*
-	     * Reset dependent options.
-	     */
-	    setStructureTypeOptions([]);
+	    // Also drop the dashboard status filter: it is not visible in the filter
+	    // row, so leaving it on made "Clear" look like it did nothing.
+	    setDashboardFilterStatus([]);
 
-	    setStructureOptions([]);
-
-	    setItemOptions([]);
-
-	    setMaterialOptions([]);
-
-	    setQualitySafetyOptions([]);
-
-
-	    /*
-	     * Reload all filter options.
-	     */
-	    await Promise.all([
-
-	        loadRfiCategories(
-	            clearedFilters
-	        ),
-
-	        loadProjects(
-	            clearedFilters
-	        ),
-
-	        loadContracts(
-	            clearedFilters
-	        ),
-
-	        loadStructureTypes(
-	            clearedFilters
-	        ),
-
-	        loadStructures(
-	            clearedFilters
-	        ),
-
-	        loadItems(
-	            clearedFilters
-	        ),
-
-	        loadMaterials(
-	            clearedFilters
-	        ),
-
-	        loadQualitySafety(
-	            clearedFilters
-	        )
-	    ]);
-
-
-	    /*
-	     * Reload complete RFI Log.
-	     */
-	    await fetchRfiLogs(
-	        clearedFilters
-	    );
+	    // Reset every filter, reload ALL option lists (category, project,
+	    // contract ...) and the full RFI log in one go.
+	    await refreshFilters({ ...EMPTY_FILTERS }, []);
 	};
 
 
@@ -719,8 +464,7 @@ export default function RfiLogList() {
                     color = 'gray';
 
                 }
-				// ? FIRST CHECK DELETED
-				if (row.status === 'CANCELLED') {
+				else if  (row.status === 'CANCELLED') {
 				    displayStatus = 'CANCELLED';
 				    color = 'gray';
 
@@ -1191,7 +935,7 @@ const generatePDF = async (
         );
 
         doc.text(
-            "Godda-Mahagama Eastern Railway",
+            "South Western Railway",
             pageWidth / 2,
             y,
             {
@@ -1314,7 +1058,7 @@ const generatePDF = async (
 
                     {
                         content:
-                            "Client:\nGodda-Mahagama Eastern Railway",
+                            "Client:\nSouth Western Railway",
 
                         styles: {
                             fontStyle: "bold"
@@ -1459,7 +1203,7 @@ const generatePDF = async (
             ],
 
             [
-                "RFI Raised Date",
+                "Date of Submission:",
                 inspection.dateOfCreation,
                 "Project",
                 inspection.project
@@ -1622,7 +1366,7 @@ const generatePDF = async (
             [
                 "Inspection Test Type",
                 inspection.typeOfTest,
-                "Test Report Approval By Inspector",
+                "Inspection Status",
                 inspection.testStatus
             ],
 
@@ -1631,6 +1375,20 @@ const generatePDF = async (
                 inspection.dyHodUserName,
                 "Description",
                 inspection.descriptionByContractor
+            ],
+
+            [
+                "Created By",
+                inspection.rfiRaisedByName,
+                "Inspected By",
+                inspection.inspectedByName
+            ],
+
+            [
+                "Verified By",
+                inspection.verifiedByName,
+                "",
+                ""
             ]
         );
 
@@ -1731,7 +1489,9 @@ const generatePDF = async (
 
                             {
                                 content:
-                                    `${r[2]}:`,
+                                    r[2]
+                                        ? `${r[2]}:`
+                                        : "",
 
                                 styles: {
                                     fontStyle:
@@ -1739,7 +1499,9 @@ const generatePDF = async (
                                 }
                             },
 
-                            safe(r[3])
+                            r[2]
+                                ? safe(r[3])
+                                : ""
                         ];
                     }
                 ),
@@ -2342,7 +2104,9 @@ const generatePDF = async (
                     startY: y,
 
                     head: [[
-						"Activity",
+                        ...(isWork
+                            ? ["Component", "Element", "Activity", "Description"]
+                            : []),
                         "Type",
                         "Units",
                         "Length",
@@ -2356,9 +2120,14 @@ const generatePDF = async (
                     body:
                         measurementArray.map(
                             m => [
-								safe(
-								    m.activityName
-								),
+                                ...(isWork
+                                    ? [
+                                        safe(m.component),
+                                        safe(m.element),
+                                        safe(m.activityName),
+                                        safe(m.description),
+                                    ]
+                                    : []),
 
                                 safe(
                                     m.measurementType
@@ -3750,7 +3519,7 @@ const generatePDF = async (
 					        <Select
 					            options={rfiCategoryOptions}
 					            isClearable
-					            placeholder="Select RFI Category"
+					            placeholder="Select"
 
 					            value={
 					                formState.rfiCategory
@@ -3762,84 +3531,18 @@ const generatePDF = async (
 					                    : null
 					            }
 
-					            onChange={async selected => {
-
-					                const rfiCategory =
-					                    selected?.value || "";
-
-					                /*
-					                 * Category changes the visible filter group,
-					                 * so old category-specific values must be removed.
-					                 */
-					                const nextFilters = {
-					                    ...formState,
-					                    rfiCategory,
-					                    projectId: "",
-					                    contractId: "",
-					                    structureType: "",
-					                    structureId: null,
-					                    itemId: null,
-					                    materialId: "",
-					                    qualityOrSafetyId: null
-					                };
-
-					                setFormState(nextFilters);
-
-					                setProjectOptions([]);
-					                setContractOptions([]);
-					                setStructureTypeOptions([]);
-					                setStructureOptions([]);
-					                setItemOptions([]);
-					                setMaterialOptions([]);
-					                setQualitySafetyOptions([]);
-
-					                /*
-					                 * PROJECT + CONTRACT are visible for all categories.
-					                 */
-					                await Promise.all([
-					                    loadProjects(nextFilters),
-					                    loadContracts(nextFilters)
-					                ]);
-
-					                /*
-					                 * WORK
-					                 */
-					                if (rfiCategory === "WORK") {
-
-					                    await Promise.all([
-					                        loadStructureTypes(nextFilters),
-					                        loadStructures(nextFilters)
-					                    ]);
-					                }
-
-					                /*
-					                 * MATERIAL
-					                 */
-					                if (rfiCategory === "MATERIAL") {
-
-					                    await Promise.all([
-					                        loadItems(nextFilters),
-					                        loadMaterials(nextFilters)
-					                    ]);
-					                }
-
-					                /*
-					                 * QUALITY / SAFETY
-					                 */
-					                if (
-					                    rfiCategory ===
-					                    "QUALITY_OR_SAFETY"
-					                ) {
-
-					                    await Promise.all([
-					                        loadStructureTypes(nextFilters),
-					                        loadStructures(nextFilters),
-					                        loadQualitySafety(nextFilters)
-					                    ]);
-					                }
-
-					                await fetchRfiLogs(nextFilters);
-					            }}
+					            onChange={selected => refreshFilters({
+    ...formState,
+    rfiCategory: selected?.value || "",
+    // Filters of the previous category group no longer apply.
+    structureType: "",
+    structureId: null,
+    componentId: "",
+    elementId: "",
+    itemId: null,
+    materialId: "",
+    qualityOrSafetyId: null
+})}
 					        />
 					    </div>
 
@@ -3854,7 +3557,7 @@ const generatePDF = async (
 					        <Select
 					            options={projectOptions}
 					            isClearable
-					            placeholder="Select Project"
+					            placeholder="Select"
 
 					            value={
 					                formState.projectId
@@ -3866,57 +3569,7 @@ const generatePDF = async (
 					                    : null
 					            }
 
-					            onChange={async selected => {
-
-					                const nextFilters = {
-					                    ...formState,
-					                    projectId: selected?.value || ""
-					                };
-
-					                setFormState(nextFilters);
-
-					                /*
-					                 * FILTER ALL OTHER VISIBLE FILTERS
-					                 */
-					                await Promise.all([
-					                    loadProjects(nextFilters),
-					                    loadContracts(nextFilters)
-					                ]);
-
-					                if (
-					                    nextFilters.rfiCategory === "WORK"
-					                ) {
-
-					                    await Promise.all([
-					                        loadStructureTypes(nextFilters),
-					                        loadStructures(nextFilters)
-					                    ]);
-					                }
-
-					                if (
-					                    nextFilters.rfiCategory === "MATERIAL"
-					                ) {
-
-					                    await Promise.all([
-					                        loadItems(nextFilters),
-					                        loadMaterials(nextFilters)
-					                    ]);
-					                }
-
-					                if (
-					                    nextFilters.rfiCategory ===
-					                    "QUALITY_OR_SAFETY"
-					                ) {
-
-					                    await Promise.all([
-					                        loadStructureTypes(nextFilters),
-					                        loadStructures(nextFilters),
-					                        loadQualitySafety(nextFilters)
-					                    ]);
-					                }
-
-					                await fetchRfiLogs(nextFilters);
-					            }}
+					            onChange={selected => refreshFilters({ ...formState, projectId: selected?.value || "" })}
 					        />
 					    </div>
 
@@ -3931,7 +3584,7 @@ const generatePDF = async (
 					        <Select
 					            options={contractOptions}
 					            isClearable
-					            placeholder="Select Contract"
+					            placeholder="Select"
 
 					            value={
 					                formState.contractId
@@ -3943,57 +3596,7 @@ const generatePDF = async (
 					                    : null
 					            }
 
-					            onChange={async selected => {
-
-					                const nextFilters = {
-					                    ...formState,
-					                    contractId: selected?.value || ""
-					                };
-
-					                setFormState(nextFilters);
-
-					                /*
-					                 * FILTER ALL OTHER VISIBLE FILTERS
-					                 */
-					                await Promise.all([
-					                    loadProjects(nextFilters),
-					                    loadContracts(nextFilters)
-					                ]);
-
-					                if (
-					                    nextFilters.rfiCategory === "WORK"
-					                ) {
-
-					                    await Promise.all([
-					                        loadStructureTypes(nextFilters),
-					                        loadStructures(nextFilters)
-					                    ]);
-					                }
-
-					                if (
-					                    nextFilters.rfiCategory === "MATERIAL"
-					                ) {
-
-					                    await Promise.all([
-					                        loadItems(nextFilters),
-					                        loadMaterials(nextFilters)
-					                    ]);
-					                }
-
-					                if (
-					                    nextFilters.rfiCategory ===
-					                    "QUALITY_OR_SAFETY"
-					                ) {
-
-					                    await Promise.all([
-					                        loadStructureTypes(nextFilters),
-					                        loadStructures(nextFilters),
-					                        loadQualitySafety(nextFilters)
-					                    ]);
-					                }
-
-					                await fetchRfiLogs(nextFilters);
-					            }}
+					            onChange={selected => refreshFilters({ ...formState, contractId: selected?.value || "" })}
 					        />
 					    </div>
 
@@ -4016,7 +3619,7 @@ const generatePDF = async (
 					            <Select
 					                options={structureTypeOptions}
 					                isClearable
-					                placeholder="Select Structure Type"
+					                placeholder="Select"
 
 					                value={
 					                    formState.structureType
@@ -4030,38 +3633,7 @@ const generatePDF = async (
 					                        : null
 					                }
 
-					                onChange={async selected => {
-
-					                    const nextFilters = {
-					                        ...formState,
-					                        structureType:
-					                            selected?.value || ""
-					                    };
-
-					                    setFormState(nextFilters);
-
-					                    /*
-					                     * FILTER EVERY OTHER VISIBLE FILTER
-					                     */
-					                    await Promise.all([
-					                        loadProjects(nextFilters),
-					                        loadContracts(nextFilters),
-					                        loadStructureTypes(nextFilters),
-					                        loadStructures(nextFilters)
-					                    ]);
-
-					                    if (
-					                        nextFilters.rfiCategory ===
-					                        "QUALITY_OR_SAFETY"
-					                    ) {
-
-					                        await loadQualitySafety(
-					                            nextFilters
-					                        );
-					                    }
-
-					                    await fetchRfiLogs(nextFilters);
-					                }}
+					                onChange={selected => refreshFilters({ ...formState, structureType: selected?.value || "" })}
 					            />
 
 					        </div>
@@ -4086,7 +3658,7 @@ const generatePDF = async (
 					            <Select
 					                options={structureOptions}
 					                isClearable
-					                placeholder="Select Structure"
+					                placeholder="Select"
 
 					                value={
 					                    formState.structureId !== null
@@ -4100,40 +3672,7 @@ const generatePDF = async (
 					                        : null
 					                }
 
-					                onChange={async selected => {
-
-					                    const nextFilters = {
-					                        ...formState,
-					                        structureId:
-					                            selected?.value !== undefined
-					                                ? Number(selected.value)
-					                                : null
-					                    };
-
-					                    setFormState(nextFilters);
-
-					                    /*
-					                     * FILTER EVERY OTHER VISIBLE FILTER
-					                     */
-					                    await Promise.all([
-					                        loadProjects(nextFilters),
-					                        loadContracts(nextFilters),
-					                        loadStructureTypes(nextFilters),
-					                        loadStructures(nextFilters)
-					                    ]);
-
-					                    if (
-					                        nextFilters.rfiCategory ===
-					                        "QUALITY_OR_SAFETY"
-					                    ) {
-
-					                        await loadQualitySafety(
-					                            nextFilters
-					                        );
-					                    }
-
-					                    await fetchRfiLogs(nextFilters);
-					                }}
+					                onChange={selected => refreshFilters({ ...formState, structureId: selected?.value !== undefined ? Number(selected.value) : null })}
 					            />
 
 					        </div>
@@ -4141,6 +3680,48 @@ const generatePDF = async (
 
 
 					    {/* ============================================================
+					        COMPONENT
+					        WORK ONLY
+					       ============================================================ */}
+
+					    {formState.rfiCategory === "WORK" && (
+    <>
+        <div className="filterOptions">
+            <label>Component:</label>
+            <Select
+                options={componentOptions}
+                isClearable
+                placeholder="Select"
+                value={
+                    formState.componentId
+                        ? componentOptions.find(option =>
+                            String(option.value) === String(formState.componentId)
+                        ) || null
+                        : null
+                }
+                onChange={selected => refreshFilters({ ...formState, componentId: selected?.value ? String(selected.value) : "" })}
+            />
+        </div>
+
+        <div className="filterOptions">
+            <label>Element:</label>
+            <Select
+                options={elementOptions}
+                isClearable
+                placeholder="Select"
+                value={
+                    formState.elementId
+                        ? elementOptions.find(option =>
+                            String(option.value) === String(formState.elementId)
+                        ) || null
+                        : null
+                }
+                onChange={selected => refreshFilters({ ...formState, elementId: selected?.value ? String(selected.value) : "" })}
+            />
+        </div>
+    </>
+)}
+{/* ============================================================
 					        ITEM
 					        MATERIAL ONLY
 					       ============================================================ */}
@@ -4154,7 +3735,7 @@ const generatePDF = async (
 					            <Select
 					                options={itemOptions}
 					                isClearable
-					                placeholder="Select Item"
+					                placeholder="Select"
 
 					                value={
 					                    formState.itemId !== null
@@ -4168,30 +3749,7 @@ const generatePDF = async (
 					                        : null
 					                }
 
-					                onChange={async selected => {
-
-					                    const nextFilters = {
-					                        ...formState,
-					                        itemId:
-					                            selected?.value !== undefined
-					                                ? Number(selected.value)
-					                                : null
-					                    };
-
-					                    setFormState(nextFilters);
-
-					                    /*
-					                     * FILTER EVERY OTHER VISIBLE FILTER
-					                     */
-					                    await Promise.all([
-					                        loadProjects(nextFilters),
-					                        loadContracts(nextFilters),
-					                        loadItems(nextFilters),
-					                        loadMaterials(nextFilters)
-					                    ]);
-
-					                    await fetchRfiLogs(nextFilters);
-					                }}
+					                onChange={selected => refreshFilters({ ...formState, itemId: selected?.value !== undefined ? Number(selected.value) : null })}
 					            />
 
 					        </div>
@@ -4212,7 +3770,7 @@ const generatePDF = async (
 					            <Select
 					                options={materialOptions}
 					                isClearable
-					                placeholder="Select Material"
+					                placeholder="Select"
 
 					                value={
 					                    formState.materialId
@@ -4226,28 +3784,7 @@ const generatePDF = async (
 					                        : null
 					                }
 
-					                onChange={async selected => {
-
-					                    const nextFilters = {
-					                        ...formState,
-					                        materialId:
-					                            selected?.value || ""
-					                    };
-
-					                    setFormState(nextFilters);
-
-					                    /*
-					                     * FILTER EVERY OTHER VISIBLE FILTER
-					                     */
-					                    await Promise.all([
-					                        loadProjects(nextFilters),
-					                        loadContracts(nextFilters),
-					                        loadItems(nextFilters),
-					                        loadMaterials(nextFilters)
-					                    ]);
-
-					                    await fetchRfiLogs(nextFilters);
-					                }}
+					                onChange={selected => refreshFilters({ ...formState, materialId: selected?.value || "" })}
 					            />
 
 					        </div>
@@ -4269,7 +3806,7 @@ const generatePDF = async (
 					            <Select
 					                options={qualitySafetyOptions}
 					                isClearable
-					                placeholder="Select Quality / Safety"
+					                placeholder="Select"
 
 					                value={
 					                    formState.qualityOrSafetyId !== null
@@ -4284,31 +3821,7 @@ const generatePDF = async (
 					                        : null
 					                }
 
-					                onChange={async selected => {
-
-					                    const nextFilters = {
-					                        ...formState,
-					                        qualityOrSafetyId:
-					                            selected?.value !== undefined
-					                                ? Number(selected.value)
-					                                : null
-					                    };
-
-					                    setFormState(nextFilters);
-
-					                    /*
-					                     * FILTER EVERY OTHER VISIBLE FILTER
-					                     */
-					                    await Promise.all([
-					                        loadProjects(nextFilters),
-					                        loadContracts(nextFilters),
-					                        loadStructureTypes(nextFilters),
-					                        loadStructures(nextFilters),
-					                        loadQualitySafety(nextFilters)
-					                    ]);
-
-					                    await fetchRfiLogs(nextFilters);
-					                }}
+					                onChange={selected => refreshFilters({ ...formState, qualityOrSafetyId: selected?.value !== undefined ? Number(selected.value) : null })}
 					            />
 
 					        </div>
@@ -4428,7 +3941,7 @@ const generatePDF = async (
                                 <div className="form-row" style={{ display: 'flex', justifyContent: 'space-between' }}>
                                     <div className="form-fields">
                                         <label>Client:</label>
-                                        <p>Godda-Mahagama Eastern Railway</p>
+                                        <p>South Western Railway</p>
                                     </div>
                                     <div style={{ textAlign: 'right' }}>
                                         <label style={{ color: '#636363' }}>RFI Status:</label>
@@ -4471,7 +3984,7 @@ const generatePDF = async (
                                     </div>
 
                                     <div className="form-fields">
-                                        <label>RFI Raised Date:</label>
+                                        <label>Date of Submission:</label>
                                         <p>{selectedInspection.dateOfCreation}</p>
                                     </div>
 
@@ -4649,13 +4162,32 @@ const generatePDF = async (
                                     </div>
 
                                     <div className="form-fields">
-                                        <label>Test Report Approval By Inspector:</label>
-                                        <p>{selectedInspection.testStatus || "NA"}</p>
+                                        <label>Inspection Status:</label>
+                                        <p>{selectedInspection.testStatus || "---"}</p>
                                     </div>
                                     <div className="form-fields">
                                         <label>DyHod:</label>
                                         <p>{selectedInspection.dyHodUserName}</p>
                                     </div>
+									
+									{selectedInspection.rfiRaisedByName && (
+									    <div className="form-fields">
+									        <label>RFI Raised By:</label>
+									        <p>{selectedInspection.rfiRaisedByName}</p>
+									    </div>
+									)}
+									{selectedInspection.inspectedByName && (
+									    <div className="form-fields">
+									        <label>RFI Inspected By:</label>
+									        <p>{selectedInspection.inspectedByName}</p>
+									    </div>
+									)}
+									{selectedInspection.verifiedByName && (
+									    <div className="form-fields">
+									        <label>RFI Verified By:</label>
+									        <p>{selectedInspection.verifiedByName}</p>
+									    </div>
+									)}
 
                                     {selectedInspection.engineerRemarks && (
                                         <div className="form-fields">
@@ -4802,7 +4334,14 @@ const generatePDF = async (
 								            <table>
 								                <thead>
 								                    <tr>
-														<th>Activity</th>
+														{selectedInspection.rfiCategory?.toUpperCase() === "WORK" && (
+														    <>
+														        <th>Component</th>
+														        <th>Element</th>
+														        <th>Activity</th>
+														        <th>Description</th>
+														    </>
+														)}
 								                        <th>Type</th>
 								                        <th>Units</th>
 								                        <th>Length</th>
@@ -4817,10 +4356,14 @@ const generatePDF = async (
 								                <tbody>
 								                    {Measurement.map((measurement, index) => (
 								                        <tr key={index}>
-														
-														<td>
-														    {measurement.activityName ?? "---"}
-														</td>
+														{selectedInspection.rfiCategory?.toUpperCase() === "WORK" && (
+														    <>
+														        <td>{measurement.component ?? "---"}</td>
+														        <td>{measurement.element ?? "---"}</td>
+														        <td>{measurement.activityName ?? "---"}</td>
+														        <td>{measurement.description ?? "---"}</td>
+														    </>
+														)}
 								                            <td>
 								                                {measurement.measurementType ?? "---"}
 								                            </td>

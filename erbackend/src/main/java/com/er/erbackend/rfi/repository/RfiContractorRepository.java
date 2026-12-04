@@ -37,4 +37,13 @@ public interface RfiContractorRepository extends JpaRepository<Contractor, Strin
 		    )
 		""", nativeQuery = true)
 		List<Map<String, Object>> findEngineersUnderDyHOD(@Param("userName") String userName);
+	
+	@Query(value = """
+		    SELECT DISTINCT cr.contractor_name
+		    FROM contractor cr
+		    JOIN contract c
+		        ON cr.contractor_id = c.contractor_id_fk
+		    WHERE c.contract_id = :contractId
+		    """, nativeQuery = true)
+		List<String> findContractorNameByContractId(@Param("contractId") String contractId);
 }

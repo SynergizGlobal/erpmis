@@ -31,4 +31,10 @@ public class MeasurementDTO {
     private Integer activityIdFk;
 
     private String activityName;
+    
+    private String component;
+    
+    private String element;
+    
+    private String description;
 }

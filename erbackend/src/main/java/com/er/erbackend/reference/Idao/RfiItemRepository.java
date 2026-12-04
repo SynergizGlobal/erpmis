@@ -18,10 +18,5 @@ public interface RfiItemRepository {
 
     int deleteById(Long id);
 
-    /**
-     * Checks whether this item is referenced elsewhere (e.g. in RFI records)
-     * before allowing deletion. Adjust the table/column name below to match
-     * wherever items are actually referenced in your schema.
-     */
     boolean isItemInUse(Long id);
 }

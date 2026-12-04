@@ -10,8 +10,10 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -62,6 +64,7 @@ import com.er.erbackend.rfi.service.RFIEnclosureService;
 import com.er.erbackend.rfi.service.RFIService;
 import com.er.erbackend.service.NotificationService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 
@@ -227,9 +230,20 @@ public class RFIApiController {
 
 	@GetMapping("/rfi-type-descriptions")
 	public ResponseEntity<List<RfiDescriptionDTO>> getRfiTypeDescriptions(
-	        @RequestParam(required = false) List<String> activity,
+	        HttpServletRequest request,
 	        @RequestParam String rfitype,
 	        @RequestParam(required = false) Long materialId) {
+
+
+	    String[] rawActivities = request.getParameterValues("activity");
+
+	    List<String> activity = rawActivities == null
+	            ? Collections.emptyList()
+	            : Arrays.stream(rawActivities)
+	                    .filter(Objects::nonNull)
+	                    .map(String::trim)
+	                    .filter(s -> !s.isEmpty())
+	                    .collect(Collectors.toList());
 
 	    List<RfiDescriptionDTO> descriptions =
 	            rfiService.getRfiTypeDescriptionsByActivity(

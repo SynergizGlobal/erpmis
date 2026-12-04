@@ -1,11 +1,11 @@
 package com.er.erbackend.repo;
 
 import java.sql.Connection;
-
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,6 +28,10 @@ import com.er.erbackend.DTO.RfiPermissionDTO;
 //import com.er.erbackend.DTO.RfiPermissionDTO;
 import com.er.erbackend.DTO.Risk;
 import com.er.erbackend.DTO.Structure;
+import com.er.erbackend.DTO.StructureContractsDTO;
+import com.er.erbackend.DTO.StructureFilterDTO;
+import com.er.erbackend.DTO.StructureTypesDTO;
+import com.er.erbackend.DTO.StructuresDTO;
 import com.er.erbackend.DTO.User;
 //import com.er.erbackend.entity.User;
 import com.er.erbackend.DTO.UtilityShifting;
@@ -35,10 +39,7 @@ import com.er.erbackend.common.CommonConstants;
 import com.er.erbackend.common.CommonMethods;
 import com.er.erbackend.common.DBConnectionHandler;
 import com.er.erbackend.config.EncryptDecrypt;
-import com.er.erbackend.entity.Contractor;
 import com.er.erbackend.reference.model.TrainingType;
-
-import java.sql.Types;
 
 @Repository
 public class UserDao implements IUserDao {
@@ -426,27 +427,6 @@ public class UserDao implements IUserDao {
 		}
 		return objsList;
 	}
-//	@Override
-//	public String checkPMISKeyAvailability(User obj) throws Exception {
-//		String pmis_key = "NoKey";
-//		try {
-//			String qry = "select count(*) from pmis_key where pmis_key = ? ";
-//			
-//			int count = jdbcTemplate.queryForObject( qry,new Object[] {obj.getPmis_key_fk()}, Integer.class);	
-//			
-//			if(count > 0) {
-//				pmis_key = "Available";
-//				qry = "select count(*) FROM \"user\" where pmis_key_fk = ? ";				
-//				count = jdbcTemplate.queryForObject( qry,new Object[] {obj.getPmis_key_fk()}, Integer.class);	
-//				if(count > 0) {
-//					pmis_key = "Taken";
-//				}
-//			}
-//		}catch(Exception e){ 
-//			throw new Exception(e);
-//		}
-//		return pmis_key;
-//	}
 
 	@Override
 	public String checkPMISKeyAvailability(User obj) throws Exception {
@@ -637,8 +617,35 @@ public class UserDao implements IUserDao {
 		}
 		return objsList;
 	}
+	
+	
+	
+	@Override
+	public List<LandAcquisition> getLandListFromProject(User obj) throws Exception {
+		List<LandAcquisition> objsList = new ArrayList<LandAcquisition>();
+		try {
+			String qry = "SELECT project_id AS project_id_fk, project_name FROM project";
+			objsList = jdbcTemplate.query(qry, new BeanPropertyRowMapper<LandAcquisition>(LandAcquisition.class));
+		} catch (Exception e) {
+			throw new Exception(e);
+		}
+		return objsList;
+	}
 
 	@Override
+	public List<UtilityShifting> getUtilityListFromProject(User obj) throws Exception {
+		List<UtilityShifting> objsList = new ArrayList<UtilityShifting>();
+		try {
+			String qry = "SELECT project_id AS project_id_fk, project_name FROM project";
+			objsList = jdbcTemplate.query(qry, new BeanPropertyRowMapper<UtilityShifting>(UtilityShifting.class));
+		} catch (Exception e) {
+			throw new Exception(e);
+		}
+		return objsList;
+	}
+	
+
+	
 	public List<LandAcquisition> getLandList(User obj) throws Exception {
 		List<LandAcquisition> objsList = new ArrayList<LandAcquisition>();
 		try {
@@ -650,7 +657,7 @@ public class UserDao implements IUserDao {
 		return objsList;
 	}
 
-	@Override
+	
 	public List<UtilityShifting> getUtilityList(User obj) throws Exception {
 		List<UtilityShifting> objsList = new ArrayList<UtilityShifting>();
 		try {
@@ -675,6 +682,105 @@ public class UserDao implements IUserDao {
 	}
 
 	
+
+	private String getPermissionModuleName(String permission) {
+		if (permission == null || permission.trim().isEmpty()) {
+			return null;
+		}
+
+		String value = permission.trim();
+		int separator = value.lastIndexOf('_');
+
+		if (separator <= 0 || separator == value.length() - 1) {
+			return null;
+		}
+
+		String status = value.substring(separator + 1).trim();
+		if (!"Active".equalsIgnoreCase(status) && !"Inactive".equalsIgnoreCase(status)) {
+			return null;
+		}
+
+		// Preserve the module name exactly (including its internal spaces).
+		return value.substring(0, separator);
+	}
+
+	private boolean isPermissionActive(String permission) {
+		String moduleName = getPermissionModuleName(permission);
+		return moduleName != null
+				&& "Active".equalsIgnoreCase(permission.trim()
+						.substring(permission.trim().lastIndexOf('_') + 1).trim());
+	}
+
+	private void insertStructureContractMappings(
+			NamedParameterJdbcTemplate namedParamJdbcTemplate,
+			User obj,
+			String userId) {
+
+		String[] contractIds = obj.getContract_ids();
+		String[] structures = obj.getStructures();
+		String[] structureTypes = obj.getStructure_types();
+
+		if (contractIds == null || contractIds.length == 0
+				|| structures == null || structures.length == 0) {
+			return;
+		}
+
+		contractIds = CommonMethods.replaceEmptyByNullInSringArray(contractIds);
+		structures = CommonMethods.replaceEmptyByNullInSringArray(structures);
+
+		// One contract can be associated with multiple selected structures.
+		if (contractIds.length == 1 && structures.length > 1) {
+			structures = new String[] { String.join(",", structures) };
+		}
+
+		if (structureTypes != null && structureTypes.length > 0) {
+			structureTypes = CommonMethods.replaceEmptyByNullInSringArray(structureTypes);
+		}
+
+		String insertSql = """
+				INSERT INTO structure_contract_responsible_people
+				(structure_id_fk, contract_id_fk, structure_type_fk, responsible_people_id_fk)
+				VALUES (:structure_id_fk, :contract_id_fk, :structure_type_fk, :responsible_people_id_fk)
+				""";
+
+		int size = Math.min(contractIds.length, structures.length);
+
+		for (int i = 0; i < size; i++) {
+			String contractId = contractIds[i];
+			String structureValue = structures[i];
+
+			if (contractId == null || contractId.isBlank()
+					|| structureValue == null || structureValue.isBlank()
+					|| "null".equalsIgnoreCase(contractId.trim())
+					|| "null".equalsIgnoreCase(structureValue.trim())) {
+				continue;
+			}
+
+			for (String structureIdValue : structureValue.split(",")) {
+				if (structureIdValue == null || structureIdValue.isBlank()
+						|| "null".equalsIgnoreCase(structureIdValue.trim())) {
+					continue;
+				}
+
+				User mapping = new User();
+				mapping.setResponsible_people_id_fk(userId);
+				mapping.setContract_id_fk(contractId.trim());
+				mapping.setStructure_id_fk(Integer.parseInt(structureIdValue.trim()));
+
+				if (structureTypes != null && i < structureTypes.length
+						&& structureTypes[i] != null
+						&& !structureTypes[i].isBlank()
+						&& !"null".equalsIgnoreCase(structureTypes[i].trim())) {
+					mapping.setStructure_type_fk(structureTypes[i].trim());
+				}
+
+				namedParamJdbcTemplate.update(
+						insertSql,
+						new BeanPropertySqlParameterSource(mapping));
+			}
+		}
+	}
+
 	@Override
 	public String addUser(User obj) throws Exception {
 		String userId = null;
@@ -708,18 +814,39 @@ public class UserDao implements IUserDao {
 				}
 				String[] permissions = obj.getPermissions_check();
 				if (permissions != null && permissions.length > 0) {
-					String qry2 = "INSERT INTO user_module  (soft_delete_status,executive_id_fk,module_fk  )VALUES (:soft_delete_status, :executive_id_fk ,:module_fk)";
-					for (int k = 0; k <= (permissions.length - 1); k++) {
-						String[] permissionVal = permissions[k].split("_");
-						obj.setModule_fk(permissionVal[0]);
+					String updateModuleStatusSql = """
+							UPDATE user_module
+							SET soft_delete_status = :soft_delete_status
+							WHERE executive_id_fk = :executive_id_fk
+							  AND module_fk = :module_fk
+							""";
+
+					for (int k = 0; k < permissions.length; k++) {
+						String permission = permissions[k];
+						String moduleName = getPermissionModuleName(permission);
+
+						if (moduleName == null) {
+							continue;
+						}
+
+						boolean moduleActive = isPermissionActive(permission);
+
+						obj.setModule_fk(moduleName);
 						obj.setExecutive_id_fk(userId);
-						obj.setSoft_delete_status(CommonConstants.ACTIVE);
+						obj.setSoft_delete_status(
+								moduleActive ? CommonConstants.ACTIVE : CommonConstants.INACTIVE);
 
 						paramSource = new BeanPropertySqlParameterSource(obj);
-						namedParamJdbcTemplate.update(qry2, paramSource);
+						namedParamJdbcTemplate.update(updateModuleStatusSql, paramSource);
+
+						// Do not create any module-specific assignments for inactive modules.
+						if (!moduleActive) {
+							continue;
+						}
 
 						if (!StringUtils.isEmpty(permissions[k]) && permissions[k].contains("Contracts")) {
 							int c = 0;
+						
 							String contarctIds = obj.getContract_id();
 							obj.setDepartment_id_fk(obj.getDepartment_fk());
 							String qry1 = "INSERT INTO contract_executive"
@@ -744,6 +871,7 @@ public class UserDao implements IUserDao {
 						}
 						if (!StringUtils.isEmpty(permissions[k]) && permissions[k].contains("Land Acquisition")) {
 							int c = 0;
+							  
 							String workIds = obj.getLand_work();
 							String qry1 = "INSERT INTO land_executives"
 									+ "(project_id_fk,executive_user_id_fk) VALUES (:project_id_fk,:executive_user_id_fk)";
@@ -813,75 +941,17 @@ public class UserDao implements IUserDao {
 
 							}
 						}
-						obj.setResponsible_people_id_fk(userId);
-						if (!StringUtils.isEmpty(permissions[k])
-								&& permissions[k].contains("Execution &  Monitoring")) {
-							int c = 0;
-							String qry1 = "INSERT INTO structure_contract_responsible_people"
-									+ "( structure_id_fk, contract_id_fk, responsible_people_id_fk) VALUES (:structure_id_fk::INTEGER,:contract_id_fk,:responsible_people_id_fk)";
-
-							int len = obj.getContract_ids().length;
-
-							int size = 0;
-							if (!StringUtils.isEmpty(obj.getContract_ids()) && obj.getContract_ids().length > 0) {
-								obj.setContract_ids(
-										CommonMethods.replaceEmptyByNullInSringArray(obj.getContract_ids()));
-								if (size < obj.getContract_ids().length) {
-									size = obj.getContract_ids().length;
-								}
-							}
-							if (size == 1) {
-								String joined = String.join(",", obj.getStructures());
-								String[] strArray = new String[] { joined };
-								obj.setStructures(strArray);
-							}
-							if (!StringUtils.isEmpty(obj.getStructures()) && obj.getStructures().length > 0) {
-								obj.setStructures(CommonMethods.replaceEmptyByNullInSringArray(obj.getStructures()));
-								if (size < obj.getStructures().length) {
-									size = obj.getStructures().length;
-								}
-							}
-							for (int i = 0; i < size; i++) {
-								List<String> executives = null;
-								if (!StringUtils.isEmpty(obj.getStructures()[i])) {
-									if (obj.getStructures()[i].contains(",")) {
-										executives = new ArrayList<String>(
-												Arrays.asList(obj.getStructures()[i].split(",")));
-									} else {
-										executives = new ArrayList<String>(Arrays.asList(obj.getStructures()[i]));
-									}
-									for (String eObj : executives) {
-										if (!eObj.equals("null") && !StringUtils.isEmpty(obj.getContract_ids()[i])
-												&& !StringUtils.isEmpty(eObj)) {
-											User filesObj = new User();
-											filesObj.setResponsible_people_id_fk(obj.getResponsible_people_id_fk());
-											filesObj.setContract_id_fk(obj.getContract_ids()[i]);
-//											filesObj.setStructure_id_fk(eObj);
-											paramSource = new BeanPropertySqlParameterSource(filesObj);
-											namedParamJdbcTemplate.update(qry1, paramSource);
-										}
-									}
-								}
-							}
+	
+						
+						if ("Execution &  Monitoring".equals(moduleName)) {
+							obj.setResponsible_people_id_fk(userId);
+							insertStructureContractMappings(namedParamJdbcTemplate, obj, userId);
 						}
+						
 					}
 				}
 			}
 			// transactionManager.commit(status);
-			String[] permissions = obj.getPermissions_check();
-			String qryU = "Update user_module set soft_delete_status = :soft_delete_status"
-					+ " where executive_id_fk = :executive_id_fk and module_fk = :module_fk";
-			for (int k = 0; k <= (permissions.length - 1); k++) {
-				if (permissions[k].contains("Active")) {
-					String[] permissionVal = permissions[k].split("_");
-					obj.setModule_fk(permissionVal[0]);
-					obj.setExecutive_id_fk(userId);
-					obj.setSoft_delete_status(CommonConstants.ACTIVE);
-
-					paramSource = new BeanPropertySqlParameterSource(obj);
-					namedParamJdbcTemplate.update(qryU, paramSource);
-				}
-			}
 		} catch (Exception e) {
 			// transactionManager.rollback(status);
 			throw new Exception(e);
@@ -1019,8 +1089,14 @@ public class UserDao implements IUserDao {
 
 				List<User> executivesList = null;
 
-				String executivesList_qry = "select contract_id_fk,contract_short_name from structure_contract_responsible_people  sc "
-						+ "left join contract c on sc.contract_id_fk = c.contract_id where responsible_people_id_fk = ? group by contract_id_fk,contract_short_name";
+				String executivesList_qry =
+				        "SELECT sc.contract_id_fk, " +
+				        "c.contract_short_name, " +
+				        "sc.structure_type_fk " +
+				        "FROM structure_contract_responsible_people sc " +
+				        "LEFT JOIN contract c ON sc.contract_id_fk = c.contract_id " +
+				        "WHERE sc.responsible_people_id_fk = ? " +
+				        "GROUP BY sc.contract_id_fk, c.contract_short_name, sc.structure_type_fk";
 				int executives_arrSize = 1;
 				Object[] pValues2 = new Object[executives_arrSize];
 				pValues2[0] = uobj.getUser_id();
@@ -1028,15 +1104,29 @@ public class UserDao implements IUserDao {
 						new BeanPropertyRowMapper<User>(User.class));
 				uobj.setExecutivesList(executivesList);
 				for (User uObj : uobj.getExecutivesList()) {
-					List<User> structuresList = null;
-					String structure_qry = "select structure_id_fk from structure_contract_responsible_people  where responsible_people_id_fk = ? and contract_id_fk =?";
-					int structure_arrSize = 2;
-					Object[] pValues3 = new Object[structure_arrSize];
-					pValues3[0] = uobj.getUser_id();
-					pValues3[1] = uObj.getContract_id_fk();
-					structuresList = jdbcTemplate.query(structure_qry, pValues3,
-							new BeanPropertyRowMapper<User>(User.class));
-					uObj.setStructureExecutivesList(structuresList);
+
+				    List<User> structuresList = null;
+
+				    String structure_qry =
+				        "SELECT structure_id_fk " +
+				        "FROM structure_contract_responsible_people " +
+				        "WHERE responsible_people_id_fk = ? " +
+				        "AND contract_id_fk = ? " +
+				        "AND structure_type_fk = ?";
+
+				    Object[] pValues3 = new Object[3];
+
+				    pValues3[0] = uobj.getUser_id();
+				    pValues3[1] = uObj.getContract_id_fk();
+				    pValues3[2] = uObj.getStructure_type_fk();
+
+				    structuresList = jdbcTemplate.query(
+				        structure_qry,
+				        pValues3,
+				        new BeanPropertyRowMapper<User>(User.class)
+				    );
+
+				    uObj.setStructureExecutivesList(structuresList);
 				}
 
 				List<User> riskList = null;
@@ -1105,18 +1195,51 @@ public class UserDao implements IUserDao {
 				obj.setSoft_delete_status(CommonConstants.INACTIVE);
 				paramSource = new BeanPropertySqlParameterSource(obj);
 				namedParamJdbcTemplate.update(qryy, paramSource);
-				if (!StringUtils.isEmpty(permissions) && permissions.length > 0) {
-					String qry2 = "Update user_module set soft_delete_status = :soft_delete_status"
-							+ " where executive_id_fk = :executive_id_fk and module_fk = :module_fk";
-					for (int k = 0; k <= (permissions.length - 1); k++) {
-						if (permissions[k].contains("Active")) {
-							String[] permissionVal = permissions[k].split("_");
-							obj.setModule_fk(permissionVal[0]);
-							obj.setExecutive_id_fk(userId);
-							obj.setSoft_delete_status(CommonConstants.ACTIVE);
+				if (permissions != null && permissions.length > 0) {
+					String updateModuleStatusSql = """
+							UPDATE user_module
+							SET soft_delete_status = :soft_delete_status
+							WHERE executive_id_fk = :executive_id_fk
+							  AND module_fk = :module_fk
+							""";
 
+					for (int k = 0; k < permissions.length; k++) {
+						String permission = permissions[k];
+						String moduleName = getPermissionModuleName(permission);
+
+						if (moduleName == null) {
+							continue;
+						}
+
+						boolean moduleActive = isPermissionActive(permission);
+
+						obj.setModule_fk(moduleName);
+						obj.setExecutive_id_fk(userId);
+						obj.setSoft_delete_status(
+								moduleActive ? CommonConstants.ACTIVE : CommonConstants.INACTIVE);
+
+						paramSource = new BeanPropertySqlParameterSource(obj);
+						namedParamJdbcTemplate.update(updateModuleStatusSql, paramSource);
+
+						// Execution & Monitoring assignments are cleared when inactive.
+						if ("Execution &  Monitoring".equals(moduleName)) {
+							obj.setResponsible_people_id_fk(userId);
+
+							String deleteStructureMappingsSql = """
+									DELETE FROM structure_contract_responsible_people
+									WHERE responsible_people_id_fk = :responsible_people_id_fk
+									""";
 							paramSource = new BeanPropertySqlParameterSource(obj);
-							namedParamJdbcTemplate.update(qry2, paramSource);
+							namedParamJdbcTemplate.update(deleteStructureMappingsSql, paramSource);
+
+							if (moduleActive) {
+								insertStructureContractMappings(namedParamJdbcTemplate, obj, userId);
+							}
+						}
+
+						// Other module-specific assignment tables are touched only when Active.
+						if (!moduleActive) {
+							continue;
 						}
 						if (!StringUtils.isEmpty(permissions[k]) && permissions[k].contains("Contracts")) {
 							int c = 0;
@@ -1234,65 +1357,67 @@ public class UserDao implements IUserDao {
 							}
 						}
 
-						if (!StringUtils.isEmpty(permissions[k])
-								&& permissions[k].contains("Execution &  Monitoring")) {
-							String qry1 = "INSERT INTO structure_contract_responsible_people"
-									+ "( structure_id_fk, contract_id_fk, responsible_people_id_fk) VALUES (:structure_id_fk,:contract_id_fk,:responsible_people_id_fk)";
-							obj.setResponsible_people_id_fk(userId);
-							if (!StringUtils.isEmpty(obj.getContract_ids()) && obj.getContract_ids().length > 0) {
-								String deleteFilesQry = "delete from structure_contract_responsible_people  where responsible_people_id_fk = :responsible_people_id_fk";
-								User fileObj = new User();
-								fileObj.setExecutive_user_id_fk(userId);
-								paramSource = new BeanPropertySqlParameterSource(obj);
-								namedParamJdbcTemplate.update(deleteFilesQry, paramSource);
+//						if (!StringUtils.isEmpty(permissions[k])
+//								&& permissions[k].contains("Execution &  Monitoring")) {
+//							String qry1 = "INSERT INTO structure_contract_responsible_people"
+//									+ "( structure_id_fk, contract_id_fk, responsible_people_id_fk) VALUES (:structure_id_fk,:contract_id_fk,:responsible_people_id_fk)";
+//							obj.setResponsible_people_id_fk(userId);
+//							if (!StringUtils.isEmpty(obj.getContract_ids()) && obj.getContract_ids().length > 0) {
+//								String deleteFilesQry = "delete from structure_contract_responsible_people  where responsible_people_id_fk = :responsible_people_id_fk";
+//								User fileObj = new User();
+//								fileObj.setExecutive_user_id_fk(userId);
+//								paramSource = new BeanPropertySqlParameterSource(obj);
+//								namedParamJdbcTemplate.update(deleteFilesQry, paramSource);
+//
+//								int len = obj.getContract_ids().length;
+//
+//								int size = 0;
+//								if (!StringUtils.isEmpty(obj.getContract_ids()) && obj.getContract_ids().length > 0) {
+//									obj.setContract_ids(
+//											CommonMethods.replaceEmptyByNullInSringArray(obj.getContract_ids()));
+//									if (size < obj.getContract_ids().length) {
+//										size = obj.getContract_ids().length;
+//									}
+//								}
+//								if (size == 1) {
+//									String joined = String.join(",", obj.getStructures());
+//									String[] strArray = new String[] { joined };
+//									obj.setStructures(strArray);
+//								}
+//								if (!StringUtils.isEmpty(obj.getStructures()) && obj.getStructures().length > 0) {
+//									obj.setStructures(
+//											CommonMethods.replaceEmptyByNullInSringArray(obj.getStructures()));
+//									if (size < obj.getStructures().length) {
+//										size = obj.getStructures().length;
+//									}
+//								}
+//								for (int i = 0; i < size; i++) {
+//									List<String> executives = null;
+//									if (!StringUtils.isEmpty(obj.getStructures()[i])) {
+//										if (obj.getStructures()[i].contains(",")) {
+//											executives = new ArrayList<String>(
+//													Arrays.asList(obj.getStructures()[i].split(",")));
+//										} else {
+//											executives = new ArrayList<String>(Arrays.asList(obj.getStructures()[i]));
+//										}
+//										for (String eObj : executives) {
+//											if (!eObj.equals("null") && !StringUtils.isEmpty(obj.getContract_ids()[i])
+//													&& !StringUtils.isEmpty(eObj)) {
+//												User filesObj = new User();
+//												filesObj.setResponsible_people_id_fk(obj.getResponsible_people_id_fk());
+//												filesObj.setContract_id_fk(obj.getContract_ids()[i]);
+//												filesObj.setStructure_id_fk(Integer.parseInt(eObj));												paramSource = new BeanPropertySqlParameterSource(filesObj);
+//												namedParamJdbcTemplate.update(qry1, paramSource);
+//											}
+//										}
+//									}
+//
+//								}
+//
+//							}
+//						}
+						
 
-								int len = obj.getContract_ids().length;
-
-								int size = 0;
-								if (!StringUtils.isEmpty(obj.getContract_ids()) && obj.getContract_ids().length > 0) {
-									obj.setContract_ids(
-											CommonMethods.replaceEmptyByNullInSringArray(obj.getContract_ids()));
-									if (size < obj.getContract_ids().length) {
-										size = obj.getContract_ids().length;
-									}
-								}
-								if (size == 1) {
-									String joined = String.join(",", obj.getStructures());
-									String[] strArray = new String[] { joined };
-									obj.setStructures(strArray);
-								}
-								if (!StringUtils.isEmpty(obj.getStructures()) && obj.getStructures().length > 0) {
-									obj.setStructures(
-											CommonMethods.replaceEmptyByNullInSringArray(obj.getStructures()));
-									if (size < obj.getStructures().length) {
-										size = obj.getStructures().length;
-									}
-								}
-								for (int i = 0; i < size; i++) {
-									List<String> executives = null;
-									if (!StringUtils.isEmpty(obj.getStructures()[i])) {
-										if (obj.getStructures()[i].contains(",")) {
-											executives = new ArrayList<String>(
-													Arrays.asList(obj.getStructures()[i].split(",")));
-										} else {
-											executives = new ArrayList<String>(Arrays.asList(obj.getStructures()[i]));
-										}
-										for (String eObj : executives) {
-											if (!eObj.equals("null") && !StringUtils.isEmpty(obj.getContract_ids()[i])
-													&& !StringUtils.isEmpty(eObj)) {
-												User filesObj = new User();
-												filesObj.setResponsible_people_id_fk(obj.getResponsible_people_id_fk());
-												filesObj.setContract_id_fk(obj.getContract_ids()[i]);
-												filesObj.setStructure_id_fk(Integer.parseInt(eObj));												paramSource = new BeanPropertySqlParameterSource(filesObj);
-												namedParamJdbcTemplate.update(qry1, paramSource);
-											}
-										}
-									}
-
-								}
-
-							}
-						}
 					}
 
 				}
@@ -1657,5 +1782,110 @@ public class UserDao implements IUserDao {
 	            new BeanPropertyRowMapper<>(RfiPermissionDTO.class)
 	    );
 	}
+	
+	
+	
+	
+	@Override
+	public List<StructureContractsDTO> getStructurePermissionContracts()
+	        throws Exception {
+
+	    String sql = """
+	        SELECT DISTINCT
+	            c.contract_id AS contract_id,
+	            c.contract_short_name AS contract_short_name
+	        FROM contract c
+	        INNER JOIN p6_activities p
+	            ON p.contract_id_fk = c.contract_id
+	        INNER JOIN structure s
+	            ON s.structure_id = p.structure_id_fk
+	        WHERE s.structure_id IS NOT NULL
+	        ORDER BY c.contract_short_name
+	        """;
+
+	    return jdbcTemplate.query(sql, (rs, rowNum) ->
+	        StructureContractsDTO.builder()
+	            .contractId(rs.getString("contract_id"))
+	            .contractShortName(rs.getString("contract_short_name"))
+	            .build()
+	    );
+	}
+	
+	@Override
+	public List<StructureTypesDTO> getStructureTypesByContractId(
+	        String contractId) throws Exception {
+
+	    String sql = """
+	        SELECT DISTINCT
+	            st.structure_type AS structure_type_fk,
+	            st.structure_type AS structure_type
+	        FROM p6_activities p
+	        INNER JOIN structure s
+	            ON s.structure_id = p.structure_id_fk
+	        INNER JOIN structure_type st
+	            ON s.structure_type_fk = st.structure_type
+	        WHERE p.contract_id_fk = ?
+	        ORDER BY st.structure_type
+	        """;
+
+	    return jdbcTemplate.query(sql, (rs, rowNum) ->
+	        StructureTypesDTO.builder()
+	            .structureTypeFk(rs.getString("structure_type_fk"))
+	            .structureType(rs.getString("structure_type"))
+	            .build(),
+	        contractId
+	    );
+	}
+	
+	
+	@Override
+	public List<StructuresDTO> getStructuresByContractAndType(
+	        StructureFilterDTO filterDTO) throws Exception {
+
+	    List<String> structureTypes = filterDTO.getStructureTypeFks();
+
+	    if (structureTypes == null || structureTypes.isEmpty()) {
+	        return Collections.emptyList();
+	    }
+
+	    StringBuilder sql = new StringBuilder();
+
+	    sql.append("""
+	        SELECT DISTINCT
+	            s.structure_id AS structure_id_fk,
+	            s.structure AS structure
+	        FROM p6_activities p
+	        INNER JOIN structure s
+	            ON s.structure_id = p.structure_id_fk
+	        WHERE p.contract_id_fk = ?
+	          AND s.structure_type_fk IN (
+	        """);
+
+	    // Generate placeholders (?, ?, ?) dynamically
+	    String placeholders = String.join(
+	        ",",
+	        Collections.nCopies(structureTypes.size(), "?")
+	    );
+
+	    sql.append(placeholders).append(")");
+	    sql.append(" ORDER BY s.structure");
+
+	    // Prepare parameters
+	    List<Object> params = new ArrayList<>();
+	    params.add(filterDTO.getContractId());
+	    params.addAll(structureTypes);
+
+	    return jdbcTemplate.query(
+	        sql.toString(),
+	        params.toArray(),
+	        (rs, rowNum) -> StructuresDTO.builder()
+	            .structureIdFk(rs.getInt("structure_id_fk"))
+	            .structure(rs.getString("structure"))
+	            .build()
+	    );
+	}
+
+	
+	
 
 }

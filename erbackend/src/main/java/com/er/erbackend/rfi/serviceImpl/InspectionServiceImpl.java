@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -49,6 +50,7 @@ import com.er.erbackend.rfi.constants.ESignStatus;
 import com.er.erbackend.rfi.constants.EnumRfiStatus;
 import com.er.erbackend.rfi.constants.InspectionSubmitResult;
 import com.er.erbackend.rfi.constants.InspectionWorkFlowStatus;
+import com.er.erbackend.rfi.constants.RfiCategory;
 import com.er.erbackend.rfi.dto.InspectionStatus;
 import com.er.erbackend.rfi.dto.MeasurementDTO;
 import com.er.erbackend.rfi.dto.RFIInspectionRequestDTO;
@@ -454,6 +456,15 @@ public class InspectionServiceImpl implements InspectionService {
 
 	            measurement.setActivityName(
 	                    mDto.getActivityName()
+	            );
+	            
+	            // Component and Element
+	            measurement.setComponent(
+	                    mDto.getComponent()
+	            );
+
+	            measurement.setElement(
+	                    mDto.getElement()
 	            );
 
 	            // Measurement details
@@ -1113,6 +1124,15 @@ public class InspectionServiceImpl implements InspectionService {
                      mDto.getActivityName()
 
              );
+             
+             // Component and Element
+             measurement.setComponent(
+                     mDto.getComponent()
+             );
+
+             measurement.setElement(
+                     mDto.getElement()
+             );
 
              // ====================================================
 
@@ -1318,53 +1338,60 @@ public class InspectionServiceImpl implements InspectionService {
 
 //                if (rfi.getRfiCategory() == RfiCategory.WORK
 //                        && rfi.getRfiRequired() != null
-//                        && rfi.getRfiRequired().equalsIgnoreCase("No")) {
-//                	
-//            	 // ====================================================
-//                // ADD P6 ACTIVITY PROGRESS
-//                // ====================================================
+//                        && rfi.getRfiRequired().equalsIgnoreCase("No")
+//                        && dto.getInspectionStatus().toString().equalsIgnoreCase("Accepted")) {
 //
-//                String structureType = rfi.getStructureType();
+//                    String structureType = rfi.getStructureType();
 //
-//                if (structureType != null
-//                        && ("earthwork".equalsIgnoreCase(structureType.trim())
-//                            || "blanketing".equalsIgnoreCase(structureType.trim()))) {
+//                    String normalizedStructureType = structureType != null
+//                            ? structureType.trim().toLowerCase(Locale.ROOT)
+//                            : "";
 //
-//                    // Earthwork / Blanketing has only one measurement row
-//                    MeasurementDTO measurement =
-//                            dto.getMeasurements() != null
-//                                    && !dto.getMeasurements().isEmpty()
-//                                    ? dto.getMeasurements().get(0)
-//                                    : null;
+//                    boolean isEarthworkBlanketingOrTrackWork =
+//                            "earthwork".equals(normalizedStructureType)
+//                            || "earth work".equals(normalizedStructureType)
+//                            || "blanketing".equals(normalizedStructureType)
+//                            || "track work".equals(normalizedStructureType);
 //
-//                    if (measurement == null || measurement.getTotalQty() == null) {
-//                        throw new IllegalStateException(
-//                                "Measurement quantity is missing for RFI ID: "
-//                                        + rfi.getId()
-//                        );
+//                    List<Long> activityIds;
+//
+//                    // Insert progress and retrieve the corresponding activity IDs
+//                    if (isEarthworkBlanketingOrTrackWork) {
+//
+//                        activityIds = inspectionRepository
+//                                .addP6ActivityProgressForEarthWorkORBlanketing(
+//                                        rfi.getId()
+//                                );
+//
+//                    } else {
+//
+//                        activityIds = inspectionRepository
+//                                .addP6ActivityProgress(
+//                                        rfi.getId()
+//                                );
 //                    }
 //
-//                    inspectionRepository.addP6ActivityProgressForEarthWorkORBlanketing(
-//                            rfi.getDateOfSubmission(),
-//                            measurement.getTotalQty(),
-//                            LocalDateTime.now(),
-//                            userId,
-//                            rfi.getId()
-//                    );
+//                    // Update completed using the sum of all progress records
+//                    if (activityIds != null && !activityIds.isEmpty()) {
 //
-//                } else {
-//
-//                    // Other structure types use the measurements-based query
-//                    inspectionRepository.addP6ActivityProgress(
-//                            rfi.getDateOfSubmission(),
-//                            LocalDateTime.now(),
-//                            userId,
-//                            rfi.getId()
-//                    );
+//                        inspectionRepository.updateP6ActivityCompletedFromProgress(
+//                                activityIds
+//                        );
+//                    }
 //                }
-//
-//               }
             }
+            
+            
+			if (rfi.getRfiCategory() == RfiCategory.WORK && rfi.getRfiRequired() != null
+					&& rfi.getRfiRequired().equalsIgnoreCase("No") && dto.getInspectionStatus() != null
+					&& dto.getInspectionStatus().toString().equalsIgnoreCase("Accepted")) {
+
+				List<Long> activityIds = inspectionRepository.addP6ActivityProgress(rfi.getId(), userId);
+
+				if (activityIds != null && !activityIds.isEmpty()) {
+					inspectionRepository.updateP6ActivityCompletedFromProgress(activityIds);
+				}
+			}
 
         }
 
@@ -1542,7 +1569,7 @@ public class InspectionServiceImpl implements InspectionService {
 		inspectionRepository.save(inspection);
 		rfiRepository.save(rfi);
 
-		return "? Site image uploaded successfully for RFI ID " + rfiId + ".";
+		return "Site image uploaded successfully for RFI ID " + rfiId + ".";
 	}
 	
 	
@@ -1787,8 +1814,11 @@ public class InspectionServiceImpl implements InspectionService {
 	                                m.getNoOfItems(),
 	                                m.getTotalQty(),
 	                                m.getActivityIdFk(),
-	                                m.getActivityName()
-	                        ))
+	                                m.getActivityName(),
+	                                m.getComponent(),
+	                                m.getElement(),
+	                                m.getDescription()
+	                                ))
 	                        .toList();
 
 	        dto.setMeasurements(

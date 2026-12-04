@@ -72,413 +72,675 @@ public class StructureFormDaoImpl implements IStructureFormDao{
 	}
 
 
-	@Override
-	public List<Structure> getStructuresList(Structure obj, int startIndex, int offset, String searchParameter)
-			throws Exception {
-		List<Structure> objsList = null;
-		try {
-			String qry ="SELECT distinct structure_id,s.project_id_fk,cp.contract_id_fk,c.contract_name,c.contract_short_name,s.structure_name, " + 
-					"s.structure,s.work_status_fk,structure_type_fk "
-					+ "FROM structure s " + 
-					"left join structure_contract_responsible_people cp on s.structure_id =  cp.structure_id_fk " + 
-					"left join contract c on cp.contract_id_fk = c.contract_id  " + 
-					"where structure_id is not null and s.status <> 'Inactive' " ;
-			
-			int arrSize = 0;
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())){
-				// qry = qry + " and s.work_status_fk = ? ";
-				// arrSize++;
 
-				String[] vals = obj.getWork_status_fk().split(",");
-				qry += " and s.work_status_fk IN (" + buildInClause(obj.getWork_status_fk()) + ")";
-				arrSize += vals.length;
-			}
+@Override
+public List<Structure> getStructuresList(Structure obj, int startIndex, int offset, String searchParameter)
+        throws Exception {
 
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())){
-				// qry = qry + " and cp.contract_id_fk = ? ";
-				// arrSize++;
+    List<Structure> objsList = null;
 
-				String[] vals = obj.getContract_id_fk().split(",");
-				qry += " and cp.contract_id_fk IN (" + buildInClause(obj.getContract_id_fk()) + ")";
-				arrSize += vals.length;
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_type_fk())){
-				// qry = qry + " and structure_type_fk = ? ";
-				// arrSize++;
+    try {
 
-				String[] vals = obj.getStructure_type_fk().split(",");
-				qry += " and structure_type_fk IN (" + buildInClause(obj.getStructure_type_fk()) + ")";
-				arrSize += vals.length;
-			}			
-			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code()) &&  (!CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())) && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
-				qry = qry + " and  cp.responsible_people_id_fk = ? ";
-				arrSize++;
-			}	
-			if(!StringUtils.isEmpty(searchParameter)) {
-			    qry = qry + " and (COALESCE(cp.contract_id_fk,'') like ? or COALESCE(c.contract_short_name,'') like ? "
-			            + "or COALESCE(s.work_status_fk,'') like ? or COALESCE(s.structure_type_fk,'') like ? "
-			            + "or COALESCE(s.structure,'') like ? or COALESCE(s.structure_name,'') like ? "
-			            + "or COALESCE(s.project_id_fk,'') like ?) ";
-			    arrSize++;
-			    arrSize++;
-			    arrSize++;
-			    arrSize++;
-			    arrSize++;
-			    arrSize++;
-			    arrSize++;
-			}
-			if(!StringUtils.isEmpty(startIndex) && !StringUtils.isEmpty(offset)) {
-				qry = qry + " ORDER BY structure_id ASC offset ? rows  fetch next ? rows only";
-				arrSize++;
-				arrSize++;
-			}
-			Object[] pValues = new Object[arrSize];
-			int i = 0;
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())){
-				// pValues[i++] = obj.getWork_status_fk();
+        String qry = "SELECT DISTINCT s.structure_id, s.project_id_fk, cp.contract_id_fk, "
+                + "c.contract_name, c.contract_short_name, s.structure_name, "
+                + "s.structure, s.work_status_fk, s.structure_type_fk "
+                + "FROM structure s "
+                + "LEFT JOIN structure_contract_responsible_people cp "
+                + "ON s.structure_id = cp.structure_id_fk "
+                + "LEFT JOIN contract c "
+                + "ON cp.contract_id_fk = c.contract_id "
+                + "WHERE s.structure_id IS NOT NULL "
+                + "AND s.status <> 'Inactive' ";
 
-				String[] vals = obj.getWork_status_fk().split(",");
-				for(String v : vals){
-					pValues[i++] = v.trim();
-				}
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())){
-				// pValues[i++] = obj.getContract_id_fk();
-				String[] vals = obj.getContract_id_fk().split(",");
-				for(String v : vals){
-					pValues[i++] = v.trim();
-				}
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_type_fk())){
-				// pValues[i++] = obj.getStructure_type_fk();
-				String[] vals = obj.getStructure_type_fk().split(",");
-				for(String v : vals){
-					pValues[i++] = v.trim();
-				}
-			}
-			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code()) &&  (!CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())) && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
-				pValues[i++] = obj.getUser_id();
-			
-			}	
-			if(!StringUtils.isEmpty(searchParameter)) {
-				pValues[i++] = "%"+searchParameter+"%";
-				pValues[i++] = "%"+searchParameter+"%";
-				pValues[i++] = "%"+searchParameter+"%";
-				pValues[i++] = "%"+searchParameter+"%";
-				pValues[i++] = "%"+searchParameter+"%";
-				pValues[i++] = "%"+searchParameter+"%";
-				pValues[i++] = "%"+searchParameter+"%"; 
-			}
-			if(!StringUtils.isEmpty(startIndex) && !StringUtils.isEmpty(offset)) {
-				pValues[i++] = startIndex;
-				pValues[i++] = offset;
-			}
-			objsList = jdbcTemplate.query( qry,pValues, new BeanPropertyRowMapper<Structure>(Structure.class));
-		
-		}catch(Exception e){ 
-			e.printStackTrace();
-			throw new Exception(e);
-		}
-		return objsList;
-	}
-	@Override
-	public int getTotalRecords(Structure obj, String searchParameter) throws Exception {
-		int totalRecords = 0;
-		try {
-			
-			String qry ="select count(*) from (select structure_id  " + 
-					"from structure s " + 
-					"left join structure_contract_responsible_people cp on s.structure_id =  cp.structure_id_fk " + 
-					"left join contract c on cp.contract_id_fk = c.contract_id  " 
-					+"where structure_id is not null and s.status <> 'Inactive' ";
-			int arrSize = 0;
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())){
-				// qry = qry + " and s.work_status_fk = ? ";
-				// arrSize++;
+        int arrSize = 0;
 
-				String[] vals = obj.getWork_status_fk().split(",");
-				qry += " and s.work_status_fk IN (" + buildInClause(obj.getWork_status_fk()) + ")";
-				arrSize += vals.length;
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())){
-				// qry = qry + " and cp.contract_id_fk = ? ";
-				// arrSize++;
+        // Work Status Filter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())) {
 
-				String[] vals = obj.getContract_id_fk().split(",");
-				qry += " and cp.contract_id_fk IN (" + buildInClause(obj.getContract_id_fk()) + ")";
-				arrSize += vals.length;
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_type_fk())){
-				// qry = qry + " and structure_type_fk = ? ";
-				// arrSize++;
+            String[] vals = obj.getWork_status_fk().split(",");
+            qry += " AND s.work_status_fk IN (" + buildInClause(obj.getWork_status_fk()) + ")";
+            arrSize += vals.length;
+        }
 
-				String[] vals = obj.getStructure_type_fk().split(",");
-				qry += " and structure_type_fk IN (" + buildInClause(obj.getStructure_type_fk()) + ")";
-				arrSize += vals.length;
-			}				
-			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code()) &&  (!CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())) && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
-				qry = qry + " and  cp.responsible_people_id_fk = ? ";
-				arrSize++;
-			}	
-			if(!StringUtils.isEmpty(searchParameter)) {
-			    qry = qry + " and (COALESCE(cp.contract_id_fk,'') like ? or COALESCE(c.contract_short_name,'') like ? "
-			            + "or COALESCE(s.work_status_fk,'') like ? or COALESCE(s.structure_type_fk,'') like ? "
-			            + "or COALESCE(s.structure,'') like ? or COALESCE(s.structure_name,'') like ? "
-			            + "or COALESCE(s.project_id_fk,'') like ?) ";
-			    arrSize++;
-			    arrSize++;
-			    arrSize++;
-			    arrSize++;
-			    arrSize++;
-			    arrSize++;
-			    arrSize++;
-			}	
+        // Contract Filter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
 
-			qry = qry + " group by  COALESCE(cp.contract_id_fk, CAST(structure_id AS VARCHAR)), structure_id) as total_records ";
-			Object[] pValues = new Object[arrSize];
-			int i = 0;
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())){
-				// pValues[i++] = obj.getWork_status_fk();
-				String[] vals = obj.getWork_status_fk().split(",");
-				for(String v : vals){
-					pValues[i++] = v.trim();
-				}
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())){
-				// pValues[i++] = obj.getContract_id_fk();
-				String[] vals = obj.getContract_id_fk().split(",");
-				for(String v : vals){
-					pValues[i++] = v.trim();
-				}
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_type_fk())){
-				// pValues[i++] = obj.getStructure_type_fk();
-				String[] vals = obj.getStructure_type_fk().split(",");
-				for(String v : vals){
-					pValues[i++] = v.trim();
-				}
-			}					
-			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code()) &&  (!CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())) && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
-				pValues[i++] = obj.getUser_id();
-			
-			}	
-			if(!StringUtils.isEmpty(searchParameter)) {
-				pValues[i++] = "%"+searchParameter+"%";
-				pValues[i++] = "%"+searchParameter+"%";
-				pValues[i++] = "%"+searchParameter+"%";
-				pValues[i++] = "%"+searchParameter+"%";
-				pValues[i++] = "%"+searchParameter+"%";
-				pValues[i++] = "%"+searchParameter+"%";
-				pValues[i++] = "%"+searchParameter+"%";
-			}
-			totalRecords = jdbcTemplate.queryForObject( qry,pValues,Integer.class);
-			
-		}catch(Exception e){ 
-			e.printStackTrace();
-			throw new Exception(e);
-		}
-		return totalRecords;
-	}
-	@Override
-	public List<Structure> getWorkStatusListForFilter(Structure obj) throws Exception {
-		List<Structure> objsList = null;
-		try {
-			String qry = "SELECT distinct s.work_status_fk FROM structure s " + 
-					"left join structure_contract_responsible_people cp on cp.structure_id_fk = s.structure_id " + 
-					"left join contract c on cp.contract_id_fk = c.contract_id "+
-					"where cp.contract_id_fk is not null and s.status <> 'Inactive' ";
-			int arrSize = 0;
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())){
-				// qry = qry + " and s.work_status_fk = ? ";
-				// arrSize++;
+            String[] vals = obj.getContract_id_fk().split(",");
+            qry += " AND cp.contract_id_fk IN (" + buildInClause(obj.getContract_id_fk()) + ")";
+            arrSize += vals.length;
+        }
 
-				String[] vals = obj.getWork_status_fk().split(",");
-				qry += " and s.work_status_fk IN (" + buildInClause(obj.getWork_status_fk()) + ")";
-				arrSize += vals.length;
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())){
-				qry = qry + " and s.project_id_fk = ? ";
-				arrSize++;
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())){
-				// qry = qry + " and cp.contract_id_fk = ? ";
-				// arrSize++;
+        // Structure Type Filter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_type_fk())) {
 
-				String[] vals = obj.getContract_id_fk().split(",");
-				qry += " and cp.contract_id_fk IN (" + buildInClause(obj.getContract_id_fk()) + ")";
-				arrSize += vals.length;
-			}
-			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code()) &&  (!CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())) && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
-				qry = qry + " and  cp.responsible_people_id_fk = ? ";
-				arrSize++;
-			}	
-			qry = qry + " GROUP BY s.work_status_fk ";
-			Object[] pValues = new Object[arrSize];
-			int i = 0;
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())){
-				// pValues[i++] = obj.getWork_status_fk();
+            String[] vals = obj.getStructure_type_fk().split(",");
+            qry += " AND s.structure_type_fk IN (" + buildInClause(obj.getStructure_type_fk()) + ")";
+            arrSize += vals.length;
+        }
 
-				String[] vals = obj.getWork_status_fk().split(",");
-				for(String v : vals){
-					pValues[i++] = v.trim();
-				}
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())){
-				pValues[i++] = obj.getProject_id_fk();
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())){
-				// pValues[i++] = obj.getContract_id_fk();
+        // User Role Filter
+        if (!StringUtils.isEmpty(obj)
+                && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())
+                && !CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())
+                && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
 
-				String[] vals = obj.getContract_id_fk().split(",");
-				for(String v : vals){
-					pValues[i++] = v.trim();
-				}
-			}
-			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code()) &&  (!CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())) && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
-				pValues[i++] = obj.getUser_id();
-			
-			}	
-		    objsList = jdbcTemplate.query( qry,pValues, new BeanPropertyRowMapper<Structure>(Structure.class));
-		}catch(Exception e){ 
-			throw new Exception(e);
-		}
-		return objsList;
-	}
-	@Override
-	public List<Structure> getContractsListForFilter(Structure obj) throws Exception {
-		List<Structure> objsList = null;
-		try {
-			String qry = "SELECT cp.contract_id_fk ,c.contract_short_name,c.contract_name \r\n" + 
-					"					FROM structure s \r\n" + 
-					"					left join structure_contract_responsible_people cp on cp.structure_id_fk = s.structure_id  \r\n" + 
-					"					left join contract c on cp.contract_id_fk = c.contract_id \r\n" + 
-					"					where cp.contract_id_fk is not null and s.status <> 'Inactive' and contract_name is not null and contract_id not like '%MS%' ";
-			int arrSize = 0;
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())){
-				// qry = qry + " and s.work_status_fk = ? ";
-				// arrSize++;
+            qry += " AND (cp.responsible_people_id_fk = ? "
+                    + "OR cp.structure_id_fk IS NULL) ";
 
-				if(!StringUtils.isEmpty(obj.getWork_status_fk())){
-					String[] vals = obj.getWork_status_fk().split(",");
-					qry += " and s.work_status_fk IN (" + buildInClause(obj.getWork_status_fk()) + ")";
-					arrSize += vals.length;
-				}
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())){
-				qry = qry + " and s.project_id_fk = ? ";
-				arrSize++;
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())){
-				// qry = qry + " and cp.contract_id_fk = ? ";
-				// arrSize++;
+            arrSize++;
+        }
 
-				String[] vals = obj.getContract_id_fk().split(",");
-				qry += " and cp.contract_id_fk IN (" + buildInClause(obj.getContract_id_fk()) + ")";
-				arrSize += vals.length;
-			}
-			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code()) &&  (!CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())) && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
-				qry = qry + " and  cp.responsible_people_id_fk = ? ";
-				arrSize++;
-			}	
-			qry = qry + " GROUP BY cp.contract_id_fk,c.contract_short_name,c.contract_name ";
-			Object[] pValues = new Object[arrSize];
-			int i = 0;
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())){
-				// pValues[i++] = obj.getWork_status_fk();
+        // Search Filter
+        if (!StringUtils.isEmpty(searchParameter)) {
 
-				String[] vals = obj.getWork_status_fk().split(",");
-				for(String v : vals){
-					pValues[i++] = v.trim();
-				}
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())){
-				pValues[i++] = obj.getProject_id_fk();
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())){
-				// pValues[i++] = obj.getContract_id_fk();
+            qry += " AND (COALESCE(cp.contract_id_fk,'') LIKE ? "
+                    + "OR COALESCE(c.contract_short_name,'') LIKE ? "
+                    + "OR COALESCE(s.work_status_fk,'') LIKE ? "
+                    + "OR COALESCE(s.structure_type_fk,'') LIKE ? "
+                    + "OR COALESCE(s.structure,'') LIKE ? "
+                    + "OR COALESCE(s.structure_name,'') LIKE ? "
+                    + "OR COALESCE(s.project_id_fk,'') LIKE ?) ";
 
-				String[] vals = obj.getContract_id_fk().split(",");
-				for(String v : vals){
-					pValues[i++] = v.trim();
-				}
-			}
-			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code()) &&  (!CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())) && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
-				pValues[i++] = obj.getUser_id();
-			
-			}	
-		    objsList = jdbcTemplate.query( qry,pValues, new BeanPropertyRowMapper<Structure>(Structure.class));
-		}catch(Exception e){ 
-			throw new Exception(e);
-		}
-		return objsList;
-	}
+            arrSize += 7;
+        }
+
+        // Pagination
+        if (startIndex >= 0 && offset > 0) {
+
+            qry += " ORDER BY s.structure_id ASC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY ";
+
+            arrSize += 2;
+
+        } else {
+
+            qry += " ORDER BY s.structure_id ASC ";
+        }
+
+        Object[] pValues = new Object[arrSize];
+
+        int i = 0;
+
+        // Work Status Parameters
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())) {
+
+            String[] vals = obj.getWork_status_fk().split(",");
+
+            for (String v : vals) {
+                pValues[i++] = v.trim();
+            }
+        }
+
+        // Contract Parameters
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
+
+            String[] vals = obj.getContract_id_fk().split(",");
+
+            for (String v : vals) {
+                pValues[i++] = v.trim();
+            }
+        }
+
+        // Structure Type Parameters
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_type_fk())) {
+
+            String[] vals = obj.getStructure_type_fk().split(",");
+
+            for (String v : vals) {
+                pValues[i++] = v.trim();
+            }
+        }
+
+        // User Parameter
+        if (!StringUtils.isEmpty(obj)
+                && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())
+                && !CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())
+                && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
+
+            pValues[i++] = obj.getUser_id();
+        }
+
+        // Search Parameters
+        if (!StringUtils.isEmpty(searchParameter)) {
+
+            String search = "%" + searchParameter + "%";
+
+            pValues[i++] = search;
+            pValues[i++] = search;
+            pValues[i++] = search;
+            pValues[i++] = search;
+            pValues[i++] = search;
+            pValues[i++] = search;
+            pValues[i++] = search;
+        }
+
+        // Pagination Parameters
+        if (startIndex >= 0 && offset > 0) {
+
+            pValues[i++] = startIndex;
+            pValues[i++] = offset;
+        }
+
+        objsList = jdbcTemplate.query(
+                qry,
+                pValues,
+                new BeanPropertyRowMapper<Structure>(Structure.class)
+        );
+
+    } catch (Exception e) {
+
+        e.printStackTrace();
+        throw new Exception(e);
+    }
+
+    return objsList;
+}
+
+
+@Override
+public int getTotalRecords(Structure obj, String searchParameter) throws Exception {
+
+    int totalRecords = 0;
+
+    try {
+
+        String qry = "SELECT COUNT(DISTINCT s.structure_id) "
+                + "FROM structure s "
+                + "LEFT JOIN structure_contract_responsible_people cp "
+                + "ON s.structure_id = cp.structure_id_fk "
+                + "LEFT JOIN contract c "
+                + "ON cp.contract_id_fk = c.contract_id "
+                + "WHERE s.structure_id IS NOT NULL "
+                + "AND s.status <> 'Inactive' ";
+
+        int arrSize = 0;
+
+        // Work Status Filter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())) {
+
+            String[] vals = obj.getWork_status_fk().split(",");
+
+            qry += " AND s.work_status_fk IN ("
+                    + buildInClause(obj.getWork_status_fk()) + ")";
+
+            arrSize += vals.length;
+        }
+
+        // Contract Filter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
+
+            String[] vals = obj.getContract_id_fk().split(",");
+
+            qry += " AND cp.contract_id_fk IN ("
+                    + buildInClause(obj.getContract_id_fk()) + ")";
+
+            arrSize += vals.length;
+        }
+
+        // Structure Type Filter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_type_fk())) {
+
+            String[] vals = obj.getStructure_type_fk().split(",");
+
+            qry += " AND s.structure_type_fk IN ("
+                    + buildInClause(obj.getStructure_type_fk()) + ")";
+
+            arrSize += vals.length;
+        }
+
+        // User Role Filter
+        if (!StringUtils.isEmpty(obj)
+                && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())
+                && !CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())
+                && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
+
+            qry += " AND (cp.responsible_people_id_fk = ? "
+                    + "OR cp.structure_id_fk IS NULL) ";
+
+            arrSize++;
+        }
+
+        // Search Filter
+        if (!StringUtils.isEmpty(searchParameter)) {
+
+            qry += " AND (COALESCE(cp.contract_id_fk,'') LIKE ? "
+                    + "OR COALESCE(c.contract_short_name,'') LIKE ? "
+                    + "OR COALESCE(s.work_status_fk,'') LIKE ? "
+                    + "OR COALESCE(s.structure_type_fk,'') LIKE ? "
+                    + "OR COALESCE(s.structure,'') LIKE ? "
+                    + "OR COALESCE(s.structure_name,'') LIKE ? "
+                    + "OR COALESCE(s.project_id_fk,'') LIKE ?) ";
+
+            arrSize += 7;
+        }
+
+        Object[] pValues = new Object[arrSize];
+
+        int i = 0;
+
+        // Work Status Parameters
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())) {
+
+            String[] vals = obj.getWork_status_fk().split(",");
+
+            for (String v : vals) {
+                pValues[i++] = v.trim();
+            }
+        }
+
+        // Contract Parameters
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
+
+            String[] vals = obj.getContract_id_fk().split(",");
+
+            for (String v : vals) {
+                pValues[i++] = v.trim();
+            }
+        }
+
+        // Structure Type Parameters
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getStructure_type_fk())) {
+
+            String[] vals = obj.getStructure_type_fk().split(",");
+
+            for (String v : vals) {
+                pValues[i++] = v.trim();
+            }
+        }
+
+        // User Parameter
+        if (!StringUtils.isEmpty(obj)
+                && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())
+                && !CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())
+                && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
+
+            pValues[i++] = obj.getUser_id();
+        }
+
+        // Search Parameters
+        if (!StringUtils.isEmpty(searchParameter)) {
+
+            String search = "%" + searchParameter + "%";
+
+            pValues[i++] = search;
+            pValues[i++] = search;
+            pValues[i++] = search;
+            pValues[i++] = search;
+            pValues[i++] = search;
+            pValues[i++] = search;
+            pValues[i++] = search;
+        }
+
+        totalRecords = jdbcTemplate.queryForObject(
+                qry,
+                pValues,
+                Integer.class
+        );
+
+    } catch (Exception e) {
+
+        e.printStackTrace();
+        throw new Exception(e);
+    }
+
+    return totalRecords;
+}
+
+
+@Override
+public List<Structure> getWorkStatusListForFilter(Structure obj) throws Exception {
+
+    List<Structure> objsList = null;
+
+    try {
+
+        String qry = "SELECT DISTINCT s.work_status_fk "
+                + "FROM structure s "
+                + "LEFT JOIN structure_contract_responsible_people cp "
+                + "ON cp.structure_id_fk = s.structure_id "
+                + "LEFT JOIN contract c "
+                + "ON cp.contract_id_fk = c.contract_id "
+                + "WHERE s.structure_id IS NOT NULL "
+                + "AND s.status <> 'Inactive' ";
+
+        int arrSize = 0;
+
+        // Work Status Filter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())) {
+
+            String[] vals = obj.getWork_status_fk().split(",");
+
+            qry += " AND s.work_status_fk IN ("
+                    + buildInClause(obj.getWork_status_fk()) + ")";
+
+            arrSize += vals.length;
+        }
+
+        // Project Filter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
+
+            qry += " AND s.project_id_fk = ? ";
+
+            arrSize++;
+        }
+
+        // Contract Filter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
+
+            String[] vals = obj.getContract_id_fk().split(",");
+
+            qry += " AND cp.contract_id_fk IN ("
+                    + buildInClause(obj.getContract_id_fk()) + ")";
+
+            arrSize += vals.length;
+        }
+
+        // User Role Filter
+        if (!StringUtils.isEmpty(obj)
+                && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())
+                && !CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())
+                && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
+
+            qry += " AND (cp.responsible_people_id_fk = ? "
+                    + "OR cp.structure_id_fk IS NULL) ";
+
+            arrSize++;
+        }
+
+        qry += " GROUP BY s.work_status_fk ORDER BY s.work_status_fk ";
+
+        Object[] pValues = new Object[arrSize];
+
+        int i = 0;
+
+        // Work Status Parameters
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())) {
+
+            String[] vals = obj.getWork_status_fk().split(",");
+
+            for (String v : vals) {
+                pValues[i++] = v.trim();
+            }
+        }
+
+        // Project Parameter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
+
+            pValues[i++] = obj.getProject_id_fk();
+        }
+
+        // Contract Parameters
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
+
+            String[] vals = obj.getContract_id_fk().split(",");
+
+            for (String v : vals) {
+                pValues[i++] = v.trim();
+            }
+        }
+
+        // User Parameter
+        if (!StringUtils.isEmpty(obj)
+                && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())
+                && !CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())
+                && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
+
+            pValues[i++] = obj.getUser_id();
+        }
+
+        objsList = jdbcTemplate.query(
+                qry,
+                pValues,
+                new BeanPropertyRowMapper<Structure>(Structure.class)
+        );
+
+    } catch (Exception e) {
+
+        e.printStackTrace();
+        throw new Exception(e);
+    }
+
+    return objsList;
+}
+
+
+@Override
+public List<Structure> getContractsListForFilter(Structure obj) throws Exception {
+
+    List<Structure> objsList = null;
+
+    try {
+
+        String qry = "SELECT DISTINCT cp.contract_id_fk, "
+                + "c.contract_short_name, c.contract_name "
+                + "FROM structure s "
+                + "LEFT JOIN structure_contract_responsible_people cp "
+                + "ON cp.structure_id_fk = s.structure_id "
+                + "LEFT JOIN contract c "
+                + "ON cp.contract_id_fk = c.contract_id "
+                + "WHERE s.status <> 'Inactive' "
+                + "AND cp.contract_id_fk IS NOT NULL "
+                + "AND c.contract_name IS NOT NULL "
+                + "AND c.contract_id NOT LIKE '%MS%' ";
+
+        int arrSize = 0;
+
+        // Work Status Filter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())) {
+
+            String[] vals = obj.getWork_status_fk().split(",");
+
+            qry += " AND s.work_status_fk IN ("
+                    + buildInClause(obj.getWork_status_fk()) + ")";
+
+            arrSize += vals.length;
+        }
+
+        // Project Filter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
+
+            qry += " AND s.project_id_fk = ? ";
+
+            arrSize++;
+        }
+
+        // Contract Filter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
+
+            String[] vals = obj.getContract_id_fk().split(",");
+
+            qry += " AND cp.contract_id_fk IN ("
+                    + buildInClause(obj.getContract_id_fk()) + ")";
+
+            arrSize += vals.length;
+        }
+
+        // User Role Filter
+        if (!StringUtils.isEmpty(obj)
+                && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())
+                && !CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())
+                && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
+
+            qry += " AND (cp.responsible_people_id_fk = ? "
+                    + "OR cp.structure_id_fk IS NULL) ";
+
+            arrSize++;
+        }
+
+        qry += " ORDER BY c.contract_short_name, c.contract_name ";
+
+        Object[] pValues = new Object[arrSize];
+
+        int i = 0;
+
+        // Work Status Parameters
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())) {
+
+            String[] vals = obj.getWork_status_fk().split(",");
+
+            for (String v : vals) {
+                pValues[i++] = v.trim();
+            }
+        }
+
+        // Project Parameter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
+
+            pValues[i++] = obj.getProject_id_fk();
+        }
+
+        // Contract Parameters
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
+
+            String[] vals = obj.getContract_id_fk().split(",");
+
+            for (String v : vals) {
+                pValues[i++] = v.trim();
+            }
+        }
+
+        // User Parameter
+        if (!StringUtils.isEmpty(obj)
+                && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())
+                && !CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())
+                && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
+
+            pValues[i++] = obj.getUser_id();
+        }
+
+        objsList = jdbcTemplate.query(
+                qry,
+                pValues,
+                new BeanPropertyRowMapper<Structure>(Structure.class)
+        );
+
+    } catch (Exception e) {
+
+        e.printStackTrace();
+        throw new Exception(e);
+    }
+
+    return objsList;
+}
+
 	
-	@Override
-	public List<Structure> getStructureTypeListForFilter(Structure obj) throws Exception {
-		List<Structure> objsList = null;
-		try {
-			String qry = "SELECT s.structure_type_fk as structure_type "
-					+ "FROM structure s " + 
-					"left join structure_contract_responsible_people cp on cp.structure_id_fk = s.structure_id " + 
-					"left join contract c on cp.contract_id_fk = c.contract_id "+
-					"where cp.contract_id_fk is not null and s.status <> 'Inactive' ";
-			int arrSize = 0;
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())){
-				// qry = qry + " and s.work_status_fk = ? ";
-				// arrSize++;
 
-				String[] vals = obj.getWork_status_fk().split(",");
-				qry += " and s.work_status_fk IN (" + buildInClause(obj.getWork_status_fk()) + ")";
-				arrSize += vals.length;
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())){
-				qry = qry + " and s.project_id_fk = ? ";
-				arrSize++;
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())){
-				// qry = qry + " and cp.contract_id_fk = ? ";
-				// arrSize++;
+@Override
+public List<Structure> getStructureTypeListForFilter(Structure obj) throws Exception {
 
-				String[] vals = obj.getContract_id_fk().split(",");
-				qry += " and cp.contract_id_fk IN (" + buildInClause(obj.getContract_id_fk()) + ")";
-				arrSize += vals.length;
-			}
-			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code()) &&  (!CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())) && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
-				qry = qry + " and  cp.responsible_people_id_fk = ? ";
-				arrSize++;
-			}	
-			qry = qry + " GROUP BY s.structure_type_fk ";
-			Object[] pValues = new Object[arrSize];
-			int i = 0;
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())){
-				// pValues[i++] = obj.getWork_status_fk();
+    List<Structure> objsList = null;
 
-				String[] vals = obj.getWork_status_fk().split(",");
-				for(String v : vals){
-					pValues[i++] = v.trim();
-				}
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())){
-				pValues[i++] = obj.getProject_id_fk();
-			}
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())){
-				// pValues[i++] = obj.getContract_id_fk();
+    try {
 
-				String[] vals = obj.getContract_id_fk().split(",");
-				for(String v : vals){
-					pValues[i++] = v.trim();
-				}
-			}
-			if(!StringUtils.isEmpty(obj) &&  !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code()) &&  (!CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())) && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
-				pValues[i++] = obj.getUser_id();
-			
-			}	
-		    objsList = jdbcTemplate.query( qry,pValues, new BeanPropertyRowMapper<Structure>(Structure.class));
-		}catch(Exception e){ 
-			throw new Exception(e);
-		}
-		return objsList;
-	}
+        String qry = "SELECT DISTINCT s.structure_type_fk AS structure_type "
+                + "FROM structure s "
+                + "LEFT JOIN structure_contract_responsible_people cp "
+                + "ON cp.structure_id_fk = s.structure_id "
+                + "LEFT JOIN contract c "
+                + "ON cp.contract_id_fk = c.contract_id "
+                + "WHERE s.structure_id IS NOT NULL "
+                + "AND s.status <> 'Inactive' ";
+
+        int arrSize = 0;
+
+        // Work Status Filter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())) {
+
+            String[] vals = obj.getWork_status_fk().split(",");
+
+            qry += " AND s.work_status_fk IN ("
+                    + buildInClause(obj.getWork_status_fk()) + ")";
+
+            arrSize += vals.length;
+        }
+
+        // Project Filter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
+
+            qry += " AND s.project_id_fk = ? ";
+
+            arrSize++;
+        }
+
+        // Contract Filter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
+
+            String[] vals = obj.getContract_id_fk().split(",");
+
+            qry += " AND cp.contract_id_fk IN ("
+                    + buildInClause(obj.getContract_id_fk()) + ")";
+
+            arrSize += vals.length;
+        }
+
+        // User Role Filter
+        if (!StringUtils.isEmpty(obj)
+                && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())
+                && !CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())
+                && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
+
+            qry += " AND (cp.responsible_people_id_fk = ? "
+                    + "OR cp.structure_id_fk IS NULL) ";
+
+            arrSize++;
+        }
+
+        qry += " GROUP BY s.structure_type_fk "
+                + "ORDER BY s.structure_type_fk ";
+
+        Object[] pValues = new Object[arrSize];
+
+        int i = 0;
+
+        // Work Status Parameters
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getWork_status_fk())) {
+
+            String[] vals = obj.getWork_status_fk().split(",");
+
+            for (String v : vals) {
+                pValues[i++] = v.trim();
+            }
+        }
+
+        // Project Parameter
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id_fk())) {
+
+            pValues[i++] = obj.getProject_id_fk();
+        }
+
+        // Contract Parameters
+        if (!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
+
+            String[] vals = obj.getContract_id_fk().split(",");
+
+            for (String v : vals) {
+                pValues[i++] = v.trim();
+            }
+        }
+
+        // User Parameter
+        if (!StringUtils.isEmpty(obj)
+                && !CommonConstants.ROLE_CODE_IT_ADMIN.equals(obj.getUser_role_code())
+                && !CommonConstants.USER_TYPE_HOD.equals(obj.getUser_type_fk())
+                && !CommonConstants.USER_TYPE_DYHOD.equals(obj.getUser_type_fk())) {
+
+            pValues[i++] = obj.getUser_id();
+        }
+
+        objsList = jdbcTemplate.query(
+                qry,
+                pValues,
+                new BeanPropertyRowMapper<Structure>(Structure.class)
+        );
+
+    } catch (Exception e) {
+
+        e.printStackTrace();
+        throw new Exception(e);
+    }
+
+    return objsList;
+}
+
 
 	@Override
 	public List<Structure> getStructureDetailsLocations(Structure obj) throws Exception {

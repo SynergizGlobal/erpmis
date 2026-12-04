@@ -1,5 +1,6 @@
 package com.er.erbackend.repo;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.sql.DataSource;
@@ -170,105 +171,156 @@ public class ActivitiesExportReportDaoImpl implements ActivitiesExportReportDao{
 
 	@Override
 	public StripChart generateActivitiesExportReport(StripChart obj) throws Exception {
-		List<StripChart> objsList = null;
-		try {
-			String qry =
-				    "SELECT " +
-				    "a.p6_activity_id AS activity_id, " +
-				    "TO_CHAR(a.baseline_start,'DD-MM-YYYY') AS baseline_start, " +
-				    "TO_CHAR(a.baseline_finish,'DD-MM-YYYY') AS baseline_finish, " +
-				    "TO_CHAR(a.start,'DD-MM-YYYY') AS start, " +
-				    "TO_CHAR(a.finish,'DD-MM-YYYY') AS finish, " +
-				    "a.contract_id_fk, " +
-				    "c.contract_short_name, " +
-				    "a.from_structure_id, " +
-				    "a.to_structure_id, " +
-				    "s11.structure_type_fk, " +
-				    "a.section, " +
-				    "a.line, " +
-				    "s11.structure, " +
-				    "a.component, " +
-				    "a.component_id, " +
-				    "a.order_x, " +
-				    "a.order_y, " +
-				    "a.p6_activity_name AS activity_name, " +
-				    "TO_CHAR(a.baseline_start,'DD-MM-YYYY') AS planned_start, " +
-				    "TO_CHAR(a.baseline_finish,'DD-MM-YYYY') AS planned_finish, " +
-				    "CASE " +
-				    "   WHEN COALESCE(a.completed,0)=0 THEN '' " +
-				    "   ELSE ( " +
-				    "       SELECT TO_CHAR(MIN(progress_date),'DD-MM-YYYY') " +
-				    "       FROM p6_activity_progress " +
-				    "       WHERE p6_activity_id_fk = a.p6_activity_id " +
-				    "   ) " +
-				    "END AS actual_start, " +
-				    "CASE " +
-				    "   WHEN COALESCE(a.completed,0) >= COALESCE(a.scope,0) THEN ( " +
-				    "       SELECT TO_CHAR(MAX(progress_date),'DD-MM-YYYY') " +
-				    "       FROM p6_activity_progress " +
-				    "       WHERE p6_activity_id_fk = a.p6_activity_id " +
-				    "   ) " +
-				    "   ELSE '' " +
-				    "END AS actual_finish, " +
-				    "a.unit, " +
-				    "a.scope, " +
-				    "a.completed, " +
-				    "CAST(a.weightage AS DECIMAL(10,2)) AS weightage, " +
-				    "a.component_details, " +
-				    "a.remarks, " +
-				    "a.created_date, " +
-				    "a.created_by_user_id_fk, " +
-				    "a.modified_date, " +
-				    "a.modified_by_user_id_fk, " +
-				    "a.task_code AS p6_task_code " +
-				    "FROM p6_activities a " +
-				    "LEFT JOIN structure s11 ON s11.structure_id = a.structure_id_fk " +
-				    "LEFT JOIN contract c ON a.contract_id_fk = c.contract_id " +
-				    "LEFT JOIN project p ON c.project_id_fk = p.project_id " +
-				    "WHERE a.p6_activity_id IS NOT NULL " ;
-			
-			
-			
-			int arrSize = 0;
-			
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
-				qry = qry + " and a.contract_id_fk = ?";
-				arrSize++;
-			}
-		if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id())) {
-				qry = qry + " and c.project_id_fk = ?";
-				arrSize++;
-			}
-			
-		qry = qry + " ORDER BY COALESCE(a.task_code,''), a.task_code ASC, a.p6_activity_id";
-		Object[] pValues = new Object[arrSize];
-			int i = 0;
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getContract_id_fk())) {
-				pValues[i++] = obj.getContract_id_fk();
-			}	
-			if(!StringUtils.isEmpty(obj) && !StringUtils.isEmpty(obj.getProject_id())) {
-				pValues[i++] = obj.getProject_id();
-			}
-			objsList = jdbcTemplate.query( qry,pValues, new BeanPropertyRowMapper<StripChart>(StripChart.class));
-			obj.setReport1List(objsList);
-		
 
-				System.out.println("=================================");
-				System.out.println("Contract Id : " + obj.getContract_id_fk());
-				System.out.println("Project Id  : " + obj.getProject_id());
-				System.out.println("Rows Found  : " + objsList.size());
+	    List<StripChart> objsList = null;
 
-				if (!objsList.isEmpty()) {
-				    System.out.println("First Activity Id : " + objsList.get(0).getActivity_id());
-				}
-				System.out.println("=================================");
+	    try {
 
-				obj.setReport1List(objsList);
-			
-		}catch(Exception e){ 
-			throw new Exception(e);
-		}
-		return obj;
+	        String qry =
+	                "SELECT " +
+	                "a.p6_activity_id AS activity_id, " +
+	                "TO_CHAR(a.baseline_start, 'DD-MM-YYYY') AS baseline_start, " +
+	                "TO_CHAR(a.baseline_finish, 'DD-MM-YYYY') AS baseline_finish, " +
+	                "TO_CHAR(a.start, 'DD-MM-YYYY') AS start, " +
+	                "TO_CHAR(a.finish, 'DD-MM-YYYY') AS finish, " +
+
+	                "a.contract_id_fk, " +
+	                "c.contract_short_name, " +
+	                "c.project_id_fk AS project_id, " +
+	                "p.project_name AS project_name, " +
+
+	                "a.from_structure_id, " +
+	                "a.to_structure_id, " +
+	                "s11.structure_type_fk, " +
+	                "a.section, " +
+	                "a.line, " +
+	                "s11.structure, " +
+	                "a.component, " +
+	                "a.component_id, " +
+	                "a.order_x, " +
+	                "a.order_y, " +
+	                "a.p6_activity_name AS activity_name, " +
+
+	                "TO_CHAR(a.baseline_start, 'DD-MM-YYYY') AS planned_start, " +
+	                "TO_CHAR(a.baseline_finish, 'DD-MM-YYYY') AS planned_finish, " +
+
+	                "CASE " +
+	                "   WHEN COALESCE(a.completed, 0) = 0 THEN '' " +
+	                "   ELSE ( " +
+	                "       SELECT TO_CHAR(MIN(ap.progress_date), 'DD-MM-YYYY') " +
+	                "       FROM p6_activity_progress ap " +
+	                "       WHERE ap.p6_activity_id_fk = a.p6_activity_id " +
+	                "   ) " +
+	                "END AS actual_start, " +
+
+	                "CASE " +
+	                "   WHEN COALESCE(a.completed, 0) >= COALESCE(a.scope, 0) " +
+	                "   THEN ( " +
+	                "       SELECT TO_CHAR(MAX(ap.progress_date), 'DD-MM-YYYY') " +
+	                "       FROM p6_activity_progress ap " +
+	                "       WHERE ap.p6_activity_id_fk = a.p6_activity_id " +
+	                "   ) " +
+	                "   ELSE '' " +
+	                "END AS actual_finish, " +
+
+	                "a.unit, " +
+	                "a.scope, " +
+	                "a.completed, " +
+	                "CAST(a.weightage AS DECIMAL(10,2)) AS weightage, " +
+	                "a.component_details, " +
+	                "a.remarks, " +
+	                "a.created_date, " +
+	                "a.created_by_user_id_fk, " +
+	                "a.modified_date, " +
+	                "a.modified_by_user_id_fk, " +
+	                "a.task_code AS p6_task_code " +
+
+	                "FROM p6_activities a " +
+
+	                "LEFT JOIN structure s11 " +
+	                "ON s11.structure_id = a.structure_id_fk " +
+
+	                "LEFT JOIN contract c " +
+	                "ON a.contract_id_fk = c.contract_id " +
+
+	                "LEFT JOIN project p " +
+	                "ON c.project_id_fk = p.project_id " +
+
+	                "WHERE a.p6_activity_id IS NOT NULL ";
+
+	        // Build optional filters
+	        List<Object> params = new ArrayList<>();
+
+	        if (obj != null && !StringUtils.isEmpty(obj.getContract_id_fk())) {
+
+	            qry += " AND a.contract_id_fk = ? ";
+
+	            params.add(obj.getContract_id_fk());
+	        }
+
+	        if (obj != null && !StringUtils.isEmpty(obj.getProject_id())) {
+
+	            qry += " AND c.project_id_fk = ? ";
+
+	            params.add(obj.getProject_id());
+	        }
+
+	        // Order activities
+	        qry +=
+	                " ORDER BY " +
+	                "COALESCE(a.task_code, ''), " +
+	                "a.task_code ASC, " +
+	                "a.p6_activity_id";
+
+	        // Execute query
+	        objsList = jdbcTemplate.query(
+	                qry,
+	                params.toArray(),
+	                new BeanPropertyRowMapper<>(StripChart.class)
+	        );
+
+	        // Set report results
+	        if (obj == null) {
+	            obj = new StripChart();
+	        }
+
+	        obj.setReport1List(objsList);
+
+	        // Debug logs
+	        System.out.println("=================================");
+	        System.out.println("Contract Id : " + obj.getContract_id_fk());
+	        System.out.println("Project Id  : " + obj.getProject_id());
+	        System.out.println("Rows Found  : " + objsList.size());
+
+	        if (!objsList.isEmpty()) {
+
+	            System.out.println(
+	                    "First Activity Id : " +
+	                    objsList.get(0).getActivity_id()
+	            );
+
+	            System.out.println(
+	                    "First Project Name : " +
+	                    objsList.get(0).getProject_name()
+	            );
+
+	            System.out.println(
+	                    "First Contract Name : " +
+	                    objsList.get(0).getContract_short_name()
+	            );
+	        }
+
+	        System.out.println("=================================");
+
+	    } catch (Exception e) {
+
+	        throw new Exception(
+	                "Error generating activities export report: " + e.getMessage(),
+	                e
+	        );
+	    }
+
+	    return obj;
 	}
 
 //	@Override

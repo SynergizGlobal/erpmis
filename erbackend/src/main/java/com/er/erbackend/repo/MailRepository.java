@@ -81,7 +81,29 @@ public interface MailRepository  extends JpaRepository<Mail, Long> {
 
 				List<String> findByReferenceIdStartingWith(String prefix);
 
-				long countByContractShortName(String contractShortName);	
+				long countByContractShortName(String contractShortName);
+
+				List<Mail> findByParentMailIdOrderByCreatedAtDesc(Long parentMailId);
+
 				
+				List<Mail> findBySenderIdAndStatusAndDraftTrueAndDeletedFalseOrderByCreatedAtDesc(String userId,
+						MailStatus draft);
+
+
+
+				@Query(value = """
+					    SELECT COALESCE(
+					        MAX(CAST(SPLIT_PART(reference_id, '/', 4) AS BIGINT)),
+					        0
+					    )
+					    FROM dbo.mail
+					    WHERE contract_short_name = :contractShortName
+					      AND reference_id IS NOT NULL
+					      AND SPLIT_PART(reference_id, '/', 4) ~ '^[0-9]+$'
+					    """, nativeQuery = true)
+					Long findMaxReferenceNumberByContractShortName(
+					        @Param("contractShortName") String contractShortName);
+
+				List<Mail> findByThreadIdOrderBySentAtAsc(Long rootId);				
 
 }
