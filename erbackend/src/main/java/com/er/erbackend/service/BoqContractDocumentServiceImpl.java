@@ -248,6 +248,10 @@ public class BoqContractDocumentServiceImpl implements BoqContractDocumentServic
 		if (documentType != null) {
 			dto.setDocumentTypeName(documentType.getTypeName());
 		}
+		
+		dto.setViewUrl("/api/boq-contract-documents/" + document.getId() + "/view");
+	    dto.setDownloadUrl("/api/boq-contract-documents/" + document.getId() + "/download");
+
 
 		return dto;
 	}

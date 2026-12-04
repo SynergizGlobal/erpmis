@@ -33,6 +33,10 @@ public class BoqContractDocumentResponseDTO {
 
 	private String createdBy;
 
+	private String viewUrl;
+
+	private String downloadUrl;
+
 	public Long getId() {
 		return id;
 	}
@@ -135,6 +139,22 @@ public class BoqContractDocumentResponseDTO {
 
 	public void setExtractionStatus(String extractionStatus) {
 		extractionStatus = extractionStatus;
+	}
+
+	public String getViewUrl() {
+		return viewUrl;
+	}
+
+	public void setViewUrl(String viewUrl) {
+		this.viewUrl = viewUrl;
+	}
+
+	public String getDownloadUrl() {
+		return downloadUrl;
+	}
+
+	public void setDownloadUrl(String downloadUrl) {
+		this.downloadUrl = downloadUrl;
 	}
 
 }

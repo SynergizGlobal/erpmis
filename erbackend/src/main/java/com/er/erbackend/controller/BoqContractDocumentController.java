@@ -132,4 +132,28 @@ public class BoqContractDocumentController {
 			return ResponseEntity.internalServerError().build();
 		}
 	}
+	
+	// Download actual uploaded BOQ document
+	@GetMapping("/{id}/download")
+	public ResponseEntity<Resource> downloadDocument(@PathVariable Long id) {
+	    try {
+
+	        BoqContractDocumentResponseDTO document =
+	                boqContractDocumentService.getDocumentById(id);
+
+	        Resource resource =
+	                boqContractDocumentService.viewDocument(id);
+
+	        return ResponseEntity.ok()
+	                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+	                .header(
+	                        HttpHeaders.CONTENT_DISPOSITION,
+	                        "attachment; filename=\"" + document.getFileName() + "\""
+	                )
+	                .body(resource);
+
+	    } catch (Exception e) {
+	        return ResponseEntity.internalServerError().build();
+	    }
+	}
 }

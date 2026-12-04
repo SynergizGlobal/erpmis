@@ -149,7 +149,7 @@ const ExpandedDocumentsRow = ({ contract, onView }) => (
                   <Eye size={16} aria-hidden="true" />
                   View
                 </button>
-                <button
+                {/* <button
                   type="button"
                   className={styles.fileAction}
                   disabled
@@ -158,7 +158,44 @@ const ExpandedDocumentsRow = ({ contract, onView }) => (
                 >
                   <Download size={16} aria-hidden="true" />
                   Download
-                </button>
+                </button> */}
+
+                <button
+  type="button"
+  className={styles.fileAction}
+  onClick={async () => {
+    try {
+      const blob = await getFileApi(document.downloadUrl);
+
+      // Verify that the API returned a PDF/file
+      if (!(blob instanceof Blob) || blob.size === 0) {
+        throw new Error("Empty or invalid file response");
+      }
+
+      const fileURL = window.URL.createObjectURL(blob);
+
+      const link = window.document.createElement("a");
+      link.href = fileURL;
+      link.download = document.fileName.toLowerCase().endsWith(".pdf")
+        ? document.fileName
+        : `${document.fileName}.pdf`;
+
+      window.document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      setTimeout(() => window.URL.revokeObjectURL(fileURL), 1000);
+    } catch (error) {
+      console.error("Download error:", error);
+      alert("Unable to download PDF.");
+    }
+  }}
+  title={`Download ${document.fileName}`}
+  aria-label={`Download ${document.fileName}`}
+>
+  <Download size={16} aria-hidden="true" />
+  Download
+</button>
               </div>
             </div>
           ))}
@@ -203,18 +240,20 @@ const UploadBOQ = () => {
   }, []);
 
   const boqRecords = boqData.map((record) => ({
-    id: `${record.projectId}-${record.contractId}`,
-    projectName: record.projectId,
-    contractName: record.contractId,
-    documents: record.documents.map((document) => ({
-      id: document.id,
-      fileType: document.documentTypeName,
-      fileName: document.fileName,
-      fileId: document.fileId,
-      contentType: document.contentType,
-      uploadStatus: document.uploadStatus,
-    })),
-  }));
+  id: `${record.projectId}-${record.contractId}`,
+  projectName: record.projectId,
+  contractName: record.contractId,
+  documents: record.documents.map((document) => ({
+    id: document.id,
+    fileType: document.documentTypeName,
+    fileName: document.fileName,
+    fileId: document.fileId,
+    contentType: document.contentType,
+    uploadStatus: document.uploadStatus,
+    viewUrl: document.viewUrl,
+    downloadUrl: document.downloadUrl,
+  })),
+}));
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
   const filteredRecords = normalizedSearch
