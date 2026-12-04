@@ -8,22 +8,30 @@ import Select from "react-select";
 import styles from "./AddNewContractDocMain.module.css";
 import { useEffect, useState } from "react";
 import { getApi, postMultipartApi } from "../../../../api/apiService";
+import api from "../../../../api/axiosInstance";
+import { API_BASE_URL } from "../../../../config";
 
+// ─────────────────────────────────────────────────────────────
+// Config
+// ─────────────────────────────────────────────────────────────
 
+// TODO: set to the @RequestMapping of your Quality Inspection controller
+const QI_BASE = `${API_BASE_URL}/material-receipt`;
 
+// ProjectDropdownDTO: { projectIdFk, projectName }
+const mapProject = (p) => ({
+  value: String(p.projectIdFk),
+  label: p.projectName,
+});
 
+// ContractDTO: { id, name }
+const mapContract = (c) => ({
+  value: String(c.id),
+  label: c.name,
+});
 
-const PROJECT_OPTIONS = [
-  { value: "northeast", label: "North East" },
-  { value: "east", label: "East" },
-  { value: "southeast", label: "South East" },
-];
-
-const CONTRACT_OPTIONS = [
-  { value: "wwecontract", label: "WWE Contract" },
-  { value: "tumpacontract", label: "Tumpa Contract" },
-  { value: "milescontract", label: "Miles Contract" },
-];
+// Handles both a raw list and ApiResponseDTO { success, data, message }
+const unwrap = (res) => (Array.isArray(res) ? res : res?.data ?? []);
 
 const EMPTY_DOCUMENT = {
   contract_file_types: "",
@@ -31,16 +39,14 @@ const EMPTY_DOCUMENT = {
   contractDocumentFiles: null,
 };
 
-const contractDocumentSchema = z.object({
-  project: z
-    .string()
-    .trim()
-    .min(1, { message: "Project is required" }),
+// ─────────────────────────────────────────────────────────────
+// Validation schema
+// ─────────────────────────────────────────────────────────────
 
-  contract: z
-    .string()
-    .trim()
-    .min(1, { message: "Contract is required" }),
+const contractDocumentSchema = z.object({
+  project: z.string().trim().min(1, { message: "Project is required" }),
+
+  contract: z.string().trim().min(1, { message: "Contract is required" }),
 
   documentsTable: z
     .array(
@@ -57,18 +63,19 @@ const contractDocumentSchema = z.object({
 
         contractDocumentFiles: z
           .any()
-          .refine(
-            (files) => Boolean(files?.length && files[0]),
-            { message: "Document file is required" }
-          ),
+          .refine((files) => Boolean(files?.length && files[0]), {
+            message: "Document file is required",
+          }),
       })
     )
-    .min(1, {
-      message: "At least one document must be uploaded",
-    }),
+    .min(1, { message: "At least one document must be uploaded" }),
 });
 
-const noop = () => { };
+const noop = () => {};
+
+// ─────────────────────────────────────────────────────────────
+// Reusable react-select bound to RHF
+// ─────────────────────────────────────────────────────────────
 
 const FormSelect = ({
   control,
@@ -77,6 +84,8 @@ const FormSelect = ({
   options,
   placeholder,
   showErrorMessage = true,
+  isDisabled = false,
+  isLoading = false,
 }) => (
   <>
     <Controller
@@ -93,9 +102,9 @@ const FormSelect = ({
           placeholder={placeholder}
           isSearchable
           isClearable
-          value={
-            options.find((option) => option.value === field.value) || null
-          }
+          isDisabled={isDisabled}
+          isLoading={isLoading}
+          value={options.find((option) => option.value === field.value) || null}
           onBlur={field.onBlur}
           onChange={(option) => field.onChange(option?.value || "")}
           aria-invalid={Boolean(error)}
@@ -110,6 +119,10 @@ const FormSelect = ({
     )}
   </>
 );
+
+// ─────────────────────────────────────────────────────────────
+// One document row
+// ─────────────────────────────────────────────────────────────
 
 const DocumentRow = ({
   control,
@@ -160,17 +173,12 @@ const DocumentRow = ({
           <input
             id={`contract-document-file-${index}`}
             type="file"
-            {...register(
-              `documentsTable.${index}.contractDocumentFiles`
-            )}
+            {...register(`documentsTable.${index}.contractDocumentFiles`)}
             className={styles.fileUploadInput}
             aria-invalid={Boolean(rowErrors?.contractDocumentFiles)}
-
           />
           {selectedFileName && (
-            <p className={styles.selectedFile}>
-              Selected: {selectedFileName}
-            </p>
+            <p className={styles.selectedFile}>Selected: {selectedFileName}</p>
           )}
         </div>
       </td>
@@ -188,112 +196,26 @@ const DocumentRow = ({
   );
 };
 
+// ─────────────────────────────────────────────────────────────
+// Main form
+// ─────────────────────────────────────────────────────────────
+
 const AddNewContractDocMain = ({ createdBy, onSubmit = noop }) => {
-
-  const uploadDocuments = async (formData) => {
-    try {
-
-      const payload = {
-        projectId: formData.project,
-        contractId: formData.contract,
-        createdBy: createdBy,
-        documents: [],
-      };
-
-      const multipartData = new FormData();
-
-      // Prepare document metadata and attach files
-      formData.documentsTable.forEach((document, index) => {
-
-        const file = document.contractDocumentFiles?.[0];
-
-        const filePartName = `file${index}`;
-
-        payload.documents.push({
-          documentTypeId: Number(document.contract_file_types),
-          fileName: document.contractDocumentNames.trim(),
-          filePartName: filePartName,
-        });
-
-        multipartData.append(filePartName, file);
-
-      });
-
-      // Append JSON metadata
-      multipartData.append(
-        "metadata",
-        new Blob(
-          [JSON.stringify(payload)],
-          { type: "application/json" }
-        )
-      );
-
-      // Call Spring Boot API
-      const response = await postMultipartApi(
-        "/api/boq-contract-documents/upload",
-        multipartData
-      );
-
-      console.log("Upload response:", response);
-
-      alert("Documents uploaded successfully!");
-
-      // Reset form after successful upload
-      reset({
-        project: "",
-        contract: "",
-        documentsTable: [],
-      });
-
-      // Optional parent callback
-      onSubmit(response);
-
-    } catch (error) {
-
-      console.error("Document upload error:", error);
-
-      const errorMessage =
-        error.response?.data ||
-        error.message ||
-        "Something went wrong while uploading documents";
-
-      alert(
-        typeof errorMessage === "string"
-          ? errorMessage
-          : "Document upload failed"
-      );
-    }
-  };
-
-  // Declare state here
+  // ── Dropdown state ──
+  const [projectOptions, setProjectOptions] = useState([]);
+  const [contractOptions, setContractOptions] = useState([]);
   const [fileTypeOptions, setFileTypeOptions] = useState([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
+  const [contractsLoading, setContractsLoading] = useState(false);
 
-  // API call here
-  useEffect(() => {
-    const fetchDocumentTypes = async () => {
-      try {
-        const data = await getApi("/api/boq/document-types");
-
-        setFileTypeOptions(
-          data.map((item) => ({
-            label: item.typeName,
-            value: String(item.id),
-          }))
-        );
-
-      } catch (error) {
-        console.error("Error fetching document types:", error);
-      }
-    };
-
-    fetchDocumentTypes();
-  }, []);
+  // ── Form ──
   const {
     control,
     formState: { errors, isSubmitting },
     handleSubmit,
     register,
     reset,
+    setValue,
   } = useForm({
     resolver: zodResolver(contractDocumentSchema),
     defaultValues: {
@@ -309,14 +231,146 @@ const AddNewContractDocMain = ({ createdBy, onSubmit = noop }) => {
     remove: removeDocument,
   } = useFieldArray({
     control,
-    name: "documentsTable"
+    name: "documentsTable",
   });
+
+  const selectedProject = useWatch({ control, name: "project" });
+
+  // ── Load projects + document types once ──
+  useEffect(() => {
+    const fetchProjects = async () => {
+      setProjectsLoading(true);
+      try {
+        const res = await api.get(`${QI_BASE}/dropdown-projects`, {
+          withCredentials: true,
+        });
+        setProjectOptions(unwrap(res.data).map(mapProject));
+      } catch (error) {
+        console.error("Error fetching projects:", error);
+      } finally {
+        setProjectsLoading(false);
+      }
+    };
+
+    const fetchDocumentTypes = async () => {
+      try {
+        const res = await getApi("/api/boq/document-types");
+        setFileTypeOptions(
+          unwrap(res).map((item) => ({
+            label: item.typeName,
+            value: String(item.id),
+          }))
+        );
+      } catch (error) {
+        console.error("Error fetching document types:", error);
+      }
+    };
+
+    fetchProjects();
+    fetchDocumentTypes();
+  }, []);
+
+  // ── Load contracts whenever project changes ──
+  useEffect(() => {
+    setValue("contract", "");
+    setContractOptions([]);
+
+    if (!selectedProject) return;
+
+    let cancelled = false;
+
+    const fetchContracts = async () => {
+      setContractsLoading(true);
+      try {
+        const res = await api.get(`${QI_BASE}/dropdown-contracts`, {
+          params: { projectIdFk: selectedProject },
+          withCredentials: true,
+        });
+        if (!cancelled) {
+          setContractOptions(unwrap(res.data).map(mapContract));
+        }
+      } catch (error) {
+        if (!cancelled) console.error("Error fetching contracts:", error);
+      } finally {
+        if (!cancelled) setContractsLoading(false);
+      }
+    };
+
+    fetchContracts();
+
+    // Ignore late responses if the project changes again
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedProject, setValue]);
+
+  // ── Submit ──
+  const uploadDocuments = async (formData) => {
+    try {
+      const payload = {
+        projectId: formData.project,
+        contractId: formData.contract,
+        createdBy: createdBy,
+        documents: [],
+      };
+
+      const multipartData = new FormData();
+
+      // Prepare document metadata and attach files
+      formData.documentsTable.forEach((document, index) => {
+        const file = document.contractDocumentFiles?.[0];
+        const filePartName = `file${index}`;
+
+        payload.documents.push({
+          documentTypeId: Number(document.contract_file_types),
+          fileName: document.contractDocumentNames.trim(),
+          filePartName: filePartName,
+        });
+
+        multipartData.append(filePartName, file);
+      });
+
+      // Append JSON metadata
+      multipartData.append(
+        "metadata",
+        new Blob([JSON.stringify(payload)], { type: "application/json" })
+      );
+
+      const response = await postMultipartApi(
+        "/api/boq-contract-documents/upload",
+        multipartData
+      );
+
+      console.log("Upload response:", response);
+      alert("Documents uploaded successfully!");
+
+      // Contracts are cleared automatically by the project effect
+      reset({
+        project: "",
+        contract: "",
+        documentsTable: [],
+      });
+
+      onSubmit(response);
+    } catch (error) {
+      console.error("Document upload error:", error);
+
+      const errorMessage =
+        error.response?.data?.message ||
+        error.response?.data ||
+        error.message ||
+        "Something went wrong while uploading documents";
+
+      alert(
+        typeof errorMessage === "string" ? errorMessage : "Document upload failed"
+      );
+    }
+  };
 
   const addDocument = () => appendDocument({ ...EMPTY_DOCUMENT });
 
   const hasDocumentFieldErrors =
-    Array.isArray(errors.documentsTable) &&
-    errors.documentsTable.some(Boolean);
+    Array.isArray(errors.documentsTable) && errors.documentsTable.some(Boolean);
 
   const documentsTableErrorMessage =
     errors.documentsTable?.root?.message ||
@@ -350,8 +404,9 @@ const AddNewContractDocMain = ({ createdBy, onSubmit = noop }) => {
                     control={control}
                     error={errors.project}
                     name="project"
-                    options={PROJECT_OPTIONS}
+                    options={projectOptions}
                     placeholder="Select Project"
+                    isLoading={projectsLoading}
                   />
                 </div>
 
@@ -363,9 +418,12 @@ const AddNewContractDocMain = ({ createdBy, onSubmit = noop }) => {
                     control={control}
                     error={errors.contract}
                     name="contract"
-                    options={CONTRACT_OPTIONS}
-                    placeholder="Select Contract"
-
+                    options={contractOptions}
+                    placeholder={
+                      selectedProject ? "Select Contract" : "Select a project first"
+                    }
+                    isDisabled={!selectedProject}
+                    isLoading={contractsLoading}
                   />
                 </div>
               </div>
@@ -377,7 +435,9 @@ const AddNewContractDocMain = ({ createdBy, onSubmit = noop }) => {
               </h6>
 
               <div className="table-responsive dataTable">
-                <table className={`table table-bordered align-middle ${styles.documentsTable}`}>
+                <table
+                  className={`table table-bordered align-middle ${styles.documentsTable}`}
+                >
                   <thead>
                     <tr>
                       <th style={{ width: "25%" }}>File Type</th>
@@ -440,7 +500,7 @@ const AddNewContractDocMain = ({ createdBy, onSubmit = noop }) => {
                 className="btn btn-primary"
                 disabled={isSubmitting}
               >
-                Save Contract Documents
+                {isSubmitting ? "Saving..." : "Save Contract Documents"}
               </button>
             </div>
           </div>
