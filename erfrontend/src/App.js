@@ -275,10 +275,7 @@ function App() {
 			<QueryClientProvider client={queryClient}>
 				<Routes>
 					<Route path="/login" element={<Login />} />
-					<Route path="/upload-boq/add" element={<AddNewContractDocMain createdBy="Admin"/>} />
-					<Route path="/upload-boq" element={<UploadBOQ />} />
 					<Route path="/forgot-password" element={<ForgotPassword />} />
-
 					<Route path="/" element={isAuthenticated ? <Navigate to="/home" /> : <Navigate to="/login" />} />
 					<Route path="/" element={isAuthenticated ? <Layout /> : <Navigate to="/login" />}>
 						<Route path="home" element={<Home />} />
@@ -450,6 +447,10 @@ function App() {
 							<Route path="ncr-observations">
 								<Route index element={<NcrObservations />} />
 								<Route path=":id" element={<NcrObservationDetails />} />
+							</Route>
+							<Route path="upload-boq">
+								<Route index element={<UploadBOQ />} />
+								<Route path="add" element={<AddNewContractDocMain />} />
 							</Route>
 						</Route>
 						<Route path="letter-view" element={<LetterViewPage />} />

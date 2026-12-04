@@ -273,7 +273,7 @@ const UploadBOQ = () => {
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => navigate("/upload-boq/add")}
+            onClick={() => navigate("/updateforms/upload-boq/add")}
           >
             <Plus size={17} aria-hidden="true" />
             Add BOQ Documents
