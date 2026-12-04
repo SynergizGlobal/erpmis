@@ -157,7 +157,7 @@ export default function Header({ toggleSidebar }) {
   const fetchUnreadCount = useCallback(async () => {
     try {
       const response = await fetch(
-        `${API_BASE_URL}/swr/notifications/unread-count`,
+        `${API_BASE_URL}/er/notifications/unread-count`,
         { credentials: "include" }
       );
 

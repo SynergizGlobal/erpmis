@@ -2,7 +2,7 @@
 import axios from "axios";
 
 // Common Base URL
-const API = "http://localhost:8445/erpmis";
+const API = "http://localhost:8080";
 
 // Axios instance
 const api = axios.create({
