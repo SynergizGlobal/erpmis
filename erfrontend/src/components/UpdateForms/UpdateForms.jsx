@@ -3,7 +3,7 @@ import api from "../../api/axiosInstance";
 import styles from "./UpdateForms.module.css";
 import { API_BASE_URL } from "../../config";
 import { ChevronRight } from "lucide-react";
-import { Outlet, useNavigate, useLocation } from "react-router-dom"; 
+import { Outlet, useNavigate, useLocation } from "react-router-dom";
 
 // Import icons
 import projectIcon from "../../assets/images/icons/uf-projects.svg";
@@ -24,6 +24,7 @@ import alertsIcon from "../../assets/images/icons/uf-alerts.svg";
 import gemPaymentStatusIcon from "../../assets/images/icons/uf-gem_payment_status.svg";
 import dmsIcon from "../../assets/images/icons/dms.svg";
 import qualityInspectionsIcon from "../../assets/images/icons/QualityInspectionsIcon.svg";
+import boqIcon from "../../assets/images/icons/boqIcon.png";
 
 export default function UpdateForms() {
   const [forms, setForms] = useState([]);
@@ -91,52 +92,53 @@ export default function UpdateForms() {
     if (lower.includes("alert")) return alertsIcon;
     if (lower.includes("gem payment")) return gemPaymentStatusIcon;
     if (lower.includes("quality inspections")) return qualityInspectionsIcon;
+    if (lower.includes("boq module")) return boqIcon;
     return null;
   };
 
   //Handle route navigation without reload
-const handleNavigation = async(formName, webFormUrl, hasSubMenu = false) => {
+  const handleNavigation = async (formName, webFormUrl, hasSubMenu = false) => {
     const lower = formName.toLowerCase();
 
-  // Special handling for DMS
-  // if (lower.includes("dms")) {
-  //   try {
-  //     // Call backend DMS API
-  //     const res = await api.get(`${API_BASE_URL}/dms/dms`, {
-  //       withCredentials: true,
-  //     });
+    // Special handling for DMS
+    // if (lower.includes("dms")) {
+    //   try {
+    //     // Call backend DMS API
+    //     const res = await api.get(`${API_BASE_URL}/dms/dms`, {
+    //       withCredentials: true,
+    //     });
 
-  //     // Expect backend to return the redirect link as plain text or JSON
-  //     const redirectUrl =
-  //       typeof res.data === "string"
-  //         ? res.data
-  //         : res.data?.redirectUrl || res.data?.url;
+    //     // Expect backend to return the redirect link as plain text or JSON
+    //     const redirectUrl =
+    //       typeof res.data === "string"
+    //         ? res.data
+    //         : res.data?.redirectUrl || res.data?.url;
 
-  //     if (redirectUrl) {
-  //       // Open in new tab
-  //       window.open(redirectUrl, "_blank", "noopener,noreferrer");
-  //     } else {
-  //       alert("⚠️ DMS link not found in response");
-  //     }
-  //   } catch (err) {
-  //     console.error("❌ Error opening DMS:", err);
-  //     alert("Failed to open DMS. Please try again.");
-  //   }
-  //   return;
-  // }
+    //     if (redirectUrl) {
+    //       // Open in new tab
+    //       window.open(redirectUrl, "_blank", "noopener,noreferrer");
+    //     } else {
+    //       alert("⚠️ DMS link not found in response");
+    //     }
+    //   } catch (err) {
+    //     console.error("❌ Error opening DMS:", err);
+    //     alert("Failed to open DMS. Please try again.");
+    //   }
+    //   return;
+    // }
 
-  if (lower.includes("dms")) {
-    navigate("/updateforms/dms");
-    return;
-  }
+    if (lower.includes("dms")) {
+      navigate("/updateforms/dms");
+      return;
+    }
 
-  if (webFormUrl && webFormUrl.trim() !== "") {
-    navigate(`/updateforms/${webFormUrl}`);
-  } else {
-    const path = formName.toLowerCase().replace(/\s+/g, "-");
-    navigate(`/updateforms/${path}`);
-  }
-};
+    if (webFormUrl && webFormUrl.trim() !== "") {
+      navigate(`/updateforms/${webFormUrl}`);
+    } else {
+      const path = formName.toLowerCase().replace(/\s+/g, "-");
+      navigate(`/updateforms/${path}`);
+    }
+  };
   //Render submenus
   const renderSubMenu = (menu) => (
     <div className={styles.subDropdown} ref={menuRef}>
@@ -151,9 +153,8 @@ const handleNavigation = async(formName, webFormUrl, hasSubMenu = false) => {
                 <span>{sub.formName}</span>
                 <ChevronRight
                   size={16}
-                  className={`${styles.arrow} ${
-                    openMenu === sub.formId ? styles.arrowOpen : ""
-                  }`}
+                  className={`${styles.arrow} ${openMenu === sub.formId ? styles.arrowOpen : ""
+                    }`}
                 />
               </div>
               {openMenu === sub.formId && renderSubMenu(sub.formsSubMenuLevel2)}
@@ -171,30 +172,29 @@ const handleNavigation = async(formName, webFormUrl, hasSubMenu = false) => {
     </div>
   );
 
-  // Hide main menu when on subpage 
+  // Hide main menu when on subpage
   const isSubRoute =
-  !location.pathname.endsWith("/updateforms") &&
-  !location.pathname.endsWith("/updateforms/");
+    !location.pathname.endsWith("/updateforms") &&
+    !location.pathname.endsWith("/updateforms/");
 
   return (
     <div
-      className={`${styles.updateFormsContainer} ${
-        isSubRoute ? styles.noStyle : ""
-      }`}
+      className={`${styles.updateFormsContainer} ${isSubRoute ? styles.noStyle : ""
+        }`}
       ref={menuRef}
     >
       {!isSubRoute && (
         <div className={styles.formsGrid}>
           {forms.map((form) => (
             <div
-                key={form.formId}
-                className={styles.card}
-                onClick={() =>
-                  form.formsSubMenu?.length
-                    ? toggleMenu(form.formId)
-                    : handleNavigation(form.formName, form.webFormUrl)
-                }
-              >
+              key={form.formId}
+              className={styles.card}
+              onClick={() =>
+                form.formsSubMenu?.length
+                  ? toggleMenu(form.formId)
+                  : handleNavigation(form.formName, form.webFormUrl)
+              }
+            >
               <img
                 src={getIconForModule(form.formName)}
                 alt="icon"
@@ -205,9 +205,8 @@ const handleNavigation = async(formName, webFormUrl, hasSubMenu = false) => {
                 {form.formsSubMenu?.length > 0 && (
                   <ChevronRight
                     size={16}
-                    className={`${styles.arrow} ${
-                      openMenu === form.formId ? styles.arrowOpen : ""
-                    }`}
+                    className={`${styles.arrow} ${openMenu === form.formId ? styles.arrowOpen : ""
+                      }`}
                   />
                 )}
               </div>

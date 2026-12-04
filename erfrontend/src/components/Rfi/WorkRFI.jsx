@@ -695,7 +695,7 @@ export default function WorkRFI() {
         dateOfSubmission: "",
         timeOfInspection: "",
         dateOfInspection: "",
-        boqItemRequired: "",
+        boqItemRequired: "No",
         boqItem: "",
         selectedEnclosures: [],
         description: "",
@@ -1166,7 +1166,7 @@ export default function WorkRFI() {
     }, [form.contract, form.structure, form.structureType, isSearchWork]);
 
     useEffect(() => {
-        if (isSearchWork || !form.contract || !form.structure || !form.structureType ) {
+        if (isSearchWork || !form.contract || !form.structure || !form.structureType) {
             setElements([]);
             return;
         }
@@ -1183,7 +1183,7 @@ export default function WorkRFI() {
                 console.error("GET /getNewActivitiesUpdateComponentIds failed:", error);
                 setElements([]);
             });
-    }, [form.contract,form.structureType, form.structure,  isSearchWork]);
+    }, [form.contract, form.structureType, form.structure, isSearchWork]);
     // In edit mode the saved activities are merged into whatever the API returns,
     // so a saved measurement row is never dropped because the lookup (made with
     // the current P6 data) no longer lists it.
@@ -1841,8 +1841,8 @@ export default function WorkRFI() {
                 next.selectedRfiDescriptions = [];
                 next.selectedEnclosures = [];
             }
-            if (field === "boqItemRequired" && value !== "Yes") {
-                next.boqItem = "";
+            if (field === "boqItemRequired") {
+                next.boqItem = value;
             }
             if (field === "typeOfRfi") {
                 next.dateOfInspection = "";
@@ -1854,7 +1854,7 @@ export default function WorkRFI() {
                 next.dateOfSubmission = "";
                 next.timeOfInspection = "";
                 next.dateOfInspection = "";
-                next.boqItemRequired = "";
+                // next.boqItemRequired = "";
                 next.boqItem = "";
                 next.description = "";
             }
@@ -2307,7 +2307,7 @@ export default function WorkRFI() {
             progressDate: "",
             timeOfInspection: "",
             dateOfInspection: "",
-            boqItemRequired: "",
+            boqItemRequired: "No",
             boqItem: "",
             selectedEnclosures: [],
             description: "",
@@ -2656,340 +2656,340 @@ export default function WorkRFI() {
                         pointerEvents: isViewMode ? "none" : "auto",
                     }}
                 >
-                {hadContext.current && (
-                    <div className={styles.prefillNote}>
-                        Pre-filled from the 3D bridge viewer — please double-check the selections below before submitting.
-                    </div>
-                )}
-
-                <section className={styles.sectionBlock}>
-                    <h3 className={styles.sectionTitle}>Location</h3>
-
-                    <div className={styles.formRow}>
-                        <div className={styles.formField}>
-                            <label>Project <Required /></label>
-                            <select
-                                value={form.project}
-                                onChange={e => handleChange("project", e.target.value)}
-                                disabled={isEditMode}
-                            >
-                                <option value="">Select...</option>
-                                {projects.map(p => (
-                                    <option key={p.projectId ?? p.project_id} value={p.projectId ?? p.project_id}>
-                                        {p.projectName ?? p.project_name}
-                                    </option>
-                                ))}
-                            </select>
+                    {hadContext.current && (
+                        <div className={styles.prefillNote}>
+                            Pre-filled from the 3D bridge viewer — please double-check the selections below before submitting.
                         </div>
+                    )}
 
-                        <div className={styles.formField}>
-                            <label>Contract <Required /></label>
-                            <select
-                                value={form.contract}
-                                onChange={e => handleChange("contract", e.target.value)}
-                                disabled={isEditMode}
-                            >
-                                <option value="">Select...</option>
-                                {contracts.map(c => (
-                                    <option key={c.contractId ?? c.contract_id} value={c.contractId ?? c.contract_id}>
-                                        {c.contractName ?? c.contract_short_name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
+                    <section className={styles.sectionBlock}>
+                        <h3 className={styles.sectionTitle}>Location</h3>
 
-                        <div className={styles.formField}>
-                            <label>Structure Type <Required /></label>
-                            <select
-                                value={form.structureType}
-                                onChange={e => handleChange("structureType", e.target.value)}
-                                disabled={isEditMode || !form.contract}
-                            >
-                                <option value="">Select...</option>
-                                {structureTypes.map(t => (
-                                    <option key={t.structure_type} value={t.structure_type}>
-                                        {t.structure_type}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    </div>
-
-                    {!isSearchWork && (
                         <div className={styles.formRow}>
                             <div className={styles.formField}>
-                                <label>Structure <Required /></label>
-                                <SearchableSelect
-                                    options={structures.map(s => ({
-                                        value: s.structure_id,
-                                        label: String(s.strip_chart_structure_id_fk ?? "")
-                                    }))}
-                                    value={form.structure}
-                                    onChange={val => handleChange("structure", val)}
-                                    placeholder="Select / type to search Structure..."
-                                    disabled={isEditMode || !form.structureType}
-                                />
+                                <label>Project <Required /></label>
+                                <select
+                                    value={form.project}
+                                    onChange={e => handleChange("project", e.target.value)}
+                                    disabled={isEditMode}
+                                >
+                                    <option value="">Select...</option>
+                                    {projects.map(p => (
+                                        <option key={p.projectId ?? p.project_id} value={p.projectId ?? p.project_id}>
+                                            {p.projectName ?? p.project_name}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
 
                             <div className={styles.formField}>
-                                <label>Component <Required /></label>
-                                <TagMultiSelect
-                                    options={components.map(c => ({
-                                        key: recordIdOf(c),
-                                        label: String(componentNameOf(c))
-                                    }))}
-                                    selectedKeys={form.component}
-                                    onToggle={key => {
-                                        selectionEditedRef.current = true;
-                                        const alreadySelected = form.component.includes(String(key));
-                                        const nextComponents = isSingleComponentElement
-                                            ? (alreadySelected ? [] : [String(key)])
-                                            : (alreadySelected
-                                                ? form.component.filter(id => String(id) !== String(key))
-                                                : [...form.component, String(key)]);
+                                <label>Contract <Required /></label>
+                                <select
+                                    value={form.contract}
+                                    onChange={e => handleChange("contract", e.target.value)}
+                                    disabled={isEditMode}
+                                >
+                                    <option value="">Select...</option>
+                                    {contracts.map(c => (
+                                        <option key={c.contractId ?? c.contract_id} value={c.contractId ?? c.contract_id}>
+                                            {c.contractName ?? c.contract_short_name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
 
-                                        let nextElements = form.element;
-                                        if (isSingleComponentElement) {
-                                            if (!nextComponents.length) {
-                                                nextElements = [];
-                                            } else {
-                                                const selectedComponent = components.find(
-                                                    c => recordIdOf(c) === String(nextComponents[0])
-                                                );
-                                                const selectedIds = new Set(optionIds(selectedComponent));
+                            <div className={styles.formField}>
+                                <label>Structure Type <Required /></label>
+                                <select
+                                    value={form.structureType}
+                                    onChange={e => handleChange("structureType", e.target.value)}
+                                    disabled={isEditMode || !form.contract}
+                                >
+                                    <option value="">Select...</option>
+                                    {structureTypes.map(t => (
+                                        <option key={t.structure_type} value={t.structure_type}>
+                                            {t.structure_type}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+
+                        {!isSearchWork && (
+                            <div className={styles.formRow}>
+                                <div className={styles.formField}>
+                                    <label>Structure <Required /></label>
+                                    <SearchableSelect
+                                        options={structures.map(s => ({
+                                            value: s.structure_id,
+                                            label: String(s.strip_chart_structure_id_fk ?? "")
+                                        }))}
+                                        value={form.structure}
+                                        onChange={val => handleChange("structure", val)}
+                                        placeholder="Select / type to search Structure..."
+                                        disabled={isEditMode || !form.structureType}
+                                    />
+                                </div>
+
+                                <div className={styles.formField}>
+                                    <label>Component <Required /></label>
+                                    <TagMultiSelect
+                                        options={components.map(c => ({
+                                            key: recordIdOf(c),
+                                            label: String(componentNameOf(c))
+                                        }))}
+                                        selectedKeys={form.component}
+                                        onToggle={key => {
+                                            selectionEditedRef.current = true;
+                                            const alreadySelected = form.component.includes(String(key));
+                                            const nextComponents = isSingleComponentElement
+                                                ? (alreadySelected ? [] : [String(key)])
+                                                : (alreadySelected
+                                                    ? form.component.filter(id => String(id) !== String(key))
+                                                    : [...form.component, String(key)]);
+
+                                            let nextElements = form.element;
+                                            if (isSingleComponentElement) {
+                                                if (!nextComponents.length) {
+                                                    nextElements = [];
+                                                } else {
+                                                    const selectedComponent = components.find(
+                                                        c => recordIdOf(c) === String(nextComponents[0])
+                                                    );
+                                                    const selectedIds = new Set(optionIds(selectedComponent));
+                                                    nextElements = nextElements.filter(elementId => {
+                                                        const elementOption = elements.find(
+                                                            el => recordIdOf(el) === String(elementId)
+                                                        );
+                                                        return elementOption && optionIds(elementOption)
+                                                            .some(id => selectedIds.has(id));
+                                                    });
+                                                }
+                                            } else if (alreadySelected) {
+                                                // Deselecting a component also deselects its
+                                                // elements unless another selected component owns them.
                                                 nextElements = nextElements.filter(elementId => {
                                                     const elementOption = elements.find(
                                                         el => recordIdOf(el) === String(elementId)
                                                     );
-                                                    return elementOption && optionIds(elementOption)
-                                                        .some(id => selectedIds.has(id));
+                                                    const owners = elementOption
+                                                        ? getElementOwners(elementOption, components)
+                                                        : (elementOwnersRef.current[String(elementId)] || []);
+                                                    return owners.some(ownerId => nextComponents.includes(String(ownerId)));
                                                 });
                                             }
-                                        } else if (alreadySelected) {
-                                            // Deselecting a component also deselects its
-                                            // elements unless another selected component owns them.
-                                            nextElements = nextElements.filter(elementId => {
-                                                const elementOption = elements.find(
-                                                    el => recordIdOf(el) === String(elementId)
-                                                );
-                                                const owners = elementOption
-                                                    ? getElementOwners(elementOption, components)
-                                                    : (elementOwnersRef.current[String(elementId)] || []);
-                                                return owners.some(ownerId => nextComponents.includes(String(ownerId)));
-                                            });
-                                        }
 
-                                        setForm(prev => ({
-                                            ...prev,
-                                            component: nextComponents,
-                                            element: nextElements,
-                                            ...(!nextElements.length ? {
+                                            setForm(prev => ({
+                                                ...prev,
+                                                component: nextComponents,
+                                                element: nextElements,
+                                                ...(!nextElements.length ? {
+                                                    selectedActivities: [],
+                                                    activity: "",
+                                                    selectedRfiDescriptions: [],
+                                                    rfiDescription: "",
+                                                } : {}),
+                                            }));
+                                            // No element selection means there are no eligible
+                                            // activities for the bulk activity API to return.
+                                            if (!nextElements.length) setActivityRows([]);
+                                        }}
+                                        onClearAll={() => {
+                                            selectionEditedRef.current = true;
+                                            setForm(prev => ({
+                                                ...prev,
+                                                component: [],
+                                                element: [],
                                                 selectedActivities: [],
                                                 activity: "",
                                                 selectedRfiDescriptions: [],
                                                 rfiDescription: "",
-                                            } : {}),
-                                        }));
-                                        // No element selection means there are no eligible
-                                        // activities for the bulk activity API to return.
-                                        if (!nextElements.length) setActivityRows([]);
-                                    }}
-                                    onClearAll={() => {
-                                        selectionEditedRef.current = true;
-                                        setForm(prev => ({
-                                            ...prev,
-                                            component: [],
-                                            element: [],
-                                            selectedActivities: [],
-                                            activity: "",
-                                            selectedRfiDescriptions: [],
-                                            rfiDescription: "",
-                                        }));
-                                        setActivityRows([]);
-                                    }}
-                                    disabled={!form.structure || !isActivityEditable}
-                                    placeholder={isSingleComponentElement ? "Select component..." : "Select component(s)..."}
-                                    emptyLabel="No components available"
-                                />
-                            </div>
+                                            }));
+                                            setActivityRows([]);
+                                        }}
+                                        disabled={!form.structure || !isActivityEditable}
+                                        placeholder={isSingleComponentElement ? "Select component..." : "Select component(s)..."}
+                                        emptyLabel="No components available"
+                                    />
+                                </div>
 
-                            <div className={styles.formField}>
-                                <label>Element <Required /></label>
-                                <TagMultiSelect
-                                    options={elements
-                                        .filter(el => {
-                                            // Show only the elements that belong to the
-                                            // selected component(s) -- one or many.
-                                            if (!form.component.length) return false;
-                                            const componentIds = new Set();
-                                            form.component.forEach(compKey => {
-                                                const selectedComponent = components.find(
-                                                    c => recordIdOf(c) === String(compKey)
-                                                );
-                                                optionIds(selectedComponent).forEach(id => componentIds.add(id));
-                                            });
-                                            return optionIds(el).some(id => componentIds.has(id));
-                                        })
-                                        .map(el => ({
-                                            key: recordIdOf(el),
-                                            label: String(elementNameOf(el))
-                                        }))}
-                                    selectedKeys={form.element}
-                                    onToggle={key => {
-                                        selectionEditedRef.current = true;
-                                        const alreadySelected = form.element.includes(String(key));
-                                        const nextElements = isSingleComponentElement
-                                            ? (alreadySelected ? [] : [String(key)])
-                                            : (alreadySelected
-                                                ? form.element.filter(id => String(id) !== String(key))
-                                                : [...form.element, String(key)]);
+                                <div className={styles.formField}>
+                                    <label>Element <Required /></label>
+                                    <TagMultiSelect
+                                        options={elements
+                                            .filter(el => {
+                                                // Show only the elements that belong to the
+                                                // selected component(s) -- one or many.
+                                                if (!form.component.length) return false;
+                                                const componentIds = new Set();
+                                                form.component.forEach(compKey => {
+                                                    const selectedComponent = components.find(
+                                                        c => recordIdOf(c) === String(compKey)
+                                                    );
+                                                    optionIds(selectedComponent).forEach(id => componentIds.add(id));
+                                                });
+                                                return optionIds(el).some(id => componentIds.has(id));
+                                            })
+                                            .map(el => ({
+                                                key: recordIdOf(el),
+                                                label: String(elementNameOf(el))
+                                            }))}
+                                        selectedKeys={form.element}
+                                        onToggle={key => {
+                                            selectionEditedRef.current = true;
+                                            const alreadySelected = form.element.includes(String(key));
+                                            const nextElements = isSingleComponentElement
+                                                ? (alreadySelected ? [] : [String(key)])
+                                                : (alreadySelected
+                                                    ? form.element.filter(id => String(id) !== String(key))
+                                                    : [...form.element, String(key)]);
 
-                                        const owners = getElementOwners(
-                                            elements.find(el => recordIdOf(el) === String(key)),
-                                            components
-                                        );
-                                        elementOwnersRef.current[String(key)] = owners;
+                                            const owners = getElementOwners(
+                                                elements.find(el => recordIdOf(el) === String(key)),
+                                                components
+                                            );
+                                            elementOwnersRef.current[String(key)] = owners;
 
-                                        // Selecting an element no longer selects its owner
-                                        // components; the user picks components explicitly.
-                                        setForm(prev => ({
-                                            ...prev,
-                                            element: nextElements,
-                                            ...(!nextElements.length ? {
+                                            // Selecting an element no longer selects its owner
+                                            // components; the user picks components explicitly.
+                                            setForm(prev => ({
+                                                ...prev,
+                                                element: nextElements,
+                                                ...(!nextElements.length ? {
+                                                    selectedActivities: [],
+                                                    activity: "",
+                                                    selectedRfiDescriptions: [],
+                                                    rfiDescription: "",
+                                                } : {}),
+                                            }));
+                                            if (!nextElements.length) setActivityRows([]);
+                                        }}
+                                        onClearAll={() => {
+                                            selectionEditedRef.current = true;
+                                            setForm(prev => ({
+                                                ...prev,
+                                                element: [],
                                                 selectedActivities: [],
                                                 activity: "",
                                                 selectedRfiDescriptions: [],
                                                 rfiDescription: "",
-                                            } : {}),
-                                        }));
-                                        if (!nextElements.length) setActivityRows([]);
-                                    }}
-                                    onClearAll={() => {
-                                        selectionEditedRef.current = true;
-                                        setForm(prev => ({
-                                            ...prev,
-                                            element: [],
-                                            selectedActivities: [],
-                                            activity: "",
-                                            selectedRfiDescriptions: [],
-                                            rfiDescription: "",
-                                        }));
-                                        setActivityRows([]);
-                                    }}
-                                    disabled={!form.structure || !isActivityEditable || !form.component.length}
-                                    placeholder="Select element(s)..."
-                                    emptyLabel="No elements available for the selected component(s)"
-                                />
+                                            }));
+                                            setActivityRows([]);
+                                        }}
+                                        disabled={!form.structure || !isActivityEditable || !form.component.length}
+                                        placeholder="Select element(s)..."
+                                        emptyLabel="No elements available for the selected component(s)"
+                                    />
+                                </div>
                             </div>
-                        </div>
-                    )}
+                        )}
 
-                    {(showsAdditionalChainage || showsChainageOnly) && (
-                        <div className={`${styles.formRow} ${styles.searchWorkRow}`}>
-                            <div className={styles.formField}>
+                        {(showsAdditionalChainage || showsChainageOnly) && (
+                            <div className={`${styles.formRow} ${styles.searchWorkRow}`}>
+                                <div className={styles.formField}>
+                                    <label>Chainage From <Required /></label>
+                                    <input
+                                        type="text"
+                                        placeholder="e.g. 12+500"
+                                        value={form.chainageFrom}
+                                        onChange={e => handleChange("chainageFrom", e.target.value)}
+                                        onBlur={handleChainageBlur("chainageFrom")}
+                                        disabled={!isActivityEditable}
+                                    />
+                                </div>
+
+                                <div className={styles.formField}>
+                                    <label>Chainage To <Required /></label>
+                                    <input
+                                        type="text"
+                                        placeholder="e.g. 13+000"
+                                        value={form.chainageTo}
+                                        onChange={e => handleChange("chainageTo", e.target.value)}
+                                        onBlur={handleChainageBlur("chainageTo")}
+                                        disabled={!isActivityEditable}
+                                    />
+                                </div>
+
+                                {showsAdditionalChainage && (
+                                    <div className={styles.formField}>
+                                        <label>Layer <Required /></label>
+                                        <select
+                                            value={form.layer}
+                                            onChange={e => handleChange("layer", e.target.value)}
+                                            disabled={layerLoading || !isActivityEditable}
+                                        >
+                                            <option value="">
+                                                {layerLoading ? "Loading layers..." : "Select Layer..."}
+                                            </option>
+                                            {Array.from(
+                                                { length: Math.max(0, layerMax - layerMin + 1) },
+                                                (_, i) => layerMin + i
+                                            ).map(n => (
+                                                <option key={n} value={`Layer ${n}`}>{`Layer ${n}`}</option>
+                                            ))}
+                                            {!layerLoading && (
+                                                <option key="subgrade-top" value={SUBGRADE_TOP_LAYER}>
+                                                    {SUBGRADE_TOP_LAYER}
+                                                </option>
+                                            )}
+                                        </select>
+                                    </div>
+                                )}
+
+                                <div
+                                    className={styles.formField}
+                                    style={{ gridColumn: "1 / -1", marginTop: 4 }}
+                                >
+                                    <span style={{ color: "#e11d48", fontSize: 12.5, fontWeight: 600 }}>
+                                        * Chainages From &amp; To shall be multiples of 10 (must be divisible by 10, no decimals).
+                                    </span>
+                                </div>
+                            </div>
+                        )}
+
+                        {isSearchWork && (
+                            <div className={`${styles.formRow} ${styles.searchWorkRow}`}>                            <div className={styles.formField}>
                                 <label>Chainage From <Required /></label>
                                 <input
                                     type="text"
                                     placeholder="e.g. 12+500"
                                     value={form.chainageFrom}
                                     onChange={e => handleChange("chainageFrom", e.target.value)}
-                                    onBlur={handleChainageBlur("chainageFrom")}
-                                    disabled={!isActivityEditable}
-                                />
-                            </div>
-
-                            <div className={styles.formField}>
-                                <label>Chainage To <Required /></label>
-                                <input
-                                    type="text"
-                                    placeholder="e.g. 13+000"
-                                    value={form.chainageTo}
-                                    onChange={e => handleChange("chainageTo", e.target.value)}
-                                    onBlur={handleChainageBlur("chainageTo")}
-                                    disabled={!isActivityEditable}
-                                />
-                            </div>
-
-                            {showsAdditionalChainage && (
-                                <div className={styles.formField}>
-                                    <label>Layer <Required /></label>
-<select
-    value={form.layer}
-    onChange={e => handleChange("layer", e.target.value)}
-    disabled={layerLoading || !isActivityEditable}
->
-    <option value="">
-        {layerLoading ? "Loading layers..." : "Select Layer..."}
-    </option>
-    {Array.from(
-        { length: Math.max(0, layerMax - layerMin + 1) },
-        (_, i) => layerMin + i
-    ).map(n => (
-        <option key={n} value={`Layer ${n}`}>{`Layer ${n}`}</option>
-    ))}
-    {!layerLoading && (
-        <option key="subgrade-top" value={SUBGRADE_TOP_LAYER}>
-            {SUBGRADE_TOP_LAYER}
-        </option>
-    )}
-</select>
-                                </div>
-                            )}
-
-                            <div
-                                className={styles.formField}
-                                style={{ gridColumn: "1 / -1", marginTop: 4 }}
-                            >
-                                <span style={{ color: "#e11d48", fontSize: 12.5, fontWeight: 600 }}>
-                                    * Chainages From &amp; To shall be multiples of 10 (must be divisible by 10, no decimals).
-                                </span>
-                            </div>
-                        </div>
-                    )}
-
-                    {isSearchWork && (
-                        <div className={`${styles.formRow} ${styles.searchWorkRow}`}>                            <div className={styles.formField}>
-                            <label>Chainage From <Required /></label>
-                            <input
-                                type="text"
-                                placeholder="e.g. 12+500"
-                                value={form.chainageFrom}
-                                onChange={e => handleChange("chainageFrom", e.target.value)}
-                                disabled={isEditMode || !form.structureType}
-                            />
-                        </div>
-
-                            <div className={styles.formField}>
-                                <label>Chainage To <Required /></label>
-                                <input
-                                    type="text"
-                                    placeholder="e.g. 13+000"
-                                    value={form.chainageTo}
-                                    onChange={e => handleChange("chainageTo", e.target.value)}
                                     disabled={isEditMode || !form.structureType}
                                 />
                             </div>
 
-                        </div>
-                    )}
-                </section>
+                                <div className={styles.formField}>
+                                    <label>Chainage To <Required /></label>
+                                    <input
+                                        type="text"
+                                        placeholder="e.g. 13+000"
+                                        value={form.chainageTo}
+                                        onChange={e => handleChange("chainageTo", e.target.value)}
+                                        disabled={isEditMode || !form.structureType}
+                                    />
+                                </div>
 
-                <section className={styles.sectionBlock}>
-                    <h3 className={styles.sectionTitle}>
-                        Activity &amp; Description
-                        {form.selectedActivities.length > 0 && (
-                            <span className={styles.countBadge}>{selectedActivityOptionKeys.length} selected</span>
+                            </div>
                         )}
-                    </h3>
+                    </section>
 
-                    <div className={styles.formRow}>
-                        <div className={styles.formField}>
-                            <label>Activity <Required /></label>
-                            <TagMultiSelect
-                                options={activityOptionGroups.map(group => ({
-                                    key: group.key,
-                                    label: group.label,
-                                }))}
+                    <section className={styles.sectionBlock}>
+                        <h3 className={styles.sectionTitle}>
+                            Activity &amp; Description
+                            {form.selectedActivities.length > 0 && (
+                                <span className={styles.countBadge}>{selectedActivityOptionKeys.length} selected</span>
+                            )}
+                        </h3>
+
+                        <div className={styles.formRow}>
+                            <div className={styles.formField}>
+                                <label>Activity <Required /></label>
+                                <TagMultiSelect
+                                    options={activityOptionGroups.map(group => ({
+                                        key: group.key,
+                                        label: group.label,
+                                    }))}
                                     selectedKeys={selectedActivityOptionKeys}
                                     onToggle={handleActivityCheck}
                                     disabled={
@@ -2997,473 +2997,510 @@ export default function WorkRFI() {
                                         form.component.length === 0 ||
                                         form.element.length === 0
                                     }
-                                onClearAll={clearAllActivities}
-                                placeholder="Select activities..."
-                                emptyLabel={activities.length === 0 ? "No activities available for this selection." : "All activities selected"}
-                            />
-                        </div>
+                                    onClearAll={clearAllActivities}
+                                    placeholder="Select activities..."
+                                    emptyLabel={activities.length === 0 ? "No activities available for this selection." : "All activities selected"}
+                                />
+                            </div>
 
-                        <div className={styles.formField}>
-                            <label>RFI Description <Required /></label>
-                            <TagMultiSelect
-                                options={rfiDescriptions.map((d, idx) => ({
-                                    key: getRfiDescriptionId(d, idx),
-                                    label: d.rfiDescription ?? d.description ?? d.name,
-                                }))}
-                                selectedKeys={form.selectedRfiDescriptions}
-                                onToggle={handleRfiDescriptionCheck}
-                                onClearAll={clearAllRfiDescriptions}
-                                placeholder="Select RFI description(s)..."
-                                disabled={!isRfiDescriptionEditable || form.selectedActivities.length === 0}
-                                emptyLabel="No descriptions available"
-                            />
-                        </div>
-
-                        {form.rfiRequired?.toLowerCase() === "no" && (
                             <div className={styles.formField}>
-                                <label>Progress Date <Required /></label>
+                                <label>RFI Description <Required /></label>
+                                <TagMultiSelect
+                                    options={rfiDescriptions.map((d, idx) => ({
+                                        key: getRfiDescriptionId(d, idx),
+                                        label: d.rfiDescription ?? d.description ?? d.name,
+                                    }))}
+                                    selectedKeys={form.selectedRfiDescriptions}
+                                    onToggle={handleRfiDescriptionCheck}
+                                    onClearAll={clearAllRfiDescriptions}
+                                    placeholder="Select RFI description(s)..."
+                                    disabled={!isRfiDescriptionEditable || form.selectedActivities.length === 0}
+                                    emptyLabel="No descriptions available"
+                                />
+                            </div>
 
-                                <input
-                                    type="date"
-                                    value={form.progressDate || ""}
-                                    max={new Date().toISOString().split("T")[0]}
-                                    onChange={e =>
-                                        handleChange("progressDate", e.target.value)
-                                    }
+                            {form.rfiRequired?.toLowerCase() === "no" && (
+                                <div className={styles.formField}>
+                                    <label>Progress Date <Required /></label>
 
-                                    disabled={isEditMode && form.rfiRequired !== "No"}
+                                    <input
+                                        type="date"
+                                        value={form.progressDate || ""}
+                                        max={new Date().toISOString().split("T")[0]}
+                                        onChange={e =>
+                                            handleChange("progressDate", e.target.value)
+                                        }
+
+                                        disabled={isEditMode && form.rfiRequired !== "No"}
+                                    />
+                                </div>
+                            )}
+                        </div>
+                    </section>
+
+                    <section className={styles.sectionBlock}>
+                        <div
+                            style={{
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                flexWrap: "wrap",
+                                gap: "32px",
+                                marginBottom: "20px",
+                            }}
+                        >
+                            <div className={styles.toggleField} style={{ width: "auto", marginBottom: 0 }}>
+                                <label className={styles.toggleLabel}>RFI Required <Required /></label>
+                                <div className={styles.toggleGroup}>
+                                    <label className={styles.radioOption}>
+                                        <input
+                                            type="radio"
+                                            name="rfiRequired"
+                                            checked={form.rfiRequired === "Yes"}
+                                            onChange={() => handleChange("rfiRequired", "Yes")}
+                                            disabled={isEditMode}
+                                        />
+                                        Yes
+                                    </label>
+                                    <label className={styles.radioOption}>
+                                        <input
+                                            type="radio"
+                                            name="rfiRequired"
+                                            checked={form.rfiRequired === "No"}
+                                            onChange={() => handleChange("rfiRequired", "No")}
+                                            disabled={isEditMode}
+                                        />
+                                        No
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div className={styles.toggleField} style={{ width: "auto", marginBottom: 0 }}>
+                                <label className={styles.toggleLabel}>Bill Item <Required /></label>
+                                <div className={styles.toggleGroup}>
+                                    <label className={styles.radioOption}>
+                                        <input
+                                            type="radio"
+                                            name="boqItemRequired"
+                                            checked={form.boqItemRequired === "Yes"}
+                                            onChange={() => handleChange("boqItemRequired", "Yes")}
+                                            disabled={isEditMode}
+                                        />
+                                        Yes
+                                    </label>
+                                    <label className={styles.radioOption}>
+                                        <input
+                                            type="radio"
+                                            name="boqItemRequired"
+                                            checked={form.boqItemRequired === "No"}
+                                            onChange={() => handleChange("boqItemRequired", "No")}
+                                            disabled={isEditMode}
+                                        />
+                                        No
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        {form.rfiRequired === "Yes" && (
+                            <>
+                                <div className={styles.formRow}>
+                                    <div className={styles.formField}>
+                                        <label>Action <Required /></label>
+                                        <select
+                                            value={form.action}
+                                            onChange={e => handleChange("action", e.target.value)}
+                                            disabled={!isEditMode}
+                                        >
+                                            {!isEditMode && <option value="Create">Create</option>}
+                                            {isEditMode && <option value="Update">Update</option>}
+                                            {isEditMode && <option value="Reassign">Reassign</option>}
+                                            {isEditMode && <option value="Reschedule">Rescheduled</option>}
+                                        </select>
+                                    </div>
+
+                                    <div className={styles.formField}>
+                                        <label>Type of RFI <Required /></label>
+                                        <select
+                                            value={form.typeOfRfi}
+                                            onChange={e => handleChange("typeOfRfi", e.target.value)}
+                                            disabled={isEditMode && !isRescheduleAction}
+                                        >
+                                            <option value="">Select...</option>
+                                            <option value="Regular RFI">Regular RFI</option>
+                                            <option value="Spot RFI">Spot RFI</option>
+                                        </select>
+                                    </div>
+
+                                    <div className={styles.formField}>
+                                        <label>Name of Contractor's Representative <Required /></label>
+                                        <select
+                                            value={form.contractorRepresentative}
+                                            onChange={e => handleChange("contractorRepresentative", e.target.value)}
+                                            disabled={isEditMode && !isReassignAction}
+                                        >
+                                            <option value="">Select Representative...</option>
+                                            {contractorReps.map((r, idx) => (
+                                                <option key={getRepId(r) || `rep-${idx}`} value={getRepId(r)}>
+                                                    {getRepName(r)}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div className={styles.formRow}>
+                                    <div className={styles.formField}>
+                                        <label>Date of Submission of RFI <Required /></label>
+                                        <input
+                                            type="date"
+                                            value={form.dateOfSubmission}
+                                            onChange={e => handleChange("dateOfSubmission", e.target.value)}
+                                            disabled
+                                        />
+                                    </div>
+
+                                    <div className={styles.formField}>
+                                        <label>Date of Inspection <Required /></label>
+                                        <input
+                                            type="date"
+                                            value={form.dateOfInspection}
+                                            min={getMinInspectionDate(form.typeOfRfi)}
+                                            onChange={e => handleChange("dateOfInspection", e.target.value)}
+                                            disabled={isEditMode && !isRescheduleAction}
+                                        />
+                                    </div>
+
+                                    <div className={styles.formField}>
+                                        <label>Time of Inspection <Required /></label>
+                                        <input
+                                            type="time"
+                                            value={form.timeOfInspection}
+                                            onChange={e => handleChange("timeOfInspection", e.target.value)}
+                                            disabled={isEditMode && !isRescheduleAction}
+                                        />
+                                    </div>
+
+
+                                </div>
+                            </>
+                        )}
+                    </section>
+
+                    <section className={styles.sectionBlock}>
+                        {form.rfiRequired === "Yes" && (
+                            <div className={styles.formField}>
+                                <label>Enclosures <Required /></label>
+                                <TagMultiSelect
+                                    options={enclosures.map(e => ({
+                                        key: getEnclosureId(e),
+                                        label: getEnclosureLabel(e),
+                                    }))}
+                                    selectedKeys={form.selectedEnclosures}
+                                    onToggle={handleEnclosureCheck}
+                                    disabled={!isEnclosureEditable || form.selectedRfiDescriptions.length === 0}
+                                    onClearAll={clearAllEnclosures}
+                                    placeholder={form.selectedRfiDescriptions.length === 0
+                                        ? "Select RFI description first..."
+                                        : "Select enclosures..."}
+                                    emptyLabel={enclosures.length === 0 ? "No enclosures available." : "All enclosures selected"}
                                 />
                             </div>
                         )}
-                    </div>
-                </section>
 
-                <section className={styles.sectionBlock}>
-                    <div className={styles.toggleField}>
-                        <label className={styles.toggleLabel}>RFI Required <Required /></label>
-                        <div className={styles.toggleGroup}>
-                            <label className={styles.radioOption}>
-                                <input
-                                    type="radio"
-                                    name="rfiRequired"
-                                    checked={form.rfiRequired === "Yes"}
-                                    onChange={() => handleChange("rfiRequired", "Yes")}
-                                    disabled={isEditMode}
-                                />
-                                Yes
-                            </label>
-                            <label className={styles.radioOption}>
-                                <input
-                                    type="radio"
-                                    name="rfiRequired"
-                                    checked={form.rfiRequired === "No"}
-                                    onChange={() => handleChange("rfiRequired", "No")}
-                                    disabled={isEditMode}
-                                />
-                                No
-                            </label>
-                        </div>
-                    </div>
-
-                    {form.rfiRequired === "Yes" && (
-                        <>
-                            <div className={styles.formRow}>
-                                <div className={styles.formField}>
-                                    <label>Action <Required /></label>
-                                    <select
-                                        value={form.action}
-                                        onChange={e => handleChange("action", e.target.value)}
-                                        disabled={!isEditMode}
-                                    >
-                                        {!isEditMode && <option value="Create">Create</option>}
-                                        {isEditMode && <option value="Update">Update</option>}
-                                        {isEditMode && <option value="Reassign">Reassign</option>}
-                                        {isEditMode && <option value="Reschedule">Rescheduled</option>}
-                                    </select>
-                                </div>
-
-                                <div className={styles.formField}>
-                                    <label>Type of RFI <Required /></label>
-                                    <select
-                                        value={form.typeOfRfi}
-                                        onChange={e => handleChange("typeOfRfi", e.target.value)}
-                                        disabled={isEditMode && !isRescheduleAction}
-                                    >
-                                        <option value="">Select...</option>
-                                        <option value="Regular RFI">Regular RFI</option>
-                                        <option value="Spot RFI">Spot RFI</option>
-                                    </select>
-                                </div>
-
-                                <div className={styles.formField}>
-                                    <label>Name of Contractor's Representative <Required /></label>
-                                    <select
-                                        value={form.contractorRepresentative}
-                                        onChange={e => handleChange("contractorRepresentative", e.target.value)}
-                                        disabled={isEditMode && !isReassignAction}
-                                    >
-                                        <option value="">Select Representative...</option>
-                                        {contractorReps.map((r, idx) => (
-                                            <option key={getRepId(r) || `rep-${idx}`} value={getRepId(r)}>
-                                                {getRepName(r)}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div className={styles.formRow}>
-                                <div className={styles.formField}>
-                                    <label>Date of Submission of RFI <Required /></label>
-                                    <input
-                                        type="date"
-                                        value={form.dateOfSubmission}
-                                        onChange={e => handleChange("dateOfSubmission", e.target.value)}
-                                        disabled
-                                    />
-                                </div>
-
-                                <div className={styles.formField}>
-                                    <label>Date of Inspection <Required /></label>
-                                    <input
-                                        type="date"
-                                        value={form.dateOfInspection}
-                                        min={getMinInspectionDate(form.typeOfRfi)}
-                                        onChange={e => handleChange("dateOfInspection", e.target.value)}
-                                        disabled={isEditMode && !isRescheduleAction}
-                                    />
-                                </div>
-
-                                <div className={styles.formField}>
-                                    <label>Time of Inspection <Required /></label>
-                                    <input
-                                        type="time"
-                                        value={form.timeOfInspection}
-                                        onChange={e => handleChange("timeOfInspection", e.target.value)}
-                                        disabled={isEditMode && !isRescheduleAction}
-                                    />
-                                </div>
-
-
-                            </div>
-                        </>
-                    )}
-                </section>
-
-                <section className={styles.sectionBlock}>
-                    {form.rfiRequired === "Yes" && (
                         <div className={styles.formField}>
-                            <label>Enclosures <Required /></label>
-                            <TagMultiSelect
-                                options={enclosures.map(e => ({
-                                    key: getEnclosureId(e),
-                                    label: getEnclosureLabel(e),
-                                }))}
-                                selectedKeys={form.selectedEnclosures}
-                                onToggle={handleEnclosureCheck}
-                                disabled={!isEnclosureEditable || form.selectedRfiDescriptions.length === 0}
-                                onClearAll={clearAllEnclosures}
-                                placeholder={form.selectedRfiDescriptions.length === 0
-                                    ? "Select RFI description first..."
-                                    : "Select enclosures..."}
-                                emptyLabel={enclosures.length === 0 ? "No enclosures available." : "All enclosures selected"}
+                            <label>Description <Required /></label>
+                            <textarea
+                                placeholder="Add Description"
+                                value={form.description}
+                                onChange={e => handleChange("description", e.target.value)}
+                                rows={3}
                             />
                         </div>
-                    )}
+                    </section>
 
-                    <div className={styles.formField}>
-                        <label>Description <Required /></label>
-                        <textarea
-                            placeholder="Add Description"
-                            value={form.description}
-                            onChange={e => handleChange("description", e.target.value)}
-                            rows={3}
-                        />
-                    </div>
-                </section>
-
-                <section className={styles.sectionBlock}>
-                    <div className={styles.tableWrapper} style={{ overflowX: "auto", width: "100%" }}>
-                        <table
-                            className={styles.activityTable}
-                            data-layout="fixed-v3"
-                            style={{ tableLayout: "fixed", width: 1360, minWidth: 1360 }}
-                        >
-                            <colgroup>
-                                <col style={{ width: 56 }} />
-                                <col style={{ width: 110 }} />
-                                <col style={{ width: 110 }} />
-                                <col style={{ width: 130 }} />
-                                <col style={{ width: 230 }} />
-                                <col style={{ width: 120 }} />
-                                <col style={{ width: 120 }} />
-                                <col style={{ width: 85 }} />
-                                <col style={{ width: 85 }} />
-                                <col style={{ width: 85 }} />
-                                <col style={{ width: 85 }} />
-                                <col style={{ width: 85 }} />
-                                <col style={{ width: 95 }} />
-                                <col style={{ width: 44 }} />
-                            </colgroup>
-                            <thead>
-                                <tr>
-                                    <th className={styles.colSNo}>S. No.</th>
-                                    <th>Component</th>
-                                    <th>Element</th>
-                                    <th>Activity</th>
-                                    <th>Description</th>
-                                    <th>Type of Measurement</th>
-                                    <th>Units</th>
-                                    <th>Length</th>
-                                    <th>Breadth</th>
-                                    <th>Height</th>
-                                    <th>Weight</th>
-                                    <th>No.</th>
-                                    <th>Total Qty</th>
-                                    <th className={styles.colAction}></th>
-                                </tr>
-                            </thead>
-
-                            <tbody>
-                                {activityRows.length === 0 && (
+                    <section className={styles.sectionBlock}>
+                        <div className={styles.tableWrapper} style={{ overflowX: "auto", width: "100%" }}>
+                            <table
+                                className={styles.activityTable}
+                                data-layout="fixed-v3"
+                                style={{ tableLayout: "fixed", width: 1360, minWidth: 1360 }}
+                            >
+                                <colgroup>
+                                    <col style={{ width: 56 }} />
+                                    <col style={{ width: 110 }} />
+                                    <col style={{ width: 110 }} />
+                                    <col style={{ width: 130 }} />
+                                    <col style={{ width: 230 }} />
+                                    <col style={{ width: 120 }} />
+                                    <col style={{ width: 120 }} />
+                                    <col style={{ width: 85 }} />
+                                    <col style={{ width: 85 }} />
+                                    <col style={{ width: 85 }} />
+                                    <col style={{ width: 85 }} />
+                                    <col style={{ width: 85 }} />
+                                    <col style={{ width: 95 }} />
+                                    <col style={{ width: 44 }} />
+                                </colgroup>
+                                <thead>
                                     <tr>
-                                        <td colSpan={14} className={styles.emptyRow}>
-                                            Select one or more activities above — one measurement row will be created for each activity
-                                        </td>
+                                        <th className={styles.colSNo}>S. No.</th>
+                                        <th>Component</th>
+                                        <th>Element</th>
+                                        <th>Activity</th>
+                                        <th>Description</th>
+                                        <th>Type of Measurement</th>
+                                        <th>Units</th>
+                                        <th>Length</th>
+                                        <th>Breadth</th>
+                                        <th>Height</th>
+                                        <th>Weight</th>
+                                        <th>No.</th>
+                                        <th>Total Qty</th>
+                                        <th className={styles.colAction}></th>
                                     </tr>
-                                )}
+                                </thead>
 
-                                {activityRows.map((row, idx) => {
-                                    const unitsOptions = row.type === "Percent"
-                                        ? ["%"]
-                                        : row.type
-                                            ? [...(baseUnits[row.type] || []), ...(customUnits[row.type] || [])]
-                                            : [];
-
-                                    const measurementEditable =
-                                        !isViewMode && (!isEditMode || norm(form.action) === "update");
-
-                                    // Extra lines of the same activity repeat its names in a muted style.
-                                    const isContinuation =
-                                        activityRows.findIndex(r => String(r.id) === String(row.id)) !== idx;
-                                    const nameCellClass = isContinuation ? styles.continuationCell : undefined;
-
-                                    return (
-                                        <tr key={row.key}>
-                                            <td className={styles.colSNo}>{idx + 1}</td>
-                                            <td className={nameCellClass}>{row.component || "-"}</td>
-                                            <td className={nameCellClass}>{row.element || "-"}</td>
-                                            <td className={nameCellClass}>{row.activity}</td>
-
-                                            <td>
-                                                <div className={styles.descWrap}>
-                                                    <input
-                                                        type="text"
-                                                        className={styles.qtyInput}
-                                                        placeholder="Description"
-                                                        value={row.description ?? ""}
-                                                        disabled={!measurementEditable}
-                                                        onChange={e =>
-                                                            handleMeasurementChange(row.key, "description", e.target.value)
-                                                        }
-                                                    />
-                                                    <button
-                                                        type="button"
-                                                        className={styles.addLineBtn}
-                                                        onClick={() => addMeasurementLine(row.key)}
-                                                        title="Add another row for this activity"
-                                                        disabled={!measurementEditable}
-                                                    >
-                                                        +
-                                                    </button>
-                                                </div>
-                                            </td>
-
-                                            <td>
-                                                <select
-                                                    className={styles.qtyInput}
-                                                    value={row.type || ""}
-                                                    disabled={!measurementEditable}
-                                                    onChange={e =>
-                                                        handleMeasurementChange(row.key, "type", e.target.value)
-                                                    }
-                                                >
-                                                    <option value="">Select</option>
-                                                    <option value="Area">Area</option>
-                                                    <option value="Length">Length</option>
-                                                    <option value="Volume">Volume</option>
-                                                    <option value="Number">Number</option>
-                                                    <option value="Weight">Weight</option>
-                                                    <option value="Percent">Percent</option>
-                                                </select>
-                                            </td>
-
-                                            <td>
-                                                <select
-                                                    className={styles.qtyInput}
-                                                    value={row.units || ""}
-                                                    disabled={!measurementEditable || !row.type || row.type === "Percent"}
-                                                    onChange={e => {
-                                                        if (e.target.value === "custom") {
-                                                            const newUnit = window.prompt("Enter your custom unit:");
-
-                                                            if (newUnit?.trim()) {
-                                                                const unit = newUnit.trim();
-
-                                                                handleMeasurementChange(row.key, "units", unit);
-
-                                                                setCustomUnits(prev => ({
-                                                                    ...prev,
-                                                                    [row.type]: [
-                                                                        ...(prev[row.type] || []),
-                                                                        unit
-                                                                    ]
-                                                                }));
-                                                            }
-                                                        } else {
-                                                            handleMeasurementChange(
-                                                                row.key,
-                                                                "units",
-                                                                e.target.value
-                                                            );
-                                                        }
-                                                    }}
-                                                >
-                                                    <option value="">Select Unit</option>
-
-                                                    {unitsOptions.map(unit => (
-                                                        <option key={unit} value={unit}>
-                                                            {unit}
-                                                        </option>
-                                                    ))}
-
-                                                    {row.type !== "Percent" && (
-                                                        <option value="custom">+ Add Custom Unit</option>
-                                                    )}
-                                                </select>
-                                            </td>
-
-                                            <td>
-                                                <input
-                                                    type="number"
-                                                    min="0"
-                                                    className={styles.qtyInput}
-                                                    value={row.L ?? ""}
-                                                    onChange={e =>
-                                                        handleMeasurementChange(row.key, "L", e.target.value)
-                                                    }
-                                                    disabled={
-                                                        !measurementEditable ||
-                                                        !row.type ||
-                                                        row.type === "Number" ||
-                                                        row.type === "Weight" ||
-                                                        row.type === "Percent"
-                                                    }
-                                                />
-                                            </td>
-
-                                            <td>
-                                                <input
-                                                    type="number"
-                                                    min="0"
-                                                    className={styles.qtyInput}
-                                                    value={row.B ?? ""}
-                                                    onChange={e =>
-                                                        handleMeasurementChange(row.key, "B", e.target.value)
-                                                    }
-                                                    disabled={
-                                                        !measurementEditable ||
-                                                        !row.type ||
-                                                        row.type === "Length" ||
-                                                        row.type === "Number" ||
-                                                        row.type === "Weight" ||
-                                                        row.type === "Percent"
-                                                    }
-                                                />
-                                            </td>
-
-                                            <td>
-                                                <input
-                                                    type="number"
-                                                    min="0"
-                                                    className={styles.qtyInput}
-                                                    value={row.H ?? ""}
-                                                    onChange={e =>
-                                                        handleMeasurementChange(row.key, "H", e.target.value)
-                                                    }
-                                                    disabled={
-                                                        !measurementEditable ||
-                                                        !row.type ||
-                                                        row.type === "Area" ||
-                                                        row.type === "Length" ||
-                                                        row.type === "Number" ||
-                                                        row.type === "Weight" ||
-                                                        row.type === "Percent"
-                                                    }
-                                                />
-                                            </td>
-
-                                            <td>
-                                                <input
-                                                    type="number"
-                                                    min="0"
-                                                    className={styles.qtyInput}
-                                                    value={row.weight ?? ""}
-                                                    onChange={e =>
-                                                        handleMeasurementChange(row.key, "weight", e.target.value)
-                                                    }
-                                                    disabled={
-                                                        !measurementEditable ||
-                                                        row.type !== "Weight"
-                                                    }
-                                                />
-                                            </td>
-
-                                            <td>
-                                                <input
-                                                    type="number"
-                                                    min="0"
-                                                    className={styles.qtyInput}
-                                                    value={row.No ?? ""}
-                                                    onChange={e =>
-                                                        handleMeasurementChange(row.key, "No", e.target.value)
-                                                    }
-                                                    disabled={!measurementEditable || !row.type || row.type === "Percent"}
-                                                />
-                                            </td>
-
-                                            <td>
-                                                <input
-                                                    type="number"
-                                                    min="0"
-                                                    className={styles.qtyInput}
-                                                    value={row.total ?? ""}
-                                                    onChange={e =>
-                                                        handleMeasurementChange(row.key, "total", e.target.value)
-                                                    }
-                                                    readOnly={row.type !== "Percent"}
-                                                    disabled={!measurementEditable || row.type !== "Percent"}
-                                                />
-                                            </td>
-
-                                            <td className={styles.colAction}>
-                                                <button
-                                                    type="button"
-                                                    className={styles.removeRowBtn}
-                                                    onClick={() => removeActivityRow(row.key)}
-                                                    title="Remove row"
-                                                    disabled={!measurementEditable}
-                                                >
-                                                    ✕
-                                                </button>
+                                <tbody>
+                                    {activityRows.length === 0 && (
+                                        <tr>
+                                            <td colSpan={14} className={styles.emptyRow}>
+                                                Select one or more activities above — one measurement row will be created for each activity
                                             </td>
                                         </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
+                                    )}
+
+                                    {activityRows.map((row, idx) => {
+                                        const unitsOptions = row.type === "Percent"
+                                            ? ["%"]
+                                            : row.type
+                                                ? [...(baseUnits[row.type] || []), ...(customUnits[row.type] || [])]
+                                                : [];
+
+                                        const measurementEditable =
+                                            !isViewMode && (!isEditMode || norm(form.action) === "update");
+
+                                        // Extra lines of the same activity repeat its names in a muted style.
+                                        const isContinuation =
+                                            activityRows.findIndex(r => String(r.id) === String(row.id)) !== idx;
+                                        const nameCellClass = isContinuation ? styles.continuationCell : undefined;
+
+                                        return (
+                                            <tr key={row.key}>
+                                                <td className={styles.colSNo}>{idx + 1}</td>
+                                                <td className={nameCellClass}>{row.component || "-"}</td>
+                                                <td className={nameCellClass}>{row.element || "-"}</td>
+                                                <td className={nameCellClass}>{row.activity}</td>
+
+                                                <td>
+                                                    <div className={styles.descWrap}>
+                                                        <input
+                                                            type="text"
+                                                            className={styles.qtyInput}
+                                                            placeholder="Description"
+                                                            value={row.description ?? ""}
+                                                            disabled={!measurementEditable}
+                                                            onChange={e =>
+                                                                handleMeasurementChange(row.key, "description", e.target.value)
+                                                            }
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            className={styles.addLineBtn}
+                                                            onClick={() => addMeasurementLine(row.key)}
+                                                            title="Add another row for this activity"
+                                                            disabled={!measurementEditable}
+                                                        >
+                                                            +
+                                                        </button>
+                                                    </div>
+                                                </td>
+
+                                                <td>
+                                                    <select
+                                                        className={styles.qtyInput}
+                                                        value={row.type || ""}
+                                                        disabled={!measurementEditable}
+                                                        onChange={e =>
+                                                            handleMeasurementChange(row.key, "type", e.target.value)
+                                                        }
+                                                    >
+                                                        <option value="">Select</option>
+                                                        <option value="Area">Area</option>
+                                                        <option value="Length">Length</option>
+                                                        <option value="Volume">Volume</option>
+                                                        <option value="Number">Number</option>
+                                                        <option value="Weight">Weight</option>
+                                                        <option value="Percent">Percent</option>
+                                                    </select>
+                                                </td>
+
+                                                <td>
+                                                    <select
+                                                        className={styles.qtyInput}
+                                                        value={row.units || ""}
+                                                        disabled={!measurementEditable || !row.type || row.type === "Percent"}
+                                                        onChange={e => {
+                                                            if (e.target.value === "custom") {
+                                                                const newUnit = window.prompt("Enter your custom unit:");
+
+                                                                if (newUnit?.trim()) {
+                                                                    const unit = newUnit.trim();
+
+                                                                    handleMeasurementChange(row.key, "units", unit);
+
+                                                                    setCustomUnits(prev => ({
+                                                                        ...prev,
+                                                                        [row.type]: [
+                                                                            ...(prev[row.type] || []),
+                                                                            unit
+                                                                        ]
+                                                                    }));
+                                                                }
+                                                            } else {
+                                                                handleMeasurementChange(
+                                                                    row.key,
+                                                                    "units",
+                                                                    e.target.value
+                                                                );
+                                                            }
+                                                        }}
+                                                    >
+                                                        <option value="">Select Unit</option>
+
+                                                        {unitsOptions.map(unit => (
+                                                            <option key={unit} value={unit}>
+                                                                {unit}
+                                                            </option>
+                                                        ))}
+
+                                                        {row.type !== "Percent" && (
+                                                            <option value="custom">+ Add Custom Unit</option>
+                                                        )}
+                                                    </select>
+                                                </td>
+
+                                                <td>
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        className={styles.qtyInput}
+                                                        value={row.L ?? ""}
+                                                        onChange={e =>
+                                                            handleMeasurementChange(row.key, "L", e.target.value)
+                                                        }
+                                                        disabled={
+                                                            !measurementEditable ||
+                                                            !row.type ||
+                                                            row.type === "Number" ||
+                                                            row.type === "Weight" ||
+                                                            row.type === "Percent"
+                                                        }
+                                                    />
+                                                </td>
+
+                                                <td>
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        className={styles.qtyInput}
+                                                        value={row.B ?? ""}
+                                                        onChange={e =>
+                                                            handleMeasurementChange(row.key, "B", e.target.value)
+                                                        }
+                                                        disabled={
+                                                            !measurementEditable ||
+                                                            !row.type ||
+                                                            row.type === "Length" ||
+                                                            row.type === "Number" ||
+                                                            row.type === "Weight" ||
+                                                            row.type === "Percent"
+                                                        }
+                                                    />
+                                                </td>
+
+                                                <td>
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        className={styles.qtyInput}
+                                                        value={row.H ?? ""}
+                                                        onChange={e =>
+                                                            handleMeasurementChange(row.key, "H", e.target.value)
+                                                        }
+                                                        disabled={
+                                                            !measurementEditable ||
+                                                            !row.type ||
+                                                            row.type === "Area" ||
+                                                            row.type === "Length" ||
+                                                            row.type === "Number" ||
+                                                            row.type === "Weight" ||
+                                                            row.type === "Percent"
+                                                        }
+                                                    />
+                                                </td>
+
+                                                <td>
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        className={styles.qtyInput}
+                                                        value={row.weight ?? ""}
+                                                        onChange={e =>
+                                                            handleMeasurementChange(row.key, "weight", e.target.value)
+                                                        }
+                                                        disabled={
+                                                            !measurementEditable ||
+                                                            row.type !== "Weight"
+                                                        }
+                                                    />
+                                                </td>
+
+                                                <td>
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        className={styles.qtyInput}
+                                                        value={row.No ?? ""}
+                                                        onChange={e =>
+                                                            handleMeasurementChange(row.key, "No", e.target.value)
+                                                        }
+                                                        disabled={!measurementEditable || !row.type || row.type === "Percent"}
+                                                    />
+                                                </td>
+
+                                                <td>
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        className={styles.qtyInput}
+                                                        value={row.total ?? ""}
+                                                        onChange={e =>
+                                                            handleMeasurementChange(row.key, "total", e.target.value)
+                                                        }
+                                                        readOnly={row.type !== "Percent"}
+                                                        disabled={!measurementEditable || row.type !== "Percent"}
+                                                    />
+                                                </td>
+
+                                                <td className={styles.colAction}>
+                                                    <button
+                                                        type="button"
+                                                        className={styles.removeRowBtn}
+                                                        onClick={() => removeActivityRow(row.key)}
+                                                        title="Remove row"
+                                                        disabled={!measurementEditable}
+                                                    >
+                                                        ✕
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
 
                 </fieldset>
 
