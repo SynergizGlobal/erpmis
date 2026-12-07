@@ -4,6 +4,7 @@ import {
   ChevronUp,
   FileText,
   Pencil,
+  Trash2,
 } from "lucide-react";
 
 const DocumentChip = ({ document }) => (
@@ -16,7 +17,7 @@ const DocumentChip = ({ document }) => (
   </span>
 );
 
-const ContractListItem = ({ contract, isExpanded, onToggle }) => {
+const ContractListItem = ({ contract, isExpanded, onToggle, onEdit }) => {
   const visibleDocuments = contract.documents.slice(0, 2);
   const remainingDocumentCount = contract.documents.length - visibleDocuments.length;
   const hasDocuments = contract.documents.length > 0;
@@ -74,8 +75,8 @@ const ContractListItem = ({ contract, isExpanded, onToggle }) => {
         <button
           type="button"
           className={styles.editButton}
-          disabled
-          title="Editing is not available yet"
+          onClick={() => onEdit(contract.id)}
+          title={`Edit ${contract.contractName}`}
           aria-label={`Edit ${contract.contractName}`}
         >
           <Pencil size={16} aria-hidden="true" />

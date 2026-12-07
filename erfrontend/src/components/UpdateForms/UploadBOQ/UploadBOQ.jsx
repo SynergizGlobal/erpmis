@@ -9,10 +9,11 @@ import {
   FileText,
   Plus,
   Search,
+  Trash2,
 } from "lucide-react";
 import styles from "./UploadBOQ.module.css";
 import ContractListItem from "./ContractListItem";
-import { getApi, getFileApi } from "../../../api/apiService";
+import { getApi, getFileApi, deleteApi } from "../../../api/apiService";
 
 const PAGE_SIZE_OPTIONS = [5, 10, 20];
 
@@ -108,7 +109,8 @@ const handleViewDocument = async (documentId) => {
   }
 };
 
-const ExpandedDocumentsRow = ({ contract, onView }) => (
+const ExpandedDocumentsRow = ({ contract, onView, isEditMode,
+  onDelete, }) => (
   <tr className={styles.expandedRow}>
     <td colSpan="4">
       <div
@@ -139,17 +141,19 @@ const ExpandedDocumentsRow = ({ contract, onView }) => (
               </div>
 
               <div className={styles.documentActions}>
-                <button
-                  type="button"
-                  className={styles.fileAction}
-                  onClick={() => onView(document, contract)}
-                  title={`Review ${document.fileName}`}
-                  aria-label={`View ${document.fileName}`}
-                >
-                  <Eye size={16} aria-hidden="true" />
-                  View
-                </button>
-                {/* <button
+                {!isEditMode && (
+                  <>
+                    <button
+                      type="button"
+                      className={styles.fileAction}
+                      onClick={() => onView(document, contract)}
+                      title={`Review ${document.fileName}`}
+                      aria-label={`View ${document.fileName}`}
+                    >
+                      <Eye size={16} aria-hidden="true" />
+                      View
+                    </button>
+                    {/* <button
                   type="button"
                   className={styles.fileAction}
                   disabled
@@ -160,42 +164,56 @@ const ExpandedDocumentsRow = ({ contract, onView }) => (
                   Download
                 </button> */}
 
-                <button
-  type="button"
-  className={styles.fileAction}
-  onClick={async () => {
-    try {
-      const blob = await getFileApi(document.downloadUrl);
+                    <button
+                      type="button"
+                      className={styles.fileAction}
+                      onClick={async () => {
+                        try {
+                          const blob = await getFileApi(document.downloadUrl);
 
-      // Verify that the API returned a PDF/file
-      if (!(blob instanceof Blob) || blob.size === 0) {
-        throw new Error("Empty or invalid file response");
-      }
+                          // Verify that the API returned a PDF/file
+                          if (!(blob instanceof Blob) || blob.size === 0) {
+                            throw new Error("Empty or invalid file response");
+                          }
 
-      const fileURL = window.URL.createObjectURL(blob);
+                          const fileURL = window.URL.createObjectURL(blob);
 
-      const link = window.document.createElement("a");
-      link.href = fileURL;
-      link.download = document.fileName.toLowerCase().endsWith(".pdf")
-        ? document.fileName
-        : `${document.fileName}.pdf`;
+                          const link = window.document.createElement("a");
+                          link.href = fileURL;
+                          link.download = document.fileName.toLowerCase().endsWith(".pdf")
+                            ? document.fileName
+                            : `${document.fileName}.pdf`;
 
-      window.document.body.appendChild(link);
-      link.click();
-      link.remove();
+                          window.document.body.appendChild(link);
+                          link.click();
+                          link.remove();
 
-      setTimeout(() => window.URL.revokeObjectURL(fileURL), 1000);
-    } catch (error) {
-      console.error("Download error:", error);
-      alert("Unable to download PDF.");
-    }
-  }}
-  title={`Download ${document.fileName}`}
-  aria-label={`Download ${document.fileName}`}
->
-  <Download size={16} aria-hidden="true" />
-  Download
-</button>
+                          setTimeout(() => window.URL.revokeObjectURL(fileURL), 1000);
+                        } catch (error) {
+                          console.error("Download error:", error);
+                          alert("Unable to download PDF.");
+                        }
+                      }}
+                      title={`Download ${document.fileName}`}
+                      aria-label={`Download ${document.fileName}`}
+                    >
+                      <Download size={16} aria-hidden="true" />
+                      Download
+                    </button>
+                  </>)}
+
+                    {isEditMode && (
+                  <button
+                    type="button"
+                    className={styles.fileAction}
+                    onClick={() => onDelete(document)}
+                    title={`Delete ${document.fileName}`}
+                    aria-label={`Delete ${document.fileName}`}
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
+                    Delete
+                  </button>
+                )}
               </div>
             </div>
           ))}
@@ -211,6 +229,7 @@ const UploadBOQ = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [currentPage, setCurrentPage] = useState(0);
   const [itemsPerPage, setItemsPerPage] = useState(5);
+  const [editingContractId, setEditingContractId] = useState(null);
 
   const [boqData, setBoqData] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -239,21 +258,41 @@ const UploadBOQ = () => {
     fetchBoqDocuments();
   }, []);
 
+  const handleDeleteDocument = async (document) => {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${document.fileName}"?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      await deleteApi(`/api/boq-contract-documents/${document.id}`);
+
+      alert("Document deleted successfully.");
+
+      await fetchBoqDocuments();
+
+    } catch (error) {
+      console.error("Error deleting BOQ document:", error);
+      alert("Unable to delete document.");
+    }
+  };
+
   const boqRecords = boqData.map((record) => ({
-  id: `${record.projectId}-${record.contractId}`,
-  projectName: record.projectId,
-  contractName: record.contractId,
-  documents: record.documents.map((document) => ({
-    id: document.id,
-    fileType: document.documentTypeName,
-    fileName: document.fileName,
-    fileId: document.fileId,
-    contentType: document.contentType,
-    uploadStatus: document.uploadStatus,
-    viewUrl: document.viewUrl,
-    downloadUrl: document.downloadUrl,
-  })),
-}));
+    id: `${record.projectId}-${record.contractId}`,
+    projectName: record.projectId,
+    contractName: record.contractId,
+    documents: record.documents.map((document) => ({
+      id: document.id,
+      fileType: document.documentTypeName,
+      fileName: document.fileName,
+      fileId: document.fileId,
+      contentType: document.contentType,
+      uploadStatus: document.uploadStatus,
+      viewUrl: document.viewUrl,
+      downloadUrl: document.downloadUrl,
+    })),
+  }));
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
   const filteredRecords = normalizedSearch
@@ -373,11 +412,20 @@ const UploadBOQ = () => {
                       <ContractListItem
                         contract={contract}
                         isExpanded={isExpanded}
-                        onToggle={toggleFiles}
+                        onToggle={(contractId) => {
+                          setEditingContractId(null);
+                          toggleFiles(contractId);
+                        }}
+                        onEdit={(contractId) => {
+                          setEditingContractId(contractId);
+                          setExpandedContractId(contractId);
+                        }}
                       />
                       {isExpanded ? (
                         <ExpandedDocumentsRow
                           contract={contract}
+                          isEditMode={editingContractId === contract.id}
+                          onDelete={handleDeleteDocument}
                           onView={(document, selectedContract) =>
                             setReviewSelection({
                               document,
