@@ -63,6 +63,9 @@ public class Measurements {
     
     @Column(name = "description", length = 500)   
     private String description;
+    
+    @Column(name = "bill_item", length = 255)
+    private String billItem;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "rfi_id_fk", referencedColumnName = "id")

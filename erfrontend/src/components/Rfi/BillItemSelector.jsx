@@ -135,7 +135,7 @@ const BILL_ITEM_SCHEDULES = [
     }
 ];
 
-export default function BillItemSelector({ disabled = false }) {
+export default function BillItemSelector({ disabled = false, selectedItems = [], onToggle }) {
     const [expandedScheduleIds, setExpandedScheduleIds] = useState([
         'schedule-g2a'
     ]);
@@ -220,8 +220,9 @@ export default function BillItemSelector({ disabled = false }) {
 
                                 <tbody id={itemRowsId} hidden={!isExpanded}>
                                     {schedule.items.map((item) => {
-                                        const isSelected =
-                                            selectedItemIds.includes(item.id);
+										const isSelected = selectedItems.some(
+										    (selected) => selected.code === item.code
+										);
                                         const checkboxId = `boq-item-${item.id}`;
 
                                         return (
@@ -242,9 +243,7 @@ export default function BillItemSelector({ disabled = false }) {
                                                         id={checkboxId}
                                                         type="checkbox"
                                                         checked={isSelected}
-                                                        onChange={() =>
-                                                            toggleItem(item.id)
-                                                        }
+                                                        onChange={() => onToggle?.(item)}
                                                         disabled={disabled}
                                                         aria-label={`Select ${item.code} ${item.description}`}
                                                     />

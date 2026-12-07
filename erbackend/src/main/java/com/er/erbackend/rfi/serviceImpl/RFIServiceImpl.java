@@ -2341,6 +2341,17 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	    }
 	}
 	
+	private String normalizeBillItem(String value) {
+	    if (value == null || value.trim().isEmpty()) {
+	        return null;
+	    }
+	    return java.util.Arrays.stream(value.split(","))
+	            .map(String::trim)
+	            .filter(s -> !s.isEmpty())
+	            .distinct()
+	            .collect(Collectors.joining(", "));
+	}
+	
 //  private List<String> findTaskCodeUptoComponent(RFI rfi) {
 //  Integer structureId = rfi.getStructure() != null ? Integer.valueOf(rfi.getStructure()) : null;
 //  return rfiRepository.findTaskCodeUptoComponent(
@@ -2676,6 +2687,7 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	                                    )
 	                            );
 	                            measurement.setDescription(row.getDescription());
+	                            measurement.setBillItem(normalizeBillItem(row.getBillItem()));
 
 	                            return measurement;
 	                        })
@@ -3201,6 +3213,7 @@ private List<String> getRfiFilterContracts(RfiFilterRequestDto request) {
 	                                        )
 	                                );
 	                                measurement.setDescription(row.getDescription());
+	                                measurement.setBillItem(normalizeBillItem(row.getBillItem()));
 
 	                                return measurement;
 	                            })
