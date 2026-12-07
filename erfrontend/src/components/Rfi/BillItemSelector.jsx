@@ -220,10 +220,10 @@ export default function BillItemSelector({ disabled = false, selectedItems = [],
 
                                 <tbody id={itemRowsId} hidden={!isExpanded}>
                                     {schedule.items.map((item) => {
-										const isSelected = selectedItems.some(
-										    (selected) => selected.code === item.code
-										);
-                                        const checkboxId = `boq-item-${item.id}`;
+                                        const isSelected = selectedItems.some(
+                                            (selected) => selected.code === item.code
+                                        );
+                                        const radioId = `boq-item-${item.id}`;
 
                                         return (
                                             <tr
@@ -240,8 +240,8 @@ export default function BillItemSelector({ disabled = false, selectedItems = [],
                                                     }
                                                 >
                                                     <input
-                                                        id={checkboxId}
-                                                        type="checkbox"
+                                                        id={radioId}
+                                                        type="radio"
                                                         checked={isSelected}
                                                         onChange={() => onToggle?.(item)}
                                                         disabled={disabled}
@@ -251,7 +251,7 @@ export default function BillItemSelector({ disabled = false, selectedItems = [],
                                                 <td>{item.serialNo}</td>
                                                 <td>
                                                     <label
-                                                        htmlFor={checkboxId}
+                                                        htmlFor={radioId}
                                                         className={
                                                             styles.boqItemDescription
                                                         }
