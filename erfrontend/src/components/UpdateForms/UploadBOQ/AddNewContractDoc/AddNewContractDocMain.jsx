@@ -1,4 +1,5 @@
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
+import { useNavigate } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { BiListPlus } from "react-icons/bi";
@@ -10,6 +11,8 @@ import { useEffect, useState } from "react";
 import { getApi, postMultipartApi } from "../../../../api/apiService";
 import api from "../../../../api/axiosInstance";
 import { API_BASE_URL } from "../../../../config";
+import { toast, ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 
 // ─────────────────────────────────────────────────────────────
 // Config
@@ -42,6 +45,54 @@ const EMPTY_DOCUMENT = {
 // ─────────────────────────────────────────────────────────────
 // Validation schema
 // ─────────────────────────────────────────────────────────────
+const MAX_DOCUMENT_SIZE_BYTES = 20 * 1024 * 1024;
+
+const ACCEPTED_PDF_MIME_TYPES = new Set([
+  "application/pdf",
+  "",
+  "application/octet-stream",
+]);
+
+const isPdfExtension = (fileName = "") =>
+  fileName.toLowerCase().endsWith(".pdf");
+
+const documentFileListSchema = z.any().superRefine((files, context) => {
+  const file = files?.[0];
+
+  if (!file) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Document file is required",
+    });
+    return;
+  }
+
+  if (file.size === 0) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "The selected PDF file is empty",
+    });
+    return;
+  }
+
+  const hasPdfExtension = isPdfExtension(file.name);
+  const hasAllowedMimeType = ACCEPTED_PDF_MIME_TYPES.has(file.type);
+
+  if (!hasPdfExtension || !hasAllowedMimeType) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Only PDF files are allowed",
+    });
+    return;
+  }
+
+  if (file.size > MAX_DOCUMENT_SIZE_BYTES) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "File size must not exceed 20 MB",
+    });
+  }
+});
 
 const contractDocumentSchema = z.object({
   project: z.string().trim().min(1, { message: "Project is required" }),
@@ -60,18 +111,13 @@ const contractDocumentSchema = z.object({
           .string()
           .trim()
           .min(1, { message: "Document name is required" }),
-
-        contractDocumentFiles: z
-          .any()
-          .refine((files) => Boolean(files?.length && files[0]), {
-            message: "Document file is required",
-          }),
+        contractDocumentFiles: documentFileListSchema,
       })
     )
     .min(1, { message: "At least one document must be uploaded" }),
 });
 
-const noop = () => {};
+const noop = () => { };
 
 // ─────────────────────────────────────────────────────────────
 // Reusable react-select bound to RHF
@@ -173,6 +219,7 @@ const DocumentRow = ({
           <input
             id={`contract-document-file-${index}`}
             type="file"
+            accept=".pdf,application/pdf"
             {...register(`documentsTable.${index}.contractDocumentFiles`)}
             className={styles.fileUploadInput}
             aria-invalid={Boolean(rowErrors?.contractDocumentFiles)}
@@ -207,6 +254,8 @@ const AddNewContractDocMain = ({ createdBy, onSubmit = noop }) => {
   const [fileTypeOptions, setFileTypeOptions] = useState([]);
   const [projectsLoading, setProjectsLoading] = useState(false);
   const [contractsLoading, setContractsLoading] = useState(false);
+
+  const navigate = useNavigate();
 
   // ── Form ──
   const {
@@ -342,7 +391,7 @@ const AddNewContractDocMain = ({ createdBy, onSubmit = noop }) => {
       );
 
       console.log("Upload response:", response);
-      alert("Documents uploaded successfully!");
+      toast.success("Documents uploaded successfully!");
 
       // Contracts are cleared automatically by the project effect
       reset({
@@ -352,6 +401,7 @@ const AddNewContractDocMain = ({ createdBy, onSubmit = noop }) => {
       });
 
       onSubmit(response);
+      setTimeout(() => navigate("/updateforms/upload-boq"), 3000);
     } catch (error) {
       console.error("Document upload error:", error);
 
@@ -360,8 +410,7 @@ const AddNewContractDocMain = ({ createdBy, onSubmit = noop }) => {
         error.response?.data ||
         error.message ||
         "Something went wrong while uploading documents";
-
-      alert(
+      toast.error(
         typeof errorMessage === "string" ? errorMessage : "Document upload failed"
       );
     }
@@ -369,12 +418,23 @@ const AddNewContractDocMain = ({ createdBy, onSubmit = noop }) => {
 
   const addDocument = () => appendDocument({ ...EMPTY_DOCUMENT });
 
+  const firstAttachmentError =
+    Array.isArray(errors.documentsTable)
+      ? errors.documentsTable
+        .map((rowError) => {
+          const message = rowError?.contractDocumentFiles?.message;
+          return message ? `${message}.` : "";
+        })
+        .find(Boolean) || ""
+      : "";
+
   const hasDocumentFieldErrors =
     Array.isArray(errors.documentsTable) && errors.documentsTable.some(Boolean);
 
   const documentsTableErrorMessage =
     errors.documentsTable?.root?.message ||
     errors.documentsTable?.message ||
+    firstAttachmentError ||
     (hasDocumentFieldErrors
       ? "Please complete all required document fields."
       : "");
@@ -506,6 +566,13 @@ const AddNewContractDocMain = ({ createdBy, onSubmit = noop }) => {
           </div>
         </div>
       </form>
+      <ToastContainer
+        position="top-right"
+        autoClose={4000}
+        newestOnTop
+        closeOnClick
+        pauseOnHover
+      />
     </div>
   );
 };
