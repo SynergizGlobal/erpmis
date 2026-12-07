@@ -31,6 +31,8 @@ import com.er.erbackend.repo.BoqDocumentTypeRepository;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 
+import com.er.erbackend.repo.BoqProjectContractRepository;
+
 @Service
 public class BoqContractDocumentServiceImpl implements BoqContractDocumentService {
 
@@ -39,6 +41,9 @@ public class BoqContractDocumentServiceImpl implements BoqContractDocumentServic
 
 	@Autowired
 	BoqDocumentTypeRepository boqDocumentTypeRepository;
+
+	@Autowired
+	BoqProjectContractRepository boqProjectContractRepository;
 
 	@Value("${erpmis.upload.documents}")
 	private String documentUploadPath;
@@ -248,10 +253,9 @@ public class BoqContractDocumentServiceImpl implements BoqContractDocumentServic
 		if (documentType != null) {
 			dto.setDocumentTypeName(documentType.getTypeName());
 		}
-		
-		dto.setViewUrl("/api/boq-contract-documents/" + document.getId() + "/view");
-	    dto.setDownloadUrl("/api/boq-contract-documents/" + document.getId() + "/download");
 
+		dto.setViewUrl("/api/boq-contract-documents/" + document.getId() + "/view");
+		dto.setDownloadUrl("/api/boq-contract-documents/" + document.getId() + "/download");
 
 		return dto;
 	}
@@ -277,8 +281,21 @@ public class BoqContractDocumentServiceImpl implements BoqContractDocumentServic
 
 			BoqContractDocumentGroupResponseDTO groupDTO = new BoqContractDocumentGroupResponseDTO();
 
-			groupDTO.setProjectId(firstDocument.getProjectId());
-			groupDTO.setContractId(firstDocument.getContractId());
+			// Fetch actual project and contract details
+			BoqContractDocumentGroupResponseDTO projectContractDetails = boqProjectContractRepository
+					.getProjectContractDetails(firstDocument.getProjectId(), firstDocument.getContractId());
+
+			if (projectContractDetails != null) {
+
+				groupDTO.setProjectId(projectContractDetails.getProjectId());
+				groupDTO.setProjectName(projectContractDetails.getProjectName());
+				groupDTO.setContractId(projectContractDetails.getContractId());
+				groupDTO.setContractShortName(projectContractDetails.getContractShortName());
+
+			}  else {
+			    groupDTO.setProjectId(firstDocument.getProjectId());
+			    groupDTO.setContractId(firstDocument.getContractId());
+			}
 
 			List<BoqContractDocumentResponseDTO> documentDTOs = new ArrayList<>();
 

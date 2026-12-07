@@ -10,6 +10,10 @@ public class BoqContractDocumentGroupResponseDTO {
 
 	private List<BoqContractDocumentResponseDTO> documents;
 
+	private String projectName;
+
+	private String contractShortName;
+
 	public String getProjectId() {
 		return projectId;
 	}
@@ -32,6 +36,22 @@ public class BoqContractDocumentGroupResponseDTO {
 
 	public void setDocuments(List<BoqContractDocumentResponseDTO> documents) {
 		this.documents = documents;
+	}
+
+	public String getProjectName() {
+		return projectName;
+	}
+
+	public void setProjectName(String projectName) {
+		this.projectName = projectName;
+	}
+
+	public String getContractShortName() {
+		return contractShortName;
+	}
+
+	public void setContractShortName(String contractShortName) {
+		this.contractShortName = contractShortName;
 	}
 
 }
