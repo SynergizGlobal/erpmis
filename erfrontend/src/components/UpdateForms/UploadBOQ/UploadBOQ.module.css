@@ -287,13 +287,10 @@
 	overflow-x: hidden;
 	padding-right: 8px;
 	border-top: 1px solid var(--table-borders);
-	scrollbar-gutter: stable;
-	overscroll-behavior: contain;
-}
-
-.documentList {
 	scrollbar-width: thin;
 	scrollbar-color: var(--primary-color) var(--table-even-rows);
+	scrollbar-gutter: stable;
+	overscroll-behavior: contain;
 }
 
 .documentList::-webkit-scrollbar {
@@ -397,6 +394,24 @@
 	outline: none;
 }
 
+.deleteIconButton {
+	width: 34px;
+	height: 34px;
+	flex: 0 0 34px;
+	padding: 0;
+	border-color: var(--color-red);
+	background: var(--white);
+	color: var(--color-red);
+}
+
+.deleteIconButton:hover:not(:disabled),
+.deleteIconButton:focus-visible {
+	border-color: var(--color-red);
+	background: var(--color-red);
+	color: var(--white);
+	outline: none;
+}
+
 .emptyState {
 	display: flex;
 	flex-direction: column;
@@ -487,11 +502,6 @@
 	opacity: 0.45;
 }
 
-.paginationControls button:disabled {
-	cursor: not-allowed;
-	opacity: 0.45;
-}
-
 .visuallyHidden {
 	position: absolute;
 	width: 1px;
@@ -530,9 +540,6 @@
 		width: 100%;
 	}
 
-	.paginationControls {
-		justify-content: center;
-	}
 	.documentList {
 		max-height: 45vh;
 		padding-right: 6px;

@@ -1,4 +1,5 @@
 import { Fragment, useState, useEffect } from "react";
+import Swal from "sweetalert2";
 import BOQReviewModal from "./BOQReviewModal";
 import { useNavigate } from "react-router-dom";
 import ReactPaginate from "react-paginate";
@@ -16,98 +17,6 @@ import ContractListItem from "./ContractListItem";
 import { getApi, getFileApi, deleteApi } from "../../../api/apiService";
 
 const PAGE_SIZE_OPTIONS = [5, 10, 20];
-
-// const BOQ_RECORDS = [
-//   {
-//     id: "GM-01",
-//     projectName: "Godda – Mahagama",
-//     contractName: "EPC of Godda Mahagama (GM-01)",
-//     documents: [
-//       { id: "GM-01-1", fileType: "Agreement BOQ", fileName: "Agreement BOQ.pdf" },
-//       { id: "GM-01-2", fileType: "Schedule", fileName: "Schedule G.pdf" },
-//       { id: "GM-01-3", fileType: "Variation", fileName: "Variation 1.pdf" },
-//       { id: "GM-01-4", fileType: "Quantity Sheet", fileName: "Revised Quantity Sheet.pdf" },
-//       { id: "GM-01-5", fileType: "Approved BOQ", fileName: "Approved BOQ Rev-02.pdf" },
-//     ],
-//   },
-//   {
-//     id: "PG-02",
-//     projectName: "Pakur – Godda",
-//     contractName: "Civil Works Package PG-02",
-//     documents: [
-//       { id: "PG-02-1", fileType: "Original BOQ", fileName: "Original BOQ.pdf" },
-//       { id: "PG-02-2", fileType: "Price Schedule", fileName: "Price Schedule.pdf" },
-//     ],
-//   },
-//   {
-//     id: "SB-03",
-//     projectName: "Sahibganj Bypass",
-//     contractName: "Sahibganj Bypass Package SB-03",
-//     documents: [],
-//   },
-//   {
-//     id: "DF-04",
-//     projectName: "Dumka Freight Corridor",
-//     contractName: "Formation and Bridge Works DF-04",
-//     documents: [
-//       { id: "DF-04-1", fileType: "Tender BOQ", fileName: "Tender BOQ.pdf" },
-//       { id: "DF-04-2", fileType: "Revised BOQ", fileName: "Revised BOQ R1.pdf" },
-//       { id: "DF-04-3", fileType: "Abstract", fileName: "BOQ Abstract.pdf" },
-//     ],
-//   },
-//   {
-//     id: "MC-05",
-//     projectName: "Malda Corridor",
-//     contractName: "Track Linking Package MC-05",
-//     documents: [
-//       { id: "MC-05-1", fileType: "Approved BOQ", fileName: "Approved Track BOQ.pdf" },
-//     ],
-//   },
-//   {
-//     id: "BY-06",
-//     projectName: "Bhagalpur Yard",
-//     contractName: "Yard Remodelling Works BY-06",
-//     documents: [
-//       { id: "BY-06-1", fileType: "Main BOQ", fileName: "Main BOQ.pdf" },
-//       { id: "BY-06-2", fileType: "Electrical BOQ", fileName: "Electrical BOQ.pdf" },
-//       { id: "BY-06-3", fileType: "Signalling BOQ", fileName: "Signalling BOQ.pdf" },
-//       { id: "BY-06-4", fileType: "Variation", fileName: "Variation BOQ.pdf" },
-//     ],
-//   },
-// ];
-
-const handleViewDocument = async (documentId) => {
-  // Open a blank tab immediately to avoid popup blocking
-  const newWindow = window.open("about:blank", "_blank");
-
-  try {
-    const blob = await getFileApi(
-      `/api/boq-contract-documents/${documentId}/view`
-    );
-
-    const fileURL = window.URL.createObjectURL(blob);
-
-    if (newWindow) {
-      newWindow.location.href = fileURL;
-    } else {
-      window.open(fileURL, "_blank");
-    }
-
-    // Release the temporary URL later
-    setTimeout(() => {
-      window.URL.revokeObjectURL(fileURL);
-    }, 60000);
-
-  } catch (error) {
-    console.error("Error viewing BOQ document:", error);
-
-    if (newWindow) {
-      newWindow.close();
-    }
-
-    alert("Unable to open the document.");
-  }
-};
 
 const ExpandedDocumentsRow = ({ contract, onView, isEditMode,
   onDelete, }) => (
@@ -158,17 +67,6 @@ const ExpandedDocumentsRow = ({ contract, onView, isEditMode,
                       <Eye size={16} aria-hidden="true" />
                       View
                     </button>
-                    {/* <button
-                  type="button"
-                  className={styles.fileAction}
-                  disabled
-                  title="File download will be enabled with API integration"
-                  aria-label={`Download ${document.fileName}`}
-                >
-                  <Download size={16} aria-hidden="true" />
-                  Download
-                </button> */}
-
                     <button
                       type="button"
                       className={styles.fileAction}
@@ -210,13 +108,12 @@ const ExpandedDocumentsRow = ({ contract, onView, isEditMode,
                 {isEditMode && (
                   <button
                     type="button"
-                    className={styles.fileAction}
+                    className={`${styles.fileAction} ${styles.deleteIconButton}`}
                     onClick={() => onDelete(document)}
                     title={`Delete ${document.fileName}`}
                     aria-label={`Delete ${document.fileName}`}
                   >
-                    <Trash2 size={16} aria-hidden="true" />
-                    Delete
+                    <Trash2 size={18} aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -249,11 +146,13 @@ const UploadBOQ = () => {
         "/api/boq-contract-documents/list"
       );
 
-      // Use response.data if getApi returns Axios response
       setBoqData(response || []);
 
+      return true;
     } catch (error) {
       console.error("Error fetching BOQ documents:", error);
+
+      return false;
     } finally {
       setLoading(false);
     }
@@ -264,23 +163,73 @@ const UploadBOQ = () => {
   }, []);
 
   const handleDeleteDocument = async (document) => {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete "${document.fileName}"?`
-    );
+    const fileName = document.fileName || "this document";
 
-    if (!confirmed) return;
+    const confirmation = await Swal.fire({
+      title: "Delete BOQ document?",
+      text: `"${fileName}" will be permanently deleted.`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Delete",
+      cancelButtonText: "Cancel",
+      confirmButtonColor: "#d33",
+      cancelButtonColor: "#1E4F8A",
+      focusCancel: true,
+      reverseButtons: true,
+    });
+
+    if (!confirmation.isConfirmed) return;
+
+    void Swal.fire({
+      title: "Deleting document",
+      text: `Deleting "${fileName}"...`,
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      showConfirmButton: false,
+      didOpen: () => {
+        Swal.showLoading();
+      },
+    });
 
     try {
       await deleteApi(`/api/boq-contract-documents/${document.id}`);
-
-      alert("Document deleted successfully.");
-
-      await fetchBoqDocuments();
-
     } catch (error) {
       console.error("Error deleting BOQ document:", error);
-      alert("Unable to delete document.");
+
+      await Swal.fire({
+        title: "Delete failed",
+        text: "The BOQ document could not be deleted. Try again.",
+        icon: "error",
+        confirmButtonText: "Close",
+        confirmButtonColor: "#1E4F8A",
+      });
+
+      return;
     }
+
+    const refreshed = await fetchBoqDocuments();
+
+    if (!refreshed) {
+      await Swal.fire({
+        title: "Document deleted",
+        text: "The document was deleted, but the list could not be refreshed. Reload the page to update it.",
+        icon: "warning",
+        confirmButtonText: "Close",
+        confirmButtonColor: "#1E4F8A",
+      });
+
+      return;
+    }
+
+    await Swal.fire({
+      toast: true,
+      position: "top-end",
+      title: "Document deleted",
+      icon: "success",
+      showConfirmButton: false,
+      timer: 2200,
+      timerProgressBar: true,
+    });
   };
 
   const boqRecords = boqData.map((record) => ({
