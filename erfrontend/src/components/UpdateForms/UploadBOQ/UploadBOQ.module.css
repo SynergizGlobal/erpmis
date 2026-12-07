@@ -282,7 +282,41 @@
 }
 
 .documentList {
+	max-height: min(420px, 50vh);
+	overflow-y: auto;
+	overflow-x: hidden;
+	padding-right: 8px;
 	border-top: 1px solid var(--table-borders);
+	scrollbar-gutter: stable;
+	overscroll-behavior: contain;
+}
+
+.documentList {
+	scrollbar-width: thin;
+	scrollbar-color: var(--primary-color) var(--table-even-rows);
+}
+
+.documentList::-webkit-scrollbar {
+	width: 8px;
+}
+
+.documentList::-webkit-scrollbar-track {
+	background: var(--table-even-rows);
+	border-radius: 4px;
+}
+
+.documentList::-webkit-scrollbar-thumb {
+	background: var(--primary-color);
+	border-radius: 4px;
+}
+
+.documentList::-webkit-scrollbar-thumb:hover {
+	background: var(--accent-blue);
+}
+
+.documentList:focus-visible {
+	outline: 2px solid var(--accent-blue);
+	outline-offset: 3px;
 }
 
 .documentItem {
@@ -498,6 +532,10 @@
 
 	.paginationControls {
 		justify-content: center;
+	}
+	.documentList {
+		max-height: 45vh;
+		padding-right: 6px;
 	}
 }
 

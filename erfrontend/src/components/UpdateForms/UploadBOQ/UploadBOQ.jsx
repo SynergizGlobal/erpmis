@@ -119,7 +119,7 @@ const ExpandedDocumentsRow = ({ contract, onView, isEditMode,
       >
         <div className={styles.expandedHeader}>
           <div>
-            <strong>BOQ files</strong>
+            <strong id={`boq-files-title-${contract.id}`}>BOQ files</strong>
             <span>
               {contract.documents.length} file
               {contract.documents.length === 1 ? "" : "s"} for {contract.contractName}
@@ -127,7 +127,12 @@ const ExpandedDocumentsRow = ({ contract, onView, isEditMode,
           </div>
         </div>
 
-        <div className={styles.documentList}>
+        <div
+          className={styles.documentList}
+          role="region"
+          aria-labelledby={`boq-files-title-${contract.id}`}
+          tabIndex={0}
+        >
           {contract.documents.map((document) => (
             <div className={styles.documentItem} key={document.id}>
               <div className={styles.documentIdentity}>
@@ -202,7 +207,7 @@ const ExpandedDocumentsRow = ({ contract, onView, isEditMode,
                     </button>
                   </>)}
 
-                    {isEditMode && (
+                {isEditMode && (
                   <button
                     type="button"
                     className={styles.fileAction}
