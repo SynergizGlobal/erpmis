@@ -1,1054 +1,1043 @@
 /* WorkRFI.module.css — matches dashboard theme */
 
 .pageWrapper {
-    padding: 24px 32px;
-    background: #F3F4F6;
-    min-height: 100%;
+	padding: 24px 32px;
+	background: #f3f4f6;
+	min-height: 100%;
 }
 
 .formCard {
-    background: #ffffff;
-    border: 1px solid #E5E7EB;
-    border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(16, 30, 54, 0.06);
-    padding: 32px 40px;
-    max-width: 1200px;
-    margin: 0 auto;
+	background: #ffffff;
+	border: 1px solid #e5e7eb;
+	border-radius: 12px;
+	box-shadow: 0 1px 3px rgba(16, 30, 54, 0.06);
+	padding: 32px 40px;
+	max-width: 1200px;
+	margin: 0 auto;
 }
 
 .activityCheckboxList {
-    border: 1px solid #d3dae1;
-    border-radius: 6px;
-    padding: 8px;
-    max-height: 180px;
-    overflow-y: auto;
-    background: #fff;
+	border: 1px solid #d3dae1;
+	border-radius: 6px;
+	padding: 8px;
+	max-height: 180px;
+	overflow-y: auto;
+	background: #fff;
 }
 
 .activityCheckboxRow {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 4px;
-    font-size: 13px;
-    color: #1f2937;
-    cursor: pointer;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 4px;
+	font-size: 13px;
+	color: #1f2937;
+	cursor: pointer;
 }
 
 .activityCheckboxRow:hover {
-    background: #f7fafc;
+	background: #f7fafc;
 }
 
 .activityCheckboxRow input {
-    accent-color: #1a56c4;
-    cursor: pointer;
+	accent-color: #1a56c4;
+	cursor: pointer;
 }
 
 .title {
-    font-size: 20px;
-    font-weight: 700;
-    color: #111827;
-    margin: 0 0 28px;
-    padding-bottom: 14px;
-    border-bottom: 2px solid #1E3A5F;
-    display: inline-block;
+	font-size: 20px;
+	font-weight: 700;
+	color: #111827;
+	margin: 0 0 28px;
+	padding-bottom: 14px;
+	border-bottom: 2px solid #1e3a5f;
+	display: inline-block;
 }
 
 .rfiCard {
-    background: #ffffff;
-    border-radius: 0;          /* was 12px — square edges at full width look cleaner */
-    box-shadow: none;          /* was a shadow — drop it since there's no page margin to show it against */
-    max-width: 100%;           /* was 1100px */
-    width: 100%;
-    margin: 0;                 /* was 24px auto */
-    overflow: hidden;
+	background: #ffffff;
+	border-radius: 0; /* was 12px — square edges at full width look cleaner */
+	box-shadow: none; /* was a shadow — drop it since there's no page margin to show it against */
+	max-width: 100%; /* was 1100px */
+	width: 100%;
+	margin: 0; /* was 24px auto */
+	overflow: hidden;
 }
 
 .formHeading {
-    background: linear-gradient(135deg, #1e3a5f, #0f2540);
-    padding: 20px 28px;
+	background: linear-gradient(135deg, #1e3a5f, #0f2540);
+	padding: 20px 28px;
 }
 
 .formHeading h2 {
-    color: #ffffff;
-    font-size: 20px;
-    font-weight: 600;
-    margin: 0;
-    letter-spacing: 0.02em;
+	color: #ffffff;
+	font-size: 20px;
+	font-weight: 600;
+	margin: 0;
+	letter-spacing: 0.02em;
 }
 
 .innerPage {
-    padding: 24px 28px 28px;
+	padding: 24px 28px 28px;
 }
 
 .prefillNote {
-    background: #fff8e1;
-    border: 1px solid #ffe08a;
-    color: #8a6d00;
-    border-radius: 8px;
-    padding: 10px 14px;
-    font-size: 13px;
-    margin-bottom: 20px;
+	background: #fff8e1;
+	border: 1px solid #ffe08a;
+	color: #8a6d00;
+	border-radius: 8px;
+	padding: 10px 14px;
+	font-size: 13px;
+	margin-bottom: 20px;
 }
 
 .sectionBlock {
-    padding: 18px 0;
-    border-bottom: 1px solid #edf0f3;
+	padding: 18px 0;
+	border-bottom: 1px solid #edf0f3;
 }
 
 .sectionBlock:last-of-type {
-    border-bottom: none;
+	border-bottom: none;
 }
 
 .sectionTitle {
-    font-size: 13px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #5b6b79;
-    margin: 0 0 14px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
+	font-size: 13px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: #5b6b79;
+	margin: 0 0 14px;
+	display: flex;
+	align-items: center;
+	gap: 8px;
 }
 
 .countBadge {
-    background: #e6f0ff;
-    color: #1a56c4;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 10px;
-    border-radius: 12px;
-    text-transform: none;
-    letter-spacing: normal;
+	background: #e6f0ff;
+	color: #1a56c4;
+	font-size: 11px;
+	font-weight: 600;
+	padding: 2px 10px;
+	border-radius: 12px;
+	text-transform: none;
+	letter-spacing: normal;
 }
 
 .formRow {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
-    margin-bottom: 4px;
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 16px;
+	margin-bottom: 4px;
 }
 
 .formField {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
 }
 
 .formField label {
-    font-size: 13px;
-    font-weight: 600;
-    color: #33404a;
+	font-size: 13px;
+	font-weight: 600;
+	color: #33404a;
 }
 
 .formField select,
 .formField input,
 .formField textarea {
-    height: 38px;
-    padding: 6px 10px;
-    border: 1px solid #d3dae1;
-    border-radius: 6px;
-    font-size: 13px;
-    color: #1f2937;
-    background: #fff;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+	height: 38px;
+	padding: 6px 10px;
+	border: 1px solid #d3dae1;
+	border-radius: 6px;
+	font-size: 13px;
+	color: #1f2937;
+	background: #fff;
+	transition:
+		border-color 0.15s ease,
+		box-shadow 0.15s ease;
 }
 
 .formField textarea {
-    height: auto;
-    resize: vertical;
+	height: auto;
+	resize: vertical;
 }
 
 .formField select:focus,
 .formField input:focus,
 .formField textarea:focus {
-    outline: none;
-    border-color: #4c8bf5;
-    box-shadow: 0 0 0 3px rgba(76, 139, 245, 0.15);
+	outline: none;
+	border-color: #4c8bf5;
+	box-shadow: 0 0 0 3px rgba(76, 139, 245, 0.15);
 }
 
 .formField select:disabled,
 .formField input:disabled {
-    background: #f4f6f8;
-    color: #8a94a0;
-    cursor: not-allowed;
+	background: #f4f6f8;
+	color: #8a94a0;
+	cursor: not-allowed;
 }
 
 .multiSelect {
-    height: auto !important;
-    padding: 4px !important;
+	height: auto !important;
+	padding: 4px !important;
 }
 
 .multiSelect option {
-    padding: 6px 8px;
+	padding: 6px 8px;
 }
 
 .hintText {
-    font-size: 11px;
-    color: #8a94a0;
+	font-size: 11px;
+	color: #8a94a0;
 }
 
 .searchWorkRow {
-    background: #f7fafc;
-    border: 1px dashed #b9c8d6;
-    border-radius: 8px;
-    padding: 14px;
+	background: #f7fafc;
+	border: 1px dashed #b9c8d6;
+	border-radius: 8px;
+	padding: 14px;
 }
 
 .toggleField {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-    margin-bottom: 14px;
-    width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 16px;
+	margin-bottom: 14px;
+	width: 100%;
 }
 
 .toggleLabel {
-    font-size: 13px;
-    font-weight: 600;
-    color: #33404a;
-    margin: 0;
+	font-size: 13px;
+	font-weight: 600;
+	color: #33404a;
+	margin: 0;
 }
 
 .toggleGroup {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 16px;
 }
 
 .radioOption {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-    color: #33404a;
-    cursor: pointer;
-    margin: 0;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+	color: #33404a;
+	cursor: pointer;
+	margin: 0;
 }
 
 .radioOption input {
-    accent-color: #1a56c4;
+	accent-color: #1a56c4;
 }
 
 .boqRow {
-    display: flex;
-    align-items: flex-end;
-    gap: 24px;
-    margin-bottom: 14px;
+	display: flex;
+	align-items: flex-end;
+	gap: 24px;
+	margin-bottom: 14px;
 }
 
 .tableWrapper {
-    overflow-x: auto;
-    border: 1px solid #e4e9ee;
-    border-radius: 8px;
+	overflow-x: auto;
+	border: 1px solid #e4e9ee;
+	border-radius: 8px;
 }
 
 .activityTable {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 13px;
 }
 
 .activityTable thead {
-    background: #1e3a5f;
+	background: #1e3a5f;
 }
 
 .activityTable thead th {
-    color: #fff;
-    font-weight: 600;
-    text-align: left;
-    padding: 10px 12px;
+	color: #fff;
+	font-weight: 600;
+	text-align: left;
+	padding: 10px 12px;
 }
 
 .activityTable tbody tr {
-    border-top: 1px solid #edf0f3;
+	border-top: 1px solid #edf0f3;
 }
 
 .activityTable tbody tr:hover {
-    background: #f7fafc;
+	background: #f7fafc;
 }
 
 .activityTable td {
-    padding: 8px 12px;
+	padding: 8px 12px;
 }
 
 .colSNo {
-    width: 60px;
+	width: 60px;
 }
 
 .colAction {
-    width: 48px;
-    text-align: center;
+	width: 48px;
+	text-align: center;
 }
 
 .emptyRow {
-    text-align: center;
-    color: #8a94a0;
-    padding: 24px !important;
+	text-align: center;
+	color: #8a94a0;
+	padding: 24px !important;
 }
 
 .qtyInput {
-    width: 90px;
-    height: 32px;
-    padding: 4px 8px;
-    border: 1px solid #d3dae1;
-    border-radius: 6px;
-    font-size: 13px;
+	width: 90px;
+	height: 32px;
+	padding: 4px 8px;
+	border: 1px solid #d3dae1;
+	border-radius: 6px;
+	font-size: 13px;
 }
 
 .removeRowBtn {
-    background: none;
-    border: none;
-    color: #d64545;
-    font-size: 14px;
-    cursor: pointer;
-    padding: 4px 8px;
-    border-radius: 4px;
-    transition: background 0.15s ease;
+	background: none;
+	border: none;
+	color: #d64545;
+	font-size: 14px;
+	cursor: pointer;
+	padding: 4px 8px;
+	border-radius: 4px;
+	transition: background 0.15s ease;
 }
 
 .removeRowBtn:hover {
-    background: #fdeaea;
+	background: #fdeaea;
 }
 
 .actionsRow {
-    display: flex;
-    justify-content: flex-end;
-    gap: 10px;
-    margin-top: 20px;
-    padding-top: 16px;
-    border-top: 1px solid #edf0f3;
+	display: flex;
+	justify-content: flex-end;
+	gap: 10px;
+	margin-top: 20px;
+	padding-top: 16px;
+	border-top: 1px solid #edf0f3;
 }
 
 .btnCreate,
 .btnCancel {
-    padding: 9px 26px;
-    border-radius: 6px;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    border: none;
-    transition: opacity 0.15s ease, transform 0.1s ease;
+	padding: 9px 26px;
+	border-radius: 6px;
+	font-size: 14px;
+	font-weight: 600;
+	cursor: pointer;
+	border: none;
+	transition:
+		opacity 0.15s ease,
+		transform 0.1s ease;
 }
 
 .btnCreate {
-    background: #1a56c4;
-    color: #fff;
+	background: #1a56c4;
+	color: #fff;
 }
 
 .btnCreate:hover:not(:disabled) {
-    opacity: 0.9;
+	opacity: 0.9;
 }
 
 .btnCreate:active:not(:disabled) {
-    transform: scale(0.98);
+	transform: scale(0.98);
 }
 
 .btnCreate:disabled,
 .btnCancel:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
+	opacity: 0.6;
+	cursor: not-allowed;
 }
 
 .btnCancel {
-    background: #eef1f4;
-    color: #33404a;
+	background: #eef1f4;
+	color: #33404a;
 }
 
 .btnCancel:hover:not(:disabled) {
-    background: #e2e7ec;
+	background: #e2e7ec;
 }
 
 @media (max-width: 900px) {
-    .formRow {
-        grid-template-columns: 1fr;
-    }
-    .boqRow {
-        flex-direction: column;
-        align-items: flex-start;
-    }
+	.formRow {
+		grid-template-columns: 1fr;
+	}
+	.boqRow {
+		flex-direction: column;
+		align-items: flex-start;
+	}
 }
 
 /* ── field grids ── */
 
 .grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    column-gap: 32px;
-    row-gap: 20px;
-    margin-bottom: 20px;
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	column-gap: 32px;
+	row-gap: 20px;
+	margin-bottom: 20px;
 }
 
 .gridTwo {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    column-gap: 32px;
-    row-gap: 20px;
-    margin-bottom: 14px;
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	column-gap: 32px;
+	row-gap: 20px;
+	margin-bottom: 14px;
 }
 
 .field {
-    display: flex;
-    flex-direction: column;
+	display: flex;
+	flex-direction: column;
 }
 
 .fieldLabel {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    color: #6B7280;
-    text-transform: uppercase;
-    margin-bottom: 6px;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.05em;
+	color: #6b7280;
+	text-transform: uppercase;
+	margin-bottom: 6px;
 }
 
 .select,
 .input {
-    border: 1px solid #D1D5DB;
-    border-radius: 8px;
-    background: #ffffff;
-    padding: 9px 12px;
-    font-size: 13px;
-    color: #111827;
-    outline: none;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+	border: 1px solid #d1d5db;
+	border-radius: 8px;
+	background: #ffffff;
+	padding: 9px 12px;
+	font-size: 13px;
+	color: #111827;
+	outline: none;
+	transition:
+		border-color 0.15s ease,
+		box-shadow 0.15s ease;
 }
 
 .select {
-    cursor: pointer;
+	cursor: pointer;
 }
 
 .select:disabled,
 .input:disabled {
-    background: #F3F4F6;
-    color: #9CA3AF;
-    cursor: not-allowed;
+	background: #f3f4f6;
+	color: #9ca3af;
+	cursor: not-allowed;
 }
 
 .select:focus,
 .input:focus {
-    border-color: #1E3A5F;
-    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
+	border-color: #1e3a5f;
+	box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
 }
 
 /* ── add-row button ── */
 
 .addRowWrap {
-    margin-bottom: 22px;
+	margin-bottom: 22px;
 }
 
 .btnAddRow {
-    background: #EFF6FF;
-    color: #1E3A5F;
-    border: 1px solid #1E3A5F;
-    border-radius: 8px;
-    padding: 7px 16px;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: background 0.15s ease;
+	background: #eff6ff;
+	color: #1e3a5f;
+	border: 1px solid #1e3a5f;
+	border-radius: 8px;
+	padding: 7px 16px;
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background 0.15s ease;
 }
 
 .btnAddRow:hover:not(:disabled) {
-    background: #1E3A5F;
-    color: #ffffff;
+	background: #1e3a5f;
+	color: #ffffff;
 }
 
 .btnAddRow:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+	opacity: 0.5;
+	cursor: not-allowed;
 }
 
 /* ── Yes/No toggle groups ── */
 
 .toggleField {
-    margin-bottom: 20px;
+	margin-bottom: 20px;
 }
 
 .toggleLabel {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    color: #6B7280;
-    text-transform: uppercase;
-    display: block;
-    margin-bottom: 8px;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.05em;
+	color: #6b7280;
+	text-transform: uppercase;
+	display: block;
+	margin-bottom: 8px;
 }
 
 .toggleGroup {
-    display: flex;
-    gap: 20px;
-    border: 1px solid #D1D5DB;
-    border-radius: 8px;
-    padding: 10px 16px;
-    width: fit-content;
-    background: #F9FAFB;
+	display: flex;
+	gap: 20px;
+	border: 1px solid #d1d5db;
+	border-radius: 8px;
+	padding: 10px 16px;
+	width: fit-content;
+	background: #f9fafb;
 }
 
 .radioOption {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 13px;
-    color: #374151;
-    font-weight: 500;
-    cursor: pointer;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+	color: #374151;
+	font-weight: 500;
+	cursor: pointer;
 }
 
 .radioOption input {
-    accent-color: #1E3A5F;
-    cursor: pointer;
+	accent-color: #1e3a5f;
+	cursor: pointer;
 }
 
 /* ── BOQ row ── */
 
 .boqRow {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 32px;
-    align-items: start;
-    margin-bottom: 20px;
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 32px;
+	align-items: start;
+	margin-bottom: 20px;
 }
 
 .boqRow .field {
-    max-width: 320px;
+	max-width: 320px;
 }
 
 /* ── description ── */
 
 .descriptionWrap {
-    margin-bottom: 28px;
+	margin-bottom: 28px;
 }
 
 .descriptionBox {
-    width: 100%;
-    max-width: 460px;
-    border: 1px solid #D1D5DB;
-    border-radius: 8px;
-    padding: 10px 14px;
-    font-size: 13px;
-    color: #111827;
-    resize: vertical;
-    font-family: inherit;
-    background: #ffffff;
+	width: 100%;
+	max-width: 460px;
+	border: 1px solid #d1d5db;
+	border-radius: 8px;
+	padding: 10px 14px;
+	font-size: 13px;
+	color: #111827;
+	resize: vertical;
+	font-family: inherit;
+	background: #ffffff;
 }
 
 .descriptionBox:focus {
-    outline: none;
-    border-color: #1E3A5F;
-    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
+	outline: none;
+	border-color: #1e3a5f;
+	box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
 }
 
 /* ── activity table ── */
 
 .activityTable {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 28px;
-    border-radius: 10px;
-    overflow: hidden;
-    border: 1px solid #E5E7EB;
+	width: 100%;
+	border-collapse: collapse;
+	margin-bottom: 28px;
+	border-radius: 10px;
+	overflow: hidden;
+	border: 1px solid #e5e7eb;
 }
 
 .activityTable thead tr {
-    background: #1E3A5F;
+	background: #1e3a5f;
 }
 
 .activityTable th {
-    color: #ffffff;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    padding: 11px 14px;
-    text-align: left;
+	color: #ffffff;
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: 0.05em;
+	padding: 11px 14px;
+	text-align: left;
 }
 
 .colSNo {
-    width: 60px;
-    text-align: center;
+	width: 60px;
+	text-align: center;
 }
 
 .colAction {
-    width: 44px;
+	width: 44px;
 }
 
 .activityTable td {
-    padding: 11px 14px;
-    font-size: 13px;
-    color: #111827;
-    background: #ffffff;
-    border-bottom: 1px solid #F3F4F6;
+	padding: 11px 14px;
+	font-size: 13px;
+	color: #111827;
+	background: #ffffff;
+	border-bottom: 1px solid #f3f4f6;
 }
 
 .activityTable tbody tr:last-child td {
-    border-bottom: none;
+	border-bottom: none;
 }
 
 .activityTable tbody tr:hover td {
-    background: #F0F9FF;
+	background: #f0f9ff;
 }
 
 .qtyInput {
-    width: 100%;
-    border: 1px solid #D1D5DB;
-    border-radius: 6px;
-    padding: 6px 10px;
-    font-size: 13px;
-    background: #ffffff;
+	width: 100%;
+	border: 1px solid #d1d5db;
+	border-radius: 6px;
+	padding: 6px 10px;
+	font-size: 13px;
+	background: #ffffff;
 }
 
 .qtyInput:focus {
-    outline: none;
-    border-color: #1E3A5F;
-    box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
+	outline: none;
+	border-color: #1e3a5f;
+	box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.1);
 }
 
 .removeRowBtn {
-    background: none;
-    border: none;
-    color: #EF4444;
-    font-size: 13px;
-    cursor: pointer;
-    padding: 2px 6px;
+	background: none;
+	border: none;
+	color: #ef4444;
+	font-size: 13px;
+	cursor: pointer;
+	padding: 2px 6px;
 }
 
 .removeRowBtn:hover {
-    color: #b91c1c;
+	color: #b91c1c;
 }
 
 .emptyRow {
-    text-align: center;
-    color: #9CA3AF;
-    font-style: italic;
-    padding: 22px !important;
-    background: #F9FAFB !important;
-    font-size: 13px !important;
+	text-align: center;
+	color: #9ca3af;
+	font-style: italic;
+	padding: 22px !important;
+	background: #f9fafb !important;
+	font-size: 13px !important;
 }
 
 /* ── action buttons ── */
 
 .actionsRow {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
+	display: flex;
+	justify-content: flex-end;
+	gap: 12px;
 }
-
 
 /* ── pre-fill notice (auto-filled from the 3D bridge viewer) ── */
 
 .prefillNote {
-    background: #EFF6FF;
-    border: 1px solid #BFDBFE;
-    color: #1E3A5F;
-    font-size: 12.5px;
-    font-weight: 500;
-    border-radius: 8px;
-    padding: 10px 14px;
-    margin-bottom: 20px;
+	background: #eff6ff;
+	border: 1px solid #bfdbfe;
+	color: #1e3a5f;
+	font-size: 12.5px;
+	font-weight: 500;
+	border-radius: 8px;
+	padding: 10px 14px;
+	margin-bottom: 20px;
 }
 
-
 .btnCreate {
-    background: #1E3A5F;
-    color: #fff;
-    border: none;
-    padding: 9px 26px;
-    border-radius: 8px;
-    font-size: 13px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background 0.15s ease;
+	background: #1e3a5f;
+	color: #fff;
+	border: none;
+	padding: 9px 26px;
+	border-radius: 8px;
+	font-size: 13px;
+	font-weight: 500;
+	cursor: pointer;
+	transition: background 0.15s ease;
 }
 
 .btnCreate:hover {
-    background: #162d4a;
+	background: #162d4a;
 }
 
 .btnCancel {
-    background: #fff;
-    color: #374151;
-    border: 1px solid #D1D5DB;
-    padding: 9px 26px;
-    border-radius: 8px;
-    font-size: 13px;
-    cursor: pointer;
-    transition: background 0.15s ease;
+	background: #fff;
+	color: #374151;
+	border: 1px solid #d1d5db;
+	padding: 9px 26px;
+	border-radius: 8px;
+	font-size: 13px;
+	cursor: pointer;
+	transition: background 0.15s ease;
 }
 
 .btnCancel:hover {
-    background: #F9FAFB;
+	background: #f9fafb;
 }
 
 .btnCreate:disabled,
 .btnCancel:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
+	opacity: 0.6;
+	cursor: not-allowed;
 }
 
 /* ── responsive ── */
 
 @media (max-width: 900px) {
-    .grid,
-    .gridTwo {
-        grid-template-columns: repeat(2, 1fr);
-    }
-    .boqRow {
-        grid-template-columns: 1fr;
-    }
+	.grid,
+	.gridTwo {
+		grid-template-columns: repeat(2, 1fr);
+	}
+	.boqRow {
+		grid-template-columns: 1fr;
+	}
 }
 
 @media (max-width: 560px) {
-    .grid,
-    .gridTwo {
-        grid-template-columns: 1fr;
-    }
-    .formCard {
-        padding: 24px 20px;
-    }
-    .actionsRow {
-        justify-content: stretch;
-    }
-    .btnCreate,
-    .btnCancel {
-        flex: 1;
-    }
+	.grid,
+	.gridTwo {
+		grid-template-columns: 1fr;
+	}
+	.formCard {
+		padding: 24px 20px;
+	}
+	.actionsRow {
+		justify-content: stretch;
+	}
+	.btnCreate,
+	.btnCancel {
+		flex: 1;
+	}
 }
-
 
 /* Edit-mode initial loading state */
 .editLoadingScreen {
-    min-height: 60vh;
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 32px 16px;
-    background: #F3F4F6;
+	min-height: 60vh;
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 32px 16px;
+	background: #f3f4f6;
 }
 
 .editLoadingCard {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 14px;
-    min-width: 260px;
-    padding: 28px 36px;
-    background: #ffffff;
-    border: 1px solid #E5E7EB;
-    border-radius: 12px;
-    color: #334155;
-    font-size: 14px;
-    font-weight: 600;
-    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 14px;
+	min-width: 260px;
+	padding: 28px 36px;
+	background: #ffffff;
+	border: 1px solid #e5e7eb;
+	border-radius: 12px;
+	color: #334155;
+	font-size: 14px;
+	font-weight: 600;
+	box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
 }
 
 .editSpinner {
-    width: 34px;
-    height: 34px;
-    border: 4px solid #DCE4EE;
-    border-top-color: #1E3A5F;
-    border-radius: 50%;
-    animation: workRfiSpin 0.8s linear infinite;
+	width: 34px;
+	height: 34px;
+	border: 4px solid #dce4ee;
+	border-top-color: #1e3a5f;
+	border-radius: 50%;
+	animation: workRfiSpin 0.8s linear infinite;
 }
 
 @keyframes workRfiSpin {
-    to {
-        transform: rotate(360deg);
-    }
+	to {
+		transform: rotate(360deg);
+	}
 }
 
 /* ── per-activity extra lines: Description + "+" button ── */
 
 .descWrap {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 200px;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 200px;
 }
 
 .descWrap .qtyInput {
-    flex: 1;
-    min-width: 0;
+	flex: 1;
+	min-width: 0;
 }
 
 .addLineBtn {
-    flex: 0 0 auto;
-    width: 28px;
-    height: 28px;
-    line-height: 1;
-    font-size: 18px;
-    font-weight: 600;
-    color: #1E3A5F;
-    background: #EFF6FF;
-    border: 1px solid #1E3A5F;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
+	flex: 0 0 auto;
+	width: 28px;
+	height: 28px;
+	line-height: 1;
+	font-size: 18px;
+	font-weight: 600;
+	color: #1e3a5f;
+	background: #eff6ff;
+	border: 1px solid #1e3a5f;
+	border-radius: 6px;
+	cursor: pointer;
+	transition:
+		background 0.15s ease,
+		color 0.15s ease;
 }
 
 .addLineBtn:hover:not(:disabled) {
-    background: #1E3A5F;
-    color: #ffffff;
+	background: #1e3a5f;
+	color: #ffffff;
 }
 
 .addLineBtn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+	opacity: 0.5;
+	cursor: not-allowed;
 }
 
 .activityTable td.continuationCell {
-    color: #9CA3AF;
+	color: #9ca3af;
 }
 
 /* ── fixed column widths: controls never get squeezed; table scrolls sideways ── */
 
 .sectionBlock {
-    min-width: 0;
+	min-width: 0;
 }
 
 .tableWrapper {
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    overflow-x: auto;
+	width: 100%;
+	max-width: 100%;
+	min-width: 0;
+	overflow-x: auto;
 }
 
 .activityTable {
-    table-layout: fixed;
-    width: 1360px;          /* = sum of the <col> widths in WorkRFI.jsx */
-    min-width: 1360px;
-    margin-bottom: 0;
-    overflow: visible;
+	table-layout: fixed;
+	width: 1360px; /* = sum of the <col> widths in WorkRFI.jsx */
+	min-width: 1360px;
+	margin-bottom: 0;
+	overflow: visible;
 }
 
 .activityTable td select.qtyInput,
 .activityTable td input.qtyInput {
-    width: 100%;
-    box-sizing: border-box;
+	width: 100%;
+	box-sizing: border-box;
 }
 
 .descWrap {
-    min-width: 0;
+	min-width: 0;
 }
 
 /* Bill item selector */
 
 .billItemToggle {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-    margin-bottom: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 16px;
+	margin-bottom: 0;
 }
 
 .billItemToggle .toggleLabel {
-    margin-bottom: 0;
-}
-
-.boqPicker {
-    margin-top: 24px;
-}
-
-.boqSectionTitle {
-    margin: 0 0 12px;
-    color: #1E3A5F;
-    font-size: 15px;
-    font-weight: 700;
-    line-height: 1.4;
+	margin-bottom: 0;
 }
 
 .boqTableWrapper {
-    width: 100%;
-    max-width: 100%;
-    overflow-x: auto;
-    border: 1px solid #D9E2EC;
-    border-radius: 9px;
-    background: #FFFFFF;
+	width: 100%;
+	max-width: 100%;
+	overflow-x: auto;
+	border: 1px solid #d9e2ec;
+	border-radius: 9px;
+	background: #ffffff;
 }
 
 .boqTable {
-    width: 100%;
-    min-width: 820px;
-    border-collapse: separate;
-    border-spacing: 0;
-    table-layout: fixed;
-    color: #1F2937;
-    font-size: 13px;
+	width: 100%;
+	min-width: 820px;
+	border-collapse: separate;
+	border-spacing: 0;
+	table-layout: fixed;
+	color: #1f2937;
+	font-size: 13px;
 }
 
 .boqTable thead {
-    background: #1E3A5F;
+	background: #1e3a5f;
 }
 
 .boqTable th {
-    padding: 11px 14px;
-    color: #FFFFFF;
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1.35;
-    text-align: left;
-    white-space: nowrap;
+	padding: 11px 14px;
+	color: #ffffff;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.35;
+	text-align: left;
+	white-space: nowrap;
 }
 
 .boqTable th:first-child {
-    border-top-left-radius: 8px;
+	border-top-left-radius: 8px;
 }
 
 .boqTable th:last-child {
-    border-top-right-radius: 8px;
+	border-top-right-radius: 8px;
 }
 
 .boqTable td {
-    padding: 10px 14px;
-    background: #FFFFFF;
-    border-bottom: 1px solid #E8EDF3;
-    line-height: 1.4;
-    vertical-align: middle;
+	padding: 10px 14px;
+	background: #ffffff;
+	border-bottom: 1px solid #e8edf3;
+	line-height: 1.4;
+	vertical-align: middle;
 }
 
 .boqTable tbody:last-child tr:last-child td {
-    border-bottom: 0;
+	border-bottom: 0;
 }
 
 .boqCheckboxColumn {
-    width: 52px;
+	width: 52px;
 }
 
 .boqSerialColumn {
-    width: 74px;
+	width: 74px;
 }
 
 .boqCodeColumn {
-    width: 140px;
+	width: 140px;
 }
 
 .boqQuantityColumn {
-    width: 140px;
+	width: 140px;
 }
 
 .boqUnitColumn {
-    width: 115px;
+	width: 115px;
 }
 
 .boqScheduleRow td {
-    padding: 0;
-    background: #DCECF9;
-    border-bottom: 4px solid #FFFFFF;
+	padding: 0;
+	background: #dcecf9;
+	border-bottom: 4px solid #ffffff;
 }
 
 .boqScheduleButton {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    min-height: 42px;
-    gap: 11px;
-    padding: 9px 16px;
-    border: 0;
-    color: #17365D;
-    background: transparent;
-    font: inherit;
-    font-weight: 700;
-    text-align: left;
-    cursor: pointer;
+	display: flex;
+	align-items: center;
+	width: 100%;
+	min-height: 42px;
+	gap: 11px;
+	padding: 9px 16px;
+	border: 0;
+	color: #17365d;
+	background: transparent;
+	font: inherit;
+	font-weight: 700;
+	text-align: left;
+	cursor: pointer;
 }
 
 .boqScheduleButton:hover {
-    background: #CFE5F7;
+	background: #cfe5f7;
 }
 
 .boqScheduleButton:focus-visible {
-    position: relative;
-    z-index: 1;
-    outline: 3px solid rgba(30, 86, 160, 0.35);
-    outline-offset: -3px;
+	position: relative;
+	z-index: 1;
+	outline: 3px solid rgba(30, 86, 160, 0.35);
+	outline-offset: -3px;
 }
 
 .boqChevron {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    flex: 0 0 18px;
-    font-size: 18px;
-    line-height: 1;
-    transition: transform 0.15s ease;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	flex: 0 0 18px;
+	font-size: 18px;
+	line-height: 1;
+	transition: transform 0.15s ease;
 }
 
 .boqChevronExpanded {
-    transform: rotate(90deg);
+	transform: rotate(90deg);
 }
 
 .boqCheckboxCell {
-    text-align: center;
+	text-align: center;
 }
 
 .boqCheckboxCell input {
-    width: 17px;
-    height: 17px;
-    margin: 0;
-    accent-color: #1E5EA0;
-    cursor: pointer;
+	width: 17px;
+	height: 17px;
+	margin: 0;
+	accent-color: #1e5ea0;
+	cursor: pointer;
 }
 
 .boqCheckboxCell input:focus-visible {
-    outline: 3px solid rgba(30, 94, 160, 0.28);
-    outline-offset: 2px;
+	outline: 3px solid rgba(30, 94, 160, 0.28);
+	outline-offset: 2px;
 }
 
 .boqCheckboxCell input:disabled {
-    cursor: not-allowed;
+	cursor: not-allowed;
 }
 
 .boqItemDescription {
-    display: block;
-    margin: 0;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
+	display: block;
+	margin: 0;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
 }
 
 .boqNumericCell {
-    font-variant-numeric: tabular-nums;
+	font-variant-numeric: tabular-nums;
 }
 
 .boqTable tbody tr:not(.boqScheduleRow):hover td {
-    background: #F5FAFE;
+	background: #f5fafe;
 }
 
 .boqTable tbody tr.boqItemSelected td {
-    background: #E8F3FC;
+	background: #e8f3fc;
 }
 
 .srOnly {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
 }
 
 @media (max-width: 560px) {
-    .billItemToggle {
-        align-items: flex-start;
-        flex-direction: column;
-        gap: 8px;
-    }
-
-    .boqPicker {
-        margin-top: 20px;
-    }
+	.billItemToggle {
+		align-items: flex-start;
+		flex-direction: column;
+		gap: 8px;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .boqChevron {
-        transition: none;
-    }
+	.boqChevron {
+		transition: none;
+	}
 }

@@ -135,11 +135,10 @@ const BILL_ITEM_SCHEDULES = [
     }
 ];
 
-export default function BillItemSelector({ disabled = false, selectedItems = [], onToggle }) {
+export default function BillItemSelector({ selectedItems = [], onToggle }) {
     const [expandedScheduleIds, setExpandedScheduleIds] = useState([
-        'schedule-g2a'
+        ''
     ]);
-    const [selectedItemIds, setSelectedItemIds] = useState([]);
 
     const toggleSchedule = (scheduleId) => {
         setExpandedScheduleIds((prev) =>
@@ -149,134 +148,123 @@ export default function BillItemSelector({ disabled = false, selectedItems = [],
         );
     };
 
-    const toggleItem = (itemId) => {
-        setSelectedItemIds((prev) =>
-            prev.includes(itemId)
-                ? prev.filter((id) => id !== itemId)
-                : [...prev, itemId]
-        );
-    };
-
     return (
-        <div className={styles.boqPicker}>
-            <h3 className={styles.boqSectionTitle}>Select Bill Item</h3>
+        <div className={styles.boqTableWrapper}>
+            <table className={styles.boqTable}>
+                <colgroup>
+                    <col className={styles.boqCheckboxColumn} />
+                    <col className={styles.boqSerialColumn} />
+                    <col />
+                    <col className={styles.boqCodeColumn} />
+                    <col className={styles.boqQuantityColumn} />
+                    <col className={styles.boqUnitColumn} />
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th scope="col">
+                            <span className={styles.srOnly}>Select</span>
+                        </th>
+                        <th scope="col">S. No.</th>
+                        <th scope="col">Item Description</th>
+                        <th scope="col">Item Code</th>
+                        <th scope="col">Item Qty</th>
+                        <th scope="col">Item Unit</th>
+                    </tr>
+                </thead>
 
-            <div className={styles.boqTableWrapper}>
-                <table className={styles.boqTable}>
-                    <colgroup>
-                        <col className={styles.boqCheckboxColumn} />
-                        <col className={styles.boqSerialColumn} />
-                        <col />
-                        <col className={styles.boqCodeColumn} />
-                        <col className={styles.boqQuantityColumn} />
-                        <col className={styles.boqUnitColumn} />
-                    </colgroup>
-                    <thead>
-                        <tr>
-                            <th scope="col">
-                                <span className={styles.srOnly}>Select</span>
-                            </th>
-                            <th scope="col">S. No.</th>
-                            <th scope="col">Item Description</th>
-                            <th scope="col">Item Code</th>
-                            <th scope="col">Item Qty</th>
-                            <th scope="col">Item Unit</th>
-                        </tr>
-                    </thead>
+                {BILL_ITEM_SCHEDULES.map((schedule) => {
+                    const isExpanded = expandedScheduleIds.includes(
+                        schedule.id
+                    );
+                    const itemRowsId = `boq-items-${schedule.id}`;
 
-                    {BILL_ITEM_SCHEDULES.map((schedule) => {
-                        const isExpanded = expandedScheduleIds.includes(
-                            schedule.id
-                        );
-                        const itemRowsId = `boq-items-${schedule.id}`;
+                    return (
+                        <React.Fragment key={schedule.id}>
+                            <tbody>
+                                <tr className={styles.boqScheduleRow}>
+                                    <td colSpan={6}>
+                                        <button
+                                            type="button"
+                                            className={
+                                                styles.boqScheduleButton
+                                            }
+                                            aria-expanded={isExpanded}
+                                            aria-controls={itemRowsId}
+                                            onClick={() =>
+                                                toggleSchedule(schedule.id)
+                                            }
+                                        >
+                                            <span
+                                                className={`${styles.boqChevron} ${isExpanded ? styles.boqChevronExpanded : ''}`}
+                                                aria-hidden="true"
+                                            >
+                                                &gt;
+                                            </span>
+                                            <span>{schedule.name}</span>
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
 
-                        return (
-                            <React.Fragment key={schedule.id}>
-                                <tbody>
-                                    <tr className={styles.boqScheduleRow}>
-                                        <td colSpan={6}>
-                                            <button
-                                                type="button"
+                            <tbody id={itemRowsId} hidden={!isExpanded}>
+                                {schedule.items.map((item) => {
+                                    const isSelected = selectedItems.some(
+                                        (selected) => selected.code === item.code
+                                    );
+                                    const checkboxId = `boq-item-${item.id}`;
+
+                                    return (
+                                        <tr
+                                            key={item.id}
+                                            className={
+                                                isSelected
+                                                    ? styles.boqItemSelected
+                                                    : undefined
+                                            }
+                                        >
+                                            <td
                                                 className={
-                                                    styles.boqScheduleButton
-                                                }
-                                                aria-expanded={isExpanded}
-                                                aria-controls={itemRowsId}
-                                                onClick={() =>
-                                                    toggleSchedule(schedule.id)
+                                                    styles.boqCheckboxCell
                                                 }
                                             >
-                                                <span
-                                                    className={`${styles.boqChevron} ${isExpanded ? styles.boqChevronExpanded : ''}`}
-                                                    aria-hidden="true"
+                                                <input
+                                                    id={checkboxId}
+                                                    name="bill-item"
+                                                    type="checkbox"
+                                                    checked={isSelected}
+                                                    onChange={() => onToggle?.(item)}
+
+                                                    aria-label={`Select ${item.code} ${item.description}`}
+                                                />
+                                            </td>
+                                            <td>{item.serialNo}</td>
+                                            <td>
+                                                <label
+                                                    htmlFor={checkboxId}
+                                                    className={
+                                                        styles.boqItemDescription
+                                                    }
                                                 >
-                                                    &gt;
-                                                </span>
-                                                <span>{schedule.name}</span>
-                                            </button>
-                                        </td>
-                                    </tr>
-                                </tbody>
-
-                                <tbody id={itemRowsId} hidden={!isExpanded}>
-                                    {schedule.items.map((item) => {
-                                        const isSelected = selectedItems.some(
-                                            (selected) => selected.code === item.code
-                                        );
-                                        const radioId = `boq-item-${item.id}`;
-
-                                        return (
-                                            <tr
-                                                key={item.id}
+                                                    {item.description}
+                                                </label>
+                                            </td>
+                                            <td>{item.code}</td>
+                                            <td
                                                 className={
-                                                    isSelected
-                                                        ? styles.boqItemSelected
-                                                        : undefined
+                                                    styles.boqNumericCell
                                                 }
                                             >
-                                                <td
-                                                    className={
-                                                        styles.boqCheckboxCell
-                                                    }
-                                                >
-                                                    <input
-                                                        id={radioId}
-                                                        type="radio"
-                                                        checked={isSelected}
-                                                        onChange={() => onToggle?.(item)}
-                                                        disabled={disabled}
-                                                        aria-label={`Select ${item.code} ${item.description}`}
-                                                    />
-                                                </td>
-                                                <td>{item.serialNo}</td>
-                                                <td>
-                                                    <label
-                                                        htmlFor={radioId}
-                                                        className={
-                                                            styles.boqItemDescription
-                                                        }
-                                                    >
-                                                        {item.description}
-                                                    </label>
-                                                </td>
-                                                <td>{item.code}</td>
-                                                <td
-                                                    className={
-                                                        styles.boqNumericCell
-                                                    }
-                                                >
-                                                    {item.quantity}
-                                                </td>
-                                                <td>{item.unit}</td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </React.Fragment>
-                        );
-                    })}
-                </table>
-            </div>
+                                                {item.quantity}
+                                            </td>
+                                            <td>{item.unit}</td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </React.Fragment>
+                    );
+                })}
+            </table>
         </div>
     );
 }

@@ -1,10 +1,11 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useCallback, useEffect, useState, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import styles from "./WorkRFI.module.css";
 import { API_BASE_URL } from "../../config";
 import api from "../../api/axiosInstance";
 import { getRfiContext, clearRfiContext } from "../Formation/services/rfiContextStore";
-import BillItemSelector from "./BillItemSelector";
+import BillItemSelectorModal from "./BillItemSelectorModal";
+
 
 function norm(s) {
     return (s || "").toString().trim().toLowerCase();
@@ -658,9 +659,7 @@ export default function WorkRFI() {
     const removedActivityIdsRef = useRef(new Set());
     // Counter used to build unique keys for extra measurement lines.
     const lineSeqRef = useRef(0);
-	const [billRowKey, setBillRowKey] = useState(null);
-	    const billSectionRef = useRef(null);
-	    const tableSectionRef = useRef(null);
+    const [billRowKey, setBillRowKey] = useState(null);
 
     const [projects, setProjects] = useState([]);
     const [contracts, setContracts] = useState([]);
@@ -949,12 +948,12 @@ export default function WorkRFI() {
                         total: measurement.totalQty ?? "",
 
                         description: measurement.description ?? "",
-						
-						billItems: (measurement.billItem || "")
-						    .split(",")
-						    .map(code => code.trim())
-						    .filter(Boolean)
-						    .map(code => ({ code })),
+
+                        billItems: (measurement.billItem || "")
+                            .split(",")
+                            .map(code => code.trim())
+                            .filter(Boolean)
+                            .map(code => ({ code })),
 
                     }))))
                     : [];
@@ -1801,10 +1800,10 @@ export default function WorkRFI() {
             setRfiDescriptions([]);
             setActivityRows([]);
         }
-		if (field === "boqItemRequired" && value === "No") {
-		    setBillRowKey(null);
-		    setActivityRows(prev => prev.map(row => ({ ...row, billItems: [] })));
-		}
+        if (field === "boqItemRequired" && value === "No") {
+            setBillRowKey(null);
+            setActivityRows(prev => prev.map(row => ({ ...row, billItems: [] })));
+        }
         setForm(prev => {
             const next = { ...prev, [field]: value };
             if (field === "project") {
@@ -1985,7 +1984,7 @@ export default function WorkRFI() {
             No: existing.No ?? existing.no ?? "",
             total: existing.total ?? existing.totalQty ?? "",
             description: existing.description ?? "",
-			billItems: existing.billItems ?? [],
+            billItems: existing.billItems ?? [],
         };
     };
 
@@ -2174,7 +2173,7 @@ export default function WorkRFI() {
                 elementId: source.elementId,
                 activityIds: source.activityIds,
                 description: "",
-				billItems: [],
+                billItems: [],
                 type: "",
                 units: "",
                 L: "",
@@ -2195,34 +2194,32 @@ export default function WorkRFI() {
             return next;
         });
     };
-	
-	const openBillSelector = (rowKey) => {
-	    setBillRowKey(rowKey);
-	    billSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-	};
 
-	const closeBillSelector = () => {
-	    setBillRowKey(null);
-	    tableSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-	};
+    const openBillSelector = useCallback((rowKey) => {
+        setBillRowKey(rowKey);
+    }, []);
 
-	// item = { code, description, unit, qty }
-	const toggleBillItem = (item) => {
-	       if (!billRowKey) return;
-	       setActivityRows(prev => prev.map(row => {
-	           if (row.key !== billRowKey) return row;
-	           const alreadySelected = (row.billItems || []).some(b => b.code === item.code);
-	           return { ...row, billItems: alreadySelected ? [] : [item] };
-	       }));
-	   };
+    const closeBillSelector = useCallback(() => {
+        setBillRowKey(null);
+    }, []);
 
-	const removeBillItem = (rowKey, code) => {
-	    setActivityRows(prev => prev.map(row =>
-	        row.key !== rowKey
-	            ? row
-	            : { ...row, billItems: (row.billItems || []).filter(b => b.code !== code) }
-	    ));
-	};
+    // item = { code, description, unit, qty }
+    const toggleBillItem = (item) => {
+        if (!billRowKey) return;
+        setActivityRows(prev => prev.map(row => {
+            if (row.key !== billRowKey) return row;
+            const alreadySelected = (row.billItems || []).some(b => b.code === item.code);
+            return { ...row, billItems: alreadySelected ? [] : [item] };
+        }));
+    };
+
+    const removeBillItem = (rowKey, code) => {
+        setActivityRows(prev => prev.map(row =>
+            row.key !== rowKey
+                ? row
+                : { ...row, billItems: (row.billItems || []).filter(b => b.code !== code) }
+        ));
+    };
 
     const clearAllActivities = () => {
         removedActivityIdsRef.current.clear();
@@ -2566,7 +2563,7 @@ export default function WorkRFI() {
                 activity: row.id == null ? "" : String(row.id),
                 activityName: row.activity || "",
                 description: row.description || "",
-				billItem: (row.billItems || []).map(b => b.code).join(", "),
+                billItem: (row.billItems || []).map(b => b.code).join(", "),
                 // Component / element NAMES (not ids) for each measurement row.
                 component: row.component || "",
                 element: row.element || "",
@@ -2659,11 +2656,11 @@ export default function WorkRFI() {
             form.selectedActivities.map(String).includes(String(id))
         ))
         .map(group => group.key);
-		
-		const showBillCol = form.boqItemRequired === "Yes";
-		const canEditBill = !isViewMode && (!isEditMode || norm(form.action) === "update");
-		const activeBillIndex = activityRows.findIndex(row => row.key === billRowKey);
-		const activeBillRow = activityRows[activeBillIndex];
+
+    const showBillCol = form.boqItemRequired === "Yes";
+    const canEditBill = !isViewMode && (!isEditMode || norm(form.action) === "update");
+    const activeBillIndex = activityRows.findIndex(row => row.key === billRowKey);
+    const activeBillRow = activityRows[activeBillIndex];
 
     if (isEditMode && !editLoaded) {
         return (
@@ -3258,32 +3255,10 @@ export default function WorkRFI() {
                                 </label>
                             </div>
                         </div>
-
-						{showBillCol && (
-						    <div ref={billSectionRef}>
-						        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", margin: "8px 0", fontSize: 13, fontWeight: 600 }}>
-						            <span>
-						                {activeBillRow
-						                    ? `Selecting bill items for ${rowLabel(activeBillRow, activeBillIndex)}`
-						                    : "Click + Select on a measurement row to choose bill items."}
-						            </span>
-						            {activeBillRow && (
-						                <button type="button" className="btn btn-primary" onClick={closeBillSelector}>
-						                    Done
-						                </button>
-						            )}
-						        </div>
-						        <BillItemSelector
-						            disabled={!canEditBill || !activeBillRow}
-						            selectedItems={activeBillRow?.billItems || []}
-						            onToggle={toggleBillItem}
-						        />
-						    </div>
-						)}
                     </section>
 
                     <section className={styles.sectionBlock}>
-                        <div ref={tableSectionRef} className={styles.tableWrapper} style={{ overflowX: "auto", width: "100%" }}>
+                        <div className={styles.tableWrapper} style={{ overflowX: "auto", width: "100%" }}>
                             <table
                                 className={styles.activityTable}
                                 data-layout="fixed-v3"
@@ -3296,7 +3271,7 @@ export default function WorkRFI() {
                                     <col style={{ width: 130 }} />
                                     <col style={{ width: 230 }} />
                                     <col style={{ width: 120 }} />
-									{showBillCol && <col style={{ width: 140 }} />}
+                                    {showBillCol && <col style={{ width: 140 }} />}
                                     <col style={{ width: 120 }} />
                                     <col style={{ width: 85 }} />
                                     <col style={{ width: 85 }} />
@@ -3314,7 +3289,7 @@ export default function WorkRFI() {
                                         <th>Activity</th>
                                         <th>Description</th>
                                         <th>Type of Measurement</th>
-										{showBillCol && <th>Bill Item</th>}
+                                        {showBillCol && <th>Bill Item</th>}
                                         <th>Units</th>
                                         <th>Length</th>
                                         <th>Breadth</th>
@@ -3399,55 +3374,55 @@ export default function WorkRFI() {
                                                         <option value="Percent">Percent</option>
                                                     </select>
                                                 </td>
-												{showBillCol && (
-												    <td style={{ background: row.key === billRowKey ? "#eef2ff" : undefined }}>
-													{row.billItems?.length ? (
-													    <div
-													        className={styles.qtyInput}
-													        style={{ width: 125, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, height: "auto", minHeight: 36, padding: "3px 3px 3px 10px", boxSizing: "border-box", background: "#F9FAFB" }}
-													    >
-													        <div style={{ display: "flex", flexDirection: "column", gap: 4, padding: "2px 0" }}>
-													            {row.billItems.map(b => (
-													                <div
-													                    key={b.code}
-													                    title={b.description}
-													                    style={{ display: "flex", alignItems: "center", gap: 6, lineHeight: "18px", whiteSpace: "nowrap" }}
-													                >
-													                    <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 15, height: 15, borderRadius: "50%", background: "#16a34a", color: "#fff", fontSize: 10 }}>
-													                        ✓
-													                    </span>
-													                    {b.code}
-													                </div>
-													            ))}
-													        </div>
-													        <button
-													            type="button"
-													            className={styles.addLineBtn}
-													            onClick={() => openBillSelector(row.key)}
-													            disabled={!measurementEditable}
-													            title="Change bill items"
-													            aria-label="Change bill items"
-													        >
-													            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-													                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-													                <path d="M15 3h6v6" />
-													                <path d="M10 14L21 3" />
-													            </svg>
-													        </button>
-													    </div>
-												        ) : (
-												            <button
-												                type="button"
-												                className={styles.addLineBtn}
-												                style={{ width: "100%", height: 36, fontSize: 13 }}
-												                onClick={() => openBillSelector(row.key)}
-												                disabled={!measurementEditable}
-												            >
-												                + Select
-												            </button>
-												        )}
-												    </td>
-												)}
+                                                {showBillCol && (
+                                                    <td style={{ background: row.key === billRowKey ? "#eef2ff" : undefined }}>
+                                                        {row.billItems?.length ? (
+                                                            <div
+                                                                className={styles.qtyInput}
+                                                                style={{ width: 125, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, height: "auto", minHeight: 36, padding: "3px 3px 3px 10px", boxSizing: "border-box", background: "#F9FAFB" }}
+                                                            >
+                                                                <div style={{ display: "flex", flexDirection: "column", gap: 4, padding: "2px 0" }}>
+                                                                    {row.billItems.map(b => (
+                                                                        <div
+                                                                            key={b.code}
+                                                                            title={b.description}
+                                                                            style={{ display: "flex", alignItems: "center", gap: 6, lineHeight: "18px", whiteSpace: "nowrap" }}
+                                                                        >
+                                                                            <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 15, height: 15, borderRadius: "50%", background: "#16a34a", color: "#fff", fontSize: 10 }}>
+                                                                                ✓
+                                                                            </span>
+                                                                            {b.code}
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                                <button
+                                                                    type="button"
+                                                                    className={styles.addLineBtn}
+                                                                    onClick={() => openBillSelector(row.key)}
+                                                                    disabled={!measurementEditable}
+                                                                    title="Change bill items"
+                                                                    aria-label="Change bill items"
+                                                                >
+                                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                                                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                                                                        <path d="M15 3h6v6" />
+                                                                        <path d="M10 14L21 3" />
+                                                                    </svg>
+                                                                </button>
+                                                            </div>
+                                                        ) : (
+                                                            <button
+                                                                type="button"
+                                                                className={styles.addLineBtn}
+                                                                style={{ width: "100%", height: 36, fontSize: 13 }}
+                                                                onClick={() => openBillSelector(row.key)}
+                                                                disabled={!measurementEditable}
+                                                            >
+                                                                + Select
+                                                            </button>
+                                                        )}
+                                                    </td>
+                                                )}
                                                 <td>
                                                     <select
                                                         className={styles.qtyInput}
@@ -3640,6 +3615,19 @@ export default function WorkRFI() {
                 </div>
 
             </div>
+
+            {activeBillRow ? (
+                <BillItemSelectorModal
+                    rowContext={`Selecting for ${rowLabel(
+                        activeBillRow,
+                        activeBillIndex
+                    )}`}
+                    disabled={!canEditBill}
+                    selectedItems={activeBillRow.billItems || []}
+                    onToggle={toggleBillItem}
+                    onClose={closeBillSelector}
+                />
+            ) : null}
         </div>
     );
 };
