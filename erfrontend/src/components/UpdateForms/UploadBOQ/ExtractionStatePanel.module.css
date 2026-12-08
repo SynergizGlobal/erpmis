@@ -1,0 +1,121 @@
+.panel {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 32px 28px;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid #d9e2ef;
+  border-radius: 10px;
+}
+
+.panel h3 {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #1f4e8c;
+}
+
+.panel p {
+  max-width: 460px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #55657a;
+}
+
+.errorText {
+  color: #b42318 !important;
+}
+
+.timer {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f4e8c;
+}
+
+.spinner,
+.spinnerSmall {
+  color: #1f4e8c;
+  animation: spin 1s linear infinite;
+}
+
+.errorIcon {
+  color: #d92d20;
+}
+
+.excelIcon {
+  color: #107c41;
+}
+
+.primaryButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 9px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+  background: #1f4e8c;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.primaryButton:hover:not(:disabled) {
+  background: #173d6e;
+}
+
+.primaryButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  .spinnerSmall {
+    animation: none;
+  }
+}
+
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 20px 8px;
+}
+
+.inlineButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1f4e8c;
+  background: #ffffff;
+  border: 1px solid #1f4e8c;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.inlineButton:hover:not(:disabled) {
+  background: #eef4fb;
+}
+
+.inlineButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

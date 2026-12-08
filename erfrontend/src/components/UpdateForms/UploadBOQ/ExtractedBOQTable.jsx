@@ -23,11 +23,14 @@ const formatReadOnlyValue = (column, value) => {
 
 const buildColumnGroups = (columns) =>
   columns.reduce((groups, column) => {
+    // Fallback to "Details" if the group is somehow missing
+    const groupLabel = column.group || "Details";
     const previousGroup = groups[groups.length - 1];
-    if (previousGroup?.label === column.group) {
+    
+    if (previousGroup?.label === groupLabel) {
       previousGroup.span += 1;
     } else {
-      groups.push({ label: column.group, span: 1 });
+      groups.push({ label: groupLabel, span: 1 });
     }
     return groups;
   }, []);
@@ -67,7 +70,7 @@ const ExtractedBOQTable = ({
       const rowModified = Boolean(
         draftChanges[row.id] && Object.keys(draftChanges[row.id]).length,
       );
-      const rowLowConfidence = Object.values(row.confidence).some(
+      const rowLowConfidence = Object.values(row.confidence || {}).some(
         (confidence) => confidence < LOW_CONFIDENCE_LIMIT,
       );
 
@@ -207,7 +210,7 @@ const ExtractedBOQTable = ({
           </caption>
           <colgroup>
             {columns.map((column) => (
-              <col key={column.id} style={{ width: column.width }} />
+              <col key={column.id || column.key} style={{ width: column.width }} />
             ))}
           </colgroup>
           <thead>
@@ -220,7 +223,7 @@ const ExtractedBOQTable = ({
             </tr>
             <tr>
               {columns.map((column) => (
-                <th key={column.id} scope="col">
+                <th key={column.id || column.key} scope="col">
                   {column.label}
                   {column.required ? <span aria-hidden="true"> *</span> : null}
                 </th>
@@ -232,7 +235,7 @@ const ExtractedBOQTable = ({
               visibleRows.map((row) => (
                 <tr key={row.id}>
                   {columns.map((column) => {
-                    const confidence = row.confidence[column.key];
+                    const confidence = row.confidence?.[column.key];
                     const modified = Object.prototype.hasOwnProperty.call(
                       draftChanges[row.id] ?? {},
                       column.key,
@@ -241,7 +244,7 @@ const ExtractedBOQTable = ({
 
                     return (
                       <td
-                        key={column.id}
+                        key={column.id || column.key}
                         className={`${modified ? styles.modifiedCell : ""} ${
                           errors[`${row.id}:${column.key}`] ? styles.invalidCell : ""
                         }`}
@@ -296,4 +299,3 @@ const ExtractedBOQTable = ({
 };
 
 export default ExtractedBOQTable;
-
