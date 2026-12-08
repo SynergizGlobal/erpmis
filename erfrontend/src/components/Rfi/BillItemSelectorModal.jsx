@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ListChecks, X } from "lucide-react";
 import BillItemSelector from "./BillItemSelector";
@@ -7,14 +7,24 @@ import styles from "./BillItemSelectorModal.module.css";
 const FOCUSABLE_SELECTOR =
   'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
-const BillItemSelectorModal = ({
-  rowContext,
-  selectedItems = [],
-  onToggle,
-  onClose,
-}) => {
+  const BillItemSelectorModal = ({
+    rowContext,
+    disabled = false,
+    schedules = [],
+    loading = false,
+    selectedItems = [],
+    onToggle,
+    onClose,
+  }) => {
   const dialogRef = useRef(null);
   const closeButtonRef = useRef(null);
+  
+  const [changed, setChanged] = useState(false);
+
+  const handleToggle = (item) => {
+    setChanged(true);
+    onToggle?.(item);
+  };
 
   useEffect(() => {
     const triggerElement = document.activeElement;
@@ -117,10 +127,13 @@ const BillItemSelectorModal = ({
         </header>
 
         <div className={styles.modalBody}>
-          <BillItemSelector
-            selectedItems={selectedItems}
-            onToggle={onToggle}
-          />
+		<BillItemSelector
+		  disabled={disabled}
+		  schedules={schedules}
+		  loading={loading}
+		  selectedItems={selectedItems}
+		  onToggle={handleToggle}
+		/>
         </div>
 
         <footer className={styles.modalFooter}>
@@ -130,13 +143,13 @@ const BillItemSelectorModal = ({
               : "No bill item selected. Selection updates immediately."}
           </span>
 
-          <button
-            type="button"
-            className={styles.closeAction}
-            onClick={onClose}
-          >
-            Close
-          </button>
+		  <button
+		    type="button"
+		    className={styles.closeAction}
+		    onClick={onClose}
+		  >
+		    {changed ? "Done" : "Close"}
+		  </button>
         </footer>
       </div>
     </div>,

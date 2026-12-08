@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import com.er.erbackend.rfi.constants.RfiCategory;
 import com.er.erbackend.rfi.dto.AssignPersonDTO;
+import com.er.erbackend.rfi.dto.BillItemSelectorDTO;
 import com.er.erbackend.rfi.dto.BulkSubmissionResult;
 import com.er.erbackend.rfi.dto.ContractDropdownDTO;
 import com.er.erbackend.rfi.dto.ContractFilterDto;
@@ -233,5 +234,7 @@ public interface RFIService {
 	List<UserDTO> getMaterialInspectionRepresentatives(String contractId);
 
 	List<UserDTO> getQualityOrSafetyInspectionRepresentatives(String contractId);
+	
+	List<BillItemSelectorDTO> getBoqItems(String contractId);
 
 }

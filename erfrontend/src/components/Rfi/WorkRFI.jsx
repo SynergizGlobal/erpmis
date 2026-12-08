@@ -671,6 +671,7 @@ export default function WorkRFI() {
     const [rfiDescriptions, setRfiDescriptions] = useState([]);
     const [contractorReps, setContractorReps] = useState([]);
     const [boqItems, setBoqItems] = useState([]);
+	const [boqLoading, setBoqLoading] = useState(false);
     const [enclosures, setEnclosures] = useState([]);
     const [layerMin, setLayerMin] = useState(1);
     const [layerMax, setLayerMax] = useState(0);
@@ -1691,13 +1692,15 @@ export default function WorkRFI() {
             setBoqItems([]);
             return;
         }
+		setBoqLoading(true);
         api.post(
             `${API_BASE_URL}/rfi/api/boqItems`,
             { contractId: form.contract },
             { withCredentials: true }
         )
             .then(res => setBoqItems(Array.isArray(res.data) ? res.data : []))
-            .catch(() => setBoqItems([]));
+		    .catch(() => setBoqItems([]))
+		    .finally(() => setBoqLoading(false));
     }, [form.boqItemRequired, form.contract]);
 
     useEffect(() => {
@@ -3255,6 +3258,7 @@ export default function WorkRFI() {
                                 </label>
                             </div>
                         </div>
+
                     </section>
 
                     <section className={styles.sectionBlock}>
@@ -3623,6 +3627,8 @@ export default function WorkRFI() {
                         activeBillIndex
                     )}`}
                     disabled={!canEditBill}
+					schedules={boqItems}
+					loading={boqLoading}
                     selectedItems={activeBillRow.billItems || []}
                     onToggle={toggleBillItem}
                     onClose={closeBillSelector}

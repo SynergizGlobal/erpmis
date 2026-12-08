@@ -36,6 +36,7 @@ import com.er.erbackend.entity.User;
 import com.er.erbackend.rfi.constants.EnumRfiStatus;
 import com.er.erbackend.rfi.constants.RfiCategory;
 import com.er.erbackend.rfi.dto.AssignPersonDTO;
+import com.er.erbackend.rfi.dto.BillItemSelectorDTO;
 import com.er.erbackend.rfi.dto.BulkSubmissionResult;
 import com.er.erbackend.rfi.dto.ContractDropdownDTO;
 import com.er.erbackend.rfi.dto.ContractFilterDto;
@@ -91,6 +92,9 @@ import com.er.erbackend.rfi.repository.RfiValidationRepository;
 import com.er.erbackend.rfi.service.NoRfiInspectionPdfService;
 import com.er.erbackend.rfi.service.RFIService;
 import com.er.erbackend.service.NotificationService;
+
+import java.util.LinkedHashMap;
+import com.er.erbackend.rfi.dto.BillItemDTO;
 
 import lombok.RequiredArgsConstructor;
 
@@ -3710,6 +3714,58 @@ public List<RfiListRfiCategoryBased> getRfiCategoryBasedList(
     public Optional<RFI> getByIdAndCategory(Long id, RfiCategory category) {
         return rfiRepository.findByIdAndRfiCategoryWithActivities(id, category);
     }
+    
+	@Override
+	@Transactional(readOnly = true)
+	public List<BillItemSelectorDTO> getBoqItems(String contractId) {
+
+	    if (contractId == null || contractId.isBlank()) {
+	        return Collections.emptyList();
+	    }
+
+	    List<BillItemDTO> rows =
+	            rfiRepository.findBoqItemsByContractId(contractId.trim());
+
+	    // Keeps schedules in the order they first appear.
+	    Map<String, BillItemSelectorDTO> schedules = new LinkedHashMap<>();
+
+	    for (BillItemDTO row : rows) {
+
+	        String scheduleName =
+	                row.getScheduleName() == null || row.getScheduleName().isBlank()
+	                        ? "Other Items"
+	                        : row.getScheduleName().trim();
+
+	        BillItemSelectorDTO schedule = schedules.get(scheduleName);
+
+	        if (schedule == null) {
+	            schedule = new BillItemSelectorDTO();
+	            schedule.setId(
+	                    row.getScheduleId() != null
+	                            ? "schedule-" + row.getScheduleId()
+	                            : "schedule-n" + (schedules.size() + 1)
+	            );
+	            schedule.setName(scheduleName);
+	            schedules.put(scheduleName, schedule);
+	        }
+
+	        BillItemSelectorDTO.Item item = new BillItemSelectorDTO.Item();
+	        item.setId(String.valueOf(row.getItemId()));
+	        item.setSerialNo(
+	                row.getSerialNo() == null
+	                        ? ""
+	                        : String.format("%02d", row.getSerialNo())
+	        );
+	        item.setDescription(row.getDescription());
+	        item.setCode(row.getCode().trim());
+	        item.setQuantity(row.getQuantity());
+	        item.setUnit(row.getUnit());
+
+	        schedule.getItems().add(item);
+	    }
+
+	    return new java.util.ArrayList<>(schedules.values());
+	}
     
     
     @Override

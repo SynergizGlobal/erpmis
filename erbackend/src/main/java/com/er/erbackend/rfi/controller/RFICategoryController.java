@@ -588,4 +588,15 @@ public class RFICategoryController {
 
         return ResponseEntity.ok(activityIds);
     }
+    
+    @PostMapping("/boqItems")
+    public ResponseEntity<?> getBoqItems(@RequestBody Map<String, String> request) {
+        try {
+            String contractId = request == null ? null : request.get("contractId");
+            return ResponseEntity.ok(rfiService.getBoqItems(contractId));
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(500).body("Error while fetching BOQ items: " + e.getMessage());
+        }
+    }
 }
