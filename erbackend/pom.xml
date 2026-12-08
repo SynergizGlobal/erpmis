@@ -292,6 +292,12 @@
             <artifactId>fontbox</artifactId>
             <version>3.0.5</version>
         </dependency>
+
+		<dependency>
+	       <groupId>net.sourceforge.tess4j</groupId>
+     		<artifactId>tess4j</artifactId>
+            <version>5.13.0</version>
+        </dependency>
 		
 		<!--   ===================== RFI Dependencies END =====================   -->
 
