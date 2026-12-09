@@ -234,8 +234,8 @@ const UploadBOQ = () => {
 
   const boqRecords = boqData.map((record) => ({
     id: `${record.projectId}-${record.contractId}`,
-    projectName: record.projectId,
-    contractName: record.contractId,
+    projectName: record.projectName,
+    contractName: record.contractShortName,
     documents: record.documents.map((document) => ({
       id: document.id,
       fileType: document.documentTypeName,
