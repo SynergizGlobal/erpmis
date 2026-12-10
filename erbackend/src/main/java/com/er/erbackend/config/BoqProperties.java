@@ -11,8 +11,8 @@ public class BoqProperties {
     private String ocrLanguage = "eng";
     private int renderDpi = 300;
     
-    // FORCED DEFAULT: Using your exact downloads path
-    private String fileRoot = "C:/Users/Abhishek Singh/Downloads/erpmis/erpmis/Storage";
+    // NO HARDCODED PATHS. This will be filled by application.properties.
+    private String fileRoot = "./boq-storage"; 
     
     private String loaDocumentTypes = "agreement boq,variation";
     private String scheduleGDocumentTypes = "schedule g,schedule g1";
