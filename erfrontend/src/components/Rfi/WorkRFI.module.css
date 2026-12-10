@@ -841,6 +841,101 @@
 
 /* Bill item selector */
 
+.boqSelector {
+	min-width: 0;
+}
+
+.boqSearchBar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	margin-bottom: 12px;
+}
+
+.boqSearchControl {
+	position: relative;
+	display: flex;
+	align-items: center;
+	width: min(460px, 100%);
+	margin-left: auto;
+}
+
+.boqSearchIcon {
+	position: absolute;
+	left: 12px;
+	color: var(--secondary-text);
+	pointer-events: none;
+}
+
+.boqSearchControl input {
+	width: 100%;
+	min-width: 0;
+	padding: 9px 42px 9px 39px;
+	border: 1px solid var(--borders-inputs);
+	border-radius: 5px;
+	background: var(--white);
+	color: var(--primary-text);
+	font: inherit;
+}
+
+.boqSearchControl input::placeholder {
+	color: var(--secondary-text);
+}
+
+.boqSearchControl input::-webkit-search-cancel-button {
+	display: none;
+}
+
+.boqSearchControl input:focus {
+	border-color: var(--accent-blue);
+	box-shadow: var(--shadows-inputs);
+	outline: none;
+}
+
+.boqSearchControl input:disabled {
+	cursor: not-allowed;
+	opacity: 0.65;
+}
+
+.boqSearchClear {
+	position: absolute;
+	right: 6px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	border: 0;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--secondary-text);
+	cursor: pointer;
+}
+
+.boqSearchClear:hover {
+	background: var(--transparent-blue);
+	color: var(--primary-color);
+}
+
+.boqSearchClear:focus-visible {
+	outline: 2px solid var(--accent-blue);
+	outline-offset: 1px;
+}
+
+.boqSearchStatus {
+	flex: 0 0 auto;
+	color: var(--secondary-text);
+	font-size: 12px;
+	line-height: 1.4;
+	white-space: nowrap;
+}
+
+.boqSearchStatus strong {
+	font-weight: 700;
+}
+
 .billItemToggle {
 	display: flex;
 	align-items: center;
@@ -960,6 +1055,12 @@
 	background: #cfe5f7;
 }
 
+.boqScheduleButton:disabled {
+	background: transparent;
+	cursor: default;
+	opacity: 1;
+}
+
 .boqScheduleButton:focus-visible {
 	position: relative;
 	z-index: 1;
@@ -1037,6 +1138,21 @@
 }
 
 @media (max-width: 560px) {
+	.boqSearchBar {
+		align-items: stretch;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	.boqSearchControl {
+		width: 100%;
+		margin-left: 0;
+	}
+
+	.boqSearchStatus {
+		white-space: normal;
+	}
+
 	.billItemToggle {
 		align-items: flex-start;
 		flex-direction: column;
