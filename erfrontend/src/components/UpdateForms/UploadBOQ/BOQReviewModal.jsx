@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, FileText, Lock, Upload, X } from "lucide-react";
+import { Check, FileText, Lock, X } from "lucide-react";
 import ExtractedBOQTable from "./ExtractedBOQTable";
 import ExtractionStatePanel from "./ExtractionStatePanel";
 import PdfViewer from "./PdfViewer";
 import useBoqExtraction from "./useBoqExtraction";
 import {
   approveExtraction,
-  importScheduleGExcel,
   pdfUrlFor,
 } from "./boqReviewApi";
 import {
@@ -16,18 +15,10 @@ import {
   validateExtraction,
 } from "./boqReviewAdapter";
 import styles from "./BOQReviewModal.module.css";
-import panelStyles from "./ExtractionStatePanel.module.css";
 
 const FOCUSABLE_SELECTOR =
   'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
-/**
- * Props:
- *   document   one entry of `documents` from the list API (id, fileName, documentTypeName, viewUrl, ...)
- *   contract   the list row (projectId, contractId, ...)
- *   onClose    close the modal
- *   onApproved optional, called with the saved extraction after Approve & Save (refresh your list here)
- */
 const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
   const { phase, view, error, elapsed, retry, replaceView } = useBoqExtraction(document.id);
 
@@ -48,13 +39,11 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
   const dialogRef = useRef(null);
   const closeButtonRef = useRef(null);
   const triggerElementRef = useRef(null);
-  const importInputRef = useRef(null);
   const mountedRef = useRef(true);
   const [draftChanges, setDraftChanges] = useState({});
   const [validationErrors, setValidationErrors] = useState({});
   const [reviewStatus, setReviewStatus] = useState("idle");
   const [exitLocked, setExitLocked] = useState(false);
-  const [importing, setImporting] = useState(false);
   const [liveMessage, setLiveMessage] = useState("");
   const [tableSearch, setTableSearch] = useState("");
   const [tableFilter, setTableFilter] = useState("all");
@@ -68,8 +57,7 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
 
   const approved = reviewStatus === "approved";
   const saving = reviewStatus === "saving";
-  const busy = saving || importing;
-  const isScheduleG = fixture?.kind === "SCHEDULE_G";
+  const busy = saving;
 
   const requestPdfFullscreenExit = useCallback(() => {
     setPdfExitFullscreenSignal((signal) => signal + 1);
@@ -95,7 +83,6 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
     };
   }, []);
 
-  // When the extracted data arrives (or is replaced by an Excel import / approval), describe it.
   useEffect(() => {
     if (!fixture) return;
     const needReview = fixture.rows.filter((row) => row.status && row.status !== "OK").length;
@@ -216,7 +203,7 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
         return;
       }
       setDraftChanges({});
-      replaceView(saved);               // rows now come back from the database
+      replaceView(saved);               
       setReviewStatus("approved");
       setExitLocked(false);
       setLiveMessage("BOQ review approved and saved.");
@@ -226,29 +213,6 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
       setReviewStatus("saveError");
       setExitLocked(false);
       setLiveMessage(`Saving failed: ${e.message}. Your corrections are still on screen, try again.`);
-    }
-  };
-
-  const handleExcelImport = async (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";            // allow choosing the same file again
-    if (!file) return;
-    setImporting(true);
-    setLiveMessage("Importing Schedule G rows from Excel…");
-    try {
-      const next = await importScheduleGExcel(document.id, file);
-      if (!mountedRef.current) return;
-      setDraftChanges({});
-      setValidationErrors({});
-      setReviewStatus("idle");
-      setExitLocked(false);
-      replaceView(next);                // the effect above writes the status line
-    } catch (e) {
-      if (!mountedRef.current) return;
-      setReviewStatus("saveError");
-      setLiveMessage(`Excel import failed: ${e.message}`);
-    } finally {
-      if (mountedRef.current) setImporting(false);
     }
   };
 
@@ -271,7 +235,9 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
   };
 
   const validationErrorList = Object.entries(validationErrors).slice(0, 5);
-  const showTable = fixture && !(isScheduleG && fixture.rows.length === 0);
+  
+  // We remove the restriction on Schedule G here. If it has 0 rows, it will just show an empty table.
+  const showTable = fixture !== null;
 
   const renderRightPane = () => {
     if (phase === "loading" || phase === "extracting") {
@@ -280,16 +246,7 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
     if (phase === "failed") {
       return <ExtractionStatePanel variant="failed" error={error} onRetry={retry} />;
     }
-    if (!showTable) {
-      return (
-        <ExtractionStatePanel
-          variant="importG"
-          note={fixture?.note}
-          importing={importing}
-          onImportFile={handleExcelImport}
-        />
-      );
-    }
+    
     return (
       <ExtractedBOQTable
         columns={fixture.columns}
@@ -412,28 +369,6 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
           </span>
         </div>
 
-        {isScheduleG && fixture.rows.length > 0 && !approved ? (
-          <div className={panelStyles.toolbar}>
-            <input
-              ref={importInputRef}
-              type="file"
-              accept=".xlsx,.xlsm"
-              hidden
-              onChange={handleExcelImport}
-            />
-            <button
-              type="button"
-              className={panelStyles.inlineButton}
-              disabled={busy}
-              onClick={() => importInputRef.current?.click()}
-              title="Replace the rows with the Schedule G sheet of an Excel file"
-            >
-              <Upload size={15} aria-hidden="true" />
-              {importing ? "Importing…" : "Re-import from Excel"}
-            </button>
-          </div>
-        ) : null}
-
         {validationErrorList.length ? (
           <div className={styles.validationSummary} role="alert">
             <strong>
@@ -502,4 +437,4 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
   );
 };
 
-export default BOQReviewModal;
+export default BOQReviewModal;  

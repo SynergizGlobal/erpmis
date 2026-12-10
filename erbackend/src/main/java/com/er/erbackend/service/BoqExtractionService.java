@@ -50,24 +50,25 @@ public class BoqExtractionService {
         Kind kind = kindOf(doc);
         String status = doc.extractionStatus();
 
-        // CHANGED: Treat 'COMPLETED' and 'PROCESSING' as the frontend states
         if (!force && ("COMPLETED".equals(status) || "PROCESSING".equals(status)))
             return new StatusView(docId, "COMPLETED".equals(status) ? "EXTRACTED" : "IN_PROGRESS", null);
             
         if (force && "COMPLETED".equals(status))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Approved data cannot be re-extracted");
 
-        if (kind == Kind.SCHEDULE_G) {
-            if (!docs.tryStart(docId, force))
-                return new StatusView(docId, "IN_PROGRESS", null);
-            docs.markExtracted(docId, "Schedule G is not read from the PDF. Use 'Import from Excel' or add the rows manually.");
-            return new StatusView(docId, "EXTRACTED", null);
-        }
+        // REMOVED THE SCHEDULE_G BLOCK HERE. ALL DOCUMENTS NOW GO TO THE WORKER.
 
         if (!docs.tryStart(docId, force)) return new StatusView(docId, "IN_PROGRESS", null);
         
         System.out.println(">>> Dispatching worker thread for document " + docId);
-        worker.runLoa(docId, user);
+        
+        // Route to the correct worker method based on document type
+        if (kind == Kind.SCHEDULE_G) {
+            worker.runScheduleG(docId, user);
+        } else {
+            worker.runLoa(docId, user);
+        }
+        
         return new StatusView(docId, "IN_PROGRESS", null);
     }
 
@@ -76,7 +77,6 @@ public class BoqExtractionService {
         Kind kind = kindOf(doc);
         String dbStatus = doc.extractionStatus() == null ? "PENDING" : doc.extractionStatus();
         
-        // MAP DB STATUS TO FRONTEND STATUS
         String frontendStatus = switch (dbStatus) {
             case "PROCESSING" -> "IN_PROGRESS";
             case "COMPLETED" -> "EXTRACTED";
@@ -101,7 +101,6 @@ public class BoqExtractionService {
     public ExtractionView approve(long docId, ApproveRequest req, String user) {
         Doc doc = find(docId);
         Kind kind = kindOf(doc);
-        // CHANGED: Check for COMPLETED
         if (!"COMPLETED".equals(doc.extractionStatus()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Nothing to approve: extraction has not finished");
 
@@ -126,7 +125,6 @@ public class BoqExtractionService {
         Doc doc = find(docId);
         if (kindOf(doc) != Kind.SCHEDULE_G)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This document is not a Schedule G");
-        // CHANGED: Check for COMPLETED
         if ("COMPLETED".equals(doc.extractionStatus()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Approved data cannot be replaced");
         try {
