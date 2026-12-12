@@ -270,7 +270,11 @@ const AddNewContractDocMain = ({ createdBy, onSubmit = noop }) => {
     defaultValues: {
       project: "",
       contract: "",
-      documentsTable: [],
+      documentsTable: [{
+        contract_file_types: "",
+        contractDocumentNames: "",
+        contractDocumentFiles: null,
+      }],
     },
   });
 
