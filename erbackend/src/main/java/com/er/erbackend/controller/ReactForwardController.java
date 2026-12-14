@@ -362,7 +362,15 @@ public class ReactForwardController {
 
         "/rfi-log-List",
         "/rfi-assign-executive",
-        "/rfi-inspection-reference-form"
+        "/rfi-inspection-reference-form",
+
+
+        /* ===================== UPLOAD BOQ ===================== */
+
+         "/updateforms/upload-boq",
+         "/add",
+         "/upload-boq"
+
 
 
     })
