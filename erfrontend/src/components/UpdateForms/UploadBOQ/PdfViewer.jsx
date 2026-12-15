@@ -16,13 +16,8 @@ import {
   RotateCw,
   Scan,
 } from "lucide-react";
-import * as pdfjsLib from "pdfjs-dist";
 import styles from "./BOQReviewModal.module.css";
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-  "pdfjs-dist/build/pdf.worker.min.js",
-  import.meta.url,
-).toString();
+import { loadPdf } from "../../../utils/pdfjs";
 
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 3;
@@ -31,15 +26,22 @@ const describePdfError = (error) => {
   if (error?.name === "PasswordException") {
     return "This PDF is password protected and cannot be opened by the preview.";
   }
-  if (error?.name === "UnexpectedResponseException") {
-    return "The developer-local PDF fixture is missing or could not be loaded.";
+
+  if (error?.name === "ResponseException") {
+    return "The PDF could not be loaded from the server.";
   }
+
   if (/worker/i.test(error?.message ?? "")) {
     return "The PDF rendering worker could not be started.";
   }
-  if (/invalid|corrupt/i.test(error?.message ?? "")) {
+
+  if (
+    error?.name === "InvalidPDFException" ||
+    /invalid|corrupt/i.test(error?.message ?? "")
+  ) {
     return "The PDF appears to be corrupt or is not a supported document.";
   }
+
   return "The PDF preview could not be loaded.";
 };
 
@@ -55,8 +57,6 @@ const PdfViewer = ({
   const canvasRef = useRef(null);
   const panelRef = useRef(null);
   const scrollAreaRef = useRef(null);
-  const loadingTaskRef = useRef(null);
-  const pdfDocumentRef = useRef(null);
   const renderTaskRef = useRef(null);
   const [pdfDocument, setPdfDocument] = useState(null);
   const [pageNumber, setPageNumber] = useState(1);
@@ -75,41 +75,40 @@ const PdfViewer = ({
 
   useEffect(() => {
     let active = true;
+
     setLoading(true);
     setError("");
     setPdfDocument(null);
     setPageNumber(1);
     setPageInput("1");
 
-    const loadingTask = pdfjsLib.getDocument(fileUrl);
-    loadingTaskRef.current = loadingTask;
+    const loading = loadPdf({ url: fileUrl });
 
-    loadingTask.promise
-      .then((loadedDocument) => {
-        if (!active) {
-          loadedDocument.destroy();
-          return;
-        }
-        pdfDocumentRef.current = loadedDocument;
-        setPdfDocument(loadedDocument);
-        setLoading(false);
-        onDocumentLoaded(loadedDocument.numPages);
-      })
-      .catch((loadError) => {
+    loading.promise.then(
+      (pdf) => {
         if (!active) return;
-        setError(describePdfError(loadError));
+
+        setPdfDocument(pdf);
+        setLoading(false);
+        onDocumentLoaded(pdf.numPages);
+      },
+      (error) => {
+        if (!active) return;
+
+        setError(describePdfError(error));
         setLoading(false);
         onDocumentLoaded(0);
-      });
+      },
+    );
 
     return () => {
       active = false;
       renderTaskRef.current?.cancel();
       renderTaskRef.current = null;
-      loadingTaskRef.current?.destroy();
-      loadingTaskRef.current = null;
-      pdfDocumentRef.current?.destroy();
-      pdfDocumentRef.current = null;
+
+      void loading.destroy().catch((error) => {
+        console.warn("Could not clean up the PDF preview.", error);
+      });
     };
   }, [fileUrl, onDocumentLoaded, reloadVersion]);
 

@@ -11,6 +11,9 @@
 # production
 /build
 
+#ignore pdf directory
+/public/pdfjs/
+
 # misc
 .DS_Store
 .env.local
