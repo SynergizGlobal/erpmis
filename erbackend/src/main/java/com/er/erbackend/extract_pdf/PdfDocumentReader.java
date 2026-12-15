@@ -12,14 +12,9 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Reads a table-style PDF page by page. Pages are rendered one at a time and released, so a 40 page
- * document does not need 40 page images in memory.
- */
 @Component
 public class PdfDocumentReader {
 
-    /** Pages with fewer characters than this are treated as scans. */
     private static final int MIN_TEXT_CHARS = 50;
 
     public record Result(List<Band> bands, String headerText, int textPages, int ocrPages) {
@@ -51,9 +46,11 @@ public class PdfDocumentReader {
 
                 PdfTableReader.PageResult r = new PdfTableReader(grid, source).read(i + 1, img);
                 all.addAll(r.bands());
-                if (i == 0 && r.firstRuleY() > 200)       // agreement details sit above the first table rule
+                if (i == 0 && r.firstRuleY() > 200)
                     header = source.read(r.gray(), new Rect(0, 150, r.gray().getWidth(), r.firstRuleY()), TextKind.RAW);
             }
+        } finally {
+            
         }
         return new Result(all, header, textPages, ocrPages);
     }
