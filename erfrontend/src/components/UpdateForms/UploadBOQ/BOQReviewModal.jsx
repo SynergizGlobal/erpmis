@@ -65,9 +65,8 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
   }, []);
 
   const closeModal = useCallback(() => {
-    if (exitLocked || busy) return;
     onClose();
-  }, [busy, exitLocked, onClose]);
+  }, [onClose]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -183,8 +182,7 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
       setReviewStatus("validationError");
       setExitLocked(false);
       setLiveMessage(
-        `Approval was unsuccessful. ${Object.keys(nextErrors).length} validation ${
-          Object.keys(nextErrors).length === 1 ? "error" : "errors"
+        `Approval was unsuccessful. ${Object.keys(nextErrors).length} validation ${Object.keys(nextErrors).length === 1 ? "error" : "errors"
         } found. Close is now available, but closing will discard the current corrections.`,
       );
       setFocusTarget({ rowId, columnKey, attempt: Date.now() });
@@ -203,7 +201,7 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
         return;
       }
       setDraftChanges({});
-      replaceView(saved);               
+      replaceView(saved);
       setReviewStatus("approved");
       setExitLocked(false);
       setLiveMessage("BOQ review approved and saved.");
@@ -235,7 +233,7 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
   };
 
   const validationErrorList = Object.entries(validationErrors).slice(0, 5);
-  
+
   // We remove the restriction on Schedule G here. If it has 0 rows, it will just show an empty table.
   const showTable = fixture !== null;
 
@@ -246,7 +244,7 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
     if (phase === "failed") {
       return <ExtractionStatePanel variant="failed" error={error} onRetry={retry} />;
     }
-    
+
     return (
       <ExtractedBOQTable
         columns={fixture.columns}
@@ -301,19 +299,19 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
             type="button"
             className={styles.closeButton}
             onClick={closeModal}
-            disabled={exitLocked || busy}
+            // disabled={exitLocked || busy}
             aria-label="Close BOQ review"
             title={
-              exitLocked || busy
-                ? "Complete an Approve and Save attempt before closing"
-                : "Close review"
+              // exitLocked || busy
+              //   ? "Complete an Approve and Save attempt before closing":
+              'Close review'
             }
           >
-            {exitLocked || busy ? (
+            {/* {exitLocked || busy ? (
               <Lock size={17} aria-hidden="true" />
-            ) : (
-              <X size={19} aria-hidden="true" />
-            )}
+            ) : ( */}
+            <X size={19} aria-hidden="true" />
+            {/* )} */}
           </button>
         </header>
 
@@ -340,17 +338,16 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
           </div>
         </div>
 
-        <div
+        {/* <div
           id="boq-review-status"
-          className={`${styles.statusMessage} ${
-            reviewStatus === "approved"
-              ? styles.successStatus
-              : reviewStatus === "validationError" || reviewStatus === "saveError"
-                ? styles.errorStatus
-                : exitLocked
-                  ? styles.lockedStatus
-                  : ""
-          }`}
+          className={`${styles.statusMessage} ${reviewStatus === "approved"
+            ? styles.successStatus
+            : reviewStatus === "validationError" || reviewStatus === "saveError"
+              ? styles.errorStatus
+              : exitLocked
+                ? styles.lockedStatus
+                : ""
+            }`}
           role="status"
           aria-live="polite"
         >
@@ -367,7 +364,7 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
                   ? "The PDF could not be read."
                   : "Review the extracted values against the PDF before approval.")}
           </span>
-        </div>
+        </div> */}
 
         {validationErrorList.length ? (
           <div className={styles.validationSummary} role="alert">
@@ -383,9 +380,8 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
         ) : null}
 
         <div
-          className={`${styles.reviewWorkspace} ${
-            tableExpanded ? styles.tableExpandedWorkspace : ""
-          }`}
+          className={`${styles.reviewWorkspace} ${tableExpanded ? styles.tableExpandedWorkspace : ""
+            }`}
         >
           {!tableExpanded ? (
             <PdfViewer
@@ -420,14 +416,14 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
               type="button"
               className={styles.secondaryButton}
               onClick={closeModal}
-              disabled={exitLocked || busy}
+              // disabled={exitLocked || busy}
               title={
-                exitLocked || busy
-                  ? "Complete an Approve and Save attempt before closing"
-                  : "Close review"
+                // exitLocked || busy
+                //   ? "Complete an Approve and Save attempt before closing":
+                "Close review"
               }
             >
-              {exitLocked || busy ? <Lock size={16} aria-hidden="true" /> : null}
+              {/* {exitLocked || busy ? <Lock size={16} aria-hidden="true" /> : null} */}
               Close
             </button>
           </div>
@@ -437,4 +433,4 @@ const BOQReviewModal = ({ document, contract, onClose, onApproved }) => {
   );
 };
 
-export default BOQReviewModal;  
+export default BOQReviewModal;

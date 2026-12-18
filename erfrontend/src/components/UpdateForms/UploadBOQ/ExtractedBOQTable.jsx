@@ -26,7 +26,7 @@ const buildColumnGroups = (columns) =>
     // Fallback to "Details" if the group is somehow missing
     const groupLabel = column.group || "Details";
     const previousGroup = groups[groups.length - 1];
-    
+
     if (previousGroup?.label === groupLabel) {
       previousGroup.span += 1;
     } else {
@@ -173,7 +173,7 @@ const ExtractedBOQTable = ({
             />
           </label>
 
-          <label className={styles.filterControl}>
+          {/* <label className={styles.filterControl}>
             <Filter size={15} aria-hidden="true" />
             <span className={styles.visuallyHidden}>Filter extracted items</span>
             <select
@@ -185,7 +185,7 @@ const ExtractedBOQTable = ({
               <option value="low-confidence">Low confidence</option>
               <option value="errors">Validation errors</option>
             </select>
-          </label>
+          </label> */}
 
           <button
             type="button"
@@ -245,9 +245,8 @@ const ExtractedBOQTable = ({
                     return (
                       <td
                         key={column.id || column.key}
-                        className={`${modified ? styles.modifiedCell : ""} ${
-                          errors[`${row.id}:${column.key}`] ? styles.invalidCell : ""
-                        }`}
+                        className={`${modified ? styles.modifiedCell : ""} ${errors[`${row.id}:${column.key}`] ? styles.invalidCell : ""
+                          }`}
                       >
                         <div className={styles.cellContent}>
                           {column.key === "rowNumber" ? (
