@@ -12,6 +12,25 @@ import java.util.regex.Pattern;
 
 public class ScheduleGParser {
 
+    /** One row of the page-1 department summary table — save these to your department
+     *  table (with weightage) and match ScheduleGRow.department against Department.name
+     *  to get the FK, per the design you described. */
+    public static class Department {
+        public int id;
+        public String name;
+        public BigDecimal weight;
+    }
+
+    /** Populated by the most recent parse() call. */
+    private List<Department> lastDepartments = new ArrayList<>();
+
+    /** The departments found in the page-1 summary table during the last parse() call,
+     *  in document order, each with a sequential id (1, 2, 3, 4...) you can use as the
+     *  department table's primary key when you persist them. */
+    public List<Department> getDepartments() {
+        return lastDepartments;
+    }
+
     private static final Pattern PCT_PATTERN = Pattern.compile("(\\d{1,3}(?:\\.\\d+)?)\\s*%");
 
     // FIX #1 (the main bug): item codes are exactly "<digits>.<digits>" (e.g. 1.1, 1.12)
@@ -45,24 +64,11 @@ public class ScheduleGParser {
         // "Telecom works" — for every row in the entire document). We assign the real
         // department per row later, based on which section of the document we're actually in.
         //
-        // HARDCODED FALLBACK: PdfTableReader's 2-cell "text band" branch keeps only the
-        // WIDEST cell of a band and discards the other as a "merged serial-number column".
-        // For this department row that assumption is backwards — "Civil and track works" is
-        // the narrower cell, so it gets thrown away before ScheduleGParser ever sees it, and
-        // no regex fix here can recover text PdfTableReader already deleted. Seeding the map
-        // with these known values unblocks this for now; real OCR'd values below still
-        // overwrite these if detection ever does succeed (e.g. after PdfTableReader is fixed
-        // to stop discarding the narrow cell for 2-column rows like this one).
-        //
-        // These percentages are specific to the Godda Agreement's Schedule-G (page 1). If
-        // this parser runs against a different contract's Schedule-G, these numbers will be
-        // WRONG for that contract — update them here, or pass them in as a parameter, if you
-        // reuse this parser elsewhere.
+        // These come ONLY from the real page-1 rows (isDepartmentLine below) — no hardcoding.
+        // This requires PdfTableReader to actually hand us the department-name cell's text,
+        // which it currently does not (see the PdfTableReader fix in the same delivery).
         Map<String, BigDecimal> departmentWeights = new LinkedHashMap<>();
-        departmentWeights.put("Civil and track works", new BigDecimal("0.88350"));
-        departmentWeights.put("Eletrification works", new BigDecimal("0.05589"));
-        departmentWeights.put("Signalling works", new BigDecimal("0.05425"));
-        departmentWeights.put("Telecom works", new BigDecimal("0.00636"));
+        List<Department> departments = new ArrayList<>();
 
         for (Band band : bands) {
             String text = band.text();
@@ -83,24 +89,38 @@ public class ScheduleGParser {
             if (lower.contains("weightage") && lower.contains("stage")) continue;
             if (lower.contains("contract price weightages")) continue;
 
-            // PAGE 1: Department summary table — collect into the map, don't set
-            // currentDepartment directly (see note above on why).
+            // PAGE 1: Department summary table. These are the real source-of-truth rows —
+            // save each one into `departments` (for your department table, with weightage)
+            // AND into the departmentWeights map (used below to tag every schedule row with
+            // the matching department). Don't set currentDepartment directly here (see note
+            // above on why).
             if (isDepartmentLine(clean)) {
+                String dept = null;
+                BigDecimal weight = null;
                 String[] parts = clean.split("\\|");
                 if (parts.length >= 2) {
-                    String dept = parts[0].trim();
                     Matcher pct = PCT_PATTERN.matcher(parts[1]);
                     if (pct.find()) {
-                        departmentWeights.put(dept, toFraction(new BigDecimal(pct.group(1))));
+                        dept = parts[0].trim();
+                        weight = toFraction(new BigDecimal(pct.group(1)));
                     }
                 } else {
                     Matcher pct = PCT_PATTERN.matcher(clean);
                     if (pct.find()) {
-                        String dept = clean.substring(0, pct.start()).trim();
-                        if (!dept.isBlank()) {
-                            departmentWeights.put(dept, toFraction(new BigDecimal(pct.group(1))));
+                        String candidate = clean.substring(0, pct.start()).trim();
+                        if (!candidate.isBlank()) {
+                            dept = candidate;
+                            weight = toFraction(new BigDecimal(pct.group(1)));
                         }
                     }
+                }
+                if (dept != null && weight != null) {
+                    departmentWeights.put(dept, weight);
+                    Department d = new Department();
+                    d.id = departments.size() + 1;
+                    d.name = dept;
+                    d.weight = weight;
+                    departments.add(d);
                 }
                 continue;
             }
@@ -214,6 +234,7 @@ public class ScheduleGParser {
             r.paymentBasis = limit(r.paymentBasis, 500);
             r.measurementUnit = limit(r.measurementUnit, 50);
         }
+        this.lastDepartments = departments;
         return rows;
     }
 

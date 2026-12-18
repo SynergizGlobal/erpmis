@@ -29,13 +29,26 @@ public final class PdfTableReader {
             List<Rect> cells = grid.cells(g.gray(), b);
             List<Cell> read = new ArrayList<>();
             if (cells.size() <= 2) {
-                // text band (schedule title, chapter, description): read the widest cell only,
-                // the narrow one is the merged serial-number cell
-                Rect widest = cells.stream().max((p, q) -> Integer.compare(p.w(), q.w())).orElse(b);
+                // FIX: this used to read ONLY the single widest cell by rect width, and
+                // discard every other cell's text unconditionally — on the assumption that
+                // a 2-column band is always "merged serial-number cell (narrow) + paragraph
+                // (wide)". That assumption breaks for a genuine 2-column "label | value" row
+                // — e.g. Schedule-G's department summary table ("Civil and track works" |
+                // "88.350% ... of the Contract Price of SCH-G") — where the narrow cell is
+                // itself the meaningful data (the department name), not noise. Discarding it
+                // unconditionally silently deleted that text before it ever reached the
+                // parser; no amount of regex fixing downstream could recover it.
+                //
+                // Fix: read every cell that actually has ink (isBlank() check), not just the
+                // widest one. A true merged serial-number placeholder cell is typically
+                // blank/empty in bands where it isn't meaningful, so this still skips real
+                // noise — it just stops discarding a narrow cell purely for being narrow.
                 for (Rect c : cells) {
-                    if (c == widest && !grid.isBlank(g.gray(), c))
+                    if (!grid.isBlank(g.gray(), c)) {
                         read.add(new Cell(c, source.read(g.gray(), c, TextKind.BLOCK)));
-                    else read.add(new Cell(c, ""));
+                    } else {
+                        read.add(new Cell(c, ""));
+                    }
                 }
                 if (cells.isEmpty()) read.add(new Cell(b, source.read(g.gray(), b, TextKind.BLOCK)));
             } else {
