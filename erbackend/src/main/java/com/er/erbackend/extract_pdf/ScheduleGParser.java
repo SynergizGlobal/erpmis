@@ -4,7 +4,9 @@ import com.er.erbackend.DTO.ScheduleGRow;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,6 +37,15 @@ public class ScheduleGParser {
         String currentItemCategory = null;
         BigDecimal currentItemWeight = null;
 
+        // All four departments (Civil, Electrification, Signalling, Telecom) are listed
+        // together in one summary block on page 1, BEFORE any item rows — but their actual
+        // item schedules appear later, in separate sections of the document. So we collect
+        // them here instead of overwriting a single currentDepartment as we read the summary
+        // table (that would leave currentDepartment stuck on whichever was listed LAST —
+        // "Telecom works" — for every row in the entire document). We assign the real
+        // department per row later, based on which section of the document we're actually in.
+        Map<String, BigDecimal> departmentWeights = new LinkedHashMap<>();
+
         for (Band band : bands) {
             String text = band.text();
             if (text == null || text.isBlank()) continue;
@@ -54,25 +65,38 @@ public class ScheduleGParser {
             if (lower.contains("weightage") && lower.contains("stage")) continue;
             if (lower.contains("contract price weightages")) continue;
 
-            // PAGE 1: Department
+            // PAGE 1: Department summary table — collect into the map, don't set
+            // currentDepartment directly (see note above on why).
             if (isDepartmentLine(clean)) {
                 String[] parts = clean.split("\\|");
                 if (parts.length >= 2) {
                     String dept = parts[0].trim();
                     Matcher pct = PCT_PATTERN.matcher(parts[1]);
                     if (pct.find()) {
-                        currentDepartment = dept;
-                        currentDeptWeight = toFraction(new BigDecimal(pct.group(1)));
+                        departmentWeights.put(dept, toFraction(new BigDecimal(pct.group(1))));
                     }
                 } else {
                     Matcher pct = PCT_PATTERN.matcher(clean);
                     if (pct.find()) {
                         String dept = clean.substring(0, pct.start()).trim();
                         if (!dept.isBlank()) {
-                            currentDepartment = dept;
-                            currentDeptWeight = toFraction(new BigDecimal(pct.group(1)));
+                            departmentWeights.put(dept, toFraction(new BigDecimal(pct.group(1))));
                         }
                     }
+                }
+                continue;
+            }
+
+            // Bare section header for the Electrification schedule (e.g. "Railway
+            // Electrification Works", page 32) — this line has no "%", so isDepartmentLine()
+            // above correctly ignores it; it needs its own check to flip the department for
+            // everything that follows.
+            if (lower.contains("electrification") && !clean.contains("%")) {
+                String key = findDeptKey(departmentWeights, "trification"); // matches the
+                // PDF's own typo "Eletrification" as well as the correct spelling
+                if (key != null) {
+                    currentDepartment = key;
+                    currentDeptWeight = departmentWeights.get(key);
                 }
                 continue;
             }
@@ -90,6 +114,31 @@ public class ScheduleGParser {
                 Matcher pct = PCT_PATTERN.matcher(full);
                 if (pct.find()) {
                     currentItemWeight = toFraction(new BigDecimal(pct.group(1)));
+                }
+
+                // Switch department when the item-category text itself signals a new
+                // section (e.g. "2.1 Signalling works", "2.4 Telecommunication"), and fall
+                // back to "Civil and track works" the first time we see ANY item at all
+                // (there's no explicit "1.0 Civil engineering works" banner in this document
+                // — items just start directly at "1.1 Earthwork").
+                String catLower = currentItemCategory == null ? "" : currentItemCategory.toLowerCase();
+                String deptKey = null;
+                if (catLower.contains("telecom")) {
+                    deptKey = findDeptKey(departmentWeights, "telecom");
+                } else if (catLower.contains("signalling")) {
+                    deptKey = findDeptKey(departmentWeights, "signalling");
+                } else if (catLower.contains("electrification") || catLower.contains("eletrification")) {
+                    deptKey = findDeptKey(departmentWeights, "trification");
+                }
+                if (deptKey != null) {
+                    currentDepartment = deptKey;
+                    currentDeptWeight = departmentWeights.get(deptKey);
+                } else if (currentDepartment == null) {
+                    deptKey = findDeptKey(departmentWeights, "civil");
+                    if (deptKey != null) {
+                        currentDepartment = deptKey;
+                        currentDeptWeight = departmentWeights.get(deptKey);
+                    }
                 }
 
                 if (STAGE_CODE_PATTERN.matcher(clean).find() || SUB_CAT_PATTERN.matcher(clean).find()) {
@@ -157,10 +206,22 @@ public class ScheduleGParser {
 
     private boolean isDepartmentLine(String clean) {
         String lower = clean.toLowerCase();
+        // FIX: both "contract price" and "sch-" were being checked against `clean` (original
+        // case) instead of `lower` — the actual text is "...Contract Price of SCH- G", so
+        // the lowercase literal never matched and this always returned false, which is why
+        // Department / Dept. Weight were blank on every single row.
         return (lower.contains("civil") || lower.contains("electrification")
                 || lower.contains("signalling") || lower.contains("telecom"))
                 && clean.contains("%")
-                && (clean.contains("contract price") || clean.contains("sch-"));
+                && (lower.contains("contract price") || lower.contains("sch-"));
+    }
+
+    /** Finds a department-map key whose lowercase text contains the given keyword. */
+    private String findDeptKey(Map<String, BigDecimal> departmentWeights, String keywordLower) {
+        for (String key : departmentWeights.keySet()) {
+            if (key.toLowerCase().contains(keywordLower)) return key;
+        }
+        return null;
     }
 
     /**
@@ -188,6 +249,17 @@ public class ScheduleGParser {
         return null;
     }
 
+    /**
+     * A cell is the "stage weight" column when, after stripping out the literal word
+     * "Deleted" (used in place of a percentage for some rows, e.g. page 8/18's tables),
+     * everything left is just digits, dots, "%" and whitespace — i.e. it's not prose and
+     * it's not the stage-description or category cell (those always have letters).
+     */
+    private boolean looksLikeBareWeightColumn(String seg) {
+        String stripped = seg.replaceAll("(?i)\\bdeleted\\b", "").trim();
+        return !stripped.isEmpty() && stripped.matches("[\\d.%\\s]+");
+    }
+
     private String extractCategoryName(String full) {
         String name = full.split("\\|")[0].trim();
         Matcher m = PCT_PATTERN.matcher(name);
@@ -208,7 +280,26 @@ public class ScheduleGParser {
     private void processCombinedBand(String clean, String dept, BigDecimal deptWeight,
                                      String category, BigDecimal itemWeight, String paymentBasis,
                                      int page, List<ScheduleGRow> rows) {
-        Matcher subMatcher = SUB_CAT_PATTERN.matcher(clean);
+        // Band.text() joins cells with " | ", skipping blank ones — so splitting on "|" here
+        // recovers the real table-column boundaries without needing to touch Band/Cell
+        // directly. Segment COUNT varies row to row (blank cells vanish from the join), but
+        // each segment present is still the full, untouched content of exactly one cell.
+        String[] segments = clean.split("\\s*\\|\\s*");
+        String subCatSegment = null;  // the "Group I/II..." cell
+        String stageSegment = null;   // the cell with all the stage code+description paragraphs
+        String weightSegment = null;  // the cell with just the stage-weight percentages
+        for (String seg : segments) {
+            if (subCatSegment == null && SUB_CAT_PATTERN.matcher(seg).find()) {
+                subCatSegment = seg;
+            } else if (stageSegment == null && STAGE_CODE_PATTERN.matcher(seg).find()) {
+                stageSegment = seg;
+            } else if (weightSegment == null && looksLikeBareWeightColumn(seg)) {
+                weightSegment = seg;
+            }
+        }
+        if (stageSegment == null) stageSegment = clean; // degenerate band: no "|" survived at all
+
+        Matcher subMatcher = SUB_CAT_PATTERN.matcher(subCatSegment != null ? subCatSegment : clean);
         List<String> subNames = new ArrayList<>();
         List<BigDecimal> subWeights = new ArrayList<>();
         while (subMatcher.find()) {
@@ -216,27 +307,52 @@ public class ScheduleGParser {
             subWeights.add(toFraction(new BigDecimal(subMatcher.group(3))));
         }
 
-        String[] stageBlocks = clean.split("(?=\\d+\\.\\d+\\.\\d+)");
+        String[] stageBlocks = stageSegment.split("(?=\\d+\\.\\d+\\.\\d+)");
         List<String> stageCodes = new ArrayList<>();
         List<String> stageDescs = new ArrayList<>();
-        List<BigDecimal> stageWeights = new ArrayList<>();
 
         for (String block : stageBlocks) {
             Matcher sm = STAGE_CODE_PATTERN.matcher(block);
             if (!sm.find()) continue;
             String code = sm.group(1).replaceAll("\\s*/\\s*", "/"); // normalize "1.4.1 / a" -> "1.4.1/a"
-            String desc = block.substring(sm.end()).trim();
-
-            Matcher pct = PCT_PATTERN.matcher(desc);
-            BigDecimal weight = null;
-            if (pct.find()) {
-                weight = toFraction(new BigDecimal(pct.group(1)));
-                desc = desc.substring(0, pct.start()).trim() + " " + desc.substring(pct.end()).trim();
-            }
+            // FIX: group(2) IS the remainder of the block already — it's the greedy (.*) that
+            // matched it. block.substring(sm.end()) was always empty, since the match itself
+            // (group 0) already consumed the whole rest of the block via that greedy (.*).
+            // That's why Payment Stage was only ever showing the bare code.
+            String desc = sm.group(2).trim();
             stageCodes.add(code);
-            stageDescs.add(desc.trim());
-            stageWeights.add(weight);
+            stageDescs.add(desc);
         }
+
+        // Weights come from the SEPARATE weight column now, matched to stages purely by
+        // left-to-right order within that column — not by searching for a "%" inside each
+        // stage's own description. Searching inside the description was the other half of
+        // the original bug: since columns are concatenated column-by-column (not
+        // row-by-row), the first stage in a group would usually find no "%" in its own
+        // text at all, and the LAST stage would swallow the entire weight column plus the
+        // payment-procedure paragraph after it, picking up the wrong number.
+        List<BigDecimal> stageWeights = new ArrayList<>();
+        if (weightSegment != null) {
+            Matcher pct = PCT_PATTERN.matcher(weightSegment);
+            while (pct.find()) {
+                stageWeights.add(toFraction(new BigDecimal(pct.group(1))));
+            }
+        }
+        if (weightSegment == null) {
+            // No separate weight column found (degenerate band) — fall back to pulling a "%"
+            // out of each stage's own text, same as before, so we still get *something*.
+            for (int i = 0; i < stageDescs.size(); i++) {
+                Matcher pct = PCT_PATTERN.matcher(stageDescs.get(i));
+                if (pct.find()) {
+                    stageWeights.add(toFraction(new BigDecimal(pct.group(1))));
+                    stageDescs.set(i, (stageDescs.get(i).substring(0, pct.start()) + " "
+                            + stageDescs.get(i).substring(pct.end())).trim());
+                } else {
+                    stageWeights.add(null);
+                }
+            }
+        }
+        while (stageWeights.size() < stageDescs.size()) stageWeights.add(null);
 
         if (stageDescs.isEmpty()) {
             for (int i = 0; i < subNames.size(); i++) {
