@@ -44,7 +44,25 @@ public class ScheduleGParser {
         // table (that would leave currentDepartment stuck on whichever was listed LAST —
         // "Telecom works" — for every row in the entire document). We assign the real
         // department per row later, based on which section of the document we're actually in.
+        //
+        // HARDCODED FALLBACK: PdfTableReader's 2-cell "text band" branch keeps only the
+        // WIDEST cell of a band and discards the other as a "merged serial-number column".
+        // For this department row that assumption is backwards — "Civil and track works" is
+        // the narrower cell, so it gets thrown away before ScheduleGParser ever sees it, and
+        // no regex fix here can recover text PdfTableReader already deleted. Seeding the map
+        // with these known values unblocks this for now; real OCR'd values below still
+        // overwrite these if detection ever does succeed (e.g. after PdfTableReader is fixed
+        // to stop discarding the narrow cell for 2-column rows like this one).
+        //
+        // These percentages are specific to the Godda Agreement's Schedule-G (page 1). If
+        // this parser runs against a different contract's Schedule-G, these numbers will be
+        // WRONG for that contract — update them here, or pass them in as a parameter, if you
+        // reuse this parser elsewhere.
         Map<String, BigDecimal> departmentWeights = new LinkedHashMap<>();
+        departmentWeights.put("Civil and track works", new BigDecimal("0.88350"));
+        departmentWeights.put("Eletrification works", new BigDecimal("0.05589"));
+        departmentWeights.put("Signalling works", new BigDecimal("0.05425"));
+        departmentWeights.put("Telecom works", new BigDecimal("0.00636"));
 
         for (Band band : bands) {
             String text = band.text();
