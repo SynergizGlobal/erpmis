@@ -48,6 +48,12 @@ public class ScheduleGParser {
     private static final Pattern STAGE_CODE_PATTERN =
             Pattern.compile("(\\d+\\.\\d+\\.\\d+(?:\\s*/\\s*[A-Za-z])?)\\s*(.*)");
 
+    // Matches EITHER a percentage OR the literal word "Deleted" in the weight column, in
+    // the order they appear, so a row like item 1.4 (mostly "Deleted" stages with only 3
+    // real percentages near the end) doesn't shift every weight onto the wrong stage.
+    private static final Pattern WEIGHT_TOKEN_PATTERN =
+            Pattern.compile("(?i)(\\d{1,3}(?:\\.\\d+)?\\s*%|deleted)");
+
     public List<ScheduleGRow> parse(List<Band> bands) {
         List<ScheduleGRow> rows = new ArrayList<>();
 
@@ -299,6 +305,18 @@ public class ScheduleGParser {
         return !stripped.isEmpty() && stripped.matches("[\\d.%\\s]+");
     }
 
+    /**
+     * "Item Category Applicable": No when the entry is Deleted or its weight is exactly 0%;
+     * Yes for everything else, per your mam's rule.
+     */
+    private String applicability(boolean notApplicable) {
+        return notApplicable ? "No" : "Yes";
+    }
+
+    private boolean isZero(BigDecimal weight) {
+        return weight != null && weight.compareTo(BigDecimal.ZERO) == 0;
+    }
+
     private String extractCategoryName(String full) {
         String name = full.split("\\|")[0].trim();
         Matcher m = PCT_PATTERN.matcher(name);
@@ -338,7 +356,14 @@ public class ScheduleGParser {
         }
         if (stageSegment == null) stageSegment = clean; // degenerate band: no "|" survived at all
 
-        Matcher subMatcher = SUB_CAT_PATTERN.matcher(subCatSegment != null ? subCatSegment : clean);
+        // FIX: scan the FULL band text for Group I/II entries, not just the single segment
+        // first classified as "the" sub-category segment. If OCR/grid splits "1.1A GroupI-
+        // 5.088%" and "1.1B Group II-21.057%" into two separate pipe-segments for any reason,
+        // restricting the scan to one segment silently drops whichever one wasn't picked —
+        // which is exactly why only "Group II" was coming through. SUB_CAT_PATTERN requires
+        // the literal word "Group" + a roman numeral + a percentage, specific enough that
+        // scanning the whole band text is safe (won't false-match stage/payment-basis text).
+        Matcher subMatcher = SUB_CAT_PATTERN.matcher(clean);
         List<String> subNames = new ArrayList<>();
         List<BigDecimal> subWeights = new ArrayList<>();
         while (subMatcher.find()) {
@@ -370,31 +395,51 @@ public class ScheduleGParser {
         // row-by-row), the first stage in a group would usually find no "%" in its own
         // text at all, and the LAST stage would swallow the entire weight column plus the
         // payment-procedure paragraph after it, picking up the wrong number.
+        //
+        // FIX: the weight column isn't always pure percentages — rows like item 1.4 (Major
+        // Bridges) mix "Deleted" in with real percentages (e.g. 7 "Deleted" stages then 3
+        // real ones). Scanning for PCT_PATTERN alone silently skips every "Deleted" token,
+        // which shifts all the real percentages onto the wrong stages by however many
+        // "Deleted" entries came before them. WEIGHT_TOKEN_PATTERN matches both token types
+        // in order, so each position lines up with its actual stage.
         List<BigDecimal> stageWeights = new ArrayList<>();
+        List<Boolean> stageWeightDeleted = new ArrayList<>();
         if (weightSegment != null) {
-            Matcher pct = PCT_PATTERN.matcher(weightSegment);
-            while (pct.find()) {
-                stageWeights.add(toFraction(new BigDecimal(pct.group(1))));
+            Matcher wt = WEIGHT_TOKEN_PATTERN.matcher(weightSegment);
+            while (wt.find()) {
+                String tok = wt.group(1);
+                if (tok.toLowerCase().contains("delete")) {
+                    stageWeights.add(null);
+                    stageWeightDeleted.add(true);
+                } else {
+                    stageWeights.add(toFraction(new BigDecimal(tok.replaceAll("[^0-9.]", ""))));
+                    stageWeightDeleted.add(false);
+                }
             }
-        }
-        if (weightSegment == null) {
-            // No separate weight column found (degenerate band) — fall back to pulling a "%"
-            // out of each stage's own text, same as before, so we still get *something*.
+        } else {
+            // No separate weight column found (degenerate band) — fall back to pulling a
+            // token out of each stage's own text, same idea, so we still get *something*.
             for (int i = 0; i < stageDescs.size(); i++) {
                 Matcher pct = PCT_PATTERN.matcher(stageDescs.get(i));
                 if (pct.find()) {
                     stageWeights.add(toFraction(new BigDecimal(pct.group(1))));
+                    stageWeightDeleted.add(false);
                     stageDescs.set(i, (stageDescs.get(i).substring(0, pct.start()) + " "
                             + stageDescs.get(i).substring(pct.end())).trim());
                 } else {
                     stageWeights.add(null);
+                    stageWeightDeleted.add(stageDescs.get(i).toLowerCase().contains("delete"));
                 }
             }
         }
-        while (stageWeights.size() < stageDescs.size()) stageWeights.add(null);
+        while (stageWeights.size() < stageDescs.size()) {
+            stageWeights.add(null);
+            stageWeightDeleted.add(false);
+        }
 
         if (stageDescs.isEmpty()) {
             for (int i = 0; i < subNames.size(); i++) {
+                boolean na = isZero(subWeights.get(i));
                 ScheduleGRow row = new ScheduleGRow();
                 row.department = dept;
                 row.deptWeight = deptWeight;
@@ -405,6 +450,8 @@ public class ScheduleGParser {
                 row.paymentStage = "Sub-category: " + subNames.get(i);
                 row.paymentBasis = paymentBasis;
                 row.boqItem = "Item Category: " + category;
+                row.itemCategoryApplicable = applicability(na);
+                row.deletedItem = na;
                 row.validationStatus = "OK";
                 row.sourcePage = page;
                 row.measurementUnit = "Lumpsum";
@@ -422,6 +469,9 @@ public class ScheduleGParser {
                 String subName = subNames.get(s);
                 BigDecimal subWeight = subWeights.get(s);
                 for (int i = 0; i < stageDescs.size(); i++) {
+                    boolean na = stageWeightDeleted.get(i)
+                            || stageDescs.get(i).toLowerCase().contains("delete")
+                            || isZero(stageWeights.get(i));
                     ScheduleGRow row = new ScheduleGRow();
                     row.department = dept;
                     row.deptWeight = deptWeight;
@@ -433,6 +483,8 @@ public class ScheduleGParser {
                     row.paymentStageWeight = stageWeights.get(i);
                     row.paymentBasis = paymentBasis;
                     row.boqItem = "Item Category: " + category;
+                    row.itemCategoryApplicable = applicability(na);
+                    row.deletedItem = na;
                     row.validationStatus = "OK";
                     row.sourcePage = page;
                     row.measurementUnit = "Lumpsum";
@@ -441,6 +493,9 @@ public class ScheduleGParser {
             }
         } else {
             for (int i = 0; i < stageDescs.size(); i++) {
+                boolean na = stageWeightDeleted.get(i)
+                        || stageDescs.get(i).toLowerCase().contains("delete")
+                        || isZero(stageWeights.get(i));
                 ScheduleGRow row = new ScheduleGRow();
                 row.department = dept;
                 row.deptWeight = deptWeight;
@@ -450,6 +505,8 @@ public class ScheduleGParser {
                 row.paymentStageWeight = stageWeights.get(i);
                 row.paymentBasis = paymentBasis;
                 row.boqItem = "Item Category: " + category;
+                row.itemCategoryApplicable = applicability(na);
+                row.deletedItem = na;
                 row.validationStatus = "OK";
                 row.sourcePage = page;
                 row.measurementUnit = "Lumpsum";
