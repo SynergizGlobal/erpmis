@@ -716,6 +716,23 @@ export default function WorkRFI() {
         Weight: ["kg", "g", "ton"],
         Number: ["Nos"],
     };
+	
+	// BOQ unit text -> [Type of Measurement, Units option]
+	const billUnitToMeasurement = (rawUnit) => {
+	    const u = String(rawUnit || "").toLowerCase().replace(/[\s.\-_]/g, "");
+	    const map = {
+	        sqm: ["Area", "m²"], m2: ["Area", "m²"], sqmtr: ["Area", "m²"],
+	        cum: ["Volume", "m³"], m3: ["Volume", "m³"], cumtr: ["Volume", "m³"],
+	        m: ["Length", "m"], mtr: ["Length", "m"], metre: ["Length", "m"],
+	        meter: ["Length", "m"], rm: ["Length", "m"], rmt: ["Length", "m"],
+	        km: ["Length", "km"],
+			mtkm: ["Length", "km", true],
+	        kg: ["Weight", "kg"],
+	        mt: ["Weight", "ton"], ton: ["Weight", "ton"], tonne: ["Weight", "ton"],
+	        nos: ["Number", "Nos"], no: ["Number", "Nos"], each: ["Number", "Nos"],
+	    };
+	    return map[u] || null;
+	};
     const [saving, setSaving] = useState(false);
 
     const hadContext = useRef(false);
@@ -943,6 +960,9 @@ export default function WorkRFI() {
                         H: measurement.height ?? "",
 
                         weight: measurement.weight ?? "",
+						
+						haulage: (measurement.measurementType ?? "") === "Length" &&
+						         String(measurement.weight ?? "").trim() !== "",
 
                         No: measurement.noOfItems ?? "",
 
@@ -1984,6 +2004,7 @@ export default function WorkRFI() {
             B: existing.B ?? existing.breadth ?? "",
             H: existing.H ?? existing.height ?? "",
             weight: existing.weight ?? "",
+			haulage: existing.haulage ?? false,
             No: existing.No ?? existing.no ?? "",
             total: existing.total ?? existing.totalQty ?? "",
             description: existing.description ?? "",
@@ -1999,7 +2020,7 @@ export default function WorkRFI() {
         const weight = parseFloat(row.weight) || 0;
         switch (row.type) {
             case "Area": return length * breadth * num;
-            case "Length": return length * num;
+            case "Length": return row.haulage ? weight * length * num : length * num;
             case "Volume": return length * breadth * height * num;
             case "Number": return num;
             case "Weight": return weight;
@@ -2206,15 +2227,36 @@ export default function WorkRFI() {
         setBillRowKey(null);
     }, []);
 
-    // item = { code, description, unit, qty }
-    const toggleBillItem = (item) => {
-        if (!billRowKey) return;
-        setActivityRows(prev => prev.map(row => {
-            if (row.key !== billRowKey) return row;
-            const alreadySelected = (row.billItems || []).some(b => b.code === item.code);
-            return { ...row, billItems: alreadySelected ? [] : [item] };
-        }));
-    };
+	// item = { code, description, unit, qty }
+	const toggleBillItem = (item) => {
+	    if (!billRowKey) return;
+	    setActivityRows(prev => prev.map(row => {
+	        if (row.key !== billRowKey) return row;
+
+	        const alreadySelected = (row.billItems || []).some(b => b.code === item.code);
+	        if (alreadySelected) {
+	            const cleared = { ...row, billItems: [], haulage: false, weight: row.haulage ? "" : row.weight };
+	            if (row.haulage) cleared.total = calculateMeasurementTotal(cleared);
+	            return cleared;
+	        }
+
+	        const next = { ...row, billItems: [item], haulage: false };
+	        const match = billUnitToMeasurement(item.unit);
+	        if (match) {
+	            const [type, units, haulage] = match;
+	            if (row.type !== type) {
+	                Object.assign(next, { type, L: "", B: "", H: "", weight: "", No: "", total: "" });
+	            }
+	            next.units = units;
+	            next.haulage = !!haulage;
+	        }
+	        if (row.haulage && !next.haulage) {
+	            next.weight = "";
+	            if (next.type !== "Percent") next.total = calculateMeasurementTotal(next);
+	        }
+	        return next;
+	    }));
+	};
 
     const removeBillItem = (rowKey, code) => {
         setActivityRows(prev => prev.map(row =>
@@ -2267,9 +2309,10 @@ export default function WorkRFI() {
                 case "Number":
                     if (!isValidNumber(row.No)) return `Please enter No. for ${label}.`;
                     break;
-                case "Length":
-                    if (!isValidNumber(row.L) || !isValidNumber(row.No)) return `Please enter Length and No. for ${label}.`;
-                    break;
+				case "Length":
+				    if (!isValidNumber(row.L) || !isValidNumber(row.No)) return `Please enter Length and No. for ${label}.`;
+				    if (row.haulage && !isValidNumber(row.weight)) return `Please enter Weight for ${label}.`;
+				    break;
                 case "Area":
                     if (!isValidNumber(row.L) || !isValidNumber(row.B) || !isValidNumber(row.No)) return `Please enter Length, Breadth and No. for ${label}.`;
                     break;
@@ -3274,8 +3317,8 @@ export default function WorkRFI() {
                                     <col style={{ width: 110 }} />
                                     <col style={{ width: 130 }} />
                                     <col style={{ width: 230 }} />
+									{showBillCol && <col style={{ width: 140 }} />}
                                     <col style={{ width: 120 }} />
-                                    {showBillCol && <col style={{ width: 140 }} />}
                                     <col style={{ width: 120 }} />
                                     <col style={{ width: 85 }} />
                                     <col style={{ width: 85 }} />
@@ -3292,8 +3335,8 @@ export default function WorkRFI() {
                                         <th>Element</th>
                                         <th>Activity</th>
                                         <th>Description</th>
+										{showBillCol && <th>Bill Item</th>}
                                         <th>Type of Measurement</th>
-                                        {showBillCol && <th>Bill Item</th>}
                                         <th>Units</th>
                                         <th>Length</th>
                                         <th>Breadth</th>
@@ -3359,6 +3402,56 @@ export default function WorkRFI() {
                                                         </button>
                                                     </div>
                                                 </td>
+												
+												{showBillCol && (
+	                                                <td style={{ background: row.key === billRowKey ? "#eef2ff" : undefined }}>
+	                                                    {row.billItems?.length ? (
+	                                                        <div
+	                                                            className={styles.qtyInput}
+	                                                            style={{ width: 125, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, height: "auto", minHeight: 36, padding: "3px 3px 3px 10px", boxSizing: "border-box", background: "#F9FAFB" }}
+	                                                        >
+	                                                            <div style={{ display: "flex", flexDirection: "column", gap: 4, padding: "2px 0" }}>
+	                                                                {row.billItems.map(b => (
+	                                                                    <div
+	                                                                        key={b.code}
+	                                                                        title={b.description}
+	                                                                        style={{ display: "flex", alignItems: "center", gap: 6, lineHeight: "18px", whiteSpace: "nowrap" }}
+	                                                                    >
+	                                                                        <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 15, height: 15, borderRadius: "50%", background: "#16a34a", color: "#fff", fontSize: 10 }}>
+	                                                                            ✓
+	                                                                        </span>
+	                                                                        {b.code}
+	                                                                    </div>
+	                                                                ))}
+	                                                            </div>
+	                                                            <button
+	                                                                type="button"
+	                                                                className={styles.addLineBtn}
+	                                                                onClick={() => openBillSelector(row.key)}
+	                                                                disabled={!measurementEditable}
+	                                                                title="Change bill items"
+	                                                                aria-label="Change bill items"
+	                                                            >
+	                                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+	                                                                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+	                                                                    <path d="M15 3h6v6" />
+	                                                                    <path d="M10 14L21 3" />
+	                                                                </svg>
+	                                                            </button>
+	                                                        </div>
+	                                                    ) : (
+	                                                        <button
+	                                                            type="button"
+	                                                            className={styles.addLineBtn}
+	                                                            style={{ width: "100%", height: 36, fontSize: 13 }}
+	                                                            onClick={() => openBillSelector(row.key)}
+	                                                            disabled={!measurementEditable}
+	                                                        >
+	                                                            + Select
+	                                                        </button>
+	                                                    )}
+	                                                </td>
+	                                            )}
 
                                                 <td>
                                                     <select
@@ -3378,55 +3471,7 @@ export default function WorkRFI() {
                                                         <option value="Percent">Percent</option>
                                                     </select>
                                                 </td>
-                                                {showBillCol && (
-                                                    <td style={{ background: row.key === billRowKey ? "#eef2ff" : undefined }}>
-                                                        {row.billItems?.length ? (
-                                                            <div
-                                                                className={styles.qtyInput}
-                                                                style={{ width: 125, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, height: "auto", minHeight: 36, padding: "3px 3px 3px 10px", boxSizing: "border-box", background: "#F9FAFB" }}
-                                                            >
-                                                                <div style={{ display: "flex", flexDirection: "column", gap: 4, padding: "2px 0" }}>
-                                                                    {row.billItems.map(b => (
-                                                                        <div
-                                                                            key={b.code}
-                                                                            title={b.description}
-                                                                            style={{ display: "flex", alignItems: "center", gap: 6, lineHeight: "18px", whiteSpace: "nowrap" }}
-                                                                        >
-                                                                            <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 15, height: 15, borderRadius: "50%", background: "#16a34a", color: "#fff", fontSize: 10 }}>
-                                                                                ✓
-                                                                            </span>
-                                                                            {b.code}
-                                                                        </div>
-                                                                    ))}
-                                                                </div>
-                                                                <button
-                                                                    type="button"
-                                                                    className={styles.addLineBtn}
-                                                                    onClick={() => openBillSelector(row.key)}
-                                                                    disabled={!measurementEditable}
-                                                                    title="Change bill items"
-                                                                    aria-label="Change bill items"
-                                                                >
-                                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                                                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                                                                        <path d="M15 3h6v6" />
-                                                                        <path d="M10 14L21 3" />
-                                                                    </svg>
-                                                                </button>
-                                                            </div>
-                                                        ) : (
-                                                            <button
-                                                                type="button"
-                                                                className={styles.addLineBtn}
-                                                                style={{ width: "100%", height: 36, fontSize: 13 }}
-                                                                onClick={() => openBillSelector(row.key)}
-                                                                disabled={!measurementEditable}
-                                                            >
-                                                                + Select
-                                                            </button>
-                                                        )}
-                                                    </td>
-                                                )}
+                                            
                                                 <td>
                                                     <select
                                                         className={styles.qtyInput}
@@ -3543,7 +3588,7 @@ export default function WorkRFI() {
                                                         }
                                                         disabled={
                                                             !measurementEditable ||
-                                                            row.type !== "Weight"
+                                                            (row.type !== "Weight" && !row.haulage)
                                                         }
                                                     />
                                                 </td>
