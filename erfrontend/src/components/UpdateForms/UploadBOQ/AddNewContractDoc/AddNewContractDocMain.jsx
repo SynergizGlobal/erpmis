@@ -45,7 +45,7 @@ const EMPTY_DOCUMENT = {
 // ─────────────────────────────────────────────────────────────
 // Validation schema
 // ─────────────────────────────────────────────────────────────
-const MAX_DOCUMENT_SIZE_BYTES = 20 * 1024 * 1024;
+const MAX_DOCUMENT_SIZE_BYTES = 50 * 1024 * 1024;
 
 const ACCEPTED_PDF_MIME_TYPES = new Set([
   "application/pdf",
@@ -89,7 +89,7 @@ const documentFileListSchema = z.any().superRefine((files, context) => {
   if (file.size > MAX_DOCUMENT_SIZE_BYTES) {
     context.addIssue({
       code: z.ZodIssueCode.custom,
-      message: "File size must not exceed 20 MB",
+      message: " MB",
     });
   }
 });

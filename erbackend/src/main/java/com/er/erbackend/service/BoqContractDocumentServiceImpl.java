@@ -100,8 +100,8 @@ public class BoqContractDocumentServiceImpl implements BoqContractDocumentServic
 					throw new IllegalArgumentException("File not found for: " + details.getFileName());
 				}
 
-				if (file.getSize() > 20L * 1024 * 1024) {
-					throw new IllegalArgumentException("File size exceeds 20MB: " + details.getFileName());
+				if (file.getSize() > 50L * 1024 * 1024) {
+					throw new IllegalArgumentException("File size exceeds 50MB: " + details.getFileName());
 				}
 			}
 
